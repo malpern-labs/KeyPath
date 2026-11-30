@@ -240,4 +240,23 @@ final class SessionOutputStateTests: XCTestCase {
             XCTAssertEqual(SessionKeyMap.mediaInput(subtype: 8, data1: (keyType << 16) | (0xA << 8))?.usage, usage)
         }
     }
+
+    func testDeferredNativeModifiersReplayInOrderWithSystemFlags() {
+        let control: UInt32 = 224, shift: UInt32 = 225
+        var deferred = SessionDeferredNativeModifiers<String>()
+        XCTAssertNil(deferred.systemFlags)
+
+        // Control and Shift were down natively; Shift lifts, then goes down again.
+        deferred.append("shift up", usage: shift, isDown: false, heldBefore: [control, shift])
+        let bothFlags = SessionKeyMap.modifierFlags(for: control) | SessionKeyMap.modifierFlags(for: shift)
+        XCTAssertEqual(deferred.systemFlags, bothFlags, "the system has not seen Shift lift yet")
+        deferred.append("shift down", usage: shift, isDown: true, heldBefore: [control])
+        XCTAssertEqual(deferred.usages, [shift])
+
+        let drained = deferred.drain()
+        XCTAssertEqual(drained.map(\.event), ["shift up", "shift down"])
+        XCTAssertEqual(drained.map(\.flags), [SessionKeyMap.modifierFlags(for: control), bothFlags])
+        XCTAssertTrue(deferred.isEmpty)
+        XCTAssertNil(deferred.systemFlags)
+    }
 }

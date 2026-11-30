@@ -198,6 +198,38 @@ struct PassthruRuntime {
     started: AtomicBool,
 }
 
+/// Set on every config load and reload; see `identity_modifier_mask`.
+#[cfg(feature = "passthru-output-spike")]
+static IDENTITY_MODIFIER_MASK: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+#[cfg(feature = "passthru-output-spike")]
+fn session_input_policy(cfg: &mut kanata_parser::cfg::Cfg) {
+    session_config::preserve_native_modifiers(cfg);
+    IDENTITY_MODIFIER_MASK.store(session_config::identity_modifier_mask(cfg), Ordering::Release);
+}
+
+/// Bit `i` set: HID usage `224 + i` is an engine-handled modifier that every
+/// layer of the loaded config emits as itself.
+#[cfg(feature = "passthru-output-spike")]
+#[unsafe(no_mangle)]
+pub extern "C" fn keypath_kanata_bridge_passthru_identity_modifier_mask() -> u8 {
+    IDENTITY_MODIFIER_MASK.load(Ordering::Acquire)
+}
+
+/// Whether the engine has nothing in flight: no undecided key, queued input
+/// or timed state. The worker passes an identity modifier natively only
+/// then, so it cannot overtake a key the engine has not emitted yet. Never
+/// blocks the event tap: a busy lock reads as not idle.
+#[cfg(feature = "passthru-output-spike")]
+#[unsafe(no_mangle)]
+pub extern "C" fn keypath_kanata_bridge_passthru_engine_is_idle(runtime: *mut c_void) -> bool {
+    if runtime.is_null() {
+        return false;
+    }
+    let runtime = unsafe { &*(runtime.cast::<PassthruRuntime>()) };
+    runtime.runtime.try_lock().is_some_and(|k| k.is_idle())
+}
+
 #[cfg(all(feature = "passthru-output-spike", target_os = "macos"))]
 #[unsafe(no_mangle)]
 pub extern "C" fn keypath_kanata_bridge_passthru_is_input_mapped(page: u32, code: u32) -> bool {
@@ -355,7 +387,7 @@ pub extern "C" fn keypath_kanata_bridge_create_passthru_runtime(
     match kanata_state_machine::Kanata::new_with_output_channel_and_input_policy(
         &args,
         Some(tx_kout),
-        Some(session_config::preserve_native_modifiers),
+        Some(session_input_policy),
     ) {
         Ok(runtime) => {
             write_error(error_buffer, error_buffer_len, "");

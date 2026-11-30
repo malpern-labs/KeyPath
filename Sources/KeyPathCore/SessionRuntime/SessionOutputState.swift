@@ -31,6 +31,59 @@ public struct SessionPhysicalModifierState: Sendable {
         }
         return (passthrough, before | nativeKeyboardSides)
     }
+
+    /// Keyboard modifiers currently on the native route.
+    package var nativeModifierUsages: Set<UInt32> {
+        Set((224 ... 231).filter { nativeKeyboardSides & SessionKeyMap.deviceModifierFlag(for: $0) != 0 })
+    }
+}
+
+/// Native modifier transitions held back while the engine still owes output
+/// for an earlier key, released in order once it has emitted it. Shift lifted
+/// before a pending home-row key resolves must not reach the system first, or
+/// that key loses its capital (docs/bugs/aqua-voice-held-modifier-trigger.md).
+public struct SessionDeferredNativeModifiers<Event> {
+    private var queue: [(event: Event, usage: UInt32, isDown: Bool)] = []
+    /// Native modifiers the system sees down; meaningful while `queue` is not empty.
+    private var systemHeld: Set<UInt32> = []
+
+    public init() {}
+
+    public var isEmpty: Bool {
+        queue.isEmpty
+    }
+
+    public var usages: Set<UInt32> {
+        Set(queue.map(\.usage))
+    }
+
+    /// The native modifier flags the system currently sees, or nil when
+    /// nothing is held back and the physical state applies.
+    public var systemFlags: UInt64? {
+        queue.isEmpty ? nil : Self.flags(systemHeld)
+    }
+
+    /// Hold back a transition. `heldBefore` is the physical native state
+    /// before it, which the system still sees when the queue starts.
+    public mutating func append(_ event: Event, usage: UInt32, isDown: Bool, heldBefore: Set<UInt32>) {
+        if queue.isEmpty { systemHeld = heldBefore }
+        queue.append((event, usage, isDown))
+    }
+
+    /// Every held-back transition in order, each with the native modifier
+    /// flags the system should see after it.
+    public mutating func drain() -> [(event: Event, flags: UInt64)] {
+        let drained = queue.map { item in
+            if item.isDown { systemHeld.insert(item.usage) } else { systemHeld.remove(item.usage) }
+            return (item.event, Self.flags(systemHeld))
+        }
+        queue.removeAll()
+        return drained
+    }
+
+    private static func flags(_ usages: Set<UInt32>) -> UInt64 {
+        usages.reduce(0) { $0 | SessionKeyMap.modifierFlags(for: $1) }
+    }
 }
 
 public struct SessionKeyOutput: Equatable, Sendable {

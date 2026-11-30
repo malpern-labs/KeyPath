@@ -64,6 +64,14 @@ public final class SessionRuntimeWorker {
     private var finished = false
     private var physicalPassthroughFlags: UInt64 = 0
     private var physicalModifiers = SessionPhysicalModifierState()
+    /// Native modifier transitions waiting for the engine to finish an
+    /// earlier key (docs/bugs/aqua-voice-held-modifier-trigger.md).
+    private var deferredNative = SessionDeferredNativeModifiers<CGEvent>()
+    private var lastEngineInputNanos: UInt64 = 0
+    private var deferredSinceNanos: UInt64 = 0
+    /// Held-back modifiers go out after this even if the engine stays busy,
+    /// so a long timed state cannot leave one down.
+    static let deferredNativeLimitNanos: UInt64 = 1_000_000_000
     private var environmentObserver: SessionRuntimeEnvironmentObserver?
     /// Opt-in, log-only keyboard attribution (ADR-048). Nil when off.
     private var attribution: KeyboardAttributionMonitor?
@@ -528,14 +536,25 @@ public final class SessionRuntimeWorker {
         }
         if IsSecureEventInputEnabled() { finish(.secureInput) }
         if type.rawValue == Self.systemDefinedEventType { return receiveMedia(event) }
-        physicalPassthroughFlags = physicalModifiers.passthroughFlags(
+        let fnPassthroughFlags = physicalModifiers.passthroughFlags(
             keyCode: UInt16(event.getIntegerValueField(.keyboardEventKeycode)),
             isFlagsChanged: type == .flagsChanged, flags: event.flags.rawValue
         )
+        // A modifier every layer leaves as itself takes the native route when
+        // the engine has nothing in flight, so a held shortcut reaches other
+        // event taps as one event, not the hardware event plus a replay.
+        let nativeBefore = physicalModifiers.nativeModifierUsages
+        let identityMask = type == .flagsChanged ? runtime?.identityModifierMask ?? 0 : 0
+        let deferredUsages = deferredNative.usages
+        let nativeIdentity = identityMask != 0 && deferredNative.isEmpty && engineSettled()
         let nativeModifiers = physicalModifiers.updateKeyboardModifiers(
             flags: event.flags.rawValue, engineInputs: inputs
-        ) { runtime?.isInputMapped(usagePage: 7, usage: $0) != false }
-        physicalPassthroughFlags |= nativeModifiers.flags
+        ) { usage in
+            guard runtime?.isInputMapped(usagePage: 7, usage: usage) != false else { return false }
+            let identity = identityMask & (1 << (usage - 224)) != 0
+            return !(identity && (nativeIdentity || deferredUsages.contains(usage)))
+        }
+        physicalPassthroughFlags = fnPassthroughFlags | (deferredNative.systemFlags ?? nativeModifiers.flags)
         guard let capturedUsage = SessionKeyMap.keyCodeToUsage[UInt16(event.getIntegerValueField(.keyboardEventKeycode))] else {
             return original
         }
@@ -575,6 +594,12 @@ public final class SessionRuntimeWorker {
         }
         let nativeModifierEvent = type == .flagsChanged
             && nativeModifiers.nativeEventSides & SessionKeyMap.deviceModifierFlag(for: usage) != 0
+        if nativeModifierEvent, !deferredNative.isEmpty || !engineSettled(), let copy = event.copy() {
+            if deferredNative.isEmpty { deferredSinceNanos = clock_gettime_nsec_np(CLOCK_UPTIME_RAW) }
+            deferredNative.append(copy, usage: usage, isDown: value != 0, heldBefore: nativeBefore)
+            physicalPassthroughFlags = fnPassthroughFlags | (deferredNative.systemFlags ?? 0)
+            return nil
+        }
         let mapped = runtime?.isInputMapped(usagePage: 7, usage: usage) == true
         let heldEngineModifier = type == .flagsChanged && inputs.contains(usage)
         if nativeModifierEvent || (!mapped && !heldEngineModifier) {
@@ -629,7 +654,33 @@ public final class SessionRuntimeWorker {
             finish(.failed, reason: "input-queue-unavailable")
         }
         inputCount += 1
+        lastEngineInputNanos = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
         return true
+    }
+
+    /// An input sent this recently may not have reached the engine yet, so
+    /// its idle answer could predate it.
+    static let engineSettleNanos: UInt64 = 10_000_000
+
+    private func engineSettled() -> Bool {
+        guard let runtime,
+              clock_gettime_nsec_np(CLOCK_UPTIME_RAW) &- lastEngineInputNanos >= Self.engineSettleNanos
+        else { return false }
+        return runtime.isEngineIdle
+    }
+
+    /// Post held-back native modifier transitions in their original order.
+    private func flushDeferredNative() {
+        for item in deferredNative.drain() {
+            item.event.flags = Self.inputPassthroughFlags(
+                original: item.event.flags, modifiers: outputs.modifierFlags | item.flags,
+                preserveEventMetadata: true
+            )
+            item.event.setIntegerValueField(.eventSourceUserData, value: Self.outputTag)
+            item.event.post(tap: .cgSessionEventTap)
+        }
+        physicalPassthroughFlags = (physicalPassthroughFlags & ((1 << 16) | (1 << 23)))
+            | physicalModifiers.nativeModifierUsages.reduce(0) { $0 | SessionKeyMap.modifierFlags(for: $1) }
     }
 
     private func tick() {
@@ -659,10 +710,15 @@ public final class SessionRuntimeWorker {
             tapTimeoutExperiment?.prepare(now: Date().timeIntervalSince1970)
         #endif
         checkCapsOwnershipIfNeeded()
+        // Observed idle before the drain: every output the engine owes for
+        // earlier keys is then already queued and posts first.
+        let flushDeferred = !deferredNative.isEmpty && (engineSettled()
+            || clock_gettime_nsec_np(CLOCK_UPTIME_RAW) &- deferredSinceNanos >= Self.deferredNativeLimitNanos)
         // Bound each drain so a runaway output queue cannot monopolize the tap.
         for _ in 0 ..< 256 {
             switch runtime.tryReceiveOutput() {
             case .success(nil):
+                if flushDeferred { flushDeferredNative() }
                 if Date().timeIntervalSince(lastReport) >= 0.5 { writeReport(.running) }
                 return
             case let .success(event?):
@@ -1308,6 +1364,8 @@ public final class SessionRuntimeWorker {
         Self.completeTermination(releaseOutputs: {
             // Allocation failure during shutdown cannot recursively exit before
             // the power ACK. Preserve unposted releases in the crash ledger.
+            // A held-back release would otherwise leave its modifier down.
+            flushDeferredNative()
             var remaining = outputs
             Self.releaseOwnedOutputs(&remaining, post: post, postMedia: postMedia)
             outputs = remaining
