@@ -109,10 +109,10 @@ public final class KanataHostBridgePassthruRuntimeHandle: @unchecked Sendable {
     private let identityModifierOwnersFunction: IdentityModifierOwnersFunction?
 
     /// For an engine-handled keyboard modifier every layer of the running
-    /// config emits as itself: how many engine states emit it now. Nil
-    /// otherwise, while the engine is locked, or when the bridge predates it.
+    /// config emits as itself: how many engine states emit it now; -1 for any
+    /// other key. Nil while the engine is locked or when the bridge predates it.
     public func identityModifierOwners(usage: UInt32) -> Int? {
-        guard let count = identityModifierOwnersFunction?(runtimeHandle, usage), count >= 0 else { return nil }
+        guard let count = identityModifierOwnersFunction?(runtimeHandle, usage), count >= -1 else { return nil }
         return Int(count)
     }
 

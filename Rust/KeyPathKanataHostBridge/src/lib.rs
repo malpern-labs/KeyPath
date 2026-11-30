@@ -215,8 +215,8 @@ pub extern "C" fn keypath_kanata_bridge_passthru_engine_is_idle(runtime: *mut c_
     runtime.runtime.try_lock().is_some_and(|k| k.is_idle())
 }
 
-/// How many engine states emit keyboard modifier `usage` right now, or -1
-/// when the live config does not emit it as itself (or the lock is held).
+/// How many engine states emit keyboard modifier `usage` right now; -1 when
+/// the live config does not emit it as itself, -2 while the lock is held.
 /// Read from the running engine, so a rejected reload cannot leave it stale.
 #[cfg(feature = "passthru-output-spike")]
 #[unsafe(no_mangle)]
@@ -233,7 +233,7 @@ pub extern "C" fn keypath_kanata_bridge_passthru_identity_modifier_owners(
         return -1;
     };
     let Some(k) = runtime.runtime.try_lock() else {
-        return -1;
+        return -2;
     };
     if !kanata_state_machine::is_mapped_input(input)
         || !session_config::is_identity_modifier(&k.layout, &k.overrides, input)

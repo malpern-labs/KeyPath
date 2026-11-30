@@ -266,10 +266,22 @@ final class SessionOutputStateTests: XCTestCase {
         XCTAssertTrue(native.passNatively(usage: shift, isDown: false, owners: 1, engineSettled: true, engineHolds: true))
         XCTAssertTrue(native.dropsReplay(usage: shift, isDown: false))
 
-        // A press the engine never replayed is released natively, even while busy.
+        // A tap released before the press replay arrives passes both ways and
+        // drops both replays, so the hardware release is never swallowed.
         XCTAssertTrue(native.passNatively(usage: shift, isDown: true, owners: 0, engineSettled: true, engineHolds: false))
-        XCTAssertEqual(native.pendingReplays.map(\.usage), [shift])
-        native.expireReplay(usage: shift, isDown: true)
-        XCTAssertTrue(native.passNatively(usage: shift, isDown: false, owners: nil, engineSettled: false, engineHolds: false))
+        XCTAssertTrue(native.passNatively(usage: shift, isDown: false, owners: 0, engineSettled: false, engineHolds: false))
+        XCTAssertTrue(native.dropsReplay(usage: shift, isDown: true))
+        XCTAssertTrue(native.dropsReplay(usage: shift, isDown: false))
+        XCTAssertFalse(native.expectsReplays)
+    }
+
+    func testOwedReplaysAreStaleOnlyOnceTheEngineShowsThemProcessedOrNotIdentity() {
+        typealias Native = SessionNativeIdentityModifiers
+        XCTAssertFalse(Native.replaysAreStale(owed: [true], owners: 0), "press may still be in the channel")
+        XCTAssertTrue(Native.replaysAreStale(owed: [true], owners: 1))
+        XCTAssertFalse(Native.replaysAreStale(owed: [false], owners: 1))
+        XCTAssertTrue(Native.replaysAreStale(owed: [false], owners: 0))
+        XCTAssertFalse(Native.replaysAreStale(owed: [true, false], owners: 0))
+        XCTAssertTrue(Native.replaysAreStale(owed: [true, false], owners: -1), "a reload made it a hold")
     }
 }

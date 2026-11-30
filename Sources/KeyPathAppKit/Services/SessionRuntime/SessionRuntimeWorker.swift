@@ -697,7 +697,7 @@ public final class SessionRuntimeWorker {
         let staleReplays = nativeIdentity.expectsReplays && engineSettled()
             ? nativeIdentity.pendingReplays.filter { replay in
                 guard let owners = runtime.identityModifierOwners(usage: replay.usage) else { return false }
-                return replay.isDown ? owners > 0 : owners == 0
+                return SessionNativeIdentityModifiers.replaysAreStale(owed: replay.owed, owners: owners)
             }
             : []
         // Bound each drain so a runaway output queue cannot monopolize the tap.
@@ -705,7 +705,7 @@ public final class SessionRuntimeWorker {
             switch runtime.tryReceiveOutput() {
             case .success(nil):
                 for replay in staleReplays {
-                    nativeIdentity.expireReplay(usage: replay.usage, isDown: replay.isDown)
+                    nativeIdentity.expireReplays(usage: replay.usage)
                 }
                 if Date().timeIntervalSince(lastReport) >= 0.5 { writeReport(.running) }
                 return
