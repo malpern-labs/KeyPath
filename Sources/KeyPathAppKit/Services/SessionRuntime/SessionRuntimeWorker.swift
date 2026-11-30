@@ -594,7 +594,11 @@ public final class SessionRuntimeWorker {
             owners: runtime?.identityModifierOwners(usage: usage),
             engineSettled: engineSettled(), engineHolds: outputs.heldUsages.contains(usage)
         )
+        let settledSince = lastEngineInputNanos
         guard send(value: value, usage: usage) else { return original }
+        // A passed identity modifier cannot leave the engine busy or reorder
+        // anything, so it does not hold back the other half of Control+Shift.
+        if passNative { lastEngineInputNanos = settledSince }
         if let owner = capsRecord?.owner {
             capsInput.didAdmit(capturedUsage: capturedUsage, value: value, generation: owner.generation)
         }
