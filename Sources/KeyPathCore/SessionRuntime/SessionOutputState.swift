@@ -33,6 +33,81 @@ public struct SessionPhysicalModifierState: Sendable {
     }
 }
 
+/// Identity modifiers whose hardware event passes natively while the engine
+/// still receives it. The engine's matching replay is dropped, so a watcher
+/// with taps at both the HID and session points sees one press, not two
+/// (docs/bugs/aqua-voice-held-modifier-trigger.md).
+public struct SessionNativeIdentityModifiers: Sendable {
+    private var pressed: Set<UInt32> = []
+    /// Replays to drop, by usage, in order: true for a press, false for a release.
+    private var expected: [UInt32: [Bool]] = [:]
+
+    public init() {}
+
+    public var expectsReplays: Bool {
+        !expected.isEmpty
+    }
+
+    /// Decide, before the engine receives it, whether a physical modifier
+    /// transition also passes natively. `owners` counts engine states emitting
+    /// the modifier, -1 when the running config does not emit it as itself,
+    /// nil when unknown. `engineSettled` means nothing is in flight that it
+    /// could overtake; `engineHolds` means the output ledger holds it.
+    public mutating func passNatively(
+        usage: UInt32, isDown: Bool, owners: Int?, engineSettled: Bool, engineHolds: Bool
+    ) -> Bool {
+        if isDown {
+            guard expected[usage] == nil, owners == 0, engineSettled else { return false }
+            pressed.insert(usage)
+            expected[usage] = [true]
+            return true
+        }
+        guard pressed.remove(usage) != nil else { return false }
+        // A quick tap, or a press the engine never replayed (a reload made the
+        // key a hold): the hardware release must reach the system too.
+        if expected[usage] == [true] {
+            expected[usage] = [true, false]
+            return true
+        }
+        // The engine never emitted the press, so only the native route releases it.
+        guard engineHolds else { return true }
+        // Another owner keeps it down, or a key is in flight: the engine decides.
+        guard expected[usage] == nil, owners == 1, engineSettled else { return false }
+        expected[usage] = [false]
+        return true
+    }
+
+    /// Whether an engine output is the replay of a passed hardware event.
+    public mutating func dropsReplay(usage: UInt32, isDown: Bool) -> Bool {
+        guard var owed = expected[usage], owed.first == isDown else { return false }
+        owed.removeFirst()
+        expected[usage] = owed.isEmpty ? nil : owed
+        return true
+    }
+
+    /// Replays still owed, with the next direction expected per usage.
+    public var pendingReplays: [(usage: UInt32, owed: [Bool])] {
+        expected.map { ($0.key, $0.value) }
+    }
+
+    /// Stop waiting for replays the engine has moved past without emitting.
+    public mutating func expireReplays(usage: UInt32) {
+        expected[usage] = nil
+    }
+
+    /// Whether, with the engine settled and its output drained, owed replays
+    /// can no longer come: the config no longer emits the key as itself, or
+    /// the engine already shows the owed transition processed.
+    public static func replaysAreStale(owed: [Bool], owners: Int) -> Bool {
+        if owners < 0 { return true }
+        switch owed {
+        case [true]: return owners > 0
+        case [false]: return owners == 0
+        default: return false
+        }
+    }
+}
+
 public struct SessionKeyOutput: Equatable, Sendable {
     public let keyCode: UInt16
     public let isDown: Bool

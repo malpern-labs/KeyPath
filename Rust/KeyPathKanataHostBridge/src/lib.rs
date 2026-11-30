@@ -198,6 +198,52 @@ struct PassthruRuntime {
     started: AtomicBool,
 }
 
+#[cfg(feature = "passthru-output-spike")]
+fn session_input_policy(cfg: &mut kanata_parser::cfg::Cfg) {
+    session_config::preserve_native_modifiers(cfg);
+}
+
+/// Whether the engine has nothing in flight: no undecided key, queued input
+/// or timed state. Never blocks the event tap: a held lock reads as busy.
+#[cfg(feature = "passthru-output-spike")]
+#[unsafe(no_mangle)]
+pub extern "C" fn keypath_kanata_bridge_passthru_engine_is_idle(runtime: *mut c_void) -> bool {
+    if runtime.is_null() {
+        return false;
+    }
+    let runtime = unsafe { &*(runtime.cast::<PassthruRuntime>()) };
+    runtime.runtime.try_lock().is_some_and(|k| k.is_idle())
+}
+
+/// How many engine states emit keyboard modifier `usage` right now; -1 when
+/// the live config does not emit it as itself, -2 while the lock is held.
+/// Read from the running engine, so a rejected reload cannot leave it stale.
+#[cfg(feature = "passthru-output-spike")]
+#[unsafe(no_mangle)]
+pub extern "C" fn keypath_kanata_bridge_passthru_identity_modifier_owners(
+    runtime: *mut c_void,
+    usage: u32,
+) -> i32 {
+    use kanata_parser::keys::{OsCode, PageCode};
+    if runtime.is_null() {
+        return -1;
+    }
+    let runtime = unsafe { &*(runtime.cast::<PassthruRuntime>()) };
+    let Ok(input) = OsCode::try_from(PageCode { page: 7, code: usage }) else {
+        return -1;
+    };
+    let Some(k) = runtime.runtime.try_lock() else {
+        return -2;
+    };
+    if !kanata_state_machine::is_mapped_input(input)
+        || !session_config::is_identity_modifier(&k.layout, &k.overrides, input)
+    {
+        return -1;
+    }
+    let key = kanata_keyberon::key_code::KeyCode::from(input);
+    k.layout.b().keycodes().filter(|code| *code == key).count().min(255) as i32
+}
+
 #[cfg(all(feature = "passthru-output-spike", target_os = "macos"))]
 #[unsafe(no_mangle)]
 pub extern "C" fn keypath_kanata_bridge_passthru_is_input_mapped(page: u32, code: u32) -> bool {
@@ -355,7 +401,7 @@ pub extern "C" fn keypath_kanata_bridge_create_passthru_runtime(
     match kanata_state_machine::Kanata::new_with_output_channel_and_input_policy(
         &args,
         Some(tx_kout),
-        Some(session_config::preserve_native_modifiers),
+        Some(session_input_policy),
     ) {
         Ok(runtime) => {
             write_error(error_buffer, error_buffer_len, "");

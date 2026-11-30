@@ -105,6 +105,26 @@ public final class KanataHostBridgePassthruRuntimeHandle: @unchecked Sendable {
         inputMappedFunction?(usagePage, usage) ?? false
     }
 
+    fileprivate typealias IdentityModifierOwnersFunction = @convention(c) (UnsafeMutableRawPointer?, UInt32) -> Int32
+    private let identityModifierOwnersFunction: IdentityModifierOwnersFunction?
+
+    /// For an engine-handled keyboard modifier every layer of the running
+    /// config emits as itself: how many engine states emit it now; -1 for any
+    /// other key. Nil while the engine is locked or when the bridge predates it.
+    public func identityModifierOwners(usage: UInt32) -> Int? {
+        guard let count = identityModifierOwnersFunction?(runtimeHandle, usage), count >= -1 else { return nil }
+        return Int(count)
+    }
+
+    fileprivate typealias EngineIdleFunction = @convention(c) (UnsafeMutableRawPointer?) -> Bool
+    private let engineIdleFunction: EngineIdleFunction?
+
+    /// True when the engine holds no undecided key, queued input or timed
+    /// state; false while it is busy or when the bridge predates this query.
+    public var isEngineIdle: Bool {
+        engineIdleFunction?(runtimeHandle) ?? false
+    }
+
     fileprivate typealias DestroyPassthruRuntimeFunction = @convention(c) (UnsafeMutableRawPointer?) -> Void
     fileprivate typealias CloseControlFunction = @convention(c) (UnsafeMutableRawPointer?) -> Void
     fileprivate typealias StartPassthruRuntimeFunction = @convention(c) (
@@ -145,7 +165,9 @@ public final class KanataHostBridgePassthruRuntimeHandle: @unchecked Sendable {
         tryReceiveOutputFunction: @escaping TryReceivePassthruOutputFunction,
         sendInputFunction: @escaping SendPassthruInputFunction,
         closeControlFunction: @escaping CloseControlFunction,
-        inputMappedFunction: InputMappedFunction? = nil
+        inputMappedFunction: InputMappedFunction? = nil,
+        identityModifierOwnersFunction: IdentityModifierOwnersFunction? = nil,
+        engineIdleFunction: EngineIdleFunction? = nil
     ) {
         self.closeControlFunction = closeControlFunction
         self.bridgeHandle = bridgeHandle
@@ -155,6 +177,8 @@ public final class KanataHostBridgePassthruRuntimeHandle: @unchecked Sendable {
         self.tryReceiveOutputFunction = tryReceiveOutputFunction
         self.sendInputFunction = sendInputFunction
         self.inputMappedFunction = inputMappedFunction
+        self.identityModifierOwnersFunction = identityModifierOwnersFunction
+        self.engineIdleFunction = engineIdleFunction
     }
 
     deinit {
@@ -503,7 +527,11 @@ public enum KanataHostBridge {
             sendInputFunction: sendInput,
             closeControlFunction: closeControl,
             inputMappedFunction: dlsym(bridgeHandle, "keypath_kanata_bridge_passthru_is_input_mapped")
-                .map { unsafeBitCast($0, to: KanataHostBridgePassthruRuntimeHandle.InputMappedFunction.self) }
+                .map { unsafeBitCast($0, to: KanataHostBridgePassthruRuntimeHandle.InputMappedFunction.self) },
+            identityModifierOwnersFunction: dlsym(bridgeHandle, "keypath_kanata_bridge_passthru_identity_modifier_owners")
+                .map { unsafeBitCast($0, to: KanataHostBridgePassthruRuntimeHandle.IdentityModifierOwnersFunction.self) },
+            engineIdleFunction: dlsym(bridgeHandle, "keypath_kanata_bridge_passthru_engine_is_idle")
+                .map { unsafeBitCast($0, to: KanataHostBridgePassthruRuntimeHandle.EngineIdleFunction.self) }
         )
         return (.created(layerCount: runtimeLayerCount(runtimeHandle)), handle)
     }

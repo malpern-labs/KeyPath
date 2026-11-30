@@ -202,6 +202,38 @@ pub(crate) fn preserve_native_modifiers(cfg: &mut Cfg) {
     });
 }
 
+/// Whether the engine-handled keyboard modifier `input` is one every layer
+/// emits as itself. The worker then lets its hardware event through while the
+/// engine is idle and drops the engine's replay, so a held-shortcut watcher
+/// with taps at both the HID and session points sees one press, not two
+/// (Aqua Voice). The engine still receives the press.
+#[cfg(any(feature = "passthru-output-spike", test))]
+pub(crate) fn is_identity_modifier(
+    layout: &kanata_parser::cfg::KanataLayout,
+    overrides: &kanata_parser::cfg::Overrides,
+    input: OsCode,
+) -> bool {
+    use kanata_parser::cfg::Overrides;
+
+    let layout = layout.b();
+    // Overrides rewrite output modifiers; chords can consume a modifier.
+    if !input.is_modifier() || *overrides != Overrides::new(&[]) || layout.chords_v2.is_some() {
+        return false;
+    }
+    let position = input as usize;
+    let identity = Action::KeyCode(KeyCode::from(input));
+    let base = match layout.layers.first().map(|layer| layer[0][position]) {
+        Some(Action::Trans) => layout.src_keys[position],
+        Some(action) => action,
+        None => return false,
+    };
+    base == identity
+        && layout.layers.iter().skip(1).all(|layer| {
+            let action = layer[0][position];
+            action == Action::Trans || action == identity
+        })
+}
+
 pub(crate) fn supported(cfg: &Cfg, usages: &[u32]) -> bool {
     use kanata_parser::cfg::Overrides;
     if cfg.input_devices.is_some()
@@ -409,6 +441,41 @@ mod tests {
                 .filter(|key| !key.is_modifier())
                 .collect()
         );
+    }
+
+    #[test]
+    fn identity_modifiers_are_the_ones_no_layer_changes() {
+        const LCTL: u8 = 1 << 0;
+        const LSFT: u8 = 1 << 1;
+        for (source, includes, excludes) in [
+            // A multi-layer config with holds that never names the modifiers.
+            (
+                "(defsrc f a)(deflayer base (tap-hold 200 200 f (layer-while-held nav)) a)(deflayer nav b c)",
+                LCTL | LSFT,
+                0,
+            ),
+            // Remapped in one layer only.
+            ("(defsrc lctl a)(deflayer base _ a)(deflayer nav b a)", LSFT, LCTL),
+            // Named, but left as itself in every layer.
+            ("(defsrc lctl)(deflayer base lctl)(deflayer nav _)", LCTL | LSFT, 0),
+            // Held behaviour on the modifier itself.
+            ("(defsrc lsft)(deflayer base (tap-hold 200 200 a lsft))", LCTL, LSFT),
+            // Overrides can rewrite output modifiers, so nothing qualifies.
+            ("(defsrc a)(deflayer base a)(defoverrides (lsft a) (b))", 0, LCTL | LSFT),
+        ] {
+            let source = format!("(defcfg process-unmapped-keys yes){source}");
+            let cfg = kanata_parser::cfg::new_from_str(&source, Default::default()).unwrap();
+            let mask = [OsCode::KEY_LEFTCTRL, OsCode::KEY_LEFTSHIFT]
+                .iter()
+                .enumerate()
+                .filter(|(_, input)| {
+                    cfg.mapped_keys.contains(*input)
+                        && is_identity_modifier(&cfg.layout, &cfg.overrides, **input)
+                })
+                .fold(0u8, |mask, (bit, _)| mask | 1 << bit);
+            assert_eq!(mask & includes, includes, "{source}: {mask:#010b}");
+            assert_eq!(mask & excludes, 0, "{source}: {mask:#010b}");
+        }
     }
 
     #[test]

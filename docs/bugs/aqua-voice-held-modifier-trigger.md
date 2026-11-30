@@ -24,3 +24,32 @@ directions. The Swift tests replay the four observed hardware flag values and
 check modifier ownership across a reload. For live acceptance, hold left Control + left Shift with KeyPath
 running, check that Aqua Voice stays active until release, then check that it
 can paste the transcript into a scratch document.
+
+## Configurations with layers or holds (November 2026)
+
+The native route above applies only to a single stateless layer. With layers
+or tap-hold keys, KeyPath still replayed every modifier, and Aqua Voice still
+ended the hold. Tracing showed why. Aqua Voice's `AquaMacOSBridge` has two
+keyboard event taps, one at the HID point and one at the session point. It saw
+the hardware Control press at the HID tap and KeyPath's replay at the session
+tap, and treated them as two presses. With KeyPath off, synthetic events showed
+the same: one copy of each event held the shortcut, two copies did nothing.
+Adding the held modifiers to the replay's flags did not help.
+
+Now the engine still receives every press of a modifier that every layer
+leaves as itself. When the engine has nothing in flight (no undecided tap-hold
+key, queued input or timed state, per `Kanata::is_idle`; an input sent in the
+last 10 ms counts as in flight) and no other engine key emits that modifier,
+the hardware event also passes through and the engine's replay of it is
+dropped. Otherwise the replay is posted, as before, so the engine keeps the
+order: Shift lifted before a pending home-row key resolves still capitalizes
+it, and keys typed after it do not. Because the engine sees every press,
+tap-hold-press, `fork`, `switch` and shared modifier outputs (a hyper key
+emitting the same modifier) behave as before. Overrides and chords keep the
+plain replay route.
+
+`Kanata::is_idle` does not see inputs still in the bridge's channel, so the
+10 ms window is the guard against a press passing ahead of an earlier key. If
+the engine thread falls further behind than that (heavy load), such a key can
+come out with the wrong case. The dropped replay itself is safe under lag: it
+is given up only once the engine's own state shows the transition processed.

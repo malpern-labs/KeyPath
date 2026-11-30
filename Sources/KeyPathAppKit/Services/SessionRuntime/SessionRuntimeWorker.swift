@@ -64,6 +64,8 @@ public final class SessionRuntimeWorker {
     private var finished = false
     private var physicalPassthroughFlags: UInt64 = 0
     private var physicalModifiers = SessionPhysicalModifierState()
+    private var nativeIdentity = SessionNativeIdentityModifiers()
+    private var lastEngineInputNanos: UInt64 = 0
     private var environmentObserver: SessionRuntimeEnvironmentObserver?
     /// Opt-in, log-only keyboard attribution (ADR-048). Nil when off.
     private var attribution: KeyboardAttributionMonitor?
@@ -587,11 +589,29 @@ public final class SessionRuntimeWorker {
         }
         // Do not consume a release/repeat for a press that preceded this tap.
         if value != 1, !inputs.contains(usage) { return original }
+        let passNative = type == .flagsChanged && nativeIdentity.passNatively(
+            usage: usage, isDown: value != 0,
+            owners: runtime?.identityModifierOwners(usage: usage),
+            engineSettled: engineSettled(), engineHolds: outputs.heldUsages.contains(usage)
+        )
+        let settledSince = lastEngineInputNanos
         guard send(value: value, usage: usage) else { return original }
+        // A passed identity modifier cannot leave the engine busy or reorder
+        // anything, so it does not hold back the other half of Control+Shift.
+        if passNative { lastEngineInputNanos = settledSince }
         if let owner = capsRecord?.owner {
             capsInput.didAdmit(capturedUsage: capturedUsage, value: value, generation: owner.generation)
         }
         if value == 0 { inputs.remove(usage) } else { inputs.insert(usage) }
+        if passNative {
+            var held = outputs.heldUsages
+            if value == 0 { held.remove(usage) } else { held.insert(usage) }
+            let modifiers = held.reduce(physicalPassthroughFlags) { $0 | SessionKeyMap.modifierFlags(for: $1) }
+            event.flags = Self.inputPassthroughFlags(
+                original: event.flags, modifiers: modifiers, preserveEventMetadata: true
+            )
+            return original
+        }
         return nil
     }
 
@@ -629,7 +649,19 @@ public final class SessionRuntimeWorker {
             finish(.failed, reason: "input-queue-unavailable")
         }
         inputCount += 1
+        lastEngineInputNanos = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
         return true
+    }
+
+    /// An input sent this recently may not have reached the engine yet, so
+    /// its idle answer could predate it.
+    static let engineSettleNanos: UInt64 = 10_000_000
+
+    private func engineSettled() -> Bool {
+        guard let runtime,
+              clock_gettime_nsec_np(CLOCK_UPTIME_RAW) &- lastEngineInputNanos >= Self.engineSettleNanos
+        else { return false }
+        return runtime.isEngineIdle
     }
 
     private func tick() {
@@ -659,10 +691,22 @@ public final class SessionRuntimeWorker {
             tapTimeoutExperiment?.prepare(now: Date().timeIntervalSince1970)
         #endif
         checkCapsOwnershipIfNeeded()
+        // A replay is given up only once the engine shows the transition
+        // processed (and is idle, so its output is queued for this drain);
+        // an input still in the channel keeps it owed.
+        let staleReplays = nativeIdentity.expectsReplays && engineSettled()
+            ? nativeIdentity.pendingReplays.filter { replay in
+                guard let owners = runtime.identityModifierOwners(usage: replay.usage) else { return false }
+                return SessionNativeIdentityModifiers.replaysAreStale(owed: replay.owed, owners: owners)
+            }
+            : []
         // Bound each drain so a runaway output queue cannot monopolize the tap.
         for _ in 0 ..< 256 {
             switch runtime.tryReceiveOutput() {
             case .success(nil):
+                for replay in staleReplays {
+                    nativeIdentity.expireReplays(usage: replay.usage)
+                }
                 if Date().timeIntervalSince(lastReport) >= 0.5 { writeReport(.running) }
                 return
             case let .success(event?):
@@ -701,6 +745,13 @@ public final class SessionRuntimeWorker {
                     }
                     var nextOutputs = outputs
                     let output = try nextOutputs.translate(event)
+                    // The hardware event already reached the system; keep the
+                    // ledger in step without posting the replay.
+                    if !output.isRepeat, nativeIdentity.dropsReplay(usage: event.usage, isDown: output.isDown) {
+                        outputs = nextOutputs
+                        writeReport(.running)
+                        continue
+                    }
                     // Publish a press before posting it, but retain a release in
                     // the durable ledger until its key-up has been posted. Death
                     // between these operations leaves a conservative cleanup set.
