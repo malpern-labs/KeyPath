@@ -268,7 +268,8 @@ final class SessionOutputStateTests: XCTestCase {
 
         // A press the engine never replayed is released natively, even while busy.
         XCTAssertTrue(native.passNatively(usage: shift, isDown: true, owners: 0, engineSettled: true, engineHolds: false))
-        native.expireReplays()
+        XCTAssertEqual(native.pendingReplays.map(\.usage), [shift])
+        native.expireReplay(usage: shift, isDown: true)
         XCTAssertTrue(native.passNatively(usage: shift, isDown: false, owners: nil, engineSettled: false, engineHolds: false))
     }
 }

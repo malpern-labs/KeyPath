@@ -83,9 +83,14 @@ public struct SessionNativeIdentityModifiers: Sendable {
         return true
     }
 
-    /// The engine went idle without emitting an expected replay.
-    public mutating func expireReplays() {
-        expected.removeAll()
+    /// Replays still owed: usage and direction.
+    public var pendingReplays: [(usage: UInt32, isDown: Bool)] {
+        expected.map { ($0.key, $0.value) }
+    }
+
+    /// Stop waiting for a replay the engine has moved past without emitting.
+    public mutating func expireReplay(usage: UInt32, isDown: Bool) {
+        if expected[usage] == isDown { expected[usage] = nil }
     }
 }
 

@@ -687,13 +687,22 @@ public final class SessionRuntimeWorker {
             tapTimeoutExperiment?.prepare(now: Date().timeIntervalSince1970)
         #endif
         checkCapsOwnershipIfNeeded()
-        // Idle before the drain: any replay still owed is already queued.
-        let expireReplays = nativeIdentity.expectsReplays && engineSettled()
+        // A replay is given up only once the engine shows the transition
+        // processed (and is idle, so its output is queued for this drain);
+        // an input still in the channel keeps it owed.
+        let staleReplays = nativeIdentity.expectsReplays && engineSettled()
+            ? nativeIdentity.pendingReplays.filter { replay in
+                guard let owners = runtime.identityModifierOwners(usage: replay.usage) else { return false }
+                return replay.isDown ? owners > 0 : owners == 0
+            }
+            : []
         // Bound each drain so a runaway output queue cannot monopolize the tap.
         for _ in 0 ..< 256 {
             switch runtime.tryReceiveOutput() {
             case .success(nil):
-                if expireReplays { nativeIdentity.expireReplays() }
+                for replay in staleReplays {
+                    nativeIdentity.expireReplay(usage: replay.usage, isDown: replay.isDown)
+                }
                 if Date().timeIntervalSince(lastReport) >= 0.5 { writeReport(.running) }
                 return
             case let .success(event?):

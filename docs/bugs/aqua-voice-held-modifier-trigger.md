@@ -47,3 +47,9 @@ it, and keys typed after it do not. Because the engine sees every press,
 tap-hold-press, `fork`, `switch` and shared modifier outputs (a hyper key
 emitting the same modifier) behave as before. Overrides and chords keep the
 plain replay route.
+
+`Kanata::is_idle` does not see inputs still in the bridge's channel, so the
+10 ms window is the guard against a press passing ahead of an earlier key. If
+the engine thread falls further behind than that (heavy load), such a key can
+come out with the wrong case. The dropped replay itself is safe under lag: it
+is given up only once the engine's own state shows the transition processed.
