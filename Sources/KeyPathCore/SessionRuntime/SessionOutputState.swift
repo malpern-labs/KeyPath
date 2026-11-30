@@ -31,58 +31,61 @@ public struct SessionPhysicalModifierState: Sendable {
         }
         return (passthrough, before | nativeKeyboardSides)
     }
-
-    /// Keyboard modifiers currently on the native route.
-    package var nativeModifierUsages: Set<UInt32> {
-        Set((224 ... 231).filter { nativeKeyboardSides & SessionKeyMap.deviceModifierFlag(for: $0) != 0 })
-    }
 }
 
-/// Native modifier transitions held back while the engine still owes output
-/// for an earlier key, released in order once it has emitted it. Shift lifted
-/// before a pending home-row key resolves must not reach the system first, or
-/// that key loses its capital (docs/bugs/aqua-voice-held-modifier-trigger.md).
-public struct SessionDeferredNativeModifiers<Event> {
-    private var queue: [(event: Event, usage: UInt32, isDown: Bool)] = []
-    /// Native modifiers the system sees down; meaningful while `queue` is not empty.
-    private var systemHeld: Set<UInt32> = []
+/// Identity modifiers whose hardware event passes natively while the engine
+/// still receives it. The engine's matching replay is dropped, so a watcher
+/// with taps at both the HID and session points sees one press, not two
+/// (docs/bugs/aqua-voice-held-modifier-trigger.md).
+public struct SessionNativeIdentityModifiers: Sendable {
+    private var pressed: Set<UInt32> = []
+    /// Replays to drop, by usage: true for a press, false for a release.
+    private var expected: [UInt32: Bool] = [:]
 
     public init() {}
 
-    public var isEmpty: Bool {
-        queue.isEmpty
+    public var expectsReplays: Bool {
+        !expected.isEmpty
     }
 
-    public var usages: Set<UInt32> {
-        Set(queue.map(\.usage))
-    }
-
-    /// The native modifier flags the system currently sees, or nil when
-    /// nothing is held back and the physical state applies.
-    public var systemFlags: UInt64? {
-        queue.isEmpty ? nil : Self.flags(systemHeld)
-    }
-
-    /// Hold back a transition. `heldBefore` is the physical native state
-    /// before it, which the system still sees when the queue starts.
-    public mutating func append(_ event: Event, usage: UInt32, isDown: Bool, heldBefore: Set<UInt32>) {
-        if queue.isEmpty { systemHeld = heldBefore }
-        queue.append((event, usage, isDown))
-    }
-
-    /// Every held-back transition in order, each with the native modifier
-    /// flags the system should see after it.
-    public mutating func drain() -> [(event: Event, flags: UInt64)] {
-        let drained = queue.map { item in
-            if item.isDown { systemHeld.insert(item.usage) } else { systemHeld.remove(item.usage) }
-            return (item.event, Self.flags(systemHeld))
+    /// Decide, before the engine receives it, whether a physical modifier
+    /// transition also passes natively. `owners` counts engine states emitting
+    /// the modifier, nil unless the running config emits it as itself.
+    /// `engineSettled` means nothing is in flight that it could overtake;
+    /// `engineHolds` means the output ledger holds the modifier.
+    public mutating func passNatively(
+        usage: UInt32, isDown: Bool, owners: Int?, engineSettled: Bool, engineHolds: Bool
+    ) -> Bool {
+        guard expected[usage] == nil else {
+            // The engine has not replayed the press yet; it orders the release.
+            if !isDown { pressed.remove(usage) }
+            return false
         }
-        queue.removeAll()
-        return drained
+        if isDown {
+            guard owners == 0, engineSettled else { return false }
+            pressed.insert(usage)
+            expected[usage] = true
+            return true
+        }
+        guard pressed.remove(usage) != nil else { return false }
+        // The engine never emitted the press, so only the native route releases it.
+        guard engineHolds else { return true }
+        // Another owner keeps it down, or a key is in flight: the engine decides.
+        guard owners == 1, engineSettled else { return false }
+        expected[usage] = false
+        return true
     }
 
-    private static func flags(_ usages: Set<UInt32>) -> UInt64 {
-        usages.reduce(0) { $0 | SessionKeyMap.modifierFlags(for: $1) }
+    /// Whether an engine output is the replay of a passed hardware event.
+    public mutating func dropsReplay(usage: UInt32, isDown: Bool) -> Bool {
+        guard expected[usage] == isDown else { return false }
+        expected[usage] = nil
+        return true
+    }
+
+    /// The engine went idle without emitting an expected replay.
+    public mutating func expireReplays() {
+        expected.removeAll()
     }
 }
 

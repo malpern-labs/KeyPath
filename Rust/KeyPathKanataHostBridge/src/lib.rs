@@ -198,28 +198,13 @@ struct PassthruRuntime {
     started: AtomicBool,
 }
 
-/// Set on every config load and reload; see `identity_modifier_mask`.
-#[cfg(feature = "passthru-output-spike")]
-static IDENTITY_MODIFIER_MASK: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
-
 #[cfg(feature = "passthru-output-spike")]
 fn session_input_policy(cfg: &mut kanata_parser::cfg::Cfg) {
     session_config::preserve_native_modifiers(cfg);
-    IDENTITY_MODIFIER_MASK.store(session_config::identity_modifier_mask(cfg), Ordering::Release);
-}
-
-/// Bit `i` set: HID usage `224 + i` is an engine-handled modifier that every
-/// layer of the loaded config emits as itself.
-#[cfg(feature = "passthru-output-spike")]
-#[unsafe(no_mangle)]
-pub extern "C" fn keypath_kanata_bridge_passthru_identity_modifier_mask() -> u8 {
-    IDENTITY_MODIFIER_MASK.load(Ordering::Acquire)
 }
 
 /// Whether the engine has nothing in flight: no undecided key, queued input
-/// or timed state. The worker passes an identity modifier natively only
-/// then, so it cannot overtake a key the engine has not emitted yet. Never
-/// blocks the event tap: a busy lock reads as not idle.
+/// or timed state. Never blocks the event tap: a held lock reads as busy.
 #[cfg(feature = "passthru-output-spike")]
 #[unsafe(no_mangle)]
 pub extern "C" fn keypath_kanata_bridge_passthru_engine_is_idle(runtime: *mut c_void) -> bool {
@@ -228,6 +213,35 @@ pub extern "C" fn keypath_kanata_bridge_passthru_engine_is_idle(runtime: *mut c_
     }
     let runtime = unsafe { &*(runtime.cast::<PassthruRuntime>()) };
     runtime.runtime.try_lock().is_some_and(|k| k.is_idle())
+}
+
+/// How many engine states emit keyboard modifier `usage` right now, or -1
+/// when the live config does not emit it as itself (or the lock is held).
+/// Read from the running engine, so a rejected reload cannot leave it stale.
+#[cfg(feature = "passthru-output-spike")]
+#[unsafe(no_mangle)]
+pub extern "C" fn keypath_kanata_bridge_passthru_identity_modifier_owners(
+    runtime: *mut c_void,
+    usage: u32,
+) -> i32 {
+    use kanata_parser::keys::{OsCode, PageCode};
+    if runtime.is_null() {
+        return -1;
+    }
+    let runtime = unsafe { &*(runtime.cast::<PassthruRuntime>()) };
+    let Ok(input) = OsCode::try_from(PageCode { page: 7, code: usage }) else {
+        return -1;
+    };
+    let Some(k) = runtime.runtime.try_lock() else {
+        return -1;
+    };
+    if !kanata_state_machine::is_mapped_input(input)
+        || !session_config::is_identity_modifier(&k.layout, &k.overrides, input)
+    {
+        return -1;
+    }
+    let key = kanata_keyberon::key_code::KeyCode::from(input);
+    k.layout.b().keycodes().filter(|code| *code == key).count().min(255) as i32
 }
 
 #[cfg(all(feature = "passthru-output-spike", target_os = "macos"))]

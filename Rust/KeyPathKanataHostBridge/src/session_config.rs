@@ -202,63 +202,36 @@ pub(crate) fn preserve_native_modifiers(cfg: &mut Cfg) {
     });
 }
 
+/// Whether the engine-handled keyboard modifier `input` is one every layer
+/// emits as itself. The worker then lets its hardware event through while the
+/// engine is idle and drops the engine's replay, so a held-shortcut watcher
+/// with taps at both the HID and session points sees one press, not two
+/// (Aqua Voice). The engine still receives the press.
 #[cfg(any(feature = "passthru-output-spike", test))]
-fn contains_fork(action: &Action<'_, &CustomAction>) -> bool {
-    match action {
-        Action::Fork(_) => true,
-        Action::MultipleActions(actions) => actions.iter().any(contains_fork),
-        Action::HoldTap(ht) => [&ht.hold, &ht.tap, &ht.timeout_action].iter().any(|a| contains_fork(a)),
-        Action::OneShot(os) => contains_fork(os.action),
-        Action::TapDance(td) => td.actions.iter().any(|a| contains_fork(a)),
-        Action::Chords(chords) => chords.chords.iter().any(|(_, a)| contains_fork(a)),
-        Action::Switch(switch) => switch.cases.iter().any(|(_, a, _)| contains_fork(a)),
-        _ => false,
-    }
-}
-
-/// Engine-handled keyboard modifiers that every layer leaves as themselves.
-/// Bit `i` is HID usage `224 + i`. The worker passes such a modifier natively
-/// while the engine is idle, so a held-shortcut watcher with taps at both the
-/// HID and session points sees one event, not the hardware event plus a
-/// replay (Aqua Voice).
-#[cfg(any(feature = "passthru-output-spike", test))]
-pub(crate) fn identity_modifier_mask(cfg: &Cfg) -> u8 {
+pub(crate) fn is_identity_modifier(
+    layout: &kanata_parser::cfg::KanataLayout,
+    overrides: &kanata_parser::cfg::Overrides,
+    input: OsCode,
+) -> bool {
     use kanata_parser::cfg::Overrides;
 
-    // Overrides rewrite output modifiers; chords can consume a modifier; a
-    // fork reads held keys, which a natively passed modifier would hide.
-    let layout = cfg.layout.b();
-    if cfg.overrides != Overrides::new(&[])
-        || layout.chords_v2.is_some()
-        || layout
-            .layers
-            .iter()
-            .flat_map(|layer| layer.iter().flat_map(|row| row.iter()))
-            .any(contains_fork)
-    {
-        return 0;
+    let layout = layout.b();
+    // Overrides rewrite output modifiers; chords can consume a modifier.
+    if !input.is_modifier() || *overrides != Overrides::new(&[]) || layout.chords_v2.is_some() {
+        return false;
     }
-    let mut mask = 0u8;
-    for input in cfg.mapped_keys.iter().filter(|input| input.is_modifier()) {
-        let Ok(PageCode { page: 7, code: usage @ 224..=231 }) = PageCode::try_from(*input) else {
-            continue;
-        };
-        let position = *input as usize;
-        let identity = Action::KeyCode(KeyCode::from(*input));
-        let base = match layout.layers.first().map(|layer| layer[0][position]) {
-            Some(Action::Trans) => layout.src_keys[position],
-            Some(action) => action,
-            None => continue,
-        };
-        let every_layer = layout.layers.iter().skip(1).all(|layer| {
+    let position = input as usize;
+    let identity = Action::KeyCode(KeyCode::from(input));
+    let base = match layout.layers.first().map(|layer| layer[0][position]) {
+        Some(Action::Trans) => layout.src_keys[position],
+        Some(action) => action,
+        None => return false,
+    };
+    base == identity
+        && layout.layers.iter().skip(1).all(|layer| {
             let action = layer[0][position];
             action == Action::Trans || action == identity
-        });
-        if base == identity && every_layer {
-            mask |= 1 << (usage - 224);
-        }
-    }
-    mask
+        })
 }
 
 pub(crate) fn supported(cfg: &Cfg, usages: &[u32]) -> bool {
@@ -489,12 +462,17 @@ mod tests {
             ("(defsrc lsft)(deflayer base (tap-hold 200 200 a lsft))", LCTL, LSFT),
             // Overrides can rewrite output modifiers, so nothing qualifies.
             ("(defsrc a)(deflayer base a)(defoverrides (lsft a) (b))", 0, LCTL | LSFT),
-            // A fork reads held modifiers, so nothing qualifies.
-            ("(defsrc a)(deflayer base (tap-hold 200 200 (fork a b (lsft)) c))", 0, LCTL | LSFT),
         ] {
             let source = format!("(defcfg process-unmapped-keys yes){source}");
             let cfg = kanata_parser::cfg::new_from_str(&source, Default::default()).unwrap();
-            let mask = identity_modifier_mask(&cfg);
+            let mask = [OsCode::KEY_LEFTCTRL, OsCode::KEY_LEFTSHIFT]
+                .iter()
+                .enumerate()
+                .filter(|(_, input)| {
+                    cfg.mapped_keys.contains(*input)
+                        && is_identity_modifier(&cfg.layout, &cfg.overrides, **input)
+                })
+                .fold(0u8, |mask, (bit, _)| mask | 1 << bit);
             assert_eq!(mask & includes, includes, "{source}: {mask:#010b}");
             assert_eq!(mask & excludes, 0, "{source}: {mask:#010b}");
         }

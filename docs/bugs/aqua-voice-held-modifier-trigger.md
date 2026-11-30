@@ -36,14 +36,14 @@ tap, and treated them as two presses. With KeyPath off, synthetic events showed
 the same: one copy of each event held the shortcut, two copies did nothing.
 Adding the held modifiers to the replay's flags did not help.
 
-Now a modifier that every layer leaves as itself takes the native route
-whenever the engine has nothing in flight: no undecided tap-hold key, queued
-input or timed state (`Kanata::is_idle`, queried without blocking the tap;
-inputs sent in the last 10 ms count as in flight). While a key is in flight,
-modifiers keep the engine route, so a home-row key pressed before Shift does
-not become a capital. A native modifier change that arrives while a key is in
-flight is held back and posted after the engine emits that key, so Shift
-lifted before a pending home-row key resolves still capitalizes it. Held-back
-changes go out after one second at most, and at shutdown. Configurations with
-`fork`, overrides or chords keep the old route, because those read held
-modifiers inside the engine.
+Now the engine still receives every press of a modifier that every layer
+leaves as itself. When the engine has nothing in flight (no undecided tap-hold
+key, queued input or timed state, per `Kanata::is_idle`; an input sent in the
+last 10 ms counts as in flight) and no other engine key emits that modifier,
+the hardware event also passes through and the engine's replay of it is
+dropped. Otherwise the replay is posted, as before, so the engine keeps the
+order: Shift lifted before a pending home-row key resolves still capitalizes
+it, and keys typed after it do not. Because the engine sees every press,
+tap-hold-press, `fork`, `switch` and shared modifier outputs (a hyper key
+emitting the same modifier) behave as before. Overrides and chords keep the
+plain replay route.

@@ -241,22 +241,34 @@ final class SessionOutputStateTests: XCTestCase {
         }
     }
 
-    func testDeferredNativeModifiersReplayInOrderWithSystemFlags() {
-        let control: UInt32 = 224, shift: UInt32 = 225
-        var deferred = SessionDeferredNativeModifiers<String>()
-        XCTAssertNil(deferred.systemFlags)
+    func testNativeIdentityModifierPassesOnlyWhenTheEngineCannotReorderIt() {
+        let shift: UInt32 = 225
+        var native = SessionNativeIdentityModifiers()
 
-        // Control and Shift were down natively; Shift lifts, then goes down again.
-        deferred.append("shift up", usage: shift, isDown: false, heldBefore: [control, shift])
-        let bothFlags = SessionKeyMap.modifierFlags(for: control) | SessionKeyMap.modifierFlags(for: shift)
-        XCTAssertEqual(deferred.systemFlags, bothFlags, "the system has not seen Shift lift yet")
-        deferred.append("shift down", usage: shift, isDown: true, heldBefore: [control])
-        XCTAssertEqual(deferred.usages, [shift])
+        // Busy engine, or another engine key already emits Shift: engine route.
+        XCTAssertFalse(native.passNatively(usage: shift, isDown: true, owners: 0, engineSettled: false, engineHolds: false))
+        XCTAssertFalse(native.passNatively(usage: shift, isDown: true, owners: 1, engineSettled: true, engineHolds: true))
+        XCTAssertFalse(native.passNatively(usage: shift, isDown: false, owners: 1, engineSettled: true, engineHolds: true))
 
-        let drained = deferred.drain()
-        XCTAssertEqual(drained.map(\.event), ["shift up", "shift down"])
-        XCTAssertEqual(drained.map(\.flags), [SessionKeyMap.modifierFlags(for: control), bothFlags])
-        XCTAssertTrue(deferred.isEmpty)
-        XCTAssertNil(deferred.systemFlags)
+        // Idle: the hardware press passes and the engine's replay is dropped once.
+        XCTAssertTrue(native.passNatively(usage: shift, isDown: true, owners: 0, engineSettled: true, engineHolds: false))
+        XCTAssertFalse(native.dropsReplay(usage: shift, isDown: false))
+        XCTAssertTrue(native.dropsReplay(usage: shift, isDown: true))
+        XCTAssertFalse(native.dropsReplay(usage: shift, isDown: true))
+
+        // A key in flight at release: the engine orders the release after it.
+        XCTAssertFalse(native.passNatively(usage: shift, isDown: false, owners: 1, engineSettled: false, engineHolds: true))
+        XCTAssertFalse(native.expectsReplays)
+
+        // Idle release passes; its replay is dropped.
+        XCTAssertTrue(native.passNatively(usage: shift, isDown: true, owners: 0, engineSettled: true, engineHolds: false))
+        XCTAssertTrue(native.dropsReplay(usage: shift, isDown: true))
+        XCTAssertTrue(native.passNatively(usage: shift, isDown: false, owners: 1, engineSettled: true, engineHolds: true))
+        XCTAssertTrue(native.dropsReplay(usage: shift, isDown: false))
+
+        // A press the engine never replayed is released natively, even while busy.
+        XCTAssertTrue(native.passNatively(usage: shift, isDown: true, owners: 0, engineSettled: true, engineHolds: false))
+        native.expireReplays()
+        XCTAssertTrue(native.passNatively(usage: shift, isDown: false, owners: nil, engineSettled: false, engineHolds: false))
     }
 }
