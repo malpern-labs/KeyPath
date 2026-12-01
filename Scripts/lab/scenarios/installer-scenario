@@ -26,6 +26,9 @@ record_system() {
 }
 
 installed_cli="/Applications/KeyPath.app/Contents/MacOS/keypath-cli"
+# The CLI reaches KeyPath.app over its control socket, which only the account
+# running the app may use. Run these scenarios as the console user: on a
+# prepared base that is keypathqa_<hex>, not the SSH account (vm-lab LAB-MAP).
 record_system
 
 case "$name" in
@@ -35,13 +38,13 @@ case "$name" in
     print "Capture Gatekeeper output and the first visible installer screen before granting approvals."
     ;;
   approvals)
-    print "Exercise Login Items/Background App Activity, DriverKit, Accessibility, and Input Monitoring approvals."
-    print "Capture each prompt before and after approval; never copy TCC databases into artifacts."
+    print "Exercise the Accessibility approval, the only permission the session runtime needs."
+    print "Capture the prompt before and after approval; never copy TCC databases into artifacts."
     ;;
-  helper-daemon-health)
+  runtime-health)
     require_installed_cli
     "$installed_cli" system inspect --json | tee "$artifact_dir/system-inspect.json"
-    Scripts/lab/probe-kanata-tcp 2> "$artifact_dir/tcp-readiness.stderr" | tee "$artifact_dir/tcp-readiness.json"
+    "$installed_cli" status --json | tee "$artifact_dir/runtime-status.json"
     ;;
   managed-capabilities)
     if [[ "$lane" != "managed-functional" ]]; then
@@ -61,7 +64,7 @@ case "$name" in
     ;;
   repair-reinstall)
     require_installed_cli
-    "$installed_cli" system repair --json | tee "$artifact_dir/repair.json"
+    "$installed_cli" repair --json --no-open | tee "$artifact_dir/repair.json"
     "$installed_cli" system inspect --json | tee "$artifact_dir/post-repair.json"
     ;;
   reboot-persistence-before)
@@ -72,11 +75,11 @@ case "$name" in
   reboot-persistence-after)
     require_installed_cli
     "$installed_cli" system inspect --json | tee "$artifact_dir/after-reboot.json"
-    Scripts/lab/probe-kanata-tcp 2> "$artifact_dir/tcp-readiness.stderr" | tee "$artifact_dir/tcp-readiness.json"
+    "$installed_cli" status --json | tee "$artifact_dir/runtime-status.json"
     ;;
   uninstall)
     require_installed_cli
-    "$installed_cli" system uninstall --json | tee "$artifact_dir/uninstall.json"
+    "$installed_cli" uninstall --json --yes | tee "$artifact_dir/uninstall.json"
     test ! -e /Applications/KeyPath.app
     ;;
   cancellation-failure)
@@ -101,7 +104,7 @@ case "$name" in
     ;;
   *)
     print -u2 "Unknown scenario: $name"
-    print -u2 "Available: clean-install approvals helper-daemon-health managed-capabilities launch repair-reinstall reboot-persistence-before reboot-persistence-after uninstall cancellation-failure failure-ownership-self-test artifact-capture macos-27-regression"
+    print -u2 "Available: clean-install approvals runtime-health managed-capabilities launch repair-reinstall reboot-persistence-before reboot-persistence-after uninstall cancellation-failure failure-ownership-self-test artifact-capture macos-27-regression"
     exit 2
     ;;
 esac

@@ -19,12 +19,10 @@ JSON"
 }
 
 write_status '{"apiVersion":1,"data":{"isOperational":true,"keyPathAccessibility":true,"runtimeKeyAccess":true,"kanataBinaryInstalled":true,"kanataRunning":true,"hasConflicts":false}}'
-write_tool tcp-probe 'echo "{\"CurrentLayerName\":{\"name\":\"base\"}}"'
 write_tool sfltool 'echo "background items available"'
 
 run_probe() {
     KEYPATH_LAB_CLI="$TMP/keypath-cli" \
-    KEYPATH_LAB_TCP_PROBE="$TMP/tcp-probe" \
     KEYPATH_LAB_SFLTOOL="$TMP/sfltool" \
         "$MDM_DIR/probe-managed-capabilities" --output "$1"
 }
@@ -33,7 +31,6 @@ run_probe() {
 run_probe "$TMP/pass" >/dev/null
 grep -Fq $'managed_capabilities\tpassed' "$TMP/pass/result.tsv"
 test -s "$TMP/pass/service-status.json"
-test -s "$TMP/pass/tcp-readiness.json"
 test -s "$TMP/pass/background-items.txt"
 
 write_status '{"apiVersion":1,"data":{"isOperational":true,"keyPathAccessibility":false,"runtimeKeyAccess":true,"kanataBinaryInstalled":true,"kanataRunning":true,"hasConflicts":false}}'

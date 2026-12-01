@@ -13,7 +13,6 @@ mkdir -p "$output"
 
 cli=${KEYPATH_LAB_CLI:-/Applications/KeyPath.app/Contents/MacOS/keypath-cli}
 python=${KEYPATH_LAB_PYTHON:-/usr/bin/python3}
-tcp_probe=${KEYPATH_LAB_TCP_PROBE:-$(cd "$(dirname "$0")/.." >/dev/null && pwd -P)/probe-kanata-tcp}
 sfltool=${KEYPATH_LAB_SFLTOOL:-/usr/bin/sfltool}
 [[ -x $cli ]] || { echo "managed capability probe: installed CLI missing" >&2; exit 3; }
 
@@ -45,7 +44,6 @@ if status.get("hasConflicts") is not False:
 PY
 [[ $status_exit -eq 0 ]] || { echo "managed capability probe: CLI status exited $status_exit" >&2; exit "$status_exit"; }
 
-"$tcp_probe" > "$output/tcp-readiness.json" 2> "$output/tcp-readiness.stderr"
 "$sfltool" dumpbtm > "$output/background-items.txt" 2>&1 || true
 
 printf 'managed_capabilities\tpassed\n' | tee "$output/result.tsv"
