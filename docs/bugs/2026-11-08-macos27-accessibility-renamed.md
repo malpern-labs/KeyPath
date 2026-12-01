@@ -41,3 +41,21 @@ sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" \
   "select hex(csreq) from access where service='kTCCServiceAccessibility' and client='com.keypath.KeyPath'" \
   | xxd -r -p > /tmp/r && csreq -r /tmp/r -t
 ```
+
+## 2026-12-01: macOS 27.3 renames it again
+
+macOS 27.3 beta 3 (`26C5056a`, checked in a lab guest) splits the pane in two,
+as Apple announced on 2026-11-16. The same `ACCESSIBILITY` key now reads
+"System & App Protection Override", and a new key `ACCESSIBILITY_APPS` reads
+"Accessibility". KeyPath's hard-coded "Device Control and Data Access" would name
+a pane that no longer exists.
+
+`AccessibilityPermissionPresentation.current` now reads the name for
+`ACCESSIBILITY` from that string table at run time, in the language KeyPath's
+interface uses, and falls back to the built-in name when the table or key is
+missing.
+
+**Not yet verified:** which of the two new lists KeyPath's grant lands in on
+27.3. The `ACCESSIBILITY` key followed the old pane, which is evidence but not
+proof. Check in a 27.3 guest: grant KeyPath, then see which list shows it and
+whether the `Privacy_Accessibility` deep link still opens that list.
