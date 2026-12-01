@@ -718,7 +718,7 @@ Run a named scenario after creating a lease:
 ```bash
 vm-lab keypath scenario cbx_example clean-install
 vm-lab keypath scenario cbx_example approvals
-vm-lab keypath scenario cbx_example helper-daemon-health
+vm-lab keypath scenario cbx_example runtime-health
 vm-lab keypath scenario cbx_example launch
 vm-lab keypath scenario cbx_example repair-reinstall
 vm-lab keypath scenario cbx_example reboot-persistence-before

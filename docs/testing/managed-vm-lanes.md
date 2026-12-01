@@ -1,5 +1,16 @@
 # Managed and Unmanaged VM Lanes
 
+> **Status: parked (2026-12-01).** The managed lane has not run since September.
+> Its MDM server is down and unsupervised, its enrollment points at an old IP
+> address, the macOS 26 managed base is registered only to an account that
+> cannot start Parallels guests, and this repo's generator no longer emits the
+> system-extension profile the lab requires. Current KeyPath needs none of what
+> the lane provided: no driver or background-item approvals, and macOS 27
+> ignores legacy PPPC Accessibility (see "OS boundary" below). It is kept, not
+> deleted. Reviving it is about 1–2 days of work; the steps are in vm-lab
+> `docs/LAB-MAP.md` section 4.3.
+
+
 KeyPath installer QA uses two base images for each supported macOS version. A
 base image is cloned for a test and is never itself used as a test machine.
 
