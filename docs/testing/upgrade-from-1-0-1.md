@@ -6,21 +6,12 @@ This plan now verifies the **manual cleanup instructions published in**
 [`guides/upgrading-from-1-0-1.md`](../../guides/upgrading-from-1-0-1.md).
 It does not test or imply automatic migration support.
 
-**Status: blocked on a person at the guest (November 24, 2026).** The official
-1.0.1 ZIP was downloaded and matched its release digest. Two macOS 26 Parallels
-guests had KeyPath 1.0.1 installed; neither completed 1.0.1's setup, which needs
-an administrator password for its helper and approval of the driver extension
-and background item. The lab's consent tool grants only Accessibility, so it
-cannot give those. On `cbx_67d82d322f17` (macOS 26.5.2), UI preflight found
-Peekaboo without Screen Recording and Accessibility in the guest's console
-account, and read-only checks found no KeyPath LaunchDaemons and no privileged
-helper, so there was nothing for the guide to clean up. `cbx_179c65eed51e` was
-created by another session and expired unused; it was not inspected before it
-was destroyed. No cleanup command, rule mutation, or reboot ran on either guest.
-Both were destroyed through `vm-lab` with cleanup complete. To finish, a person
-at a fresh guest's screen completes 1.0.1's setup prompts; the cleanup steps,
-rule checks and reboot can then run through the lab. Do not bypass the lab
-admission path or use a developer Mac. Keep the lab's base fingerprint check.
+**Status: deferred (December 1, 2026).** KeyPath has virtually no 1.0.1
+users, so a guest run is not worth its cost. The cleanup guide has been
+checked by reading only; its commands have not run on a real 1.0.1 install.
+A run needs a person at the guest to complete 1.0.1's setup (an
+administrator password, the driver extension, the background item, and
+adding `kanata-launcher` by hand). Run it only if 1.0.1 users turn up.
 
 ## Rehearsal
 
@@ -78,3 +69,4 @@ admission path or use a developer Mac. Keep the lab's base fingerprint check.
 | 2026-11-21 | `cf4797c97b82e04081057bb7688389ab8f681d51e1e8b084a6887f8a68614296` | 26 | `cbx_7d9285bef732` | not run | not run | not run | not run | Parallels failed during lease SSH-key installation (`PrlJob_GetResult: Invalid argument`); vm-lab destroyed the owned lease and confirmed cleanup complete; no guest-side steps ran. |
 | 2026-11-22 | `cf4797c97b82e04081057bb7688389ab8f681d51e1e8b084a6887f8a68614296` | 26.5.2 | `cbx_67d82d322f17` | blocked | not run | not run | not run | Guest booted and the installed app reports 1.0.1. UI preflight found Peekaboo Screen Recording and Accessibility ungranted in the guest console account; stopped before UI or cleanup. 1.0.1 setup never ran: no KeyPath LaunchDaemons or helper were installed. Destroyed through `vm-lab` on November 22, cleanup complete. |
 | 2026-11-22 | `cf4797c97b82e04081057bb7688389ab8f681d51e1e8b084a6887f8a68614296` | 26 | `cbx_179c65eed51e` | not run | not run | not run | not run | 1.0.1 installed by another session, which recorded setup as not completed; not inspected here. Expired unused; destroyed through `vm-lab` on November 24, cleanup complete. Artifact download was partial (`download_status 5`). |
+| 2026-12-01 | `cf4797c97b82e04081057bb7688389ab8f681d51e1e8b084a6887f8a68614296` | 27 | `cbx_4f56f074941f` | not run | not run | not run | not run | 1.0.1 installed through `vm-lab keypath daily --fresh`; setup was started by hand and stopped at `kanata-launcher`'s permission step when the rehearsal was deferred. Destroyed through `vm-lab`, cleanup complete. |
