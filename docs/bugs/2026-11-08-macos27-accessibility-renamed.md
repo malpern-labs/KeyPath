@@ -55,7 +55,14 @@ a pane that no longer exists.
 interface uses, and falls back to the built-in name when the table or key is
 missing.
 
-**Not yet verified:** which of the two new lists KeyPath's grant lands in on
-27.3. The `ACCESSIBILITY` key followed the old pane, which is evidence but not
-proof. Check in a 27.3 guest: grant KeyPath, then see which list shows it and
-whether the `Privacy_Accessibility` deep link still opens that list.
+**Verified 2026-12-02** in a lab guest on 27.3 beta 3 (`26C5056a`), current
+master: KeyPath's "Open Settings" link (`Privacy_Accessibility`) opens "System &
+App Protection Override", the grant lands there (shown as "Control your entire
+Mac and all apps"), the pane still has the + button, and KeyPath then runs and
+remaps (tap Caps Lock closed an open menu as Escape, pressed on a real keyboard).
+The new separate "Accessibility" list is not involved.
+
+Lab note: Parallels' simulated Caps Lock (`prlctl send-key-event`, key 66 or
+scan code 58) toggles Caps Lock in the guest instead of reaching KeyPath as a
+tap, so it cannot test Caps Lock rules. On 27.3, permission grants made in a
+template also do not carry into its clones.
