@@ -31,6 +31,7 @@ NEW_VERSION=""
 TEMP_GHPAGES_WORKTREE=""
 RELEASE_WORKTREE=""
 RELEASE_PUSHED=false
+RELEASE_CREATED=false
 RELEASE_PR_URL=""
 
 cleanup() {
@@ -41,7 +42,7 @@ cleanup() {
     if [ -n "$RELEASE_WORKTREE" ] && [ -d "$RELEASE_WORKTREE" ]; then
         git worktree remove --force "$RELEASE_WORKTREE" 2>/dev/null || true
     fi
-    if [ "$status" -ne 0 ] && [ "$RELEASE_PUSHED" = false ] && [ -n "${RELEASE_BRANCH:-}" ]; then
+    if [ "$status" -ne 0 ] && [ "$RELEASE_PUSHED" = false ] && [ "$RELEASE_CREATED" = true ]; then
         # Nothing reached GitHub yet: drop the local branch and tag so a rerun starts clean.
         git branch -D "$RELEASE_BRANCH" >/dev/null 2>&1 || true
         git tag -d "v${VERSION}" >/dev/null 2>&1 || true
@@ -315,6 +316,7 @@ done
 echo "📝 Committing the version bump and signed appcast on ${RELEASE_BRANCH}..."
 # The tag points at this commit, so the published source carries its own version.
 RELEASE_WORKTREE=$(mktemp -d)
+RELEASE_CREATED=true
 git worktree add -q -b "$RELEASE_BRANCH" "$RELEASE_WORKTREE" HEAD
 ditto "$SPARKLE_APPCAST" "$RELEASE_WORKTREE/appcast.xml"
 ditto "$INFO_PLIST" "$RELEASE_WORKTREE/Sources/KeyPathApp/Info.plist"
