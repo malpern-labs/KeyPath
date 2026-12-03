@@ -47,7 +47,7 @@ F13–F20 (#1307, #1309); noted where relevant.
 | `session_config.rs:12-28` `custom_supported` | allow-list of custom actions (PushMessage, FakeKey*, Delay*, …). |
 | `session_config.rs:30-113` `action_supported` | the action tree walk; managed mode also rejects `Trans`/`Src`/`Repeat` and F18 output. |
 | `session_config.rs:115-175` `supported`, `:179-259` `supported_with_managed_caps` | up-front rejects: device filters, overrides, zippy, start_alias; managed adds "Caps in defsrc, F18 not in defsrc". The two functions repeat the same structure. |
-| `lib.rs:44, :94, :96` | the three rejection strings. The "advanced driver backend" text appears twice. |
+| `lib.rs:75, :159, :161` | the three rejection strings. The "session engine does not support" text appears twice (it said "advanced driver backend" before 2026-12). |
 | `Sources/KeyPathCore/SessionRuntime/SessionKeyMap.swift:9-31` | the Swift list of representable keys; Fn, volume keys and `menu` are absent. The usage list passed to Rust is derived from it. |
 | `SessionCapsRuntimeSupport.swift:49-71` `validate` | legacy profile first, then managed; the user sees the *legacy* reason when both fail. |
 | `ConfigurationService+Validation.swift:9-29` | wraps the Rust reason: "This configuration cannot run in the driverless session: … Existing rules were preserved." |

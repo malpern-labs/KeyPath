@@ -25,7 +25,8 @@ The details and the measurements behind them follow.
   and posts keyboard CGEvents. The bridge's admission check (`session_config.rs`)
   rejects any profile whose actions emit something outside the keyboard-page
   output map. That is why `brdn`/`brup`/`prev`/`pp`/`next`/`mute`/`vold`/`volu`
-  produce "configuration requires the advanced driver backend".
+  produce the refusal "configuration uses something the session engine does
+  not support" (worded "requires the advanced driver backend" before 2026-12).
 - **Kanata's names already carry consumer usages.** On macOS,
   `External/kanata/parser/src/keys/macos.rs` maps:
 

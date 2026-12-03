@@ -634,7 +634,7 @@ struct MainAppStateControllerBehaviorTests {
         var validations = 0, permissionProbes = 0, healthProbes = 0
         lifecycle.testSessionConfigurationValidation = {
             validations += 1
-            return .invalid(reason: "Caps Lock remapping requires the advanced driver backend")
+            return .invalid(reason: "Caps Lock remapping is not supported by the session engine")
         }
         controller.configure(serviceLifecycle: lifecycle, observeRuntime: false, onSystemHealthy: {})
         controller.setValidator(StubSystemValidator(context: SystemContextBuilder(componentsInstalled: true).build()))
