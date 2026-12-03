@@ -7,6 +7,50 @@ Versioning once public release tags are established.
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-03
+
+A new engine. KeyPath now runs entirely as you, with no privileged helper,
+background daemon or virtual keyboard driver, and needs one permission.
+
+### Requirements
+
+- macOS 27 or later on Apple Silicon. Macs on macOS 15 or 26 should stay on 1.0.1.
+
+### Changed
+
+- Remapping runs in a process KeyPath starts in your own session. The
+  privileged helper, the launch daemon and the Karabiner virtual keyboard
+  driver from 1.0.x are gone, and installing KeyPath no longer asks for an
+  administrator password or a driver approval.
+- One permission instead of several: KeyPath needs only macOS's control
+  permission ("Device Control and Data Access" on macOS 27.0 to 27.2,
+  "System & App Protection Override" on 27.3). Input Monitoring and Full Disk
+  Access are no longer requested. KeyPath shows the pane's name as macOS
+  itself names it, in your language.
+- Moving from 1.0.1: the old helper and services are not removed
+  automatically. Follow [Moving from KeyPath 1.0.1](https://malpern.github.io/KeyPath/guides/upgrading-from-1-0-1/)
+  once; your rules are kept.
+
+### Added
+
+- Mapper: a key can switch to a layer only while it is held, held-layer
+  targets appear as named actions, and assignments can be swapped, copied and
+  pasted from the Edit menu.
+- Overlay: keys show the legend of the current layer's trigger, held layers
+  are announced in every overlay mode, keys with several actions show a hover
+  card without opening Mapper, and Hyper has its own four-point symbol.
+- Japanese translation of the interface, reviewed end to end.
+- Links that open KeyPath (`keypath://`) now ask before running an action
+  that changes something, and refuse actions KeyPath does not know.
+
+### Fixed
+
+- Dictation apps that start on a held modifier, such as Aqua Voice holding
+  Control and Shift, no longer stop at once while KeyPath is running.
+- The guided tour keeps its controls in view in short windows.
+- Caps Lock conflicts are attributed to the rule that causes them.
+
+
 ## [1.0.0] - 2026-06-13
 
 First stable public release.
