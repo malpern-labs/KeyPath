@@ -29,10 +29,31 @@ REFRESH_KEYBOARD_DATA=false
 RUN_DOCTOR=true
 NEW_VERSION=""
 TEMP_GHPAGES_WORKTREE=""
+RELEASE_WORKTREE=""
+RELEASE_PUSHED=false
+RELEASE_CREATED=false
+RELEASE_PR_URL=""
 
 cleanup() {
+    local status=$?
     if [ -n "$TEMP_GHPAGES_WORKTREE" ]; then
         git worktree remove "$TEMP_GHPAGES_WORKTREE" 2>/dev/null || true
+    fi
+    if [ -n "$RELEASE_WORKTREE" ] && [ -d "$RELEASE_WORKTREE" ]; then
+        git worktree remove --force "$RELEASE_WORKTREE" 2>/dev/null || true
+    fi
+    if [ "$status" -ne 0 ] && [ "$RELEASE_PUSHED" = false ] && [ "$RELEASE_CREATED" = true ]; then
+        # Nothing reached GitHub yet: drop the local branch and tag so a rerun starts clean.
+        git branch -D "$RELEASE_BRANCH" >/dev/null 2>&1 || true
+        git tag -d "v${VERSION}" >/dev/null 2>&1 || true
+    fi
+    if [ "$status" -ne 0 ] && [ "$RELEASE_PUSHED" = true ] && [ -z "$RELEASE_PR_URL" ]; then
+        echo "" >&2
+        echo "❌ The release stopped after v${VERSION} and release/v${VERSION} were pushed." >&2
+        echo "   Finish by hand: gh release create v${VERSION} <zip> <dmg> --verify-tag, then" >&2
+        echo "   gh pr create --base master --head release/v${VERSION} and gh pr merge --auto --merge." >&2
+        echo "   Or start over: git push origin :refs/tags/v${VERSION} :refs/heads/release/v${VERSION}" >&2
+        echo "   and git tag -d v${VERSION}; git branch -D release/v${VERSION}" >&2
     fi
 }
 trap cleanup EXIT
@@ -115,6 +136,10 @@ if [ "$DRY_RUN" = false ]; then
     fi
 fi
 
+# Captured before the version bump below, so only edits made outside this
+# script trigger the uncommitted-changes prompt.
+UNCOMMITTED_BEFORE_BUMP=$(git status --short --untracked-files=no 2>/dev/null)
+
 # Bump version if specified
 if [ -n "$NEW_VERSION" ]; then
     RELEASE_BUILD_NUMBER="${KEYPATH_RELEASE_BUILD_NUMBER:-}"
@@ -137,8 +162,18 @@ if [ -n "$NEW_VERSION" ]; then
     if [ "$DRY_RUN" = true ]; then
         echo "   [DRY RUN] Would update Info.plist"
     else
-        /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $NEW_VERSION" "$INFO_PLIST"
-        /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $RELEASE_BUILD_NUMBER" "$INFO_PLIST"
+        # Edit the two values in place: PlistBuddy rewrites the whole file,
+        # reordering keys and dropping its comments.
+        python3 - "$INFO_PLIST" "$NEW_VERSION" "$RELEASE_BUILD_NUMBER" <<'PLIST_BUMP'
+import re, sys
+path, version, build = sys.argv[1:]
+text = open(path).read()
+for key, value in (("CFBundleShortVersionString", version), ("CFBundleVersion", build)):
+    text, n = re.subn(r"(<key>%s</key>\s*<string>)[^<]*(</string>)" % key, r"\g<1>%s\g<2>" % value, text)
+    if n != 1:
+        sys.exit("could not set %s in %s" % (key, path))
+open(path, "w").write(text)
+PLIST_BUMP
         echo "   ✅ Updated Info.plist"
     fi
     
@@ -159,18 +194,18 @@ if [ "$REFRESH_KEYBOARD_DATA" = true ]; then
 fi
 echo ""
 
-# Check for uncommitted changes
-if ! git diff --quiet HEAD -- 2>/dev/null; then
+# Check for uncommitted changes made before this script ran
+if [ -n "$UNCOMMITTED_BEFORE_BUMP" ]; then
     echo "⚠️  Warning: You have uncommitted changes"
-    git status --short
+    echo "$UNCOMMITTED_BEFORE_BUMP"
     echo ""
     
+    # The tag holds only committed source plus the release commit, so a build
+    # with other edits would not match the tagged source.
     if [ "$DRY_RUN" = false ]; then
-        read -p "Continue anyway? [y/N] " -n 1 -r
-        echo
-        if [[ ! $REPLY =~ ^[Yy]$ ]]; then
-            exit 1
-        fi
+        echo "❌ Commit or stash these changes before releasing." >&2
+        git checkout -q -- "$INFO_PLIST"
+        exit 1
     fi
 fi
 
@@ -200,19 +235,17 @@ if [ "$DRY_RUN" = true ]; then
     STEP=$((STEP + 1))
     echo ""
     echo "   Then you would:"
-    echo "   ${STEP}. git tag v${VERSION}"
+    echo "   ${STEP}. Commit the version bump and signed appcast on release/v${VERSION}"
     STEP=$((STEP + 1))
-    echo "   ${STEP}. Create GitHub Release and upload ZIP + DMG"
+    echo "   ${STEP}. Tag that commit v${VERSION} and push the branch and tag"
     STEP=$((STEP + 1))
-    echo "   ${STEP}. Publish the generated signed appcast.xml"
+    echo "   ${STEP}. Create GitHub Release with the CHANGELOG notes and upload ZIP + DMG"
     STEP=$((STEP + 1))
-    echo "   ${STEP}. git add appcast.xml && git commit -m 'chore: update appcast for v${VERSION}'"
+    echo "   ${STEP}. Open the release PR to master, set to auto-merge"
     STEP=$((STEP + 1))
     echo "   ${STEP}. Update and push gh-pages download links"
     STEP=$((STEP + 1))
     echo "   ${STEP}. Update and push Homebrew cask if the local tap is installed"
-    STEP=$((STEP + 1))
-    echo "   ${STEP}. Push appcast commit and tag: git push origin master --tags"
     echo ""
     exit 0
 fi
@@ -226,6 +259,15 @@ if [ "$REFRESH_KEYBOARD_DATA" = true ]; then
     echo "🗂️ Refreshing keyboard detection data..."
     chmod +x ./Scripts/refresh-keyboard-detection-data.sh
     ./Scripts/refresh-keyboard-detection-data.sh
+fi
+
+# The release commit, its tag and the release PR are built on HEAD, so HEAD
+# must be exactly origin/master: no other branch, no unpushed commits.
+git fetch -q origin master
+if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/master)" ]; then
+    echo "❌ HEAD is not origin/master. Release from an up-to-date master: git pull --ff-only" >&2
+    git checkout -q -- "$INFO_PLIST"
+    exit 1
 fi
 
 # Build the release
@@ -263,12 +305,32 @@ echo ""
 
 # --- Automated release steps ---
 
-echo "🏷️  Creating git tag v${VERSION}..."
-if git rev-parse "v${VERSION}" >/dev/null 2>&1; then
-    echo "❌ Tag v${VERSION} already exists. Bump the version or delete the tag manually." >&2
-    exit 1
-fi
-git tag "v${VERSION}"
+RELEASE_BRANCH="release/v${VERSION}"
+for existing in "refs/tags/v${VERSION}" "refs/heads/${RELEASE_BRANCH}"; do
+    if git rev-parse -q --verify "$existing" >/dev/null; then
+        echo "❌ ${existing#refs/*/} already exists. Delete it or bump the version." >&2
+        exit 1
+    fi
+done
+
+echo "📝 Committing the version bump and signed appcast on ${RELEASE_BRANCH}..."
+# The tag points at this commit, so the published source carries its own version.
+RELEASE_WORKTREE=$(mktemp -d)
+RELEASE_CREATED=true
+git worktree add -q -b "$RELEASE_BRANCH" "$RELEASE_WORKTREE" HEAD
+ditto "$SPARKLE_APPCAST" "$RELEASE_WORKTREE/appcast.xml"
+ditto "$INFO_PLIST" "$RELEASE_WORKTREE/Sources/KeyPathApp/Info.plist"
+git checkout -q -- "$INFO_PLIST"
+git -C "$RELEASE_WORKTREE" add appcast.xml Sources/KeyPathApp/Info.plist
+git -C "$RELEASE_WORKTREE" commit -q -m "chore: release ${VERSION} (version bump and signed appcast)"
+RELEASE_COMMIT=$(git -C "$RELEASE_WORKTREE" rev-parse HEAD)
+git worktree remove --force "$RELEASE_WORKTREE"
+RELEASE_WORKTREE=""
+
+echo "🏷️  Creating and pushing tag v${VERSION}..."
+git tag "v${VERSION}" "$RELEASE_COMMIT"
+git push -q origin "$RELEASE_BRANCH" "v${VERSION}"
+RELEASE_PUSHED=true
 
 echo "📤 Creating GitHub Release..."
 # Mark as pre-release only for versions carrying a semver pre-release suffix
@@ -281,18 +343,33 @@ if [[ "$VERSION" == *-* ]]; then
 else
     echo "   $VERSION is stable → publishing as Latest release"
 fi
+RELEASE_NOTES_FILE=$(mktemp)
+awk -v v="$VERSION" '$0 ~ "^## \\[" v "\\]" {f=1; next} /^## \[/ {if (f) exit} f' CHANGELOG.md > "$RELEASE_NOTES_FILE"
+if [ ! -s "$RELEASE_NOTES_FILE" ]; then
+    echo "   ⚠️  No CHANGELOG.md section for ${VERSION}; write the notes on the release page"
+    echo "See CHANGELOG.md for details." > "$RELEASE_NOTES_FILE"
+fi
 gh release create "v${VERSION}" \
     "$SPARKLE_ZIP" \
     "$SPARKLE_DMG" \
     --title "KeyPath ${VERSION}" \
     ${PRERELEASE_FLAG:+"$PRERELEASE_FLAG"} \
-    --notes "See [release notes](https://github.com/malpern-labs/KeyPath/releases/tag/v${VERSION}) for details."
+    --verify-tag \
+    --notes-file "$RELEASE_NOTES_FILE"
+rm -f "$RELEASE_NOTES_FILE"
 
-echo "📝 Updating appcast.xml..."
-ditto "$SPARKLE_APPCAST" appcast.xml
-git add appcast.xml
-git commit -m "chore: update signed appcast for v${VERSION}"
-echo "   ✅ Signed appcast updated"
+echo "🔀 Opening the release PR..."
+# master accepts changes only through the merge queue. Sparkle users get the
+# update once this merges, because SUFeedURL reads appcast.xml from master.
+RELEASE_PR_URL=$(gh pr create --base master --head "$RELEASE_BRANCH" \
+    --title "chore: release ${VERSION} (version bump and signed appcast)" \
+    --body "Signed Sparkle appcast and version bump for [v${VERSION}](https://github.com/malpern-labs/KeyPath/releases/tag/v${VERSION}). Sparkle users get the update when this merges.")
+RELEASE_PR_STATUS="queued to merge"
+if ! gh pr merge "$RELEASE_PR_URL" --auto --merge; then
+    RELEASE_PR_STATUS="NOT queued: merge it by hand"
+    echo "   ⚠️  Could not enable auto-merge. Until $RELEASE_PR_URL merges, Sparkle users do not get ${VERSION}." >&2
+fi
+echo "   Release PR: $RELEASE_PR_URL ($RELEASE_PR_STATUS)"
 
 echo "🌐 Updating gh-pages download link..."
 GHPAGES_WORKTREE=$(find_worktree_for_branch gh-pages)
@@ -334,7 +411,18 @@ fi
 
 echo "🍺 Updating Homebrew cask..."
 HOMEBREW_TAP="/opt/homebrew/Library/Taps/malpern/homebrew-tap"
-if [ -d "$HOMEBREW_TAP" ]; then
+HOMEBREW_STATUS="not updated"
+HOMEBREW_TEMP_CLONE=""
+if [ ! -d "$HOMEBREW_TAP" ]; then
+    # Not tapped on this Mac: update the tap repository from a temporary clone.
+    HOMEBREW_TEMP_CLONE=$(mktemp -d)
+    if git clone -q https://github.com/malpern/homebrew-tap "$HOMEBREW_TEMP_CLONE"; then
+        HOMEBREW_TAP="$HOMEBREW_TEMP_CLONE"
+    else
+        HOMEBREW_TAP=""
+    fi
+fi
+if [ -n "$HOMEBREW_TAP" ] && [ -d "$HOMEBREW_TAP" ]; then
     DMG_SHA256=$(shasum -a 256 "$SPARKLE_DMG" | awk '{print $1}')
     CASK_FILE="$HOMEBREW_TAP/Casks/keypath.rb"
     if [ -f "$CASK_FILE" ]; then
@@ -342,24 +430,31 @@ if [ -d "$HOMEBREW_TAP" ]; then
         sed -i '' "s|sha256 \".*\"|sha256 \"${DMG_SHA256}\"|" "$CASK_FILE"
         cd "$HOMEBREW_TAP"
         git add Casks/keypath.rb
-        git commit -m "chore: update keypath cask to v${VERSION}"
-        git push
-        echo "   ✅ Homebrew cask updated to v${VERSION}"
+        if git diff --cached --quiet; then
+            HOMEBREW_STATUS="already at v${VERSION}"
+            echo "   ✅ Homebrew cask already at v${VERSION}"
+        elif git commit -q -m "chore: update keypath cask to v${VERSION}" && git push -q; then
+            HOMEBREW_STATUS="updated to v${VERSION}"
+            echo "   ✅ Homebrew cask updated to v${VERSION}"
+        else
+            echo "   ⚠️  Could not push the Homebrew cask; update malpern/homebrew-tap by hand" >&2
+        fi
         cd "$REPO_ROOT"
     else
         echo "   ⚠️  Cask file not found at $CASK_FILE — update manually"
     fi
 else
-    echo "   ⚠️  Homebrew tap not found — run: brew tap malpern/tap"
+    echo "   ⚠️  Could not reach the Homebrew tap; update malpern/homebrew-tap by hand"
+fi
+if [ -n "$HOMEBREW_TEMP_CLONE" ]; then
+    rm -rf "$HOMEBREW_TEMP_CLONE"
 fi
 
 echo ""
 echo "🎉 Release v${VERSION} published!"
 echo "   • GitHub Release: https://github.com/malpern-labs/KeyPath/releases/tag/v${VERSION}"
-echo "   • Sparkle update will reach users within 24 hours"
+echo "   • Release PR: ${RELEASE_PR_URL} (${RELEASE_PR_STATUS}; Sparkle users get the update once it merges)"
 echo "   • Website download link updated"
-echo "   • Homebrew cask updated"
+echo "   • Homebrew cask: ${HOMEBREW_STATUS}"
 echo ""
-echo "📋 Remaining manual steps:"
-echo "   1. Write release notes on the GitHub Release page"
-echo "   2. Push the appcast commit: git push"
+echo "📋 Check that the release PR merges, then run: git pull --ff-only"

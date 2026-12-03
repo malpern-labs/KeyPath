@@ -50,7 +50,7 @@ final class DeploymentScriptContractTests: XCTestCase {
         // The checks refuse before the version bump writes Info.plist, so a refused
         // release leaves the tree untouched.
         let confirmation = try XCTUnwrap(release.range(of: "keypath_xcode_confirmed"))
-        let bump = try XCTUnwrap(release.range(of: "PlistBuddy -c \"Set :CFBundleShortVersionString"))
+        let bump = try XCTUnwrap(release.range(of: "<<'PLIST_BUMP'"))
         let build = try XCTUnwrap(release.range(of: "SKIP_NOTARIZE=1 ./build.sh"))
         XCTAssertTrue(confirmation.lowerBound < bump.lowerBound && bump.lowerBound < build.lowerBound)
 
