@@ -582,17 +582,20 @@ OUT=.keypath-lab/scenario-output/approvals/peekaboo
 vm-lab keypath ui cbx_example -- preflight
 vm-lab keypath ui cbx_example -- snapshot \
   --app 'System Settings' --output "$OUT/input-monitoring.json"
-vm-lab keypath run cbx_example -- \
-  permission-drag \
+```
+
+Legacy, 1.0.1-era builds only: the `permission-drag` helper below targets
+`kanata-launcher`, which current builds no longer ship (ADR-047). The vm-lab
+CLI no longer exposes the helper directly (`guest-helper` accepts only
+`peekaboo-ui`), so this is a record of the old invocation, not a command to
+run:
+
+```text
+permission-drag \
   --path /Applications/KeyPath.app/Contents/Library/KeyPath/kanata-launcher \
   --target-identifier KeyPath_Title \
   --output "$OUT/permission-drag.json"
 ```
-
-The `permission-drag` example is legacy. It targets `kanata-launcher`, which
-current builds no longer ship (ADR-047), so it applies only to 1.0.1-era
-builds. The vm-lab CLI no longer exposes the helper directly: `guest-helper`
-accepts only `peekaboo-ui`.
 
 The Accessibility and Input Monitoring plus-button panels filter the raw
 `kanata-launcher` executable and leave Open disabled. `permission-drag` uses

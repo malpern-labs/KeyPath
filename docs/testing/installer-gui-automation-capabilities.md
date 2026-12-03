@@ -105,16 +105,17 @@ vm-lab keypath create \
 
 vm-lab keypath nameplate "$LEASE" enable
 
-> `peekaboo-ui` moved to the vm-lab repository and is no longer shipped into
-> the guest with this repo. The desktop base provides `peekaboo` itself at
-> `/usr/local/bin/peekaboo`; call it directly, or see vm-lab's
-> `docs/ui-automation.md` for the targeting contract.
-
-vm-lab keypath run "$LEASE" -- \
-  peekaboo-ui snapshot \
+vm-lab keypath ui "$LEASE" -- preflight
+vm-lab keypath ui "$LEASE" -- snapshot \
   --app 'System Settings' \
   --output .keypath-lab/scenario-output/approvals/system-settings.json
 ```
+
+> `peekaboo-ui` moved to the vm-lab repository and is no longer shipped into
+> the guest with this repo; reach it with `vm-lab keypath ui <lease> -- ...`.
+> The lab pins Peekaboo 4.9.10, and older bases keep their Peekaboo 3 at
+> `/usr/local/bin/peekaboo`. vm-lab's `docs/ui-automation.md` has the 3 → 4
+> command map and the targeting contract.
 
 The optional Nameplate label is click-through operator instrumentation. It is
 installed only in the disposable guest, never in a base image. Keep it visible
