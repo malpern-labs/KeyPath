@@ -13,7 +13,7 @@
   <a href="https://keypath-app.com"><strong>keypath-app.com</strong></a> · <a href="https://github.com/malpern-labs/KeyPath/releases">Download</a> · <a href="https://malpern.github.io/KeyPath/docs.html">Docs</a> · <a href="https://github.com/malpern-labs/KeyPath/issues">Issues</a>
 
   [![macOS 27+](https://img.shields.io/badge/macOS-27%2B-blue.svg)](https://www.apple.com/macos/)
-  [![Swift 6.2](https://img.shields.io/badge/Swift-6.2-orange.svg)](https://swift.org)
+  [![Swift 6.4](https://img.shields.io/badge/Swift-6.4-orange.svg)](https://swift.org)
   [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 </div>
@@ -75,7 +75,7 @@ KeyPath's live keyboard overlay shows your active mappings on a visual represent
 Keep your config. Keep your workflow. Just add a native Mac app on top.
 
 - **Zero migration** — KeyPath auto-imports your existing `kanata.kbd`
-- **Edit anywhere** — changes hot-reload instantly via TCP
+- **Edit anywhere** — changes hot-reload instantly
 - **One line added** — `(include keypath-apps.kbd)` enables app integration features
 
 Copy your config to `~/.config/keypath/keypath.kbd` and run the setup wizard.
@@ -92,7 +92,7 @@ Copy your config to `~/.config/keypath/keypath.kbd` and run the setup wizard.
 
 ### Under the hood
 
-KeyPath runs Kanata in your user session, with no system service or driver. The app talks to it over localhost TCP for instant config reloads. You get:
+KeyPath runs Kanata in your user session, with no system service or driver. The app talks to it over a private local socket that only KeyPath can open, for instant config reloads. You get:
 
 - Guided permission setup
 - Health monitoring

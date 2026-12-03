@@ -94,7 +94,7 @@ Services handle specific responsibilities: `ConfigurationService` manages config
 Views talk to `KanataViewModel`, which talks to `RuntimeCoordinator`. View models are `@Observable`.
 
 ### 3. Kanata Integration
-KeyPath has one runtime: Kanata runs as an unprivileged worker in the user's session, launched from KeyPath.app. There is no privileged helper, LaunchDaemon or keyboard driver; that stack was retired ([ADR-045](docs/adr/adr-045-retire-privileged-runtime-stack.md), [ADR-047](docs/adr/adr-047-pre-release-cleanup.md)) and must not be reintroduced. Config changes are applied with a reload over a local TCP connection, through `ConfigReloadCoordinator`. File watching enables hot‑reload.
+KeyPath has one runtime: Kanata runs as an unprivileged worker in the user's session, launched from KeyPath.app. There is no privileged helper, LaunchDaemon or keyboard driver; that stack was retired ([ADR-045](docs/adr/adr-045-retire-privileged-runtime-stack.md), [ADR-047](docs/adr/adr-047-pre-release-cleanup.md)) and must not be reintroduced. Config changes are applied with a reload over the engine socket, a per-user Unix socket only the app can connect to ([ADR-046](docs/adr/adr-046-session-engine-control-channel.md)), through `ConfigReloadCoordinator`. File watching enables hot‑reload.
 
 Install, repair and uninstall go through `InstallerEngine`. See the responsibility map in [`AGENTS.md`](AGENTS.md).
 
