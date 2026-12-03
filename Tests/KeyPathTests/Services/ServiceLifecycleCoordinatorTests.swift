@@ -293,7 +293,7 @@ final class ServiceLifecycleCoordinatorTests: KeyPathTestCase {
 
     func testUnsupportedConfigurationRefusesBeforeLaunchAndPersistsFailure() async {
         var launches = 0
-        coordinator.testSessionConfigurationValidation = { .invalid(reason: "Caps Lock remapping requires the advanced driver backend") }
+        coordinator.testSessionConfigurationValidation = { .invalid(reason: "Caps Lock remapping is not supported by the session engine") }
         coordinator.testSessionStart = { _ in launches += 1; return true }
         let admissionResult1 = await coordinator.startKanata(reason: "unsupported config")
         XCTAssertFalse(admissionResult1)
@@ -304,7 +304,7 @@ final class ServiceLifecycleCoordinatorTests: KeyPathTestCase {
         guard case let .failed(reason) = await coordinator.currentRuntimeStatus() else {
             return XCTFail("The refusal must survive absence of a worker report")
         }
-        XCTAssertTrue(reason.contains("Caps Lock remapping requires the advanced driver backend"))
+        XCTAssertTrue(reason.contains("Caps Lock remapping is not supported by the session engine"))
         XCTAssertTrue(reason.contains("Edit the configuration"))
         XCTAssertTrue(reason.contains("existing rules were preserved"))
     }

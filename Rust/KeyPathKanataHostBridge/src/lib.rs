@@ -72,7 +72,7 @@ pub extern "C" fn keypath_kanata_bridge_validate_session_config(
             true
         }
         Ok(_) => {
-            write_error(error_buffer, error_buffer_len, "configuration requires the advanced driver backend (device filters, Caps Lock remapping, unsupported keys or actions)");
+            write_error(error_buffer, error_buffer_len, "configuration uses something the session engine does not support (device filters, Caps Lock remapping, unsupported keys or actions)");
             false
         }
         Err(_) => {
@@ -158,7 +158,7 @@ pub extern "C" fn keypath_kanata_bridge_validate_session_config_with_managed_cap
                 if managed_caps {
                     "configuration is unsafe for managed Caps Lock (Caps/reserved-key output, reserved input, unresolved source/repeat, overrides/chords, or unsupported keys/actions)"
                 } else {
-                    "configuration requires the advanced driver backend (device filters, Caps Lock remapping, unsupported keys or actions)"
+                    "configuration uses something the session engine does not support (device filters, Caps Lock remapping, unsupported keys or actions)"
                 },
             );
             false

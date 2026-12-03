@@ -215,7 +215,7 @@ final class GeneratedSessionProfileEligibilityTests: KeyPathTestCase {
         if expected {
             XCTAssertEqual(result, .valid, file: file, line: line)
         } else if case let .invalid(reason) = result {
-            XCTAssertTrue(reason.contains("advanced driver backend"), reason, file: file, line: line)
+            XCTAssertTrue(reason.contains("(device filters, Caps Lock remapping"), reason, file: file, line: line)
         } else {
             XCTFail("Expected semantic rejection, received \(result)", file: file, line: line)
         }
