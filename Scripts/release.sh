@@ -115,6 +115,10 @@ if [ "$DRY_RUN" = false ]; then
     fi
 fi
 
+# Captured before the version bump below, so only edits made outside this
+# script trigger the uncommitted-changes prompt.
+UNCOMMITTED_BEFORE_BUMP=$(git status --short --untracked-files=no 2>/dev/null)
+
 # Bump version if specified
 if [ -n "$NEW_VERSION" ]; then
     RELEASE_BUILD_NUMBER="${KEYPATH_RELEASE_BUILD_NUMBER:-}"
@@ -169,10 +173,10 @@ if [ "$REFRESH_KEYBOARD_DATA" = true ]; then
 fi
 echo ""
 
-# Check for uncommitted changes (the version bump above is expected)
-if ! git diff --quiet HEAD -- . ":(exclude)Sources/KeyPathApp/Info.plist" 2>/dev/null; then
+# Check for uncommitted changes made before this script ran
+if [ -n "$UNCOMMITTED_BEFORE_BUMP" ]; then
     echo "⚠️  Warning: You have uncommitted changes"
-    git status --short
+    echo "$UNCOMMITTED_BEFORE_BUMP"
     echo ""
     
     if [ "$DRY_RUN" = false ]; then
@@ -210,13 +214,13 @@ if [ "$DRY_RUN" = true ]; then
     STEP=$((STEP + 1))
     echo ""
     echo "   Then you would:"
-    echo "   ${STEP}. git tag v${VERSION} and push the tag"
+    echo "   ${STEP}. Commit the version bump and signed appcast on release/v${VERSION}"
     STEP=$((STEP + 1))
-    echo "   ${STEP}. Create GitHub Release and upload ZIP + DMG"
+    echo "   ${STEP}. Tag that commit v${VERSION} and push the branch and tag"
     STEP=$((STEP + 1))
-    echo "   ${STEP}. Publish the generated signed appcast.xml"
+    echo "   ${STEP}. Create GitHub Release with the CHANGELOG notes and upload ZIP + DMG"
     STEP=$((STEP + 1))
-    echo "   ${STEP}. Open a release PR with appcast.xml and the version bump, set to auto-merge"
+    echo "   ${STEP}. Open the release PR to master, set to auto-merge"
     STEP=$((STEP + 1))
     echo "   ${STEP}. Update and push gh-pages download links"
     STEP=$((STEP + 1))
@@ -234,6 +238,15 @@ if [ "$REFRESH_KEYBOARD_DATA" = true ]; then
     echo "🗂️ Refreshing keyboard detection data..."
     chmod +x ./Scripts/refresh-keyboard-detection-data.sh
     ./Scripts/refresh-keyboard-detection-data.sh
+fi
+
+# The release commit, its tag and the release PR are built on HEAD, so HEAD
+# must be exactly origin/master: no other branch, no unpushed commits.
+git fetch -q origin master
+if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/master)" ]; then
+    echo "❌ HEAD is not origin/master. Release from an up-to-date master: git pull --ff-only" >&2
+    git checkout -q -- "$INFO_PLIST"
+    exit 1
 fi
 
 # Build the release
@@ -271,13 +284,29 @@ echo ""
 
 # --- Automated release steps ---
 
-echo "🏷️  Creating git tag v${VERSION}..."
-if git rev-parse "v${VERSION}" >/dev/null 2>&1; then
-    echo "❌ Tag v${VERSION} already exists. Bump the version or delete the tag manually." >&2
-    exit 1
-fi
-git tag "v${VERSION}"
-git push origin "v${VERSION}"
+RELEASE_BRANCH="release/v${VERSION}"
+for existing in "refs/tags/v${VERSION}" "refs/heads/${RELEASE_BRANCH}"; do
+    if git rev-parse -q --verify "$existing" >/dev/null; then
+        echo "❌ ${existing#refs/*/} already exists. Delete it or bump the version." >&2
+        exit 1
+    fi
+done
+
+echo "📝 Committing the version bump and signed appcast on ${RELEASE_BRANCH}..."
+# The tag points at this commit, so the published source carries its own version.
+RELEASE_WORKTREE=$(mktemp -d)
+git worktree add -q -b "$RELEASE_BRANCH" "$RELEASE_WORKTREE" HEAD
+ditto "$SPARKLE_APPCAST" "$RELEASE_WORKTREE/appcast.xml"
+ditto "$INFO_PLIST" "$RELEASE_WORKTREE/Sources/KeyPathApp/Info.plist"
+git checkout -q -- "$INFO_PLIST"
+git -C "$RELEASE_WORKTREE" add appcast.xml Sources/KeyPathApp/Info.plist
+git -C "$RELEASE_WORKTREE" commit -q -m "chore: release ${VERSION} (version bump and signed appcast)"
+RELEASE_COMMIT=$(git -C "$RELEASE_WORKTREE" rev-parse HEAD)
+git worktree remove --force "$RELEASE_WORKTREE"
+
+echo "🏷️  Creating and pushing tag v${VERSION}..."
+git tag "v${VERSION}" "$RELEASE_COMMIT"
+git push -q origin "$RELEASE_BRANCH" "v${VERSION}"
 
 echo "📤 Creating GitHub Release..."
 # Mark as pre-release only for versions carrying a semver pre-release suffix
@@ -301,27 +330,22 @@ gh release create "v${VERSION}" \
     "$SPARKLE_DMG" \
     --title "KeyPath ${VERSION}" \
     ${PRERELEASE_FLAG:+"$PRERELEASE_FLAG"} \
+    --verify-tag \
     --notes-file "$RELEASE_NOTES_FILE"
 rm -f "$RELEASE_NOTES_FILE"
 
-echo "📝 Opening the release PR (signed appcast and version bump)..."
-# master accepts changes only through the merge queue, so these go in a PR.
-# Sparkle users get the update once it merges (SUFeedURL reads master).
-RELEASE_BRANCH="release/v${VERSION}"
-RELEASE_WORKTREE=$(mktemp -d)
-git worktree add -q -b "$RELEASE_BRANCH" "$RELEASE_WORKTREE" HEAD
-ditto "$SPARKLE_APPCAST" "$RELEASE_WORKTREE/appcast.xml"
-ditto "$INFO_PLIST" "$RELEASE_WORKTREE/Sources/KeyPathApp/Info.plist"
-git -C "$RELEASE_WORKTREE" add appcast.xml Sources/KeyPathApp/Info.plist
-git -C "$RELEASE_WORKTREE" commit -q -m "chore: release ${VERSION} (version bump and signed appcast)"
-git -C "$RELEASE_WORKTREE" push -q -u origin "$RELEASE_BRANCH"
-RELEASE_PR_URL=$(cd "$RELEASE_WORKTREE" && gh pr create --base master --head "$RELEASE_BRANCH" \
+echo "🔀 Opening the release PR..."
+# master accepts changes only through the merge queue. Sparkle users get the
+# update once this merges, because SUFeedURL reads appcast.xml from master.
+RELEASE_PR_URL=$(gh pr create --base master --head "$RELEASE_BRANCH" \
     --title "chore: release ${VERSION} (version bump and signed appcast)" \
     --body "Signed Sparkle appcast and version bump for [v${VERSION}](https://github.com/malpern-labs/KeyPath/releases/tag/v${VERSION}). Sparkle users get the update when this merges.")
-(cd "$RELEASE_WORKTREE" && gh pr merge "$RELEASE_PR_URL" --auto --merge) || true
-git worktree remove --force "$RELEASE_WORKTREE"
-git checkout -- "$INFO_PLIST"
-echo "   ✅ Release PR: $RELEASE_PR_URL (merges through the queue)"
+RELEASE_PR_STATUS="queued to merge"
+if ! gh pr merge "$RELEASE_PR_URL" --auto --merge; then
+    RELEASE_PR_STATUS="NOT queued: merge it by hand"
+    echo "   ⚠️  Could not enable auto-merge. Until $RELEASE_PR_URL merges, Sparkle users do not get ${VERSION}." >&2
+fi
+echo "   Release PR: $RELEASE_PR_URL ($RELEASE_PR_STATUS)"
 
 echo "🌐 Updating gh-pages download link..."
 GHPAGES_WORKTREE=$(find_worktree_for_branch gh-pages)
@@ -363,10 +387,16 @@ fi
 
 echo "🍺 Updating Homebrew cask..."
 HOMEBREW_TAP="/opt/homebrew/Library/Taps/malpern/homebrew-tap"
+HOMEBREW_STATUS="not updated"
+HOMEBREW_TEMP_CLONE=""
 if [ ! -d "$HOMEBREW_TAP" ]; then
     # Not tapped on this Mac: update the tap repository from a temporary clone.
-    HOMEBREW_TAP=$(mktemp -d)
-    git clone -q https://github.com/malpern/homebrew-tap "$HOMEBREW_TAP" || HOMEBREW_TAP=""
+    HOMEBREW_TEMP_CLONE=$(mktemp -d)
+    if git clone -q https://github.com/malpern/homebrew-tap "$HOMEBREW_TEMP_CLONE"; then
+        HOMEBREW_TAP="$HOMEBREW_TEMP_CLONE"
+    else
+        HOMEBREW_TAP=""
+    fi
 fi
 if [ -n "$HOMEBREW_TAP" ] && [ -d "$HOMEBREW_TAP" ]; then
     DMG_SHA256=$(shasum -a 256 "$SPARKLE_DMG" | awk '{print $1}')
@@ -376,9 +406,13 @@ if [ -n "$HOMEBREW_TAP" ] && [ -d "$HOMEBREW_TAP" ]; then
         sed -i '' "s|sha256 \".*\"|sha256 \"${DMG_SHA256}\"|" "$CASK_FILE"
         cd "$HOMEBREW_TAP"
         git add Casks/keypath.rb
-        git commit -m "chore: update keypath cask to v${VERSION}"
-        git push
-        echo "   ✅ Homebrew cask updated to v${VERSION}"
+        git commit -q -m "chore: update keypath cask to v${VERSION}"
+        if git push -q; then
+            HOMEBREW_STATUS="updated to v${VERSION}"
+            echo "   ✅ Homebrew cask updated to v${VERSION}"
+        else
+            echo "   ⚠️  Could not push the Homebrew cask; update malpern/homebrew-tap by hand" >&2
+        fi
         cd "$REPO_ROOT"
     else
         echo "   ⚠️  Cask file not found at $CASK_FILE — update manually"
@@ -386,12 +420,13 @@ if [ -n "$HOMEBREW_TAP" ] && [ -d "$HOMEBREW_TAP" ]; then
 else
     echo "   ⚠️  Could not reach the Homebrew tap; update malpern/homebrew-tap by hand"
 fi
+[ -n "$HOMEBREW_TEMP_CLONE" ] && rm -rf "$HOMEBREW_TEMP_CLONE"
 
 echo ""
 echo "🎉 Release v${VERSION} published!"
 echo "   • GitHub Release: https://github.com/malpern-labs/KeyPath/releases/tag/v${VERSION}"
-echo "   • Release PR: ${RELEASE_PR_URL} (Sparkle users get the update once it merges)"
+echo "   • Release PR: ${RELEASE_PR_URL} (${RELEASE_PR_STATUS}; Sparkle users get the update once it merges)"
 echo "   • Website download link updated"
-echo "   • Homebrew cask updated"
+echo "   • Homebrew cask: ${HOMEBREW_STATUS}"
 echo ""
 echo "📋 Check that the release PR merges, then run: git pull --ff-only"
