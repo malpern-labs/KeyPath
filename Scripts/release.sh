@@ -137,8 +137,18 @@ if [ -n "$NEW_VERSION" ]; then
     if [ "$DRY_RUN" = true ]; then
         echo "   [DRY RUN] Would update Info.plist"
     else
-        /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $NEW_VERSION" "$INFO_PLIST"
-        /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $RELEASE_BUILD_NUMBER" "$INFO_PLIST"
+        # Edit the two values in place: PlistBuddy rewrites the whole file,
+        # reordering keys and dropping its comments.
+        python3 - "$INFO_PLIST" "$NEW_VERSION" "$RELEASE_BUILD_NUMBER" <<'PLIST_BUMP'
+import re, sys
+path, version, build = sys.argv[1:]
+text = open(path).read()
+for key, value in (("CFBundleShortVersionString", version), ("CFBundleVersion", build)):
+    text, n = re.subn(r"(<key>%s</key>\s*<string>)[^<]*(</string>)" % key, r"\g<1>%s\g<2>" % value, text)
+    if n != 1:
+        sys.exit("could not set %s in %s" % (key, path))
+open(path, "w").write(text)
+PLIST_BUMP
         echo "   ✅ Updated Info.plist"
     fi
     
@@ -159,8 +169,8 @@ if [ "$REFRESH_KEYBOARD_DATA" = true ]; then
 fi
 echo ""
 
-# Check for uncommitted changes
-if ! git diff --quiet HEAD -- 2>/dev/null; then
+# Check for uncommitted changes (the version bump above is expected)
+if ! git diff --quiet HEAD -- . ":(exclude)Sources/KeyPathApp/Info.plist" 2>/dev/null; then
     echo "⚠️  Warning: You have uncommitted changes"
     git status --short
     echo ""
@@ -200,19 +210,17 @@ if [ "$DRY_RUN" = true ]; then
     STEP=$((STEP + 1))
     echo ""
     echo "   Then you would:"
-    echo "   ${STEP}. git tag v${VERSION}"
+    echo "   ${STEP}. git tag v${VERSION} and push the tag"
     STEP=$((STEP + 1))
     echo "   ${STEP}. Create GitHub Release and upload ZIP + DMG"
     STEP=$((STEP + 1))
     echo "   ${STEP}. Publish the generated signed appcast.xml"
     STEP=$((STEP + 1))
-    echo "   ${STEP}. git add appcast.xml && git commit -m 'chore: update appcast for v${VERSION}'"
+    echo "   ${STEP}. Open a release PR with appcast.xml and the version bump, set to auto-merge"
     STEP=$((STEP + 1))
     echo "   ${STEP}. Update and push gh-pages download links"
     STEP=$((STEP + 1))
     echo "   ${STEP}. Update and push Homebrew cask if the local tap is installed"
-    STEP=$((STEP + 1))
-    echo "   ${STEP}. Push appcast commit and tag: git push origin master --tags"
     echo ""
     exit 0
 fi
@@ -269,6 +277,7 @@ if git rev-parse "v${VERSION}" >/dev/null 2>&1; then
     exit 1
 fi
 git tag "v${VERSION}"
+git push origin "v${VERSION}"
 
 echo "📤 Creating GitHub Release..."
 # Mark as pre-release only for versions carrying a semver pre-release suffix
@@ -281,18 +290,38 @@ if [[ "$VERSION" == *-* ]]; then
 else
     echo "   $VERSION is stable → publishing as Latest release"
 fi
+RELEASE_NOTES_FILE=$(mktemp)
+awk -v v="$VERSION" '$0 ~ "^## \\[" v "\\]" {f=1; next} /^## \[/ {if (f) exit} f' CHANGELOG.md > "$RELEASE_NOTES_FILE"
+if [ ! -s "$RELEASE_NOTES_FILE" ]; then
+    echo "   ⚠️  No CHANGELOG.md section for ${VERSION}; write the notes on the release page"
+    echo "See CHANGELOG.md for details." > "$RELEASE_NOTES_FILE"
+fi
 gh release create "v${VERSION}" \
     "$SPARKLE_ZIP" \
     "$SPARKLE_DMG" \
     --title "KeyPath ${VERSION}" \
     ${PRERELEASE_FLAG:+"$PRERELEASE_FLAG"} \
-    --notes "See [release notes](https://github.com/malpern-labs/KeyPath/releases/tag/v${VERSION}) for details."
+    --notes-file "$RELEASE_NOTES_FILE"
+rm -f "$RELEASE_NOTES_FILE"
 
-echo "📝 Updating appcast.xml..."
-ditto "$SPARKLE_APPCAST" appcast.xml
-git add appcast.xml
-git commit -m "chore: update signed appcast for v${VERSION}"
-echo "   ✅ Signed appcast updated"
+echo "📝 Opening the release PR (signed appcast and version bump)..."
+# master accepts changes only through the merge queue, so these go in a PR.
+# Sparkle users get the update once it merges (SUFeedURL reads master).
+RELEASE_BRANCH="release/v${VERSION}"
+RELEASE_WORKTREE=$(mktemp -d)
+git worktree add -q -b "$RELEASE_BRANCH" "$RELEASE_WORKTREE" HEAD
+ditto "$SPARKLE_APPCAST" "$RELEASE_WORKTREE/appcast.xml"
+ditto "$INFO_PLIST" "$RELEASE_WORKTREE/Sources/KeyPathApp/Info.plist"
+git -C "$RELEASE_WORKTREE" add appcast.xml Sources/KeyPathApp/Info.plist
+git -C "$RELEASE_WORKTREE" commit -q -m "chore: release ${VERSION} (version bump and signed appcast)"
+git -C "$RELEASE_WORKTREE" push -q -u origin "$RELEASE_BRANCH"
+RELEASE_PR_URL=$(cd "$RELEASE_WORKTREE" && gh pr create --base master --head "$RELEASE_BRANCH" \
+    --title "chore: release ${VERSION} (version bump and signed appcast)" \
+    --body "Signed Sparkle appcast and version bump for [v${VERSION}](https://github.com/malpern-labs/KeyPath/releases/tag/v${VERSION}). Sparkle users get the update when this merges.")
+(cd "$RELEASE_WORKTREE" && gh pr merge "$RELEASE_PR_URL" --auto --merge) || true
+git worktree remove --force "$RELEASE_WORKTREE"
+git checkout -- "$INFO_PLIST"
+echo "   ✅ Release PR: $RELEASE_PR_URL (merges through the queue)"
 
 echo "🌐 Updating gh-pages download link..."
 GHPAGES_WORKTREE=$(find_worktree_for_branch gh-pages)
@@ -334,7 +363,12 @@ fi
 
 echo "🍺 Updating Homebrew cask..."
 HOMEBREW_TAP="/opt/homebrew/Library/Taps/malpern/homebrew-tap"
-if [ -d "$HOMEBREW_TAP" ]; then
+if [ ! -d "$HOMEBREW_TAP" ]; then
+    # Not tapped on this Mac: update the tap repository from a temporary clone.
+    HOMEBREW_TAP=$(mktemp -d)
+    git clone -q https://github.com/malpern/homebrew-tap "$HOMEBREW_TAP" || HOMEBREW_TAP=""
+fi
+if [ -n "$HOMEBREW_TAP" ] && [ -d "$HOMEBREW_TAP" ]; then
     DMG_SHA256=$(shasum -a 256 "$SPARKLE_DMG" | awk '{print $1}')
     CASK_FILE="$HOMEBREW_TAP/Casks/keypath.rb"
     if [ -f "$CASK_FILE" ]; then
@@ -350,16 +384,14 @@ if [ -d "$HOMEBREW_TAP" ]; then
         echo "   ⚠️  Cask file not found at $CASK_FILE — update manually"
     fi
 else
-    echo "   ⚠️  Homebrew tap not found — run: brew tap malpern/tap"
+    echo "   ⚠️  Could not reach the Homebrew tap; update malpern/homebrew-tap by hand"
 fi
 
 echo ""
 echo "🎉 Release v${VERSION} published!"
 echo "   • GitHub Release: https://github.com/malpern-labs/KeyPath/releases/tag/v${VERSION}"
-echo "   • Sparkle update will reach users within 24 hours"
+echo "   • Release PR: ${RELEASE_PR_URL} (Sparkle users get the update once it merges)"
 echo "   • Website download link updated"
 echo "   • Homebrew cask updated"
 echo ""
-echo "📋 Remaining manual steps:"
-echo "   1. Write release notes on the GitHub Release page"
-echo "   2. Push the appcast commit: git push"
+echo "📋 Check that the release PR merges, then run: git pull --ff-only"
