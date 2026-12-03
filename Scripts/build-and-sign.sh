@@ -61,6 +61,14 @@ create_sparkle_archive() {
     mkdir -p "$FEED_WORK_DIR"
     ditto "$SCRIPT_DIR/../appcast.xml" "$FEED_WORK_DIR/appcast.xml"
     ditto "${SPARKLE_DIR}/${ARCHIVE_NAME}" "$FEED_WORK_DIR/${ARCHIVE_NAME}"
+    # generate_appcast embeds a same-named notes file in the update window.
+    local RELEASE_NOTES="$SCRIPT_DIR/../release-notes/${ARCHIVE_NAME%.zip}.html"
+    if [[ -f "$RELEASE_NOTES" ]]; then
+        ditto "$RELEASE_NOTES" "$FEED_WORK_DIR/${ARCHIVE_NAME%.zip}.html"
+        echo "📝 Embedding release notes: ${RELEASE_NOTES##*/}"
+    else
+        echo "⚠️  No release notes at release-notes/${ARCHIVE_NAME%.zip}.html; the update window will link to GitHub only"
+    fi
 
     local APPCAST_ARGS=(
         --download-url-prefix "https://github.com/malpern-labs/KeyPath/releases/download/v${VERSION}/"
