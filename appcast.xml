@@ -20,6 +20,59 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         -->
         <!-- Releases go here (newest first) -->
         <item>
+            <title>1.5.0</title>
+            <pubDate>Wed, 02 Dec 2026 22:08:50 -0800</pubDate>
+            <link>https://keypath-app.com</link>
+            <sparkle:fullReleaseNotesLink>https://github.com/malpern-labs/KeyPath/releases/tag/v1.5.0</sparkle:fullReleaseNotesLink>
+            <sparkle:phasedRolloutInterval>86400</sparkle:phasedRolloutInterval>
+            <sparkle:version>14</sparkle:version>
+            <sparkle:shortVersionString>1.5.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
+            <description><![CDATA[<style>
+    :root { color-scheme: light dark; }
+    body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; font-size: 13px; line-height: 1.6; color: #333; padding: 8px; }
+    h2 { font-size: 18px; margin-top: 0; margin-bottom: 8px; }
+    p { margin: 6px 0; }
+    .section { margin-top: 14px; }
+    .section-title { font-size: 13px; font-weight: 700; margin-bottom: 2px; }
+    .muted { color: #888; font-size: 12px; }
+    code { background: rgba(127,127,127,0.18); padding: 1px 4px; border-radius: 3px; font-size: 12px; }
+    a { color: #D97706; }
+    @media (prefers-color-scheme: dark) {
+        body { color: #e8e8e8; }
+        .muted { color: #a0a0a0; }
+        a { color: #F59E0B; }
+    }
+</style>
+
+<h2>KeyPath 1.5</h2>
+<p>A new engine. KeyPath now runs entirely as you: no privileged helper, no background daemon, no virtual keyboard driver, and one permission.</p>
+
+<div class="section">
+    <div class="section-title">Before you update</div>
+    <p>KeyPath 1.5 needs macOS 27 on Apple Silicon. The old helper from 1.0.1 is not removed for you: follow <a href="https://malpern.github.io/KeyPath/guides/upgrading-from-1-0-1/">Moving from KeyPath 1.0.1</a> once. Your rules are kept.</p>
+</div>
+
+<div class="section">
+    <div class="section-title">Simpler setup</div>
+    <p>No administrator password and no driver approval. KeyPath asks for one permission and names the Settings pane the way your Mac does ("System &amp; App Protection Override" on macOS 27.3).</p>
+</div>
+
+<div class="section">
+    <div class="section-title">New in Mapper and the Overlay</div>
+    <p>Hold a key to switch layers while it is held. Swap, copy and paste assignments from the Edit menu. The Overlay shows the current layer's key legends, announces held layers, and shows a hover card for keys with several actions.</p>
+</div>
+
+<div class="section">
+    <div class="section-title">Also</div>
+    <p>A full Japanese translation. <code>keypath://</code> links ask before they change anything. Hold-to-talk dictation apps such as Aqua Voice work with KeyPath running.</p>
+</div>
+
+<p style="margin-top: 16px;"><a href="https://github.com/malpern-labs/KeyPath/releases/tag/v1.5.0">Full release notes →</a></p>
+]]></description>
+            <enclosure url="https://github.com/malpern-labs/KeyPath/releases/download/v1.5.0/KeyPath-1.5.0.zip" length="56392749" type="application/octet-stream" sparkle:edSignature="yr7t6MNCAf+ti58b6TiOAQZ1OMWIsvMnbCSO92gN+w1i+uiMCn2qBYeCvC8GdhmEUTEpglJcrzZSAYNd8RylBw=="/>
+        </item>
+        <item>
             <title>1.0.1</title>
             <pubDate>Thu, 30 Jul 2026 14:28:27 -0700</pubDate>
             <link>https://keypath-app.com</link>
@@ -114,6 +167,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: 6vCxW17BOLewXC6iXRxtX93Mm/XgZJjwE4tE5kPPueJDIdnJg/DsqcGD3scmIDkI744VOegyFlKBNyP0LxsmBw==
-length: 7695
+edSignature: sfo4U5HH6xMU4NfcyJ9Ajday3++1T6M0KT3GAAtCVDASzdjc5mjkpXztOCqV54uTf1UKdr74kYn43iumKh5ACg==
+length: 10821
 -->
