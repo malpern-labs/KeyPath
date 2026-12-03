@@ -29,10 +29,30 @@ REFRESH_KEYBOARD_DATA=false
 RUN_DOCTOR=true
 NEW_VERSION=""
 TEMP_GHPAGES_WORKTREE=""
+RELEASE_WORKTREE=""
+RELEASE_PUSHED=false
+RELEASE_PR_URL=""
 
 cleanup() {
+    local status=$?
     if [ -n "$TEMP_GHPAGES_WORKTREE" ]; then
         git worktree remove "$TEMP_GHPAGES_WORKTREE" 2>/dev/null || true
+    fi
+    if [ -n "$RELEASE_WORKTREE" ] && [ -d "$RELEASE_WORKTREE" ]; then
+        git worktree remove --force "$RELEASE_WORKTREE" 2>/dev/null || true
+    fi
+    if [ "$status" -ne 0 ] && [ "$RELEASE_PUSHED" = false ] && [ -n "${RELEASE_BRANCH:-}" ]; then
+        # Nothing reached GitHub yet: drop the local branch and tag so a rerun starts clean.
+        git branch -D "$RELEASE_BRANCH" >/dev/null 2>&1 || true
+        git tag -d "v${VERSION}" >/dev/null 2>&1 || true
+    fi
+    if [ "$status" -ne 0 ] && [ "$RELEASE_PUSHED" = true ] && [ -z "$RELEASE_PR_URL" ]; then
+        echo "" >&2
+        echo "❌ The release stopped after v${VERSION} and release/v${VERSION} were pushed." >&2
+        echo "   Finish by hand: gh release create v${VERSION} <zip> <dmg> --verify-tag, then" >&2
+        echo "   gh pr create --base master --head release/v${VERSION} and gh pr merge --auto --merge." >&2
+        echo "   Or start over: git push origin :refs/tags/v${VERSION} :refs/heads/release/v${VERSION}" >&2
+        echo "   and git tag -d v${VERSION}; git branch -D release/v${VERSION}" >&2
     fi
 }
 trap cleanup EXIT
@@ -179,12 +199,12 @@ if [ -n "$UNCOMMITTED_BEFORE_BUMP" ]; then
     echo "$UNCOMMITTED_BEFORE_BUMP"
     echo ""
     
+    # The tag holds only committed source plus the release commit, so a build
+    # with other edits would not match the tagged source.
     if [ "$DRY_RUN" = false ]; then
-        read -p "Continue anyway? [y/N] " -n 1 -r
-        echo
-        if [[ ! $REPLY =~ ^[Yy]$ ]]; then
-            exit 1
-        fi
+        echo "❌ Commit or stash these changes before releasing." >&2
+        git checkout -q -- "$INFO_PLIST"
+        exit 1
     fi
 fi
 
@@ -303,10 +323,12 @@ git -C "$RELEASE_WORKTREE" add appcast.xml Sources/KeyPathApp/Info.plist
 git -C "$RELEASE_WORKTREE" commit -q -m "chore: release ${VERSION} (version bump and signed appcast)"
 RELEASE_COMMIT=$(git -C "$RELEASE_WORKTREE" rev-parse HEAD)
 git worktree remove --force "$RELEASE_WORKTREE"
+RELEASE_WORKTREE=""
 
 echo "🏷️  Creating and pushing tag v${VERSION}..."
 git tag "v${VERSION}" "$RELEASE_COMMIT"
 git push -q origin "$RELEASE_BRANCH" "v${VERSION}"
+RELEASE_PUSHED=true
 
 echo "📤 Creating GitHub Release..."
 # Mark as pre-release only for versions carrying a semver pre-release suffix
@@ -406,8 +428,10 @@ if [ -n "$HOMEBREW_TAP" ] && [ -d "$HOMEBREW_TAP" ]; then
         sed -i '' "s|sha256 \".*\"|sha256 \"${DMG_SHA256}\"|" "$CASK_FILE"
         cd "$HOMEBREW_TAP"
         git add Casks/keypath.rb
-        git commit -q -m "chore: update keypath cask to v${VERSION}"
-        if git push -q; then
+        if git diff --cached --quiet; then
+            HOMEBREW_STATUS="already at v${VERSION}"
+            echo "   ✅ Homebrew cask already at v${VERSION}"
+        elif git commit -q -m "chore: update keypath cask to v${VERSION}" && git push -q; then
             HOMEBREW_STATUS="updated to v${VERSION}"
             echo "   ✅ Homebrew cask updated to v${VERSION}"
         else
@@ -420,7 +444,9 @@ if [ -n "$HOMEBREW_TAP" ] && [ -d "$HOMEBREW_TAP" ]; then
 else
     echo "   ⚠️  Could not reach the Homebrew tap; update malpern/homebrew-tap by hand"
 fi
-[ -n "$HOMEBREW_TEMP_CLONE" ] && rm -rf "$HOMEBREW_TEMP_CLONE"
+if [ -n "$HOMEBREW_TEMP_CLONE" ]; then
+    rm -rf "$HOMEBREW_TEMP_CLONE"
+fi
 
 echo ""
 echo "🎉 Release v${VERSION} published!"
