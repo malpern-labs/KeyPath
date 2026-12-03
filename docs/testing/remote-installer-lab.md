@@ -260,7 +260,10 @@ remains deferred, and may run only after verifying the fixture is silent.
   console-owner route. Invoke
   `/Users/malpern/local-code/vm-lab-prepared/bin/vm-lab --host malpern@localhost`
   for that workflow. Use `--standard-desktop-base` for an explicit run against
-  the standard desktop template.
+  the standard desktop template. Since December 3, 2026 that is the macOS 27.3
+  beta base (`keypath-macos-27.3-desktop`), unlocked at ready with Peekaboo
+  4.9.10 granted. The 27.2.1 base it replaced is locked at ready, so UI capture
+  fails there (vm-lab `docs/LAB-MAP.md` section 9).
 
 ## Host disk reserve
 
@@ -422,13 +425,17 @@ the guest is ready for semantic UI automation. Before a scenario relies on
 System Settings, admit the base through these postconditions:
 
 > `peekaboo-ui` moved to the vm-lab repository and is no longer shipped into
-> the guest with this repo. The desktop base provides `peekaboo` itself at
-> `/usr/local/bin/peekaboo`; call it directly, or see vm-lab's
-> `docs/ui-automation.md` for the targeting contract.
+> the guest with this repo. Reach it with `vm-lab keypath ui <lease> -- ...`.
+> The lab pins Peekaboo 4.9.10: the macOS 27.3 base carries it, and when no
+> usable Peekaboo exists the lab installs it under
+> `~/.local/share/vm-lab/peekaboo-4.9.10/` in the console account. Older bases
+> keep their Peekaboo 3 at `/usr/local/bin/peekaboo`. The 4.x command line
+> differs from 3.x; vm-lab's `docs/ui-automation.md` has the command map and
+> the targeting contract.
 
 - a real console user is logged in (not merely an SSH account);
 - the guest has a Python runtime for the scenario drivers; and
-- `peekaboo-ui preflight` succeeds for that console session.
+- `vm-lab keypath ui <lease> -- preflight` succeeds for that console session.
 
 If any condition is absent, record an `environment-precondition-failure`,
 collect artifacts, and destroy the lease. Do not fall back to raw provider
@@ -557,7 +564,7 @@ screenshot and records `unavailable:nameplate-hide-failed` instead of silently
 producing contaminated evidence. Scenario scripts that take their own
 screenshots should bracket them with `nameplate ... hide` and `show` as well.
 
-### Semantic UI automation with Peekaboo 3
+### Semantic UI automation with Peekaboo
 
 For the current capability matrix, security boundaries, and agent handoff
 sequence, see
@@ -572,13 +579,19 @@ evidence alongside the scenario output so it is included by `artifacts`.
 ```bash
 OUT=.keypath-lab/scenario-output/approvals/peekaboo
 
-vm-lab keypath run cbx_example -- \
-  peekaboo-ui preflight
-vm-lab keypath run cbx_example -- \
-  peekaboo-ui snapshot \
+vm-lab keypath ui cbx_example -- preflight
+vm-lab keypath ui cbx_example -- snapshot \
   --app 'System Settings' --output "$OUT/input-monitoring.json"
-vm-lab keypath run cbx_example -- \
-  permission-drag \
+```
+
+Legacy, 1.0.1-era builds only: the `permission-drag` helper below targets
+`kanata-launcher`, which current builds no longer ship (ADR-047). The vm-lab
+CLI no longer exposes the helper directly (`guest-helper` accepts only
+`peekaboo-ui`), so this is a record of the old invocation, not a command to
+run:
+
+```text
+permission-drag \
   --path /Applications/KeyPath.app/Contents/Library/KeyPath/kanata-launcher \
   --target-identifier KeyPath_Title \
   --output "$OUT/permission-drag.json"
