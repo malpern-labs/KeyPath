@@ -351,7 +351,7 @@ struct OverlayMapperSection: View {
                 onlyInOption
 
                 // Keyboard section — only shown when multiple physical devices are connected
-                if physicalDevices.count > 1 {
+                if PerKeyboardRules.isAvailable, physicalDevices.count > 1 {
                     PopoverListDivider()
                     keyboardHeader
                     allKeyboardsOption

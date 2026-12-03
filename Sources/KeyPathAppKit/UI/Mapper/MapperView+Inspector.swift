@@ -35,11 +35,12 @@ struct MapperInspectorPanel: View {
                 Divider()
                     .padding(.vertical, 4)
 
-                // Device Condition Section
-                deviceConditionSection
+                if PerKeyboardRules.isAvailable {
+                    deviceConditionSection
 
-                Divider()
-                    .padding(.vertical, 4)
+                    Divider()
+                        .padding(.vertical, 4)
+                }
 
                 // Output Type Options
                 outputTypeSection
