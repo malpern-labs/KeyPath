@@ -69,10 +69,12 @@ final class SparkleUpdateContractTests: XCTestCase {
         XCTAssertTrue(releaseDoctor.contains("keypath_verify_sparkle_signing_identity"))
         XCTAssertTrue(releaseDoctor.contains("keypath_verify_sparkle_feed"))
         XCTAssertTrue(release.contains(#"SPARKLE_APPCAST="dist/sparkle/appcast.xml""#))
-        XCTAssertTrue(release.contains(#"ditto "$SPARKLE_APPCAST" appcast.xml"#))
+        // The signed feed lands on master through the release PR, in the commit the tag points at.
+        XCTAssertTrue(release.contains(#"ditto "$SPARKLE_APPCAST" "$RELEASE_WORKTREE/appcast.xml""#))
+        XCTAssertTrue(release.contains(#"git tag "v${VERSION}" "$RELEASE_COMMIT""#))
         XCTAssertTrue(release.contains("KEYPATH_RELEASE_BUILD_NUMBER"))
-        XCTAssertTrue(release.contains(#"Set :CFBundleVersion $RELEASE_BUILD_NUMBER"#))
-        XCTAssertFalse(release.contains(#"Set :CFBundleVersion $NEW_VERSION"#))
+        XCTAssertTrue(release.contains(#"python3 - "$INFO_PLIST" "$NEW_VERSION" "$RELEASE_BUILD_NUMBER""#))
+        XCTAssertTrue(release.contains(#"("CFBundleVersion", build)"#))
         XCTAssertFalse(release.contains("Could not find marker in appcast.xml"))
         XCTAssertFalse(releaseDoctor.contains("ALLOW_UNSIGNED_SPARKLE"))
     }
