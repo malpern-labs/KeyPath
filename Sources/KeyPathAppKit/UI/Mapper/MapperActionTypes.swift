@@ -84,6 +84,13 @@ extension AppLaunchInfo {
 
 // MARK: - Device Condition Info
 
+/// Whether the mappers offer a keyboard condition. Off until per-keyboard
+/// rules can run (ADR-048 steps 3 and 4, #63): today staging refuses every
+/// device-scoped rule, so the picker could only lead to that refusal.
+enum PerKeyboardRules {
+    static let isAvailable = false
+}
+
 /// Info about a selected keyboard device for precondition (rule only applies on this device)
 public struct DeviceConditionInfo: Equatable, Identifiable {
     public let deviceHash: String
