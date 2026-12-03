@@ -320,7 +320,7 @@ extension KanataConfiguration {
 
                 // Per-device switch wrapping: if this key has device overrides,
                 // wrap the output in a (switch ((device N)) ...) expression
-                if let overrides = mapping.deviceOverrides, !overrides.isEmpty {
+                if emitsPerKeyboardConfig, let overrides = mapping.deviceOverrides, !overrides.isEmpty {
                     let devices = connectedDevices
                     if devices.isEmpty {
                         AppLogger.shared.debug("⚠️ [ConfigGen] Device overrides on key '\(mapping.input)' but the generation input has no connected devices — using default output only")
@@ -768,7 +768,7 @@ extension KanataConfiguration {
         }
         // A per-device override wraps the output in an additional `dev_` alias,
         // emitted regardless of which (if any) base alias was chosen above.
-        if let overrides = mapping.deviceOverrides, !overrides.isEmpty {
+        if emitsPerKeyboardConfig, let overrides = mapping.deviceOverrides, !overrides.isEmpty {
             names.append(deviceSwitchAliasName(for: mapping, layer: layer))
         }
         return names

@@ -350,8 +350,9 @@ struct OverlayMapperSection: View {
                 everywhereOption
                 onlyInOption
 
-                // Keyboard section — only shown when multiple physical devices are connected
-                if physicalDevices.count > 1 {
+                // Keyboard section — only shown when multiple physical devices are
+                // connected and per-keyboard rules can run (ADR-048 step 3).
+                if KanataConfiguration.emitsPerKeyboardConfig, physicalDevices.count > 1 {
                     PopoverListDivider()
                     keyboardHeader
                     allKeyboardsOption

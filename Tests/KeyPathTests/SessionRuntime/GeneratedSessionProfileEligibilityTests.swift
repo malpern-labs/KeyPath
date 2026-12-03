@@ -56,19 +56,53 @@ final class GeneratedSessionProfileEligibilityTests: KeyPathTestCase {
         try assertEligibility([functionKeys(), caps], expected: false)
     }
 
-    func testGeneratedVirtualHIDExclusionRequiresAdvancedBackend() throws {
+    /// Saved device selections (a disabled keyboard, a VirtualHID device left
+    /// over from 1.0.x) must not put `macos-dev-names-*` into the config: the
+    /// session engine refuses every config that has one.
+    func testSavedDeviceSelectionsKeepGeneratedConfigEligible() throws {
         let virtualDevice = ConnectedDevice(
             hash: "session-test-virtual", vendorID: 1, productID: 1,
             productKey: "Session Test VirtualHID", isVirtualHID: true
         )
+        let disabledKeyboard = ConnectedDevice(
+            hash: "0x5E55101DEADBEEF", vendorID: 2, productID: 2,
+            productKey: "Session Test Disabled Keyboard", isVirtualHID: false
+        )
         let inputs = KanataGenerationInputs(
             deviceGenerationInput: DeviceGenerationInput(
-                selections: [], connectedDevices: [virtualDevice]
+                selections: [DeviceSelection(
+                    hash: disabledKeyboard.hash, productKey: disabledKeyboard.productKey,
+                    isEnabled: false, lastSeen: Date(timeIntervalSince1970: 0)
+                )],
+                connectedDevices: [virtualDevice, disabledKeyboard]
             )
         )
         let config = KanataConfiguration.generateFromCollections([functionKeys()], inputs: inputs)
-        XCTAssertTrue(config.contains("macos-dev-names-exclude"))
-        try assertEligibility(config, expected: false)
+        XCTAssertFalse(config.contains("macos-dev-names"))
+        try assertEligibility(config, expected: true)
+    }
+
+    /// A rule with a per-keyboard override must still produce a config the
+    /// bundled Kanata parses: it has no `(device N)` switch condition.
+    func testPerKeyboardOverrideKeepsGeneratedConfigEligible() throws {
+        let keyboard = ConnectedDevice(
+            hash: "0x5E55101CAFEBABE", vendorID: 3, productID: 3,
+            productKey: "Session Test External Keyboard", isVirtualHID: false
+        )
+        let rules = RuleCollection(
+            name: "Session Test Per-Keyboard", summary: "Per-keyboard override",
+            category: .productivity,
+            mappings: [KeyMapping(
+                input: "a", action: .keystroke(key: "b"),
+                deviceOverrides: [DeviceKeyOverride(deviceHash: keyboard.hash, output: .keystroke(key: "c"))]
+            )]
+        )
+        let inputs = KanataGenerationInputs(
+            deviceGenerationInput: DeviceGenerationInput(selections: [], connectedDevices: [keyboard])
+        )
+        let config = KanataConfiguration.generateFromCollections([functionKeys(), rules], inputs: inputs)
+        XCTAssertFalse(config.contains("(device"))
+        try assertEligibility(config, expected: true)
     }
 
     func testFreshCatalogUsesOnlySupportedFunctionKeys() throws {

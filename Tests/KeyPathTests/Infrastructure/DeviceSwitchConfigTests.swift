@@ -196,9 +196,13 @@ final class DeviceSwitchConfigTests: XCTestCase {
         assertContains(result, "() a break")
     }
 
-    // MARK: - Full Config Snapshot Tests
+    // MARK: - Full Config Tests
+    //
+    // Per-keyboard output is off until ADR-048 step 3 (see
+    // `KanataConfiguration.emitsPerKeyboardConfig`): the bundled Kanata has no
+    // `(device N)` switch condition, so emitting one made the config unparseable.
 
-    func testFullConfigWithDeviceOverrides_ContainsSwitchBlock() {
+    func testFullConfigWithDeviceOverrides_UsesDefaultOutputOnly() {
         let mapping = KeyMapping(
             input: "a",
             action: .keystroke(key: "b"),
@@ -220,14 +224,18 @@ final class DeviceSwitchConfigTests: XCTestCase {
             deviceGenerationInput: DeviceGenerationInput(selections: [], connectedDevices: [device0, device1])
         )
 
-        // The full config should contain the device switch alias definition
-        assertContains(config, "dev_base_a")
-        assertContains(config, "(switch")
-        assertContains(config, "((device 0)) x break")
-        assertContains(config, "((device 1)) y break")
-        assertContains(config, "() b break")
-        // The deflayer should reference the alias
-        assertContains(config, "@dev_base_a")
+        XCTAssertFalse(config.contains("dev_base_a"))
+        XCTAssertFalse(config.contains("(device"))
+        var plain = collection
+        plain.mappings = [KeyMapping(id: mapping.id, input: "a", action: .keystroke(key: "b"))]
+        XCTAssertEqual(
+            config,
+            KanataConfiguration.generateFromCollections(
+                [plain],
+                deviceGenerationInput: DeviceGenerationInput(selections: [], connectedDevices: [device0, device1])
+            ),
+            "A rule with device overrides should generate exactly its default output"
+        )
     }
 
     func testFullConfigWithDeviceOverrides_OnNavLayer() {
@@ -261,11 +269,8 @@ final class DeviceSwitchConfigTests: XCTestCase {
             deviceGenerationInput: DeviceGenerationInput(selections: [], connectedDevices: [device0, device1])
         )
 
-        // Device switch should wrap the nav layer output
-        assertContains(config, "dev_nav_h")
-        assertContains(config, "((device 0)) home break")
-        assertContains(config, "() left break")
-        // The nav layer should still have one-shot exit wrapping around the switch alias
+        XCTAssertFalse(config.contains("dev_nav_h"))
+        XCTAssertFalse(config.contains("(device"))
         assertContains(config, "release-layer nav")
     }
 
@@ -291,11 +296,6 @@ final class DeviceSwitchConfigTests: XCTestCase {
     }
 
     func testFullConfigWithoutConnectedDevices_UsesDefault() {
-        // With no connected devices in the generation input, overrides are skipped.
-        // The switch alias is still emitted with only the default case — this is
-        // intentional: the code path doesn't special-case empty caches to avoid
-        // complexity. The degenerate (switch () default break) is functionally
-        // equivalent to a plain output and Kanata handles it correctly.
         let mapping = KeyMapping(
             input: "a",
             action: .keystroke(key: "b"),
@@ -310,15 +310,13 @@ final class DeviceSwitchConfigTests: XCTestCase {
 
         let config = KanataConfiguration.generateFromCollections([collection])
 
-        // Switch alias emitted with only default case (no device-specific cases)
-        assertContains(config, "dev_base_a")
-        assertContains(config, "() b break")
-        XCTAssertFalse(config.contains("((device"), "An empty device input should produce no device cases")
+        XCTAssertFalse(config.contains("dev_base_a"))
+        XCTAssertFalse(config.contains("(device"))
     }
 
     // MARK: - Integration with buildCollectionBlocks
 
-    func testCollectionWithDeviceOverrides_GeneratesSwitchAlias() {
+    func testCollectionWithDeviceOverrides_GeneratesNoSwitchAlias() {
         let mapping = KeyMapping(
             input: "a",
             action: .keystroke(key: "b"),
@@ -341,11 +339,7 @@ final class DeviceSwitchConfigTests: XCTestCase {
             navigationKeyCodes: []
         )
 
-        let deviceAlias = aliases.first(where: { $0.aliasName.hasPrefix("dev_") })
-        XCTAssertNotNil(deviceAlias, "Should generate a device switch alias")
-        assertContains(deviceAlias!.definition, "(switch")
-        assertContains(deviceAlias!.definition, "((device 0)) x break")
-        assertContains(deviceAlias!.definition, "() b break")
+        XCTAssertNil(aliases.first(where: { $0.aliasName.hasPrefix("dev_") }))
     }
 
     func testCollectionWithoutDeviceOverrides_NoSwitchAlias() {

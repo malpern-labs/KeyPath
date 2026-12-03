@@ -133,7 +133,9 @@ public struct KanataConfiguration: Sendable {
         let blocks = deduplicateBlocks(rawBlocks + appOnlyBlocks)
         let enabledNames = enabledCollections.map(\.name).joined(separator: ", ")
 
-        let macosDeviceTargeting = renderMacOSDeviceTargetingForDefcfg(inputs.deviceGenerationInput)
+        let macosDeviceTargeting = emitsPerKeyboardConfig
+            ? renderMacOSDeviceTargetingForDefcfg(inputs.deviceGenerationInput)
+            : ""
         let keyRepeatConfig = enabledCollections
             .compactMap(\.configuration.keyRepeatControlConfig)
             .first

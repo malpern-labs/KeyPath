@@ -35,11 +35,14 @@ struct MapperInspectorPanel: View {
                 Divider()
                     .padding(.vertical, 4)
 
-                // Device Condition Section
-                deviceConditionSection
+                // Per-keyboard rules cannot run until ADR-048 step 3; hide the
+                // condition rather than save a rule that never applies.
+                if KanataConfiguration.emitsPerKeyboardConfig {
+                    deviceConditionSection
 
-                Divider()
-                    .padding(.vertical, 4)
+                    Divider()
+                        .padding(.vertical, 4)
+                }
 
                 // Output Type Options
                 outputTypeSection

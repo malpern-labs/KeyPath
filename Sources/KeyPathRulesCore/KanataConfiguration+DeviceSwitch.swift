@@ -1,6 +1,14 @@
 import Foundation
 
 package extension KanataConfiguration {
+    /// Whether generated configs may contain per-keyboard output: device switch
+    /// aliases and `macos-dev-names-*` filters. The session engine reads every
+    /// keyboard through one event tap, refuses device filters, and the bundled
+    /// Kanata has no `(device N)` switch condition, so either one would make the
+    /// whole config fail. Saved `deviceOverrides` and device selections are
+    /// kept; they apply again once ADR-048 step 3 gives the engine a device index.
+    static let emitsPerKeyboardConfig = false
+
     /// Render a per-device switch expression for a key with device overrides.
     /// Returns the switch expression string (suitable for use inside an alias).
     ///
