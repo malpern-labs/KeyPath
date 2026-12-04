@@ -61,6 +61,8 @@ public final class SessionRuntimeWorker {
     private var inputCount: UInt64 = 0
     private var outputCount: UInt64 = 0
     private var lastReport = Date.distantPast
+    /// The state of the last heartbeat, repeated on the finishing report.
+    private var lastReportedState: SessionRuntimeReport.State = .starting
     private var finished = false
     private var physicalPassthroughFlags: UInt64 = 0
     private var physicalModifiers = SessionPhysicalModifierState()
@@ -1260,7 +1262,9 @@ public final class SessionRuntimeWorker {
         }
     #endif
 
-    private func writeReport(_ state: SessionRuntimeReport.State, failure: String? = nil, retirementReason: String? = nil) {
+    private func writeReport(_ state: SessionRuntimeReport.State, failure: String? = nil, retirementReason: String? = nil,
+                             finishing: Bool? = nil)
+    {
         var diagnostics: SessionRuntimeReport.ExperimentalTapDiagnostics?
         var timeoutDiagnostic: SessionRuntimeReport.ExperimentalTapTimeoutDiagnostic?
         #if KEYPATH_TAP_TIMEOUT_EXPERIMENT
@@ -1291,12 +1295,14 @@ public final class SessionRuntimeWorker {
             managedCapsGeneration: capsRecord?.owner.generation, capsCoverage: capsFleetCoverage,
             rawPermissions: rawPermissions,
             retirementReason: retirementReason,
-            controlSocketPath: controlSocketPath
+            controlSocketPath: controlSocketPath,
+            finishing: finishing
         )
         do {
             try JSONEncoder().encode(report).write(to: reportURL, options: .atomic)
             try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: reportURL.path)
             lastReport = report.timestamp
+            if finishing != true { lastReportedState = state }
         } catch {
             if !finished { finish(.failed, reason: "report-write-failed") }
         }
@@ -1356,6 +1362,10 @@ public final class SessionRuntimeWorker {
         var terminalReason = reason
         if let tap { CGEvent.tapEnable(tap: tap, enable: false) }
         timer?.invalidate()
+        // The heartbeat stops here. Say so before the slow part (output release
+        // and Caps Lock restore), so the parent waits for the exit and its
+        // terminal report instead of stopping this worker as hung (#1653).
+        writeReport(lastReportedState, failure: reason, retirementReason: reason, finishing: true)
         Self.completeTermination(releaseOutputs: {
             // Allocation failure during shutdown cannot recursively exit before
             // the power ACK. Preserve unposted releases in the crash ledger.

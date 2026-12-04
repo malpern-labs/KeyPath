@@ -335,6 +335,13 @@ public struct SessionRuntimeReport: Codable, Sendable, Equatable {
     public let managedCapsGeneration: String?
     public let capsCoverage: CapsCoverage?
     public let experimentalTapTimeout: ExperimentalTapTimeoutDiagnostic?
+    /// Set on the report a worker writes when it begins an orderly shutdown.
+    /// Its heartbeat stops there while it releases outputs and restores Caps
+    /// Lock, which can outlast the freshness window of `isCurrent`.
+    public let finishing: Bool?
+
+    /// How long a finishing worker may stay silent before it counts as hung.
+    public static let finishingGrace: TimeInterval = 15
 
     public init(
         nonce: String, pid: Int32, uid: UInt32, state: State,
@@ -346,8 +353,10 @@ public struct SessionRuntimeReport: Codable, Sendable, Equatable {
         managedCapsGeneration: String? = nil, capsCoverage: CapsCoverage? = nil,
         rawPermissions: RawPermissions? = nil,
         retirementReason: String? = nil,
-        controlSocketPath: String? = nil
+        controlSocketPath: String? = nil,
+        finishing: Bool? = nil
     ) {
+        self.finishing = finishing
         self.controlSocketPath = controlSocketPath
         self.nonce = nonce
         self.pid = pid
@@ -378,6 +387,15 @@ public struct SessionRuntimeReport: Codable, Sendable, Equatable {
     /// confirm termination separately before replaying this launch's ledger.
     public func belongsTo(nonce: String, pid: Int32, uid: UInt32) -> Bool {
         self.nonce == nonce && self.pid == pid && self.uid == uid
+    }
+
+    /// This worker announced an orderly shutdown recently enough that its
+    /// silence means it is still finishing, not that it hung.
+    public func isFinishing(nonce: String, pid: Int32, uid: UInt32, now: Date) -> Bool {
+        belongsTo(nonce: nonce, pid: pid, uid: uid)
+            && finishing == true
+            && timestamp <= now.addingTimeInterval(1)
+            && now.timeIntervalSince(timestamp) <= Self.finishingGrace
     }
 
     public func isCurrent(nonce: String, pid: Int32, uid: UInt32, now: Date) -> Bool {

@@ -24,6 +24,16 @@ extension ServiceLifecycleCoordinator {
         return report
     }
 
+    /// The worker's own report while it shuts down in order. Bounded by
+    /// `SessionRuntimeReport.finishingGrace`, so a worker stuck mid-shutdown
+    /// is still stopped as unresponsive.
+    func finishingSessionReport(nonce: String, pid: Int32) -> SessionRuntimeReport? {
+        guard let url = sessionReportURL, let report = Self.readSessionReport(url),
+              report.isFinishing(nonce: nonce, pid: pid, uid: getuid(), now: Date())
+        else { return nil }
+        return report
+    }
+
     var sessionManagedCapsActive: Bool {
         guard let report = currentSessionReport(), report.state == .running, report.tapActive,
               let generation = report.managedCapsGeneration else { return false }
@@ -447,6 +457,10 @@ extension ServiceLifecycleCoordinator {
         if !application.isTerminated {
             guard let report = currentSessionReport() else {
                 publishRuntimeValidationState(report: nil)
+                // A worker in its orderly shutdown has stopped its heartbeat on
+                // purpose. Wait for its exit so the terminal report, and any
+                // restart it asks for, are handled below.
+                if finishingSessionReport(nonce: expectedNonce, pid: pid) != nil { return true }
                 _ = try? await sessionOperationGate.withOperation { [self] _ in
                     await stopUnresponsiveSession(expectedGeneration: generation, nonce: expectedNonce)
                 }
