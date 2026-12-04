@@ -1049,6 +1049,42 @@ mod tests {
         assert!(refused.contains("not available"), "{refused}");
     }
 
+    /// The overlay subscribes to key input, which kanata refuses unless typing
+    /// events are allowed. The bridge allows them on its control socket.
+    #[test]
+    fn control_socket_delivers_subscribed_key_input() {
+        use std::io::Write;
+        let fixture = ControlFixture::start(this_process());
+        let mut stream = fixture.connect();
+        assert!(read_line(&stream).unwrap().contains("LayerChange"));
+
+        writeln!(stream, "{{\"Subscribe\":[\"KeyInput\"]}}").unwrap();
+        // A refused subscription answers with an error; an accepted one is silent,
+        // so wait until the server has handled it before sending input.
+        writeln!(stream, "{{\"RequestCurrentLayerName\":{{}}}}").unwrap();
+        let answer = read_line(&stream).unwrap();
+        assert!(answer.contains("CurrentLayerName"), "{answer}");
+
+        let mut error = vec![0 as c_char; 512];
+        assert!(
+            keypath_kanata_bridge_passthru_send_input(
+                fixture.handle,
+                1,
+                7,
+                4,
+                error.as_mut_ptr(),
+                error.len()
+            ),
+            "{}",
+            read_error_buffer(&error)
+        );
+        let event = read_line(&stream).unwrap();
+        assert!(
+            event.contains("\"KeyInput\"") && event.contains("\"key\":\"a\""),
+            "{event}"
+        );
+    }
+
     /// A process with the owner's PID number but another PID version (the
     /// owner exited and the PID was reused) is closed before any byte.
     #[test]
