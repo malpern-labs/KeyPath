@@ -317,6 +317,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         if !isHeadlessMode {
             setupMenuBarController()
+            CapsWordCursorIndicator.shared.start()
             SplashView.PosterCache.warmIfNeeded()
             NSApp.activate()
         }

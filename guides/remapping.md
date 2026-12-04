@@ -149,10 +149,11 @@ arrow keys keep it on. Tap Caps Lock again to end it early.
   You get:           MAX_RETRY_COUNT = 3
 ```
 
-Two settings appear under the choice:
+Settings appear below the tap choice:
 
 - **Turns off after**: how long a pause ends it (1 to 10 seconds, default 3).
 - **Hyphens become underscores**: turn this off to keep `-` as `-` (you get `MAX-RETRY-COUNT`).
+- **Show indicator near the text cursor**: turn this on to see a small Caps Word badge where you type. The badge appears in editors that report the text cursor location and stays hidden in password fields.
 
 Holding Caps Lock still does whatever you chose under **Hold**.
 The keyboard overlay highlights Caps Lock and both Shift keys while Caps Word is on.

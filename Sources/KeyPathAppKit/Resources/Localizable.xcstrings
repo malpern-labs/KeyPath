@@ -7264,6 +7264,26 @@
         }
       }
     },
+    "Caps Word" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Caps Word"
+          }
+        }
+      }
+    },
+    "Caps Word active" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Caps Wordがオン"
+          }
+        }
+      }
+    },
     "Caps Word on" : {
       "comment" : "Keycap accessibility state"
     },
@@ -31032,6 +31052,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Finderで表示"
+          }
+        }
+      }
+    },
+    "Show indicator near the text cursor" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "テキストカーソルの近くにインジケータを表示"
           }
         }
       }

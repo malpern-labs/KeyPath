@@ -23,6 +23,7 @@ struct TapHoldPickerContent: View {
     @State private var selectedTap: String
     @State private var capsWord: CapsWordOptions
     @State private var capsWordTimeoutSeconds: Double
+    @AppStorage(CapsWordCursorIndicator.preferenceKey) private var showCapsWordCursorIndicator = false
     @State private var isDraggingCapsWordTimeout = false
     @State private var selectedHold: String
     @State private var showingCustomTapPopover = false
@@ -162,6 +163,10 @@ struct TapHoldPickerContent: View {
             }
             .toggleStyle(.checkbox)
             .accessibilityIdentifier("tap-hold-caps-word-underscore")
+            Toggle("Show indicator near the text cursor", isOn: $showCapsWordCursorIndicator)
+                .toggleStyle(.checkbox)
+                .disabled(!isEditable)
+                .accessibilityIdentifier("tap-hold-caps-word-cursor-indicator")
         }
         .font(.callout)
         .padding(.top, 6)
