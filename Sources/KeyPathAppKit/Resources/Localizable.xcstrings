@@ -16491,6 +16491,9 @@
         }
       }
     },
+    "Hyphens become underscores" : {
+
+    },
     "I Understand, Run Script" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -35827,9 +35830,6 @@
         }
       }
     },
-    "Type _ for -" : {
-
-    },
     "Type a command…" : {
       "localizations" : {
         "ja" : {
@@ -35887,6 +35887,9 @@
       }
     },
     "Typing keeps it on. Space, punctuation or Return end it." : {
+
+    },
+    "Typing max-retry-count gives MAX_RETRY_COUNT." : {
 
     },
     "Typing sound volume" : {

@@ -153,7 +153,12 @@ struct TapHoldPickerContent: View {
                     onChangeCapsWord(capsWord)
                 }
             )) {
-                Text("Type _ for -")
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Hyphens become underscores")
+                    Text("Typing max-retry-count gives MAX_RETRY_COUNT.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
             .toggleStyle(.checkbox)
             .accessibilityIdentifier("tap-hold-caps-word-underscore")
