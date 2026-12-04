@@ -513,16 +513,26 @@ the user explicitly asks for Peekaboo or Computer Use is unavailable.
 
 ### Peekaboo (UI Automation)
 macOS screenshots and GUI automation. Install: `brew install steipete/tap/peekaboo`
+(Peekaboo 4.x; the VM lab pins 4.9.10). Peekaboo 4 renamed or removed many 3.x
+commands: `image`, `inspect-ui`, `hotkey`, `perform-action`, `--element-id` and
+`--coords` are gone. vm-lab's `docs/ui-automation.md` has the full 3 → 4 map.
 
 | Command | Purpose |
 |---------|---------|
-| `peekaboo see "prompt"` | Screenshot + AI analysis |
-| `peekaboo click --element-id X` | Click by element ID |
-| `peekaboo type "text"` | Enter text |
-| `peekaboo scroll up/down` | Scroll |
-| `peekaboo app launch Safari` | App control |
-| `peekaboo window maximize` | Window management |
-| `peekaboo menu "File > Save"` | Menu interaction |
+| `peekaboo see --app KeyPath --json` | Screenshot plus accessibility element map |
+| `peekaboo see --app KeyPath --mode window --no-elements --path shot.png` | Window screenshot only |
+| `peekaboo click "Label" --app KeyPath` | Click by label (or `--on <id>` from a fresh `see`) |
+| `peekaboo action AXPress --on "Label" --app KeyPath --foreground` | Press a SwiftUI button directly |
+| `peekaboo type "text" --app TextEdit` | Enter text into an app |
+| `peekaboo press cmd+s --app TextEdit --foreground` | Key chord |
+| `peekaboo scroll --direction down --amount 5 --foreground` | Scroll |
+| `peekaboo app launch Safari --foreground` | Launch an app |
+| `peekaboo window maximize --app Safari` | Window management |
+| `peekaboo menu click --app TextEdit --path "File > Save"` | Menu interaction |
+
+Peekaboo 4 delivers input in the background by default; key chords, `AXPress`
+and launching need `--foreground`. Its permissions belong to Peekaboo.app, not
+the CLI: check them with `peekaboo permissions status`.
 
 ### KeyPath (Keyboard Control)
 Trigger via URL scheme:
@@ -539,10 +549,10 @@ open "keypath://fakekey/nav-mode/tap" # Trigger virtual key (asks first unless "
 poltergeist start                    # Optional for focused single-agent UI iteration
 # ... make code changes ...
 poltergeist wait keypath             # Wait for build to complete
-peekaboo see "Is the KeyPath app running?" # Check UI state
+peekaboo see --app KeyPath --json   # Check UI state
 open "keypath://layer/vim"           # Trigger keyboard action
-peekaboo type "Hello world"          # Type into focused app
-peekaboo hotkey "cmd+s"              # Save
+peekaboo type "Hello world" --app TextEdit   # Type into an app
+peekaboo press cmd+s --app TextEdit --foreground   # Save
 ```
 
 **Recommended agent workflow when Poltergeist is useful:**
