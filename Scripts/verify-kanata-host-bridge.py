@@ -102,7 +102,9 @@ def main() -> int:
             try:
                 bridge.keypath_kanata_bridge_create_passthru_runtime.argtypes = [
                     ctypes.c_char_p,
-                    ctypes.c_ushort,
+                    ctypes.c_int,  # control_fd: -1, no control socket
+                    ctypes.c_int,  # control_owner_pid
+                    ctypes.c_uint,  # control_owner_pid_version
                     ctypes.c_char_p,
                     ctypes.c_size_t,
                 ]
@@ -127,6 +129,8 @@ def main() -> int:
                 passthru_error = ctypes.create_string_buffer(2048)
                 passthru_runtime = bridge.keypath_kanata_bridge_create_passthru_runtime(
                     config_path,
+                    -1,
+                    0,
                     0,
                     passthru_error,
                     len(passthru_error),

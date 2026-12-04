@@ -19,7 +19,6 @@ bool keypath_kanata_bridge_passthru_is_input_mapped(unsigned int page, unsigned 
 bool keypath_kanata_bridge_passthru_engine_is_idle(void *runtime);
 int keypath_kanata_bridge_passthru_identity_modifier_owners(void *runtime, unsigned int usage);
 void *keypath_kanata_bridge_create_runtime(const char *config_path, char *error_buffer, size_t error_buffer_len);
-bool keypath_kanata_bridge_run_runtime(const char *config_path, unsigned short tcp_port, char *error_buffer, size_t error_buffer_len);
 bool keypath_kanata_bridge_initialize_output_sink(char *error_buffer, size_t error_buffer_len);
 bool keypath_kanata_bridge_output_ready(void);
 bool keypath_kanata_bridge_wait_until_output_ready(unsigned long long timeout_millis);
@@ -28,7 +27,7 @@ size_t keypath_kanata_bridge_runtime_layer_count(const void *runtime);
 void keypath_kanata_bridge_destroy_runtime(void *runtime);
 /// control_fd: a bound, listening Unix-domain socket the bridge takes ownership of, or -1.
 /// Only the process with control_owner_pid and control_owner_pid_version may connect to it.
-void *keypath_kanata_bridge_create_passthru_runtime(const char *config_path, unsigned short tcp_port, int control_fd, int control_owner_pid, unsigned int control_owner_pid_version, char *error_buffer, size_t error_buffer_len);
+void *keypath_kanata_bridge_create_passthru_runtime(const char *config_path, int control_fd, int control_owner_pid, unsigned int control_owner_pid_version, char *error_buffer, size_t error_buffer_len);
 /// Stops accepting on the control socket, removes its file and closes its connections.
 void keypath_kanata_bridge_passthru_close_control(void *runtime);
 size_t keypath_kanata_bridge_passthru_runtime_layer_count(const void *runtime);

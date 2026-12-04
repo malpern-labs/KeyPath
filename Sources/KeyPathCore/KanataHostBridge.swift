@@ -278,7 +278,6 @@ public enum KanataHostBridge {
     ) -> Bool
     private typealias CreatePassthruRuntimeFunction = @convention(c) (
         UnsafePointer<CChar>?,
-        UInt16,
         Int32,
         Int32,
         UInt32,
@@ -507,8 +506,8 @@ public enum KanataHostBridge {
         let controlFD = pendingControlFD
         pendingControlFD = -1
         let runtimeHandle = configPath.withCString { configCString in
-            // No TCP port: the engine is reached only through `control` (ADR-046).
-            createRuntime(configCString, 0, controlFD, controlOwner.pid, controlOwner.pidVersion,
+            // The engine is reached only through `control` (ADR-046).
+            createRuntime(configCString, controlFD, controlOwner.pid, controlOwner.pidVersion,
                           &errorBuffer, errorBuffer.count)
         }
 

@@ -16,7 +16,7 @@ bridge.keypath_kanata_bridge_validate_config.argtypes = [ctypes.c_char_p, char_b
 bridge.keypath_kanata_bridge_validate_config.restype = ctypes.c_bool
 bridge.keypath_kanata_bridge_validate_session_config.argtypes = [ctypes.c_char_p, ctypes.POINTER(ctypes.c_uint32), ctypes.c_size_t, char_buffer, ctypes.c_size_t]
 bridge.keypath_kanata_bridge_validate_session_config.restype = ctypes.c_bool
-bridge.keypath_kanata_bridge_create_passthru_runtime.argtypes = [ctypes.c_char_p, ctypes.c_uint16, char_buffer, ctypes.c_size_t]
+bridge.keypath_kanata_bridge_create_passthru_runtime.argtypes = [ctypes.c_char_p, ctypes.c_int, ctypes.c_int, ctypes.c_uint, char_buffer, ctypes.c_size_t]
 bridge.keypath_kanata_bridge_create_passthru_runtime.restype = ctypes.c_void_p
 bridge.keypath_kanata_bridge_start_passthru_runtime.argtypes = [ctypes.c_void_p, char_buffer, ctypes.c_size_t]
 bridge.keypath_kanata_bridge_start_passthru_runtime.restype = ctypes.c_bool
@@ -57,7 +57,7 @@ with tempfile.TemporaryDirectory(prefix="keypath-session-bridge-") as directory:
 
     path = Path(directory) / "single_mapping.kbd"
     error = ctypes.create_string_buffer(2048)
-    runtime = bridge.keypath_kanata_bridge_create_passthru_runtime(str(path).encode(), 0, error, len(error))
+    runtime = bridge.keypath_kanata_bridge_create_passthru_runtime(str(path).encode(), -1, 0, 0, error, len(error))
     mapped_q = bridge.keypath_kanata_bridge_passthru_is_input_mapped(7, 20)
     unmapped_a = not bridge.keypath_kanata_bridge_passthru_is_input_mapped(7, 4)
     started = runtime and bridge.keypath_kanata_bridge_start_passthru_runtime(runtime, error, len(error))

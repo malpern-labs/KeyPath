@@ -69,7 +69,7 @@ class VerifyHostBridgeTests(unittest.TestCase):
     def test_success_checks_creation_without_starting_threads_or_posting(self):
         bridge = bridge_fixture()
         self.assertEqual(self.run_verifier(bridge, "config.kbd", "--passthru"), 0)
-        self.assertEqual(bridge.keypath_kanata_bridge_create_passthru_runtime.call_args.args[1], 0)
+        self.assertEqual(bridge.keypath_kanata_bridge_create_passthru_runtime.call_args.args[1], -1)
         bridge.keypath_kanata_bridge_destroy_passthru_runtime.assert_called_once_with(2)
         bridge.keypath_kanata_bridge_start_passthru_runtime.assert_not_called()
         bridge.keypath_kanata_bridge_passthru_send_input.assert_not_called()

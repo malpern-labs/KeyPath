@@ -1,6 +1,5 @@
 use std::ffi::{c_char, c_void, CStr};
 use std::path::{Path, PathBuf};
-use std::str::FromStr;
 
 #[cfg(feature = "passthru-output-spike")]
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -185,7 +184,6 @@ struct PassthruRuntime {
     runtime: Arc<parking_lot::Mutex<kanata_state_machine::Kanata>>,
     output_rx: Receiver<kanata_state_machine::oskbd::InputEvent>,
     processing_tx: parking_lot::Mutex<Option<SyncSender<kanata_state_machine::oskbd::KeyEvent>>>,
-    tcp_server_address: Option<kanata_state_machine::SocketAddrWrapper>,
     /// A bound, listening Unix-domain socket for engine control, owned here
     /// until start() hands it to the server.
     control_listener: parking_lot::Mutex<Option<std::os::fd::OwnedFd>>,
@@ -229,7 +227,10 @@ pub extern "C" fn keypath_kanata_bridge_passthru_identity_modifier_owners(
         return -1;
     }
     let runtime = unsafe { &*(runtime.cast::<PassthruRuntime>()) };
-    let Ok(input) = OsCode::try_from(PageCode { page: 7, code: usage }) else {
+    let Ok(input) = OsCode::try_from(PageCode {
+        page: 7,
+        code: usage,
+    }) else {
         return -1;
     };
     let Some(k) = runtime.runtime.try_lock() else {
@@ -241,7 +242,12 @@ pub extern "C" fn keypath_kanata_bridge_passthru_identity_modifier_owners(
         return -1;
     }
     let key = kanata_keyberon::key_code::KeyCode::from(input);
-    k.layout.b().keycodes().filter(|code| *code == key).count().min(255) as i32
+    k.layout
+        .b()
+        .keycodes()
+        .filter(|code| *code == key)
+        .count()
+        .min(255) as i32
 }
 
 #[cfg(all(feature = "passthru-output-spike", target_os = "macos"))]
@@ -340,7 +346,6 @@ pub extern "C" fn keypath_kanata_bridge_destroy_runtime(runtime: *mut c_void) {
 #[unsafe(no_mangle)]
 pub extern "C" fn keypath_kanata_bridge_create_passthru_runtime(
     config_path: *const c_char,
-    tcp_port: u16,
     control_fd: i32,
     control_owner_pid: i32,
     control_owner_pid_version: u32,
@@ -379,21 +384,10 @@ pub extern "C" fn keypath_kanata_bridge_create_passthru_runtime(
         None => return std::ptr::null_mut(),
     };
 
-    let tcp_server_address = if tcp_port == 0 {
-        None
-    } else {
-        match kanata_state_machine::SocketAddrWrapper::from_str(&tcp_port.to_string()) {
-            Ok(address) => Some(address),
-            Err(error) => {
-                write_error(error_buffer, error_buffer_len, &error.to_string());
-                return std::ptr::null_mut();
-            }
-        }
-    };
-
+    // No TCP port: the engine is reached only through the control socket (ADR-046).
     let args = kanata_state_machine::ValidatedArgs {
         paths: vec![PathBuf::from(path)],
-        tcp_server_address: tcp_server_address.clone(),
+        tcp_server_address: None,
         nodelay: true,
     };
 
@@ -409,7 +403,6 @@ pub extern "C" fn keypath_kanata_bridge_create_passthru_runtime(
                 runtime,
                 output_rx: rx_kout,
                 processing_tx: parking_lot::Mutex::new(None),
-                tcp_server_address,
                 control_listener: parking_lot::Mutex::new(control_listener),
                 control_owner: (control_owner_pid, control_owner_pid_version),
                 control_requirement,
@@ -429,7 +422,6 @@ pub extern "C" fn keypath_kanata_bridge_create_passthru_runtime(
 #[unsafe(no_mangle)]
 pub extern "C" fn keypath_kanata_bridge_create_passthru_runtime(
     _config_path: *const c_char,
-    _tcp_port: u16,
     control_fd: i32,
     _control_owner_pid: i32,
     _control_owner_pid_version: u32,
@@ -610,74 +602,48 @@ pub extern "C" fn keypath_kanata_bridge_start_passthru_runtime(
     }
 
     let (tx, rx) = std::sync::mpsc::sync_channel(100);
-    let tcp_address = runtime
-        .tcp_server_address
-        .as_ref()
-        .map(|address| *address.get_ref());
-    // Bind TCP once and keep the listener, before touching the control socket:
-    // a failure is reported, not a panic, and leaves no socket file behind.
-    let tcp_listener = match tcp_address.map(std::net::TcpListener::bind).transpose() {
-        Ok(listener) => listener,
-        Err(error) => {
-            keypath_kanata_bridge_passthru_close_control((runtime as *const PassthruRuntime).cast_mut().cast());
-            write_error(
-                error_buffer,
-                error_buffer_len,
-                &format!(
-                    "tcp server port {} unavailable: {error}",
-                    tcp_address.map_or(0, |address| address.port())
-                ),
-            );
-            return false;
-        }
-    };
     // Held until the close handle is stored, so close_control (the owner-exit
     // watch, on another thread) cannot run between the two and find neither.
     let mut control_slot = runtime.control_listener.lock();
-    let control_listener = control_slot.take();
-    let ntx = if tcp_listener.is_some() || control_listener.is_some() {
-        // One server and one notification set for both listeners.
-        let mut server = kanata_state_machine::TcpServer::new(
-            tcp_address.unwrap_or_else(|| ([127, 0, 0, 1], 0).into()),
-            tx.clone(),
-        )
-        .with_policy(kanata_state_machine::tcp_server::ServerPolicy::session());
-        if let Some(listener) = tcp_listener {
-            server.start_tcp(listener, runtime.runtime.clone());
+    let ntx = if let Some(fd) = control_slot.take() {
+        // Only the control socket is served; the address is never bound.
+        let mut server =
+            kanata_state_machine::TcpServer::new(([127, 0, 0, 1], 0).into(), tx.clone())
+                .with_policy(kanata_state_machine::tcp_server::ServerPolicy::session());
+        // The control socket admits only the owning app, which shows typing in
+        // its overlay, so the config need not opt in to keylogging events.
+        runtime.runtime.lock().set_host_allows_keylogging(true);
+        let listener = std::os::unix::net::UnixListener::from(fd);
+        let (pid, pid_version) = runtime.control_owner;
+        let mut check = kanata_state_machine::tcp_server::PeerCheck::new(
+            unsafe { libc::getuid() },
+            Some((pid, pid_version)),
+        );
+        if let Some(text) = runtime.control_requirement.as_deref() {
+            // Parsed once; checked on every accept.
+            let requirement = match peer_signature::Requirement::parse(text) {
+                Ok(requirement) => Arc::new(requirement),
+                Err(error) => {
+                    drop(control_slot);
+                    write_error(
+                        error_buffer,
+                        error_buffer_len,
+                        &format!("engine control socket: {error}"),
+                    );
+                    return false;
+                }
+            };
+            check =
+                check.with_extra_check(Arc::new(move |peer| requirement.check(&peer.audit_token)));
         }
-        if let Some(fd) = control_listener {
-            let listener = std::os::unix::net::UnixListener::from(fd);
-            let (pid, pid_version) = runtime.control_owner;
-            let mut check = kanata_state_machine::tcp_server::PeerCheck::new(
-                unsafe { libc::getuid() },
-                Some((pid, pid_version)),
-            );
-            if let Some(text) = runtime.control_requirement.as_deref() {
-                // Parsed once; checked on every accept.
-                let requirement = match peer_signature::Requirement::parse(text) {
-                    Ok(requirement) => Arc::new(requirement),
-                    Err(error) => {
-                        drop(control_slot);
-                        write_error(
-                            error_buffer,
-                            error_buffer_len,
-                            &format!("engine control socket: {error}"),
-                        );
-                        return false;
-                    }
-                };
-                check = check.with_extra_check(Arc::new(move |peer| {
-                    requirement.check(&peer.audit_token)
-                }));
-            }
-            let handle = server.start_unix(listener, check, runtime.runtime.clone());
-            *runtime.control_handle.lock() = Some(handle);
-        }
+        let handle = server.start_unix(listener, check, runtime.runtime.clone());
+        *runtime.control_handle.lock() = Some(handle);
         drop(control_slot);
         let (ntx, nrx) = std::sync::mpsc::sync_channel(100);
         kanata_state_machine::Kanata::start_notification_loop(nrx, server.connections);
         Some(ntx)
     } else {
+        drop(control_slot);
         None
     };
 
@@ -800,86 +766,6 @@ pub extern "C" fn keypath_kanata_bridge_passthru_send_input(
         "passthru output spike feature is not enabled in this bridge build",
     );
     false
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn keypath_kanata_bridge_run_runtime(
-    config_path: *const c_char,
-    tcp_port: u16,
-    error_buffer: *mut c_char,
-    error_buffer_len: usize,
-) -> bool {
-    let path = match parse_config_path(config_path, error_buffer, error_buffer_len) {
-        Some(path) => path,
-        None => return false,
-    };
-
-    let tcp_server_address = if tcp_port == 0 {
-        None
-    } else {
-        match kanata_state_machine::SocketAddrWrapper::from_str(&tcp_port.to_string()) {
-            Ok(address) => Some(address),
-            Err(error) => {
-                write_error(error_buffer, error_buffer_len, &error.to_string());
-                return false;
-            }
-        }
-    };
-
-    let args = kanata_state_machine::ValidatedArgs {
-        paths: vec![PathBuf::from(path)],
-        tcp_server_address,
-        nodelay: true,
-    };
-
-    let kanata_arc = match kanata_state_machine::Kanata::new_arc(&args) {
-        Ok(kanata_arc) => kanata_arc,
-        Err(error) => {
-            write_error(error_buffer, error_buffer_len, &error.to_string());
-            return false;
-        }
-    };
-
-    let (tx, rx) = std::sync::mpsc::sync_channel(100);
-
-    let (server, ntx, nrx) = if let Some(address) = args.tcp_server_address.clone() {
-        let socket_addr = *address.get_ref();
-        let listener = match std::net::TcpListener::bind(socket_addr) {
-            Ok(listener) => listener,
-            Err(error) => {
-                write_error(
-                    error_buffer,
-                    error_buffer_len,
-                    &format!("tcp server port {tcp_port} unavailable: {error}"),
-                );
-                return false;
-            }
-        };
-
-        let mut server = kanata_state_machine::TcpServer::new(socket_addr, tx.clone());
-        server.start_tcp(listener, kanata_arc.clone());
-        let (ntx, nrx) = std::sync::mpsc::sync_channel(100);
-        (Some(server), Some(ntx), Some(nrx))
-    } else {
-        (None, None, None)
-    };
-
-    kanata_state_machine::Kanata::start_processing_loop(kanata_arc.clone(), rx, ntx, args.nodelay);
-
-    if let (Some(server), Some(nrx)) = (server, nrx) {
-        kanata_state_machine::Kanata::start_notification_loop(nrx, server.connections);
-    }
-
-    match kanata_state_machine::Kanata::event_loop(kanata_arc, tx) {
-        Ok(()) => {
-            write_error(error_buffer, error_buffer_len, "");
-            true
-        }
-        Err(error) => {
-            write_error(error_buffer, error_buffer_len, &error.to_string());
-            false
-        }
-    }
 }
 
 #[unsafe(no_mangle)]
@@ -1060,6 +946,10 @@ mod tests {
 
         /// `requirement` replaces this process's own designated requirement.
         fn start_requiring(owner: (i32, u32), requirement: Option<&str>) -> Self {
+            Self::start_with(owner, requirement, passthru_cfg_path())
+        }
+
+        fn start_with(owner: (i32, u32), requirement: Option<&str>, cfg: CString) -> Self {
             use std::os::fd::IntoRawFd;
             let dir = std::env::temp_dir().join(format!(
                 "kp-ctl-{}-{}",
@@ -1069,11 +959,9 @@ mod tests {
             std::fs::create_dir_all(&dir).unwrap();
             let socket = dir.join("e.sock");
             let listener = std::os::unix::net::UnixListener::bind(&socket).unwrap();
-            let cfg = passthru_cfg_path();
             let mut error = vec![0 as c_char; 512];
             let handle = keypath_kanata_bridge_create_passthru_runtime(
                 cfg.as_ptr(),
-                0,
                 listener.into_raw_fd(),
                 owner.0,
                 owner.1,
@@ -1082,7 +970,10 @@ mod tests {
             );
             assert!(!handle.is_null(), "{}", read_error_buffer(&error));
             let runtime = unsafe { &mut *handle.cast::<PassthruRuntime>() };
-            assert!(runtime.control_requirement.is_some(), "the signature check is always on");
+            assert!(
+                runtime.control_requirement.is_some(),
+                "the signature check is always on"
+            );
             if let Some(requirement) = requirement {
                 runtime.control_requirement = Some(requirement.to_string());
             }
@@ -1158,6 +1049,42 @@ mod tests {
         assert!(refused.contains("not available"), "{refused}");
     }
 
+    /// The overlay subscribes to key input, which kanata refuses unless typing
+    /// events are allowed. The bridge allows them on its control socket.
+    #[test]
+    fn control_socket_delivers_subscribed_key_input() {
+        use std::io::Write;
+        let fixture = ControlFixture::start(this_process());
+        let mut stream = fixture.connect();
+        assert!(read_line(&stream).unwrap().contains("LayerChange"));
+
+        writeln!(stream, "{{\"Subscribe\":[\"KeyInput\"]}}").unwrap();
+        // A refused subscription answers with an error; an accepted one is silent,
+        // so wait until the server has handled it before sending input.
+        writeln!(stream, "{{\"RequestCurrentLayerName\":{{}}}}").unwrap();
+        let answer = read_line(&stream).unwrap();
+        assert!(answer.contains("CurrentLayerName"), "{answer}");
+
+        let mut error = vec![0 as c_char; 512];
+        assert!(
+            keypath_kanata_bridge_passthru_send_input(
+                fixture.handle,
+                1,
+                7,
+                4,
+                error.as_mut_ptr(),
+                error.len()
+            ),
+            "{}",
+            read_error_buffer(&error)
+        );
+        let event = read_line(&stream).unwrap();
+        assert!(
+            event.contains("\"KeyInput\"") && event.contains("\"key\":\"a\""),
+            "{event}"
+        );
+    }
+
     /// A process with the owner's PID number but another PID version (the
     /// owner exited and the PID was reused) is closed before any byte.
     #[test]
@@ -1221,7 +1148,6 @@ mod tests {
         let (pid, version) = this_process();
         let handle = keypath_kanata_bridge_create_passthru_runtime(
             cfg.as_ptr(),
-            0,
             listener.into_raw_fd(),
             pid,
             version,
@@ -1235,42 +1161,6 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
-    /// A TCP port that cannot be bound fails start and removes the control
-    /// socket file instead of leaving it behind.
-    #[test]
-    fn tcp_bind_failure_reports_and_removes_the_control_socket() {
-        use std::os::fd::IntoRawFd;
-        let busy = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let port = busy.local_addr().unwrap().port();
-        let dir = std::env::temp_dir().join(format!("kp-tcpbusy-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let socket = dir.join("e.sock");
-        let listener = std::os::unix::net::UnixListener::bind(&socket).unwrap();
-        let cfg = passthru_cfg_path();
-        let mut error = vec![0 as c_char; 512];
-        let (pid, version) = this_process();
-        let handle = keypath_kanata_bridge_create_passthru_runtime(
-            cfg.as_ptr(),
-            port,
-            listener.into_raw_fd(),
-            pid,
-            version,
-            error.as_mut_ptr(),
-            error.len(),
-        );
-        assert!(!handle.is_null(), "{}", read_error_buffer(&error));
-        assert!(!keypath_kanata_bridge_start_passthru_runtime(
-            handle,
-            error.as_mut_ptr(),
-            error.len()
-        ));
-        assert!(read_error_buffer(&error).contains("unavailable"));
-        assert!(!socket.exists(), "control socket left behind");
-        keypath_kanata_bridge_destroy_passthru_runtime(handle);
-        drop(busy);
-        std::fs::remove_dir_all(dir).unwrap();
-    }
-
     #[test]
     fn control_socket_without_an_owner_is_rejected() {
         use std::os::fd::IntoRawFd;
@@ -1281,7 +1171,6 @@ mod tests {
         let mut error = vec![0 as c_char; 512];
         let handle = keypath_kanata_bridge_create_passthru_runtime(
             cfg.as_ptr(),
-            0,
             listener.into_raw_fd(),
             0,
             0,
@@ -1294,10 +1183,9 @@ mod tests {
     }
 
     #[test]
-    fn passthru_virtual_switch_follows_tcp_app_context_without_event_loop() {
+    fn passthru_virtual_switch_follows_control_socket_without_event_loop() {
         use kanata_keyberon::layout::State;
-        use std::io::{BufRead, BufReader, Write};
-        use std::net::{TcpListener, TcpStream};
+        use std::io::Write;
 
         let path = std::env::temp_dir().join(format!("keypath-switch-{}.kbd", std::process::id()));
         std::fs::write(&path, "(defvirtualkeys vk_test XX)(defalias kp-a (switch ((input virtual vk_test)) b break () a break))(defsrc a)(deflayer base @kp-a)").unwrap();
@@ -1311,33 +1199,11 @@ mod tests {
             error.as_mut_ptr(),
             error.len()
         ));
-        let reservation = TcpListener::bind("127.0.0.1:0").unwrap();
-        let port = reservation.local_addr().unwrap().port();
-        drop(reservation);
-        let handle = keypath_kanata_bridge_create_passthru_runtime(
-            cfg_path.as_ptr(),
-            port,
-            -1,
-            0,
-            0,
-            error.as_mut_ptr(),
-            error.len(),
-        );
-        assert!(!handle.is_null(), "{}", read_error_buffer(&error));
-        assert!(keypath_kanata_bridge_start_passthru_runtime(
-            handle,
-            error.as_mut_ptr(),
-            error.len()
-        ));
+        let fixture = ControlFixture::start_with(this_process(), None, cfg_path);
+        let handle = fixture.handle;
         let runtime = unsafe { &*handle.cast::<PassthruRuntime>() };
-        let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
-        stream
-            .set_read_timeout(Some(Duration::from_secs(2)))
-            .unwrap();
-        let mut reader = BufReader::new(stream.try_clone().unwrap());
-        let mut initial = String::new();
-        reader.read_line(&mut initial).unwrap();
-        assert!(initial.contains("LayerChange"));
+        let mut stream = fixture.connect();
+        assert!(read_line(&stream).unwrap().contains("LayerChange"));
 
         let output = |expected_value, expected_code| {
             let event = runtime
@@ -1383,7 +1249,7 @@ mod tests {
                 drop(k);
                 assert!(
                     Instant::now() < deadline,
-                    "TCP virtual {action} was not processed"
+                    "virtual {action} was not processed"
                 );
                 std::thread::yield_now();
             }
@@ -1398,8 +1264,7 @@ mod tests {
             output(0, expected_code);
         }
         drop(stream);
-        drop(reader);
-        keypath_kanata_bridge_destroy_passthru_runtime(handle);
+        drop(fixture);
         std::fs::remove_file(path).unwrap();
     }
 
@@ -1435,7 +1300,6 @@ mod tests {
         );
         let handle = keypath_kanata_bridge_create_passthru_runtime(
             cfg_path.as_ptr(),
-            0,
             -1,
             0,
             0,
@@ -1532,7 +1396,6 @@ mod tests {
             let mut error = vec![0 as c_char; 512];
             let handle = keypath_kanata_bridge_create_passthru_runtime(
                 cfg_path.as_ptr(),
-                0,
                 -1,
                 0,
                 0,
@@ -1608,7 +1471,6 @@ mod tests {
         );
         let handle = keypath_kanata_bridge_create_passthru_runtime(
             cfg_path.as_ptr(),
-            0,
             -1,
             0,
             0,
@@ -1699,7 +1561,6 @@ mod tests {
         );
         let handle = keypath_kanata_bridge_create_passthru_runtime(
             cfg_path.as_ptr(),
-            0,
             -1,
             0,
             0,
@@ -1775,7 +1636,6 @@ mod tests {
         );
         let handle = keypath_kanata_bridge_create_passthru_runtime(
             cfg_path.as_ptr(),
-            0,
             -1,
             0,
             0,
@@ -1872,7 +1732,6 @@ mod tests {
             );
             let handle = keypath_kanata_bridge_create_passthru_runtime(
                 cfg_path.as_ptr(),
-                0,
                 -1,
                 0,
                 0,
@@ -1919,7 +1778,6 @@ mod tests {
 
         let runtime = keypath_kanata_bridge_create_passthru_runtime(
             cfg_path.as_ptr(),
-            0,
             -1,
             0,
             0,
@@ -1966,7 +1824,6 @@ mod tests {
 
         let runtime = keypath_kanata_bridge_create_passthru_runtime(
             cfg_path.as_ptr(),
-            0,
             -1,
             0,
             0,
