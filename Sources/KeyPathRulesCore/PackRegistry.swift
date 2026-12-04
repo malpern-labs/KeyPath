@@ -127,7 +127,7 @@ public enum PackRegistry {
         name: String(localized: "Caps Lock Remap"),
         tagline: String(localized: "Make Caps Lock actually useful with tap and hold actions"),
         shortDescription:
-        String(localized: "Tap Caps Lock for a quick action (Escape, Backspace, or Hyper). Hold it for a modifier (Hyper, Control, Shift, or Meh). One key, two jobs — pick your combo below."),
+        String(localized: "Tap Caps Lock for a quick action (Escape, Delete, Hyper, or Caps Word). Hold it for a modifier (Hyper, Control, Shift, or Meh). One key, two jobs — pick your combo below."),
         longDescription: "",
         category: String(localized: "Productivity"),
         iconSymbol: "capslock",
@@ -558,6 +558,7 @@ public enum PackRegistry {
                             description: "Keep original Caps Lock function on tap",
                             icon: "capslock"
                         ),
+                        CapsWordOptions.tapPreset,
                         SingleKeyPreset(
                             output: "bspc",
                             label: "⌫ Delete",

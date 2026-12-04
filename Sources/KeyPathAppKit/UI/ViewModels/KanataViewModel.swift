@@ -271,6 +271,10 @@ class KanataViewModel {
         await manager.updateCollectionTapOutput(id: id, tapOutput: tapOutput)
     }
 
+    func updateCollectionCapsWordOptions(_ id: UUID, options: CapsWordOptions) async {
+        await manager.updateCollectionCapsWordOptions(id: id, options: options)
+    }
+
     func updateCollectionHoldOutput(_ id: UUID, holdOutput: String) async {
         await manager.updateCollectionHoldOutput(id: id, holdOutput: holdOutput)
     }

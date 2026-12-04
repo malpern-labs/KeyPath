@@ -66,6 +66,9 @@ fn custom_supported(action: &CustomAction) -> bool {
             | CustomAction::CancelMacroOnRelease
             | CustomAction::CancelMacroOnNextPress(_)
             | CustomAction::SequenceCancel
+            // Caps Word only adds lsft to keys that already pass through the
+            // engine; it emits nothing outside the session key map.
+            | CustomAction::CapsWord(_)
     )
 }
 
@@ -579,6 +582,34 @@ mod tests {
             !supported(&input, &[4, 41]),
             "Output support must not authorize physical Caps capture"
         );
+    }
+
+    #[test]
+    fn caps_word_is_admitted() {
+        let letters = "a b c d e f g h i j k l m n o p q r s t u v w x y z min";
+        let keep = "1 2 3 4 5 6 7 8 9 0 bspc del up down left rght lsft rsft";
+        // HID usages: a-z, 1-0, Return..Space, -, arrows, Delete, Shift.
+        let usages: Vec<u32> = (4..=56).chain([42, 76, 79, 80, 81, 82, 225, 229]).collect();
+        for action in [
+            "(caps-word 3000)".to_string(),
+            "(caps-word-toggle 3000)".to_string(),
+            format!("(caps-word-custom-toggle 3000 ({letters}) ({keep}))"),
+            format!("(fork lsft (caps-word-custom-toggle 3000 ({letters}) ({keep})) (rsft))"),
+        ] {
+            let cfg = kanata_parser::cfg::new_from_str(
+                &format!("(defcfg process-unmapped-keys yes)(defsrc lsft a)(deflayer base {action} a)"),
+                Default::default(),
+            )
+            .unwrap();
+            assert!(supported(&cfg, &usages), "{action}");
+        }
+    }
+
+    #[test]
+    fn managed_caps_admits_caps_word_tap() {
+        assert!(managed(
+            "(defsrc caps)(deflayer base (tap-hold 200 200 (caps-word-toggle 3000) lctl))"
+        ));
     }
 
     fn managed(text: &str) -> bool {

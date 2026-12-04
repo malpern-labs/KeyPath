@@ -18,8 +18,12 @@ struct TapHoldPickerContent: View {
     let isEditable: Bool
     let onSelectTapOutput: (String) -> Void
     let onSelectHoldOutput: (String) -> Void
+    let onChangeCapsWord: (CapsWordOptions) -> Void
 
     @State private var selectedTap: String
+    @State private var capsWord: CapsWordOptions
+    @State private var capsWordTimeoutSeconds: Double
+    @State private var isDraggingCapsWordTimeout = false
     @State private var selectedHold: String
     @State private var showingCustomTapPopover = false
     @State private var showingCustomHoldPopover = false
@@ -30,12 +34,17 @@ struct TapHoldPickerContent: View {
         config: TapHoldPickerConfig?,
         isEditable: Bool = true,
         onSelectTapOutput: @escaping (String) -> Void = { _ in },
-        onSelectHoldOutput: @escaping (String) -> Void = { _ in }
+        onSelectHoldOutput: @escaping (String) -> Void = { _ in },
+        onChangeCapsWord: @escaping (CapsWordOptions) -> Void = { _ in }
     ) {
         self.config = config
         self.isEditable = isEditable
         self.onSelectTapOutput = onSelectTapOutput
         self.onSelectHoldOutput = onSelectHoldOutput
+        self.onChangeCapsWord = onChangeCapsWord
+        let capsWord = config?.capsWord ?? CapsWordOptions()
+        _capsWord = State(initialValue: capsWord)
+        _capsWordTimeoutSeconds = State(initialValue: Double(capsWord.timeoutMs) / 1000)
         let tapOptions = config?.tapOptions ?? []
         let holdOptions = config?.holdOptions ?? []
         _selectedTap = State(initialValue: config?.selectedTapOutput ?? tapOptions.first?.output ?? "hyper")
@@ -99,6 +108,58 @@ struct TapHoldPickerContent: View {
     /// Check if caps lock is "lost" (not available via tap or hold)
     private var capsLockLost: Bool {
         selectedTap != "caps" && selectedHold != "caps"
+    }
+
+    private func saveCapsWordTimeout() {
+        let timeoutMs = Int(capsWordTimeoutSeconds) * 1000
+        guard isEditable, timeoutMs != capsWord.timeoutMs else { return }
+        capsWord.timeoutMs = timeoutMs
+        onChangeCapsWord(capsWord)
+    }
+
+    /// Caps Word settings, shown under the tap choices while Caps Word is selected.
+    private var capsWordSettings: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                Text("Turns off after")
+                Slider(
+                    value: $capsWordTimeoutSeconds,
+                    in: Double(CapsWordOptions.timeoutRangeMs.lowerBound / 1000) ... Double(CapsWordOptions.timeoutRangeMs.upperBound / 1000),
+                    step: 1
+                ) { editing in
+                    isDraggingCapsWordTimeout = editing
+                    if !editing { saveCapsWordTimeout() }
+                }
+                // Keyboard and VoiceOver changes never start a drag; save those as they happen.
+                .onChange(of: capsWordTimeoutSeconds) { _, _ in
+                    if !isDraggingCapsWordTimeout { saveCapsWordTimeout() }
+                }
+                .frame(maxWidth: 180)
+                .accessibilityLabel(String(localized: "Caps Word turns off after"))
+                .accessibilityValue(String(localized: "\(Int(capsWordTimeoutSeconds)) seconds"))
+                .accessibilityIdentifier("tap-hold-caps-word-timeout")
+                Text("\(Int(capsWordTimeoutSeconds)) s")
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+            Text("Typing keeps it on. Space, punctuation or Return end it.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Toggle(isOn: Binding(
+                get: { capsWord.underscoreForHyphen },
+                set: { newValue in
+                    guard isEditable else { return }
+                    capsWord.underscoreForHyphen = newValue
+                    onChangeCapsWord(capsWord)
+                }
+            )) {
+                Text("Type _ for -")
+            }
+            .toggleStyle(.checkbox)
+            .accessibilityIdentifier("tap-hold-caps-word-underscore")
+        }
+        .font(.callout)
+        .padding(.top, 6)
     }
 
     var body: some View {
@@ -171,6 +232,10 @@ struct TapHoldPickerContent: View {
                     Text(preset.description)
                         .font(.caption)
                         .foregroundStyle(.tertiary)
+                }
+
+                if selectedTap == CapsWordOptions.tapOutput {
+                    capsWordSettings
                 }
             }
 

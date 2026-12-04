@@ -107,7 +107,7 @@ enum PackSummaryProvider {
     static func formatKey(_ key: String) -> String {
         let keySymbols: [String: String] = [
             "spc": "␣ Space", "space": "␣ Space",
-            "caps": "⇪ Caps", "tab": "⇥ Tab",
+            "caps": "⇪ Caps", "caps-word": "⇪ Caps Word", "tab": "⇥ Tab",
             "ret": "↩ Return", "bspc": "⌫ Delete",
             "del": "⌦ Fwd Del", "esc": "⎋ Escape",
             "lmet": "⌘ Cmd", "rmet": "⌘ Cmd",

@@ -91,6 +91,7 @@ struct RuleBehaviorSummaryView: View {
             "spc": "␣ Space",
             "space": "␣ Space",
             "caps": "⇪ Caps",
+            "caps-word": "⇪ Caps Word",
             "tab": "⇥ Tab",
             "ret": "↩ Return",
             "bspc": "⌫ Delete",

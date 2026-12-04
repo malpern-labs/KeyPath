@@ -255,6 +255,15 @@ public enum RuleCollectionConfiguration: Codable, Equatable, Sendable {
         }
     }
 
+    /// Update the Caps Word settings of a tap-hold picker configuration
+    public mutating func updateCapsWordOptions(_ options: CapsWordOptions) {
+        if case let .tapHoldPicker(config) = self {
+            var updated = config
+            updated.capsWord = options
+            self = .tapHoldPicker(updated)
+        }
+    }
+
     /// Update the selected hold output for tap-hold picker configuration
     public mutating func updateSelectedHoldOutput(_ output: String) {
         if case let .tapHoldPicker(config) = self {
@@ -480,18 +489,23 @@ public struct TapHoldPickerConfig: Codable, Equatable, Sendable {
     /// Currently selected hold action
     public var selectedHoldOutput: String?
 
+    /// Caps Word settings, used when the tap choice is Caps Word. Nil means defaults.
+    public var capsWord: CapsWordOptions?
+
     public init(
         inputKey: String,
         tapOptions: [SingleKeyPreset],
         holdOptions: [SingleKeyPreset],
         selectedTapOutput: String? = nil,
-        selectedHoldOutput: String? = nil
+        selectedHoldOutput: String? = nil,
+        capsWord: CapsWordOptions? = nil
     ) {
         self.inputKey = inputKey
         self.tapOptions = tapOptions
         self.holdOptions = holdOptions
         self.selectedTapOutput = selectedTapOutput
         self.selectedHoldOutput = selectedHoldOutput
+        self.capsWord = capsWord
     }
 }
 
