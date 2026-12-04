@@ -1365,7 +1365,9 @@ public final class SessionRuntimeWorker {
         // The heartbeat stops here. Say so before the slow part (output release
         // and Caps Lock restore), so the parent waits for the exit and its
         // terminal report instead of stopping this worker as hung (#1653).
-        writeReport(lastReportedState, failure: reason, retirementReason: reason, finishing: true)
+        // No reason here: only the terminal report may ask for a restart, so a
+        // crash mid-shutdown leaves the same evidence as before.
+        writeReport(lastReportedState, finishing: true)
         Self.completeTermination(releaseOutputs: {
             // Allocation failure during shutdown cannot recursively exit before
             // the power ACK. Preserve unposted releases in the crash ledger.
