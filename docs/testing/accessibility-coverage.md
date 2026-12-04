@@ -147,27 +147,27 @@ peekaboo menu click --app KeyPath --path "KeyPath > Settings…"
 
 # Click Rules tab
 peekaboo see --app KeyPath --json | jq -r '.data.ui_elements[] | select(.identifier == "settings-tab-rules") | .id'
-peekaboo click --id elem_3 --app KeyPath
+peekaboo click --on elem_3 --app KeyPath
 
 # Toggle a rule collection
 peekaboo see --app KeyPath --json | jq -r '.data.ui_elements[] | select(.identifier | startswith("rule-toggle-")) | "\(.id): \(.identifier)"' | head -1
-peekaboo click --id elem_10 --app KeyPath
+peekaboo click --on elem_10 --app KeyPath
 
 # Click Create Rule
-peekaboo click --id elem_6 --app KeyPath  # rules-create-button
+peekaboo click --on elem_6 --app KeyPath  # rules-create-button
 ```
 
 ### Example: Use Wizard
 
 ```bash
 # Launch wizard
-peekaboo click --id elem_2 --app KeyPath  # launch-installation-wizard-button
+peekaboo click --on elem_2 --app KeyPath  # launch-installation-wizard-button
 
 # Navigate forward
-peekaboo click --id elem_X --app KeyPath  # wizard-nav-forward
+peekaboo click --on elem_X --app KeyPath  # wizard-nav-forward
 
 # Click Fix button
-peekaboo click --id elem_Y --app KeyPath  # wizard-button-fix
+peekaboo click --on elem_Y --app KeyPath  # wizard-button-fix
 ```
 
 ## Naming Conventions
