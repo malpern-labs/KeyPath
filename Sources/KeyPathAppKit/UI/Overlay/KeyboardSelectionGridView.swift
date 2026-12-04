@@ -293,92 +293,15 @@ struct KeyboardSelectionGridView: View {
 
         Task {
             do {
-                // Fetch keyboard data (uses disk cache, handles QMK API unwrapping)
-                let jsonData = try await QMKKeyboardDatabase.shared.fetchKeyboardData(keyboard)
+                let result = try await QMKImportService.shared.importKeyboard(keyboard)
+                selectedLayoutId = result.layoutID
+                searchText = ""
+                refreshTrigger = UUID()
 
-                // Parse the layout from the fetched/cached data
-                let info = try JSONDecoder().decode(QMKLayoutParser.QMKKeyboardInfo.self, from: jsonData)
-
-                guard !info.layouts.isEmpty else {
-                    throw QMKImportError.noLayoutFound(String(localized: "No layout definitions found for '\(keyboard.name)'"))
-                }
-
-                let layoutId = "custom-\(UUID().uuidString)"
-
-                // Strategy: try keymap-based parsing first (standard approach), fall back to row-based
-                let result: QMKLayoutParser.ParseResult
-                var cachedKeymapTokens: [String]?
-
-                // Fetch default keymap from GitHub (best-effort, non-blocking)
-                if let keymapTokens = await QMKKeyboardDatabase.shared.fetchDefaultKeymap(keyboardPath: keyboard.id),
-                   let keymapResult = QMKLayoutParser.parseWithKeymap(
-                       data: jsonData,
-                       keymapTokens: keymapTokens,
-                       idOverride: layoutId,
-                       nameOverride: keyboard.name
-                   )
-                {
-                    result = keymapResult
-                    cachedKeymapTokens = keymapTokens
-                }
-                // Fallback: row-based position inference
-                else if let positionResult = QMKLayoutParser.parseByPositionWithQuality(
-                    data: jsonData,
-                    idOverride: layoutId,
-                    nameOverride: keyboard.name
-                ) {
-                    result = positionResult
-                } else {
-                    throw QMKImportError.parseError(String(localized: "Failed to parse layout for '\(keyboard.name)'"))
-                }
-
-                // Generate a user-friendly name
-                let layoutName = keyboard.manufacturer.map { String(localized: "\(keyboard.name) by \($0)") } ?? keyboard.name
-
-                // Replace any existing QMK import (at most 1 at a time)
-                await QMKImportService.shared.replaceQMKImport(
-                    layout: result.layout,
-                    name: layoutName,
-                    sourceURL: keyboard.infoJsonURL?.absoluteString,
-                    layoutJSON: jsonData,
-                    layoutVariant: nil,
-                    defaultKeymap: cachedKeymapTokens,
-                    keyboardPath: keyboard.id
-                )
-
-                await MainActor.run {
-                    selectedLayoutId = result.layout.id
-                    searchText = ""
-                    refreshTrigger = UUID()
-
-                    if !result.isUsable {
-                        let pct = Int(result.matchRatio * 100)
-                        showImportToast(
-                            String(localized: "Imported \(keyboard.name) — only \(pct)% of keys matched. Layout may not be usable."),
-                            type: .error,
-                            duration: 7.0
-                        )
-                    } else if cachedKeymapTokens == nil {
-                        showImportToast(
-                            String(localized: "Imported \(keyboard.name) with limited key labels — keymap not available for this keyboard."),
-                            type: .warning,
-                            duration: 7.0
-                        )
-                    } else if !result.isHighQuality {
-                        let pct = Int(result.matchRatio * 100)
-                        showImportToast(
-                            String(localized: "Imported \(keyboard.name) — \(pct)% of keys matched. Some keys may not highlight correctly."),
-                            type: .warning,
-                            duration: 7.0
-                        )
-                    } else {
-                        showImportToast(String(localized: "Imported \(keyboard.name)"), type: .success)
-                    }
-                }
+                let toast = result.quality.toast(for: keyboard.name)
+                showImportToast(toast.message, type: toast.type, duration: toast.duration)
             } catch {
-                await MainActor.run {
-                    showImportToast(String(localized: "Failed to import: \(error.localizedDescription)"), type: .error, duration: 5.0)
-                }
+                showImportToast(String(localized: "Failed to import: \(error.localizedDescription)"), type: .error, duration: 5.0)
             }
         }
     }

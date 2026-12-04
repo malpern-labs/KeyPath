@@ -2,7 +2,22 @@ import Foundation
 @testable import KeyPathAppKit
 import KeyPathCore
 import KeyPathRulesCore
+import os
 import XCTest
+
+private final class RecordingLayoutDefaults: UserDefaults {
+    private let onLayoutWrite: @Sendable () -> Void
+
+    init?(suiteName: String, onLayoutWrite: @escaping @Sendable () -> Void) {
+        self.onLayoutWrite = onLayoutWrite
+        super.init(suiteName: suiteName)
+    }
+
+    override func set(_ value: Any?, forKey key: String) {
+        if key == CustomLayoutStore.userDefaultsKey { onLayoutWrite() }
+        super.set(value, forKey: key)
+    }
+}
 
 final class QMKImportServiceTests: XCTestCase {
     var service: QMKImportService!
@@ -15,7 +30,7 @@ final class QMKImportServiceTests: XCTestCase {
         let defaults = UserDefaults(suiteName: testSuiteName)
         defaults?.removePersistentDomain(forName: testSuiteName)
         testUserDefaults = defaults
-        service = QMKImportService(userDefaultsSuiteName: testSuiteName)
+        service = QMKImportService(userDefaults: UserDefaults(suiteName: testSuiteName)!)
     }
 
     override func tearDown() {
@@ -75,6 +90,43 @@ final class QMKImportServiceTests: XCTestCase {
     }
 
     // MARK: - Parsing Tests
+
+    func testCatalogImportReplacesStoredLayoutAndPreservesMatchingStrategy() async throws {
+        let data = sampleQMKJSON
+        let keyboard = KeyboardMetadata(
+            id: UUID().uuidString, name: "Test Board", manufacturer: "Test Maker",
+            infoJsonURL: URL(string: "https://keyboards.qmk.fm/test")
+        )
+        let tokens = Array(repeating: "KC_A", count: 8)
+        let first = try await service.importKeyboard(keyboard, fetchData: { _ in data }, fetchKeymap: { _ in tokens })
+        XCTAssertEqual(first.quality, .high)
+        XCTAssertEqual(CustomLayoutStore.load(from: testUserDefaults).layouts.first?.defaultKeymap, tokens)
+
+        let second = try await service.importKeyboard(keyboard, fetchData: { _ in data }, fetchKeymap: { _ in nil })
+        let layouts = CustomLayoutStore.load(from: testUserDefaults).layouts
+        XCTAssertEqual(layouts.count, 1)
+        let stored = try XCTUnwrap(layouts.first)
+        XCTAssertNotEqual(first.layoutID, second.layoutID)
+        XCTAssertEqual(second.layoutID, "custom-\(stored.id)")
+        XCTAssertEqual(stored.keyboardPath, keyboard.id)
+        XCTAssertEqual(stored.layoutJSON, data)
+        XCTAssertNil(stored.defaultKeymap)
+        XCTAssertNotEqual(second.quality, .high)
+    }
+
+    func testCatalogImportRejectsEmptyLayoutsBeforeFetchingKeymap() async throws {
+        let data = noLayoutsJSON
+        let keyboard = KeyboardMetadata(id: UUID().uuidString, name: "Empty board")
+        do {
+            _ = try await service.importKeyboard(keyboard, fetchData: { _ in data }, fetchKeymap: { _ in
+                XCTFail("Empty layouts should fail before fetching the keymap")
+                return nil
+            })
+            XCTFail("Expected an empty layout error")
+        } catch QMKImportError.noLayoutFound {
+            XCTAssertTrue(CustomLayoutStore.load(from: testUserDefaults).layouts.isEmpty)
+        }
+    }
 
     func testParseValidQMKJSON() async throws {
         // Create temporary file with QMK JSON
@@ -151,6 +203,39 @@ final class QMKImportServiceTests: XCTestCase {
     }
 
     // MARK: - Storage Tests
+
+    func testReplacingCatalogImportsWritesOnceAndPreservesUnrelatedLayouts() async throws {
+        let data = sampleQMKJSON
+        let catalogURL = "https://keyboards.qmk.fm/v1/keyboards/test/info.json"
+        let local = StoredLayout(name: "Board", sourceURL: nil, layoutJSON: data, layoutVariant: "jis")
+        let other = StoredLayout(name: "Mirror", sourceURL: "https://example.org/keyboards.qmk.fm/info.json",
+                                 layoutJSON: data, layoutVariant: "iso", defaultKeymap: ["KC_A"])
+        var seed = CustomLayoutStore.load(from: testUserDefaults)
+        seed.layouts = [
+            StoredLayout(name: "Old board", sourceURL: catalogURL, layoutJSON: data, layoutVariant: nil),
+            local,
+            StoredLayout(name: "Board (2)", sourceURL: catalogURL, layoutJSON: data, layoutVariant: nil),
+            other,
+        ]
+        seed.save(to: testUserDefaults)
+
+        let writes = OSAllocatedUnfairLock(initialState: 0)
+        let importer = QMKImportService(userDefaults: RecordingLayoutDefaults(suiteName: testSuiteName) {
+            writes.withLock { $0 += 1 }
+        }!)
+        let keyboard = KeyboardMetadata(id: UUID().uuidString, name: "Board", infoJsonURL: URL(string: catalogURL))
+        let result = try await importer.importKeyboard(keyboard, fetchData: { _ in data }, fetchKeymap: { _ in nil })
+
+        let layouts = CustomLayoutStore.load(from: testUserDefaults).layouts
+        XCTAssertEqual(writes.withLock { $0 }, 1)
+        XCTAssertEqual(layouts.map(\.name), ["Board", "Mirror", "Board (2)"])
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        XCTAssertEqual(try encoder.encode(Array(layouts.prefix(2))), try encoder.encode([local, other]))
+        let replacement = try XCTUnwrap(layouts.last)
+        XCTAssertEqual("custom-\(replacement.id)", result.layoutID)
+        XCTAssertEqual(replacement.keyboardPath, keyboard.id)
+    }
 
     func testSaveAndLoadCustomLayout() async throws {
         // Create temporary file
@@ -746,7 +831,7 @@ final class QMKImportServiceTests: XCTestCase {
 
         let layoutId = result.layout.id.hasPrefix("custom-") ? String(result.layout.id.dropFirst(7)) : result.layout.id
 
-        let keymapService = QMKImportService(userDefaultsSuiteName: testSuiteName) { keyboardPath in
+        let keymapService = QMKImportService(userDefaults: UserDefaults(suiteName: testSuiteName)!) { keyboardPath in
             keyboardPath == "test/refresh-board" ? ["KC_A", "KC_B"] : nil
         }
         let refreshResult = await keymapService.refreshKeymap(layoutId: layoutId)

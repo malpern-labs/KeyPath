@@ -1,5 +1,4 @@
 import KeyPathRulesCore
-import SwiftUI
 
 // MARK: - Snap Zone Model
 
@@ -35,30 +34,6 @@ enum SnapZone: String, CaseIterable {
             case .maximize: "M"
             case .center: "C"
             }
-        }
-    }
-
-    var label: String {
-        switch self {
-        case .topLeft: String(localized: "Top-Left", comment: "Window snapping zone")
-        case .topRight: String(localized: "Top-Right", comment: "Window snapping zone")
-        case .bottomLeft: String(localized: "Bottom-Left", comment: "Window snapping zone")
-        case .bottomRight: String(localized: "Bottom-Right", comment: "Window snapping zone")
-        case .left: String(localized: "Left", comment: "Window snapping zone")
-        case .right: String(localized: "Right", comment: "Window snapping zone")
-        case .maximize: String(localized: "Maximize", comment: "Window snapping zone")
-        case .center: String(localized: "Center", comment: "Window snapping zone")
-        }
-    }
-
-    var color: Color {
-        switch self {
-        case .topLeft, .topRight, .bottomLeft, .bottomRight:
-            .purple
-        case .left, .right:
-            .blue
-        case .maximize, .center:
-            .green
         }
     }
 }

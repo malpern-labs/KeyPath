@@ -2,25 +2,84 @@ import Foundation
 import KeyPathCore
 import KeyPathRulesCore
 
+private extension StoredLayout {
+    var isQMKCatalogImport: Bool {
+        guard let sourceURL else { return false }
+        return URL(string: sourceURL)?.host?.lowercased() == "keyboards.qmk.fm"
+    }
+}
+
 /// Service for importing QMK keyboard layouts from URLs or files
 actor QMKImportService {
     static let shared = QMKImportService()
-    private let userDefaultsSuiteName: String?
+    private let userDefaults: UserDefaults
+    private let usesStandardDefaults: Bool
     private let fetchFreshKeymap: @Sendable (String) async -> [String]?
 
     init(
-        userDefaultsSuiteName: String? = nil,
+        userDefaults: sending UserDefaults? = nil,
         fetchFreshKeymap: @escaping @Sendable (String) async -> [String]? = { keyboardPath in
             await QMKKeyboardDatabase.shared.refreshDefaultKeymap(keyboardPath: keyboardPath)
         }
     ) {
-        self.userDefaultsSuiteName = userDefaultsSuiteName
+        usesStandardDefaults = userDefaults == nil
+        self.userDefaults = userDefaults ?? .standard
         self.fetchFreshKeymap = fetchFreshKeymap
     }
 
-    private var userDefaults: UserDefaults {
-        guard let userDefaultsSuiteName else { return .standard }
-        return UserDefaults(suiteName: userDefaultsSuiteName) ?? .standard
+    private func invalidateLayoutCache() {
+        // PhysicalLayout caches only the standard defaults store.
+        if usesStandardDefaults { PhysicalLayout.invalidateCustomLayoutCache() }
+    }
+
+    enum ImportQuality: Equatable {
+        case high, limitedLabels
+        case partial(percent: Int), unusable(percent: Int)
+    }
+
+    func importKeyboard(
+        _ keyboard: KeyboardMetadata,
+        fetchData: @Sendable (KeyboardMetadata) async throws -> Data = { try await QMKKeyboardDatabase.shared.fetchKeyboardData($0) },
+        fetchKeymap: @Sendable (String) async -> [String]? = { await QMKKeyboardDatabase.shared.fetchDefaultKeymap(keyboardPath: $0) }
+    ) async throws -> (layoutID: String, quality: ImportQuality) {
+        let data = try await fetchData(keyboard)
+        let info = try JSONDecoder().decode(QMKLayoutParser.QMKKeyboardInfo.self, from: data)
+        guard !info.layouts.isEmpty else {
+            throw QMKImportError.noLayoutFound(String(localized: "No layout definitions found for '\(keyboard.name)'"))
+        }
+
+        let id = "custom-\(UUID().uuidString)"
+        let result: QMKLayoutParser.ParseResult
+        let usedKeymap: [String]?
+        if let tokens = await fetchKeymap(keyboard.id),
+           let parsed = QMKLayoutParser.parseWithKeymap(data: data, keymapTokens: tokens, idOverride: id, nameOverride: keyboard.name)
+        {
+            result = parsed
+            usedKeymap = tokens
+        } else if let parsed = QMKLayoutParser.parseByPositionWithQuality(data: data, idOverride: id, nameOverride: keyboard.name) {
+            result = parsed
+            usedKeymap = nil
+        } else {
+            throw QMKImportError.parseError(String(localized: "Failed to parse layout for '\(keyboard.name)'"))
+        }
+
+        saveCustomLayout(
+            layout: result.layout,
+            name: keyboard.manufacturer.map { String(localized: "\(keyboard.name) by \($0)") } ?? keyboard.name,
+            sourceURL: keyboard.infoJsonURL?.absoluteString, layoutJSON: data, layoutVariant: nil,
+            defaultKeymap: usedKeymap, keyboardPath: keyboard.id, replacingQMKImport: true
+        )
+        let percent = Int(result.matchRatio * 100)
+        let quality: ImportQuality = if !result.isUsable {
+            .unusable(percent: percent)
+        } else if usedKeymap == nil {
+            .limitedLabels
+        } else if !result.isHighQuality {
+            .partial(percent: percent)
+        } else {
+            .high
+        }
+        return (result.layout.id, quality)
     }
 
     /// Import a QMK layout from a URL
@@ -154,9 +213,11 @@ actor QMKImportService {
         layoutJSON: Data,
         layoutVariant: String?,
         defaultKeymap: [String]? = nil,
-        keyboardPath: String? = nil
+        keyboardPath: String? = nil,
+        replacingQMKImport: Bool = false
     ) {
         var store = CustomLayoutStore.load(from: userDefaults)
+        if replacingQMKImport { store.layouts.removeAll(where: \.isQMKCatalogImport) }
 
         // Ensure unique name
         let existingNames = Set(store.layouts.map(\.name))
@@ -185,40 +246,7 @@ actor QMKImportService {
         store.layouts.append(storedLayout)
         store.save(to: userDefaults)
 
-        // Invalidate cache so UI refreshes
-        PhysicalLayout.invalidateCustomLayoutCache()
-    }
-
-    /// Replace any existing QMK-imported layout with a new one (at most 1 QMK import at a time).
-    /// Removes all existing QMK imports (those with a sourceURL containing "keyboards.qmk.fm"),
-    /// then saves the new one.
-    func replaceQMKImport(
-        layout: PhysicalLayout,
-        name: String,
-        sourceURL: String?,
-        layoutJSON: Data,
-        layoutVariant: String?,
-        defaultKeymap: [String]? = nil,
-        keyboardPath: String? = nil
-    ) {
-        var store = CustomLayoutStore.load(from: userDefaults)
-
-        // Remove existing QMK imports
-        store.layouts.removeAll { stored in
-            stored.sourceURL?.contains("keyboards.qmk.fm") == true
-        }
-        store.save(to: userDefaults)
-
-        // Save the new one
-        saveCustomLayout(
-            layout: layout,
-            name: name,
-            sourceURL: sourceURL,
-            layoutJSON: layoutJSON,
-            layoutVariant: layoutVariant,
-            defaultKeymap: defaultKeymap,
-            keyboardPath: keyboardPath
-        )
+        invalidateLayoutCache()
     }
 
     /// Check if a stored layout has a keyboard path (needed for keymap re-fetch).
@@ -266,8 +294,7 @@ actor QMKImportService {
         store.layouts[index] = updated
         store.save(to: userDefaults)
 
-        // Invalidate cache so UI refreshes with new labels
-        PhysicalLayout.invalidateCustomLayoutCache()
+        invalidateLayoutCache()
 
         return .success(tokenCount: keymapTokens.count)
     }
@@ -278,11 +305,11 @@ actor QMKImportService {
         var store = CustomLayoutStore.load(from: userDefaults)
 
         // Deduplicate QMK imports: keep only the most recent one
-        let qmkImports = store.layouts.filter { $0.sourceURL?.contains("keyboards.qmk.fm") == true }
+        let qmkImports = store.layouts.filter(\.isQMKCatalogImport)
         if qmkImports.count > 1 {
             let newest = qmkImports.max(by: { $0.importDate < $1.importDate })
             store.layouts.removeAll { stored in
-                stored.sourceURL?.contains("keyboards.qmk.fm") == true && stored.id != newest?.id
+                stored.isQMKCatalogImport && stored.id != newest?.id
             }
             store.save(to: userDefaults)
         }
@@ -352,8 +379,7 @@ actor QMKImportService {
         store.layouts.removeAll { $0.id == layoutId }
         store.save(to: userDefaults)
 
-        // Invalidate cache so UI refreshes
-        PhysicalLayout.invalidateCustomLayoutCache()
+        invalidateLayoutCache()
     }
 
     /// Get available layout variants from a QMK JSON
