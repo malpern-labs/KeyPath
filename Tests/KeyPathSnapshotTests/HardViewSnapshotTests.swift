@@ -135,6 +135,25 @@ final class HardViewSnapshotTests: ScreenshotTestCase {
         )
     }
 
+    func testLiveKeyboardOverlayCapsWordOn() {
+        let viewModel = MockFactories.keyboardVisualizationViewModel()
+        viewModel.isCapsWordActive = true
+        let view = LiveKeyboardOverlayView(
+            viewModel: viewModel,
+            uiState: MockFactories.overlayUIState(),
+            inspectorWidth: 0,
+            isMapperAvailable: true,
+            kanataViewModel: nil
+        )
+        assertScreenshot(
+            of: view,
+            size: CGSize(width: 1200, height: 450),
+            named: "overlay-caps-word-on",
+            precision: 0.98,
+            perceptualPrecision: 0.98
+        )
+    }
+
     // MARK: - Pack Detail Views
 
     private func packDetailView(pack: Pack) -> some View {

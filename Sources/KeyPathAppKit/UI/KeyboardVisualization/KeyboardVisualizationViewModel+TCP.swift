@@ -95,6 +95,7 @@ extension KeyboardVisualizationViewModel {
         capsWordObserver = NotificationCenter.default.addObserver(for: KanataCapsWordChange.self) { [weak self] change in
             Task { @MainActor [weak self] in
                 self?.isCapsWordActive = change.active
+                AppLogger.shared.debug("⇪ [KeyboardViz] Caps Word \(change.active ? "on" : "off")")
             }
         }
     }
