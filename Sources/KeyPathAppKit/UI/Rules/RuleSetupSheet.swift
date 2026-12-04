@@ -27,15 +27,23 @@ final class RuleSetupSession: Identifiable {
 
     var initialSelections: [Int: UUID] {
         Dictionary(uniqueKeysWithValues: context.prerequisites.enumerated().compactMap { index, requirement in
-            let ids = requirement.availableProviderCollectionIDs
-            guard let selected = ids.first(where: { $0 == RuleCollectionIdentifier.leaderKey }) ?? ids.first else { return nil }
-            return (index, selected)
+            guard let provider = providers(for: requirement).first else { return nil }
+            return (index, provider.id)
         })
+    }
+
+    func providers(for requirement: RulePrerequisite) -> [RuleCollection] {
+        var providers = context.availableProviders.filter { requirement.availableProviderCollectionIDs.contains($0.id) }
+        if let leader = providers.firstIndex(where: { $0.id == RuleCollectionIdentifier.leaderKey }) {
+            providers.insert(providers.remove(at: leader), at: 0)
+        }
+        return providers
     }
 }
 
 struct RuleSetupSheet: View {
     let session: RuleSetupSession
+    @Environment(\.services) private var services
     @State private var selections: [Int: UUID]
     @State private var saving = false
     @State private var error: String?
@@ -58,41 +66,19 @@ struct RuleSetupSheet: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Set up \(session.context.candidate.name)").font(.title2.weight(.semibold))
                     .accessibilityAddTraits(.isHeader)
-                Text("Choose how to activate your shortcuts.").foregroundStyle(.secondary)
+                Text(setupDescription).foregroundStyle(.secondary)
             }
-            ScrollView {
-                VStack(alignment: .leading, spacing: SettingsDesign.sectionContentGap) {
-                    ForEach(Array(session.context.prerequisites.enumerated()), id: \.offset) { index, requirement in
-                        let providers = session.context.availableProviders.filter { requirement.availableProviderCollectionIDs.contains($0.id) }
-                        SettingsCard {
-                            VStack(alignment: .leading, spacing: SettingsDesign.rowGap) {
-                                if providers.isEmpty {
-                                    Label("No compatible supporting rule is available.", systemImage: "exclamationmark.triangle")
-                                } else {
-                                    let recommended = providers.first { $0.id == RuleCollectionIdentifier.leaderKey } ?? providers[0]
-                                    providerChoice(recommended, index: index, recommended: true)
-                                    if providers.count > 1 {
-                                        DisclosureGroup("Another activation method") {
-                                            VStack(spacing: SettingsDesign.optionGap) {
-                                                ForEach(providers.filter { $0.id != recommended.id }) { provider in
-                                                    providerChoice(provider, index: index, recommended: false)
-                                                }
-                                            }.padding(.top, SettingsDesign.rowGap)
-                                        }
-                                        .accessibilityIdentifier("rule-setup-alternatives-\(index)")
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+            ViewThatFits(in: .vertical) {
+                providerChoices.fixedSize(horizontal: false, vertical: true)
+                ScrollView { providerChoices }
             }
-            .frame(maxHeight: 340)
+            .frame(maxHeight: 260)
 
-            Label("Turns on \((selectedNames + [session.context.candidate.name]).joined(separator: " and ")).",
-                  systemImage: "checklist")
-                .font(.callout).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            if !selectedNames.isEmpty {
+                Text("Also turns on \(selectedNames.formatted(.list(type: .and))).")
+                    .font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if let error {
                 Label(error, systemImage: "exclamationmark.triangle.fill")
                     .font(.callout).foregroundStyle(.red)
@@ -130,44 +116,99 @@ struct RuleSetupSheet: View {
         .onDisappear { if !saving { session.finish(.failure(CancellationError())) } }
     }
 
-    private func providerChoice(_ provider: RuleCollection, index: Int, recommended: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            SettingsOptionCard(
-                identifier: "rule-setup-provider-\(provider.id)",
-                icon: provider.icon ?? "keyboard",
-                title: provider.name,
-                subtitle: recommended ? String(localized: "Recommended") : provider.summary,
-                isSelected: selections[index] == provider.id
-            ) {
-                selections[index] = provider.id
-                error = nil
-            }
-            .disabled(saving)
-            if selections[index] == provider.id {
-                if provider.id == RuleCollectionIdentifier.leaderKey {
-                    let key = provider.configuration.singleKeyPickerConfig?.selectedOutput ?? PreferencesService.shared.leaderKeyPreference.key
-                    HStack(spacing: 6) {
-                        Text(PreferencesService.shared.contextHUDTriggerMode == .holdToShow ? String(localized: "Hold") : String(localized: "Tap"))
-                        keycap(key == "space" || key == "spc" ? "Space" : key.uppercased())
-                        if session.context.candidate.id == RuleCollectionIdentifier.windowSnapping {
-                            Image(systemName: "arrow.right")
-                            keycap("W")
-                            Text("then a window shortcut")
+    private var providerChoices: some View {
+        VStack(alignment: .leading, spacing: SettingsDesign.sectionContentGap) {
+            ForEach(Array(session.context.prerequisites.enumerated()), id: \.offset) { index, requirement in
+                let providers = session.providers(for: requirement)
+                if providers.isEmpty {
+                    Label("No compatible supporting rule is available.", systemImage: "exclamationmark.triangle")
+                } else {
+                    VStack(spacing: SettingsDesign.optionGap) {
+                        ForEach(providers) { provider in
+                            providerChoice(provider, index: index)
                         }
                     }
-                    .font(.caption).foregroundStyle(.secondary).padding(.horizontal, 12)
-                } else {
-                    Text(provider.summary).font(.caption).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 12)
                 }
             }
         }
     }
 
-    private func keycap(_ label: String) -> some View {
-        Text(label).font(.caption.monospaced().weight(.medium))
-            .padding(.horizontal, 8).padding(.vertical, 4)
-            .background(SettingsDesign.chipFill, in: RoundedRectangle(cornerRadius: SettingsDesign.optionRadius))
-            .overlay(RoundedRectangle(cornerRadius: SettingsDesign.optionRadius).stroke(.secondary.opacity(0.3)))
+    private var setupDescription: String {
+        let candidate = session.context.candidate
+        if candidate.id == RuleCollectionIdentifier.deleteRemap {
+            switch candidate.configuration.singleKeyPickerConfig?.selectedOutput {
+            case "A-bspc": return String(localized: "Choose a shortcut to delete a word.")
+            case "M-bspc": return String(localized: "Choose a shortcut to delete to the start of the line.")
+            default: return String(localized: "Choose a shortcut to delete the character after the cursor.")
+            }
+        }
+        return String(localized: "Choose how to activate your shortcuts.")
+    }
+
+    private func providerChoice(_ provider: RuleCollection, index: Int) -> some View {
+        let isSelected = selections[index] == provider.id
+        let icon = provider.id == RuleCollectionIdentifier.vimNavigation ? "v.square" : provider.icon ?? "keyboard"
+        return SettingsOptionCard(
+            identifier: "rule-setup-provider-\(provider.id)",
+            icon: icon,
+            title: provider.name,
+            subtitle: activationDescription(for: provider),
+            isSelected: isSelected,
+            subtitleStyle: .secondary
+        ) {
+            selections[index] = provider.id
+            error = nil
+        }
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .disabled(saving)
+    }
+
+    private func activationDescription(for provider: RuleCollection) -> String {
+        let candidateID = session.context.candidate.id
+        if candidateID == RuleCollectionIdentifier.deleteRemap,
+           let config = provider.configuration.homeRowLayerTogglesConfig
+        {
+            let navigation = RuleLayerIdentifier(.navigation)
+            let keys = config.enabledKeys.sorted().filter {
+                config.layerAssignments[$0].map { RuleLayerIdentifier($0) } == navigation
+            }
+            if !keys.isEmpty {
+                let key = keys.map(KeyDisplayFormatter.format).formatted(.list(type: .or))
+                return deleteShortcut(activationKey: key, whileHeld: config.toggleMode == .whileHeld)
+            }
+        }
+        let input: String
+        if provider.id == RuleCollectionIdentifier.leaderKey {
+            let config = provider.configuration.singleKeyPickerConfig
+            input = config?.selectedOutput ?? config?.presetOptions.first?.output ?? services.preferences.leaderKeyPreference.key
+        } else if candidateID == RuleCollectionIdentifier.deleteRemap,
+                  let activator = provider.momentaryActivator,
+                  activator.sourceLayer == .base, activator.targetLayer == .navigation
+        {
+            input = activator.input
+        } else {
+            return provider.activationHint ?? provider.summary
+        }
+
+        let key = switch input.lowercased() {
+        case "space", "spc": String(localized: "Space")
+        case "caps", "capslock": String(localized: "Caps Lock")
+        case "tab": String(localized: "Tab")
+        case "grv", "grave": String(localized: "Backtick")
+        default: KeyDisplayFormatter.format(input)
+        }
+        let hold = services.preferences.contextHUDTriggerMode == .holdToShow
+        switch candidateID {
+        case RuleCollectionIdentifier.deleteRemap:
+            return deleteShortcut(activationKey: key, whileHeld: hold)
+        case RuleCollectionIdentifier.windowSnapping:
+            return hold ? String(localized: "Hold \(key), then press W and a window shortcut") : String(localized: "Hold and release \(key), then press W and a window shortcut")
+        default:
+            return hold ? String(localized: "Hold \(key)") : String(localized: "Hold and release \(key)")
+        }
+    }
+
+    private func deleteShortcut(activationKey key: String, whileHeld: Bool) -> String {
+        whileHeld ? String(localized: "Hold \(key) and press Delete") : String(localized: "Hold and release \(key), then press Delete")
     }
 }

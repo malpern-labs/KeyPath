@@ -206,7 +206,8 @@ struct RuleCollectionDependencyGraphAdapter {
         customRules: [CustomRule] = []
     ) -> RuleDependencyGraph {
         let customCollections = customRules.asRuleCollections()
-        let allCollections = collections + customCollections
+        // Config generation excludes the Neovim reference from runtime mappings.
+        let allCollections = (collections + customCollections).filter { $0.id != RuleCollectionIdentifier.neovimTerminal }
         return RuleDependencyGraph.build(
             from: allCollections.map(extractor.contribution(for:)),
             enabledCollectionIDs: Set(allCollections.filter(\.isEnabled).map(\.id))

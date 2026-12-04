@@ -5144,6 +5144,16 @@
         }
       }
     },
+    "Also turns on %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@もオンになります。"
+          }
+        }
+      }
+    },
     "Alternative Layouts" : {
       "localizations" : {
         "ja" : {
@@ -5215,6 +5225,7 @@
       }
     },
     "Another activation method" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -6071,6 +6082,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Backspace → Delete"
+          }
+        }
+      }
+    },
+    "Backtick" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バッククォート"
           }
         }
       }
@@ -7925,6 +7946,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choose a letter you will remember and assign the app or website you actually use."
+          }
+        }
+      }
+    },
+    "Choose a shortcut to delete a word." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "単語を削除するショートカットを選択してください。"
+          }
+        }
+      }
+    },
+    "Choose a shortcut to delete the character after the cursor." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カーソルの後ろの文字を削除するショートカットを選択してください。"
+          }
+        }
+      }
+    },
+    "Choose a shortcut to delete to the start of the line." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "行の先頭まで削除するショートカットを選択してください。"
           }
         }
       }
@@ -15450,6 +15501,16 @@
         }
       }
     },
+    "Hold %@ and press Delete" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を押したままDeleteキーを押す"
+          }
+        }
+      }
+    },
     "Hold %@ → W → %@" : {
       "localizations" : {
         "en" : {
@@ -15472,6 +15533,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@を長押しし、Lを押してからショートカットキーを押す"
+          }
+        }
+      }
+    },
+    "Hold %@, then press W and a window shortcut" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を押したままWキーを押し、続けてウインドウ操作のキーを押す"
           }
         }
       }
@@ -15858,6 +15929,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ここで矢印キーかDeleteを長押しして速度を確かめてください。次に文字キーを長押しして比べてみましょう。"
+          }
+        }
+      }
+    },
+    "Hold and release %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を長押ししてから放す"
+          }
+        }
+      }
+    },
+    "Hold and release %@, then press Delete" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を長押しして放してからDeleteキーを押す"
+          }
+        }
+      }
+    },
+    "Hold and release %@, then press W and a window shortcut" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を長押しして放してからWキーを押し、続けてウインドウ操作のキーを押す"
           }
         }
       }
@@ -35814,6 +35915,7 @@
 
     },
     "Turns on %@." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -40510,6 +40612,7 @@
       }
     },
     "then a window shortcut" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {

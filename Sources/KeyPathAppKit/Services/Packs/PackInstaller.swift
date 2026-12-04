@@ -220,6 +220,7 @@ public final class PackInstaller {
                 manager: manager,
                 installedPackTracker: installedPackTracker
             )
+            let customRulesBeforeInstall = manager.customRules
             for id in rulesToDisable {
                 if let index = manager.customRules.firstIndex(where: { $0.id == id }) {
                     manager.customRules[index].isEnabled = false
@@ -284,6 +285,13 @@ public final class PackInstaller {
                     mutationPermit: permit
                 )
                 guard result.success else {
+                    if let cancellation = result.error as? CancellationError {
+                        if !rulesToDisable.isEmpty {
+                            manager.customRules = customRulesBeforeInstall
+                            manager.refreshLayerIndicatorState()
+                        }
+                        throw cancellation
+                    }
                     throw InstallError.saveFailed(result.error?.localizedDescription ?? "could not enable associated rule collection")
                 }
                 AppLogger.shared.log(
