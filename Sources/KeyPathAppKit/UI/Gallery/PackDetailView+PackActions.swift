@@ -44,6 +44,8 @@ extension PackDetailView {
                     withAnimation(.easeOut(duration: 0.3)) { justInstalled = false }
                 }
             }
+        } catch is CancellationError {
+            await refreshInstallState()
         } catch let error as PackInstaller.InstallError {
             await refreshInstallState()
             if case let .needsReview(preview) = error {

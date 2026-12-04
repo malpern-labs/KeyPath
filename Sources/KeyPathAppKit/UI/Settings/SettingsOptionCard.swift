@@ -12,6 +12,7 @@ struct SettingsOptionCard: View {
     let isSelected: Bool
     var cardWidth: CGFloat?
     var onHoverChanged: ((Bool) -> Void)?
+    var subtitleStyle: HierarchicalShapeStyle = .tertiary
     let action: () -> Void
     @State private var isHovered = false
 
@@ -34,7 +35,7 @@ struct SettingsOptionCard: View {
                         .lineLimit(1)
                     Text(subtitle)
                         .font(.caption2)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(subtitleStyle)
                         .lineLimit(1)
                         .truncationMode(.tail)
                 }

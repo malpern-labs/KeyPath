@@ -79,6 +79,21 @@ final class RuleCollectionsManagerPrerequisiteDetectionTests: XCTestCase {
         ])
     }
 
+    func testNeovimReferenceDoesNotProvideDeleteEnhancementActivation() throws {
+        let manager = try makeManager()
+        let catalog = RuleCollectionCatalog().defaultCollections()
+        let delete = try XCTUnwrap(catalog.first { $0.id == RuleCollectionIdentifier.deleteRemap })
+        let leader = try XCTUnwrap(catalog.first { $0.id == RuleCollectionIdentifier.leaderKey })
+        var neovim = try XCTUnwrap(catalog.first { $0.id == RuleCollectionIdentifier.neovimTerminal })
+
+        for isEnabled in [false, true] {
+            neovim.isEnabled = isEnabled
+            manager.ruleCollections = [delete, leader, neovim]
+            let prerequisite = try XCTUnwrap(manager.prerequisites(for: delete).first)
+            XCTAssertEqual(prerequisite.availableProviderCollectionIDs, [leader.id])
+        }
+    }
+
     func testForwardAnalysisFindsMissingHyperAlias() throws {
         let manager = try makeManager()
         let launcher = collection(

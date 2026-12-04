@@ -100,6 +100,8 @@ extension RulesTabView {
             } else {
                 try await PackInstaller.shared.uninstall(packID: pack.id, manager: manager)
             }
+        } catch is CancellationError {
+            return
         } catch {
             AppLogger.shared.log("⚠️ [Rules] Pack toggle failed for '\(pack.name)': \(error.localizedDescription)")
             if let collectionID = pack.associatedCollectionID {

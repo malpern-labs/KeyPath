@@ -66,6 +66,32 @@ final class PackRuleTransactionTests: KeyPathTestCase {
         XCTAssertEqual(try snapshot(), before)
     }
 
+    func testCancellingDeleteEnhancementSetupLeavesRulesAndPackUnchanged() async throws {
+        let before = try snapshot()
+        var setupRequests = 0
+        manager.onPrerequisiteSetup = { context, _ in
+            setupRequests += 1
+            XCTAssertEqual(context.candidate.id, RuleCollectionIdentifier.deleteRemap)
+            return .failure(CancellationError())
+        }
+        manager.onRulesChanged = {
+            XCTFail("Cancelling setup must not reload")
+            return Self.reload(.applied)
+        }
+
+        do {
+            _ = try await PackInstaller.testInstaller().install(
+                PackRegistry.deleteEnhancement, manager: manager, installedPackTracker: tracker
+            )
+            XCTFail("Cancelling setup must stop installation")
+        } catch is CancellationError {
+            XCTAssertEqual(setupRequests, 1)
+        }
+
+        XCTAssertTrue(manager.ruleCollections.isEmpty)
+        XCTAssertEqual(try snapshot(), before)
+    }
+
     func testDeclinedCollectionConflictPreservesExistingRuleAndExplainsFailure() async throws {
         pack = PackRegistry.homeRowMods
         manager.customRules.append(CustomRule(input: "a", action: .keystroke(key: "f13")))
