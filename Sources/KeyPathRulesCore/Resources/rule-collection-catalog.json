@@ -908,6 +908,12 @@
           "output" : "caps"
         },
         {
+          "description" : "Type ONE WORD in capitals. It turns itself off.",
+          "icon" : "textformat.size.larger",
+          "label" : "⇪ Caps Word",
+          "output" : "caps-word"
+        },
+        {
           "description" : "Easy access to Delete without reaching",
           "icon" : "delete.left",
           "label" : "⌫ Delete",

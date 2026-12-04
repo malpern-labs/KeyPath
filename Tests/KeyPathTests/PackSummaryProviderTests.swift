@@ -47,6 +47,16 @@ final class PackSummaryProviderTests: XCTestCase {
         XCTAssertEqual(summary, "Tap: ⎋ Escape  ·  Hold: ✦ Hyper")
     }
 
+    func testTapHoldNamesCapsWordInsteadOfItsToken() {
+        let pack = PackRegistry.capsLockToEscape
+        var collection = RuleCollectionCatalog().defaultCollections()
+            .first { $0.id == pack.associatedCollectionID }!
+        collection.configuration.updateSelectedTapOutput(CapsWordOptions.tapOutput)
+
+        let summary = PackSummaryProvider.summary(for: makeInput(pack: pack, collection: collection))
+        XCTAssertEqual(summary, "Tap: ⇪ Caps Word  ·  Hold: ✦ Hyper")
+    }
+
     func testTapHoldOverrideSwapsOnlyTouchedSide() {
         let pack = PackRegistry.capsLockToEscape
         let collection = RuleCollectionCatalog().defaultCollections()

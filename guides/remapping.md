@@ -131,6 +131,31 @@ The most popular simple remap. Caps Lock sits in prime real estate next to the h
 
 Done. Caps Lock now sends Escape every time you press it.
 
+### Caps Lock → Caps Word
+
+Caps Word types ONE WORD in capitals, then turns itself off. It is handy for
+names like `MAX_RETRY_COUNT` or a single shouted word, without having to turn
+Caps Lock back off.
+
+1. Open **Caps Lock Remap** (Gallery or Rules)
+2. Under **Tap**, choose **⇪ Caps Word**
+
+Now tap Caps Lock and type. Letters come out in capitals, and `-` types as
+`_`. Space, punctuation, Return, or a pause end it. Numbers, Backspace and the
+arrow keys keep it on. Tap Caps Lock again to end it early.
+
+```
+  Tap ⇪, then type:  max-retry-count = 3
+  You get:           MAX_RETRY_COUNT = 3
+```
+
+Two settings appear under the choice:
+
+- **Turns off after**: how long a pause ends it (1 to 10 seconds, default 3).
+- **Type _ for -**: turn this off to keep `-` as `-`.
+
+Holding Caps Lock still does whatever you chose under **Hold**.
+
 ### Right Option → Forward Delete
 
 Macs don't have a Forward Delete key (delete the character *after* the cursor). Right Option is right there and almost nobody uses it deliberately. Remap it:
@@ -207,7 +232,7 @@ You've seen two kinds of remapping — a simple key swap (Caps Lock → Escape) 
 | Pack | What it does |
 |------|-------------|
 | [Home Row Arrows]({{ '/guides/packs/' | relative_url }}) | Hold F for arrow keys on IJKL. Installed by default. |
-| [Caps Lock Remap]({{ '/guides/packs/' | relative_url }}) | Tap: Escape (or Backspace/Hyper). Hold: modifier. |
+| [Caps Lock Remap]({{ '/guides/packs/' | relative_url }}) | Tap: Escape (or Delete, Hyper, Caps Word). Hold: modifier. |
 | [Escape Remap]({{ '/guides/packs/' | relative_url }}) | Move Escape to Caps Lock, Backtick, or Tab. |
 | [Delete Enhancement]({{ '/guides/packs/' | relative_url }}) | Forward-delete, word-delete, and line-delete from Backspace. |
 | [Backup Caps Lock]({{ '/guides/packs/' | relative_url }}) | Both Shift keys together → Caps Lock. |

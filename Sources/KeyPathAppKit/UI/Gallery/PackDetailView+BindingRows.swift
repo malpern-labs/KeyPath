@@ -84,13 +84,17 @@ extension PackDetailView {
                     onSelectHoldOutput: { output in
                         pickerHoldSelection = output
                         Task { await applyPickerEdit(tap: nil, hold: output) }
+                    },
+                    onChangeCapsWord: { options in
+                        pickerCapsWord = options
+                        Task { await applyCapsWordEdit(options) }
                     }
                 )
                 // Picker seeds its selection state at init. Re-id whenever
                 // the live selection flips (e.g. on appear, after refresh
                 // from the live rule) so SwiftUI re-creates it with the
                 // fresh seed.
-                .id("\(pickerTapSelection ?? "")-\(pickerHoldSelection ?? "")")
+                .id("\(pickerTapSelection ?? "")-\(pickerHoldSelection ?? "")-\(pickerCapsWord?.timeoutMs ?? 0)-\(pickerCapsWord?.underscoreForHyphen ?? true)")
             }
         } else if let autoShiftCollection = associatedAutoShiftCollection {
             // Auto Shift Symbols: enabled-keys toggles + timing slider + fast-

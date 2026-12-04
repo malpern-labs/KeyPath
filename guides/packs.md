@@ -36,7 +36,7 @@ A good starting point for most people: install **Caps Lock Remap** and **Vim Nav
 > See [behavior and limitations]({{ '/guides/driverless-caps-lock/' | relative_url }})
 > before relying on these recipes.
 
-Make Caps Lock actually useful. Tap it for a quick action (Escape, Backspace, or Hyper). Hold it for a modifier (Hyper, Control, Shift, or Meh). Pick your preferred combo in the pack settings.
+Make Caps Lock actually useful. Tap it for a quick action (Escape, Delete, Hyper, or [Caps Word]({{ '/guides/remapping/' | relative_url }}#caps-lock--caps-word), which types one word in capitals). Hold it for a modifier (Hyper, Control, Shift, or Meh). Pick your preferred combo in the pack settings.
 
 Pairs well with everything — most users install this first.
 
