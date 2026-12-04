@@ -30,6 +30,8 @@ struct OverlayKeyboardView: View {
     var emphasizedKeyCodes: Set<UInt16> = []
     /// Key codes with active one-shot modifiers (show temporary modifier badge)
     var oneShotKeyCodes: Set<UInt16> = []
+    /// Key codes lit while Caps Word is on
+    var capsWordKeyCodes: Set<UInt16> = []
     /// Hold labels for tap-hold keys in hold state: keyCode -> display label
     var holdLabels: [UInt16: String] = [:]
     /// Idle labels for tap-hold inputs (show tap output when not pressed)
@@ -514,6 +516,7 @@ struct OverlayKeyboardView: View {
             layerKeyInfo: layerInfo,
             isEmphasized: emphasizedKeyCodes.contains(key.keyCode),
             isOneShot: oneShotKeyCodes.contains(key.keyCode),
+            isCapsWordActive: capsWordKeyCodes.contains(key.keyCode),
             holdLabel: holdLabels[key.keyCode],
             isHoldActive: holdActiveKeyCodes.contains(key.keyCode),
             tapHoldIdleLabel: tapHoldIdleLabels[key.keyCode],

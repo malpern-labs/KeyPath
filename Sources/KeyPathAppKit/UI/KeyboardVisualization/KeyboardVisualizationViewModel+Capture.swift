@@ -26,6 +26,7 @@ extension KeyboardVisualizationViewModel {
         setupMessagePushObserver() // Listen for icon/emphasis push messages
         setupRuleCollectionsObserver() // Listen for collection toggle changes
         setupOneShotObserver() // Listen for one-shot modifier activations
+        setupCapsWordObserver() // Listen for Caps Word on/off
         setupAppContextObserver() // Listen for app changes (app-specific key overrides)
         startIdleMonitor()
         rebuildLayerMapping() // Build initial layer mapping
@@ -55,6 +56,7 @@ extension KeyboardVisualizationViewModel {
         customIcons.removeAll()
         customEmphasisKeyCodes.removeAll()
         activeOneShotModifiers.removeAll()
+        isCapsWordActive = false
 
         // Clear suppression state
         activeTapHoldSources.removeAll()
@@ -88,6 +90,7 @@ extension KeyboardVisualizationViewModel {
         messagePushObserver = nil
         ruleCollectionsObserver = nil
         oneShotObserver = nil
+        capsWordObserver = nil
 
         idleMonitorTask?.cancel()
         idleMonitorTask = nil

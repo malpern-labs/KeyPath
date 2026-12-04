@@ -90,6 +90,16 @@ extension KeyboardVisualizationViewModel {
         AppLogger.shared.debug("⌨️ [KeyboardViz] One-shot observer registered")
     }
 
+    /// Set up observer for Caps Word turning on and off
+    func setupCapsWordObserver() {
+        capsWordObserver = NotificationCenter.default.addObserver(for: KanataCapsWordChange.self) { [weak self] change in
+            Task { @MainActor [weak self] in
+                self?.isCapsWordActive = change.active
+                AppLogger.shared.debug("⇪ [KeyboardViz] Caps Word \(change.active ? "on" : "off")")
+            }
+        }
+    }
+
     /// Set up observation for app context changes (app-specific key overrides)
     func setupAppContextObserver() {
         // Cancel any previous observation task

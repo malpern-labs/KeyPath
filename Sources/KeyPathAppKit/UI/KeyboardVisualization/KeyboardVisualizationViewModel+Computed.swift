@@ -37,6 +37,14 @@ extension KeyboardVisualizationViewModel {
         return codes
     }
 
+    /// Caps Lock (the Caps Word trigger) and both Shifts
+    static let capsWordIndicatorKeyCodes: Set<UInt16> = [57, 56, 60]
+
+    /// Keys lit while Caps Word is on
+    var capsWordKeyCodes: Set<UInt16> {
+        isCapsWordActive ? Self.capsWordIndicatorKeyCodes : []
+    }
+
     // MARK: - Key Emphasis
 
     /// HJKL key codes for nav layer auto-emphasis (computed once from key names)
