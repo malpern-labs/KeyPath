@@ -525,7 +525,7 @@ commands: `image`, `inspect-ui`, `hotkey`, `perform-action`, `--element-id` and
 | `peekaboo action AXPress --on "Label" --app KeyPath --foreground` | Press a SwiftUI button directly |
 | `peekaboo type "text" --app TextEdit` | Enter text into an app |
 | `peekaboo press cmd+s --app TextEdit --foreground` | Key chord |
-| `peekaboo scroll --direction down --amount 5 --foreground` | Scroll |
+| `peekaboo scroll --direction down --amount 5 --app KeyPath --foreground` | Scroll |
 | `peekaboo app launch Safari --foreground` | Launch an app |
 | `peekaboo window maximize --app Safari` | Window management |
 | `peekaboo menu click --app TextEdit --path "File > Save"` | Menu interaction |

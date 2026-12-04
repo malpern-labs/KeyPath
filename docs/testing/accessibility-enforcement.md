@@ -172,7 +172,7 @@ python3 Scripts/check-accessibility.py
 peekaboo see --app KeyPath --json | jq '.data.ui_elements[] | select(.identifier == "your-new-id")'
 
 # 3. Click it
-peekaboo click --id elem_X --app KeyPath
+peekaboo click --on elem_X --app KeyPath
 ```
 
 ### Automated Test
