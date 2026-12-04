@@ -5,6 +5,14 @@ import Foundation
 public struct CapsWordOptions: Codable, Equatable, Sendable {
     public static let timeoutRangeMs = 1000 ... 10000
     public static let defaultTimeoutMs = 3000
+    /// The tap choice in Caps Lock Remap that runs Caps Word.
+    public static let tapOutput = "caps-word"
+    public static let tapPreset = SingleKeyPreset(
+        output: tapOutput,
+        label: "⇪ Caps Word",
+        description: "Type ONE WORD in capitals. It turns itself off.",
+        icon: "textformat.size.larger"
+    )
 
     /// Idle time that ends Caps Word. Typing restarts the timer.
     public var timeoutMs: Int

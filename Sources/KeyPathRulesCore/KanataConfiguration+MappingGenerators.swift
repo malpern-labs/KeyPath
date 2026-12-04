@@ -123,10 +123,13 @@ package extension KanataConfiguration {
 
         let tapOutput = config.selectedTapOutput ?? config.tapOptions.first?.output ?? "hyper"
         let holdOutput = config.selectedHoldOutput ?? config.holdOptions.first?.output ?? "hyper"
+        let tapAction = tapOutput == CapsWordOptions.tapOutput
+            ? KanataBehaviorRenderer.parseActionString((config.capsWord ?? CapsWordOptions()).kanataAction)
+            : KanataBehaviorRenderer.parseActionString(tapOutput)
 
         // Create dual-role behavior: tap = tapOutput, hold = holdOutput
         let behavior = DualRoleBehavior(
-            tapAction: KanataBehaviorRenderer.parseActionString(tapOutput),
+            tapAction: tapAction,
             holdAction: KanataBehaviorRenderer.parseActionString(holdOutput),
             tapTimeout: 200,
             holdTimeout: 200,
@@ -137,7 +140,7 @@ package extension KanataConfiguration {
 
         let mapping = KeyMapping(
             input: config.inputKey,
-            action: .keystroke(key: tapOutput),
+            action: tapOutput == CapsWordOptions.tapOutput ? tapAction : .keystroke(key: tapOutput),
             behavior: .dualRole(behavior)
         )
 

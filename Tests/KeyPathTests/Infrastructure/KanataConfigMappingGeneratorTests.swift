@@ -269,6 +269,53 @@ final class KanataConfigMappingGeneratorTests: XCTestCase {
         }
     }
 
+    func testTapHoldPicker_CapsWordTapUsesSavedOptions() {
+        let options = CapsWordOptions(timeoutMs: 5000, underscoreForHyphen: false)
+        var collection = RuleCollection(name: "Caps", summary: "", category: .custom, mappings: [])
+        collection.configuration = .tapHoldPicker(TapHoldPickerConfig(
+            inputKey: "caps",
+            tapOptions: [CapsWordOptions.tapPreset],
+            holdOptions: [SingleKeyPreset(output: "lctl", label: "Control", description: "")],
+            selectedTapOutput: CapsWordOptions.tapOutput,
+            selectedHoldOutput: "lctl",
+            capsWord: options
+        ))
+
+        let mappings = KanataConfiguration.generateTapHoldPickerMappings(from: collection)
+        guard case let .dualRole(dr) = mappings.first?.behavior else {
+            return XCTFail("Expected dualRole behavior")
+        }
+        XCTAssertEqual(dr.tapAction, .rawKanata(options.kanataAction))
+        XCTAssertEqual(dr.holdAction, .keystroke(key: "lctl"))
+    }
+
+    func testTapHoldPicker_CapsWordTapWithoutSavedOptionsUsesDefaults() {
+        var collection = RuleCollection(name: "Caps", summary: "", category: .custom, mappings: [])
+        collection.configuration = .tapHoldPicker(TapHoldPickerConfig(
+            inputKey: "caps",
+            tapOptions: [CapsWordOptions.tapPreset],
+            holdOptions: [],
+            selectedTapOutput: CapsWordOptions.tapOutput
+        ))
+
+        guard case let .dualRole(dr) = KanataConfiguration.generateTapHoldPickerMappings(from: collection).first?.behavior else {
+            return XCTFail("Expected dualRole behavior")
+        }
+        XCTAssertEqual(dr.tapAction, .rawKanata(CapsWordOptions().kanataAction))
+    }
+
+    func testCatalogUpgradeKeepsCapsWordSettings() throws {
+        let catalog = RuleCollectionCatalog()
+        var existing = try XCTUnwrap(catalog.originalCollections().first { $0.id == RuleCollectionIdentifier.capsLockRemap })
+        let options = CapsWordOptions(timeoutMs: 7000, underscoreForHyphen: false)
+        existing.configuration.updateSelectedTapOutput(CapsWordOptions.tapOutput)
+        existing.configuration.updateCapsWordOptions(options)
+
+        let upgraded = catalog.upgradedCollection(from: existing).configuration.tapHoldPickerConfig
+        XCTAssertEqual(upgraded?.selectedTapOutput, CapsWordOptions.tapOutput)
+        XCTAssertEqual(upgraded?.capsWord, options)
+    }
+
     func testTapHoldPicker_NonPickerConfig_ReturnsEmpty() {
         let collection = RuleCollection(
             name: "Not a picker",

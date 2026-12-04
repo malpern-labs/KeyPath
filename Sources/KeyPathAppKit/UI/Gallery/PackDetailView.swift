@@ -48,6 +48,7 @@ struct PackDetailView: View {
     /// through to the installed CustomRule.
     @State var pickerTapSelection: String?
     @State var pickerHoldSelection: String?
+    @State var pickerCapsWord: CapsWordOptions?
     @State var singleKeySelection: String?
     @State var singleKeyEditID: UUID?
 
@@ -525,6 +526,7 @@ struct PackDetailView: View {
         if let liveHold = pickerHoldSelection {
             config.selectedHoldOutput = liveHold
         }
+        config.capsWord = pickerCapsWord
         return config
     }
 

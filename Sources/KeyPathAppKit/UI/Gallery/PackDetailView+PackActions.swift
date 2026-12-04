@@ -117,6 +117,15 @@ extension PackDetailView {
     /// collection-backed packs toggles the collection, for rule-based
     /// packs creates tagged CustomRules). Install's reload is suppressed
     /// so the follow-up tap/hold update fires exactly one reload.
+    /// Caps Word settings live on the associated tap-hold collection.
+    func applyCapsWordEdit(_ options: CapsWordOptions) async {
+        guard let collectionID = pack.associatedCollectionID else { return }
+        if !isInstalled {
+            await install(skipFinalReload: true)
+        }
+        await kanataManager.updateCollectionCapsWordOptions(collectionID, options: options)
+    }
+
     func applyPickerEdit(tap: String?, hold: String?) async {
         AppLogger.shared
             .log("📦 [PackDetail] applyPickerEdit called: tap=\(tap ?? "nil"), hold=\(hold ?? "nil"), isInstalled=\(isInstalled), collectionID=\(pack.associatedCollectionID?.uuidString ?? "nil")")

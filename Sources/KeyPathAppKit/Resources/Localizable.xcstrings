@@ -1,7 +1,9 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "" : {},
+    "" : {
+
+    },
     "\nDownload updates from the KeyPath menu. Quit KeyPath before replacing the app." : {
       "localizations" : {
         "ja" : {
@@ -2501,6 +2503,12 @@
           }
         }
       }
+    },
+    "%lld s" : {
+
+    },
+    "%lld seconds" : {
+
     },
     "%lld setup issues to resolve" : {
       "localizations" : {
@@ -7235,6 +7243,9 @@
         }
       }
     },
+    "Caps Word turns off after" : {
+
+    },
     "Caps mapping could not be restored safely. Restart was refused; its recovery record was retained." : {
       "localizations" : {
         "ja" : {
@@ -7845,8 +7856,12 @@
         }
       }
     },
-    "Choose a key to swap with %@ on %@. Esc cancels." : {},
-    "Choose a key with a supported assignment." : {},
+    "Choose a key to swap with %@ on %@. Esc cancels." : {
+
+    },
+    "Choose a key with a supported assignment." : {
+
+    },
     "Choose a keyboard" : {
       "localizations" : {
         "ja" : {
@@ -10015,7 +10030,9 @@
         }
       }
     },
-    "Copy Assignment" : {},
+    "Copy Assignment" : {
+
+    },
     "Copy Error" : {
       "localizations" : {
         "ja" : {
@@ -10094,7 +10111,9 @@
         }
       }
     },
-    "Could not change these assignments. Your current rules were kept." : {},
+    "Could not change these assignments. Your current rules were kept." : {
+
+    },
     "Could not click Notification Center" : {
       "localizations" : {
         "ja" : {
@@ -10273,7 +10292,9 @@
         }
       }
     },
-    "Could not undo the assignment change. Your current rules were kept." : {},
+    "Could not undo the assignment change. Your current rules were kept." : {
+
+    },
     "Could not undo the remap. Your current rules were kept." : {
       "localizations" : {
         "ja" : {
@@ -10899,7 +10920,9 @@
         }
       }
     },
-    "Custom action" : {},
+    "Custom action" : {
+
+    },
     "Custom key mapping" : {
       "localizations" : {
         "ja" : {
@@ -15374,7 +15397,9 @@
         }
       }
     },
-    "Hide detailed key legends" : {},
+    "Hide detailed key legends" : {
+
+    },
     "High release-before-decide rates suggest hold activation is arriving too late. Try making hold activation a bit faster." : {
       "localizations" : {
         "ja" : {
@@ -24983,7 +25008,9 @@
         }
       }
     },
-    "Paste Assignment" : {},
+    "Paste Assignment" : {
+
+    },
     "Paste JSON" : {
       "localizations" : {
         "ja" : {
@@ -30889,7 +30916,9 @@
         }
       }
     },
-    "Show fewer labels on keys with multiple actions." : {},
+    "Show fewer labels on keys with multiple actions." : {
+
+    },
     "Show in Finder" : {
       "localizations" : {
         "ja" : {
@@ -32155,8 +32184,12 @@
         }
       }
     },
-    "Swap Assignments" : {},
-    "Swap Assignment…" : {},
+    "Swap Assignments" : {
+
+    },
+    "Swap Assignment…" : {
+
+    },
     "Swap Backspace and Delete" : {
       "localizations" : {
         "ja" : {
@@ -32954,6 +32987,7 @@
       }
     },
     "Tap Caps Lock for a quick action (Escape, Backspace, or Hyper). Hold it for a modifier (Hyper, Control, Shift, or Meh). One key, two jobs — pick your combo below." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -32962,6 +32996,9 @@
           }
         }
       }
+    },
+    "Tap Caps Lock for a quick action (Escape, Delete, Hyper, or Caps Word). Hold it for a modifier (Hyper, Control, Shift, or Meh). One key, two jobs — pick your combo below." : {
+
     },
     "Tap Caps Lock. It should dismiss this menu just like Escape." : {
       "localizations" : {
@@ -35767,6 +35804,9 @@
         }
       }
     },
+    "Turns off after" : {
+
+    },
     "Turns on %@." : {
       "localizations" : {
         "ja" : {
@@ -35786,6 +35826,9 @@
           }
         }
       }
+    },
+    "Type _ for -" : {
+
     },
     "Type a command…" : {
       "localizations" : {
@@ -35842,6 +35885,9 @@
           }
         }
       }
+    },
+    "Typing keeps it on. Space, punctuation or Return end it." : {
+
     },
     "Typing sound volume" : {
       "localizations" : {

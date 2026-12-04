@@ -70,6 +70,9 @@ extension RulesTabView {
             onSelectHoldOutput: style == .tapHoldPicker ? { hold in
                 Task { await kanataManager.updateCollectionHoldOutput(collection.id, holdOutput: hold) }
             } : nil,
+            onUpdateCapsWord: style == .tapHoldPicker ? { options in
+                Task { await kanataManager.updateCollectionCapsWordOptions(collection.id, options: options) }
+            } : nil,
             onUpdateHomeRowModsConfig: style == .homeRowMods ? { config, completion in
                 pendingToggles[collection.id] = true
                 Task {

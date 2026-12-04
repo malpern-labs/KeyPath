@@ -63,6 +63,7 @@ package struct RuleCollectionCatalog {
                 {
                     mergedConfig.selectedHoldOutput = selectedHold
                 }
+                mergedConfig.capsWord = existingConfig.capsWord
                 merged.configuration = .tapHoldPicker(mergedConfig)
             } else {
                 merged.configuration = existing.configuration

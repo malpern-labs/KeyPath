@@ -55,6 +55,8 @@ struct ExpandableCollectionRow: View {
     var onSelectTapOutput: ((String) -> Void)?
     /// For tapHoldPicker style: callback to select hold output
     var onSelectHoldOutput: ((String) -> Void)?
+    /// For tapHoldPicker style: callback when Caps Word settings change
+    var onUpdateCapsWord: ((CapsWordOptions) -> Void)?
     /// For homeRowMods style: callback to update config
     var onUpdateHomeRowModsConfig: ((HomeRowModsConfig, @escaping (HomeRowModsConfig) -> Void) -> Void)?
     /// For homeRowMods style: existing layer names to offer in layer-mode popover
@@ -437,6 +439,9 @@ struct ExpandableCollectionRow: View {
                         },
                         onSelectHoldOutput: { hold in
                             onSelectHoldOutput?(hold)
+                        },
+                        onChangeCapsWord: { options in
+                            onUpdateCapsWord?(options)
                         }
                     )
                     .padding(.top, 8)

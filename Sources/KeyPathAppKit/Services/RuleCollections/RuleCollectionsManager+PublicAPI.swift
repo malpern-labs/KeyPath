@@ -544,6 +544,13 @@ extension RuleCollectionsManager {
         }
     }
 
+    /// Update a tap-hold picker collection's Caps Word settings
+    func updateCollectionCapsWordOptions(id: UUID, options: CapsWordOptions) async {
+        _ = await updateCollectionSettings(id: id) { rule in
+            rule.configuration.updateCapsWordOptions(options)
+        }
+    }
+
     /// Update a tap-hold picker collection's hold output
     func updateCollectionHoldOutput(id: UUID, holdOutput: String) async {
         _ = await updateCollectionSettings(id: id) { rule in

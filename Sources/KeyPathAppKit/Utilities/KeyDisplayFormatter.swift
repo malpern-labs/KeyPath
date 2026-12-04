@@ -174,6 +174,7 @@ public enum KeyDisplayFormatter {
         guard !trimmed.isEmpty else { return nil }
 
         let normalized = trimmed.lowercased()
+        if normalized == "caps-word" { return "⇪W" }
 
         // Handle multi-key outputs (modifier combos)
         let parts = normalized
