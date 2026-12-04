@@ -387,6 +387,7 @@ actor KanataEventListener {
     private var currentSessionID: Int?
     private var isHrmTraceSubscribed = false
     private var isAwaitingHrmTraceSubscribeAck = false
+    private var isAwaitingCapsWordState = false
     private let listenerQueue = DispatchQueue(label: "com.keypath.event-listener")
 
     /// Start listening for Kanata events
@@ -468,6 +469,7 @@ actor KanataEventListener {
         capabilities.removeAll()
         isHrmTraceSubscribed = false
         isAwaitingHrmTraceSubscribeAck = false
+        activeConnection?.cancel()
         activeConnection = nil
         currentSessionID = nil
     }
@@ -478,6 +480,8 @@ actor KanataEventListener {
             do {
                 try await connectAndStream(endpoint: endpoint)
             } catch {
+                guard !Task.isCancelled else { return }
+                await capsWordChangedHandler?(false)
                 AppLogger.shared.log("🌐 [EventListener] Stream ended: \(error.localizedDescription), reconnecting in 1s...")
                 try? await Task.sleep(for: .seconds(1))
             }
@@ -497,19 +501,23 @@ actor KanataEventListener {
         currentSessionID = sessionID
         defer {
             connection.cancel()
-            pollTask?.cancel()
-            pollTask = nil
-            activeConnection = nil
-            currentSessionID = nil
-            isHrmTraceSubscribed = false
-            isAwaitingHrmTraceSubscribeAck = false
+            if currentSessionID == sessionID {
+                pollTask?.cancel()
+                pollTask = nil
+                activeConnection = nil
+                currentSessionID = nil
+                isHrmTraceSubscribed = false
+                isAwaitingHrmTraceSubscribeAck = false
+            }
         }
 
         try await waitForReady(connection)
+        try Task.checkCancellation()
         activeConnection = connection
         capabilities.removeAll()
         isHrmTraceSubscribed = false
         isAwaitingHrmTraceSubscribeAck = false
+        isAwaitingCapsWordState = false
         AppLogger.shared.log("🌐 [EventListener] Connected to kanata TCP server")
 
         // Bug 2 fix: monitor for post-handshake connection failures.
@@ -648,6 +656,7 @@ actor KanataEventListener {
     }
 
     private func handleLine(_ line: String, sessionID: Int) async {
+        guard currentSessionID == sessionID, !Task.isCancelled else { return }
         // Reduce log noise - log heartbeat messages at debug level
         // Engine frames carry the keys the user presses.
         AppLogger.shared.pressedKey("🌐 [EventListener] Received line: '\(line)'")
@@ -750,9 +759,9 @@ actor KanataEventListener {
             if let handler = capabilitiesUpdatedHandler {
                 await handler(normalizedCaps)
             }
-            // A new connection may be to a new worker, which starts with Caps Word off.
-            await capsWordChangedHandler?(false)
+            guard currentSessionID == sessionID, !Task.isCancelled else { return }
             await subscribeToEventsIfSupported()
+            await requestCapsWordIfSupported()
             await subscribeToHrmTraceIfSupported()
             await requestInputGrabIfSupported()
             return
@@ -762,8 +771,20 @@ actor KanataEventListener {
         if let capsWord = json["CapsWordChanged"] as? [String: Any],
            let active = capsWord["active"] as? Bool
         {
+            // A live change can arrive ahead of the initial reply.
+            isAwaitingCapsWordState = false
             AppLogger.shared.debug("⇪ [EventListener] CapsWordChanged active=\(active)")
             await capsWordChangedHandler?(active)
+            return
+        }
+
+        if let capsWord = json["CapsWordState"] as? [String: Any],
+           let active = capsWord["active"] as? Bool
+        {
+            if isAwaitingCapsWordState {
+                isAwaitingCapsWordState = false
+                await capsWordChangedHandler?(active)
+            }
             return
         }
 
@@ -977,6 +998,18 @@ actor KanataEventListener {
             try await send(jsonObject: ["Subscribe": events], over: activeConnection)
         } catch {
             AppLogger.shared.debug("🌐 [EventListener] Subscribe failed: \(error.localizedDescription)")
+        }
+    }
+
+    private func requestCapsWordIfSupported() async {
+        guard !Task.isCancelled, capabilities.contains("request-caps-word"),
+              capsWordChangedHandler != nil, let activeConnection else { return }
+        isAwaitingCapsWordState = true
+        do {
+            try await send(jsonObject: ["RequestCapsWord": [:] as [String: String]], over: activeConnection)
+        } catch {
+            if self.activeConnection === activeConnection { isAwaitingCapsWordState = false }
+            AppLogger.shared.debug("🌐 [EventListener] RequestCapsWord failed: \(error.localizedDescription)")
         }
     }
 

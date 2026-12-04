@@ -155,6 +155,7 @@ Two settings appear under the choice:
 - **Hyphens become underscores**: turn this off to keep `-` as `-` (you get `MAX-RETRY-COUNT`).
 
 Holding Caps Lock still does whatever you chose under **Hold**.
+The keyboard overlay highlights Caps Lock and both Shift keys while Caps Word is on.
 
 ### Right Option → Forward Delete
 
