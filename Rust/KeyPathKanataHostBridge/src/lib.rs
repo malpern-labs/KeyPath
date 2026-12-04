@@ -642,10 +642,15 @@ pub extern "C" fn keypath_kanata_bridge_start_passthru_runtime(
             tx.clone(),
         )
         .with_policy(kanata_state_machine::tcp_server::ServerPolicy::session());
+        let tcp_open = tcp_listener.is_some();
         if let Some(listener) = tcp_listener {
             server.start_tcp(listener, runtime.runtime.clone());
         }
         if let Some(fd) = control_listener {
+            // The control socket admits only the owning app, which shows typing in
+            // its overlay, so the config need not opt in to keylogging events. Not
+            // while a loopback TCP port, open to any local process, shares the server.
+            runtime.runtime.lock().set_host_allows_keylogging(!tcp_open);
             let listener = std::os::unix::net::UnixListener::from(fd);
             let (pid, pid_version) = runtime.control_owner;
             let mut check = kanata_state_machine::tcp_server::PeerCheck::new(

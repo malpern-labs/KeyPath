@@ -172,7 +172,7 @@ pub(crate) fn preserve_native_modifiers(cfg: &mut Cfg) {
         || !cfg.sequences.is_empty()
         || cfg.layout.b().chords_v2.is_some()
         || cfg.overrides != Overrides::new(&[])
-        || cfg.zippy.is_some()
+        || !cfg.zippy_configs.is_empty()
         || cfg.input_devices.is_some()
         || !cfg.fake_keys.is_empty()
     {
@@ -243,7 +243,7 @@ pub(crate) fn supported(cfg: &Cfg, usages: &[u32]) -> bool {
         || cfg.options.macos_opts.macos_dev_names_include.is_some()
         || cfg.options.macos_opts.macos_dev_names_exclude.is_some()
         || cfg.overrides != Overrides::new(&[])
-        || cfg.zippy.is_some()
+        || !cfg.zippy_configs.is_empty()
         || cfg.options.start_alias.is_some()
     {
         return false;
@@ -342,7 +342,7 @@ pub(crate) fn supported_with_managed_caps_reserving(
         || cfg.options.macos_opts.macos_dev_names_include.is_some()
         || cfg.options.macos_opts.macos_dev_names_exclude.is_some()
         || cfg.overrides != Overrides::new(&[])
-        || cfg.zippy.is_some()
+        || !cfg.zippy_configs.is_empty()
         || cfg.options.start_alias.is_some()
         || !cfg.source_keys.contains(&OsCode::KEY_CAPSLOCK)
         || cfg.source_keys.contains(&reserved)

@@ -745,6 +745,7 @@ actor KanataEventListener {
             if let handler = capabilitiesUpdatedHandler {
                 await handler(normalizedCaps)
             }
+            await subscribeToEventsIfSupported()
             await subscribeToHrmTraceIfSupported()
             await requestInputGrabIfSupported()
             return
@@ -942,6 +943,23 @@ actor KanataEventListener {
         }
 
         AppLogger.shared.debug("🌐 [EventListener] Unhandled message type")
+    }
+
+    /// Kanata sends a client only the events it subscribed to; by default that excludes
+    /// key input and tap-hold, chord and tap-dance resolution.
+    static let subscribedEvents = [
+        "LayerChange", "MessagePush", "ConfigFileReload", "InputGrab",
+        "HoldActivated", "TapActivated", "KeyInput", "ChordResolved", "TapDanceResolved",
+    ]
+
+    private func subscribeToEventsIfSupported() async {
+        guard capabilities.contains("subscribe") else { return }
+        guard let activeConnection else { return }
+        do {
+            try await send(jsonObject: ["Subscribe": Self.subscribedEvents], over: activeConnection)
+        } catch {
+            AppLogger.shared.debug("🌐 [EventListener] Subscribe failed: \(error.localizedDescription)")
+        }
     }
 
     /// Ask kanata for current grab status after HelloOk; gated on the `input-grab` capability so older kanata is never sent the unknown message (it would disconnect).
