@@ -53,36 +53,65 @@ struct KeyBuilder {
     }
 }
 
+let keySpacing = 0.08
+let rowSpacing = 1.1
+let standardKeyWidth = 1.0
+let standardKeyHeight = 1.0
+let targetRightEdge = 13 * (standardKeyWidth + keySpacing) + 1.5
+
+let arrowKeyHeight = 0.45
+let arrowKeyGap = 0.1
+let arrowKeyWidth = 0.9
+let arrowKeySpacing = 0.04
+let arrowRightMargin = 0.15
+let arrowClusterWidth = 3 * arrowKeyWidth + 2 * arrowKeySpacing + arrowRightMargin
+
+extension KeyBuilder {
+    mutating func addFunctionRow() {
+        let escWidth = 1.5
+        let touchIdWidth = standardKeyWidth
+        let functionRowAvailable = targetRightEdge - escWidth - keySpacing - touchIdWidth - keySpacing
+        let functionKeyWidth = (functionRowAvailable - 11 * keySpacing) / 12
+
+        add(keyCode: 53, label: "esc", x: 0.0, y: 0.0, width: escWidth, height: standardKeyHeight)
+        var currentX = escWidth + keySpacing
+
+        let functionKeys: [(UInt16, String)] = [
+            (122, "F1"), (120, "F2"), (99, "F3"), (118, "F4"),
+            (96, "F5"), (97, "F6"), (98, "F7"), (100, "F8"),
+            (101, "F9"), (109, "F10"), (103, "F11"), (111, "F12")
+        ]
+        for (keyCode, label) in functionKeys {
+            add(keyCode: keyCode, label: label, x: currentX, y: 0.0, width: functionKeyWidth, height: standardKeyHeight)
+            currentX += functionKeyWidth + keySpacing
+        }
+        add(keyCode: 0xFFFF, label: "🔒", x: currentX, y: 0.0, width: touchIdWidth, height: standardKeyHeight)
+    }
+
+    mutating func addArrows(x: Double, y: Double) {
+        add(keyCode: 126, label: "▲", x: x + arrowKeyWidth + arrowKeySpacing, y: y, width: arrowKeyWidth, height: arrowKeyHeight)
+        let lowerArrowY = y + arrowKeyHeight + arrowKeyGap
+        add(keyCode: 123, label: "◀", x: x, y: lowerArrowY, width: arrowKeyWidth, height: arrowKeyHeight)
+        add(keyCode: 125, label: "▼", x: x + arrowKeyWidth + arrowKeySpacing, y: lowerArrowY, width: arrowKeyWidth, height: arrowKeyHeight)
+        add(keyCode: 124, label: "▶", x: x + 2 * (arrowKeyWidth + arrowKeySpacing), y: lowerArrowY, width: arrowKeyWidth, height: arrowKeyHeight)
+    }
+
+    @discardableResult
+    mutating func addRow(_ row: [(UInt16, String, Double)], y: Double) -> Double {
+        var x = 0.0
+        for (keyCode, label, width) in row {
+            add(keyCode: keyCode, label: label, x: x, y: y, width: width, height: standardKeyHeight)
+            x += width + keySpacing
+        }
+        return x
+    }
+}
+
 // MARK: - MacBook US
 
 func buildMacBookUS() -> LayoutJSON {
     var b = KeyBuilder()
-    var currentX = 0.0
-    let keySpacing = 0.08
-    let rowSpacing = 1.1
-    let standardKeyWidth = 1.0
-    let standardKeyHeight = 1.0
-    let targetRightEdge = 13 * (standardKeyWidth + keySpacing) + 1.5
-
-    // Row 0
-    let escWidth = 1.5
-    let touchIdWidth = standardKeyWidth
-    let functionRowAvailable = targetRightEdge - escWidth - keySpacing - touchIdWidth - keySpacing
-    let functionKeyWidth = (functionRowAvailable - 11 * keySpacing) / 12
-
-    b.add(keyCode: 53, label: "esc", x: 0.0, y: 0.0, width: escWidth, height: standardKeyHeight)
-    currentX = escWidth + keySpacing
-
-    let functionKeys: [(UInt16, String)] = [
-        (122, "F1"), (120, "F2"), (99, "F3"), (118, "F4"),
-        (96, "F5"), (97, "F6"), (98, "F7"), (100, "F8"),
-        (101, "F9"), (109, "F10"), (103, "F11"), (111, "F12")
-    ]
-    for (keyCode, label) in functionKeys {
-        b.add(keyCode: keyCode, label: label, x: currentX, y: 0.0, width: functionKeyWidth, height: standardKeyHeight)
-        currentX += functionKeyWidth + keySpacing
-    }
-    b.add(keyCode: 0xFFFF, label: "🔒", x: currentX, y: 0.0, width: touchIdWidth, height: standardKeyHeight)
+    b.addFunctionRow()
 
     // Row 1: Number Row
     let numberRow: [(UInt16, String, Double)] = [
@@ -95,11 +124,7 @@ func buildMacBookUS() -> LayoutJSON {
         (27, "-", standardKeyWidth), (24, "=", standardKeyWidth),
         (51, "⌫", 1.5)
     ]
-    currentX = 0.0
-    for (keyCode, label, width) in numberRow {
-        b.add(keyCode: keyCode, label: label, x: currentX, y: rowSpacing, width: width, height: standardKeyHeight)
-        currentX += width + keySpacing
-    }
+    b.addRow(numberRow, y: rowSpacing)
 
     // Row 2: QWERTY row
     let backslashWidth = targetRightEdge - (1.5 + keySpacing + 12 * (standardKeyWidth + keySpacing))
@@ -113,11 +138,7 @@ func buildMacBookUS() -> LayoutJSON {
         (33, "[", standardKeyWidth), (30, "]", standardKeyWidth),
         (42, "\\", backslashWidth)
     ]
-    currentX = 0.0
-    for (keyCode, label, width) in topRow {
-        b.add(keyCode: keyCode, label: label, x: currentX, y: rowSpacing * 2, width: width, height: standardKeyHeight)
-        currentX += width + keySpacing
-    }
+    b.addRow(topRow, y: rowSpacing * 2)
 
     // Row 3: Home row
     let capsWidth = 1.8
@@ -132,11 +153,7 @@ func buildMacBookUS() -> LayoutJSON {
         (39, "'", standardKeyWidth),
         (36, "↩", returnWidth)
     ]
-    currentX = 0.0
-    for (keyCode, label, width) in middleRow {
-        b.add(keyCode: keyCode, label: label, x: currentX, y: rowSpacing * 3, width: width, height: standardKeyHeight)
-        currentX += width + keySpacing
-    }
+    b.addRow(middleRow, y: rowSpacing * 3)
 
     // Row 4: Bottom row
     let shiftWidth = 2.35
@@ -149,11 +166,7 @@ func buildMacBookUS() -> LayoutJSON {
         (47, ".", standardKeyWidth), (44, "/", standardKeyWidth),
         (60, "⇧", shiftWidth)
     ]
-    currentX = 0.0
-    for (keyCode, label, width) in bottomRow {
-        b.add(keyCode: keyCode, label: label, x: currentX, y: rowSpacing * 4, width: width, height: standardKeyHeight)
-        currentX += width + keySpacing
-    }
+    b.addRow(bottomRow, y: rowSpacing * 4)
 
     // Row 5: Modifiers + arrows
     let row5Top = rowSpacing * 5
@@ -161,13 +174,6 @@ func buildMacBookUS() -> LayoutJSON {
     let ctrlWidth = standardKeyWidth
     let optWidth = standardKeyWidth
     let cmdWidth = 1.35
-
-    let arrowKeyHeight = 0.45
-    let arrowKeyGap = 0.1
-    let arrowKeyWidth = 0.9
-    let arrowKeySpacing = 0.04
-    let arrowRightMargin = 0.15
-    let arrowClusterWidth = 3 * arrowKeyWidth + 2 * arrowKeySpacing + arrowRightMargin
 
     let leftModsWidth = fnWidth + keySpacing + ctrlWidth + keySpacing + optWidth + keySpacing + cmdWidth + keySpacing
     let rightModsWidth = cmdWidth + keySpacing + optWidth + keySpacing
@@ -182,18 +188,9 @@ func buildMacBookUS() -> LayoutJSON {
         (54, "⌘", cmdWidth),
         (61, "⌥", optWidth)
     ]
-    currentX = 0.0
-    for (keyCode, label, width) in modifierRow {
-        b.add(keyCode: keyCode, label: label, x: currentX, y: row5Top, width: width, height: standardKeyHeight)
-        currentX += width + keySpacing
-    }
+    let currentX = b.addRow(modifierRow, y: row5Top)
 
-    let arrowXStart = currentX
-    b.add(keyCode: 126, label: "▲", x: arrowXStart + arrowKeyWidth + arrowKeySpacing, y: row5Top, width: arrowKeyWidth, height: arrowKeyHeight)
-    let lowerArrowY = row5Top + arrowKeyHeight + arrowKeyGap
-    b.add(keyCode: 123, label: "◀", x: arrowXStart, y: lowerArrowY, width: arrowKeyWidth, height: arrowKeyHeight)
-    b.add(keyCode: 125, label: "▼", x: arrowXStart + arrowKeyWidth + arrowKeySpacing, y: lowerArrowY, width: arrowKeyWidth, height: arrowKeyHeight)
-    b.add(keyCode: 124, label: "▶", x: arrowXStart + 2 * (arrowKeyWidth + arrowKeySpacing), y: lowerArrowY, width: arrowKeyWidth, height: arrowKeyHeight)
+    b.addArrows(x: currentX, y: row5Top)
 
     return LayoutJSON(id: "macbook-us", name: "MacBook US", keys: b.keys, totalWidth: nil, totalHeight: nil)
 }
@@ -203,31 +200,7 @@ func buildMacBookUS() -> LayoutJSON {
 func buildMacBookJIS() -> LayoutJSON {
     var b = KeyBuilder()
     var currentX = 0.0
-    let keySpacing = 0.08
-    let rowSpacing = 1.1
-    let standardKeyWidth = 1.0
-    let standardKeyHeight = 1.0
-    let targetRightEdge = 13 * (standardKeyWidth + keySpacing) + 1.5
-
-    // Row 0
-    let escWidth = 1.5
-    let touchIdWidth = standardKeyWidth
-    let functionRowAvailable = targetRightEdge - escWidth - keySpacing - touchIdWidth - keySpacing
-    let functionKeyWidth = (functionRowAvailable - 11 * keySpacing) / 12
-
-    b.add(keyCode: 53, label: "esc", x: 0.0, y: 0.0, width: escWidth, height: standardKeyHeight)
-    currentX = escWidth + keySpacing
-
-    let functionKeys: [(UInt16, String)] = [
-        (122, "F1"), (120, "F2"), (99, "F3"), (118, "F4"),
-        (96, "F5"), (97, "F6"), (98, "F7"), (100, "F8"),
-        (101, "F9"), (109, "F10"), (103, "F11"), (111, "F12")
-    ]
-    for (keyCode, label) in functionKeys {
-        b.add(keyCode: keyCode, label: label, x: currentX, y: 0.0, width: functionKeyWidth, height: standardKeyHeight)
-        currentX += functionKeyWidth + keySpacing
-    }
-    b.add(keyCode: 0xFFFF, label: "🔒", x: currentX, y: 0.0, width: touchIdWidth, height: standardKeyHeight)
+    b.addFunctionRow()
 
     // Row 1: Number Row - JIS
     let deleteWidthJIS = 1.0
@@ -334,13 +307,6 @@ func buildMacBookJIS() -> LayoutJSON {
     let kanaWidth = 1.3
     let fnWidth = standardKeyWidth
 
-    let arrowKeyHeight = 0.45
-    let arrowKeyGap = 0.1
-    let arrowKeyWidth = 0.9
-    let arrowKeySpacing2 = 0.04
-    let arrowRightMargin = 0.15
-    let arrowClusterWidth = 3 * arrowKeyWidth + 2 * arrowKeySpacing2 + arrowRightMargin
-
     let leftModsWidth = capsWidth + keySpacing + optWidth + keySpacing + cmdWidth + keySpacing + eisuWidth + keySpacing
     let rightModsWidth = kanaWidth + keySpacing + cmdWidth + keySpacing + fnWidth + keySpacing
     let spacebarWidthJIS = targetRightEdge - leftModsWidth - rightModsWidth - arrowClusterWidth
@@ -350,18 +316,9 @@ func buildMacBookJIS() -> LayoutJSON {
         (102, "英数", eisuWidth), (49, " ", spacebarWidthJIS),
         (104, "かな", kanaWidth), (54, "⌘", cmdWidth), (63, "fn", fnWidth)
     ]
-    currentX = 0.0
-    for (keyCode, label, width) in modifierRowJIS {
-        b.add(keyCode: keyCode, label: label, x: currentX, y: row5Top, width: width, height: standardKeyHeight)
-        currentX += width + keySpacing
-    }
+    currentX = b.addRow(modifierRowJIS, y: row5Top)
 
-    let arrowXStart = currentX
-    b.add(keyCode: 126, label: "▲", x: arrowXStart + arrowKeyWidth + arrowKeySpacing2, y: row5Top, width: arrowKeyWidth, height: arrowKeyHeight)
-    let lowerArrowY = row5Top + arrowKeyHeight + arrowKeyGap
-    b.add(keyCode: 123, label: "◀", x: arrowXStart, y: lowerArrowY, width: arrowKeyWidth, height: arrowKeyHeight)
-    b.add(keyCode: 125, label: "▼", x: arrowXStart + arrowKeyWidth + arrowKeySpacing2, y: lowerArrowY, width: arrowKeyWidth, height: arrowKeyHeight)
-    b.add(keyCode: 124, label: "▶", x: arrowXStart + 2 * (arrowKeyWidth + arrowKeySpacing2), y: lowerArrowY, width: arrowKeyWidth, height: arrowKeyHeight)
+    b.addArrows(x: currentX, y: row5Top)
 
     return LayoutJSON(id: "macbook-jis", name: "MacBook JIS", keys: b.keys, totalWidth: nil, totalHeight: nil)
 }
@@ -370,32 +327,7 @@ func buildMacBookJIS() -> LayoutJSON {
 
 func buildMacBookISO() -> LayoutJSON {
     var b = KeyBuilder()
-    var currentX = 0.0
-    let keySpacing = 0.08
-    let rowSpacing = 1.1
-    let standardKeyWidth = 1.0
-    let standardKeyHeight = 1.0
-    let targetRightEdge = 13 * (standardKeyWidth + keySpacing) + 1.5
-
-    // Row 0
-    let escWidth = 1.5
-    let touchIdWidth = standardKeyWidth
-    let functionRowAvailable = targetRightEdge - escWidth - keySpacing - touchIdWidth - keySpacing
-    let functionKeyWidth = (functionRowAvailable - 11 * keySpacing) / 12
-
-    b.add(keyCode: 53, label: "esc", x: 0.0, y: 0.0, width: escWidth, height: standardKeyHeight)
-    currentX = escWidth + keySpacing
-
-    let functionKeys: [(UInt16, String)] = [
-        (122, "F1"), (120, "F2"), (99, "F3"), (118, "F4"),
-        (96, "F5"), (97, "F6"), (98, "F7"), (100, "F8"),
-        (101, "F9"), (109, "F10"), (103, "F11"), (111, "F12")
-    ]
-    for (keyCode, label) in functionKeys {
-        b.add(keyCode: keyCode, label: label, x: currentX, y: 0.0, width: functionKeyWidth, height: standardKeyHeight)
-        currentX += functionKeyWidth + keySpacing
-    }
-    b.add(keyCode: 0xFFFF, label: "🔒", x: currentX, y: 0.0, width: touchIdWidth, height: standardKeyHeight)
+    b.addFunctionRow()
 
     // Row 1: Number Row
     let numberRow: [(UInt16, String, Double)] = [
@@ -408,11 +340,7 @@ func buildMacBookISO() -> LayoutJSON {
         (27, "-", standardKeyWidth), (24, "=", standardKeyWidth),
         (51, "⌫", 1.5)
     ]
-    currentX = 0.0
-    for (keyCode, label, width) in numberRow {
-        b.add(keyCode: keyCode, label: label, x: currentX, y: rowSpacing, width: width, height: standardKeyHeight)
-        currentX += width + keySpacing
-    }
+    b.addRow(numberRow, y: rowSpacing)
 
     // Row 2: QWERTY row
     let backslashWidth = targetRightEdge - (1.5 + keySpacing + 12 * (standardKeyWidth + keySpacing))
@@ -426,11 +354,7 @@ func buildMacBookISO() -> LayoutJSON {
         (33, "[", standardKeyWidth), (30, "]", standardKeyWidth),
         (42, "\\", backslashWidth)
     ]
-    currentX = 0.0
-    for (keyCode, label, width) in topRow {
-        b.add(keyCode: keyCode, label: label, x: currentX, y: rowSpacing * 2, width: width, height: standardKeyHeight)
-        currentX += width + keySpacing
-    }
+    b.addRow(topRow, y: rowSpacing * 2)
 
     // Row 3: Home row
     let capsWidth = 1.8
@@ -445,11 +369,7 @@ func buildMacBookISO() -> LayoutJSON {
         (39, "'", standardKeyWidth),
         (36, "↩", returnWidth)
     ]
-    currentX = 0.0
-    for (keyCode, label, width) in middleRow {
-        b.add(keyCode: keyCode, label: label, x: currentX, y: rowSpacing * 3, width: width, height: standardKeyHeight)
-        currentX += width + keySpacing
-    }
+    b.addRow(middleRow, y: rowSpacing * 3)
 
     // Row 4: Bottom row - ISO
     let leftShiftWidthISO = 1.27
@@ -464,11 +384,7 @@ func buildMacBookISO() -> LayoutJSON {
         (47, ".", standardKeyWidth), (44, "/", standardKeyWidth),
         (60, "⇧", rightShiftWidthISO)
     ]
-    currentX = 0.0
-    for (keyCode, label, width) in bottomRowISO {
-        b.add(keyCode: keyCode, label: label, x: currentX, y: rowSpacing * 4, width: width, height: standardKeyHeight)
-        currentX += width + keySpacing
-    }
+    b.addRow(bottomRowISO, y: rowSpacing * 4)
 
     // Row 5: Modifiers
     let row5Top = rowSpacing * 5
@@ -476,13 +392,6 @@ func buildMacBookISO() -> LayoutJSON {
     let ctrlWidth = standardKeyWidth
     let optWidth = standardKeyWidth
     let cmdWidth = 1.35
-
-    let arrowKeyHeight = 0.45
-    let arrowKeyGap = 0.1
-    let arrowKeyWidth = 0.9
-    let arrowKeySpacing2 = 0.04
-    let arrowRightMargin = 0.15
-    let arrowClusterWidth = 3 * arrowKeyWidth + 2 * arrowKeySpacing2 + arrowRightMargin
 
     let leftModsWidth = fnWidth + keySpacing + ctrlWidth + keySpacing + optWidth + keySpacing + cmdWidth + keySpacing
     let rightModsWidth = cmdWidth + keySpacing + optWidth + keySpacing
@@ -493,18 +402,9 @@ func buildMacBookISO() -> LayoutJSON {
         (55, "⌘", cmdWidth), (49, " ", spacebarWidth),
         (54, "⌘", cmdWidth), (61, "⌥", optWidth)
     ]
-    currentX = 0.0
-    for (keyCode, label, width) in modifierRow {
-        b.add(keyCode: keyCode, label: label, x: currentX, y: row5Top, width: width, height: standardKeyHeight)
-        currentX += width + keySpacing
-    }
+    let currentX = b.addRow(modifierRow, y: row5Top)
 
-    let arrowXStart = currentX
-    b.add(keyCode: 126, label: "▲", x: arrowXStart + arrowKeyWidth + arrowKeySpacing2, y: row5Top, width: arrowKeyWidth, height: arrowKeyHeight)
-    let lowerArrowY = row5Top + arrowKeyHeight + arrowKeyGap
-    b.add(keyCode: 123, label: "◀", x: arrowXStart, y: lowerArrowY, width: arrowKeyWidth, height: arrowKeyHeight)
-    b.add(keyCode: 125, label: "▼", x: arrowXStart + arrowKeyWidth + arrowKeySpacing2, y: lowerArrowY, width: arrowKeyWidth, height: arrowKeyHeight)
-    b.add(keyCode: 124, label: "▶", x: arrowXStart + 2 * (arrowKeyWidth + arrowKeySpacing2), y: lowerArrowY, width: arrowKeyWidth, height: arrowKeyHeight)
+    b.addArrows(x: currentX, y: row5Top)
 
     return LayoutJSON(id: "macbook-iso", name: "MacBook ISO", keys: b.keys, totalWidth: nil, totalHeight: nil)
 }
@@ -513,32 +413,7 @@ func buildMacBookISO() -> LayoutJSON {
 
 func buildMacBookABNT2() -> LayoutJSON {
     var b = KeyBuilder()
-    var currentX = 0.0
-    let keySpacing = 0.08
-    let rowSpacing = 1.1
-    let standardKeyWidth = 1.0
-    let standardKeyHeight = 1.0
-    let targetRightEdge = 13 * (standardKeyWidth + keySpacing) + 1.5
-
-    // Row 0
-    let escWidth = 1.5
-    let touchIdWidth = standardKeyWidth
-    let functionRowAvailable = targetRightEdge - escWidth - keySpacing - touchIdWidth - keySpacing
-    let functionKeyWidth = (functionRowAvailable - 11 * keySpacing) / 12
-
-    b.add(keyCode: 53, label: "esc", x: 0.0, y: 0.0, width: escWidth, height: standardKeyHeight)
-    currentX = escWidth + keySpacing
-
-    let functionKeys: [(UInt16, String)] = [
-        (122, "F1"), (120, "F2"), (99, "F3"), (118, "F4"),
-        (96, "F5"), (97, "F6"), (98, "F7"), (100, "F8"),
-        (101, "F9"), (109, "F10"), (103, "F11"), (111, "F12")
-    ]
-    for (keyCode, label) in functionKeys {
-        b.add(keyCode: keyCode, label: label, x: currentX, y: 0.0, width: functionKeyWidth, height: standardKeyHeight)
-        currentX += functionKeyWidth + keySpacing
-    }
-    b.add(keyCode: 0xFFFF, label: "🔒", x: currentX, y: 0.0, width: touchIdWidth, height: standardKeyHeight)
+    b.addFunctionRow()
 
     // Row 1: Number Row
     let numberRow: [(UInt16, String, Double)] = [
@@ -551,11 +426,7 @@ func buildMacBookABNT2() -> LayoutJSON {
         (27, "-", standardKeyWidth), (24, "=", standardKeyWidth),
         (51, "⌫", 1.5)
     ]
-    currentX = 0.0
-    for (keyCode, label, width) in numberRow {
-        b.add(keyCode: keyCode, label: label, x: currentX, y: rowSpacing, width: width, height: standardKeyHeight)
-        currentX += width + keySpacing
-    }
+    b.addRow(numberRow, y: rowSpacing)
 
     // Row 2: QWERTY row
     let backslashWidth = targetRightEdge - (1.5 + keySpacing + 12 * (standardKeyWidth + keySpacing))
@@ -569,11 +440,7 @@ func buildMacBookABNT2() -> LayoutJSON {
         (33, "´", standardKeyWidth), (30, "[", standardKeyWidth),
         (42, "]", backslashWidth)
     ]
-    currentX = 0.0
-    for (keyCode, label, width) in topRow {
-        b.add(keyCode: keyCode, label: label, x: currentX, y: rowSpacing * 2, width: width, height: standardKeyHeight)
-        currentX += width + keySpacing
-    }
+    b.addRow(topRow, y: rowSpacing * 2)
 
     // Row 3: Home row
     let capsWidth = 1.8
@@ -588,11 +455,7 @@ func buildMacBookABNT2() -> LayoutJSON {
         (39, "~", standardKeyWidth),
         (36, "↩", returnWidth)
     ]
-    currentX = 0.0
-    for (keyCode, label, width) in middleRow {
-        b.add(keyCode: keyCode, label: label, x: currentX, y: rowSpacing * 3, width: width, height: standardKeyHeight)
-        currentX += width + keySpacing
-    }
+    b.addRow(middleRow, y: rowSpacing * 3)
 
     // Row 4: Bottom row - ABNT2
     let leftShiftWidthABNT2 = 1.27
@@ -608,11 +471,7 @@ func buildMacBookABNT2() -> LayoutJSON {
         (94, "/", standardKeyWidth),
         (60, "⇧", rightShiftWidthABNT2)
     ]
-    currentX = 0.0
-    for (keyCode, label, width) in bottomRowABNT2 {
-        b.add(keyCode: keyCode, label: label, x: currentX, y: rowSpacing * 4, width: width, height: standardKeyHeight)
-        currentX += width + keySpacing
-    }
+    b.addRow(bottomRowABNT2, y: rowSpacing * 4)
 
     // Row 5: Modifiers
     let row5Top = rowSpacing * 5
@@ -620,13 +479,6 @@ func buildMacBookABNT2() -> LayoutJSON {
     let ctrlWidth = standardKeyWidth
     let optWidth = standardKeyWidth
     let cmdWidth = 1.35
-
-    let arrowKeyHeight = 0.45
-    let arrowKeyGap = 0.1
-    let arrowKeyWidth = 0.9
-    let arrowKeySpacing2 = 0.04
-    let arrowRightMargin = 0.15
-    let arrowClusterWidth = 3 * arrowKeyWidth + 2 * arrowKeySpacing2 + arrowRightMargin
 
     let leftModsWidth = fnWidth + keySpacing + ctrlWidth + keySpacing + optWidth + keySpacing + cmdWidth + keySpacing
     let rightModsWidth = cmdWidth + keySpacing + optWidth + keySpacing
@@ -637,18 +489,9 @@ func buildMacBookABNT2() -> LayoutJSON {
         (55, "⌘", cmdWidth), (49, " ", spacebarWidth),
         (54, "⌘", cmdWidth), (61, "⌥", optWidth)
     ]
-    currentX = 0.0
-    for (keyCode, label, width) in modifierRow {
-        b.add(keyCode: keyCode, label: label, x: currentX, y: row5Top, width: width, height: standardKeyHeight)
-        currentX += width + keySpacing
-    }
+    let currentX = b.addRow(modifierRow, y: row5Top)
 
-    let arrowXStart = currentX
-    b.add(keyCode: 126, label: "▲", x: arrowXStart + arrowKeyWidth + arrowKeySpacing2, y: row5Top, width: arrowKeyWidth, height: arrowKeyHeight)
-    let lowerArrowY = row5Top + arrowKeyHeight + arrowKeyGap
-    b.add(keyCode: 123, label: "◀", x: arrowXStart, y: lowerArrowY, width: arrowKeyWidth, height: arrowKeyHeight)
-    b.add(keyCode: 125, label: "▼", x: arrowXStart + arrowKeyWidth + arrowKeySpacing2, y: lowerArrowY, width: arrowKeyWidth, height: arrowKeyHeight)
-    b.add(keyCode: 124, label: "▶", x: arrowXStart + 2 * (arrowKeyWidth + arrowKeySpacing2), y: lowerArrowY, width: arrowKeyWidth, height: arrowKeyHeight)
+    b.addArrows(x: currentX, y: row5Top)
 
     return LayoutJSON(id: "macbook-abnt2", name: "MacBook ABNT2", keys: b.keys, totalWidth: nil, totalHeight: nil)
 }
@@ -658,31 +501,7 @@ func buildMacBookABNT2() -> LayoutJSON {
 func buildMacBookKorean() -> LayoutJSON {
     var b = KeyBuilder()
     var currentX = 0.0
-    let keySpacing = 0.08
-    let rowSpacing = 1.1
-    let standardKeyWidth = 1.0
-    let standardKeyHeight = 1.0
-    let targetRightEdge = 13 * (standardKeyWidth + keySpacing) + 1.5
-
-    // Row 0
-    let escWidth = 1.5
-    let touchIdWidth = standardKeyWidth
-    let functionRowAvailable = targetRightEdge - escWidth - keySpacing - touchIdWidth - keySpacing
-    let functionKeyWidth = (functionRowAvailable - 11 * keySpacing) / 12
-
-    b.add(keyCode: 53, label: "esc", x: 0.0, y: 0.0, width: escWidth, height: standardKeyHeight)
-    currentX = escWidth + keySpacing
-
-    let functionKeys: [(UInt16, String)] = [
-        (122, "F1"), (120, "F2"), (99, "F3"), (118, "F4"),
-        (96, "F5"), (97, "F6"), (98, "F7"), (100, "F8"),
-        (101, "F9"), (109, "F10"), (103, "F11"), (111, "F12")
-    ]
-    for (keyCode, label) in functionKeys {
-        b.add(keyCode: keyCode, label: label, x: currentX, y: 0.0, width: functionKeyWidth, height: standardKeyHeight)
-        currentX += functionKeyWidth + keySpacing
-    }
-    b.add(keyCode: 0xFFFF, label: "🔒", x: currentX, y: 0.0, width: touchIdWidth, height: standardKeyHeight)
+    b.addFunctionRow()
 
     // Row 1: Number Row
     let numberRow: [(UInt16, String, Double)] = [
@@ -695,11 +514,7 @@ func buildMacBookKorean() -> LayoutJSON {
         (27, "-", standardKeyWidth), (24, "=", standardKeyWidth),
         (51, "⌫", 1.5)
     ]
-    currentX = 0.0
-    for (keyCode, label, width) in numberRow {
-        b.add(keyCode: keyCode, label: label, x: currentX, y: rowSpacing, width: width, height: standardKeyHeight)
-        currentX += width + keySpacing
-    }
+    b.addRow(numberRow, y: rowSpacing)
 
     // Row 2: QWERTY row
     let backslashWidth = targetRightEdge - (1.5 + keySpacing + 12 * (standardKeyWidth + keySpacing))
@@ -713,11 +528,7 @@ func buildMacBookKorean() -> LayoutJSON {
         (33, "[", standardKeyWidth), (30, "]", standardKeyWidth),
         (42, "₩", backslashWidth)
     ]
-    currentX = 0.0
-    for (keyCode, label, width) in topRow {
-        b.add(keyCode: keyCode, label: label, x: currentX, y: rowSpacing * 2, width: width, height: standardKeyHeight)
-        currentX += width + keySpacing
-    }
+    b.addRow(topRow, y: rowSpacing * 2)
 
     // Row 3: Home row
     let capsWidth = 1.8
@@ -732,11 +543,7 @@ func buildMacBookKorean() -> LayoutJSON {
         (39, "'", standardKeyWidth),
         (36, "↩", returnWidth)
     ]
-    currentX = 0.0
-    for (keyCode, label, width) in middleRow {
-        b.add(keyCode: keyCode, label: label, x: currentX, y: rowSpacing * 3, width: width, height: standardKeyHeight)
-        currentX += width + keySpacing
-    }
+    b.addRow(middleRow, y: rowSpacing * 3)
 
     // Row 4: Bottom row
     let shiftWidth = 2.35
@@ -749,11 +556,7 @@ func buildMacBookKorean() -> LayoutJSON {
         (47, ".", standardKeyWidth), (44, "/", standardKeyWidth),
         (60, "⇧", shiftWidth)
     ]
-    currentX = 0.0
-    for (keyCode, label, width) in bottomRow {
-        b.add(keyCode: keyCode, label: label, x: currentX, y: rowSpacing * 4, width: width, height: standardKeyHeight)
-        currentX += width + keySpacing
-    }
+    b.addRow(bottomRow, y: rowSpacing * 4)
 
     // Row 5: Modifiers - Korean
     let row5Top = rowSpacing * 5
@@ -762,13 +565,6 @@ func buildMacBookKorean() -> LayoutJSON {
     let optWidth = standardKeyWidth
     let cmdWidth = 1.25
     let langKeyWidth = 0.9
-
-    let arrowKeyHeight = 0.45
-    let arrowKeyGap = 0.1
-    let arrowKeyWidth = 0.9
-    let arrowKeySpacing2 = 0.04
-    let arrowRightMargin = 0.15
-    let arrowClusterWidth = 3 * arrowKeyWidth + 2 * arrowKeySpacing2 + arrowRightMargin
 
     let leftModsWidth = fnWidth + keySpacing + ctrlWidth + keySpacing + optWidth + keySpacing + cmdWidth + keySpacing + langKeyWidth + keySpacing
     let rightModsWidth = langKeyWidth + keySpacing + cmdWidth + keySpacing + optWidth + keySpacing
@@ -794,12 +590,7 @@ func buildMacBookKorean() -> LayoutJSON {
     b.add(keyCode: 61, label: "⌥", x: currentX, y: row5Top, width: optWidth, height: standardKeyHeight)
     currentX += optWidth + keySpacing
 
-    let arrowXStart = currentX
-    b.add(keyCode: 126, label: "▲", x: arrowXStart + arrowKeyWidth + arrowKeySpacing2, y: row5Top, width: arrowKeyWidth, height: arrowKeyHeight)
-    let lowerArrowY = row5Top + arrowKeyHeight + arrowKeyGap
-    b.add(keyCode: 123, label: "◀", x: arrowXStart, y: lowerArrowY, width: arrowKeyWidth, height: arrowKeyHeight)
-    b.add(keyCode: 125, label: "▼", x: arrowXStart + arrowKeyWidth + arrowKeySpacing2, y: lowerArrowY, width: arrowKeyWidth, height: arrowKeyHeight)
-    b.add(keyCode: 124, label: "▶", x: arrowXStart + 2 * (arrowKeyWidth + arrowKeySpacing2), y: lowerArrowY, width: arrowKeyWidth, height: arrowKeyHeight)
+    b.addArrows(x: currentX, y: row5Top)
 
     return LayoutJSON(id: "macbook-korean", name: "MacBook Korean", keys: b.keys, totalWidth: nil, totalHeight: nil)
 }

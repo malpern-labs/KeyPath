@@ -725,14 +725,15 @@ final class AutoDetectKeyboardController {
                 let layoutName = "\(result.keyboardName)\(result.manufacturer.map { " by \($0)" } ?? "")"
                 let sourceURL = "https://keyboards.qmk.fm/v1/keyboards/\(qmkPath)/info.json"
 
-                await QMKImportService.shared.replaceQMKImport(
+                await QMKImportService.shared.saveCustomLayout(
                     layout: parseResult.layout,
                     name: layoutName,
                     sourceURL: sourceURL,
                     layoutJSON: jsonData,
                     layoutVariant: nil,
                     defaultKeymap: cachedKeymapTokens,
-                    keyboardPath: qmkPath
+                    keyboardPath: qmkPath,
+                    replacingQMKImport: true
                 )
 
                 guard !Task.isCancelled else { return }
