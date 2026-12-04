@@ -152,7 +152,7 @@ arrow keys keep it on. Tap Caps Lock again to end it early.
 Two settings appear under the choice:
 
 - **Turns off after**: how long a pause ends it (1 to 10 seconds, default 3).
-- **Type _ for -**: turn this off to keep `-` as `-`.
+- **Hyphens become underscores**: turn this off to keep `-` as `-` (you get `MAX-RETRY-COUNT`).
 
 Holding Caps Lock still does whatever you chose under **Hold**.
 

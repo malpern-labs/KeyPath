@@ -16,7 +16,7 @@ public struct CapsWordOptions: Codable, Equatable, Sendable {
 
     /// Idle time that ends Caps Word. Typing restarts the timer.
     public var timeoutMs: Int
-    /// Type `_` for `-`, for names like MAX_RETRY_COUNT. When off, `-` stays `-`
+    /// Hyphens become underscores, for names like MAX_RETRY_COUNT. When off, `-` stays `-`
     /// and does not end Caps Word.
     public var underscoreForHyphen: Bool
 
