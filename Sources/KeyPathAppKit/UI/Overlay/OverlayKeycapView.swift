@@ -30,6 +30,8 @@ struct OverlayKeycapView: View {
     var isEmphasized: Bool = false
     /// Whether this key has an active one-shot modifier (temporary highlight)
     var isOneShot: Bool = false
+    /// Whether Caps Word is on and this key shows it
+    var isCapsWordActive: Bool = false
     /// Hold label to display when tap-hold key is in hold state
     var holdLabel: String?
     /// Whether this key is currently in a hold-active state (for orange coloring)

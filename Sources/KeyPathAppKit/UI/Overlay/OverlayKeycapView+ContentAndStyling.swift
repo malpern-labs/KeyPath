@@ -339,6 +339,8 @@ extension OverlayKeycapView {
             return String(localized: "held", comment: "Keycap accessibility state")
         } else if isPressed {
             return String(localized: "pressed", comment: "Keycap accessibility state")
+        } else if isCapsWordActive {
+            return String(localized: "Caps Word on", comment: "Keycap accessibility state")
         } else if isOneShot {
             return String(localized: "one-shot active", comment: "Keycap accessibility state")
         } else if isEmphasized {

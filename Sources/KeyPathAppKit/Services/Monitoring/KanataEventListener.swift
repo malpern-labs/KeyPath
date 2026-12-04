@@ -379,6 +379,7 @@ actor KanataEventListener {
     private var hrmTraceHandler: (@Sendable (KanataHrmTraceEvent) async -> Void)?
     private var capabilitiesUpdatedHandler: (@Sendable ([String]) async -> Void)?
     private var grabStatusHandler: (@Sendable (_ active: Bool, _ reason: String?) async -> Void)?
+    private var capsWordChangedHandler: (@Sendable (Bool) async -> Void)?
     /// Capabilities advertised by Kanata in HelloOk (normalized to dash-case, e.g. "hold-activated").
     private var capabilities: Set<String> = []
     private var activeConnection: NWConnection?
@@ -403,6 +404,7 @@ actor KanataEventListener {
     ///   - onHrmTrace: Called when an HRM trace decision event is received
     ///   - onCapabilitiesUpdated: Called when HelloOk capabilities are received
     ///   - onGrabStatus: Called when an authoritative `InputGrab` status is received (#625)
+    ///   - onCapsWordChanged: Called when Caps Word turns on or off (#1658)
     func start(
         endpoint: KanataEngineEndpoint = .session,
         onLayerChange: @escaping @Sendable (String) async -> Void,
@@ -416,7 +418,8 @@ actor KanataEventListener {
         onTapDanceResolved: (@Sendable (KanataTapDanceResolution) async -> Void)? = nil,
         onHrmTrace: (@Sendable (KanataHrmTraceEvent) async -> Void)? = nil,
         onCapabilitiesUpdated: (@Sendable ([String]) async -> Void)? = nil,
-        onGrabStatus: (@Sendable (_ active: Bool, _ reason: String?) async -> Void)? = nil
+        onGrabStatus: (@Sendable (_ active: Bool, _ reason: String?) async -> Void)? = nil,
+        onCapsWordChanged: (@Sendable (Bool) async -> Void)? = nil
     ) async {
         if self.endpoint == endpoint, listenTask != nil { return }
         await stop()
@@ -434,6 +437,7 @@ actor KanataEventListener {
         hrmTraceHandler = onHrmTrace
         capabilitiesUpdatedHandler = onCapabilitiesUpdated
         grabStatusHandler = onGrabStatus
+        capsWordChangedHandler = onCapsWordChanged
         AppLogger.shared.log("🌐 [EventListener] Starting event listener on \(endpoint)")
         listenTask = Task(priority: .background) { [weak self] in
             guard let self else { return }
@@ -460,6 +464,7 @@ actor KanataEventListener {
         hrmTraceHandler = nil
         capabilitiesUpdatedHandler = nil
         grabStatusHandler = nil
+        capsWordChangedHandler = nil
         capabilities.removeAll()
         isHrmTraceSubscribed = false
         isAwaitingHrmTraceSubscribeAck = false
@@ -745,9 +750,20 @@ actor KanataEventListener {
             if let handler = capabilitiesUpdatedHandler {
                 await handler(normalizedCaps)
             }
+            // A new connection may be to a new worker, which starts with Caps Word off.
+            await capsWordChangedHandler?(false)
             await subscribeToEventsIfSupported()
             await subscribeToHrmTraceIfSupported()
             await requestInputGrabIfSupported()
+            return
+        }
+
+        // Format: {"CapsWordChanged":{"active":true}}
+        if let capsWord = json["CapsWordChanged"] as? [String: Any],
+           let active = capsWord["active"] as? Bool
+        {
+            AppLogger.shared.debug("⇪ [EventListener] CapsWordChanged active=\(active)")
+            await capsWordChangedHandler?(active)
             return
         }
 
@@ -955,8 +971,10 @@ actor KanataEventListener {
     private func subscribeToEventsIfSupported() async {
         guard capabilities.contains("subscribe") else { return }
         guard let activeConnection else { return }
+        // An engine refuses the whole subscription if one option is unknown.
+        let events = Self.subscribedEvents + (capabilities.contains("caps-word-changed") ? ["CapsWordChanged"] : [])
         do {
-            try await send(jsonObject: ["Subscribe": Self.subscribedEvents], over: activeConnection)
+            try await send(jsonObject: ["Subscribe": events], over: activeConnection)
         } catch {
             AppLogger.shared.debug("🌐 [EventListener] Subscribe failed: \(error.localizedDescription)")
         }

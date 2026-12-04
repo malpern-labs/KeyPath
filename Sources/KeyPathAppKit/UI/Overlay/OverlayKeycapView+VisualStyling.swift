@@ -106,6 +106,8 @@ extension OverlayKeycapView {
             zc // Pressed activator/zone key stays in-palette
         } else if isPressed {
             Color.accentColor
+        } else if isCapsWordActive {
+            KeyPathColors.layerModifier
         } else if isOneShot {
             KeyPathColors.layerTeal
         } else if isEmphasized {

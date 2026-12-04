@@ -208,6 +208,7 @@ extension LiveKeyboardOverlayView {
                     effectivePressedKeyCodes: viewModel.effectivePressedKeyCodes,
                     emphasizedKeyCodes: viewModel.emphasizedKeyCodes,
                     oneShotKeyCodes: viewModel.oneShotHighlightedKeyCodes,
+                    capsWordKeyCodes: viewModel.capsWordKeyCodes,
                     holdLabels: viewModel.holdLabels,
                     tapHoldIdleLabels: viewModel.tapHoldIdleLabels,
                     holdActiveKeyCodes: viewModel.holdActiveKeyCodes,

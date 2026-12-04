@@ -7243,6 +7243,9 @@
         }
       }
     },
+    "Caps Word on" : {
+      "comment" : "Keycap accessibility state"
+    },
     "Caps Word turns off after" : {
 
     },

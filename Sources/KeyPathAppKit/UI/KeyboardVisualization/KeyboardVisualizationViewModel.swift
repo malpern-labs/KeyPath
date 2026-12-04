@@ -147,6 +147,9 @@ class KeyboardVisualizationViewModel {
     /// Cleared on next key press after activation
     var activeOneShotModifiers: Set<String> = []
 
+    /// Caps Word is on in the engine (#1658).
+    var isCapsWordActive = false
+
     /// Tracks keys currently undergoing async hold-label resolution to avoid duplicate simulator runs
     @ObservationIgnored var resolvingHoldLabels: Set<UInt16> = []
     /// Short-lived cache of resolved hold labels to avoid repeated simulator runs (keyCode -> (label, timestamp))
@@ -203,6 +206,7 @@ class KeyboardVisualizationViewModel {
     @ObservationIgnored var ruleCollectionsObserver: Any?
     /// One-shot activated notification observer
     @ObservationIgnored var oneShotObserver: NotificationCenter.ObservationToken?
+    @ObservationIgnored var capsWordObserver: NotificationCenter.ObservationToken?
     /// App context observation task (for app-specific key overrides)
     @ObservationIgnored var appContextObservationTask: Task<Void, Never>?
     /// Current app's bundle identifier for overlay updates
