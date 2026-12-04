@@ -23,6 +23,7 @@ struct TapHoldPickerContent: View {
     @State private var selectedTap: String
     @State private var capsWord: CapsWordOptions
     @State private var capsWordTimeoutSeconds: Double
+    @State private var isDraggingCapsWordTimeout = false
     @State private var selectedHold: String
     @State private var showingCustomTapPopover = false
     @State private var showingCustomHoldPopover = false
@@ -109,6 +110,13 @@ struct TapHoldPickerContent: View {
         selectedTap != "caps" && selectedHold != "caps"
     }
 
+    private func saveCapsWordTimeout() {
+        let timeoutMs = Int(capsWordTimeoutSeconds) * 1000
+        guard isEditable, timeoutMs != capsWord.timeoutMs else { return }
+        capsWord.timeoutMs = timeoutMs
+        onChangeCapsWord(capsWord)
+    }
+
     /// Caps Word settings, shown under the tap choices while Caps Word is selected.
     private var capsWordSettings: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -119,9 +127,12 @@ struct TapHoldPickerContent: View {
                     in: Double(CapsWordOptions.timeoutRangeMs.lowerBound / 1000) ... Double(CapsWordOptions.timeoutRangeMs.upperBound / 1000),
                     step: 1
                 ) { editing in
-                    guard !editing, isEditable else { return }
-                    capsWord.timeoutMs = Int(capsWordTimeoutSeconds) * 1000
-                    onChangeCapsWord(capsWord)
+                    isDraggingCapsWordTimeout = editing
+                    if !editing { saveCapsWordTimeout() }
+                }
+                // Keyboard and VoiceOver changes never start a drag; save those as they happen.
+                .onChange(of: capsWordTimeoutSeconds) { _, _ in
+                    if !isDraggingCapsWordTimeout { saveCapsWordTimeout() }
                 }
                 .frame(maxWidth: 180)
                 .accessibilityLabel(String(localized: "Caps Word turns off after"))

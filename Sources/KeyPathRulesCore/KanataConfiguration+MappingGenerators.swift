@@ -140,7 +140,7 @@ package extension KanataConfiguration {
 
         let mapping = KeyMapping(
             input: config.inputKey,
-            action: tapOutput == CapsWordOptions.tapOutput ? tapAction : .keystroke(key: tapOutput),
+            action: .keystroke(key: tapOutput),
             behavior: .dualRole(behavior)
         )
 

@@ -304,6 +304,19 @@ final class KanataConfigMappingGeneratorTests: XCTestCase {
         XCTAssertEqual(dr.tapAction, .rawKanata(CapsWordOptions().kanataAction))
     }
 
+    func testFullConfigRendersCapsWordActionNeverItsToken() throws {
+        var collection = try XCTUnwrap(RuleCollectionCatalog().originalCollections()
+            .first { $0.id == RuleCollectionIdentifier.capsLockRemap })
+        collection.isEnabled = true
+        collection.configuration.updateSelectedTapOutput(CapsWordOptions.tapOutput)
+
+        let config = KanataConfiguration.generateFromCollections([collection])
+        XCTAssertTrue(config.contains(CapsWordOptions().kanataAction), config)
+        let bareToken = config.components(separatedBy: .whitespacesAndNewlines)
+            .filter { $0.trimmingCharacters(in: CharacterSet(charactersIn: "()")) == CapsWordOptions.tapOutput }
+        XCTAssertTrue(bareToken.isEmpty, "Kanata has no `caps-word` key; the token must never reach the config")
+    }
+
     func testCatalogUpgradeKeepsCapsWordSettings() throws {
         let catalog = RuleCollectionCatalog()
         var existing = try XCTUnwrap(catalog.originalCollections().first { $0.id == RuleCollectionIdentifier.capsLockRemap })
