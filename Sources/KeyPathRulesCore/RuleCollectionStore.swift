@@ -201,12 +201,11 @@ package actor RuleCollectionStore {
     }
 
     private func upgradeAndMergeDefaults(_ collections: [RuleCollection]) -> [RuleCollection] {
-        // Catalog changes are deliberately not applied while loading. Doing so made
-        // an update appear in memory without an explicit user decision, and the
-        // next unrelated save could persist it. The Rules screen now previews and
-        // applies catalog updates through a backed-up mutation instead.
+        // Additive menu choices are safe to expose on read. Changes to the
+        // underlying rule still go through the backed-up review flow.
         var upgraded = collections
             .filter { $0.id != RuleCollectionIdentifier.typingSounds }
+            .map(catalog.addingAvailablePresets)
 
         // An existing profile is missing an entry because the catalog gained one or
         // its entry failed to decode. Anything that arrives this way stays off until

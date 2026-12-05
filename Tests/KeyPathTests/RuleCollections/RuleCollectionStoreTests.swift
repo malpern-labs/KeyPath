@@ -92,6 +92,57 @@ final class RuleCollectionStoreTests: XCTestCase {
         XCTAssertEqual(vim?.mappings.first?.input, "h")
     }
 
+    func testLoadAddsNewCapsWordChoiceWithoutChangingSavedShortcuts() async throws {
+        let fileURL = try makeTempDirectory().appendingPathComponent("collections.json")
+        let store = RuleCollectionStore.testStore(at: fileURL)
+        var local = try XCTUnwrap(RuleCollectionCatalog().defaultCollections().first {
+            $0.id == RuleCollectionIdentifier.capsLockRemap
+        })
+        let bundled = try XCTUnwrap(local.configuration.tapHoldPickerConfig)
+        let settings = CapsWordOptions(timeoutMs: 6000, underscoreForHyphen: false)
+        local.isEnabled = true
+        local.configuration = .tapHoldPicker(.init(
+            inputKey: bundled.inputKey,
+            tapOptions: bundled.tapOptions.filter { $0.output != CapsWordOptions.tapOutput },
+            holdOptions: bundled.holdOptions,
+            selectedTapOutput: "esc", selectedHoldOutput: "hyper", capsWord: settings
+        ))
+        try await store.saveCollections([local])
+        let storedBytes = try Data(contentsOf: fileURL)
+
+        let loaded = await store.loadCollections()
+        let rule = try XCTUnwrap(loaded.first { $0.id == local.id })
+        let config = try XCTUnwrap(rule.configuration.tapHoldPickerConfig)
+        XCTAssertEqual(config.tapOptions, bundled.tapOptions)
+        XCTAssertEqual(config.selectedTapOutput, "esc")
+        XCTAssertEqual(config.selectedHoldOutput, "hyper")
+        XCTAssertEqual(config.capsWord, settings)
+        XCTAssertEqual(rule.mappings, local.mappings)
+        XCTAssertTrue(rule.isEnabled)
+        XCTAssertEqual(RuleCollectionCatalog().upgradedCollection(from: rule), rule)
+        XCTAssertEqual(try Data(contentsOf: fileURL), storedBytes)
+        let persisted = try await store.loadForMutation()
+        XCTAssertEqual(persisted, [local])
+    }
+
+    func testLoadDoesNotAddAChoiceThatWouldChangeTheImplicitTap() async throws {
+        let fileURL = try makeTempDirectory().appendingPathComponent("collections.json")
+        let store = RuleCollectionStore.testStore(at: fileURL)
+        var local = try XCTUnwrap(RuleCollectionCatalog().defaultCollections().first {
+            $0.id == RuleCollectionIdentifier.capsLockRemap
+        })
+        let bundled = try XCTUnwrap(local.configuration.tapHoldPickerConfig)
+        local.configuration = .tapHoldPicker(.init(
+            inputKey: bundled.inputKey, tapOptions: Array(bundled.tapOptions.dropFirst()), holdOptions: bundled.holdOptions
+        ))
+        try await store.saveCollections([local])
+
+        let loaded = await store.loadCollections()
+        let rule = try XCTUnwrap(loaded.first { $0.id == local.id })
+        XCTAssertEqual(rule, local)
+        XCTAssertNotEqual(RuleCollectionCatalog().upgradedCollection(from: rule), rule)
+    }
+
     func testSaveWritesVersionedFormat() async throws {
         let tempDir = try makeTempDirectory()
         let fileURL = tempDir.appendingPathComponent("collections.json")

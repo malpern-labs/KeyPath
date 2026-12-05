@@ -38,6 +38,36 @@ package struct RuleCollectionCatalog {
             )
     }
 
+    /// Expose new menu choices without changing a saved rule's effective actions.
+    package func addingAvailablePresets(to collection: RuleCollection) -> RuleCollection {
+        guard let saved = collection.configuration.tapHoldPickerConfig,
+              let bundled = builtInCollections[collection.id]?.configuration.tapHoldPickerConfig,
+              saved.inputKey == bundled.inputKey
+        else { return collection }
+
+        let tap = addingPresets(to: saved.tapOptions, from: bundled.tapOptions, selected: saved.selectedTapOutput)
+        let hold = addingPresets(to: saved.holdOptions, from: bundled.holdOptions, selected: saved.selectedHoldOutput)
+        guard tap != saved.tapOptions || hold != saved.holdOptions else { return collection }
+
+        var updated = collection
+        updated.configuration = .tapHoldPicker(TapHoldPickerConfig(
+            inputKey: saved.inputKey, tapOptions: tap, holdOptions: hold,
+            selectedTapOutput: saved.selectedTapOutput, selectedHoldOutput: saved.selectedHoldOutput,
+            capsWord: saved.capsWord
+        ))
+        return updated
+    }
+
+    private func addingPresets(to saved: [SingleKeyPreset], from bundled: [SingleKeyPreset],
+                               selected: String?) -> [SingleKeyPreset]
+    {
+        let savedOutputs = Set(saved.map(\.output))
+        guard bundled.filter({ savedOutputs.contains($0.output) }) == saved,
+              selected != nil || (saved.first?.output ?? "hyper") == (bundled.first?.output ?? "hyper")
+        else { return saved }
+        return bundled
+    }
+
     package func upgradedCollection(from existing: RuleCollection) -> RuleCollection {
         guard let updated = builtInCollections[existing.id] else { return existing }
         var merged = updated

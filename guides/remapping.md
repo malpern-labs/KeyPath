@@ -140,6 +140,9 @@ Caps Lock back off.
 1. Open **Caps Lock Remap** (Gallery or Rules)
 2. Under **Tap**, choose **⇪ Caps Word**
 
+New tap and hold choices appear automatically when they can be added without
+changing your existing shortcuts.
+
 Now tap Caps Lock and type. Letters come out in capitals, and `-` types as
 `_`. Space, punctuation, Return, or a pause end it. Numbers, Backspace and the
 arrow keys keep it on. Tap Caps Lock again to end it early.

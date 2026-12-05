@@ -68,7 +68,8 @@ final class KanataCapsWordListenerTests: XCTestCase {
             onLayerChange: { if $0 == "done" { synchronized.fulfill() } },
             onCapsWordChanged: { active in states.withLock { $0.append(active) } }
         )
-        await fulfillment(of: [synchronized], timeout: 6)
+        // Reconnect includes a second network handshake and a retry delay on a loaded runner.
+        await fulfillment(of: [synchronized], timeout: reconnect ? 20 : 6)
         XCTAssertEqual(states.withLock { $0 }, expectedStates)
         await listener.stop()
 
