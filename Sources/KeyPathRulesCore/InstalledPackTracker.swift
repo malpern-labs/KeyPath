@@ -83,17 +83,20 @@ public actor InstalledPackTracker {
         package let tracker: InstalledPackTracker
         package let packID: String
         package let record: InstalledPackRecord?
+        package let replacedPackIDs: Set<String>
 
-        package init(tracker: InstalledPackTracker, record: InstalledPackRecord) {
+        package init(tracker: InstalledPackTracker, record: InstalledPackRecord, replacing packIDs: Set<String> = []) {
             self.tracker = tracker
             packID = record.packID
             self.record = record
+            replacedPackIDs = packIDs
         }
 
         package init(tracker: InstalledPackTracker, removing packID: String) {
             self.tracker = tracker
             self.packID = packID
             record = nil
+            replacedPackIDs = []
         }
     }
 
@@ -115,6 +118,9 @@ public actor InstalledPackTracker {
         catch let error as NSError where error.domain == NSCocoaErrorDomain && error.code == NSFileReadNoSuchFileError { before = nil }
         let previous = try decodeRecords(before)
         var updated = previous
+        for packID in change.replacedPackIDs {
+            updated.removeValue(forKey: packID)
+        }
         updated[change.packID] = change.record
         return try PreparedRecordUpdate(tracker: self, fileURL: fileURL, before: before,
                                         contents: encodedRecords(updated), previousRecords: previous,
