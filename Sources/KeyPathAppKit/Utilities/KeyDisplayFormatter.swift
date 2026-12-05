@@ -12,6 +12,8 @@ import Foundation
 /// let display = KeyDisplayFormatter.format("lctl") // "⌃"
 /// ```
 public enum KeyDisplayFormatter {
+    static let capsWordGlyph = "⇪W"
+
     // MARK: - Primary Symbols
 
     /// Map of kanata key names to display symbols
@@ -174,7 +176,7 @@ public enum KeyDisplayFormatter {
         guard !trimmed.isEmpty else { return nil }
 
         let normalized = trimmed.lowercased()
-        if normalized == "caps-word" { return "⇪W" }
+        if normalized == "caps-word" { return capsWordGlyph }
 
         // Handle multi-key outputs (modifier combos)
         let parts = normalized

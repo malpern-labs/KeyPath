@@ -57,7 +57,9 @@ struct KeycapActionLegend: Equatable, Sendable {
     }
 
     var actionName: String {
-        if let targetLayer {
+        if isCapsWord {
+            String(localized: "Caps Word")
+        } else if let targetLayer {
             String(localized: "Activate \(LayerInfo.displayName(for: targetLayer)) layer")
         } else {
             hoverActionName
@@ -78,6 +80,7 @@ struct KeycapActionLegend: Equatable, Sendable {
     }
 
     var glyph: String {
+        if isCapsWord { return KeyDisplayFormatter.capsWordGlyph }
         if action.isHyper { return "✦" }
         if let targetLayer { return LayerInfo.displayName(for: targetLayer) }
         switch action {
@@ -91,13 +94,24 @@ struct KeycapActionLegend: Equatable, Sendable {
     }
 
     var symbol: String? {
-        if action.isHyper { return nil }
+        if action.isHyper || isCapsWord { return nil }
         if let targetLayer { return LayerInfo.iconName(for: targetLayer) }
         switch action {
         case .keystroke, .rawKanata:
             return action.commonDisplayInfo?.icon
         default:
             return action.commonDisplayInfo?.icon ?? "ellipsis"
+        }
+    }
+
+    private var isCapsWord: Bool {
+        guard case let .rawKanata(expression) = action else { return false }
+        let trimmed = expression.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.hasPrefix("("), trimmed.hasSuffix(")") else { return false }
+        let name = trimmed.dropFirst().dropLast().split(maxSplits: 1, whereSeparator: \.isWhitespace).first
+        switch name {
+        case "caps-word", "caps-word-toggle", "caps-word-custom", "caps-word-custom-toggle": return true
+        default: return false
         }
     }
 }
