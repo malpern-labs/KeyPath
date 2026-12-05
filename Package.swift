@@ -8,8 +8,10 @@ let package = Package(
         // KeyPath supports only the latest macOS (ADR-047).
         .macOS("27.0")
     ],
-    // Internal modules are targets, not public package products.
     products: [
+        // The isolated test packages depend on these two libraries.
+        .library(name: "KeyPathCore", targets: ["KeyPathCore"]),
+        .library(name: "KeyPathPermissions", targets: ["KeyPathPermissions"]),
         .executable(
             name: "KeyPath",
             targets: ["KeyPath"]
