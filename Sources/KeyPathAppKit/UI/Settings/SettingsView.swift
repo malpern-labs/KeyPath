@@ -13,7 +13,6 @@ struct StatusSettingsTabView: View {
     @Environment(\.services) private var services
     @State private var autoDetectController = AutoDetectKeyboardController.shared
 
-    @State var wizardInitialPage: WizardPage? // nil = don't show wizard
     @State var permissionSnapshot: PermissionOracle.Snapshot?
     @State var systemContext: SystemContext?
     @State var wizardSystemState: WizardSystemState = .initializing
@@ -69,8 +68,17 @@ struct StatusSettingsTabView: View {
         if capsPausedIsOnlyIssue {
             NotificationCenter.default.post(name: .openSettingsGeneral, object: nil)
         } else {
-            wizardInitialPage = .summary
+            openRepairWizard(at: .summary)
         }
+    }
+
+    func openRepairWizard(at page: WizardPage) {
+        // AppKit cancels logout while the repair wizard is a Settings sheet.
+        WizardWindowController.shared.showWindow(
+            initialPage: page,
+            kanataViewModel: kanataManager,
+            opensKeyboardOnCompletion: false
+        )
     }
 
     var body: some View {
@@ -189,7 +197,7 @@ struct StatusSettingsTabView: View {
                                     permissionSnapshot?.accessibility, permissionSnapshot?.runtimeKeyAccess.status
                                 ),
                                 isKanata: false,
-                                onTap: { wizardInitialPage = .accessibility },
+                                onTap: { openRepairWizard(at: .accessibility) },
                                 identifier: "settings-status-action-button-accessibility"
                             )
 
@@ -201,7 +209,7 @@ struct StatusSettingsTabView: View {
                                     status: row.status,
                                     message: row.message,
                                     onTap: row.targetPage.map { page in
-                                        { wizardInitialPage = page }
+                                        { openRepairWizard(at: page) }
                                     } ?? row.settingsDestination.map { destination in
                                         { NotificationCenter.default.post(name: destination, object: nil) }
                                     }
@@ -225,20 +233,9 @@ struct StatusSettingsTabView: View {
         }
         .settingsBackground()
         .withToasts(settingsToastManager)
-        .sheet(item: $wizardInitialPage, onDismiss: {
-            PermissionRequestService.shared.leaveWizardContext()
-            Task { await refreshStatus() }
-        }) { page in
-            InstallationWizardView(initialPage: page)
-                .customizeSheetWindow()
-                .environment(kanataManager)
-                .environment(\.runtimeCoordinator, InstallerServices.current.runtime)
-                .environment(\.wizardHost, .app)
-                .onAppear { PermissionRequestService.shared.enterWizardContext() }
-        }
         .alert("Permissions Required", isPresented: $showingPermissionAlert) {
             Button("Open Wizard") {
-                wizardInitialPage = .summary
+                openRepairWizard(at: .summary)
             }
             Button("Cancel", role: .cancel) {}
         } message: {

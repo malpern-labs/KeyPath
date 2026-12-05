@@ -34,9 +34,9 @@ final class WizardWindowController {
     func showWindow(
         initialPage: WizardPage? = nil,
         kanataViewModel: KanataViewModel? = nil,
+        opensKeyboardOnCompletion: Bool = true,
         onDismiss: (() -> Void)? = nil
     ) {
-        self.onDismiss = onDismiss
         if let kanataViewModel {
             onboardingViewModel = kanataViewModel
         }
@@ -48,18 +48,20 @@ final class WizardWindowController {
             return
         }
 
+        self.onDismiss = onDismiss
+
         // Enable permission requests while wizard is open
         PermissionRequestService.shared.enterWizardContext()
         NotificationCenter.default.post(name: .wizardOpened, object: nil)
 
         AppLogger.shared.log("🔮 [WizardWindow] Opening wizard window (initialPage: \(initialPage?.displayName ?? "nil"))")
 
-        let wizardView = InstallationWizardView(
-            initialPage: initialPage,
-            onFirstSuccess: { [weak self] in
+        var wizardView = InstallationWizardView(initialPage: initialPage)
+        if opensKeyboardOnCompletion {
+            wizardView.onFirstSuccess = { [weak self] in
                 self?.scheduleFirstSuccessOnboarding()
-            },
-            onOpenKeyboard: { [weak self] in
+            }
+            wizardView.onOpenKeyboard = { [weak self] in
                 self?.closeCompletion.schedule {
                     let overlay = LiveKeyboardOverlayController.shared
                     // The wizard only schedules this after verifying a healthy runtime.
@@ -71,7 +73,7 @@ final class WizardWindowController {
                     }
                 }
             }
-        )
+        }
 
         // Create hosting view - let SwiftUI determine ideal height
         let styledView = wizardView

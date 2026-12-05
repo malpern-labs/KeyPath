@@ -225,7 +225,7 @@ extension StatusSettingsTabView {
                     icon: "wand.and.stars",
                     identifier: "status-action-open-wizard"
                 ) {
-                    wizardInitialPage = .summary
+                    openRepairWizard(at: .summary)
                 }
             ]
         )
@@ -272,7 +272,7 @@ extension StatusSettingsTabView {
                     icon: "wand.and.stars",
                     identifier: "status-action-retry-setup"
                 ) {
-                    wizardInitialPage = .summary
+                    openRepairWizard(at: .summary)
                 }
             )
         }
