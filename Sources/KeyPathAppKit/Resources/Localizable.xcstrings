@@ -8297,6 +8297,9 @@
         }
       }
     },
+    "Choose what to turn off to install %@." : {
+
+    },
     "Choose which keyboard Caps Lock rules apply to" : {
       "localizations" : {
         "ja" : {
@@ -16209,6 +16212,12 @@
         }
       }
     },
+    "Holding F will act as Command instead of opening the arrow-key layer. Home Row Arrows will be turned off." : {
+
+    },
+    "Holding F will open the arrow-key layer. Home Row Mods will be turned off." : {
+
+    },
     "Holding Shift changes %lld keys. The rest are dimmed." : {
       "localizations" : {
         "ja" : {
@@ -17510,6 +17519,7 @@
       }
     },
     "Installing it changes what you already have. Choose what to turn off." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -31592,6 +31602,7 @@
       }
     },
     "Something it needs isn't available." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -38343,6 +38354,9 @@
           }
         }
       }
+    },
+    "Your Home Row Mods settings will take effect. Home Row Arrows will be turned off." : {
+
     },
     "Your Karabiner rules are now available in KeyPath." : {
       "localizations" : {

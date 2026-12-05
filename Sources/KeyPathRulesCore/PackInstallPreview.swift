@@ -18,8 +18,21 @@ public struct PackInstallPreview: Sendable {
         }
     }
 
+    public struct Replacement: Sendable {
+        public let packID: String
+        public let name: String
+        public let explanation: String
+
+        package init(packID: String, name: String, explanation: String) {
+            self.packID = packID
+            self.name = name
+            self.explanation = explanation
+        }
+    }
+
     public let packID: String
     public let items: [Item]
+    public let replacement: Replacement?
     /// Collections and custom rules the user may turn off to proceed.
     public let disableOptions: [(subject: AdmissionSubject, id: UUID, label: String)]
     /// Installed packs the user may remove to proceed.
@@ -28,11 +41,13 @@ public struct PackInstallPreview: Sendable {
     package init(
         packID: String,
         items: [Item],
+        replacement: Replacement? = nil,
         disableOptions: [(subject: AdmissionSubject, id: UUID, label: String)],
         removeOptions: [(packID: String, label: String)]
     ) {
         self.packID = packID
         self.items = items
+        self.replacement = replacement
         self.disableOptions = disableOptions
         self.removeOptions = removeOptions
     }
@@ -42,7 +57,7 @@ public struct PackInstallPreview: Sendable {
     }
 
     public var needsChoice: Bool {
-        items.contains { $0.severity == .needsChoice }
+        replacement != nil || items.contains { $0.severity == .needsChoice }
     }
 
     /// Decision 4: only a choice or a block interrupts a one-click install.

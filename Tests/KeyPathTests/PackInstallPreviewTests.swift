@@ -22,11 +22,18 @@ final class PackInstallPreviewTests: KeyPathTestCase {
         let collections = RuleCollectionStore.testStore(at: directory.appendingPathComponent("RuleCollections.json"))
         let rules = CustomRulesStore.testStore(at: directory.appendingPathComponent("CustomRules.json"))
         let service = ConfigurationService.sessionTestService(configDirectory: directory.path, ruleCollectionStore: collections, customRulesStore: rules)
-        manager = RuleCollectionsManager(ruleCollectionStore: collections, customRulesStore: rules, configurationService: service)
+        tracker = InstalledPackTracker(fileURL: directory.appendingPathComponent("installed-packs.json"))
+        let suite = "KeyPathTests.pack-preview.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
+        manager = RuleCollectionsManager(
+            ruleCollectionStore: collections, customRulesStore: rules, configurationService: service,
+            keymapPreferences: defaults, preferencesService: PreferencesService(leaderDefaults: defaults, defaults: defaults),
+            installedPackTracker: tracker, notificationCenter: NotificationCenter()
+        )
         manager.ruleCollections = []
         manager.customRules = []
         try await service.saveRuleState(ruleCollections: [], customRules: [], collectionStore: collections, customStore: rules)
-        tracker = InstalledPackTracker(fileURL: directory.appendingPathComponent("installed-packs.json"))
     }
 
     override func tearDown() async throws {
@@ -131,6 +138,63 @@ final class PackInstallPreviewTests: KeyPathTestCase {
                                                                            fileExists: { _ in true })
         XCTAssertTrue(preview.needsChoice, "\(preview.items)")
         XCTAssertEqual(preview.removeOptions.map(\.packID), [PackRegistry.kindaVim.id])
+    }
+
+    func testHomeRowSwitchKeepsIndependentConflict() async throws {
+        let installer = PackInstaller.testInstaller()
+        let arrows = PackRegistry.homeRowArrows
+        _ = try await installer.install(arrows, manager: manager, installedPackTracker: tracker)
+
+        let mods = PackRegistry.homeRowMods
+        let preview = await installer.admissionPreview(for: mods, manager: manager, installedPackTracker: tracker)
+        XCTAssertEqual(preview.replacement?.packID, arrows.id)
+        XCTAssertTrue(preview.requiresConfirmation)
+        XCTAssertFalse(preview.items.contains { $0.severity == .needsChoice })
+        XCTAssertTrue(preview.disableOptions.isEmpty)
+        XCTAssertTrue(preview.removeOptions.isEmpty)
+
+        let independent = CustomRule(title: "My shortcut", input: "d", action: .keystroke(key: "x"))
+        manager.customRules = [independent]
+        let withConflict = await installer.admissionPreview(for: mods, manager: manager, installedPackTracker: tracker)
+        XCTAssertEqual(withConflict.replacement?.packID, arrows.id)
+        XCTAssertEqual(withConflict.disableOptions.map(\.id), [independent.id])
+    }
+
+    func testHomeRowSwitchRestoresThePreviousSetupAfterReloadFails() async throws {
+        let installer = PackInstaller.testInstaller()
+        let arrows = PackRegistry.homeRowArrows
+        let mods = PackRegistry.homeRowMods
+        _ = try await installer.install(arrows, manager: manager, installedPackTracker: tracker)
+        let choice = PackInstallAdmission.confirmed(disablingCollections: [], disablingRules: [], removingPacks: [arrows.id])
+        let config = directory.appendingPathComponent("keypath.kbd")
+        let records = directory.appendingPathComponent("installed-packs.json")
+        let previousConfig = try Data(contentsOf: config)
+        let previousRecords = try Data(contentsOf: records)
+
+        var reloads = 0
+        do {
+            _ = try await installer.install(
+                mods, manager: manager, reloadHandler: {
+                    reloads += 1
+                    if reloads == 1 {
+                        return ReloadResult(success: false, response: nil, errorMessage: "rejected", disposition: .rejected)
+                    }
+                    return ReloadResult(success: true, response: nil, errorMessage: nil)
+                }, installedPackTracker: tracker, admission: choice
+            )
+            XCTFail("Expected the candidate reload to fail")
+        } catch PackInstaller.InstallError.saveFailed {}
+        XCTAssertGreaterThan(reloads, 0)
+
+        XCTAssertEqual(try Data(contentsOf: records), previousRecords)
+        XCTAssertTrue(manager.ruleCollections.contains { $0.id == arrows.associatedCollectionID && $0.isEnabled })
+        XCTAssertEqual(try Data(contentsOf: config), previousConfig)
+
+        _ = try await installer.install(mods, manager: manager, installedPackTracker: tracker, admission: choice)
+        let recordsAfterSuccess = await tracker.allInstalled()
+        XCTAssertEqual(recordsAfterSuccess.map(\.packID), [mods.id])
+        XCTAssertTrue(manager.ruleCollections.contains { $0.id == mods.associatedCollectionID && $0.isEnabled })
+        XCTAssertTrue(manager.ruleCollections.contains { $0.id == arrows.associatedCollectionID && !$0.isEnabled })
     }
 
     func testUncheckedInstallKeepsTheOldBehaviour() async throws {

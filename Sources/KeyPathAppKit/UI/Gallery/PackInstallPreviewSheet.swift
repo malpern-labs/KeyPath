@@ -40,59 +40,99 @@ struct PackInstallPreviewSheet: View {
         }
     }
 
+    private var title: String {
+        if state.preview.isBlocked {
+            return String(localized: "\(state.pack.name) can't be installed yet")
+        }
+        if state.preview.replacement != nil {
+            return String(localized: "Switch to \(state.pack.name)?")
+        }
+        return String(localized: "Install \(state.pack.name)?")
+    }
+
+    private var explanation: String? {
+        if state.preview.isBlocked { return nil }
+        return state.preview.replacement?.explanation
+            ?? String(localized: "Choose what to turn off to install \(state.pack.name).")
+    }
+
+    private var confirmLabel: String {
+        if !canInstall { return String(localized: "OK") }
+        if state.preview.replacement != nil { return String(localized: "Switch to \(state.pack.name)") }
+        return String(localized: "Install")
+    }
+
+    private var canConfirmChoices: Bool {
+        guard canInstall, state.preview.needsChoice else { return true }
+        if state.preview.replacement != nil {
+            return chosenDisable.count == state.preview.disableOptions.count && chosenRemove.isEmpty
+        }
+        return !chosenDisable.isEmpty || !chosenRemove.isEmpty
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(state.preview.isBlocked ? "\(state.pack.name) can't be installed yet" : "Install \(state.pack.name)?")
+                Text(title)
                     .font(.title2.weight(.semibold))
-                Text(state.preview.isBlocked
-                    ? String(localized: "Something it needs isn't available.")
-                    : String(localized: "Installing it changes what you already have. Choose what to turn off."))
-                    .font(.body)
-                    .foregroundColor(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                if let explanation {
+                    Text(explanation)
+                        .font(.body)
+                        .foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .padding(20)
 
-            Divider()
-
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    ForEach(state.preview.items) { item in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Label(item.presentation.title, systemImage: icon(for: item.severity))
-                                .font(.body.weight(.semibold))
-                            Text(item.presentation.explanation)
-                                .font(.callout)
-                                .foregroundColor(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                            ForEach(item.presentation.options) { option in
-                                optionRow(option)
+            if !state.preview.items.isEmpty {
+                Divider()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        ForEach(state.preview.items) { item in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Label(item.presentation.title, systemImage: icon(for: item.severity))
+                                    .font(.body.weight(.semibold))
+                                Text(item.presentation.explanation)
+                                    .font(.callout)
+                                    .foregroundColor(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                ForEach(item.presentation.options) { option in
+                                    if case let .installApp(name, _) = option.fix {
+                                        Link("Get \(name)", destination: URL(string: "https://kindavim.app")!)
+                                            .font(.callout)
+                                    }
+                                }
                             }
                         }
+                        if !state.preview.disableOptions.isEmpty || !state.preview.removeOptions.isEmpty {
+                            resolutionChoices
+                        }
                     }
+                    .padding(20)
                 }
-                .padding(20)
+                .frame(maxHeight: 360)
             }
-            .frame(maxHeight: 360)
 
             Divider()
 
             HStack {
-                Button("Cancel", role: .cancel, action: onCancel)
+                Button(state.preview.replacement.map { String(localized: "Keep \($0.name)") } ?? String(localized: "Cancel"),
+                       role: .cancel, action: onCancel)
                     .keyboardShortcut(.cancelAction)
                     .accessibilityIdentifier("pack-install-preview-cancel")
                 Spacer()
-                Button(state.preview.isBlocked && !canInstall ? "OK" : "Install") {
+                Button(confirmLabel) {
                     if canInstall {
-                        onInstall(chosenDisable, Set(chosenDisableRules), chosenRemove)
+                        let rules = Set(chosenDisableRules)
+                        let requiredRemovals = state.preview.replacement.map { [$0.packID] } ?? []
+                        onInstall(chosenDisable.subtracting(rules), rules, chosenRemove.union(requiredRemovals))
                     } else {
                         onCancel()
                     }
                 }
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
-                .disabled(state.preview.needsChoice && chosenDisable.isEmpty && chosenRemove.isEmpty && canInstall)
+                .disabled(!canConfirmChoices)
                 .accessibilityIdentifier("pack-install-preview-confirm")
             }
             .padding(20)
@@ -109,22 +149,16 @@ struct PackInstallPreviewSheet: View {
             .map(\.id)
     }
 
-    @ViewBuilder
-    private func optionRow(_ option: AdmissionPresentation.Option) -> some View {
-        switch option.fix {
-        case let .disable(subject):
-            if case let .pack(id) = subject {
-                Toggle(option.label, isOn: binding(forPack: id))
-                    .accessibilityIdentifier("pack-install-preview-remove-\(id)")
-            } else if let entry = state.preview.disableOptions.first(where: { $0.subject == subject }) {
-                Toggle(option.label, isOn: binding(forID: entry.id))
+    private var resolutionChoices: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(state.preview.disableOptions, id: \.id) { entry in
+                Toggle(entry.label, isOn: binding(forID: entry.id))
                     .accessibilityIdentifier("pack-install-preview-disable-\(entry.id.uuidString)")
             }
-        case let .installApp(name, _):
-            Link("Get \(name)", destination: URL(string: "https://kindavim.app")!)
-                .font(.callout)
-        case .moveCapsIntermediate:
-            EmptyView()
+            ForEach(state.preview.removeOptions, id: \.packID) { entry in
+                Toggle(entry.label, isOn: binding(forPack: entry.packID))
+                    .accessibilityIdentifier("pack-install-preview-remove-\(entry.packID)")
+            }
         }
     }
 

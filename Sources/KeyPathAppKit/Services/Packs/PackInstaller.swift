@@ -58,7 +58,8 @@ public final class PackInstaller {
             case let .dependencyMissing(name, _):
                 return String(localized: "\(name) isn't installed.")
             case let .needsReview(preview):
-                return preview.items.map(\.presentation.title).joined(separator: "; ")
+                let replacementExplanation = preview.replacement.map { [$0.explanation] } ?? []
+                return (replacementExplanation + preview.items.map(\.presentation.title)).joined(separator: "; ")
             }
         }
     }
@@ -187,38 +188,56 @@ public final class PackInstaller {
     ) async throws -> InstalledPackRecord {
         var additionalCollectionIDsToDisable = additionalCollectionIDsToDisable
         var rulesToDisable: Set<UUID> = []
+        var replacement: Pack?
         switch admission {
         case .checked:
             let preview = await admissionPreview(for: pack, manager: manager, installedPackTracker: installedPackTracker)
             if preview.requiresConfirmation { throw InstallError.needsReview(preview) }
         case let .confirmed(collections, rules, packs):
-            for other in packs.sorted() {
-                try await uninstall(packID: other, manager: manager, installedPackTracker: installedPackTracker,
-                                    mutationPermit: mutationPermit)
-            }
             additionalCollectionIDsToDisable.formUnion(collections)
             rulesToDisable = rules
-            // The user may have chosen to proceed with a block they can't fix here
-            // (e.g. a missing app); refuse anything still blocking after their choices.
-            let preview = await admissionPreview(for: pack, manager: manager, installedPackTracker: installedPackTracker,
-                                                 ignoringCollections: collections, ignoringRules: rules)
-            if preview.isBlocked { throw InstallError.needsReview(preview) }
+            if let other = Self.homeRowSwitchSource(for: pack), packs == [other.id], let id = other.associatedCollectionID {
+                replacement = other
+                additionalCollectionIDsToDisable.insert(id)
+            } else {
+                for other in packs.sorted() {
+                    try await uninstall(packID: other, manager: manager, installedPackTracker: installedPackTracker,
+                                        mutationPermit: mutationPermit)
+                }
+                let preview = await admissionPreview(for: pack, manager: manager, installedPackTracker: installedPackTracker,
+                                                     ignoringCollections: collections, ignoringRules: rules)
+                if preview.isBlocked { throw InstallError.needsReview(preview) }
+            }
         case .unchecked:
             if let id = pack.associatedCollectionID, let reason = RuleCollectionCatalog.driverlessUnavailableReason(for: id) {
                 throw InstallError.saveFailed(reason)
             }
         }
         let autoResolveCollectionConflicts = autoResolveCollectionConflicts
+        let replacedPackIDs = Set(replacement.map { [$0.id] } ?? [])
         return try await manager.withStagedRuleMutation(using: mutationPermit) { @MainActor [self] permit in
             try await recoverAndValidateState(manager: manager, tracker: installedPackTracker, permit: permit)
             AppLogger.shared.log(
                 "📦 [PackInstaller] Installing pack '\(pack.name)' (id=\(pack.id), v\(pack.version))"
             )
 
+            if !replacedPackIDs.isEmpty {
+                let remaining = await admissionPreview(
+                    for: pack, manager: manager, installedPackTracker: installedPackTracker,
+                    ignoringCollections: additionalCollectionIDsToDisable, ignoringRules: rulesToDisable,
+                    ignoringPacks: replacedPackIDs
+                )
+                if remaining.requiresConfirmation {
+                    let current = await admissionPreview(for: pack, manager: manager, installedPackTracker: installedPackTracker)
+                    throw InstallError.needsReview(current)
+                }
+            }
+
             try await enforcePreInstallGates(
                 for: pack,
                 manager: manager,
-                installedPackTracker: installedPackTracker
+                installedPackTracker: installedPackTracker,
+                ignoringPacks: replacedPackIDs
             )
             let customRulesBeforeInstall = manager.customRules
             for id in rulesToDisable {
@@ -275,23 +294,21 @@ public final class PackInstaller {
                 let result = await manager.toggleCollectionResult(
                     id: collectionID,
                     isEnabled: true,
-                    autoResolveConflicts: autoResolveCollectionConflicts,
+                    autoResolveConflicts: autoResolveCollectionConflicts && replacedPackIDs.isEmpty,
                     bypassOwnershipCheck: true,
                     configurationOverride: collectionConfiguration,
                     additionalCollectionIDsToDisable: additionalCollectionIDsToDisable,
                     skipReload: skipFinalReload,
                     reloadHandler: reloadHandler,
-                    packRecord: .init(tracker: installedPackTracker, record: record),
+                    packRecord: .init(tracker: installedPackTracker, record: record, replacing: replacedPackIDs),
                     mutationPermit: permit
                 )
                 guard result.success else {
-                    if let cancellation = result.error as? CancellationError {
-                        if !rulesToDisable.isEmpty {
-                            manager.customRules = customRulesBeforeInstall
-                            manager.refreshLayerIndicatorState()
-                        }
-                        throw cancellation
+                    if !rulesToDisable.isEmpty {
+                        manager.customRules = customRulesBeforeInstall
+                        manager.refreshLayerIndicatorState()
                     }
+                    if let cancellation = result.error as? CancellationError { throw cancellation }
                     throw InstallError.saveFailed(result.error?.localizedDescription ?? "could not enable associated rule collection")
                 }
                 AppLogger.shared.log(
@@ -622,7 +639,8 @@ public final class PackInstaller {
     private func enforcePreInstallGates(
         for pack: Pack,
         manager: RuleCollectionsManager,
-        installedPackTracker: InstalledPackTracker
+        installedPackTracker: InstalledPackTracker,
+        ignoringPacks: Set<String> = []
     ) async throws {
         if pack.id == PackRegistry.kindaVim.id,
            manager.ruleCollections.contains(where: { $0.id == RuleCollectionIdentifier.kindaVim && $0.isEnabled })
@@ -630,7 +648,8 @@ public final class PackInstaller {
             throw InstallError.mutuallyExclusive(conflicts: [(id: RuleCollectionIdentifier.kindaVim.uuidString, name: String(localized: "Legacy KindaVim rules"))])
         }
         // Unchecked installs keep the old behaviour: conflicts first, then the app.
-        let conflicts = await Self.installedPackConflicts(for: pack, tracker: installedPackTracker)
+        let installed = await Set(installedPackTracker.allInstalled().map(\.packID))
+        let conflicts = PackDependencyChecker.conflicts(for: pack.id, installedPackIDs: installed.subtracting(ignoringPacks))
         if !conflicts.isEmpty {
             throw InstallError.mutuallyExclusive(conflicts: conflicts.map {
                 (id: $0.packID, name: PackRegistry.pack(id: $0.packID)?.name ?? $0.packID)
@@ -641,9 +660,12 @@ public final class PackInstaller {
         }
     }
 
-    private static func installedPackConflicts(for pack: Pack, tracker: InstalledPackTracker) async -> [PackDependency] {
-        let installed = await Set(tracker.allInstalled().map(\.packID))
-        return PackDependencyChecker.conflicts(for: pack.id, installedPackIDs: installed)
+    private static func homeRowSwitchSource(for pack: Pack) -> Pack? {
+        switch pack.id {
+        case PackRegistry.homeRowMods.id: PackRegistry.homeRowArrows
+        case PackRegistry.homeRowArrows.id: PackRegistry.homeRowMods
+        default: nil
+        }
     }
 
     // MARK: - Admission preview (phase 4c)
@@ -653,7 +675,7 @@ public final class PackInstaller {
     /// chose to turn off in a confirmed install.
     func admissionPreview(
         for pack: Pack, manager: RuleCollectionsManager, installedPackTracker: InstalledPackTracker = .shared,
-        ignoringCollections: Set<UUID> = [], ignoringRules: Set<UUID> = [],
+        ignoringCollections: Set<UUID> = [], ignoringRules: Set<UUID> = [], ignoringPacks: Set<String> = [],
         profile: BackendCapabilityProfile = .shared,
         fileExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }
     ) async -> PackInstallPreview {
@@ -669,7 +691,31 @@ public final class PackInstaller {
                 collections.append(enabled)
             }
         }
-        for id in ignoringCollections {
+        var installed = await Set(installedPackTracker.allInstalled().map(\.packID)).subtracting(ignoringPacks)
+        var disabling = ignoringCollections
+        var replacement: PackInstallPreview.Replacement?
+        if let other = Self.homeRowSwitchSource(for: pack),
+           let otherCollectionID = other.associatedCollectionID,
+           PackDependencyChecker.conflicts(for: pack.id, installedPackIDs: installed).map(\.packID) == [other.id]
+        {
+            let explanation: String
+            if pack.id == PackRegistry.homeRowArrows.id {
+                explanation = String(localized: "Holding F will open the arrow-key layer. Home Row Mods will be turned off.")
+            } else {
+                let config = collections.first { $0.id == pack.associatedCollectionID }?.configuration.homeRowModsConfig ?? HomeRowModsConfig()
+                if config.enabledKeys.contains("f"), config.holdMode == .modifiers,
+                   let modifier = config.modifierAssignments["f"], ["lmet", "rmet"].contains(modifier)
+                {
+                    explanation = String(localized: "Holding F will act as Command instead of opening the arrow-key layer. Home Row Arrows will be turned off.")
+                } else {
+                    explanation = String(localized: "Your Home Row Mods settings will take effect. Home Row Arrows will be turned off.")
+                }
+            }
+            replacement = .init(packID: other.id, name: other.name, explanation: explanation)
+            disabling.insert(otherCollectionID)
+            installed.remove(other.id)
+        }
+        for id in disabling {
             if let index = collections.firstIndex(where: { $0.id == id }) { collections[index].isEnabled = false }
         }
         var rules = manager.customRules.map { rule -> CustomRule in
@@ -683,7 +729,6 @@ public final class PackInstaller {
             ownRuleIDs = Set(rendered.map(\.id))
             rules += rendered
         }
-        let installed = await Set(installedPackTracker.allInstalled().map(\.packID))
         let state = manager.admissionState(collections: collections, customRules: rules,
                                            installedPackIDs: installed.union([pack.id]))
         let involvesPack: (AdmissionSubject) -> Bool = { subject in
@@ -705,7 +750,11 @@ public final class PackInstaller {
         var remove: [(packID: String, label: String)] = []
         var seen = Set<String>()
         let items = verdicts.map { verdict -> PackInstallPreview.Item in
-            let presentation = AdmissionVerdictPresenter.present(verdict, name: name)
+            let presented = AdmissionVerdictPresenter.present(verdict, name: name)
+            let presentation = AdmissionPresentation(
+                title: presented.title, explanation: presented.explanation,
+                options: presented.options.filter { !involvesPack($0.subject) || verdict.severity == .blocking }
+            )
             for option in presentation.options where seen.insert(option.id).inserted {
                 switch option.subject {
                 case let .collection(id) where !ownCollectionIDs.contains(id): disable.append((option.subject, id, option.label))
@@ -716,7 +765,8 @@ public final class PackInstaller {
             }
             return PackInstallPreview.Item(severity: verdict.severity, presentation: presentation)
         }
-        return PackInstallPreview(packID: pack.id, items: items, disableOptions: disable, removeOptions: remove)
+        return PackInstallPreview(packID: pack.id, items: items, replacement: replacement,
+                                  disableOptions: disable, removeOptions: remove)
     }
 
     // MARK: - Helpers
