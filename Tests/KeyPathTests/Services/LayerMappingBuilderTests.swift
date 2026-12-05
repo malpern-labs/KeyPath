@@ -47,6 +47,28 @@ struct LayerMappingBuilderTests {
         #expect(legend.actionName == "Hyper")
     }
 
+    @Test("A Caps Word tap and Hyper hold resolve to distinct keycap legends")
+    func capsWordLegendDisplay() throws {
+        var collection = try #require(RuleCollectionCatalog().defaultCollections().first {
+            $0.id == RuleCollectionIdentifier.capsLockRemap
+        })
+        var config = try #require(collection.configuration.tapHoldPickerConfig)
+        config.selectedTapOutput = CapsWordOptions.tapOutput
+        config.selectedHoldOutput = "hyper"
+        collection.configuration = .tapHoldPicker(config)
+        collection.isEnabled = true
+
+        let layer = LayerMappingBuilder.enrichWithActionLegends(
+            mapping: [57: .transparent(fallbackLabel: "Caps Lock")], customRules: [],
+            ruleCollections: [collection], currentLayerName: "base"
+        )
+        let legends = try #require(layer[57]?.actionLegends)
+        #expect(legends.map(\.trigger) == [.tap, .hold])
+        #expect(legends.first?.symbol == nil)
+        #expect(legends.map(\.glyph) == ["⇪W", "✦"])
+        #expect(legends.map(\.actionName) == ["Caps Word", "Hyper"])
+    }
+
     @Test("Tap dance legends are ordered and scoped to the displayed layer")
     func tapDanceLegendsFollowDisplayedLayer() throws {
         let dance = TapDanceBehavior(

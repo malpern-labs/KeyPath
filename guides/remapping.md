@@ -156,7 +156,8 @@ Settings appear below the tap choice:
 - **Show indicator near the text cursor**: turn this on to see a small Caps Word badge where you type. The badge appears in editors that report the text cursor location and stays hidden in password fields.
 
 Holding Caps Lock still does whatever you chose under **Hold**.
-The keyboard overlay highlights Caps Lock and both Shift keys while Caps Word is on.
+The keyboard overlay shows `⇪W` on the Caps Lock keycap when tapping it runs Caps Word.
+Caps Lock and both Shift keys light up while Caps Word is on.
 
 ### Right Option → Forward Delete
 
