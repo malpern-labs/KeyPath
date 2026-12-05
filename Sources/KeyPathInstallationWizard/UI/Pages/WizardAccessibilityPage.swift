@@ -11,9 +11,8 @@ public struct WizardAccessibilityPage: View {
     public let onNavigateToPage: ((WizardPage) -> Void)?
     public let onDismiss: (() -> Void)?
     public let kanataManager: any RuntimeCoordinating
-    @State private var permissionPollingTask: Task<Void, Never>?
-    @State private var showSuccessBurst = false
     @State private var permissionSnapshot: PermissionOracle.Snapshot?
+    @State private var restartFailed = false
     /// When the automatic Accessibility prompt for KeyPath.app was last triggered.
     /// Drives escalation to the drag-to-authorize helper if the grant never
     /// registers (#933).
@@ -25,27 +24,8 @@ public struct WizardAccessibilityPage: View {
         stateMachine.wizardState
     }
 
-    private var issues: [WizardIssue] {
-        stateMachine.wizardIssues.filter { $0.category == .permissions }
-    }
-
     private var allIssues: [WizardIssue] {
         stateMachine.wizardIssues
-    }
-
-    private func statusIcon(for status: InstallationStatus) -> (name: String, color: Color) {
-        switch status {
-        case .completed:
-            ("checkmark.circle.fill", .green)
-        case .warning:
-            ("questionmark.circle.fill", .orange)
-        case .failed:
-            ("xmark.circle.fill", .red)
-        case .unverified:
-            ("questionmark.circle", .secondary)
-        case .notStarted, .inProgress:
-            ("ellipsis.circle", .secondary)
-        }
     }
 
     public init(
@@ -70,17 +50,36 @@ public struct WizardAccessibilityPage: View {
                         .accessibilityHidden(true)
                         .padding(.bottom, 8)
 
-                    Text(AccessibilityPermissionPresentation.current.enableTitle)
-                        .font(.largeTitle.weight(.semibold))
-                        .multilineTextAlignment(.center)
+                    if let guidance = runtimeRelaunchGuidance {
+                        Text("Restart KeyPath to re-enable remapping")
+                            .font(.largeTitle.weight(.semibold))
+                            .multilineTextAlignment(.center)
+                        if let restart = wizardHost.restartKeyPath, !restartFailed {
+                            Button("Restart KeyPath") {
+                                restartFailed = !restart()
+                            }
+                            .buttonStyle(WizardDesign.Component.PrimaryButton())
+                            .keyboardShortcut(.defaultAction)
+                            .accessibilityIdentifier("wizard_accessibility_restart_keypath")
+                        } else {
+                            Text(guidance)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                                .frame(maxWidth: 560)
+                                .accessibilityIdentifier("wizard_accessibility_relaunch_guidance")
+                        }
+                    } else if let snapshot = permissionSnapshot, !snapshot.accessibility.isReady {
+                        Text(AccessibilityPermissionPresentation.current.enableTitle)
+                            .font(.largeTitle.weight(.semibold))
+                            .multilineTextAlignment(.center)
 
-                    Text("Let KeyPath apply your remaps and keyboard shortcuts.")
-                        .font(.title3)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: 560)
+                        Text("Let KeyPath apply your remaps and keyboard shortcuts.")
+                            .font(.title3)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: 560)
 
-                    if hasAccessibilityIssues {
                         Button("Open System Settings") {
                             openAccessibilityPermissionGrant()
                         }
@@ -105,21 +104,12 @@ public struct WizardAccessibilityPage: View {
                             AccessibilityManualFallbackCard()
                                 .frame(maxWidth: 560)
                         }
-                    } else {
+                    } else if permissionSnapshot != nil {
                         Label(AccessibilityPermissionPresentation.current.enabledTitle, systemImage: "checkmark.circle.fill")
                             .foregroundStyle(.green)
                             .accessibilityIdentifier("wizard_accessibility_enabled")
-
-                        // Granted, but the running runtime still lacks key access: it
-                        // needs a fresh launch to pick up the grant.
-                        if let guidance = runtimeRelaunchGuidance {
-                            Text(guidance)
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                                .multilineTextAlignment(.center)
-                                .frame(maxWidth: 560)
-                                .accessibilityIdentifier("wizard_accessibility_relaunch_guidance")
-                        }
+                    } else {
+                        ProgressView("Checking current permissions…")
                     }
                 }
                 .padding(.horizontal, 40)
@@ -131,50 +121,28 @@ public struct WizardAccessibilityPage: View {
             .background(WizardDesign.Colors.wizardBackground)
             .wizardDetailPage()
         }
-        .task {
-            // Set initial snapshot immediately so the page renders correct state
-            // before the polling loop's first 500ms tick.
-            permissionSnapshot = await SystemStateProvider.shared.refreshPermissionSnapshot()
-        }
-        .onAppear {
-            // Always restart polling on appear — SwiftUI may have cancelled
-            // the previous task during a view rebuild triggered by onRefresh().
-            permissionPollingTask?.cancel()
-            permissionPollingTask = Task { @MainActor [onRefresh] in
-                var hasEverCelebrated = false
-                while !Task.isCancelled {
-                    _ = await WizardSleep.ms(1000)
-                    let snapshot = await SystemStateProvider.shared.refreshPermissionSnapshot()
-                    permissionSnapshot = snapshot
+        .task { @MainActor in
+            while !Task.isCancelled {
+                let snapshot = await SystemStateProvider.shared.refreshPermissionSnapshot()
+                guard !Task.isCancelled else { return }
+                permissionSnapshot = snapshot
 
-                    let accessibilityReady = snapshot.accessibility.isReady
-                    if accessibilityReady, !hasEverCelebrated {
-                        hasEverCelebrated = true
-                        _ = await WizardSleep.ms(1500)
-                        await onRefresh()
-                        guard !Task.isCancelled else { return }
-                        navigateToNextStep()
-                        return
-                    }
+                if snapshot.accessibility.isReady, !snapshot.runtimeKeyAccess.status.isBlocking {
+                    await onRefresh()
+                    guard !Task.isCancelled, stateMachine.currentPage == .accessibility else { return }
+                    await navigateToNextStep()
+                    return
                 }
+
+                guard await WizardSleep.ms(1000) else { return }
             }
         }
         .onDisappear {
-            permissionPollingTask?.cancel()
-            permissionPollingTask = nil
             DragToAuthorizeController.shared.dismiss(animated: false)
         }
     }
 
     // MARK: - Computed Properties
-
-    private var hasAccessibilityIssues: Bool {
-        keyPathAccessibilityStatus != .completed
-    }
-
-    private var nextStepButtonTitle: String {
-        "Continue"
-    }
 
     private var isRunningFromApplicationsFolder: Bool {
         let appPath = Bundle.main.bundleURL.standardizedFileURL.path
@@ -184,13 +152,9 @@ public struct WizardAccessibilityPage: View {
     }
 
     private var runtimeRelaunchGuidance: String? {
-        guard let snapshot = permissionSnapshot, snapshot.runtimeKeyAccess.status.isBlocking else { return nil }
+        guard let snapshot = permissionSnapshot, snapshot.accessibility.isReady,
+              snapshot.runtimeKeyAccess.status.isBlocking else { return nil }
         return snapshot.blockingIssue
-    }
-
-    private var keyPathAccessibilityStatus: InstallationStatus {
-        guard let snapshot = permissionSnapshot else { return .inProgress }
-        return installationStatus(for: snapshot.accessibility)
     }
 
     /// Escalation state for KeyPath.app's own Accessibility grant. Uses the shared
@@ -205,24 +169,6 @@ public struct WizardAccessibilityPage: View {
                 secondsSinceRequest: keyPathRequestAttemptedAt.map { Date().timeIntervalSince($0) }
             )
         )
-    }
-
-    private func installationStatus(for status: PermissionOracle.Status) -> InstallationStatus {
-        switch status {
-        case .granted: .completed
-        case .denied, .error: .failed
-        case .unknown: .warning
-        }
-    }
-
-    /// Issue filtering for tooltips
-    private var keyPathAccessibilityIssues: [WizardIssue] {
-        issues.filter { issue in
-            if case let .permission(permissionType) = issue.identifier {
-                return permissionType == .keyPathAccessibility
-            }
-            return false
-        }
     }
 
     // MARK: - Actions
@@ -267,24 +213,12 @@ public struct WizardAccessibilityPage: View {
         }
     }
 
-    private func navigateToNextStep() {
+    private func navigateToNextStep() async {
         // Accessibility is the only permission, so System Settings is no longer needed.
-        Task { @MainActor in
-            WizardWindowManager.shared.performFullCleanup()
-
-            if allIssues.isEmpty {
-                stateMachine.navigateToPage(.summary)
-                return
-            }
-
-            if let nextPage = await stateMachine.getNextPage(for: systemState, issues: allIssues),
-               nextPage != stateMachine.currentPage
-            {
-                stateMachine.navigateToPage(nextPage)
-            } else {
-                stateMachine.navigateToPage(.summary)
-            }
-        }
+        WizardWindowManager.shared.performFullCleanup()
+        let nextPage = await stateMachine.getNextPage(for: systemState, issues: allIssues)
+        guard !Task.isCancelled, stateMachine.currentPage == .accessibility else { return }
+        stateMachine.navigateToPage(nextPage ?? .summary)
     }
 }
 

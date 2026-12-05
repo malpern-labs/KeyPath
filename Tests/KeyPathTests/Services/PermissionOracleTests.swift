@@ -43,6 +43,25 @@ struct PermissionOracleTests {
 
     // MARK: - Snapshot Tests
 
+    @Test("Only a fresh process's Accessibility denial overrides the app's cached grant")
+    func freshAccessibilityDenialTakesPrecedence() {
+        let now = Date()
+        for (runtimeAccessibility, freshProcess, expected) in [
+            (false, true, PermissionOracle.Status.denied),
+            (false, false, .granted),
+            (true, true, .granted)
+        ] {
+            let runtime = PermissionOracle.RuntimeKeyAccess(
+                runtimeAccessibility: runtimeAccessibility, keyAccess: false,
+                source: "test", timestamp: now, fromFreshProcess: freshProcess
+            )
+            let snapshot = PermissionOracle.Snapshot(accessibility: .granted, runtimeKeyAccess: runtime, timestamp: now)
+
+            #expect(snapshot.accessibility == expected)
+            #expect(snapshot.runtimeKeyAccess.status == .denied)
+        }
+    }
+
     @Test("Snapshot.isSystemReady requires Accessibility and runtime key access")
     func snapshotSystemReady() {
         #expect(PermissionOracle.Snapshot.fixture().isSystemReady == true)

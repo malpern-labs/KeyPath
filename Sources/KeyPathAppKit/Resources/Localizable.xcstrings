@@ -28042,6 +28042,16 @@
         }
       }
     },
+    "Restart KeyPath" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KeyPathを再起動"
+          }
+        }
+      }
+    },
     "Restart KeyPath if the problem persists" : {
       "localizations" : {
         "ja" : {
@@ -28053,7 +28063,6 @@
       }
     },
     "Restart KeyPath to re-enable remapping" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {

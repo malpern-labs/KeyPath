@@ -17,17 +17,20 @@ public struct WizardHost: Sendable {
     ) -> AnyView)?
     public var externalKanata: ExternalKanataOperations?
     public var permissionRequests: (any WizardPermissionRequesting)?
+    public var restartKeyPath: (@MainActor @Sendable () -> Bool)?
 
     public init(
         makeKanataMigrationPage: (@MainActor @Sendable (@escaping (Bool) -> Void, @escaping () -> Void) -> AnyView)? = nil,
         makeKarabinerImportPage: (@MainActor @Sendable (@escaping () -> Void, @escaping () -> Void) -> AnyView)? = nil,
         externalKanata: ExternalKanataOperations? = nil,
-        permissionRequests: (any WizardPermissionRequesting)? = nil
+        permissionRequests: (any WizardPermissionRequesting)? = nil,
+        restartKeyPath: (@MainActor @Sendable () -> Bool)? = nil
     ) {
         self.makeKanataMigrationPage = makeKanataMigrationPage
         self.makeKarabinerImportPage = makeKarabinerImportPage
         self.externalKanata = externalKanata
         self.permissionRequests = permissionRequests
+        self.restartKeyPath = restartKeyPath
     }
 }
 

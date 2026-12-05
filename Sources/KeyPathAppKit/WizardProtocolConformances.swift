@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import KeyPathCore
 import KeyPathInstallationWizard
@@ -90,7 +91,29 @@ public extension WizardHost {
                 },
                 isRunning: { await ExternalKanataService.hasExternalKanataRunning() }
             ),
-            permissionRequests: PermissionRequestService.shared
+            permissionRequests: PermissionRequestService.shared,
+            restartKeyPath: {
+                let relaunch = Process()
+                relaunch.executableURL = URL(fileURLWithPath: "/bin/sh")
+                // Reopen this copy only after normal termination drains the keyboard worker.
+                relaunch.arguments = ["-c", """
+                i=0
+                while kill -0 "$1" 2>/dev/null; do
+                    [ "$i" -lt 300 ] || exit 1
+                    i=$((i + 1))
+                    /bin/sleep 0.2
+                done
+                exec /usr/bin/open "$2"
+                """, "keypath-restart", String(getpid()), Bundle.main.bundlePath]
+                do {
+                    try relaunch.run()
+                } catch {
+                    AppLogger.shared.error("Could not schedule KeyPath restart: \(error)")
+                    return false
+                }
+                NSApplication.shared.terminate(nil)
+                return true
+            }
         )
     }
 }
