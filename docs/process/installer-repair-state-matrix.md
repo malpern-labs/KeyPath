@@ -95,6 +95,13 @@ For any installer or repair change, answer these before merging:
 
 ## Common Failure Patterns
 
+### Logout Interrupted by the Repair Window
+
+On macOS 27.3 beta, an attached Settings repair sheet cancelled logout before
+KeyPath received its termination callback. Status opens the standalone Setup
+window so the normal termination path can stop the worker. Closing Setup
+returns to Status. [#1668](https://github.com/malpern-labs/KeyPath/issues/1668)
+
 ### Stale Logs Treated As Current Cause
 
 A stale `kanataInputCaptureIssue` can be true historically but wrong for the

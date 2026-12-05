@@ -57,6 +57,8 @@ The driverless version asks for one permission: **Device Control and Data Access
 
 Allows KeyPath to intercept and send remapped keyboard events and support app-specific behavior. Setup guides you to the normal macOS consent screen.
 
+If remapping stops, open **KeyPath Settings → Status** and choose **Fix it**. Setup opens in a separate window. Close that window to return to Status.
+
 ### Effective keyboard access
 
 KeyPath verifies that its running process can receive and post keyboard events. Device Control and Data Access supplies this access; KeyPath asks for no other privacy permission. Setup checks actual runtime access rather than treating a Settings toggle as proof of readiness. If the toggle is on but remapping still lacks access, quit and reopen KeyPath.
