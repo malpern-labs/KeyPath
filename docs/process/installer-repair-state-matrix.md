@@ -48,6 +48,11 @@ When signals disagree, prefer evidence in this order:
 Old diagnostic evidence may explain the last failure, but it must not override a
 current missing/stopped runtime.
 
+After macOS revokes Accessibility, the running app can still report that it is
+trusted. If a fresh capability probe for the same app reports an Accessibility
+denial, use that denial in both Status and Setup. If Accessibility is granted
+and key access is still denied, Setup offers to restart KeyPath. [#1667](https://github.com/malpern-labs/KeyPath/issues/1667)
+
 ## State Matrix
 
 The session runtime has two states. The rows for the retired privileged stack

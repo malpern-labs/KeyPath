@@ -61,7 +61,7 @@ If remapping stops, open **KeyPath Settings → Status** and choose **Fix it**. 
 
 ### Effective keyboard access
 
-KeyPath verifies that its running process can receive and post keyboard events. Device Control and Data Access supplies this access; KeyPath asks for no other privacy permission. Setup checks actual runtime access rather than treating a Settings toggle as proof of readiness. If the toggle is on but remapping still lacks access, quit and reopen KeyPath.
+KeyPath checks whether its running process can receive and send keyboard events. If Setup shows **Open System Settings**, use it to restore KeyPath’s permission. If Setup shows **Restart KeyPath**, the permission is already on and a fresh KeyPath process can pick it up. If KeyPath can’t restart itself, quit and reopen it.
 
 macOS may ask you to authenticate when changing these permissions. Removing a privileged installer does not remove macOS's own authentication requirements.
 

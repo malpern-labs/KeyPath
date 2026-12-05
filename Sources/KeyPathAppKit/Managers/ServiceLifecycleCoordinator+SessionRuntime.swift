@@ -1085,7 +1085,8 @@ extension ServiceLifecycleCoordinator {
     private static func runtimeKeyAccess(_ report: SessionRuntimeReport) -> PermissionOracle.RuntimeKeyAccess {
         .init(
             runtimeAccessibility: report.accessibility, keyAccess: report.effectiveInputAccess,
-            source: report.inputAccessSource ?? "session-process.apple-api", timestamp: report.timestamp
+            source: report.inputAccessSource ?? "session-process.apple-api", timestamp: report.timestamp,
+            fromFreshProcess: report.state == .capabilities
         )
     }
 }

@@ -155,22 +155,29 @@ public actor PermissionOracle {
         public let source: String
         public let confidence: Confidence
         public let timestamp: Date
+        fileprivate let freshAccessibilityDenied: Bool
 
-        public init(status: Status, source: String, confidence: Confidence, timestamp: Date) {
+        public init(
+            status: Status, source: String, confidence: Confidence, timestamp: Date,
+            freshAccessibilityDenied: Bool = false
+        ) {
             self.status = status
             self.source = source
             self.confidence = confidence
             self.timestamp = timestamp
+            self.freshAccessibilityDenied = freshAccessibilityDenied
         }
 
         /// Combines a runtime report's Accessibility and key-access facts into
         /// one status: a runtime without Accessibility cannot remap either.
         public init(
-            runtimeAccessibility: Bool, keyAccess: Bool, source: String, timestamp: Date
+            runtimeAccessibility: Bool, keyAccess: Bool, source: String, timestamp: Date,
+            fromFreshProcess: Bool = false
         ) {
             self.init(
                 status: runtimeAccessibility && keyAccess ? .granted : .denied,
-                source: source, confidence: .high, timestamp: timestamp
+                source: source, confidence: .high, timestamp: timestamp,
+                freshAccessibilityDenied: fromFreshProcess && !runtimeAccessibility
             )
         }
 
@@ -190,7 +197,8 @@ public actor PermissionOracle {
         public let timestamp: Date
 
         public init(accessibility: Status, runtimeKeyAccess: RuntimeKeyAccess, timestamp: Date) {
-            self.accessibility = accessibility
+            // macOS can keep an affirmative trust result in the running app after revocation.
+            self.accessibility = runtimeKeyAccess.freshAccessibilityDenied ? .denied : accessibility
             self.runtimeKeyAccess = runtimeKeyAccess
             self.timestamp = timestamp
         }
