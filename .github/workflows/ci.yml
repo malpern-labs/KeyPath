@@ -248,6 +248,8 @@ jobs:
         KEYPATH_ALLOW_TEST_RUNNER_CRASH_SUCCESS: ${{ (vars.KEYPATH_CI_RUNNER == 'hosted' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && '0' || '1' }}
         KEYPATH_TEST_ENFORCE_CLEAN_SUMMARY: "1"
         KEYPATH_TEST_RESET_MODULE_CACHE: "0"
+        # The smaller hosted image was still running tests at the Mini's five-minute deadline.
+        TIMEOUT_SECONDS: ${{ runner.environment == 'github-hosted' && '600' || '300' }}
         # Temporary qualification branch: compare four workers on the actual
         # Mini CI runner. Keep only if the full lane passes cleanly and is
         # faster without harming concurrent-job headroom.
@@ -260,7 +262,6 @@ jobs:
         echo "Running full named test lane..."
         export CI_ENVIRONMENT=true
         export SKIP_EVENT_TAP_TESTS=1
-        export TIMEOUT_SECONDS=300
         chmod +x ./Scripts/test-lane.sh
         chmod +x ./Scripts/run-tests-safe.sh
         if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then

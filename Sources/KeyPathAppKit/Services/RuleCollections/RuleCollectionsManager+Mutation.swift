@@ -201,7 +201,8 @@ extension RuleCollectionsManager {
             // an existing (including intentionally empty) file remains the
             // authoritative source and malformed data still fails closed.
             if hasPersistedCollections {
-                ruleCollections = RuleCollectionDeduplicator.dedupe(collections)
+                let catalog = RuleCollectionCatalog()
+                ruleCollections = RuleCollectionDeduplicator.dedupe(collections).map(catalog.addingAvailablePresets)
             }
             if hasPersistedCustomRules {
                 customRules = rules
