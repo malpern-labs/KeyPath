@@ -136,8 +136,8 @@ class KanataViewModel {
         manager.catalogUpdatePreviews()
     }
 
-    func applyCatalogUpdates(ids: Set<UUID>) async -> CatalogUpdateApplicationResult {
-        await manager.applyCatalogUpdates(ids: ids)
+    func applyCatalogUpdate(_ preview: CatalogUpdatePreview) async -> CatalogUpdateApplicationResult {
+        await manager.applyCatalogUpdate(preview)
     }
 
     func batchEnableCollections(_ ids: [UUID]) async {

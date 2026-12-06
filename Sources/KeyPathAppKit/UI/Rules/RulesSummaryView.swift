@@ -14,7 +14,7 @@ struct RulesTabView: View {
     @State private var searchQuery = ""
     @State var recommendationFocusCollectionId: UUID?
     @State private var showingResetConfirmation = false
-    @State private var showingCatalogUpdateReview = false
+    @State private var catalogUpdateToReview: CatalogUpdatePreview?
     @State private var showingKarabinerImport = false
     @State private var showingNewRuleSheet = false
     @State var settingsToastManager = WizardToastManager()
@@ -225,6 +225,10 @@ struct RulesTabView: View {
 
     var body: some View {
         @Bindable var kanataManager = kanataManager
+        let catalogUpdates = Dictionary(
+            kanataManager.catalogUpdatePreviews().map { ($0.id, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
         VStack(spacing: 0) {
             // Top Action Bar
             HStack(spacing: 12) {
@@ -234,18 +238,6 @@ struct RulesTabView: View {
                     .frame(width: 128)
 
                 Spacer()
-
-                if !kanataManager.catalogUpdatePreviews().isEmpty {
-                    Button {
-                        showingCatalogUpdateReview = true
-                    } label: {
-                        Label("Catalog updates", systemImage: "arrow.triangle.2.circlepath")
-                    }
-                    .settingsAction()
-                    .controlSize(.large)
-                    .accessibilityIdentifier("rules-catalog-updates-button")
-                    .accessibilityLabel("Review catalog updates")
-                }
 
                 Button {
                     showingResetConfirmation = true
@@ -414,14 +406,20 @@ struct RulesTabView: View {
                                 .padding(.bottom, 2)
 
                             case let .collection(collection):
-                                collectionRow(for: collection, scrollProxy: scrollProxy)
-                                    .id("collection-\(collection.id.uuidString)")
-                                    .onAppear {
-                                        if recommendationFocusCollectionId == collection.id {
-                                            recommendationFocusCollectionId = nil
-                                        }
+                                collectionRow(
+                                    for: collection,
+                                    scrollProxy: scrollProxy,
+                                    onReviewCatalogUpdate: catalogUpdates[collection.id].map { update in
+                                        { catalogUpdateToReview = update }
                                     }
-                                    .padding(.vertical, 4)
+                                )
+                                .id("collection-\(collection.id.uuidString)")
+                                .onAppear {
+                                    if recommendationFocusCollectionId == collection.id {
+                                        recommendationFocusCollectionId = nil
+                                    }
+                                }
+                                .padding(.vertical, 4)
 
                                 // Insert KindaVim after Vim Navigation in the Navigation category
                                 if collection.id == RuleCollectionIdentifier.vimNavigation {
@@ -587,12 +585,10 @@ struct RulesTabView: View {
         .sheet(isPresented: $showingHomeRowModsHelp) {
             MarkdownHelpSheet(resource: "home-row-mods", title: String(localized: "Home Row Mods"))
         }
-        .sheet(isPresented: $showingCatalogUpdateReview) {
+        .sheet(item: $catalogUpdateToReview) { preview in
             CatalogUpdateReviewSheet(
-                previews: kanataManager.catalogUpdatePreviews(),
-                onApply: { ids in
-                    await kanataManager.applyCatalogUpdates(ids: ids)
-                }
+                preview: preview,
+                onApply: { await kanataManager.applyCatalogUpdate(preview) }
             )
         }
         .alert("Reset Configuration?", isPresented: $showingResetConfirmation) {

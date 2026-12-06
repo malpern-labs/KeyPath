@@ -178,6 +178,7 @@
       }
     },
     " Backup: %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -1479,6 +1480,16 @@
         }
       }
     },
+    "%@ → %lld ms delay, then every %lld ms" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ → %2$lld ms delay, then every %3$lld ms"
+          }
+        }
+      }
+    },
     "%@, %@" : {
       "localizations" : {
         "en" : {
@@ -2368,6 +2379,16 @@
         }
       }
     },
+    "%lld ms delay, then every %lld ms" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld ms delay, then every %2$lld ms"
+          }
+        }
+      }
+    },
     "%lld ms interval" : {
       "comment" : "Secondary technical value for the interval between keyboard repeats.",
       "localizations" : {
@@ -2587,6 +2608,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld回の切り替え"
+          }
+        }
+      }
+    },
+    "%lld taps → %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld taps → %2$@"
           }
         }
       }
@@ -4783,6 +4814,7 @@
       }
     },
     "Affected keys: %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -4793,6 +4825,7 @@
       }
     },
     "Affected layers: %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -5561,6 +5594,7 @@
       }
     },
     "Applied and running." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -5591,6 +5625,7 @@
       }
     },
     "Apply Catalog Update" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -5610,6 +5645,9 @@
         }
       }
     },
+    "Apply Update" : {
+
+    },
     "Apply cancelled" : {
       "localizations" : {
         "ja" : {
@@ -5621,6 +5659,7 @@
       }
     },
     "Apply catalog update for %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -5655,6 +5694,9 @@
           }
         }
       }
+    },
+    "Applying update" : {
+
     },
     "Apps" : {
       "localizations" : {
@@ -6168,6 +6210,7 @@
       }
     },
     "Base Layer" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -6461,6 +6504,7 @@
     },
     "Bottom-Left" : {
       "comment" : "Window snapping zone",
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -6472,6 +6516,7 @@
     },
     "Bottom-Right" : {
       "comment" : "Window snapping zone",
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -7379,6 +7424,7 @@
       }
     },
     "Catalog updates" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -7409,7 +7455,7 @@
       }
     },
     "Center" : {
-      "comment" : "Window snapping zone\nWindow snapping zone title",
+      "comment" : "Window snapping zone title",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -7683,6 +7729,7 @@
       }
     },
     "Checking" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -8872,6 +8919,7 @@
       }
     },
     "Click to open system setup wizard" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -9161,6 +9209,7 @@
       }
     },
     "Collision-free merge: your supported settings are retained." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -10750,6 +10799,7 @@
       }
     },
     "Current layer" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -12110,6 +12160,7 @@
     },
     "Displays" : {
       "comment" : "Window snapping card: move windows between displays",
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -15399,6 +15450,7 @@
       }
     },
     "Here's how to fix this:" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -15530,6 +15582,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@を押したままDeleteキーを押す"
+          }
+        }
+      }
+    },
+    "Hold %@ in %@ to open %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Hold %1$@ in %2$@ to open %3$@"
           }
         }
       }
@@ -18469,6 +18531,7 @@
       }
     },
     "Keep Mine" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -18479,6 +18542,7 @@
       }
     },
     "Keep Mine required: %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -18832,6 +18896,9 @@
         }
       }
     },
+    "Key repeat" : {
+
+    },
     "Key selection" : {
       "localizations" : {
         "ja" : {
@@ -18841,6 +18908,9 @@
           }
         }
       }
+    },
+    "Key sequences" : {
+
     },
     "Key: %@" : {
       "localizations" : {
@@ -19587,6 +19657,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "キーボード"
+          }
+        }
+      }
+    },
+    "Keyboard %@ → %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Keyboard %1$@ → %2$@"
           }
         }
       }
@@ -20506,6 +20586,9 @@
         }
       }
     },
+    "Layer shortcut" : {
+
+    },
     "Layer toggle mode" : {
       "localizations" : {
         "ja" : {
@@ -20725,7 +20808,7 @@
       }
     },
     "Left" : {
-      "comment" : "Arrow key direction, spoken by VoiceOver\nKey or shortcut label\nWindow snapping zone",
+      "comment" : "Arrow key direction, spoken by VoiceOver\nKey or shortcut label",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -21465,6 +21548,7 @@
       }
     },
     "Managed by its pack; update it through the pack." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -21661,7 +21745,7 @@
       }
     },
     "Maximize" : {
-      "comment" : "Window snapping zone\nWindow snapping zone title",
+      "comment" : "Window snapping zone title",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -24490,6 +24574,9 @@
           }
         }
       }
+    },
+    "Open the %@ layer" : {
+
     },
     "Open the KeyPath help browser" : {
       "localizations" : {
@@ -28398,6 +28485,7 @@
       }
     },
     "Review Catalog Updates" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -28408,6 +28496,7 @@
       }
     },
     "Review catalog updates" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -28416,6 +28505,12 @@
           }
         }
       }
+    },
+    "Review change" : {
+
+    },
+    "Review change to %@" : {
+
     },
     "Review the configuration syntax and fix any validation errors" : {
       "localizations" : {
@@ -28428,7 +28523,7 @@
       }
     },
     "Right" : {
-      "comment" : "Arrow key direction, spoken by VoiceOver\nKey or shortcut label\nWindow snapping zone",
+      "comment" : "Arrow key direction, spoken by VoiceOver\nKey or shortcut label",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -29247,6 +29342,7 @@
       }
     },
     "Saved." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -29257,6 +29353,7 @@
       }
     },
     "Saved; it will apply when the engine is available." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -31745,6 +31842,7 @@
     },
     "Spaces" : {
       "comment" : "Window snapping card: move windows between macOS Spaces",
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -32296,6 +32394,7 @@
       }
     },
     "Success" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -32748,6 +32847,7 @@
       }
     },
     "System has critical issues" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -32758,6 +32858,7 @@
       }
     },
     "System has warnings" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -32798,6 +32899,7 @@
       }
     },
     "System status checking" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -32808,6 +32910,7 @@
       }
     },
     "System status good" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -32828,6 +32931,7 @@
       }
     },
     "System status unknown" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -32998,6 +33102,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@を複数回タップすると、異なるアクションを実行できます。"
+          }
+        }
+      }
+    },
+    "Tap %@ · Hold %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Tap %1$@ · Hold %2$@"
           }
         }
       }
@@ -33903,6 +34017,7 @@
       }
     },
     "The engine could not apply the update; your prior rules were restored." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -33913,6 +34028,7 @@
       }
     },
     "The engine rejected the update; your prior rules were restored." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -34722,6 +34838,12 @@
         }
       }
     },
+    "This rule changed while you were reviewing it. Close and reopen the review to see the latest changes." : {
+
+    },
+    "This rule is off. The update takes effect when you turn it on." : {
+
+    },
     "This shortcut runs a script, but script execution is currently off.\n\nAllow scripts to use this shortcut." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -35316,6 +35438,7 @@
     },
     "Top-Left" : {
       "comment" : "Window snapping zone",
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -35327,6 +35450,7 @@
     },
     "Top-Right" : {
       "comment" : "Window snapping zone",
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -36188,7 +36312,7 @@
       }
     },
     "Undo" : {
-      "comment" : "Key or shortcut label\nSystem action or shortcut name\nWindow snapping card: undo the last window move",
+      "comment" : "Key or shortcut label\nSystem action or shortcut name",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -36675,6 +36799,15 @@
         }
       }
     },
+    "Up to %lld ms between keys" : {
+
+    },
+    "Update %@?" : {
+
+    },
+    "Update applied." : {
+
+    },
     "Update channel" : {
       "localizations" : {
         "ja" : {
@@ -36704,6 +36837,15 @@
           }
         }
       }
+    },
+    "Update saved." : {
+
+    },
+    "Update saved. It takes effect when remapping resumes." : {
+
+    },
+    "Update this rule through its pack." : {
+
     },
     "Updates" : {
       "localizations" : {
@@ -38011,6 +38153,9 @@
         }
       }
     },
+    "With Control → %@" : {
+
+    },
     "With Control: %@" : {
       "localizations" : {
         "ja" : {
@@ -38020,6 +38165,9 @@
           }
         }
       }
+    },
+    "With Shift → %@" : {
+
     },
     "With mappings" : {
       "localizations" : {
@@ -38041,6 +38189,9 @@
           }
         }
       }
+    },
+    "With update" : {
+
     },
     "Wizard not fully configured" : {
       "localizations" : {
@@ -38654,6 +38805,7 @@
       }
     },
     "Your local rules stay in place unless you select an update. Applying an update creates a restorable backup first." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {

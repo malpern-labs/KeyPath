@@ -61,7 +61,9 @@ final class RuleCollectionsManagerTests: XCTestCase {
         let preview = try XCTUnwrap(manager.catalogUpdatePreviews().first { $0.id == local.id })
 
         XCTAssertEqual(preview.existing.summary, "My local navigation")
-        XCTAssertTrue(preview.affectedKeys.contains("q"))
+        XCTAssertTrue(preview.changes.contains {
+            $0.title == "Q" && $0.current.contains("←") && $0.proposed.isEmpty
+        })
         XCTAssertFalse(preview.isPackManaged)
         XCTAssertTrue(preview.canApply)
     }
@@ -73,7 +75,7 @@ final class RuleCollectionsManagerTests: XCTestCase {
         var local = try XCTUnwrap(
             RuleCollectionCatalog().defaultCollections().first { $0.id == RuleCollectionIdentifier.vimNavigation }
         )
-        local.summary = "My local navigation"
+        local.mappings = [KeyMapping(input: "q", action: .keystroke(key: "left"))]
         local.owningPackID = "example-pack"
         manager.ruleCollections = [local]
 
@@ -89,23 +91,64 @@ final class RuleCollectionsManagerTests: XCTestCase {
 
         var collections = RuleCollectionCatalog().defaultCollections()
         let index = try XCTUnwrap(collections.firstIndex { $0.id == RuleCollectionIdentifier.vimNavigation })
-        collections[index].summary = "My local navigation"
+        collections[index].mappings = [KeyMapping(input: "q", action: .keystroke(key: "left"))]
         try await manager.ruleCollectionStore.saveCollections(collections)
         manager.ruleCollections = collections
         manager.onRulesChanged = {
             ReloadResult(success: true, response: nil, errorMessage: nil, disposition: .applied)
         }
 
-        let result = await manager.applyCatalogUpdates(ids: [RuleCollectionIdentifier.vimNavigation])
+        let preview = try XCTUnwrap(manager.catalogUpdatePreviews().first { $0.id == collections[index].id })
+        let result = await manager.applyCatalogUpdates(ids: [preview.id], reviewed: preview)
 
         XCTAssertTrue(result.saveResult.success)
         XCTAssertEqual(result.appliedCollectionIDs, [RuleCollectionIdentifier.vimNavigation])
         XCTAssertTrue(try FileManager.default.fileExists(atPath: XCTUnwrap(result.backupPath)))
         XCTAssertNotEqual(
-            manager.ruleCollections.first { $0.id == RuleCollectionIdentifier.vimNavigation }?.summary,
-            "My local navigation"
+            manager.ruleCollections.first { $0.id == preview.id }?.mappings,
+            collections[index].mappings
         )
         XCTAssertTrue(FileManager.default.fileExists(atPath: tempDir.appendingPathComponent("RuleCollections.json").path))
+    }
+
+    @MainActor
+    func testCatalogReviewComparesActionsOnTheSameKeyAndIgnoresMetadata() async throws {
+        let (manager, _) = try await createTestManager()
+        var local = try XCTUnwrap(
+            RuleCollectionCatalog().defaultCollections().first { $0.id == RuleCollectionIdentifier.vimNavigation }
+        )
+        local.summary = "My local navigation"
+        manager.ruleCollections = [local]
+        XCTAssertTrue(manager.catalogUpdatePreviews().isEmpty)
+
+        let index = try XCTUnwrap(local.mappings.firstIndex { $0.input == "h" })
+        local.mappings[index] = KeyMapping(input: "h", action: .keystroke(key: "right"))
+        manager.ruleCollections = [local]
+
+        let preview = try XCTUnwrap(manager.catalogUpdatePreviews().first)
+        let change = try XCTUnwrap(preview.changes.first { $0.title == "H" })
+        XCTAssertEqual(change.current, "→")
+        XCTAssertEqual(change.proposed, "←")
+    }
+
+    @MainActor
+    func testCatalogReviewRejectsAShortcutEditedAfterOpeningTheReview() async throws {
+        let (manager, _) = try await createTestManager()
+        var collections = RuleCollectionCatalog().defaultCollections()
+        let index = try XCTUnwrap(collections.firstIndex { $0.id == RuleCollectionIdentifier.vimNavigation })
+        collections[index].mappings = [KeyMapping(input: "q", action: .keystroke(key: "left"))]
+        try await manager.ruleCollectionStore.saveCollections(collections)
+        manager.ruleCollections = collections
+        let preview = try XCTUnwrap(manager.catalogUpdatePreviews().first { $0.id == collections[index].id })
+
+        collections[index].mappings = [KeyMapping(input: "q", action: .keystroke(key: "right"))]
+        try await manager.ruleCollectionStore.saveCollections(collections)
+        let result = await manager.applyCatalogUpdates(ids: [preview.id], reviewed: preview)
+
+        XCTAssertFalse(result.saveResult.success)
+        XCTAssertNil(result.backupPath)
+        let persisted = try await manager.ruleCollectionStore.loadForMutation()
+        XCTAssertEqual(persisted, collections)
     }
 
     @MainActor
@@ -129,8 +172,8 @@ final class RuleCollectionsManagerTests: XCTestCase {
         manager.ruleCollections = [localFirst, localSecond]
 
         let previews = [
-            CatalogUpdatePreview(existing: localFirst, proposed: proposedFirst, affectedKeys: ["a", "x"], affectedLayers: ["Base"], conflictDescription: nil, isPackManaged: false),
-            CatalogUpdatePreview(existing: localSecond, proposed: proposedSecond, affectedKeys: ["b", "x"], affectedLayers: ["Base"], conflictDescription: nil, isPackManaged: false)
+            CatalogUpdatePreview(existing: localFirst, proposed: proposedFirst, changes: [], conflictDescription: nil, isPackManaged: false),
+            CatalogUpdatePreview(existing: localSecond, proposed: proposedSecond, changes: [], conflictDescription: nil, isPackManaged: false)
         ]
 
         XCTAssertNotNil(manager.combinedCatalogUpdateConflict(in: previews))
