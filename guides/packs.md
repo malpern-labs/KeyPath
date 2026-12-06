@@ -25,6 +25,12 @@ Most packs are standalone — install one and it works immediately. Some build o
 
 A good starting point for most people: install **Caps Lock Remap** and **Vim Navigation**, then explore from there.
 
+### Keep your existing shortcuts
+
+If installation opens a conflict preview, check **Skip** next to an incoming
+binding to keep the existing shortcut and install the other bindings. Where
+available, you can also turn off the conflicting rule or switch packs.
+
 ---
 
 ## Productivity

@@ -189,53 +189,66 @@ public final class PackInstaller {
     ) async throws -> InstalledPackRecord {
         var additionalCollectionIDsToDisable = additionalCollectionIDsToDisable
         var rulesToDisable: Set<UUID> = []
+        var bindingsToSkip: Set<PackInstallPreview.Binding> = []
+        var packsToRemove: Set<String> = []
         var replacement: Pack?
         let managedPackIDsToDisable = packsDisabledOnInstall(of: pack)
         switch admission {
         case .checked:
-            if !pack.isSystemPack {
-                let preview = await admissionPreview(for: pack, manager: manager, installedPackTracker: installedPackTracker)
-                if preview.requiresConfirmation { throw InstallError.needsReview(preview) }
-            }
-        case let .confirmed(collections, rules, packs):
+            break
+        case let .confirmed(collections, rules, packs, skips):
             additionalCollectionIDsToDisable.formUnion(collections)
             rulesToDisable = rules
+            bindingsToSkip = skips
             if let other = Self.homeRowSwitchSource(for: pack), packs == [other.id], let id = other.associatedCollectionID {
                 replacement = other
                 additionalCollectionIDsToDisable.insert(id)
             } else {
-                for other in packs.subtracting(managedPackIDsToDisable).sorted() {
-                    try await uninstall(packID: other, manager: manager, installedPackTracker: installedPackTracker,
-                                        mutationPermit: mutationPermit)
-                }
-                if !pack.isSystemPack {
-                    let preview = await admissionPreview(for: pack, manager: manager, installedPackTracker: installedPackTracker,
-                                                         ignoringCollections: collections, ignoringRules: rules)
-                    if preview.isBlocked { throw InstallError.needsReview(preview) }
-                }
+                packsToRemove = packs.subtracting(managedPackIDsToDisable)
             }
         case .unchecked:
             if let id = pack.associatedCollectionID, let reason = RuleCollectionCatalog.driverlessUnavailableReason(for: id) {
                 throw InstallError.saveFailed(reason)
             }
         }
-        let autoResolveCollectionConflicts = autoResolveCollectionConflicts
+        let checksAdmission = if case .unchecked = admission { false } else { true }
         let replacedPackIDs = Set(replacement.map { [$0.id] } ?? [])
+        let resolvedSettings = pack.resolvedQuickSettings(overrides: quickSettingValues)
+        let skippedRuleInputs = Set(bindingsToSkip.compactMap { binding -> String? in
+            if case let .rule(input) = binding { return input }
+            return nil
+        })
         return try await manager.withStagedRuleMutation(using: mutationPermit) { @MainActor [self] permit in
             try await recoverAndValidateState(manager: manager, tracker: installedPackTracker, permit: permit)
             AppLogger.shared.log(
                 "📦 [PackInstaller] Installing pack '\(pack.name)' (id=\(pack.id), v\(pack.version))"
             )
 
-            if !replacedPackIDs.isEmpty {
+            let requestedCollections = collectionsForInstall(
+                pack: pack, current: manager.ruleCollections,
+                associatedCollectionConfiguration: collectionConfiguration
+            )
+            let reviewedCollections = omittingBindings(bindingsToSkip, from: requestedCollections, pack: pack)
+            if !pack.isSystemPack, checksAdmission {
                 let remaining = await admissionPreview(
                     for: pack, manager: manager, installedPackTracker: installedPackTracker,
-                    ignoringCollections: additionalCollectionIDsToDisable, ignoringRules: rulesToDisable,
-                    ignoringPacks: replacedPackIDs
+                    proposedCollections: reviewedCollections, ignoringCollections: additionalCollectionIDsToDisable,
+                    ignoringRules: rulesToDisable, ignoringPacks: replacedPackIDs,
+                    quickSettings: resolvedSettings, skippingRuleInputs: skippedRuleInputs, removingPacks: packsToRemove
                 )
                 if remaining.requiresConfirmation {
-                    let current = await admissionPreview(for: pack, manager: manager, installedPackTracker: installedPackTracker)
-                    throw InstallError.needsReview(current)
+                    switch admission {
+                    case .checked:
+                        throw InstallError.needsReview(remaining)
+                    case .confirmed:
+                        let current = await admissionPreview(
+                            for: pack, manager: manager, installedPackTracker: installedPackTracker,
+                            proposedCollections: requestedCollections, quickSettings: resolvedSettings
+                        )
+                        throw InstallError.needsReview(current)
+                    case .unchecked:
+                        break
+                    }
                 }
             }
 
@@ -247,12 +260,14 @@ public final class PackInstaller {
                 ) { managed, current, _ in
                     reviewedManagedSetting(managedSettingDecisions[managed.collectionID], for: current) ?? true
                 }
+                let reviewed = omittingBindings(bindingsToSkip, from: proposed, pack: pack)
                 try await checkSystemPackConflicts(
                     for: pack, admission: admission, manager: manager, tracker: installedPackTracker,
                     proposedCollections: proposed, disablingCollections: additionalCollectionIDsToDisable,
-                    disablingRules: rulesToDisable, managedSettingDecisions: managedSettingDecisions
+                    disablingRules: rulesToDisable, skippingBindings: bindingsToSkip,
+                    removingPacks: packsToRemove, managedSettingDecisions: managedSettingDecisions
                 )
-                previewedSystemCollections = proposed
+                previewedSystemCollections = reviewed
             } else {
                 previewedSystemCollections = nil
             }
@@ -261,11 +276,12 @@ public final class PackInstaller {
                 for: pack,
                 manager: manager,
                 installedPackTracker: installedPackTracker,
-                ignoringPacks: replacedPackIDs.union(managedPackIDsToDisable)
+                ignoringPacks: replacedPackIDs.union(managedPackIDsToDisable).union(packsToRemove)
             )
-            // Resolve effective quick-setting values (user-provided ∪ defaults).
-            let resolvedSettings = pack.resolvedQuickSettings(overrides: quickSettingValues)
-
+            for other in packsToRemove.sorted() {
+                try await uninstall(packID: other, manager: manager, installedPackTracker: installedPackTracker,
+                                    mutationPermit: permit)
+            }
             // Visual-only packs (e.g. KindaVim Mode Display) don't touch the
             // kanata config at all — install just persists the tracker record
             // so other parts of the app (overlay, mode monitor) can react to
@@ -297,14 +313,16 @@ public final class PackInstaller {
                     decisions[managed.collectionID] = .init(previousConfiguration: current.configuration, useRecommended: useRecommended)
                     return useRecommended
                 }
-                if proposed != previewedSystemCollections {
+                let reviewed = omittingBindings(bindingsToSkip, from: proposed, pack: pack)
+                if reviewed != previewedSystemCollections {
                     try await checkSystemPackConflicts(
                         for: pack, admission: admission, manager: manager, tracker: installedPackTracker,
                         proposedCollections: proposed, disablingCollections: additionalCollectionIDsToDisable,
-                        disablingRules: rulesToDisable, managedSettingDecisions: decisions
+                        disablingRules: rulesToDisable, skippingBindings: bindingsToSkip,
+                        removingPacks: [], managedSettingDecisions: decisions
                     )
                 }
-                manager.ruleCollections = disablingCollections(additionalCollectionIDsToDisable, in: proposed)
+                manager.ruleCollections = disablingCollections(additionalCollectionIDsToDisable, in: reviewed)
                 manager.customRules = disablingRules(rulesToDisable, in: before.customRules)
                 let record = InstalledPackRecord(packID: pack.id, version: pack.version,
                                                  installedAt: Date(), quickSettingValues: resolvedSettings,
@@ -317,13 +335,15 @@ public final class PackInstaller {
                 return record
             }
 
-            let customRulesBeforeInstall = manager.customRules
+            let ruleStateSnapshot = manager.snapshotRuleState()
+            let customRulesBeforeInstall = ruleStateSnapshot.customRules
             if !rulesToDisable.isEmpty {
                 manager.customRules = disablingRules(rulesToDisable, in: customRulesBeforeInstall)
             }
 
             // Commit the collection and installation record as one revision.
             if let collectionID = pack.associatedCollectionID {
+                let reviewed = reviewedCollections.first { $0.id == collectionID }
                 let record = InstalledPackRecord(
                     packID: pack.id, version: pack.version,
                     installedAt: Date(), quickSettingValues: resolvedSettings
@@ -333,7 +353,8 @@ public final class PackInstaller {
                     isEnabled: true,
                     autoResolveConflicts: autoResolveCollectionConflicts && replacedPackIDs.isEmpty,
                     bypassOwnershipCheck: true,
-                    configurationOverride: collectionConfiguration,
+                    configurationOverride: bindingsToSkip.isEmpty ? collectionConfiguration : reviewed?.configuration,
+                    mappingsOverride: bindingsToSkip.isEmpty ? nil : reviewed?.mappings,
                     additionalCollectionIDsToDisable: additionalCollectionIDsToDisable,
                     skipReload: skipFinalReload,
                     reloadHandler: reloadHandler,
@@ -356,8 +377,7 @@ public final class PackInstaller {
 
             // Prepare the entire custom-rule pack before writing. The metadata and
             // all rules remain one recoverable revision through runtime application.
-            let ruleStateSnapshot = manager.snapshotRuleState()
-            let rules = pack.renderBindings(quickSettings: resolvedSettings)
+            let rules = pack.renderBindings(quickSettings: resolvedSettings).filter { !skippedRuleInputs.contains($0.input) }
             for (index, rule) in rules.enumerated() {
                 guard await manager.updateCustomRuleInMemory(rule, mutationPermit: permit) else {
                     manager.ruleCollections = ruleStateSnapshot.collections
@@ -366,8 +386,9 @@ public final class PackInstaller {
                     throw InstallError.saveFailed("rule \(index + 1) of \(rules.count) could not be prepared")
                 }
             }
-            let record = InstalledPackRecord(packID: pack.id, version: pack.version,
+            var record = InstalledPackRecord(packID: pack.id, version: pack.version,
                                              installedAt: Date(), quickSettingValues: resolvedSettings)
+            if !skippedRuleInputs.isEmpty { record.skippedRuleInputs = skippedRuleInputs.sorted() }
             try await commitPreparedPackRules(manager: manager, snapshot: ruleStateSnapshot,
                                               record: .init(tracker: installedPackTracker, record: record),
                                               skipReload: skipFinalReload, reloadHandler: reloadHandler, permit: permit)
@@ -604,7 +625,8 @@ public final class PackInstaller {
                 }
             } else if !pack.bindings.isEmpty {
                 manager.customRules.removeAll { $0.packSource == packID }
-                for rule in pack.renderBindings(quickSettings: resolved) {
+                let skippedRuleInputs = Set(record.skippedRuleInputs ?? [])
+                for rule in pack.renderBindings(quickSettings: resolved) where !skippedRuleInputs.contains(rule.input) {
                     guard await manager.updateCustomRuleInMemory(rule, mutationPermit: permit) else {
                         restorePreparedRuleState(snapshot, manager: manager)
                         throw InstallError.saveFailed("updated pack rules could not be prepared")
@@ -653,7 +675,7 @@ public final class PackInstaller {
             manager: manager, mutationPermit: permit, packRecord: record,
             reloadHandler: skipReload ? nil : (reloadHandler ?? manager.onRulesChanged)
         )
-        if result.success { NotificationCenter.default.post(name: .ruleCollectionsChanged, object: nil) }
+        if result.success { manager.notificationCenter.post(name: .ruleCollectionsChanged, object: nil) }
         else { restorePreparedRuleState(snapshot, manager: manager) }
         return result
     }
@@ -714,15 +736,17 @@ public final class PackInstaller {
         for pack: Pack, manager: RuleCollectionsManager, installedPackTracker: InstalledPackTracker = .shared,
         proposedCollections: [RuleCollection]? = nil,
         ignoringCollections: Set<UUID> = [], ignoringRules: Set<UUID> = [], ignoringPacks: Set<String> = [],
+        quickSettings: [String: Int] = [:], skippingRuleInputs: Set<String> = [], removingPacks: Set<String> = [],
         profile: BackendCapabilityProfile = .shared,
         fileExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }
     ) async -> PackInstallPreview {
         let projected = proposedCollections ?? collectionsForInstall(pack: pack, current: manager.ruleCollections)
         var collections = projected.filter { !manager.isNeovimAppScopedReference($0) }
         let ownCollectionIDs = Set(pack.managedCollectionIDs)
-        let inactivePackIDs = ignoringPacks.union(packsDisabledOnInstall(of: pack))
+        let inactivePackIDs = ignoringPacks.union(packsDisabledOnInstall(of: pack)).union(removingPacks)
         var installed = await Set(installedPackTracker.allInstalled().map(\.packID)).subtracting(inactivePackIDs)
-        var disabling = ignoringCollections
+        let removedCollections = removingPacks.compactMap { PackRegistry.pack(id: $0)?.associatedCollectionID }
+        var disabling = ignoringCollections.union(removedCollections)
         var replacement: PackInstallPreview.Replacement?
         if let other = Self.homeRowSwitchSource(for: pack),
            let otherCollectionID = other.associatedCollectionID,
@@ -746,13 +770,19 @@ public final class PackInstaller {
             installed.remove(other.id)
         }
         collections = disablingCollections(disabling, in: collections)
-        var rules = disablingRules(ignoringRules, in: manager.customRules)
-        var ownRuleIDs = Set<UUID>()
-        if !pack.visualOnly, pack.associatedCollectionID == nil, !pack.isSystemPack {
-            let rendered = pack.renderBindings(quickSettings: pack.resolvedQuickSettings(overrides: [:]))
-            ownRuleIDs = Set(rendered.map(\.id))
-            rules += rendered
+        let retainedRules = manager.customRules.filter { rule in
+            guard let source = rule.packSource else { return true }
+            return !removingPacks.contains(source)
         }
+        var rules = disablingRules(ignoringRules, in: retainedRules)
+        let incomingRules = if !pack.visualOnly, pack.associatedCollectionID == nil, !pack.isSystemPack {
+            pack.renderBindings(quickSettings: pack.resolvedQuickSettings(overrides: quickSettings))
+                .filter { !skippingRuleInputs.contains($0.input) }
+        } else {
+            [CustomRule]()
+        }
+        let ownRuleIDs = Set(incomingRules.map(\.id))
+        rules += incomingRules
         let state = manager.admissionState(collections: collections, customRules: rules,
                                            installedPackIDs: installed.union([pack.id]))
         let involvesPack: (AdmissionSubject) -> Bool = { subject in
@@ -764,7 +794,9 @@ public final class PackInstaller {
             }
         }
         let name = RuleCollectionsManager.nameLookup(state)
-        let verdicts = AdmissionEngine.evaluate(state, profile: profile, fileExists: fileExists).filter { verdict in
+        let verdicts = AdmissionEngine.evaluate(
+            state, profile: profile, fileExists: fileExists, checkChordGroupOverlaps: true
+        ).filter { verdict in
             if involvesPack(verdict.subject) { return true }
             if case let .conflict(_, _, parties, _) = verdict.reason { return parties.contains(where: involvesPack) }
             if case let .packConflict(other, _) = verdict.reason { return other == pack.id }
@@ -787,10 +819,80 @@ public final class PackInstaller {
                 default: break
                 }
             }
-            return PackInstallPreview.Item(severity: verdict.severity, presentation: presentation)
+            let skips = skipOptions(for: verdict, incomingRules: incomingRules,
+                                    incomingCollections: collections.filter { ownCollectionIDs.contains($0.id) })
+            return PackInstallPreview.Item(severity: verdict.severity, presentation: presentation, skipOptions: skips)
         }
         return PackInstallPreview(packID: pack.id, items: items, replacement: replacement,
                                   disableOptions: disable, removeOptions: remove)
+    }
+
+    private func skipOptions(
+        for verdict: AdmissionVerdict, incomingRules: [CustomRule], incomingCollections: [RuleCollection]
+    ) -> [PackInstallPreview.SkipOption] {
+        guard case let .conflict(key, layer, parties, _) = verdict.reason else { return [] }
+
+        var options = incomingRules.filter { parties.contains(.customRule($0.id)) }.map { rule in
+            PackInstallPreview.SkipOption(id: .rule(input: rule.input), label: rule.displayTitle)
+        }
+        for collection in incomingCollections where parties.contains(.collection(collection.id)) {
+            if let activator = collection.momentaryActivator,
+               activator.sourceLayer.displayName == layer,
+               AdmissionEngine.bindingInput(activator.input) == key
+            {
+                return []
+            }
+            let countBefore = options.count
+            switch collection.configuration {
+            case .list, .table:
+                for mapping in collection.mappings where AdmissionEngine.bindingInput(mapping.input) == key
+                    && (key.contains(" ") || collection.targetLayer.displayName == layer)
+                {
+                    options.append(.init(id: .mapping(collectionID: collection.id, input: mapping.input),
+                                         label: "\(mapping.input) → \(mapping.action.displayName)"))
+                }
+            case let .chordGroups(config):
+                for chord in config.groups.flatMap(\.chords) where chord.isEnabled {
+                    let keys = AdmissionEngine.chordInput(chord.keys)
+                    if keys == key || (!key.contains(" ") && keys.split(separator: " ").contains(Substring(key))) {
+                        let chordLabel = chord.keys.map { $0.uppercased() }.joined(separator: "+")
+                        options.append(.init(id: .chord(collectionID: collection.id, chordID: chord.id),
+                                             label: "\(chordLabel) → \(chord.action.displayName)"))
+                    }
+                }
+            default:
+                break
+            }
+            guard options.count > countBefore else { return [] }
+        }
+        return options
+    }
+
+    private func omittingBindings(
+        _ bindings: Set<PackInstallPreview.Binding>, from collections: [RuleCollection], pack: Pack
+    ) -> [RuleCollection] {
+        guard !bindings.isEmpty else { return collections }
+        let owned = Set(pack.managedCollectionIDs)
+        return collections.map { collection in
+            guard owned.contains(collection.id) else { return collection }
+            var result = collection
+            switch collection.configuration {
+            case .list, .table:
+                result.mappings.removeAll { bindings.contains(.mapping(collectionID: collection.id, input: $0.input)) }
+            case var .chordGroups(config):
+                for group in config.groups.indices {
+                    for chord in config.groups[group].chords.indices
+                        where bindings.contains(.chord(collectionID: collection.id, chordID: config.groups[group].chords[chord].id))
+                    {
+                        config.groups[group].chords[chord].isEnabled = false
+                    }
+                }
+                result.configuration = .chordGroups(config)
+            default:
+                break
+            }
+            return result
+        }
     }
 
     // MARK: - Helpers
@@ -823,15 +925,17 @@ public final class PackInstaller {
     private func checkSystemPackConflicts(
         for pack: Pack, admission: PackInstallAdmission, manager: RuleCollectionsManager, tracker: InstalledPackTracker,
         proposedCollections: [RuleCollection], disablingCollections: Set<UUID>, disablingRules: Set<UUID>,
+        skippingBindings: Set<PackInstallPreview.Binding>, removingPacks: Set<String>,
         managedSettingDecisions: [UUID: PackInstallPreview.ManagedSettingDecision]
     ) async throws {
         if case .unchecked = admission { return }
+        let reviewed = omittingBindings(skippingBindings, from: proposedCollections, pack: pack)
         var review = await admissionPreview(
-            for: pack, manager: manager, installedPackTracker: tracker, proposedCollections: proposedCollections,
-            ignoringCollections: disablingCollections, ignoringRules: disablingRules
+            for: pack, manager: manager, installedPackTracker: tracker, proposedCollections: reviewed,
+            ignoringCollections: disablingCollections, ignoringRules: disablingRules, removingPacks: removingPacks
         )
         guard review.requiresConfirmation else { return }
-        if !disablingCollections.isEmpty || !disablingRules.isEmpty {
+        if !disablingCollections.isEmpty || !disablingRules.isEmpty || !skippingBindings.isEmpty || !removingPacks.isEmpty {
             review = await admissionPreview(for: pack, manager: manager, installedPackTracker: tracker,
                                             proposedCollections: proposedCollections)
         }

@@ -11,15 +11,15 @@ struct PackInstallPreviewState: Identifiable {
 
 struct PackInstallPreviewSheet: View {
     let state: PackInstallPreviewState
-    /// Called with what the user chose to turn off or remove.
-    let onInstall: (_ disablingCollections: Set<UUID>, _ disablingRules: Set<UUID>, _ removingPacks: Set<String>) -> Void
+    let onInstall: (PackInstallAdmission) -> Void
     let onCancel: () -> Void
 
     @State private var chosenDisable: Set<UUID>
     @State private var chosenRemove: Set<String>
+    @State private var chosenSkips: Set<PackInstallPreview.Binding> = []
 
     init(state: PackInstallPreviewState,
-         onInstall: @escaping (Set<UUID>, Set<UUID>, Set<String>) -> Void,
+         onInstall: @escaping (PackInstallAdmission) -> Void,
          onCancel: @escaping () -> Void)
     {
         self.state = state
@@ -52,6 +52,9 @@ struct PackInstallPreviewSheet: View {
 
     private var explanation: String? {
         if state.preview.isBlocked { return nil }
+        if !skipOptions.isEmpty {
+            return String(localized: "Skip a binding to keep your current shortcut.")
+        }
         return state.preview.replacement?.explanation
             ?? String(localized: "Choose what to turn off to install \(state.pack.name).")
     }
@@ -62,17 +65,49 @@ struct PackInstallPreviewSheet: View {
         return String(localized: "Install")
     }
 
+    private var unresolvedItems: [PackInstallPreview.Item] {
+        state.preview.items.filter { item in
+            item.skipOptions.isEmpty || !item.skipOptions.allSatisfy { chosenSkips.contains($0.id) }
+        }
+    }
+
+    private var unresolvedSubjects: Set<AdmissionSubject> {
+        Set(unresolvedItems.flatMap { $0.presentation.options.map(\.subject) })
+    }
+
+    private var disableOptions: [(subject: AdmissionSubject, id: UUID, label: String)] {
+        let subjects = unresolvedSubjects
+        return state.preview.disableOptions.filter { subjects.contains($0.subject) }
+    }
+
+    private var removeOptions: [(packID: String, label: String)] {
+        let subjects = unresolvedSubjects
+        return state.preview.removeOptions.filter { subjects.contains(.pack($0.packID)) }
+    }
+
+    private var selectedRemovals: Set<String> {
+        chosenRemove.intersection(removeOptions.map(\.packID))
+    }
+
+    private var skipOptions: [PackInstallPreview.SkipOption] {
+        var seen: Set<PackInstallPreview.Binding> = []
+        return state.preview.items.flatMap(\.skipOptions).filter { seen.insert($0.id).inserted }
+    }
+
     private var canConfirmChoices: Bool {
-        guard canInstall, state.preview.needsChoice else { return true }
-        if state.preview.replacement != nil {
-            return chosenDisable.count == state.preview.disableOptions.count && chosenRemove.isEmpty
+        guard canInstall else { return true }
+        let removals = selectedRemovals
+        if state.preview.replacement != nil, !removals.isEmpty { return false }
+        return unresolvedItems.allSatisfy { item in
+            guard item.severity == .needsChoice else { return true }
+            return !item.presentation.options.isEmpty && item.presentation.options.allSatisfy { option in
+                switch option.subject {
+                case let .collection(id), let .customRule(id): chosenDisable.contains(id)
+                case let .pack(id): removals.contains(id)
+                case .named: false
+                }
+            }
         }
-        if state.pack.isSystemPack {
-            return state.preview.items.allSatisfy { $0.severity != .needsChoice || !$0.presentation.options.isEmpty }
-                && chosenDisable.count == state.preview.disableOptions.count
-                && chosenRemove.count == state.preview.removeOptions.count
-        }
-        return !chosenDisable.isEmpty || !chosenRemove.isEmpty
     }
 
     var body: some View {
@@ -109,7 +144,7 @@ struct PackInstallPreviewSheet: View {
                                 }
                             }
                         }
-                        if !state.preview.disableOptions.isEmpty || !state.preview.removeOptions.isEmpty {
+                        if !skipOptions.isEmpty || !disableOptions.isEmpty || !removeOptions.isEmpty {
                             resolutionChoices
                         }
                     }
@@ -128,9 +163,17 @@ struct PackInstallPreviewSheet: View {
                 Spacer()
                 Button(confirmLabel) {
                     if canInstall {
-                        let rules = Set(chosenDisableRules)
+                        let rules = Set(disableOptions.compactMap { option in
+                            if case .customRule = option.subject, chosenDisable.contains(option.id) { return option.id }
+                            return nil
+                        })
+                        let collections = Set(disableOptions.compactMap { option in
+                            if case .collection = option.subject, chosenDisable.contains(option.id) { return option.id }
+                            return nil
+                        })
                         let requiredRemovals = state.preview.replacement.map { [$0.packID] } ?? []
-                        onInstall(chosenDisable.subtracting(rules), rules, chosenRemove.union(requiredRemovals))
+                        onInstall(.confirmed(disablingCollections: collections, disablingRules: rules,
+                                             removingPacks: selectedRemovals.union(requiredRemovals), skippingBindings: chosenSkips))
                     } else {
                         onCancel()
                     }
@@ -146,25 +189,26 @@ struct PackInstallPreviewSheet: View {
         .background(Color(NSColor.windowBackgroundColor))
     }
 
-    /// Collections are toggled by `additionalCollectionIDsToDisable`; custom rules
-    /// are turned off in memory before the install. Both are chosen by id here.
-    private var chosenDisableRules: [UUID] {
-        state.preview.disableOptions
-            .filter { if case .customRule = $0.subject { return chosenDisable.contains($0.id) }; return false }
-            .map(\.id)
-    }
-
     private var resolutionChoices: some View {
         VStack(alignment: .leading, spacing: 6) {
-            ForEach(state.preview.disableOptions, id: \.id) { entry in
+            ForEach(skipOptions) { option in
+                Toggle("Skip \(option.label)", isOn: binding(forSkip: option.id))
+                    .accessibilityIdentifier("pack-install-preview-skip-\(String(describing: option.id))")
+            }
+            ForEach(disableOptions, id: \.id) { entry in
                 Toggle(entry.label, isOn: binding(forID: entry.id))
                     .accessibilityIdentifier("pack-install-preview-disable-\(entry.id.uuidString)")
             }
-            ForEach(state.preview.removeOptions, id: \.packID) { entry in
+            ForEach(removeOptions, id: \.packID) { entry in
                 Toggle(entry.label, isOn: binding(forPack: entry.packID))
                     .accessibilityIdentifier("pack-install-preview-remove-\(entry.packID)")
             }
         }
+    }
+
+    private func binding(forSkip id: PackInstallPreview.Binding) -> Binding<Bool> {
+        Binding(get: { chosenSkips.contains(id) },
+                set: { on in if on { chosenSkips.insert(id) } else { chosenSkips.remove(id) } })
     }
 
     private func binding(forID id: UUID) -> Binding<Bool> {

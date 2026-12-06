@@ -79,7 +79,11 @@ final class PackInstallPreviewTests: KeyPathTestCase {
         XCTAssertEqual(preview.disableOptions.first?.label, "Turn off Mine")
         XCTAssertEqual(preview.items.first?.presentation.title, "Key conflict on f13")
 
-        // A checked install stops and hands the preview to the UI.
+        // Install rereads the persisted rules before applying any choices.
+        try await manager.configurationService.saveRuleState(
+            ruleCollections: [], customRules: [mine],
+            collectionStore: manager.ruleCollectionStore, customStore: manager.customRulesStore
+        )
         do {
             _ = try await PackInstaller.testInstaller().install(pack, manager: manager, installedPackTracker: tracker, admission: .checked)
             XCTFail("expected needsReview")
@@ -106,6 +110,100 @@ final class PackInstallPreviewTests: KeyPathTestCase {
         XCTAssertTrue(installedAfterConfirm)
         XCTAssertEqual(manager.customRules.first { $0.id == mine.id }?.isEnabled, false)
         XCTAssertTrue(manager.customRules.contains { $0.packSource == pack.id && $0.input == "f13" && $0.isEnabled })
+    }
+
+    func testReorderedChordCanBeSkippedWhileInstallingOtherBindings() async throws {
+        let installer = PackInstaller.testInstaller()
+        let installed = CustomRule(title: "Installed Chord", input: "f13 f14", action: .keystroke(key: "f15"),
+                                   createdAt: Date(timeIntervalSince1970: 100),
+                                   packSource: "com.keypath.test.existing")
+        try await manager.configurationService.saveRuleState(
+            ruleCollections: [], customRules: [installed],
+            collectionStore: manager.ruleCollectionStore, customStore: manager.customRulesStore
+        )
+        let pack = bindingPack(inputs: ["f14 f13", "f16"])
+        let skip: PackInstallPreview.Binding
+        do {
+            _ = try await installer.install(pack, manager: manager, installedPackTracker: tracker, admission: .checked)
+            return XCTFail("Expected a preview for the matching chord")
+        } catch let PackInstaller.InstallError.needsReview(preview) {
+            XCTAssertEqual(preview.disableOptions.map(\.id), [installed.id])
+            skip = try XCTUnwrap(preview.items.flatMap(\.skipOptions).first?.id)
+            XCTAssertEqual(skip, .rule(input: "f14 f13"))
+        }
+
+        let record = try await installer.install(
+            pack, manager: manager, installedPackTracker: tracker,
+            admission: .confirmed(disablingCollections: [], disablingRules: [], removingPacks: [], skippingBindings: [skip])
+        )
+        XCTAssertEqual(record.skippedRuleInputs, ["f14 f13"])
+        let persisted = await tracker.record(for: pack.id)
+        XCTAssertEqual(persisted?.skippedRuleInputs, ["f14 f13"])
+        XCTAssertEqual(manager.customRules.first { $0.id == installed.id }, installed)
+        XCTAssertEqual(manager.customRules.filter { $0.packSource == pack.id }.map(\.input), ["f16"])
+    }
+
+    func testChordGroupInstallDisablesOnlyTheSkippedChord() async throws {
+        let installer = PackInstaller.testInstaller()
+        let installed = CustomRule(title: "Installed Chord", input: "f13 f14", action: .keystroke(key: "f15"),
+                                   createdAt: Date(timeIntervalSince1970: 100),
+                                   packSource: "com.keypath.test.existing")
+        let chosenChord = ChordDefinition(id: UUID(), keys: ["f14", "f13"], action: .keystroke(key: "f16"))
+        let remaining = ChordDefinition(id: UUID(), keys: ["f17", "f18"], action: .keystroke(key: "f19"))
+        let config = ChordGroupsConfig(groups: [
+            ChordGroup(id: UUID(), name: "pack-chords", timeout: 200, chords: [chosenChord, remaining]),
+        ])
+        let id = RuleCollectionIdentifier.chordGroups
+        let collection = RuleCollection(id: id, name: "Chord Groups", summary: "", category: .custom, mappings: [],
+                                        isEnabled: false, icon: "star", tags: [], targetLayer: .base,
+                                        momentaryActivator: nil, configuration: .chordGroups(config))
+        try await manager.configurationService.saveRuleState(
+            ruleCollections: [collection], customRules: [installed],
+            collectionStore: manager.ruleCollectionStore, customStore: manager.customRulesStore
+        )
+
+        do {
+            _ = try await installer.install(PackRegistry.chordGroups, manager: manager, installedPackTracker: tracker, admission: .checked)
+            return XCTFail("Expected a preview for the incoming chord")
+        } catch let PackInstaller.InstallError.needsReview(preview) {
+            XCTAssertEqual(preview.items.flatMap(\.skipOptions).map(\.id),
+                           [.chord(collectionID: id, chordID: chosenChord.id)])
+        }
+        _ = try await installer.install(
+            PackRegistry.chordGroups, manager: manager, installedPackTracker: tracker,
+            admission: .confirmed(disablingCollections: [], disablingRules: [], removingPacks: [],
+                                  skippingBindings: [.chord(collectionID: id, chordID: chosenChord.id)])
+        )
+        let saved = try XCTUnwrap(manager.ruleCollections.first { $0.id == id })
+        XCTAssertTrue(saved.isEnabled)
+        XCTAssertEqual(saved.configuration.chordGroupsConfig?.groups[0].chords.map(\.isEnabled), [false, true])
+        XCTAssertEqual(manager.customRules.first { $0.id == installed.id }, installed)
+    }
+
+    func testUnresolvedBindingDoesNotRemoveAnotherPack() async throws {
+        let installer = PackInstaller.testInstaller()
+        let existingPackID = "com.keypath.test.\(UUID().uuidString)"
+        let chosenRemoval = CustomRule(title: "Other Pack", input: "f13", action: .keystroke(key: "f15"),
+                                       packSource: existingPackID)
+        let unresolved = CustomRule(title: "My Shortcut", input: "f14", action: .keystroke(key: "f16"))
+        try await tracker.upsert(InstalledPackRecord(packID: existingPackID, version: "1"))
+        try await manager.configurationService.saveRuleState(
+            ruleCollections: [], customRules: [chosenRemoval, unresolved],
+            collectionStore: manager.ruleCollectionStore, customStore: manager.customRulesStore
+        )
+        let incoming = bindingPack(inputs: ["f13", "f14"])
+        do {
+            _ = try await installer.install(
+                incoming, manager: manager, installedPackTracker: tracker,
+                admission: .confirmed(disablingCollections: [], disablingRules: [], removingPacks: [existingPackID])
+            )
+            XCTFail("Expected review of the remaining shortcut")
+        } catch let PackInstaller.InstallError.needsReview(preview) {
+            XCTAssertTrue(preview.disableOptions.contains { $0.id == unresolved.id })
+        }
+        let stillInstalled = await tracker.isInstalled(packID: existingPackID)
+        XCTAssertTrue(stillInstalled)
+        XCTAssertEqual(manager.customRules.first { $0.id == chosenRemoval.id }?.isEnabled, true)
     }
 
     func testCollectionPackConflictOffersTheOtherCollection() async {

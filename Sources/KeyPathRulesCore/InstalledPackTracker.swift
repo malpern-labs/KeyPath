@@ -19,6 +19,8 @@ public struct InstalledPackRecord: Codable, Equatable, Sendable {
     public var quickSettingValues: [String: Int]
     /// Restore state participates in the same journal as the installed record.
     public var managedCollectionSnapshot: PackCollectionSnapshot?
+    /// Template inputs omitted during installation, kept through quick-setting changes.
+    package var skippedRuleInputs: [String]?
 
     public init(
         packID: String,

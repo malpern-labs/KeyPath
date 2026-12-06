@@ -7,14 +7,33 @@ import Foundation
 /// choices only when a verdict needs one or blocks; automatic resolutions are
 /// summarised afterwards.
 public struct PackInstallPreview: Sendable {
+    public enum Binding: Hashable, Sendable {
+        case rule(input: String)
+        case mapping(collectionID: UUID, input: String)
+        case chord(collectionID: UUID, chordID: UUID)
+    }
+
+    public struct SkipOption: Identifiable, Equatable, Sendable {
+        public let id: Binding
+        public let label: String
+
+        package init(id: Binding, label: String) {
+            self.id = id
+            self.label = label
+        }
+    }
+
     public struct Item: Identifiable, Equatable, Sendable {
         public let id = UUID()
         public let severity: AdmissionVerdict.Severity
         public let presentation: AdmissionPresentation
 
-        package init(severity: AdmissionVerdict.Severity, presentation: AdmissionPresentation) {
+        public let skipOptions: [SkipOption]
+
+        package init(severity: AdmissionVerdict.Severity, presentation: AdmissionPresentation, skipOptions: [SkipOption] = []) {
             self.severity = severity
             self.presentation = presentation
+            self.skipOptions = skipOptions
         }
     }
 
@@ -91,8 +110,9 @@ public enum PackInstallAdmission: Sendable {
     /// Compute a preview; proceed only if it needs no confirmation, else throw
     /// `InstallError.needsReview`. The UI paths use this.
     case checked
-    /// The user reviewed this preview and chose what to turn off or remove.
-    case confirmed(disablingCollections: Set<UUID>, disablingRules: Set<UUID>, removingPacks: Set<String>)
+    /// The user reviewed this preview and chose which changes to apply.
+    case confirmed(disablingCollections: Set<UUID>, disablingRules: Set<UUID>, removingPacks: Set<String>,
+                   skippingBindings: Set<PackInstallPreview.Binding> = [])
     /// Install as before this phase: pack wins silently. For guided onboarding
     /// and programmatic callers that manage their own confirmation.
     case unchecked

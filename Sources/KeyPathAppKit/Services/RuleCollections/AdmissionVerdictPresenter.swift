@@ -12,6 +12,14 @@ enum AdmissionVerdictPresenter {
             let who = names.count == 2
                 ? String(localized: "\(names[0]) and \(names[1])", comment: "Two rule names joined, e.g. 'Vim Navigation and Home Row Mods'")
                 : names.joined(separator: ", ")
+            if layer == AdmissionEngine.globalChordScope, key.contains(" ") {
+                let chord = key.split(separator: " ").map { keyLabel(String($0)).uppercased() }.joined(separator: "+")
+                return AdmissionPresentation(
+                    title: String(localized: "Chord conflict on \(chord)"),
+                    explanation: String(localized: "\(who) both use this chord (\(details.joined(separator: ", "))). Only one can win."),
+                    options: verdict.fixes.map { option($0, name) }
+                )
+            }
             let label = keyLabel(key)
             let explanation = details.isEmpty
                 ? String(localized: "\(who) both map \(label) on the \(layer) layer. Only one can win.")

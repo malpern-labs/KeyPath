@@ -639,6 +639,9 @@
         }
       }
     },
+    "%@ both use this chord (%@). Only one can win." : {
+
+    },
     "%@ by %@" : {
       "localizations" : {
         "en" : {
@@ -4913,6 +4916,9 @@
         }
       }
     },
+    "All Layers" : {
+
+    },
     "All KeyPath.app copies outside /Applications will be moved to the Trash." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -8418,6 +8424,9 @@
           }
         }
       }
+    },
+    "Chord conflict on %@" : {
+
     },
     "Chord groups actions" : {
       "localizations" : {
@@ -31567,6 +31576,12 @@
           }
         }
       }
+    },
+    "Skip %@" : {
+
+    },
+    "Skip a binding to keep your current shortcut." : {
+
     },
     "Skip" : {
       "localizations" : {

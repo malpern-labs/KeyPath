@@ -196,6 +196,7 @@ extension RuleCollectionsManager {
         autoResolveConflicts: Bool = false,
         bypassOwnershipCheck: Bool = false,
         configurationOverride: RuleCollectionConfiguration? = nil,
+        mappingsOverride: [KeyMapping]? = nil,
         additionalCollectionIDsToDisable: Set<UUID> = [],
         skipReload: Bool = false,
         reloadHandler: (@MainActor @Sendable () async -> ReloadResult)? = nil,
@@ -227,6 +228,9 @@ extension RuleCollectionsManager {
                 candidate.isEnabled = isEnabled
                 if let configurationOverride {
                     candidate.configuration = configurationOverride
+                }
+                if let mappingsOverride {
+                    candidate.mappings = mappingsOverride
                 }
 
                 if !isEnabled {

@@ -27,6 +27,27 @@ public enum KanataKeyConverter {
         return convertToKanataKey(input)
     }
 
+    private static let spacedKeyAliases: [String: String] = [
+        "caps lock": "caps",
+        "left command": "lmet",
+        "right command": "rmet",
+        "left shift": "lsft",
+        "right shift": "rsft",
+        "left control": "lctl",
+        "right control": "rctl",
+        "left option": "lalt",
+        "right option": "ralt",
+    ]
+
+    /// Simultaneous inputs use space-separated key tokens. A spelled-out
+    /// single key such as "left shift" still occupies one normal key slot.
+    package static func chordKeys(in input: String) -> [String]? {
+        let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard spacedKeyAliases[trimmed.lowercased()] == nil else { return nil }
+        let keys = trimmed.split(separator: " ").map(String.init)
+        return keys.count > 1 ? keys : nil
+    }
+
     /// Convert KeyPath input key to Kanata key format
     public static func convertToKanataKey(_ input: String) -> String {
         let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -52,7 +73,6 @@ public enum KanataKeyConverter {
         let keyMap: [String: String] = [
             "caps": "caps",
             "capslock": "caps",
-            "caps lock": "caps",
             "space": "spc",
             "spacebar": "spc",
             "enter": "ret",
@@ -68,20 +88,12 @@ public enum KanataKeyConverter {
             "rcmd": "rmet",
             "leftcmd": "lmet",
             "rightcmd": "rmet",
-            "left command": "lmet",
-            "right command": "rmet",
-            "left shift": "lsft",
             "lshift": "lsft",
-            "right shift": "rsft",
             "rshift": "rsft",
-            "left control": "lctl",
             "lctrl": "lctl",
             "ctrl": "lctl",
-            "right control": "rctl",
             "rctrl": "rctl",
-            "left option": "lalt",
             "lalt": "lalt",
-            "right option": "ralt",
             "ralt": "ralt",
             "(": "lpar",
             ")": "rpar",
@@ -139,7 +151,7 @@ public enum KanataKeyConverter {
         ]
 
         // Check if we have a specific mapping
-        if let mapped = keyMap[lowercased] {
+        if let mapped = spacedKeyAliases[lowercased] ?? keyMap[lowercased] {
             return mapped
         }
 
