@@ -178,6 +178,46 @@ final class PackInstallPreviewTests: KeyPathTestCase {
         XCTAssertTrue(saved.isEnabled)
         XCTAssertEqual(saved.configuration.chordGroupsConfig?.groups[0].chords.map(\.isEnabled), [false, true])
         XCTAssertEqual(manager.customRules.first { $0.id == installed.id }, installed)
+
+        try await installer.uninstall(packID: PackRegistry.chordGroups.id, manager: manager, installedPackTracker: tracker)
+        let restored = try XCTUnwrap(manager.ruleCollections.first { $0.id == id })
+        XCTAssertFalse(restored.isEnabled)
+        XCTAssertEqual(restored.configuration.chordGroupsConfig, config)
+        let generated = try String(contentsOf: directory.appendingPathComponent("keypath.kbd"), encoding: .utf8)
+        XCTAssertFalse(generated.contains("(defchords pack-chords"))
+    }
+
+    func testUninstallRestoresSkippedCollectionMapping() async throws {
+        let installer = PackInstaller.testInstaller()
+        let pack = PackRegistry.vimNavigation
+        let id = try XCTUnwrap(pack.associatedCollectionID)
+        var collection = try XCTUnwrap(RuleCollectionCatalog().defaultCollections().first { $0.id == id })
+        collection.isEnabled = false
+        let customMapping = KeyMapping(input: "h", action: .keystroke(key: "f15"))
+        let index = try XCTUnwrap(collection.mappings.firstIndex { $0.input == customMapping.input })
+        collection.mappings[index] = customMapping
+        let existing = CustomRule(title: "My navigation shortcut", input: "h", action: .keystroke(key: "f16"),
+                                  createdAt: Date(timeIntervalSince1970: 100),
+                                  targetLayer: collection.targetLayer)
+        try await manager.configurationService.saveRuleState(
+            ruleCollections: [collection], customRules: [existing],
+            collectionStore: manager.ruleCollectionStore, customStore: manager.customRulesStore
+        )
+
+        let skip = PackInstallPreview.Binding.mapping(collectionID: id, input: "h")
+        _ = try await installer.install(
+            pack, manager: manager, installedPackTracker: tracker,
+            admission: .confirmed(disablingCollections: [], disablingRules: [], removingPacks: [], skippingBindings: [skip])
+        )
+        let applied = try XCTUnwrap(manager.ruleCollections.first { $0.id == id })
+        XCTAssertTrue(applied.isEnabled)
+        XCTAssertFalse(applied.mappings.contains(customMapping))
+
+        try await installer.uninstall(packID: pack.id, manager: manager, installedPackTracker: tracker)
+        let restored = try XCTUnwrap(manager.ruleCollections.first { $0.id == id })
+        XCTAssertFalse(restored.isEnabled)
+        XCTAssertEqual(restored.mappings, collection.mappings)
+        XCTAssertEqual(manager.customRules.first { $0.id == existing.id }, existing)
     }
 
     func testUnresolvedBindingDoesNotRemoveAnotherPack() async throws {
@@ -397,6 +437,84 @@ final class PackInstallPreviewTests: KeyPathTestCase {
         XCTAssertEqual(recordsAfterSuccess.map(\.packID), [mods.id])
         XCTAssertTrue(manager.ruleCollections.contains { $0.id == mods.associatedCollectionID && $0.isEnabled })
         XCTAssertTrue(manager.ruleCollections.contains { $0.id == arrows.associatedCollectionID && !$0.isEnabled })
+    }
+
+    func testReplacingNavigationSystemRollsBackAfterArrowsReloadIsRejected() async throws {
+        let installer = PackInstaller.testInstaller()
+        let navigation = PackRegistry.vallackSystem
+        let arrows = PackRegistry.homeRowArrows
+        _ = try await installer.install(navigation, manager: manager, installedPackTracker: tracker)
+        let before = manager.snapshotRuleState()
+        let files = ["keypath.kbd", "installed-packs.json", "RuleCollections.json"].map { directory.appendingPathComponent($0) }
+        let original = try files.map { try Data(contentsOf: $0) }
+        let preview = await installer.admissionPreview(for: arrows, manager: manager, installedPackTracker: tracker)
+        XCTAssertEqual(preview.removeOptions.map(\.packID), [navigation.id])
+        let choice = PackInstallAdmission.confirmed(
+            disablingCollections: Set(preview.disableOptions.map(\.id)), disablingRules: [], removingPacks: [navigation.id]
+        )
+
+        var reloads = 0
+        do {
+            _ = try await installer.install(
+                arrows, manager: manager, reloadHandler: {
+                    reloads += 1
+                    if reloads == 1 {
+                        return ReloadResult(success: false, response: nil, errorMessage: "rejected", disposition: .rejected)
+                    }
+                    return ReloadResult(success: true, response: nil, errorMessage: nil)
+                }, installedPackTracker: tracker, admission: choice
+            )
+            XCTFail("Expected the outgoing pack to survive a rejected reload")
+        } catch PackInstaller.InstallError.saveFailed {}
+
+        XCTAssertEqual(reloads, 2)
+        XCTAssertEqual(manager.snapshotRuleState(), before)
+        XCTAssertEqual(try files.map { try Data(contentsOf: $0) }, original)
+
+        _ = try await installer.install(arrows, manager: manager, installedPackTracker: tracker, admission: choice)
+        let installed = await tracker.allInstalled()
+        XCTAssertEqual(installed.map(\.packID), [arrows.id])
+        XCTAssertTrue(manager.ruleCollections.contains { $0.id == arrows.associatedCollectionID && $0.isEnabled })
+        XCTAssertFalse(manager.ruleCollections.contains { $0.id == navigation.associatedCollectionID && $0.isEnabled })
+    }
+
+    func testReplacementReviewKeepsRemovalWhenRestoredSettingsConflict() async throws {
+        let installer = PackInstaller.testInstaller()
+        let navigation = PackRegistry.vallackSystem
+        let arrows = PackRegistry.homeRowArrows
+        let modsID = RuleCollectionIdentifier.homeRowMods
+        var mods = try XCTUnwrap(RuleCollectionCatalog().defaultCollections().first { $0.id == modsID })
+        mods.configuration = .homeRowMods(HomeRowModsConfig())
+        mods.isEnabled = true
+        try await manager.configurationService.saveRuleState(
+            ruleCollections: [mods], customRules: [],
+            collectionStore: manager.ruleCollectionStore, customStore: manager.customRulesStore
+        )
+        _ = try await installer.install(navigation, manager: manager, installedPackTracker: tracker)
+        let preview = await installer.admissionPreview(for: arrows, manager: manager, installedPackTracker: tracker)
+        XCTAssertFalse(preview.disableOptions.contains { $0.id == modsID })
+
+        do {
+            _ = try await installer.install(
+                arrows, manager: manager, installedPackTracker: tracker,
+                admission: .confirmed(disablingCollections: Set(preview.disableOptions.map(\.id)),
+                                      disablingRules: [], removingPacks: [navigation.id])
+            )
+            XCTFail("Expected the restored Home Row Mods settings to require review")
+        } catch let PackInstaller.InstallError.needsReview(updated) {
+            XCTAssertEqual(updated.removeOptions.map(\.packID), [navigation.id])
+            XCTAssertTrue(updated.disableOptions.contains { $0.id == modsID })
+            let installed = await tracker.isInstalled(packID: navigation.id)
+            XCTAssertTrue(installed)
+
+            _ = try await installer.install(
+                arrows, manager: manager, installedPackTracker: tracker,
+                admission: .confirmed(disablingCollections: Set(updated.disableOptions.map(\.id)),
+                                      disablingRules: [], removingPacks: Set(updated.removeOptions.map(\.packID)))
+            )
+            let records = await tracker.allInstalled()
+            XCTAssertEqual(records.map(\.packID), [arrows.id])
+        }
     }
 
     func testUncheckedInstallKeepsTheOldBehaviour() async throws {

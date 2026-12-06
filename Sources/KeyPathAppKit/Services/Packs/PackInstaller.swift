@@ -224,11 +224,28 @@ public final class PackInstaller {
                 "📦 [PackInstaller] Installing pack '\(pack.name)' (id=\(pack.id), v\(pack.version))"
             )
 
-            let requestedCollections = collectionsForInstall(
+            let before = manager.snapshotRuleState()
+            let configDirectory = URL(fileURLWithPath: manager.configurationService.configDirectory, isDirectory: true)
+            let previousRecord = await installedPackTracker.record(for: pack.id)
+            let allReplacements = replacedPackIDs.union(packsToRemove)
+            var committed = false
+            defer {
+                if committed {
+                    for id in packsToRemove {
+                        if let removed = PackRegistry.pack(id: id), removed.isSystemPack {
+                            removeManagedSnapshot(for: removed, configDirectory: configDirectory)
+                        }
+                    }
+                } else {
+                    restorePreparedRuleState(before, manager: manager)
+                }
+            }
+
+            var requestedCollections = collectionsForInstall(
                 pack: pack, current: manager.ruleCollections,
                 associatedCollectionConfiguration: collectionConfiguration
             )
-            let reviewedCollections = omittingBindings(bindingsToSkip, from: requestedCollections, pack: pack)
+            var reviewedCollections = omittingBindings(bindingsToSkip, from: requestedCollections, pack: pack)
             if !pack.isSystemPack, checksAdmission {
                 let remaining = await admissionPreview(
                     for: pack, manager: manager, installedPackTracker: installedPackTracker,
@@ -278,29 +295,72 @@ public final class PackInstaller {
                 installedPackTracker: installedPackTracker,
                 ignoringPacks: replacedPackIDs.union(managedPackIDsToDisable).union(packsToRemove)
             )
-            for other in packsToRemove.sorted() {
-                try await uninstall(packID: other, manager: manager, installedPackTracker: installedPackTracker,
-                                    mutationPermit: permit)
+            if !packsToRemove.isEmpty {
+                let retained = try await stateAfterRemovingPacks(
+                    packsToRemove, manager: manager, tracker: installedPackTracker,
+                    configDirectory: configDirectory
+                )
+                let replacementCollections = collectionsForInstall(
+                    pack: pack, current: retained.collections, associatedCollectionConfiguration: collectionConfiguration
+                )
+                reviewedCollections = omittingBindings(bindingsToSkip, from: replacementCollections, pack: pack)
+                if !pack.isSystemPack {
+                    let remaining = await admissionPreview(
+                        for: pack, manager: manager, installedPackTracker: installedPackTracker,
+                        proposedCollections: reviewedCollections, proposedRules: retained.customRules,
+                        ignoringCollections: additionalCollectionIDsToDisable, ignoringRules: rulesToDisable,
+                        ignoringPacks: allReplacements, quickSettings: resolvedSettings, skippingRuleInputs: skippedRuleInputs
+                    )
+                    if remaining.requiresConfirmation {
+                        let current = await admissionPreview(
+                            for: pack, manager: manager, installedPackTracker: installedPackTracker,
+                            proposedCollections: requestedCollections, quickSettings: resolvedSettings
+                        )
+                        throw InstallError.needsReview(PackInstallPreview(
+                            packID: pack.id,
+                            items: current.items + remaining.items.filter { item in
+                                !current.items.contains { $0.presentation == item.presentation }
+                            },
+                            replacement: current.replacement,
+                            disableOptions: current.disableOptions + remaining.disableOptions.filter { option in
+                                !current.disableOptions.contains { $0.subject == option.subject }
+                            },
+                            removeOptions: current.removeOptions
+                        ))
+                    }
+                }
+                requestedCollections = replacementCollections
+                restorePreparedRuleState(retained, manager: manager)
             }
             // Visual-only packs (e.g. KindaVim Mode Display) don't touch the
             // kanata config at all — install just persists the tracker record
             // so other parts of the app (overlay, mode monitor) can react to
             // "this pack is active". No collection toggle, no reload.
             if pack.visualOnly {
+                if !packsToRemove.isEmpty {
+                    let record = InstalledPackRecord(packID: pack.id, version: pack.version, quickSettingValues: resolvedSettings)
+                    try await commitPreparedPackRules(
+                        manager: manager, snapshot: before,
+                        record: .init(tracker: installedPackTracker, record: record, replacing: allReplacements),
+                        skipReload: skipFinalReload, reloadHandler: reloadHandler, permit: permit
+                    )
+                    committed = true
+                    return record
+                }
                 guard let record = try await setVisualPackEnabled(pack, enabled: true, quickSettingValues: resolvedSettings,
                                                                   manager: manager, installedPackTracker: installedPackTracker,
                                                                   mutationPermit: permit)
                 else { throw InstallError.saveFailed("Visual pack activation returned no installed record") }
+                committed = true
                 return record
             }
 
             // The pre-install snapshot travels inside the journaled record.
             if let previewedSystemCollections {
-                let before = manager.snapshotRuleState()
                 let managedSnapshot = try snapshotManagedCollections(pack: pack, manager: manager)
                 var decisions = managedSettingDecisions
                 let proposed = collectionsForInstall(
-                    pack: pack, current: before.collections,
+                    pack: pack, current: manager.ruleCollections,
                     associatedCollectionConfiguration: collectionConfiguration
                 ) { managed, current, catalogConfiguration in
                     if let previous = reviewedManagedSetting(decisions[managed.collectionID], for: current) {
@@ -314,64 +374,66 @@ public final class PackInstaller {
                     return useRecommended
                 }
                 let reviewed = omittingBindings(bindingsToSkip, from: proposed, pack: pack)
-                if reviewed != previewedSystemCollections {
+                if reviewed != previewedSystemCollections || !packsToRemove.isEmpty {
                     try await checkSystemPackConflicts(
                         for: pack, admission: admission, manager: manager, tracker: installedPackTracker,
                         proposedCollections: proposed, disablingCollections: additionalCollectionIDsToDisable,
                         disablingRules: rulesToDisable, skippingBindings: bindingsToSkip,
-                        removingPacks: [], managedSettingDecisions: decisions
+                        removingPacks: packsToRemove, managedSettingDecisions: decisions
                     )
                 }
                 manager.ruleCollections = disablingCollections(additionalCollectionIDsToDisable, in: reviewed)
-                manager.customRules = disablingRules(rulesToDisable, in: before.customRules)
-                let record = InstalledPackRecord(packID: pack.id, version: pack.version,
+                manager.customRules = disablingRules(rulesToDisable, in: manager.customRules)
+                var record = InstalledPackRecord(packID: pack.id, version: pack.version,
                                                  installedAt: Date(), quickSettingValues: resolvedSettings,
                                                  managedCollectionSnapshot: managedSnapshot)
+                record.skippedCollectionBindings = skippedCollectionBindings(
+                    bindingsToSkip, in: proposed, pack: pack, previous: previousRecord
+                )
                 manager.refreshLayerIndicatorState()
                 try await commitPreparedPackRules(manager: manager, snapshot: before,
-                                                  record: .init(tracker: installedPackTracker, record: record),
+                                                  record: .init(tracker: installedPackTracker, record: record, replacing: allReplacements),
                                                   skipReload: skipFinalReload, reloadHandler: reloadHandler, permit: permit)
                 AppLogger.shared.log("✅ [PackInstaller] Installed system pack '\(pack.name)'")
+                committed = true
                 return record
             }
 
-            let ruleStateSnapshot = manager.snapshotRuleState()
-            let customRulesBeforeInstall = ruleStateSnapshot.customRules
             if !rulesToDisable.isEmpty {
-                manager.customRules = disablingRules(rulesToDisable, in: customRulesBeforeInstall)
+                manager.customRules = disablingRules(rulesToDisable, in: manager.customRules)
             }
 
             // Commit the collection and installation record as one revision.
             if let collectionID = pack.associatedCollectionID {
                 let reviewed = reviewedCollections.first { $0.id == collectionID }
-                let record = InstalledPackRecord(
+                var record = InstalledPackRecord(
                     packID: pack.id, version: pack.version,
                     installedAt: Date(), quickSettingValues: resolvedSettings
+                )
+                record.skippedCollectionBindings = skippedCollectionBindings(
+                    bindingsToSkip, in: requestedCollections, pack: pack, previous: previousRecord
                 )
                 let result = await manager.toggleCollectionResult(
                     id: collectionID,
                     isEnabled: true,
-                    autoResolveConflicts: autoResolveCollectionConflicts && replacedPackIDs.isEmpty,
+                    autoResolveConflicts: autoResolveCollectionConflicts && allReplacements.isEmpty,
                     bypassOwnershipCheck: true,
                     configurationOverride: bindingsToSkip.isEmpty ? collectionConfiguration : reviewed?.configuration,
                     mappingsOverride: bindingsToSkip.isEmpty ? nil : reviewed?.mappings,
                     additionalCollectionIDsToDisable: additionalCollectionIDsToDisable,
                     skipReload: skipFinalReload,
                     reloadHandler: reloadHandler,
-                    packRecord: .init(tracker: installedPackTracker, record: record, replacing: replacedPackIDs),
+                    packRecord: .init(tracker: installedPackTracker, record: record, replacing: allReplacements),
                     mutationPermit: permit
                 )
                 guard result.success else {
-                    if !rulesToDisable.isEmpty {
-                        manager.customRules = customRulesBeforeInstall
-                        manager.refreshLayerIndicatorState()
-                    }
                     if let cancellation = result.error as? CancellationError { throw cancellation }
                     throw InstallError.saveFailed(result.error?.localizedDescription ?? "could not enable associated rule collection")
                 }
                 AppLogger.shared.log(
                     "✅ [PackInstaller] Installed pack '\(pack.name)' via collection toggle (id=\(collectionID))"
                 )
+                committed = true
                 return record
             }
 
@@ -380,22 +442,20 @@ public final class PackInstaller {
             let rules = pack.renderBindings(quickSettings: resolvedSettings).filter { !skippedRuleInputs.contains($0.input) }
             for (index, rule) in rules.enumerated() {
                 guard await manager.updateCustomRuleInMemory(rule, mutationPermit: permit) else {
-                    manager.ruleCollections = ruleStateSnapshot.collections
-                    manager.customRules = ruleStateSnapshot.customRules
-                    manager.refreshLayerIndicatorState()
                     throw InstallError.saveFailed("rule \(index + 1) of \(rules.count) could not be prepared")
                 }
             }
             var record = InstalledPackRecord(packID: pack.id, version: pack.version,
                                              installedAt: Date(), quickSettingValues: resolvedSettings)
             if !skippedRuleInputs.isEmpty { record.skippedRuleInputs = skippedRuleInputs.sorted() }
-            try await commitPreparedPackRules(manager: manager, snapshot: ruleStateSnapshot,
-                                              record: .init(tracker: installedPackTracker, record: record),
+            try await commitPreparedPackRules(manager: manager, snapshot: before,
+                                              record: .init(tracker: installedPackTracker, record: record, replacing: allReplacements),
                                               skipReload: skipFinalReload, reloadHandler: reloadHandler, permit: permit)
 
             AppLogger.shared.log(
                 "✅ [PackInstaller] Installed pack '\(pack.name)': \(rules.count) binding(s)"
             )
+            committed = true
             return record
         }
     }
@@ -423,14 +483,20 @@ public final class PackInstaller {
             if let pack = PackRegistry.pack(id: packID), pack.isSystemPack {
                 let before = manager.snapshotRuleState()
                 let installed = await installedPackTracker.record(for: packID)
+                let configDirectory = URL(fileURLWithPath: manager.configurationService.configDirectory, isDirectory: true)
                 do {
-                    let didRestore = try await restoreOrKeepOnUninstall(pack: pack, manager: manager,
-                                                                        installedSnapshot: installed?.managedCollectionSnapshot)
+                    var collections = before.collections
+                    let didRestore = try restoreOrKeepOnUninstall(
+                        pack: pack, collections: &collections, configDirectory: configDirectory,
+                        installedSnapshot: installed?.managedCollectionSnapshot
+                    )
+                    restoreSkippedBindings(from: installed, in: &collections)
                     if let collectionID = pack.associatedCollectionID,
-                       let index = manager.ruleCollections.firstIndex(where: { $0.id == collectionID })
+                       let index = collections.firstIndex(where: { $0.id == collectionID })
                     {
-                        manager.ruleCollections[index].isEnabled = false
+                        collections[index].isEnabled = false
                     }
+                    manager.ruleCollections = collections
                     manager.refreshLayerIndicatorState()
                     let candidate = manager.snapshotRuleState()
                     let removal = InstalledPackTracker.RecordChange(tracker: installedPackTracker, removing: packID)
@@ -449,7 +515,7 @@ public final class PackInstaller {
                     guard result.success else {
                         throw InstallError.saveFailed(result.error?.localizedDescription ?? "could not apply managed collection restore")
                     }
-                    removeManagedSnapshot(for: pack, configDirectory: URL(fileURLWithPath: manager.configurationService.configDirectory, isDirectory: true))
+                    removeManagedSnapshot(for: pack, configDirectory: configDirectory)
                     AppLogger.shared.log("✅ [PackInstaller] Uninstalled system pack '\(packID)' (restored=\(didRestore))")
                 } catch {
                     restorePreparedRuleState(before, manager: manager)
@@ -464,7 +530,13 @@ public final class PackInstaller {
             if let pack = PackRegistry.pack(id: packID),
                let collectionID = pack.associatedCollectionID
             {
+                let installed = await installedPackTracker.record(for: packID)
+                var collections = manager.ruleCollections
+                restoreSkippedBindings(from: installed, in: &collections)
+                let restored = collections.first { $0.id == collectionID }
                 let result = await manager.toggleCollectionResult(id: collectionID, isEnabled: false, bypassOwnershipCheck: true,
+                                                                  configurationOverride: restored?.configuration,
+                                                                  mappingsOverride: restored?.mappings,
                                                                   packRecord: .init(tracker: installedPackTracker, removing: packID), mutationPermit: permit)
                 guard result.success else {
                     throw InstallError.saveFailed(result.error?.localizedDescription ?? "could not disable associated rule collection")
@@ -735,6 +807,7 @@ public final class PackInstaller {
     func admissionPreview(
         for pack: Pack, manager: RuleCollectionsManager, installedPackTracker: InstalledPackTracker = .shared,
         proposedCollections: [RuleCollection]? = nil,
+        proposedRules: [CustomRule]? = nil,
         ignoringCollections: Set<UUID> = [], ignoringRules: Set<UUID> = [], ignoringPacks: Set<String> = [],
         quickSettings: [String: Int] = [:], skippingRuleInputs: Set<String> = [], removingPacks: Set<String> = [],
         profile: BackendCapabilityProfile = .shared,
@@ -770,7 +843,7 @@ public final class PackInstaller {
             installed.remove(other.id)
         }
         collections = disablingCollections(disabling, in: collections)
-        let retainedRules = manager.customRules.filter { rule in
+        let retainedRules = (proposedRules ?? manager.customRules).filter { rule in
             guard let source = rule.packSource else { return true }
             return !removingPacks.contains(source)
         }
@@ -895,7 +968,92 @@ public final class PackInstaller {
         }
     }
 
+    private func skippedCollectionBindings(
+        _ bindings: Set<PackInstallPreview.Binding>, in collections: [RuleCollection],
+        pack: Pack, previous: InstalledPackRecord?
+    ) -> [InstalledPackRecord.SkippedCollectionBinding]? {
+        var skipped = previous?.skippedCollectionBindings ?? []
+        for collection in collections where pack.managedCollectionIDs.contains(collection.id) {
+            switch collection.configuration {
+            case .list, .table:
+                for (index, mapping) in collection.mappings.enumerated()
+                    where bindings.contains(.mapping(collectionID: collection.id, input: mapping.input))
+                {
+                    skipped.append(.mapping(collectionID: collection.id, index: index, mapping: mapping))
+                }
+            case let .chordGroups(config):
+                for chord in config.groups.flatMap(\.chords) where chord.isEnabled
+                    && bindings.contains(.chord(collectionID: collection.id, chordID: chord.id))
+                {
+                    skipped.append(.chord(collectionID: collection.id, chordID: chord.id))
+                }
+            default:
+                break
+            }
+        }
+        return skipped.isEmpty ? nil : skipped
+    }
+
+    private func restoreSkippedBindings(from record: InstalledPackRecord?, in collections: inout [RuleCollection]) {
+        for binding in record?.skippedCollectionBindings ?? [] {
+            switch binding {
+            case let .mapping(collectionID, position, mapping):
+                guard let index = collections.firstIndex(where: { $0.id == collectionID }),
+                      !collections[index].mappings.contains(where: {
+                          AdmissionEngine.bindingInput($0.input) == AdmissionEngine.bindingInput(mapping.input)
+                      })
+                else { continue }
+                switch collections[index].configuration {
+                case .list, .table:
+                    collections[index].mappings.insert(mapping, at: max(0, min(position, collections[index].mappings.count)))
+                default:
+                    break
+                }
+            case let .chord(collectionID, chordID):
+                guard let index = collections.firstIndex(where: { $0.id == collectionID }),
+                      case var .chordGroups(config) = collections[index].configuration
+                else { continue }
+                for group in config.groups.indices {
+                    if let chord = config.groups[group].chords.firstIndex(where: { $0.id == chordID }) {
+                        config.groups[group].chords[chord].isEnabled = true
+                    }
+                }
+                collections[index].configuration = .chordGroups(config)
+            }
+        }
+    }
+
     // MARK: - Helpers
+
+    private func stateAfterRemovingPacks(
+        _ packIDs: Set<String>, manager: RuleCollectionsManager, tracker: InstalledPackTracker,
+        configDirectory: URL
+    ) async throws -> RuleCollectionsManager.RuleStateSnapshot {
+        var state = manager.snapshotRuleState()
+        for id in packIDs.sorted() {
+            let pack = PackRegistry.pack(id: id)
+            if pack?.visualOnly == true { continue }
+            let installed = await tracker.record(for: id)
+            if let pack, pack.isSystemPack {
+                try restoreOrKeepOnUninstall(
+                    pack: pack, collections: &state.collections, configDirectory: configDirectory,
+                    installedSnapshot: installed?.managedCollectionSnapshot
+                )
+            } else if let collectionID = pack?.associatedCollectionID,
+                      let collection = state.collections.first(where: { $0.id == collectionID }),
+                      !(await manager.confirmedDisableOfProvider(id: collectionID, name: collection.name))
+            {
+                throw InstallError.saveFailed(String(localized: "Disabling \(collection.name) was declined."))
+            }
+            restoreSkippedBindings(from: installed, in: &state.collections)
+            if let collectionID = pack?.associatedCollectionID {
+                state.collections = disablingCollections([collectionID], in: state.collections)
+            } else if pack?.isSystemPack != true {
+                state.customRules.removeAll { $0.packSource == id }
+            }
+        }
+        return state
+    }
 
     private func restoreInstallRecord(
         _ previousRecord: InstalledPackRecord?,
@@ -1070,10 +1228,10 @@ public final class PackInstaller {
     @discardableResult
     private func restoreOrKeepOnUninstall(
         pack: Pack,
-        manager: RuleCollectionsManager,
+        collections: inout [RuleCollection],
+        configDirectory: URL,
         installedSnapshot: PackCollectionSnapshot?
-    ) async throws -> Bool {
-        let configDirectory = URL(fileURLWithPath: manager.configurationService.configDirectory, isDirectory: true)
+    ) throws -> Bool {
         var snapshot = try installedSnapshot ?? PackCollectionSnapshot.loadForMutation(for: pack.id, configDirectory: configDirectory)
         if snapshot == nil, pack.id == "com.keypath.pack.vallack-system" {
             snapshot = try PackCollectionSnapshot.loadLegacyVallackForMutation(configDirectory: configDirectory)
@@ -1096,13 +1254,13 @@ public final class PackInstaller {
         var userModified = false
 
         for entry in snapshot.entries {
-            guard let i = manager.ruleCollections.firstIndex(where: { $0.id == entry.collectionID }) else {
+            guard let i = collections.firstIndex(where: { $0.id == entry.collectionID }) else {
                 continue
             }
 
             let managed = pack.managedDefaults.first { $0.collectionID == entry.collectionID }
             if let appliedConfig = managed?.defaultConfiguration,
-               manager.ruleCollections[i].configuration != appliedConfig
+               collections[i].configuration != appliedConfig
             {
                 userModified = true
             }
@@ -1112,13 +1270,13 @@ public final class PackInstaller {
         var allDiffs: [RuleCollectionConfiguration.SettingDiff] = []
         if userModified {
             for entry in snapshot.entries {
-                guard let i = manager.ruleCollections.firstIndex(where: { $0.id == entry.collectionID }),
+                guard let i = collections.firstIndex(where: { $0.id == entry.collectionID }),
                       let previousConfig = try? decoder.decode(
                           RuleCollectionConfiguration.self, from: entry.configurationJSON
                       )
                 else { continue }
                 let diffs = RuleCollectionConfiguration.diffSettings(
-                    current: manager.ruleCollections[i].configuration,
+                    current: collections[i].configuration,
                     proposed: previousConfig
                 )
                 allDiffs.append(contentsOf: diffs)
@@ -1135,15 +1293,15 @@ public final class PackInstaller {
 
         if shouldRestore {
             for entry in snapshot.entries {
-                guard let i = manager.ruleCollections.firstIndex(where: { $0.id == entry.collectionID }) else {
+                guard let i = collections.firstIndex(where: { $0.id == entry.collectionID }) else {
                     continue
                 }
                 if let restoredConfig = try? decoder.decode(
                     RuleCollectionConfiguration.self, from: entry.configurationJSON
                 ) {
-                    manager.ruleCollections[i].configuration = restoredConfig
+                    collections[i].configuration = restoredConfig
                 }
-                manager.ruleCollections[i].isEnabled = entry.wasEnabled
+                collections[i].isEnabled = entry.wasEnabled
             }
         }
 

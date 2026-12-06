@@ -21,6 +21,12 @@ public struct InstalledPackRecord: Codable, Equatable, Sendable {
     public var managedCollectionSnapshot: PackCollectionSnapshot?
     /// Template inputs omitted during installation, kept through quick-setting changes.
     package var skippedRuleInputs: [String]?
+    package var skippedCollectionBindings: [SkippedCollectionBinding]?
+
+    package enum SkippedCollectionBinding: Codable, Equatable, Sendable {
+        case mapping(collectionID: UUID, index: Int, mapping: KeyMapping)
+        case chord(collectionID: UUID, chordID: UUID)
+    }
 
     public init(
         packID: String,
