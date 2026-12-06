@@ -317,10 +317,52 @@ final class KanataConfigMappingGeneratorTests: XCTestCase {
         XCTAssertTrue(bareToken.isEmpty, "Kanata has no `caps-word` key; the token must never reach the config")
     }
 
+    func testPhysicalShiftTriggerIsOptInAndDoesNotAddShiftMappings() throws {
+        var collection = try XCTUnwrap(RuleCollectionCatalog().originalCollections()
+            .first { $0.id == RuleCollectionIdentifier.capsLockRemap })
+        collection.isEnabled = true
+        collection.configuration.updateSelectedTapOutput(CapsWordOptions.tapOutput)
+        let before = KanataConfiguration.generateFromCollections([collection])
+        XCTAssertFalse(before.contains(CapsWordOptions.physicalShiftVirtualKey))
+        let options = CapsWordOptions(timeoutMs: 6000, underscoreForHyphen: false, bothShiftTrigger: true)
+        collection.configuration.updateCapsWordOptions(options)
+        let enabled = KanataConfiguration.generateFromCollections([collection])
+        let virtualBlock = "(defvirtualkeys \(CapsWordOptions.physicalShiftVirtualKey) \(options.kanataAction))"
+        XCTAssertTrue(enabled.contains(virtualBlock))
+        // Every existing physical definition is identical; only the Caps Word
+        // action's timeout/hyphen settings and the virtual definition change.
+        let normalized = enabled.replacingOccurrences(of: virtualBlock, with: "")
+            .replacingOccurrences(of: options.kanataAction, with: CapsWordOptions().kanataAction)
+        XCTAssertEqual(normalized.split(separator: "\n"), before.split(separator: "\n"))
+        collection.isEnabled = false
+        XCTAssertTrue(KanataConfiguration.generateFromCollections([collection]).contains(virtualBlock))
+        collection.isEnabled = true
+        collection.configuration.updateSelectedTapOutput("esc")
+        let withEscapeTap = KanataConfiguration.generateFromCollections([collection])
+        XCTAssertTrue(withEscapeTap.contains(virtualBlock))
+        collection.configuration.updateCapsWordOptions(CapsWordOptions())
+        XCTAssertEqual(
+            withEscapeTap.replacingOccurrences(of: virtualBlock, with: "").split(separator: "\n"),
+            KanataConfiguration.generateFromCollections([collection]).split(separator: "\n")
+        )
+    }
+
+    func testBackupCapsLockRetainsBothShiftsInConflictingSavedConfig() throws {
+        let catalog = RuleCollectionCatalog()
+        var capsRemap = try XCTUnwrap(catalog.defaultCollections().first { $0.id == RuleCollectionIdentifier.capsLockRemap })
+        capsRemap.configuration.updateCapsWordOptions(CapsWordOptions(bothShiftTrigger: true))
+        var backup = try XCTUnwrap(catalog.defaultCollections().first { $0.id == RuleCollectionIdentifier.backupCapsLock })
+        backup.isEnabled = true
+
+        let generated = KanataConfiguration.generateFromCollections([capsRemap, backup])
+        XCTAssertTrue(generated.contains("(lsft rsft) caps"))
+        XCTAssertFalse(generated.contains(CapsWordOptions.physicalShiftVirtualKey))
+    }
+
     func testCatalogUpgradeKeepsCapsWordSettings() throws {
         let catalog = RuleCollectionCatalog()
         var existing = try XCTUnwrap(catalog.originalCollections().first { $0.id == RuleCollectionIdentifier.capsLockRemap })
-        let options = CapsWordOptions(timeoutMs: 7000, underscoreForHyphen: false)
+        let options = CapsWordOptions(timeoutMs: 7000, underscoreForHyphen: false, bothShiftTrigger: true)
         existing.configuration.updateSelectedTapOutput(CapsWordOptions.tapOutput)
         existing.configuration.updateCapsWordOptions(options)
 

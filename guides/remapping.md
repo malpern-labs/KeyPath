@@ -149,8 +149,10 @@ arrow keys keep it on. Tap Caps Lock again to end it early.
   You get:           MAX_RETRY_COUNT = 3
 ```
 
-Settings appear below the tap choice:
+The **Caps Word** controls are below **Hold** in **Caps Lock Remap** and also in **Settings → General → Caps Word**. The two triggers can be used together or separately:
 
+- **Caps Lock tap**: use Caps Lock to start Caps Word. You can also set its tap action in **Caps Lock Remap**.
+- **Both Shift keys**: press both physical Shift keys, release them, and type. Press both again to end Caps Word early. This is off by default and works with any Caps Lock tap action. If Backup Caps Lock uses the shortcut, KeyPath asks which action to keep.
 - **Turns off after**: how long a pause ends it (1 to 10 seconds, default 3).
 - **Hyphens become underscores**: turn this off to keep `-` as `-` (you get `MAX-RETRY-COUNT`).
 - **Show indicator near the text cursor**: turn this on to see a small Caps Word badge where you type. The badge appears in editors that report the text cursor location and stays hidden in password fields.

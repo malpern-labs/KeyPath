@@ -10,6 +10,7 @@ extension PackDetailView {
     /// counterparts (subtle inner-shadow container, consistent insets).
     func embeddedEditor(
         horizontalPadding: CGFloat = 16,
+        dimWhenNotInstalled: Bool = true,
         @ViewBuilder content: () -> some View
     ) -> some View {
         InsetBackPlane {
@@ -18,7 +19,7 @@ extension PackDetailView {
                 .padding(.bottom, 12)
                 .padding(.horizontal, horizontalPadding)
         }
-        .opacity(isInstalled ? 1.0 : 0.55)
+        .opacity(isInstalled || !dimWhenNotInstalled ? 1.0 : 0.55)
         .animation(.easeInOut(duration: 0.2), value: isInstalled)
     }
 
@@ -72,10 +73,11 @@ extension PackDetailView {
             // pack, the user's click registers in the picker's internal
             // selection state, and the dim lifts. Phase 3 will persist the
             // selected preset through to the installed CustomRule.
-            embeddedEditor {
+            embeddedEditor(dimWhenNotInstalled: false) {
                 TapHoldPickerContent(
                     config: pickerConfig,
                     isEditable: true,
+                    isCollectionEnabled: isInstalled,
                     onSelectTapOutput: { output in
                         AppLogger.shared.log("📦 [BindingRows] onSelectTapOutput fired: \(output)")
                         pickerTapSelection = output
@@ -84,17 +86,13 @@ extension PackDetailView {
                     onSelectHoldOutput: { output in
                         pickerHoldSelection = output
                         Task { await applyPickerEdit(tap: nil, hold: output) }
-                    },
-                    onChangeCapsWord: { options in
-                        pickerCapsWord = options
-                        Task { await applyCapsWordEdit(options) }
                     }
                 )
                 // Picker seeds its selection state at init. Re-id whenever
                 // the live selection flips (e.g. on appear, after refresh
                 // from the live rule) so SwiftUI re-creates it with the
                 // fresh seed.
-                .id("\(pickerTapSelection ?? "")-\(pickerHoldSelection ?? "")-\(pickerCapsWord?.timeoutMs ?? 0)-\(pickerCapsWord?.underscoreForHyphen ?? true)")
+                .id("\(pickerTapSelection ?? "")-\(pickerHoldSelection ?? "")")
             }
         } else if let autoShiftCollection = associatedAutoShiftCollection {
             // Auto Shift Symbols: enabled-keys toggles + timing slider + fast-

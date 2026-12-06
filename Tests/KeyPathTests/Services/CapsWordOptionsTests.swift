@@ -40,4 +40,18 @@ struct CapsWordOptionsTests {
         let decoded = try JSONDecoder().decode(CapsWordOptions.self, from: Data("{}".utf8))
         #expect(decoded == CapsWordOptions())
     }
+
+    @Test func olderSavedOptionsDoNotEnablePhysicalTrigger() throws {
+        let decoded = try JSONDecoder().decode(CapsWordOptions.self,
+                                               from: Data(#"{"timeoutMs":5000,"underscoreForHyphen":false}"#.utf8))
+        #expect(!decoded.bothShiftTrigger)
+        #expect(decoded.timeoutMs == 5000)
+        #expect(!decoded.underscoreForHyphen)
+    }
+
+    @Test func physicalTriggerSurvivesSaving() throws {
+        let options = CapsWordOptions(timeoutMs: 7000, underscoreForHyphen: false, bothShiftTrigger: true)
+        let decoded = try JSONDecoder().decode(CapsWordOptions.self, from: JSONEncoder().encode(options))
+        #expect(decoded == options)
+    }
 }

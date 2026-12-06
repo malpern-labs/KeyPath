@@ -67,6 +67,7 @@ public final class SessionRuntimeWorker {
     private var physicalPassthroughFlags: UInt64 = 0
     private var physicalModifiers = SessionPhysicalModifierState()
     private var nativeIdentity = SessionNativeIdentityModifiers()
+    private var physicalShiftTrigger = SessionPhysicalShiftTrigger()
     private var lastEngineInputNanos: UInt64 = 0
     private var environmentObserver: SessionRuntimeEnvironmentObserver?
     /// Opt-in, log-only keyboard attribution (ADR-048). Nil when off.
@@ -532,6 +533,15 @@ public final class SessionRuntimeWorker {
         }
         if IsSecureEventInputEnabled() { finish(.secureInput) }
         if type.rawValue == Self.systemDefinedEventType { return receiveMedia(event) }
+        let triggerCapsWord = physicalShiftTrigger.receive(
+            keyCode: UInt16(event.getIntegerValueField(.keyboardEventKeycode)),
+            isFlagsChanged: type == .flagsChanged, flags: event.flags.rawValue
+        )
+        // Send AFTER this Shift's existing native/identity path, before the
+        // next callback can enqueue typing. No TCP or engine lock on the tap.
+        defer {
+            if triggerCapsWord { runtime?.sendPhysicalShiftTrigger() }
+        }
         physicalPassthroughFlags = physicalModifiers.passthroughFlags(
             keyCode: UInt16(event.getIntegerValueField(.keyboardEventKeycode)),
             isFlagsChanged: type == .flagsChanged, flags: event.flags.rawValue
@@ -594,7 +604,7 @@ public final class SessionRuntimeWorker {
         let passNative = type == .flagsChanged && nativeIdentity.passNatively(
             usage: usage, isDown: value != 0,
             owners: runtime?.identityModifierOwners(usage: usage),
-            engineSettled: engineSettled(), engineHolds: outputs.heldUsages.contains(usage)
+            engineSettled: engineSettled(forModifierSequence: true), engineHolds: outputs.heldUsages.contains(usage)
         )
         let settledSince = lastEngineInputNanos
         guard send(value: value, usage: usage) else { return original }
@@ -659,11 +669,11 @@ public final class SessionRuntimeWorker {
     /// its idle answer could predate it.
     static let engineSettleNanos: UInt64 = 10_000_000
 
-    private func engineSettled() -> Bool {
+    private func engineSettled(forModifierSequence: Bool = false) -> Bool {
         guard let runtime,
               clock_gettime_nsec_np(CLOCK_UPTIME_RAW) &- lastEngineInputNanos >= Self.engineSettleNanos
         else { return false }
-        return runtime.isEngineIdle
+        return forModifierSequence ? runtime.isModifierSequenceIdle : runtime.isEngineIdle
     }
 
     private func tick() {

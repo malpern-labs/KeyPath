@@ -53,3 +53,32 @@ plain replay route.
 the engine thread falls further behind than that (heavy load), such a key can
 come out with the wrong case. The dropped replay itself is safe under lag: it
 is given up only once the engine's own state shows the transition processed.
+
+
+## Physical both-Shift Caps Word trigger (#1651)
+
+The optional second trigger observes physical left/right Shift transitions only,
+after software input and the worker's own tagged output have been excluded.
+It fires once on entry to both-down and rearms when either physical Shift lifts.
+Neither Shift acquires a mapping. Home-row Shift outputs cannot trigger it.
+
+The worker enqueues a session virtual-key command after the second Shift event,
+using the same bounded, nonblocking FIFO as physical input. The processing loop
+resolves `kp-physical-both-shift-caps-word` in the live config; absence means off,
+including after a reload. This avoids a TCP round trip or engine lock in the tap,
+and prevents a later letter overtaking activation. A full queue, a contended
+channel, or an older bridge drops this optional request without stopping the
+runtime. It is never retried later, which could capitalize unrelated typing.
+Hardware input keeps its existing fail-open policy.
+
+Native identity routing uses `is_modifier_sequencing_idle`, which preserves all
+of `is_idle`'s constraints except the Caps Word timer. Full idle remains in use
+for the engine loop and replay expiry, so Caps Word still receives timer ticks.
+An undecided hold, one-shot, macro or repeat still prevents a native modifier
+from overtaking engine work. Backup Caps Lock behavior is independent.
+
+Live acceptance still needs a person: with the option enabled, activate Caps
+Word, hold Aqua Voice's left Control + left Shift shortcut until release, and
+paste its transcript into a scratch document. Also check normal Shift typing
+and Shift+click with Caps Word on and off. Automated queue/state checks do not
+establish Aqua Voice's behavior.

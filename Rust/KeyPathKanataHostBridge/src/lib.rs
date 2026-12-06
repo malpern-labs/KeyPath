@@ -213,6 +213,44 @@ pub extern "C" fn keypath_kanata_bridge_passthru_engine_is_idle(runtime: *mut c_
     runtime.runtime.try_lock().is_some_and(|k| k.is_idle())
 }
 
+/// Modifier ordering may ignore the Caps Word timer, but never pending layout
+/// work. Keep the full idle query above for loop/replay semantics.
+#[cfg(feature = "passthru-output-spike")]
+#[unsafe(no_mangle)]
+pub extern "C" fn keypath_kanata_bridge_passthru_modifier_sequence_is_idle(
+    runtime: *mut c_void,
+) -> bool {
+    if runtime.is_null() {
+        return false;
+    }
+    let runtime = unsafe { &*(runtime.cast::<PassthruRuntime>()) };
+    runtime
+        .runtime
+        .try_lock()
+        .is_some_and(|k| k.is_modifier_sequencing_idle())
+}
+
+/// Enqueue the trigger in the SAME FIFO as hardware input. No engine lock,
+/// socket or parsing on the event tap. Refusal drops only this optional request;
+/// hardware input retains its existing failure policy.
+#[cfg(feature = "passthru-output-spike")]
+#[unsafe(no_mangle)]
+pub extern "C" fn keypath_kanata_bridge_passthru_physical_shift_trigger(
+    runtime: *mut c_void,
+) -> bool {
+    if runtime.is_null() {
+        return false;
+    }
+    let runtime = unsafe { &*(runtime.cast::<PassthruRuntime>()) };
+    let Some(tx) = runtime.processing_tx.try_lock() else {
+        return false;
+    };
+    tx.as_ref().is_some_and(|tx| {
+        tx.try_send(kanata_state_machine::oskbd::KeyEvent::session_caps_word_trigger())
+            .is_ok()
+    })
+}
+
 /// How many engine states emit keyboard modifier `usage` right now; -1 when
 /// the live config does not emit it as itself, -2 while the lock is held.
 /// Read from the running engine, so a rejected reload cannot leave it stale.
@@ -913,6 +951,272 @@ mod tests {
     use super::*;
     use std::ffi::CString;
     use std::time::{Duration, Instant};
+
+    /// Kanata's parser maintains process-wide mapping tables. Run this fixture
+    /// in its own process so parallel/random test order cannot share them.
+    #[test]
+    fn physical_caps_word_fifo_and_modifier_sequencing() {
+        const CHILD: &str = "KEYPATH_PHYSICAL_CAPS_TEST_CHILD";
+        if std::env::var_os(CHILD).is_none() {
+            let status = std::process::Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "tests::physical_caps_word_fifo_and_modifier_sequencing",
+                    "--nocapture",
+                ])
+                .env(CHILD, "1")
+                .status()
+                .unwrap();
+            assert!(status.success());
+            return;
+        }
+        use kanata_state_machine::oskbd::{KeyEvent, KeyValue};
+        use kanata_state_machine::OsCode;
+        let path = std::env::temp_dir().join(format!(
+            "kp-physical-caps-{}-{}.kbd",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        for enabled in [false, true] {
+            let action = if enabled {
+                "(defvirtualkeys kp-physical-both-shift-caps-word (caps-word-custom-toggle 3000 (a b) (lsft rsft)))"
+            } else {
+                ""
+            };
+            std::fs::write(&path, format!("(defcfg process-unmapped-keys yes){action}(defsrc a b c)(deflayer base a b (tap-hold 200 200 c lctl))")).unwrap();
+            let cfg = CString::new(path.to_str().unwrap()).unwrap();
+            let mut error = vec![0 as c_char; 512];
+            let handle = keypath_kanata_bridge_create_passthru_runtime(
+                cfg.as_ptr(),
+                -1,
+                0,
+                0,
+                error.as_mut_ptr(),
+                error.len(),
+            );
+            assert!(!handle.is_null(), "{}", read_error_buffer(&error));
+            let runtime = unsafe { &*handle.cast::<PassthruRuntime>() };
+            let (tx, rx) = std::sync::mpsc::sync_channel(8);
+            *runtime.processing_tx.lock() = Some(tx);
+            // An actual second Shift input precedes the trigger and immediate
+            // typing follows it, all through the same bridge queue.
+            assert!(keypath_kanata_bridge_passthru_send_input(
+                handle,
+                1,
+                7,
+                229,
+                error.as_mut_ptr(),
+                error.len()
+            ));
+            assert!(keypath_kanata_bridge_passthru_physical_shift_trigger(
+                handle
+            ));
+            assert!(keypath_kanata_bridge_passthru_send_input(
+                handle,
+                0,
+                7,
+                229,
+                error.as_mut_ptr(),
+                error.len()
+            ));
+            for value in [1, 0] {
+                assert!(keypath_kanata_bridge_passthru_send_input(
+                    handle,
+                    value,
+                    7,
+                    4,
+                    error.as_mut_ptr(),
+                    error.len()
+                ));
+            }
+            {
+                let mut k = runtime.runtime.lock();
+                for ev in rx.try_iter() {
+                    k.handle_input_event(&ev).unwrap();
+                    k.tick_ms(10, &None).unwrap();
+                }
+                k.tick_ms(300, &None).unwrap();
+                assert_eq!(k.caps_word.is_some(), enabled);
+                assert!(k.is_modifier_sequencing_idle());
+                assert_eq!(k.is_idle(), !enabled, "Caps Word must keep receiving ticks");
+            }
+            assert!(keypath_kanata_bridge_passthru_modifier_sequence_is_idle(
+                handle
+            ));
+            assert_eq!(
+                keypath_kanata_bridge_passthru_engine_is_idle(handle),
+                !enabled
+            );
+            let outputs: Vec<_> = runtime.output_rx.try_iter().collect();
+            let a = outputs
+                .iter()
+                .position(|e| e.page == 7 && e.code == 4 && e.value == 1)
+                .unwrap();
+            assert_eq!(
+                outputs[..a]
+                    .iter()
+                    .any(|e| e.page == 7 && e.code == 225 && e.value == 1),
+                enabled,
+                "{outputs:?}"
+            );
+            // Repress toggles once; the command itself emits no physical key.
+            assert!(keypath_kanata_bridge_passthru_physical_shift_trigger(
+                handle
+            ));
+            let command = rx.try_recv().unwrap();
+            {
+                let mut k = runtime.runtime.lock();
+                k.handle_input_event(&command).unwrap();
+                k.tick_ms(10, &None).unwrap();
+                assert!(k.caps_word.is_none());
+                // Undecided holds still block native modifier sequencing.
+                k.handle_input_event(&KeyEvent::new(OsCode::KEY_C, KeyValue::Press))
+                    .unwrap();
+                k.tick_ms(5, &None).unwrap();
+                assert!(!k.is_modifier_sequencing_idle());
+            }
+            // Full queue and a held channel lock refuse without waiting.
+            for _ in 0..8 {
+                assert!(keypath_kanata_bridge_passthru_physical_shift_trigger(
+                    handle
+                ));
+            }
+            assert!(!keypath_kanata_bridge_passthru_physical_shift_trigger(
+                handle
+            ));
+            {
+                let _held = runtime.processing_tx.lock();
+                assert!(!keypath_kanata_bridge_passthru_physical_shift_trigger(
+                    handle
+                ));
+            }
+            // Refusing optional activation must not poison ordinary keyboard
+            // input. The worker discards the refusal, including with opt-in off.
+            while rx.try_recv().is_ok() {}
+            assert!(keypath_kanata_bridge_passthru_send_input(
+                handle,
+                1,
+                7,
+                4,
+                error.as_mut_ptr(),
+                error.len()
+            ));
+            let ordinary = rx.try_recv().unwrap();
+            assert_eq!(ordinary.code, OsCode::KEY_A);
+            assert_eq!(ordinary.value, KeyValue::Press);
+            assert!(ordinary.session_virtual_key().is_none());
+            keypath_kanata_bridge_destroy_passthru_runtime(handle);
+        }
+        // Exercise the production processing thread too: no wait between the
+        // trigger and the first letter, and no manual tick between FIFO items.
+        let cfg = CString::new(path.to_str().unwrap()).unwrap();
+        let mut error = vec![0 as c_char; 512];
+        let handle = keypath_kanata_bridge_create_passthru_runtime(
+            cfg.as_ptr(),
+            -1,
+            0,
+            0,
+            error.as_mut_ptr(),
+            error.len(),
+        );
+        assert!(!handle.is_null());
+        assert!(keypath_kanata_bridge_start_passthru_runtime(
+            handle,
+            error.as_mut_ptr(),
+            error.len()
+        ));
+        assert!(keypath_kanata_bridge_passthru_physical_shift_trigger(
+            handle
+        ));
+        for value in [1, 0] {
+            assert!(keypath_kanata_bridge_passthru_send_input(
+                handle,
+                value,
+                7,
+                4,
+                error.as_mut_ptr(),
+                error.len()
+            ));
+        }
+        let runtime = unsafe { &*handle.cast::<PassthruRuntime>() };
+        let mut shifted = false;
+        loop {
+            let event = runtime
+                .output_rx
+                .recv_timeout(Duration::from_secs(2))
+                .unwrap();
+            if event.page == 7 && event.code == 225 && event.value == 1 {
+                shifted = true;
+            }
+            if event.page == 7 && event.code == 4 && event.value == 1 {
+                assert!(shifted);
+            }
+            if event.page == 7 && event.code == 4 && event.value == 0 {
+                break;
+            }
+        }
+        // End the current word normally; a config reload need not cancel a
+        // word already active before the setting was changed.
+        for value in [1, 0] {
+            assert!(keypath_kanata_bridge_passthru_send_input(
+                handle,
+                value,
+                7,
+                44,
+                error.as_mut_ptr(),
+                error.len()
+            ));
+        }
+        loop {
+            let event = runtime
+                .output_rx
+                .recv_timeout(Duration::from_secs(2))
+                .unwrap();
+            if event.page == 7 && event.code == 44 && event.value == 0 {
+                break;
+            }
+        }
+        assert!(runtime.runtime.lock().caps_word.is_none());
+        // Removing the opt-in in a live reload must make a queued trigger a
+        // no-op, rather than tapping a cached virtual-key index.
+        std::fs::write(&path, "(defcfg process-unmapped-keys yes)(defsrc a b c)(deflayer base a b (tap-hold 200 200 c lctl))").unwrap();
+        runtime.runtime.lock().request_live_reload();
+        assert!(keypath_kanata_bridge_passthru_physical_shift_trigger(
+            handle
+        ));
+        for value in [1, 0] {
+            assert!(keypath_kanata_bridge_passthru_send_input(
+                handle,
+                value,
+                7,
+                4,
+                error.as_mut_ptr(),
+                error.len()
+            ));
+        }
+        let mut shifted = false;
+        loop {
+            let event = runtime
+                .output_rx
+                .recv_timeout(Duration::from_secs(2))
+                .unwrap();
+            if event.page == 7 && event.code == 225 {
+                shifted = event.value == 1;
+            }
+            if event.page == 7 && event.code == 4 && event.value == 1 {
+                assert!(!shifted);
+            }
+            if event.page == 7 && event.code == 4 && event.value == 0 {
+                break;
+            }
+        }
+        assert!(runtime.runtime.lock().caps_word.is_none());
+        keypath_kanata_bridge_destroy_passthru_runtime(handle);
+        std::fs::remove_file(path).unwrap();
+    }
 
     fn passthru_cfg_path() -> CString {
         let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))

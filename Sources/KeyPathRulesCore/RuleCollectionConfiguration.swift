@@ -251,6 +251,9 @@ public enum RuleCollectionConfiguration: Codable, Equatable, Sendable {
         if case let .tapHoldPicker(config) = self {
             var updated = config
             updated.selectedTapOutput = output
+            if output != CapsWordOptions.tapOutput {
+                updated.capsWord?.tapRestoration = nil
+            }
             self = .tapHoldPicker(updated)
         }
     }
