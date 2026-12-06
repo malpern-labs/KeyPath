@@ -19,7 +19,10 @@ extension PackDetailView {
     /// Install through admission (decision 4): one click when nothing the user
     /// has would change; the preview sheet only when a verdict needs a choice or
     /// blocks; automatic resolutions become a one-line note afterwards.
-    func install(skipFinalReload: Bool = false, admission: PackInstallAdmission = .checked) async {
+    func install(
+        skipFinalReload: Bool = false, admission: PackInstallAdmission = .checked,
+        managedSettingDecisions: [UUID: PackInstallPreview.ManagedSettingDecision] = [:]
+    ) async {
         isWorking = true
         errorMessage = nil
         do {
@@ -30,7 +33,8 @@ extension PackDetailView {
                 quickSettingValues: quickSettingValues,
                 manager: manager,
                 skipFinalReload: skipFinalReload,
-                admission: admission
+                admission: admission,
+                managedSettingDecisions: managedSettingDecisions
             )
             if let line = summary.first { showTemporaryNote(line) }
             lastUndoSnapshot = .init(quickSettingValues: quickSettingValues)

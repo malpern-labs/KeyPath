@@ -131,7 +131,7 @@ When you install the Home Row Navigation System pack, KeyPath sets up three coor
 | **Top Row Mods** | Top-row modifiers (Q/W/E and U/I/O) instead of standard home row mods |
 | **Home Row Layer Toggles** | F and J as hold-to-activate triggers for the navigation layer |
 
-These three are designed to work as a system. Installing the pack enables all three and configures them to the Vallack defaults. You can adjust individual settings in each collection if you want to customize.
+These three are designed to work as a system. Installing the pack enables all three. You can adjust individual settings in each collection.
 
 ---
 
@@ -154,7 +154,7 @@ These three are designed to work as a system. Installing the pack enables all th
 
 1. Open the **Pack Gallery**
 2. Find **Home Row Navigation System** and click **Install**
-3. KeyPath will ask about conflicts if you have Home Row Mods or Vim Navigation enabled — the Vallack system replaces both
+3. If a shortcut conflicts with the new setup, review it before installing. The pack turns off Home Row Arrows automatically. If you’ve customized an active collection that the pack configures, KeyPath asks whether to keep your settings or use the recommended ones.
 
 Or from the command line:
 

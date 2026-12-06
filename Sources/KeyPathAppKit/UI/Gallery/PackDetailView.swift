@@ -143,7 +143,12 @@ struct PackDetailView: View {
                 state: state,
                 onInstall: { collections, rules, packs in
                     installPreview = nil
-                    Task { await install(admission: .confirmed(disablingCollections: collections, disablingRules: rules, removingPacks: packs)) }
+                    Task {
+                        await install(
+                            admission: .confirmed(disablingCollections: collections, disablingRules: rules, removingPacks: packs),
+                            managedSettingDecisions: state.preview.managedSettingDecisions
+                        )
+                    }
                 },
                 onCancel: {
                     installPreview = nil

@@ -80,17 +80,17 @@ extension RuleCollectionsManager {
     // MARK: - Pack Reconciliation
 
     /// Cross-reference installed packs against loaded collections and re-enable
-    /// any collection that an installed pack manages but that was loaded as disabled.
+    /// any collection that an installed pack expects to be active.
     private func reconcilePackCollectionState() async {
         let installedRecords = await installedPackTracker.allInstalled()
         guard !installedRecords.isEmpty else { return }
+        let packs = installedRecords.compactMap { PackRegistry.pack(id: $0.packID) }
+        let disabledCollections = Set(packs.flatMap { $0.managedDefaults.filter(\.disableOnInstall).map(\.collectionID) })
 
         var fixedCount = 0
 
-        for record in installedRecords {
-            guard let pack = PackRegistry.pack(id: record.packID) else { continue }
-
-            for collectionID in pack.managedCollectionIDs {
+        for pack in packs {
+            for collectionID in pack.managedCollectionIDs where !disabledCollections.contains(collectionID) {
                 guard let index = ruleCollections.firstIndex(where: { $0.id == collectionID }) else {
                     continue
                 }

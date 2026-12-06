@@ -30,6 +30,16 @@ public struct PackInstallPreview: Sendable {
         }
     }
 
+    package struct ManagedSettingDecision: Sendable {
+        package let previousConfiguration: RuleCollectionConfiguration
+        package let useRecommended: Bool
+
+        package init(previousConfiguration: RuleCollectionConfiguration, useRecommended: Bool) {
+            self.previousConfiguration = previousConfiguration
+            self.useRecommended = useRecommended
+        }
+    }
+
     public let packID: String
     public let items: [Item]
     public let replacement: Replacement?
@@ -37,6 +47,7 @@ public struct PackInstallPreview: Sendable {
     public let disableOptions: [(subject: AdmissionSubject, id: UUID, label: String)]
     /// Installed packs the user may remove to proceed.
     public let removeOptions: [(packID: String, label: String)]
+    package var managedSettingDecisions: [UUID: ManagedSettingDecision] = [:]
 
     package init(
         packID: String,

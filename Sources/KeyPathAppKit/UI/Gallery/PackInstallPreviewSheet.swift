@@ -67,6 +67,11 @@ struct PackInstallPreviewSheet: View {
         if state.preview.replacement != nil {
             return chosenDisable.count == state.preview.disableOptions.count && chosenRemove.isEmpty
         }
+        if state.pack.isSystemPack {
+            return state.preview.items.allSatisfy { $0.severity != .needsChoice || !$0.presentation.options.isEmpty }
+                && chosenDisable.count == state.preview.disableOptions.count
+                && chosenRemove.count == state.preview.removeOptions.count
+        }
         return !chosenDisable.isEmpty || !chosenRemove.isEmpty
     }
 
