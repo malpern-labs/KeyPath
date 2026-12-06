@@ -170,7 +170,7 @@ extension KanataConfiguration {
 
         for collection in collections where collection.isEnabled {
             let mappings = effectiveMappings(for: collection)
-            let regularMappings = mappings.filter { !$0.input.contains(" ") }
+            let regularMappings = mappings.filter { KanataKeyConverter.chordKeys(in: $0.input) == nil }
             let inputs = regularMappings.map { KanataKeyConverter.convertToKanataKey($0.input) }
             var existing = layerMappedKeys[collection.targetLayer, default: []]
             existing.formUnion(inputs)
@@ -254,19 +254,20 @@ extension KanataConfiguration {
             // Handle special display styles: generate mappings from config
             let effectiveMappings = effectiveMappings(for: collection)
 
-            // Separate chord mappings (input contains space = multiple simultaneous keys)
-            let regularMappings = effectiveMappings.filter { !$0.input.contains(" ") }
-            let chordInputMappings = effectiveMappings.filter { $0.input.contains(" ") }
-
-            // Add chord mappings to the separate chord list
-            for mapping in chordInputMappings {
-                let inputKeys = mapping.input.split(separator: " ").map { KanataKeyConverter.convertToKanataKey(String($0)) }.joined(separator: " ")
+            var regularMappings: [KeyMapping] = []
+            let chordCountBefore = chordMappings.count
+            for mapping in effectiveMappings {
+                guard let keys = KanataKeyConverter.chordKeys(in: mapping.input) else {
+                    regularMappings.append(mapping)
+                    continue
+                }
+                let inputKeys = keys.map(KanataKeyConverter.convertToKanataKey).joined(separator: " ")
                 let output = KanataKeyConverter.convertToKanataSequence(mapping.action.kanataOutput)
                 chordMappings.append(ChordMapping(inputKeys: inputKeys, output: output, description: mapping.description))
             }
 
             if regularMappings.isEmpty {
-                if !chordInputMappings.isEmpty {
+                if chordMappings.count > chordCountBefore {
                     // Collection has only chord mappings - add metadata comment
                     metadata.append("  ;; (chord mappings in defchordsv2 block)")
                 } else {
@@ -437,7 +438,7 @@ extension KanataConfiguration {
     ) -> [RuleCollectionLayer: Set<String>] {
         var markers: [RuleCollectionLayer: Set<String>] = [:]
         for collection in collections where collection.isEnabled {
-            for mapping in effectiveMappings(for: collection) where !mapping.input.contains(" ") {
+            for mapping in effectiveMappings(for: collection) where KanataKeyConverter.chordKeys(in: mapping.input) == nil {
                 guard case let .dualRole(behavior)? = mapping.behavior,
                       let name = behavior.holdAction.heldLayerName else { continue }
                 let layer = RuleCollectionLayer(kanataName: name)

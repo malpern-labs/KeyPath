@@ -141,11 +141,11 @@ struct PackDetailView: View {
         .sheet(item: $installPreview) { state in
             PackInstallPreviewSheet(
                 state: state,
-                onInstall: { collections, rules, packs in
+                onInstall: { admission in
                     installPreview = nil
                     Task {
                         await install(
-                            admission: .confirmed(disablingCollections: collections, disablingRules: rules, removingPacks: packs),
+                            admission: admission,
                             managedSettingDecisions: state.preview.managedSettingDecisions
                         )
                     }

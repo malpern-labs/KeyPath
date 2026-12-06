@@ -355,6 +355,8 @@ extension KanataConfiguration {
         return lines.joined(separator: "\n") + "\n"
     }
 
+    static let uiChordGroupsHeading = "CHORD GROUPS (defchords) - UI-Authored"
+
     /// Render UI-authored chord groups block (MAL-37)
     static func renderUIChordGroupsBlock(_ config: ChordGroupsConfig?) -> String {
         guard let config, !config.groups.isEmpty else { return "" }
@@ -362,7 +364,7 @@ extension KanataConfiguration {
         var lines = [
             "#|",
             "================================================================================",
-            "CHORD GROUPS (defchords) - UI-Authored",
+            uiChordGroupsHeading,
             "================================================================================",
             "|#",
             ""

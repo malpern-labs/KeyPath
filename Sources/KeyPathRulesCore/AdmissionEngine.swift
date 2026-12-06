@@ -78,7 +78,8 @@ package enum AdmissionEngine {
 
     package static func evaluate(_ state: State,
                                  profile: BackendCapabilityProfile = .shared,
-                                 fileExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) })
+                                 fileExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) },
+                                 checkChordGroupOverlaps: Bool = false)
         -> [AdmissionVerdict]
     {
         let rules = state.customRules.filter(\.isEnabled)
@@ -87,7 +88,8 @@ package enum AdmissionEngine {
             enabled.map { (.collection($0.id), $0) } + rules.map { (.customRule($0.id), $0.asRuleCollection()) }
 
         var verdicts: [AdmissionVerdict] = []
-        verdicts += conflictVerdicts(state, owners: owners)
+        verdicts += conflicts(owners: owners, leaderKey: state.leaderKey,
+                              checkChordGroupOverlaps: checkChordGroupOverlaps)
         verdicts += needVerdicts(state, owners: owners, profile: profile, fileExists: fileExists)
         verdicts += reservedKeyVerdicts(state, owners: owners)
         verdicts += packVerdicts(state, fileExists: fileExists)
@@ -98,6 +100,18 @@ package enum AdmissionEngine {
     }
 
     // MARK: - Key conflicts (claims, attributed by id)
+
+    package static let globalChordScope = String(localized: "All Layers")
+
+    /// The generator's simultaneous-key inputs have no order.
+    package static func chordInput(_ keys: some Collection<String>) -> String {
+        Set(keys.map(KanataKeyConverter.convertToKanataKey)).sorted().joined(separator: " ")
+    }
+
+    package static func bindingInput(_ input: String) -> String {
+        if let keys = KanataKeyConverter.chordKeys(in: input) { return chordInput(keys) }
+        return KanataKeyConverter.convertToKanataKey(input)
+    }
 
     /// One party's stake in a slot: who, what they are called, and what the key
     /// does for them (shown when two stakes collide).
@@ -152,15 +166,9 @@ package enum AdmissionEngine {
         }
     }
 
-    private static func conflictVerdicts(_ state: State,
-                                         owners: [(subject: AdmissionSubject, collection: RuleCollection)])
-        -> [AdmissionVerdict]
-    {
-        conflicts(owners: owners, leaderKey: state.leaderKey)
-    }
-
     private static func conflicts(owners: [(subject: AdmissionSubject, collection: RuleCollection)],
-                                  leaderKey: LeaderKeyPreference?) -> [AdmissionVerdict]
+                                  leaderKey: LeaderKeyPreference?,
+                                  checkChordGroupOverlaps: Bool = false) -> [AdmissionVerdict]
     {
         var verdicts: [AdmissionVerdict] = []
         func conflict(_ key: String, _ layer: String, _ stakes: [Stake], subject: AdmissionSubject? = nil) {
@@ -182,6 +190,8 @@ package enum AdmissionEngine {
         // conflict (chord groups share keys); that is checked in 4.
         var keySlots: [KeySlot: [Stake]] = [:]
         var slotOrder: [KeySlot] = []
+        var globalChords: [String: [Stake]] = [:]
+        var groupedChords: [String: [Stake]] = [:]
         // Who maps each slot, by id, for the activator check in 2.
         var mappers: [KeySlot: [(subject: AdmissionSubject, name: String)]] = [:]
         func claim(_ slot: KeySlot, _ stake: Stake) {
@@ -191,6 +201,13 @@ package enum AdmissionEngine {
         for owner in owners {
             var seen = Set<String>()
             for mapping in KanataConfiguration.effectiveMappings(for: owner.collection) {
+                if let keys = KanataKeyConverter.chordKeys(in: mapping.input) {
+                    globalChords[chordInput(keys), default: []].append(Stake(
+                        subject: owner.subject, name: owner.collection.name,
+                        detail: "\(owner.collection.name): \(mapping.action.displayName)"
+                    ))
+                    continue
+                }
                 let input = KanataKeyConverter.convertToKanataKey(mapping.input)
                 guard seen.insert(input).inserted else { continue }
                 let slot = KeySlot(input: input, layer: owner.collection.targetLayer)
@@ -264,6 +281,14 @@ package enum AdmissionEngine {
         for owner in owners {
             guard case let .chordGroups(config) = owner.collection.configuration else { continue }
             let layer = owner.collection.targetLayer.displayName
+            if checkChordGroupOverlaps {
+                for chord in config.groups.flatMap(\.chords) where chord.isEnabled && chord.keys.count > 1 {
+                    groupedChords[chordInput(chord.keys), default: []].append(Stake(
+                        subject: owner.subject, name: owner.collection.name,
+                        detail: "\(owner.collection.name): \(chord.action.displayName)"
+                    ))
+                }
+            }
             for duplicate in config.detectDuplicateGroupNames() {
                 let groupName = String(localized: "chord group '\(duplicate.name)'")
                 let group = Stake(subject: .named(groupName), name: groupName, detail: nil)
@@ -282,6 +307,15 @@ package enum AdmissionEngine {
             }
         }
 
+        // The parser rejects duplicate defchordsv2 definitions. Installing a
+        // pack also checks overlaps with legacy chord groups, which the parser
+        // allows but which compete for the same input.
+        for key in globalChords.keys.sorted() {
+            let stakes = globalChords[key, default: []] + groupedChords[key, default: []]
+            guard stakes.count > 1 else { continue }
+            conflict(key, globalChordScope, stakes)
+        }
+
         // 5. Alias names (#462): `{prefix}_{layer}_{sanitized input}` maps `-`, space
         // (and more, for device switches) to `_`, so distinct inputs such as
         // `caps-lock` and `caps_lock` can render to one alias, which kanata
@@ -296,7 +330,7 @@ package enum AdmissionEngine {
         var aliasOrder: [String] = []
         for owner in owners {
             for mapping in KanataConfiguration.effectiveMappings(for: owner.collection)
-                where !mapping.input.contains(" ") // chords render to defchordsv2, not aliases
+                where KanataKeyConverter.chordKeys(in: mapping.input) == nil // chords render to defchordsv2, not aliases
             {
                 for alias in KanataConfiguration.generatedAliasNames(for: mapping, layer: owner.collection.targetLayer) {
                     if aliases[alias] == nil { aliasOrder.append(alias) }

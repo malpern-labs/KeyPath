@@ -1355,16 +1355,21 @@ extension ConfigurationService {
     }
 
     func loadPreservedChordGroups() -> [ChordGroupConfig] {
+        let content: String
         if let current = withLockedCurrentConfig(), !current.chordGroups.isEmpty {
-            return current.chordGroups
-        }
-
-        guard Foundation.FileManager().fileExists(atPath: configurationPath),
-              let content = try? String(contentsOfFile: configurationPath, encoding: .utf8)
-        else {
+            content = current.content
+        } else if let saved = try? String(contentsOfFile: configurationPath, encoding: .utf8) {
+            content = saved
+        } else {
             return []
         }
 
+        // The generated UI section is last. Only manual definitions carry over.
+        if content.hasPrefix(KanataConfiguration.managedHeader),
+           let section = content.range(of: "\n\(KanataConfiguration.uiChordGroupsHeading)\n")
+        {
+            return KanataDefchordsParser.parseGroups(from: String(content[..<section.lowerBound]))
+        }
         return KanataDefchordsParser.parseGroups(from: content)
     }
 
