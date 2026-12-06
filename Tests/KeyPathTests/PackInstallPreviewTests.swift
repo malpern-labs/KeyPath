@@ -121,6 +121,110 @@ final class PackInstallPreviewTests: KeyPathTestCase {
         XCTAssertFalse(preview.disableOptions.contains { $0.id == RuleCollectionIdentifier.homeRowArrows })
     }
 
+    func testNavigationSystemInstallsWithoutAnArrowsWarning() async throws {
+        let installer = PackInstaller.testInstaller()
+        let pack = PackRegistry.vallackSystem
+        let arrowsID = RuleCollectionIdentifier.homeRowArrows
+        let catalog = RuleCollectionCatalog().defaultCollections()
+
+        for arrowsWereEnabled in [false, true] {
+            let collections = catalog.map { collection in
+                var collection = collection
+                if collection.id == arrowsID { collection.isEnabled = arrowsWereEnabled }
+                return collection
+            }
+            manager.ruleCollections = collections
+            try await manager.configurationService.saveRuleState(
+                ruleCollections: collections, customRules: [],
+                collectionStore: manager.ruleCollectionStore, customStore: manager.customRulesStore
+            )
+            if arrowsWereEnabled {
+                let arrowsRecord = try await installer.reconcileInstallRecord(for: PackRegistry.homeRowArrows, manager: manager,
+                                                                              installedPackTracker: tracker)
+                XCTAssertNotNil(arrowsRecord)
+            }
+            let preview = await installer.admissionPreview(for: pack, manager: manager, installedPackTracker: tracker)
+            XCTAssertFalse(preview.requiresConfirmation, "\(preview.items)")
+            XCTAssertEqual(manager.ruleCollections.first { $0.id == arrowsID }?.isEnabled, arrowsWereEnabled)
+        }
+
+        let record = try await installer.install(pack, manager: manager, installedPackTracker: tracker, admission: .checked)
+        XCTAssertEqual(record.managedCollectionSnapshot?.entries.first { $0.collectionID == arrowsID }?.wasEnabled, true)
+        XCTAssertEqual(manager.ruleCollections.first { $0.id == arrowsID }?.isEnabled, false)
+        XCTAssertEqual(manager.ruleCollections.first { $0.id == pack.associatedCollectionID }?.isEnabled, true)
+
+        await manager.bootstrap()
+        XCTAssertEqual(manager.ruleCollections.first { $0.id == arrowsID }?.isEnabled, false)
+
+        try await installer.uninstall(packID: pack.id, manager: manager, installedPackTracker: tracker)
+        let arrowsRecord = await tracker.record(for: PackRegistry.homeRowArrows.id)
+        XCTAssertNotNil(arrowsRecord)
+        XCTAssertEqual(manager.ruleCollections.first { $0.id == arrowsID }?.isEnabled, true)
+    }
+
+    func testNavigationSystemResolvesOnlyConfirmedConflicts() async throws {
+        var settingsPrompts = 0
+        let installer = PackInstaller(applyManagedDefault: {
+            settingsPrompts += 1
+            return true
+        })
+        let pack = PackRegistry.vallackSystem
+        let arrowsID = RuleCollectionIdentifier.homeRowArrows
+        let catalog = RuleCollectionCatalog().defaultCollections()
+        var arrows = try XCTUnwrap(catalog.first { $0.id == arrowsID })
+        arrows.isEnabled = true
+        var mods = try XCTUnwrap(catalog.first { $0.id == RuleCollectionIdentifier.homeRowMods })
+        var modifierConfig = try XCTUnwrap(mods.configuration.homeRowModsConfig)
+        modifierConfig.enabledKeys = ["a"]
+        modifierConfig.keySelection = .custom
+        mods.configuration = .homeRowMods(modifierConfig)
+        mods.isEnabled = true
+        let customRule = CustomRule(title: "My J shortcut", input: "j", action: .keystroke(key: "f15"))
+        let other = RuleCollection(id: UUID(), name: "My Q shortcut", summary: "", category: .custom,
+                                   mappings: [KeyMapping(input: "q", action: .keystroke(key: "f14"))],
+                                   isEnabled: true, icon: "star", tags: [], targetLayer: .base,
+                                   momentaryActivator: nil, configuration: .list)
+        let collections = [arrows, mods, other]
+        manager.ruleCollections = collections
+        manager.customRules = [customRule]
+        try await manager.configurationService.saveRuleState(
+            ruleCollections: collections, customRules: [customRule],
+            collectionStore: manager.ruleCollectionStore, customStore: manager.customRulesStore
+        )
+        let arrowsRecord = try await installer.reconcileInstallRecord(for: PackRegistry.homeRowArrows, manager: manager,
+                                                                      installedPackTracker: tracker)
+        XCTAssertNotNil(arrowsRecord)
+
+        do {
+            _ = try await installer.install(pack, manager: manager, installedPackTracker: tracker, admission: .checked)
+            XCTFail("Expected review of both custom shortcuts")
+        } catch let PackInstaller.InstallError.needsReview(preview) {
+            XCTAssertEqual(Set(preview.disableOptions.map(\.id)), [customRule.id, other.id])
+            XCTAssertTrue(preview.removeOptions.isEmpty)
+        }
+        do {
+            _ = try await installer.install(
+                pack, manager: manager, installedPackTracker: tracker,
+                admission: .confirmed(disablingCollections: [], disablingRules: [customRule.id], removingPacks: [])
+            )
+            XCTFail("Expected review while the Q shortcut still conflicts")
+        } catch let PackInstaller.InstallError.needsReview(preview) {
+            XCTAssertEqual(Set(preview.disableOptions.map(\.id)), [customRule.id, other.id])
+        }
+        XCTAssertEqual(manager.customRules.first?.isEnabled, true)
+        XCTAssertEqual(manager.ruleCollections.first { $0.id == arrowsID }?.isEnabled, true)
+        XCTAssertEqual(settingsPrompts, 0)
+
+        _ = try await installer.install(
+            pack, manager: manager, installedPackTracker: tracker,
+            admission: .confirmed(disablingCollections: [other.id], disablingRules: [customRule.id], removingPacks: [])
+        )
+        XCTAssertEqual(manager.customRules.first?.isEnabled, false)
+        XCTAssertEqual(manager.ruleCollections.first { $0.id == other.id }?.isEnabled, false)
+        XCTAssertEqual(manager.ruleCollections.first { $0.id == arrowsID }?.isEnabled, false)
+        XCTAssertEqual(settingsPrompts, 1)
+    }
+
     func testMissingRequiredAppBlocksWithAnInstallLink() async {
         let preview = await PackInstaller.testInstaller().admissionPreview(for: PackRegistry.kindaVim, manager: manager,
                                                                            installedPackTracker: tracker, profile: allowAll,
