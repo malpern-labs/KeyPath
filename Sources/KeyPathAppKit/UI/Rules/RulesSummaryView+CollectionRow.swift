@@ -45,6 +45,7 @@ struct ExpandableCollectionRow: View {
     /// Supporting activation metadata, kept separate from the physical instruction.
     var activationDetail: String?
     var managingPackName: String?
+    var onReviewCatalogUpdate: (() -> Void)?
     var onManagedToggleTapped: (() -> Void)?
     var defaultExpanded: Bool = false
     var displayStyle: RuleCollectionDisplayStyle = .list
@@ -311,6 +312,13 @@ struct ExpandableCollectionRow: View {
             .accessibilityLabel(onTapRow != nil ? String(localized: "Open \(name) settings") : (isExpanded ? String(localized: "Collapse \(name)") : String(localized: "Expand \(name)")))
             .accessibilityHint(activationAccessibilityHint ?? "")
             .accessibilityValue(effectiveEnabled ? "on" : "off")
+
+            if let onReviewCatalogUpdate {
+                Button("Review change", action: onReviewCatalogUpdate)
+                    .settingsAction()
+                    .accessibilityIdentifier("rules-summary-review-change-\(collectionId)")
+                    .accessibilityLabel("Review change to \(name)")
+            }
 
             // Help button (only for collections that provide one)
             if let onHelpTapped {

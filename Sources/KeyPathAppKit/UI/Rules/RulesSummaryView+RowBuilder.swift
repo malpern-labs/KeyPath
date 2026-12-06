@@ -10,7 +10,11 @@ extension RulesTabView {
     }
 
     @ViewBuilder
-    func collectionRow(for collection: RuleCollection, scrollProxy: ScrollViewProxy) -> some View {
+    func collectionRow(
+        for collection: RuleCollection,
+        scrollProxy: ScrollViewProxy,
+        onReviewCatalogUpdate: (() -> Void)?
+    ) -> some View {
         let style = collection.displayStyle
         let isSpecializedTable = style == .table && (
             collection.id == RuleCollectionIdentifier.numpadLayer ||
@@ -47,6 +51,7 @@ extension RulesTabView {
             activationHint: dynamicActivationHint(for: collection),
             activationDetail: dynamicActivationDetail(for: collection),
             managingPackName: collectionOwnershipMap[collection.id]?.packName,
+            onReviewCatalogUpdate: onReviewCatalogUpdate,
             onManagedToggleTapped: collectionOwnershipMap[collection.id] != nil ? {
                 managedToggleCollection = collection
             } : nil,

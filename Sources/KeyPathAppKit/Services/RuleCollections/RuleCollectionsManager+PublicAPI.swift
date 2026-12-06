@@ -14,14 +14,10 @@ extension RuleCollectionsManager {
     func catalogUpdatePreviews() -> [CatalogUpdatePreview] {
         let catalog = RuleCollectionCatalog()
         return ruleCollections.compactMap { existing in
-            guard catalog.defaultCollections().contains(where: { $0.id == existing.id }) else { return nil }
             let proposed = catalog.upgradedCollection(from: existing)
             guard proposed != existing else { return nil }
-
-            let existingKeys = normalizedKeys(for: existing)
-            let proposedKeys = normalizedKeys(for: proposed)
-            let affectedKeys = existingKeys.symmetricDifference(proposedKeys).sorted()
-            let affectedLayers = Set([existing.targetLayer.displayName, proposed.targetLayer.displayName]).sorted()
+            let changes = CatalogRuleChange.compare(existing, proposed)
+            guard !changes.isEmpty else { return nil }
             let conflict = conflictInfo(for: proposed)
             let conflictDescription = conflict.map {
                 String(localized: "Conflicts with \($0.displayName) on \($0.keys.sorted().joined(separator: ", "))")
@@ -30,8 +26,7 @@ extension RuleCollectionsManager {
             return CatalogUpdatePreview(
                 existing: existing,
                 proposed: proposed,
-                affectedKeys: affectedKeys,
-                affectedLayers: affectedLayers,
+                changes: changes,
                 conflictDescription: conflictDescription,
                 isPackManaged: existing.owningPackID != nil
             )
@@ -66,7 +61,7 @@ extension RuleCollectionsManager {
     /// mutation. Pack-owned entries remain under their pack's ownership and are
     /// never changed here. A backup is created before the mutation so the user
     /// can always restore their prior local version.
-    func applyCatalogUpdates(ids: Set<UUID>) async -> CatalogUpdateApplicationResult {
+    func applyCatalogUpdates(ids: Set<UUID>, reviewed: CatalogUpdatePreview? = nil) async -> CatalogUpdateApplicationResult {
         guard !ids.isEmpty else {
             return CatalogUpdateApplicationResult(
                 saveResult: .failure(KeyPathError.configuration(.validationFailed(errors: [String(localized: "No catalog updates were selected.")]))),
@@ -82,6 +77,15 @@ extension RuleCollectionsManager {
                 guard previews.count == ids.count else {
                     return CatalogUpdateApplicationResult(
                         saveResult: .failure(KeyPathError.configuration(.validationFailed(errors: [String(localized: "One or more catalog updates are no longer available.")]))),
+                        backupPath: nil,
+                        appliedCollectionIDs: []
+                    )
+                }
+                if let reviewed, previews != [reviewed] {
+                    return CatalogUpdateApplicationResult(
+                        saveResult: .failure(KeyPathError.configuration(.validationFailed(errors: [
+                            String(localized: "This rule changed while you were reviewing it. Close and reopen the review to see the latest changes.")
+                        ]))),
                         backupPath: nil,
                         appliedCollectionIDs: []
                     )

@@ -1,141 +1,134 @@
 import KeyPathRulesCore
 import SwiftUI
 
-/// Explicit review for catalog changes. Nothing is selected initially: keeping
-/// the local rule is the default, and only collision-free candidates can be
-/// applied from this sheet.
 struct CatalogUpdateReviewSheet: View {
-    let previews: [CatalogUpdatePreview]
-    let onApply: (Set<UUID>) async -> CatalogUpdateApplicationResult
+    let preview: CatalogUpdatePreview
+    let onApply: () async -> CatalogUpdateApplicationResult
 
     @Environment(\.dismiss) private var dismiss
-    @State private var selectedIDs: Set<UUID> = []
     @State private var isApplying = false
-    @State private var feedback: String?
-    @State private var feedbackIsError = false
-
-    private var selectableIDs: Set<UUID> {
-        Set(previews.filter(\.canApply).map(\.id))
-    }
+    @State private var result: CatalogUpdateApplicationResult?
+    @State private var comparisonHeight: CGFloat = 320
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Review Catalog Updates")
+            Text("Update \(preview.existing.name)?")
                 .font(.title2.weight(.semibold))
-
-            Text("Your local rules stay in place unless you select an update. Applying an update creates a restorable backup first.")
-                .foregroundColor(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+
+            if !preview.existing.isEnabled {
+                Text("This rule is off. The update takes effect when you turn it on.")
+                    .foregroundStyle(.secondary)
+            }
 
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 12) {
-                    ForEach(previews) { preview in
-                        updateRow(preview)
+                Grid(alignment: .topLeading, horizontalSpacing: 16, verticalSpacing: 10) {
+                    GridRow {
+                        Color.clear.frame(width: 0, height: 0).accessibilityHidden(true)
+                        Text("Current").accessibilityAddTraits(.isHeader)
+                        Text("With update").accessibilityAddTraits(.isHeader)
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+
+                    ForEach(preview.changes.indices, id: \.self) { index in
+                        let change = preview.changes[index]
+                        Divider().gridCellUnsizedAxes(.horizontal)
+                        GridRow {
+                            Text(change.title)
+                                .fontWeight(.medium)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: 112, alignment: .leading)
+                            changeValue(change.current, heading: String(localized: "Current"))
+                            changeValue(change.proposed, heading: String(localized: "With update"))
+                        }
+                        .accessibilityElement(children: .combine)
                     }
                 }
+                .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height in
+                    comparisonHeight = height
+                }
             }
-            .frame(minHeight: 160, maxHeight: 360)
+            .frame(height: min(comparisonHeight, 320))
 
-            if let feedback {
-                Text(feedback)
+            if preview.isPackManaged {
+                Text("Update this rule through its pack.")
                     .font(.callout)
-                    .foregroundColor(feedbackIsError ? .red : .secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(.secondary)
+            } else if let conflict = preview.conflictDescription {
+                Label(conflict, systemImage: "exclamationmark.triangle")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+
+            if let result {
+                feedback(for: result)
             }
 
             HStack {
-                Button("Keep Mine") { dismiss() }
-                    .keyboardShortcut(.cancelAction)
-                    .accessibilityIdentifier("catalog-update-keep-mine-button")
+                if result?.saveResult.success == true {
+                    Spacer()
+                    Button("Done") { dismiss() }
+                        .keyboardShortcut(.defaultAction)
+                        .accessibilityIdentifier("catalog-update-done-button")
+                } else {
+                    Button("Keep Current") { dismiss() }
+                        .keyboardShortcut(.cancelAction)
+                        .disabled(isApplying)
+                        .accessibilityIdentifier("catalog-update-keep-current-button")
 
-                Spacer()
+                    Spacer()
 
-                Button("Apply Catalog Update") {
-                    applySelectedUpdates()
+                    if isApplying {
+                        ProgressView()
+                            .controlSize(.small)
+                            .accessibilityLabel("Applying update")
+                    }
+                    Button("Apply Update", action: applyUpdate)
+                        .buttonStyle(.borderedProminent)
+                        .disabled(!preview.canApply || isApplying)
+                        .accessibilityIdentifier("catalog-update-apply-button")
                 }
-                .buttonStyle(.borderedProminent)
-                .disabled(selectedIDs.isEmpty || isApplying)
-                .accessibilityIdentifier("catalog-update-apply-button")
             }
         }
         .padding(24)
-        .frame(width: 580)
+        .frame(minWidth: 420, idealWidth: 520, maxWidth: 580)
+        .interactiveDismissDisabled(isApplying)
     }
 
-    private func updateRow(_ preview: CatalogUpdatePreview) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Toggle(isOn: selectionBinding(for: preview)) {
-                Text(preview.existing.name)
-                    .font(.headline)
-            }
-            .disabled(!preview.canApply || isApplying)
-            .accessibilityIdentifier("catalog-update-select-\(preview.id)")
-            .accessibilityLabel("Apply catalog update for \(preview.existing.name)")
+    private func changeValue(_ value: String, heading: String) -> some View {
+        let label = value.isEmpty ? String(localized: "None") : value
+        return Text(label)
+            .foregroundStyle(value.isEmpty ? .secondary : .primary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityLabel("\(heading), \(label)")
+    }
 
-            if !preview.affectedKeys.isEmpty {
-                Text("Affected keys: \(preview.affectedKeys.joined(separator: ", "))")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
+    private func feedback(for result: CatalogUpdateApplicationResult) -> some View {
+        let message: String = if result.saveResult.success {
+            switch result.saveResult.reloadResult?.disposition {
+            case .applied: String(localized: "Update applied.")
+            case .pending: String(localized: "Update saved. It takes effect when remapping resumes.")
+            default: String(localized: "Update saved.")
             }
-            Text("Affected layers: \(preview.affectedLayers.joined(separator: ", "))")
-                .font(.caption)
-                .foregroundColor(.secondary)
-
-            if preview.isPackManaged {
-                Label("Managed by its pack; update it through the pack.", systemImage: "lock.fill")
-                    .font(.caption)
-                    .foregroundColor(.orange)
-            } else if let conflict = preview.conflictDescription {
-                Label("Keep Mine required: \(conflict)", systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption)
-                    .foregroundColor(.orange)
-                    .fixedSize(horizontal: false, vertical: true)
-            } else {
-                Text("Collision-free merge: your supported settings are retained.")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-            }
+        } else {
+            CatalogUpdateFeedback.failureMessage(for: result.saveResult)
         }
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Color.secondary.opacity(0.08)))
+        return Text(message)
+            .font(.callout)
+            .foregroundColor(!result.saveResult.success && CatalogUpdateFeedback.isUnrecoveredFailure(result.saveResult) ? .red : .secondary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func selectionBinding(for preview: CatalogUpdatePreview) -> Binding<Bool> {
-        Binding(
-            get: { selectedIDs.contains(preview.id) },
-            set: { selected in
-                if selected { selectedIDs.insert(preview.id) }
-                else { selectedIDs.remove(preview.id) }
-            }
-        )
-    }
-
-    private func applySelectedUpdates() {
-        let ids = selectedIDs.intersection(selectableIDs)
-        guard !ids.isEmpty else { return }
+    private func applyUpdate() {
+        guard preview.canApply, !isApplying else { return }
         isApplying = true
-        feedback = nil
-        feedbackIsError = false
+        result = nil
         Task {
-            let result = await onApply(ids)
-            await MainActor.run {
-                isApplying = false
-                guard result.saveResult.success else {
-                    feedback = CatalogUpdateFeedback.failureMessage(for: result.saveResult)
-                    feedbackIsError = CatalogUpdateFeedback.isUnrecoveredFailure(result.saveResult)
-                    return
-                }
-                let disposition = switch result.saveResult.reloadResult?.disposition {
-                case .applied: String(localized: "Applied and running.")
-                case .pending: String(localized: "Saved; it will apply when the engine is available.")
-                case .rejected: String(localized: "The engine rejected the update; your prior rules were restored.")
-                case .failed: String(localized: "The engine could not apply the update; your prior rules were restored.")
-                case nil: String(localized: "Saved.")
-                }
-                let backup = result.backupPath.map { String(localized: " Backup: \($0)") } ?? ""
-                feedback = "\(disposition)\(backup)"
-                selectedIDs = []
-            }
+            result = await onApply()
+            isApplying = false
         }
     }
 }

@@ -9,8 +9,8 @@ extension RuntimeCoordinator {
         ruleCollectionsManager.catalogUpdatePreviews()
     }
 
-    func applyCatalogUpdates(ids: Set<UUID>) async -> CatalogUpdateApplicationResult {
-        let result = await ruleCollectionsManager.applyCatalogUpdates(ids: ids)
+    func applyCatalogUpdate(_ preview: CatalogUpdatePreview) async -> CatalogUpdateApplicationResult {
+        let result = await ruleCollectionsManager.applyCatalogUpdates(ids: [preview.id], reviewed: preview)
         if result.saveResult.success { refreshRuleMappings() }
         return result
     }

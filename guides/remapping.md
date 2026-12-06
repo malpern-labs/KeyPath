@@ -140,9 +140,6 @@ Caps Lock back off.
 1. Open **Caps Lock Remap** (Gallery or Rules)
 2. Under **Tap**, choose **⇪ Caps Word**
 
-New tap and hold choices appear automatically when they can be added without
-changing your existing shortcuts.
-
 Now tap Caps Lock and type. Letters come out in capitals, and `-` types as
 `_`. Space, punctuation, Return, or a pause end it. Numbers, Backspace and the
 arrow keys keep it on. Tap Caps Lock again to end it early.
@@ -161,6 +158,15 @@ Settings appear below the tap choice:
 Holding Caps Lock still does whatever you chose under **Hold**.
 The keyboard overlay shows `⇪W` on the Caps Lock keycap when tapping it runs Caps Word.
 Caps Lock and both Shift keys light up while Caps Word is on.
+
+### Updates to built-in rules
+
+New tap and hold choices appear automatically when they leave your shortcuts
+intact. If an update would change a shortcut, open **Rules** and choose
+**Review change** beside that rule. Compare **Current** and **With update**,
+then choose **Keep Current** to leave your shortcuts as they are or **Apply
+Update** to use the new behavior. KeyPath backs up your saved rules before
+applying the update.
 
 ### Right Option → Forward Delete
 

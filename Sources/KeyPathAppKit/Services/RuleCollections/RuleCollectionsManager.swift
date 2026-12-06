@@ -57,8 +57,7 @@ enum RulePersistenceResult {
 struct CatalogUpdatePreview: Identifiable, Equatable {
     let existing: RuleCollection
     let proposed: RuleCollection
-    let affectedKeys: [String]
-    let affectedLayers: [String]
+    let changes: [CatalogRuleChange]
     let conflictDescription: String?
     let isPackManaged: Bool
 
