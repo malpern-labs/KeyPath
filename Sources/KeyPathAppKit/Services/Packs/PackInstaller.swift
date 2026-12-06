@@ -1041,7 +1041,7 @@ public final class PackInstaller {
                 )
             } else if let collectionID = pack?.associatedCollectionID,
                       let collection = state.collections.first(where: { $0.id == collectionID }),
-                      !(await manager.confirmedDisableOfProvider(id: collectionID, name: collection.name))
+                      await !(manager.confirmedDisableOfProvider(id: collectionID, name: collection.name))
             {
                 throw InstallError.saveFailed(String(localized: "Disabling \(collection.name) was declined."))
             }
