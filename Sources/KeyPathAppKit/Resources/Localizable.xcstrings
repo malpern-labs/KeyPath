@@ -6385,6 +6385,15 @@
         }
       }
     },
+    "Both Shift keys" : {
+
+    },
+    "Both Shift keys already trigger Caps Word. Turn off Both Shift keys in Settings → General → Caps Word before enabling Backup Caps Lock." : {
+
+    },
+    "Both Shift keys still trigger Caps Word." : {
+
+    },
     "Both hands" : {
       "localizations" : {
         "en" : {
@@ -7246,6 +7255,9 @@
           }
         }
       }
+    },
+    "Caps Lock tap" : {
+
     },
     "Caps Lock types Escape when tapped and prepares Hyper when held." : {
       "localizations" : {
@@ -10906,6 +10918,9 @@
           }
         }
       }
+    },
+    "Currently used by Backup Caps Lock." : {
+
     },
     "Cursor Movement" : {
       "localizations" : {
@@ -18478,6 +18493,9 @@
         }
       }
     },
+    "Keep Backup Caps Lock" : {
+
+    },
     "Keep Current" : {
       "localizations" : {
         "ja" : {
@@ -19322,6 +19340,9 @@
           }
         }
       }
+    },
+    "KeyPath couldn’t save the Caps Word settings." : {
+
     },
     "KeyPath deactivated" : {
       "localizations" : {
@@ -34865,6 +34886,9 @@
         }
       }
     },
+    "This turns off Backup Caps Lock so the shortcut has one action." : {
+
+    },
     "This update includes various bug fixes and performance improvements." : {
       "localizations" : {
         "ja" : {
@@ -36165,12 +36189,6 @@
         }
       }
     },
-    "Typing keeps it on. Space, punctuation or Return end it." : {
-
-    },
-    "Typing max-retry-count gives MAX_RETRY_COUNT." : {
-
-    },
     "Typing sound volume" : {
       "localizations" : {
         "ja" : {
@@ -36903,6 +36921,9 @@
         }
       }
     },
+    "Use Caps Word" : {
+
+    },
     "Use Default Config" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -37011,6 +37032,9 @@
           }
         }
       }
+    },
+    "Use both Shift keys for Caps Word?" : {
+
     },
     "Use manual setup if automatic setup continues to fail" : {
       "localizations" : {

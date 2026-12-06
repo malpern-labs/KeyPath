@@ -19,16 +19,33 @@ public struct CapsWordOptions: Codable, Equatable, Sendable {
     /// Hyphens become underscores, for names like MAX_RETRY_COUNT. When off, `-` stays `-`
     /// and does not end Caps Word.
     public var underscoreForHyphen: Bool
+    /// Optional independent trigger. Only the physical left and right Shift count.
+    public var bothShiftTrigger: Bool
+    package struct TapRestoration: Codable, Equatable, Sendable {
+        package var output: String?
+        package var wasEnabled: Bool
 
-    public init(timeoutMs: Int = CapsWordOptions.defaultTimeoutMs, underscoreForHyphen: Bool = true) {
+        package init(output: String?, wasEnabled: Bool) {
+            self.output = output
+            self.wasEnabled = wasEnabled
+        }
+    }
+
+    package var tapRestoration: TapRestoration?
+    public static let physicalShiftVirtualKey = "kp-physical-both-shift-caps-word"
+
+    public init(timeoutMs: Int = CapsWordOptions.defaultTimeoutMs, underscoreForHyphen: Bool = true, bothShiftTrigger: Bool = false) {
         self.timeoutMs = timeoutMs
         self.underscoreForHyphen = underscoreForHyphen
+        self.bothShiftTrigger = bothShiftTrigger
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         timeoutMs = try container.decodeIfPresent(Int.self, forKey: .timeoutMs) ?? Self.defaultTimeoutMs
         underscoreForHyphen = try container.decodeIfPresent(Bool.self, forKey: .underscoreForHyphen) ?? true
+        bothShiftTrigger = try container.decodeIfPresent(Bool.self, forKey: .bothShiftTrigger) ?? false
+        tapRestoration = try container.decodeIfPresent(TapRestoration.self, forKey: .tapRestoration)
     }
 
     private static let letters = "abcdefghijklmnopqrstuvwxyz".map(String.init)

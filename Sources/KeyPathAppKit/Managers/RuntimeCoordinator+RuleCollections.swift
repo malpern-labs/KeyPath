@@ -52,11 +52,6 @@ extension RuntimeCoordinator {
         refreshRuleMappings()
     }
 
-    func updateCollectionCapsWordOptions(id: UUID, options: CapsWordOptions) async {
-        await ruleCollectionsManager.updateCollectionCapsWordOptions(id: id, options: options)
-        refreshRuleMappings()
-    }
-
     func updateCollectionHoldOutput(id: UUID, holdOutput: String) async {
         await ruleCollectionsManager.updateCollectionHoldOutput(id: id, holdOutput: holdOutput)
         refreshRuleMappings()

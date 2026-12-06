@@ -52,10 +52,6 @@ extension PackDetailView {
                 pickerTapSelection = liveSelection.tap
                 pickerHoldSelection = liveSelection.hold
             }
-            if let collectionID = pack.associatedCollectionID {
-                pickerCapsWord = kanataManager.underlyingManager.ruleCollectionsManager.ruleCollections
-                    .first(where: { $0.id == collectionID })?.configuration.tapHoldPickerConfig?.capsWord
-            }
             if let liveSingleKey {
                 singleKeySelection = liveSingleKey
             }

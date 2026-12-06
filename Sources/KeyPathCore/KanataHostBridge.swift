@@ -118,6 +118,19 @@ public final class KanataHostBridgePassthruRuntimeHandle: @unchecked Sendable {
 
     fileprivate typealias EngineIdleFunction = @convention(c) (UnsafeMutableRawPointer?) -> Bool
     private let engineIdleFunction: EngineIdleFunction?
+    private let modifierSequenceIdleFunction: EngineIdleFunction?
+    private let physicalShiftTriggerFunction: EngineIdleFunction?
+
+    public var isModifierSequenceIdle: Bool {
+        modifierSequenceIdleFunction?(runtimeHandle) ?? isEngineIdle
+    }
+
+    /// Best-effort activation: a full queue, a contended channel or an older
+    /// bridge drops this optional request. Never retire the keyboard runtime
+    /// or retry later, which could capitalize unrelated typing.
+    public func sendPhysicalShiftTrigger() {
+        _ = physicalShiftTriggerFunction?(runtimeHandle)
+    }
 
     /// True when the engine holds no undecided key, queued input or timed
     /// state; false while it is busy or when the bridge predates this query.
@@ -167,7 +180,9 @@ public final class KanataHostBridgePassthruRuntimeHandle: @unchecked Sendable {
         closeControlFunction: @escaping CloseControlFunction,
         inputMappedFunction: InputMappedFunction? = nil,
         identityModifierOwnersFunction: IdentityModifierOwnersFunction? = nil,
-        engineIdleFunction: EngineIdleFunction? = nil
+        engineIdleFunction: EngineIdleFunction? = nil,
+        modifierSequenceIdleFunction: EngineIdleFunction? = nil,
+        physicalShiftTriggerFunction: EngineIdleFunction? = nil
     ) {
         self.closeControlFunction = closeControlFunction
         self.bridgeHandle = bridgeHandle
@@ -179,6 +194,8 @@ public final class KanataHostBridgePassthruRuntimeHandle: @unchecked Sendable {
         self.inputMappedFunction = inputMappedFunction
         self.identityModifierOwnersFunction = identityModifierOwnersFunction
         self.engineIdleFunction = engineIdleFunction
+        self.modifierSequenceIdleFunction = modifierSequenceIdleFunction
+        self.physicalShiftTriggerFunction = physicalShiftTriggerFunction
     }
 
     deinit {
@@ -530,6 +547,10 @@ public enum KanataHostBridge {
             identityModifierOwnersFunction: dlsym(bridgeHandle, "keypath_kanata_bridge_passthru_identity_modifier_owners")
                 .map { unsafeBitCast($0, to: KanataHostBridgePassthruRuntimeHandle.IdentityModifierOwnersFunction.self) },
             engineIdleFunction: dlsym(bridgeHandle, "keypath_kanata_bridge_passthru_engine_is_idle")
+                .map { unsafeBitCast($0, to: KanataHostBridgePassthruRuntimeHandle.EngineIdleFunction.self) },
+            modifierSequenceIdleFunction: dlsym(bridgeHandle, "keypath_kanata_bridge_passthru_modifier_sequence_is_idle")
+                .map { unsafeBitCast($0, to: KanataHostBridgePassthruRuntimeHandle.EngineIdleFunction.self) },
+            physicalShiftTriggerFunction: dlsym(bridgeHandle, "keypath_kanata_bridge_passthru_physical_shift_trigger")
                 .map { unsafeBitCast($0, to: KanataHostBridgePassthruRuntimeHandle.EngineIdleFunction.self) }
         )
         return (.created(layerCount: runtimeLayerCount(runtimeHandle)), handle)

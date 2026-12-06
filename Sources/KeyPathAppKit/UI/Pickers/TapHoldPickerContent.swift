@@ -7,6 +7,8 @@ import SwiftUI
 #endif
 
 struct TapHoldPickerContent: View {
+    @Environment(KanataViewModel.self) private var runtime
+
     /// Preset options + initial selection. Nil renders an empty shell.
     /// Decoupled from `RuleCollection` so Gallery's Pack Detail (and any
     /// future caller) can construct a config directly without fabricating
@@ -16,15 +18,11 @@ struct TapHoldPickerContent: View {
     /// `@State` still tracks the selection — mounts outside Rules that want
     /// a live editor wired to external persistence can opt in as they land.
     let isEditable: Bool
+    let isCollectionEnabled: Bool
     let onSelectTapOutput: (String) -> Void
     let onSelectHoldOutput: (String) -> Void
-    let onChangeCapsWord: (CapsWordOptions) -> Void
 
     @State private var selectedTap: String
-    @State private var capsWord: CapsWordOptions
-    @State private var capsWordTimeoutSeconds: Double
-    @AppStorage(CapsWordCursorIndicator.preferenceKey) private var showCapsWordCursorIndicator = false
-    @State private var isDraggingCapsWordTimeout = false
     @State private var selectedHold: String
     @State private var showingCustomTapPopover = false
     @State private var showingCustomHoldPopover = false
@@ -34,18 +32,15 @@ struct TapHoldPickerContent: View {
     init(
         config: TapHoldPickerConfig?,
         isEditable: Bool = true,
+        isCollectionEnabled: Bool = true,
         onSelectTapOutput: @escaping (String) -> Void = { _ in },
-        onSelectHoldOutput: @escaping (String) -> Void = { _ in },
-        onChangeCapsWord: @escaping (CapsWordOptions) -> Void = { _ in }
+        onSelectHoldOutput: @escaping (String) -> Void = { _ in }
     ) {
         self.config = config
         self.isEditable = isEditable
+        self.isCollectionEnabled = isCollectionEnabled
         self.onSelectTapOutput = onSelectTapOutput
         self.onSelectHoldOutput = onSelectHoldOutput
-        self.onChangeCapsWord = onChangeCapsWord
-        let capsWord = config?.capsWord ?? CapsWordOptions()
-        _capsWord = State(initialValue: capsWord)
-        _capsWordTimeoutSeconds = State(initialValue: Double(capsWord.timeoutMs) / 1000)
         let tapOptions = config?.tapOptions ?? []
         let holdOptions = config?.holdOptions ?? []
         _selectedTap = State(initialValue: config?.selectedTapOutput ?? tapOptions.first?.output ?? "hyper")
@@ -111,65 +106,9 @@ struct TapHoldPickerContent: View {
         selectedTap != "caps" && selectedHold != "caps"
     }
 
-    private func saveCapsWordTimeout() {
-        let timeoutMs = Int(capsWordTimeoutSeconds) * 1000
-        guard isEditable, timeoutMs != capsWord.timeoutMs else { return }
-        capsWord.timeoutMs = timeoutMs
-        onChangeCapsWord(capsWord)
-    }
-
-    /// Caps Word settings, shown under the tap choices while Caps Word is selected.
-    private var capsWordSettings: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 12) {
-                Text("Turns off after")
-                Slider(
-                    value: $capsWordTimeoutSeconds,
-                    in: Double(CapsWordOptions.timeoutRangeMs.lowerBound / 1000) ... Double(CapsWordOptions.timeoutRangeMs.upperBound / 1000),
-                    step: 1
-                ) { editing in
-                    isDraggingCapsWordTimeout = editing
-                    if !editing { saveCapsWordTimeout() }
-                }
-                // Keyboard and VoiceOver changes never start a drag; save those as they happen.
-                .onChange(of: capsWordTimeoutSeconds) { _, _ in
-                    if !isDraggingCapsWordTimeout { saveCapsWordTimeout() }
-                }
-                .frame(maxWidth: 180)
-                .accessibilityLabel(String(localized: "Caps Word turns off after"))
-                .accessibilityValue(String(localized: "\(Int(capsWordTimeoutSeconds)) seconds"))
-                .accessibilityIdentifier("tap-hold-caps-word-timeout")
-                Text("\(Int(capsWordTimeoutSeconds)) s")
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-            }
-            Text("Typing keeps it on. Space, punctuation or Return end it.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Toggle(isOn: Binding(
-                get: { capsWord.underscoreForHyphen },
-                set: { newValue in
-                    guard isEditable else { return }
-                    capsWord.underscoreForHyphen = newValue
-                    onChangeCapsWord(capsWord)
-                }
-            )) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Hyphens become underscores")
-                    Text("Typing max-retry-count gives MAX_RETRY_COUNT.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .toggleStyle(.checkbox)
-            .accessibilityIdentifier("tap-hold-caps-word-underscore")
-            Toggle("Show indicator near the text cursor", isOn: $showCapsWordCursorIndicator)
-                .toggleStyle(.checkbox)
-                .disabled(!isEditable)
-                .accessibilityIdentifier("tap-hold-caps-word-cursor-indicator")
-        }
-        .font(.callout)
-        .padding(.top, 6)
+    private var capsWordUsesBothShifts: Bool {
+        runtime.ruleCollections.first { $0.id == RuleCollectionIdentifier.capsLockRemap }?
+            .configuration.tapHoldPickerConfig?.capsWord?.bothShiftTrigger == true
     }
 
     var body: some View {
@@ -243,11 +182,8 @@ struct TapHoldPickerContent: View {
                         .font(.caption)
                         .foregroundStyle(.tertiary)
                 }
-
-                if selectedTap == CapsWordOptions.tapOutput {
-                    capsWordSettings
-                }
             }
+            .opacity(isCollectionEnabled ? 1 : 0.55)
 
             Divider()
                 .padding(.vertical, 14)
@@ -322,9 +258,23 @@ struct TapHoldPickerContent: View {
                         .foregroundStyle(.tertiary)
                 }
             }
+            .opacity(isCollectionEnabled ? 1 : 0.55)
 
-            // Suggestion: Lost Caps Lock
-            if capsLockLost {
+            if tapOptions.contains(where: { $0.output == CapsWordOptions.tapOutput }) {
+                Divider()
+                    .padding(.vertical, 14)
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Caps Word")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.secondary)
+                    CapsWordSettingsSection(showsCapsLockTap: false)
+                        .disabled(!isEditable)
+                }
+            }
+
+            // The Backup Caps Lock shortcut is already taken when both Shifts trigger Caps Word.
+            if isCollectionEnabled, capsLockLost, !capsWordUsesBothShifts {
                 HStack(spacing: 8) {
                     Image(systemName: "lightbulb.fill")
                         .foregroundColor(.yellow)

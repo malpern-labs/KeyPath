@@ -17,6 +17,8 @@ bool keypath_kanata_bridge_validate_session_config_with_managed_caps(const char 
 bool keypath_kanata_bridge_validate_session_config_with_managed_caps_reserving(const char *config_path, const unsigned int *supported_usages, size_t supported_count, bool managed_caps, unsigned int reserved_usage, char *error_buffer, size_t error_buffer_len);
 bool keypath_kanata_bridge_passthru_is_input_mapped(unsigned int page, unsigned int code);
 bool keypath_kanata_bridge_passthru_engine_is_idle(void *runtime);
+bool keypath_kanata_bridge_passthru_modifier_sequence_is_idle(void *runtime);
+bool keypath_kanata_bridge_passthru_physical_shift_trigger(void *runtime);
 int keypath_kanata_bridge_passthru_identity_modifier_owners(void *runtime, unsigned int usage);
 void *keypath_kanata_bridge_create_runtime(const char *config_path, char *error_buffer, size_t error_buffer_len);
 bool keypath_kanata_bridge_initialize_output_sink(char *error_buffer, size_t error_buffer_len);

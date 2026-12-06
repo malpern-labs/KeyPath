@@ -209,6 +209,15 @@ public struct KanataConfiguration: Sendable {
             }
         }.joined(separator: "\n")
         let fakeKeysBlock = renderFakeKeysBlock(extraLayers, holdMarkers: holdMarkers)
+        // A virtual action leaves both physical Shift mappings untouched. Its
+        // presence in the live engine config is the session worker's opt-in.
+        let physicalShiftCapsWordBlock: String = {
+            guard !enabledCollections.contains(where: { $0.id == RuleCollectionIdentifier.backupCapsLock }),
+                  let options = resolvedCollections.first(where: { $0.id == RuleCollectionIdentifier.capsLockRemap })?
+                  .configuration.tapHoldPickerConfig?.capsWord, options.bothShiftTrigger
+            else { return "" }
+            return "(defvirtualkeys \(CapsWordOptions.physicalShiftVirtualKey) \(options.kanataAction))"
+        }()
         let aliasBlock = renderAliasBlock(mergedAliasDefinitions)
         let chordsBlock = renderChordsBlock(chordMappings)
         let preservedChordGroupsBlock = renderChordGroupsBlock(inputs.chordGroups)
@@ -248,6 +257,7 @@ public struct KanataConfiguration: Sendable {
             baseLayerBlock,
             additionalLayerBlocks,
             fakeKeysBlock,
+            physicalShiftCapsWordBlock,
             chordsBlock,
             preservedSequencesBlock,
             preservedChordGroupsBlock,

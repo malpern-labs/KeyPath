@@ -454,6 +454,14 @@ public final class ConfigurationService {
                 preferenceDefaults: preferenceDefaults,
                 inputs: persistedInputs
             )
+            if ruleCollections.contains(where: { $0.id == RuleCollectionIdentifier.backupCapsLock && $0.isEnabled }),
+               ruleCollections.first(where: { $0.id == RuleCollectionIdentifier.capsLockRemap })?
+               .configuration.tapHoldPickerConfig?.capsWord?.bothShiftTrigger == true
+            {
+                throw KeyPathError.configuration(.validationFailed(errors: [
+                    String(localized: "Both Shift keys already trigger Caps Word. Turn off Both Shift keys in Settings → General → Caps Word before enabling Backup Caps Lock.")
+                ]))
+            }
             let newConfig = try await preparedConfiguration(
                 ruleCollections: ruleCollections, customRules: customRules,
                 leaderKeyPreference: leaderKeyPreference ?? persistedLeaderPreference(in: preferenceDefaults),

@@ -3,6 +3,48 @@ import KeyPathCore
 import XCTest
 
 final class SessionOutputStateTests: XCTestCase {
+    func testPhysicalShiftsTriggerOncePerBothDownEpisodeInEitherOrder() {
+        for (first, second): (UInt16, UInt16) in [(56, 60), (60, 56)] {
+            var trigger = SessionPhysicalShiftTrigger()
+            let firstFlag = SessionKeyMap.deviceModifierFlag(for: first == 56 ? 225 : 229)
+            let secondFlag = SessionKeyMap.deviceModifierFlag(for: second == 56 ? 225 : 229)
+            XCTAssertFalse(trigger.receive(keyCode: first, isFlagsChanged: true, flags: firstFlag))
+            XCTAssertTrue(trigger.receive(keyCode: second, isFlagsChanged: true, flags: firstFlag | secondFlag))
+            XCTAssertFalse(trigger.receive(keyCode: second, isFlagsChanged: true, flags: firstFlag | secondFlag))
+            XCTAssertFalse(trigger.receive(keyCode: first, isFlagsChanged: true, flags: secondFlag))
+            XCTAssertTrue(trigger.receive(keyCode: first, isFlagsChanged: true, flags: firstFlag | secondFlag))
+            XCTAssertFalse(trigger.receive(keyCode: first, isFlagsChanged: true, flags: 0))
+            XCTAssertFalse(trigger.receive(keyCode: second, isFlagsChanged: true, flags: 0))
+        }
+    }
+
+    func testMissedPhysicalShiftReleaseDoesNotTurnOppositeSideAloneIntoTrigger() {
+        for (first, second): (UInt16, UInt16) in [(56, 60), (60, 56)] {
+            var trigger = SessionPhysicalShiftTrigger()
+            let firstFlag = SessionKeyMap.deviceModifierFlag(for: first == 56 ? 225 : 229)
+            let secondFlag = SessionKeyMap.deviceModifierFlag(for: second == 56 ? 225 : 229)
+            XCTAssertFalse(trigger.receive(keyCode: first, isFlagsChanged: true, flags: firstFlag))
+            // The first keyboard disconnects, so its release never arrives.
+            XCTAssertFalse(trigger.receive(keyCode: second, isFlagsChanged: true, flags: secondFlag))
+            XCTAssertFalse(trigger.receive(keyCode: second, isFlagsChanged: true, flags: 0))
+            // Seeing the other side's flag still cannot establish its press.
+            XCTAssertFalse(trigger.receive(keyCode: first, isFlagsChanged: true, flags: firstFlag | secondFlag))
+            XCTAssertTrue(trigger.receive(keyCode: second, isFlagsChanged: true, flags: firstFlag | secondFlag))
+        }
+    }
+
+    func testHomeRowAndAggregateShiftCannotEstablishPhysicalPresses() {
+        var trigger = SessionPhysicalShiftTrigger()
+        let both = SessionKeyMap.deviceModifierFlag(for: 225) | SessionKeyMap.deviceModifierFlag(for: 229)
+        XCTAssertFalse(trigger.receive(keyCode: 2, isFlagsChanged: false, flags: both))
+        XCTAssertFalse(trigger.receive(keyCode: 40, isFlagsChanged: true, flags: both))
+        XCTAssertFalse(trigger.receive(keyCode: 56, isFlagsChanged: false, flags: both))
+        XCTAssertFalse(trigger.receive(keyCode: 56, isFlagsChanged: true, flags: 1 << 17))
+        // A right press cannot infer a left press that predated the worker.
+        XCTAssertFalse(trigger.receive(keyCode: 60, isFlagsChanged: true, flags: both))
+        XCTAssertTrue(trigger.receive(keyCode: 56, isFlagsChanged: true, flags: both))
+    }
+
     func testFunctionKeyFlagDoesNotBecomePhysicalFnOnRemappedLetter() {
         var state = SessionPhysicalModifierState()
         let function: UInt64 = 1 << 23

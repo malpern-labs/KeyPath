@@ -1,5 +1,30 @@
 import Foundation
 
+/// Observes only physical Shift transitions after the worker has excluded its
+/// own output and other apps' injected events. Aggregate Shift and home-row
+/// modifier outputs cannot establish a physical press.
+public struct SessionPhysicalShiftTrigger: Sendable {
+    private var held: Set<UInt16> = []
+
+    public init() {}
+
+    public mutating func receive(keyCode: UInt16, isFlagsChanged: Bool, flags: UInt64) -> Bool {
+        guard isFlagsChanged, keyCode == 56 || keyCode == 60 else { return false }
+        // A release can disappear when a keyboard disconnects. Device flags
+        // may revoke a tracked side, but only that side's own event can add it.
+        if flags & SessionKeyMap.deviceModifierFlag(for: 225) == 0 { held.remove(56) }
+        if flags & SessionKeyMap.deviceModifierFlag(for: 229) == 0 { held.remove(60) }
+        let wasBothDown = held.count == 2
+        let usage: UInt32 = keyCode == 56 ? 225 : 229
+        if flags & SessionKeyMap.deviceModifierFlag(for: usage) != 0 {
+            held.insert(keyCode)
+        } else {
+            held.remove(keyCode)
+        }
+        return !wasBothDown && held.count == 2
+    }
+}
+
 /// Function-key events carry the Function flag even when physical Fn is not
 /// held. Only Fn's own flagsChanged event establishes passthrough Fn state.
 public struct SessionPhysicalModifierState: Sendable {

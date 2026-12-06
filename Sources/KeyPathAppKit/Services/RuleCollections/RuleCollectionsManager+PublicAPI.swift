@@ -260,6 +260,25 @@ extension RuleCollectionsManager {
                     }
                 }
 
+                let capsRemapIndex = ruleCollections.firstIndex { $0.id == RuleCollectionIdentifier.capsLockRemap }
+                let replacesCapsWord = id == RuleCollectionIdentifier.backupCapsLock && isEnabled
+                    && capsRemapIndex.map { ruleCollections[$0].configuration.tapHoldPickerConfig?.capsWord?.bothShiftTrigger == true } == true
+                if replacesCapsWord {
+                    let context = RuleConflictContext(
+                        newRule: RuleConflictSourceSnapshot(from: .collection(candidate)),
+                        existingRule: RuleConflictSourceSnapshot(
+                            name: String(localized: "Caps Word"), icon: "shift",
+                            summary: "", mappings: [ConflictMapping(input: "lsft rsft", output: String(localized: "Caps Word"))]
+                        ),
+                        conflictingKeys: ["lsft rsft"]
+                    )
+                    guard await onConflictResolution?(context) == .keepNew else {
+                        return .failure(KeyPathError.configuration(.validationFailed(errors: [
+                            String(localized: "Both Shift keys still trigger Caps Word.")
+                        ])))
+                    }
+                }
+
                 var prerequisiteProviderIDs: [UUID] = []
                 if isEnabled {
                     guard let confirmedProviderIDs = await confirmedPrerequisiteProviderIDs(
@@ -304,6 +323,14 @@ extension RuleCollectionsManager {
                             }
                         }
                     }
+                }
+
+                if replacesCapsWord,
+                   let index = ruleCollections.firstIndex(where: { $0.id == RuleCollectionIdentifier.capsLockRemap }),
+                   var options = ruleCollections[index].configuration.tapHoldPickerConfig?.capsWord
+                {
+                    options.bothShiftTrigger = false
+                    ruleCollections[index].configuration.updateCapsWordOptions(options)
                 }
 
                 for index in ruleCollections.indices where
@@ -545,13 +572,6 @@ extension RuleCollectionsManager {
     func updateCollectionTapOutput(id: UUID, tapOutput: String) async {
         _ = await updateCollectionSettings(id: id) { rule in
             rule.configuration.updateSelectedTapOutput(tapOutput)
-        }
-    }
-
-    /// Update a tap-hold picker collection's Caps Word settings
-    func updateCollectionCapsWordOptions(id: UUID, options: CapsWordOptions) async {
-        _ = await updateCollectionSettings(id: id) { rule in
-            rule.configuration.updateCapsWordOptions(options)
         }
     }
 
