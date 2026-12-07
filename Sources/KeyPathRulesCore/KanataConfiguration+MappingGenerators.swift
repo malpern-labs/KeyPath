@@ -197,19 +197,12 @@ package extension KanataConfiguration {
             .filter(\.isEnabled)
             .filter { !isTapMode || $0.key.lowercased() != "esc" }
             .map { mapping in
-                let kanata = if isTapMode {
-                    "(multi \(mapping.action.kanataOutput) (push-msg \"layer:base\"))"
-                } else {
-                    mapping.action.kanataOutput
-                }
-                return KeyMapping(
-                    input: mapping.key,
-                    action: .rawKanata(kanata)
-                )
+                KeyMapping(input: mapping.key, action: .rawKanata(mapping.action.kanataOutput))
             }
 
         if isTapMode {
-            mappings.append(KeyMapping(input: "esc", action: .rawKanata("(multi XX (push-msg \"layer:base\"))")))
+            // Keep the no-op in an action expression so the key converter preserves it.
+            mappings.append(KeyMapping(input: "esc", action: .rawKanata("(multi XX)")))
         }
 
         return mappings

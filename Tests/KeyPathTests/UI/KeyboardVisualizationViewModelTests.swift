@@ -22,6 +22,35 @@ final class KeyboardVisualizationViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.currentLayerName, "base")
     }
 
+    func testReleasingPreviewActivatorKeepsConfirmedOneShotLayer() {
+        let viewModel = KeyboardVisualizationViewModel()
+        viewModel.layerPreviewActivators = [49] // Space
+        viewModel.showLayerPreview("nav")
+        XCTAssertEqual(viewModel.currentLayerName, "nav")
+        XCTAssertEqual(viewModel.liveLayerName, "base")
+
+        viewModel.updateLayer("nav")
+        viewModel.handleTcpKeyInput(key: "spc", action: "release")
+        XCTAssertFalse(viewModel.isShowingLayerPreview)
+        XCTAssertEqual(viewModel.currentLayerName, "nav")
+        XCTAssertEqual(viewModel.liveLayerName, "nav")
+
+        viewModel.updateLayer("base")
+        XCTAssertEqual(viewModel.currentLayerName, "base")
+    }
+
+    func testReleasingUnconfirmedPreviewRestoresLiveLayer() {
+        let viewModel = KeyboardVisualizationViewModel()
+        viewModel.layerPreviewActivators = [49] // Space
+        viewModel.updateLayer("nav")
+        viewModel.showLayerPreview("window")
+
+        viewModel.handleTcpKeyInput(key: "spc", action: "release")
+        XCTAssertFalse(viewModel.isShowingLayerPreview)
+        XCTAssertEqual(viewModel.currentLayerName, "nav")
+        XCTAssertEqual(viewModel.liveLayerName, "nav")
+    }
+
     // MARK: - TCP-Based Key Press/Release Tests
 
     func testTcpKeyPressAddsToPressed() async {

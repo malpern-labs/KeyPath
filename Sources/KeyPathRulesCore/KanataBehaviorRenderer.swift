@@ -14,7 +14,7 @@ public struct HyperLinkedLayerInfo: Equatable, Sendable {
 }
 
 public extension KeyAction {
-    /// A plain momentary layer action, before adding engine notification wrappers.
+    /// A plain momentary layer action.
     var heldLayerName: String? {
         guard case let .rawKanata(action) = self,
               let match = action.wholeMatch(of: #/\(layer-while-held\s+([\w-]+)\)/#)
@@ -308,10 +308,7 @@ public enum KanataBehaviorRenderer {
             switch layerInfo.triggerMode {
             case .hold:
                 components.append("(layer-while-held \(layerName))")
-                components.append("(on-press-fakekey kp-layer-\(layerName)-enter tap)")
-                components.append("(on-release-fakekey kp-layer-\(layerName)-exit tap)")
             case .tap:
-                components.append("(on-press-fakekey kp-layer-\(layerName)-enter tap)")
                 components.append("(one-shot-pause-processing 10)")
                 components.append("(one-shot-press 5000 (layer-while-held \(layerName)))")
             }

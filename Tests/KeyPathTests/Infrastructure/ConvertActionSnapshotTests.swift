@@ -65,8 +65,7 @@ struct ConvertActionSnapshotTests {
             HyperLinkedLayerInfo(layerName: "nav", triggerMode: .hold),
         ])
         #expect(result.contains("(multi lctl lmet lalt lsft (layer-while-held nav)"))
-        #expect(result.contains("(on-press-fakekey kp-layer-nav-enter tap)"))
-        #expect(result.contains("(on-release-fakekey kp-layer-nav-exit tap)"))
+        #expect(!result.contains("kp-layer-"))
     }
 
     @Test("hyper with tap-mode linked layer")
@@ -75,7 +74,7 @@ struct ConvertActionSnapshotTests {
             HyperLinkedLayerInfo(layerName: "symbols", triggerMode: .tap),
         ])
         #expect(result.contains("(multi lctl lmet lalt lsft"))
-        #expect(result.contains("(on-press-fakekey kp-layer-symbols-enter tap)"))
+        #expect(!result.contains("kp-layer-"))
         #expect(result.contains("(one-shot-press 5000 (layer-while-held symbols))"))
     }
 

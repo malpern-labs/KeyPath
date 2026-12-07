@@ -208,7 +208,7 @@ public struct KanataConfiguration: Sendable {
                 return "_"
             }
         }.joined(separator: "\n")
-        let fakeKeysBlock = renderFakeKeysBlock(extraLayers, holdMarkers: holdMarkers)
+        let heldLayerMarkersBlock = renderHeldLayerMarkersBlock(holdMarkers)
         // A virtual action leaves both physical Shift mappings untouched. Its
         // presence in the live engine config is the session worker's opt-in.
         let physicalShiftCapsWordBlock: String = {
@@ -256,7 +256,7 @@ public struct KanataConfiguration: Sendable {
             aliasBlock, // Must come before layers that reference aliases (e.g., @kp-ac-spc)
             baseLayerBlock,
             additionalLayerBlocks,
-            fakeKeysBlock,
+            heldLayerMarkersBlock,
             physicalShiftCapsWordBlock,
             chordsBlock,
             preservedSequencesBlock,

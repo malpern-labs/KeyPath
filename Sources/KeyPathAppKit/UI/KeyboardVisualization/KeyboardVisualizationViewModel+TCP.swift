@@ -279,25 +279,10 @@ extension KeyboardVisualizationViewModel {
             return
         }
 
-        // Parse layer messages: "layer:nav", "layer:base"
-        // These come from push-msg fake keys used by momentary layer activators
+        // Legacy and hand-written configs can still report layers with push-msg.
         if message.hasPrefix("layer:") {
             let layerName = String(message.dropFirst(6)).trimmingCharacters(in: .whitespaces)
             AppLogger.shared.info("🗂️ [KeyboardViz] Layer push message: '\(layerName)'")
-            if isShowingLayerPreview {
-                prePreviewLayerName = layerName
-                if layerName.lowercased() != currentPreviewTargetLayer.lowercased() {
-                    isShowingLayerPreview = false
-                    currentPreviewTargetLayer = ""
-                    layerPreviewTask?.cancel()
-                    layerPreviewTask = nil
-                    AppLogger.shared.debug("🗂️ [KeyboardViz] Preview ended — kanata switched to '\(layerName)'")
-                    updateLayer(layerName)
-                } else {
-                    AppLogger.shared.debug("🗂️ [KeyboardViz] Preview active — kanata confirmed '\(layerName)'")
-                }
-                return
-            }
             updateLayer(layerName)
             return
         }
@@ -624,23 +609,17 @@ extension KeyboardVisualizationViewModel {
             try? await Task.sleep(for: .milliseconds(50))
             guard let self, !Task.isCancelled, editingLayerName == nil else { return }
             guard keyVisualStates[keyCode]?.isPressed == true else { return }
-            prePreviewLayerName = currentLayerName
-            isShowingLayerPreview = true
-            currentPreviewTargetLayer = targetLayer
-            updateLayer(targetLayer)
+            showLayerPreview(targetLayer)
         }
     }
 
     private func cancelLayerPreviewIfActivator(_ keyCode: UInt16) {
         guard layerPreviewActivators.contains(keyCode) else { return }
 
-        layerPreviewTask?.cancel()
-        layerPreviewTask = nil
-
-        if isShowingLayerPreview {
-            isShowingLayerPreview = false
-            currentPreviewTargetLayer = ""
-            updateLayer(prePreviewLayerName)
+        let wasShowingPreview = isShowingLayerPreview
+        clearLayerPreview()
+        if wasShowingPreview {
+            updateLayer(liveLayerName)
         }
     }
 }
