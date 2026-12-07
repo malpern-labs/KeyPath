@@ -9,11 +9,14 @@
 Bundled Kanata emits `LayerChange` for held and one-shot layers on KeyPath's
 session control socket. Generated bindings rely on that event for layer changes.
 A chained one-shot can return to its parent layer before returning to Base, so
-the generator lets Kanata report the resulting layer.
+the generator lets Kanata report the resulting layer. Escape still dismisses the
+HUD. The overlay uses the resulting engine layer, including when a physical
+hold keeps that layer active.
 
 The generator still uses virtual hold markers when a physical hold and a
 one-shot can enter the same layer. Existing configs can still send layer
-messages, and the listener still queries the current layer on reconnect and
+messages. Escape clears their display override using the last reported engine
+layer. The listener still queries the current layer on reconnect and
 periodically to recover missed events. The remaining cleanup is in the app's
 layer observers.
 

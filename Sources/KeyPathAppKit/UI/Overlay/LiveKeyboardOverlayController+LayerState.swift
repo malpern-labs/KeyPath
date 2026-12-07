@@ -70,10 +70,13 @@ extension LiveKeyboardOverlayController {
                     )
                 }
 
-                // Allow physical Escape to always dismiss momentary/one-shot layer state.
-                // This recovers from missed layer-exit notifications.
-                if Self.isEscapeKeyName(key), viewModel.liveLayerName.lowercased() != "base" {
-                    _ = ActionDispatcher.shared.dispatch(message: "layer:base")
+                // A legacy layer message can outlive its override when Kanata's
+                // layer never changed. Escape restores the last engine layer.
+                if KeyboardVisualizationViewModel.kanataNameToKeyCode(key) == 53,
+                   let engineLayer = ruleCollectionsManager?.currentLayerName,
+                   engineLayer.caseInsensitiveCompare(viewModel.liveLayerName) != .orderedSame
+                {
+                    handleLayerChange(engineLayer, source: .kanata)
                 }
             }
         }
@@ -120,12 +123,4 @@ extension LiveKeyboardOverlayController {
         "capslock",
         "fn",
     ]
-
-    static func isEscapeKeyName(_ key: String) -> Bool {
-        if let keyCode = KeyboardVisualizationViewModel.kanataNameToKeyCode(key) {
-            return keyCode == 53
-        }
-        let normalized = key.lowercased()
-        return normalized == "esc" || normalized == "escape"
-    }
 }
