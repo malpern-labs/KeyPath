@@ -49,7 +49,7 @@ PHYSICAL KEYBOARD LAYOUT - DEFSRC
   down  left  right up   
 
   ;; === One-Shot Cancel (Esc) ===
-  ;; Cancels one-shot layers and returns to base
+  ;; Cancels the active one-shot layer
   ;; (no mappings)
 )
 #|
@@ -62,7 +62,6 @@ ALIAS DEFINITIONS (defalias)
   ;; --- Layer Activators ---
   layer_nav_spc (tap-hold $tap-timeout $hold-timeout spc
     (multi
-      (on-press-fakekey kp-layer-nav-enter tap)
       (one-shot-pause-processing 10)
       (one-shot-press 65000 (layer-while-held nav))))  ;; tap: spc  hold: Navigation layer
 
@@ -103,42 +102,31 @@ LAYER DEFINITIONS
   down  left  right up   
 
   ;; === One-Shot Cancel (Esc) ===
-  ;; Cancels one-shot layers and returns to base
+  ;; Cancels the active one-shot layer
   ;; (no mappings)
 )
 (deflayer nav
   ;; === Momentary Layer Switch ===
   ;; Input: space
   ;; Activates: Navigation
-                                                                                                                (multi (release-layer nav) XX (push-msg "layer:base"))                                                                                                              
+                                                                (multi (release-layer nav) XX)                                                              
 
   ;; === Collection: macOS Function Keys (enabled) ===
   ;; UUID: <UUID>
   ;; Description: Preserves brightness, volume, media, and system control keys (F1-F12).
-  (multi (release-layer nav) XX (push-msg "layer:base")) (multi (release-layer nav) XX (push-msg "layer:base")) (multi (release-layer nav) XX (push-msg "layer:base")) (multi (release-layer nav) XX (push-msg "layer:base")) (multi (release-layer nav) XX (push-msg "layer:base")) (multi (release-layer nav) XX (push-msg "layer:base")) (multi (release-layer nav) XX (push-msg "layer:base")) (multi (release-layer nav) XX (push-msg "layer:base")) (multi (release-layer nav) XX (push-msg "layer:base")) (multi (release-layer nav) XX (push-msg "layer:base")) (multi (release-layer nav) XX (push-msg "layer:base")) (multi (release-layer nav) XX (push-msg "layer:base"))
+  (multi (release-layer nav) XX) (multi (release-layer nav) XX) (multi (release-layer nav) XX) (multi (release-layer nav) XX) (multi (release-layer nav) XX) (multi (release-layer nav) XX) (multi (release-layer nav) XX) (multi (release-layer nav) XX) (multi (release-layer nav) XX) (multi (release-layer nav) XX) (multi (release-layer nav) XX) (multi (release-layer nav) XX)
 
   ;; === Collection: Vim - Apple Keyboard Shortcuts (enabled) ===
   ;; UUID: <UUID>
   ;; Description: Access familiar macOS shortcuts using Vim keys. Hold Leader + hjkl for arrows, y/p for copy/paste, u for undo, and more.
-  (multi (release-layer nav) XX (push-msg "layer:base"))
-  (multi (release-layer nav) XX (push-msg "layer:base"))                 (multi (release-layer nav) XX (push-msg "layer:base"))                 (multi (release-layer nav) XX (push-msg "layer:base"))                 (multi (release-layer nav) XX (push-msg "layer:base"))                 (multi (release-layer nav) (multi lmet right) (push-msg "layer:base")) (multi (release-layer nav) XX (push-msg "layer:base"))                 (multi (release-layer nav) XX (push-msg "layer:base"))                 (multi (release-layer nav) XX (push-msg "layer:base"))                 (multi (release-layer nav) XX (push-msg "layer:base"))                 (multi (release-layer nav) XX (push-msg "layer:base"))                 (multi (release-layer nav) (multi lmet left) (push-msg "layer:base"))  (multi (release-layer nav) XX (push-msg "layer:base"))                 (multi (release-layer nav) XX (push-msg "layer:base"))                 (multi (release-layer nav) XX (push-msg "layer:base"))                
-  (multi (release-layer nav) XX (push-msg "layer:base"))                  (multi (release-layer nav) XX (push-msg "layer:base"))                  (multi (release-layer nav) XX (push-msg "layer:base"))                  (multi (release-layer nav) XX (push-msg "layer:base"))                  (multi (release-layer nav) (multi lmet lsft z) (push-msg "layer:base")) (multi (release-layer nav) XX (push-msg "layer:base"))                  (multi (release-layer nav) (multi lmet c) (push-msg "layer:base"))      (multi (release-layer nav) @fork_nav_u (push-msg "layer:base"))         (multi (release-layer nav) XX (push-msg "layer:base"))                  (multi (release-layer nav) @fork_nav_o (push-msg "layer:base"))         (multi (release-layer nav) (multi lmet v) (push-msg "layer:base"))      (multi (release-layer nav) XX (push-msg "layer:base"))                  (multi (release-layer nav) XX (push-msg "layer:base"))                  (multi (release-layer nav) XX (push-msg "layer:base"))                 
-  (multi (release-layer nav) @fork_nav_a (push-msg "layer:base")) (multi (release-layer nav) XX (push-msg "layer:base"))          (multi (release-layer nav) @fork_nav_d (push-msg "layer:base")) (multi (release-layer nav) XX (push-msg "layer:base"))          (multi (release-layer nav) @fork_nav_g (push-msg "layer:base")) (multi (release-layer nav) left (push-msg "layer:base"))        (multi (release-layer nav) down (push-msg "layer:base"))        (multi (release-layer nav) up (push-msg "layer:base"))          (multi (release-layer nav) right (push-msg "layer:base"))       (multi (release-layer nav) XX (push-msg "layer:base"))          (multi (release-layer nav) XX (push-msg "layer:base"))          (multi (release-layer nav) XX (push-msg "layer:base"))         
-  (multi (release-layer nav) XX (push-msg "layer:base"))             (multi (release-layer nav) del (push-msg "layer:base"))            (multi (release-layer nav) XX (push-msg "layer:base"))             (multi (release-layer nav) XX (push-msg "layer:base"))             (multi (release-layer nav) XX (push-msg "layer:base"))             (multi (release-layer nav) @fork_nav_n (push-msg "layer:base"))    (multi (release-layer nav) XX (push-msg "layer:base"))             (multi (release-layer nav) XX (push-msg "layer:base"))             (multi (release-layer nav) XX (push-msg "layer:base"))             (multi (release-layer nav) (multi lmet f) (push-msg "layer:base"))
-  (multi (release-layer nav) XX (push-msg "layer:base")) (multi (release-layer nav) XX (push-msg "layer:base")) (multi (release-layer nav) XX (push-msg "layer:base")) (multi (release-layer nav) XX (push-msg "layer:base"))
+  (multi (release-layer nav) XX)
+  (multi (release-layer nav) XX)                 (multi (release-layer nav) XX)                 (multi (release-layer nav) XX)                 (multi (release-layer nav) XX)                 (multi (release-layer nav) (multi lmet right)) (multi (release-layer nav) XX)                 (multi (release-layer nav) XX)                 (multi (release-layer nav) XX)                 (multi (release-layer nav) XX)                 (multi (release-layer nav) XX)                 (multi (release-layer nav) (multi lmet left))  (multi (release-layer nav) XX)                 (multi (release-layer nav) XX)                 (multi (release-layer nav) XX)                
+  (multi (release-layer nav) XX)                  (multi (release-layer nav) XX)                  (multi (release-layer nav) XX)                  (multi (release-layer nav) XX)                  (multi (release-layer nav) (multi lmet lsft z)) (multi (release-layer nav) XX)                  (multi (release-layer nav) (multi lmet c))      (multi (release-layer nav) @fork_nav_u)         (multi (release-layer nav) XX)                  (multi (release-layer nav) @fork_nav_o)         (multi (release-layer nav) (multi lmet v))      (multi (release-layer nav) XX)                  (multi (release-layer nav) XX)                  (multi (release-layer nav) XX)                 
+  (multi (release-layer nav) @fork_nav_a) (multi (release-layer nav) XX)          (multi (release-layer nav) @fork_nav_d) (multi (release-layer nav) XX)          (multi (release-layer nav) @fork_nav_g) (multi (release-layer nav) left)        (multi (release-layer nav) down)        (multi (release-layer nav) up)          (multi (release-layer nav) right)       (multi (release-layer nav) XX)          (multi (release-layer nav) XX)          (multi (release-layer nav) XX)         
+  (multi (release-layer nav) XX)             (multi (release-layer nav) del)            (multi (release-layer nav) XX)             (multi (release-layer nav) XX)             (multi (release-layer nav) XX)             (multi (release-layer nav) @fork_nav_n)    (multi (release-layer nav) XX)             (multi (release-layer nav) XX)             (multi (release-layer nav) XX)             (multi (release-layer nav) (multi lmet f))
+  (multi (release-layer nav) XX) (multi (release-layer nav) XX) (multi (release-layer nav) XX) (multi (release-layer nav) XX)
 
   ;; === One-Shot Cancel (Esc) ===
-  ;; Cancels one-shot layers and returns to base
+  ;; Cancels the active one-shot layer
   ;; (no mappings)
-)
-#|
-================================================================================
-VIRTUAL KEYS (deffakekeys)
-================================================================================
-|#
-
-;; Used to broadcast layer changes via TCP (layer-while-held doesn't do this natively)
-(deffakekeys
-  kp-layer-nav-enter (push-msg "layer:nav")
-  kp-layer-nav-exit (push-msg "layer:base")
 )

@@ -260,27 +260,19 @@ extension KanataConfiguration {
         return action
     }
 
-    /// Render deffakekeys block for layer change notifications.
-    /// Creates fake keys that send push-msg when layers are entered/exited,
-    /// working around Kanata's limitation where layer-while-held doesn't broadcast LayerChange TCP messages.
-    static func renderFakeKeysBlock(_ layers: [RuleCollectionLayer], holdMarkers: [String]) -> String {
-        guard !layers.isEmpty else { return "" }
+    /// Track physical holds for layers that can also be activated as one-shots.
+    static func renderHeldLayerMarkersBlock(_ holdMarkers: [String]) -> String {
+        guard !holdMarkers.isEmpty else { return "" }
         var lines = [
             "#|",
             "================================================================================",
-            "VIRTUAL KEYS (deffakekeys)",
+            "HELD LAYER MARKERS (deffakekeys)",
             "================================================================================",
             "|#",
             "",
-            ";; Used to broadcast layer changes via TCP (layer-while-held doesn't do this natively)",
+            ";; Keep mappings on physically held layers from consuming the layer as a one-shot",
             "(deffakekeys"
         ]
-        // Add enter/exit fake keys for each non-base layer
-        for layer in layers {
-            let layerName = layer.kanataName
-            lines.append("  kp-layer-\(layerName)-enter (push-msg \"layer:\(layerName)\")")
-            lines.append("  kp-layer-\(layerName)-exit (push-msg \"layer:base\")")
-        }
         lines.append(contentsOf: holdMarkers.map { "  \($0) XX" })
         lines.append(")")
         return lines.joined(separator: "\n") + "\n"

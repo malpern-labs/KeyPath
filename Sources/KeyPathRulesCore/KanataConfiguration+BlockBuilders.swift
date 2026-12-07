@@ -86,14 +86,14 @@ extension KanataConfiguration {
                 switch navActivationMode {
                 case .holdToShow:
                     // Hold-to-show: layer deactivates on key release (standard layer-while-held)
-                    "(tap-hold $tap-timeout \(navHoldTimeoutToken) \(tapOutput)\n    (multi\n      (layer-while-held \(layerName))\n      (on-press-fakekey kp-layer-\(layerName)-enter tap)\n      (on-release-fakekey kp-layer-\(layerName)-exit tap))\(idleSuffix))"
+                    "(tap-hold $tap-timeout \(navHoldTimeoutToken) \(tapOutput)\n    (layer-while-held \(layerName))\(idleSuffix))"
                 case .tapToToggle:
                     // Tap-to-toggle: layer stays active until next key (one-shot)
-                    "(tap-hold $tap-timeout \(navHoldTimeoutToken) \(tapOutput)\n    (multi\n      (on-press-fakekey kp-layer-\(layerName)-enter tap)\n      (one-shot-pause-processing \(oneShotPauseMs))\n      (one-shot-press \(oneShotTimeoutMs) (layer-while-held \(layerName))))\(idleSuffix))"
+                    "(tap-hold $tap-timeout \(navHoldTimeoutToken) \(tapOutput)\n    (multi\n      (one-shot-pause-processing \(oneShotPauseMs))\n      (one-shot-press \(oneShotTimeoutMs) (layer-while-held \(layerName))))\(idleSuffix))"
                 }
             } else {
                 // Standard tap-hold for primary leader key (always from base layer)
-                "(tap-hold $tap-timeout $hold-timeout \(tapOutput)\n    (multi\n      (layer-while-held \(layerName))\n      (on-press-fakekey kp-layer-\(layerName)-enter tap)\n      (on-release-fakekey kp-layer-\(layerName)-exit tap))\(idleSuffix))"
+                "(tap-hold $tap-timeout $hold-timeout \(tapOutput)\n    (layer-while-held \(layerName))\(idleSuffix))"
             }
 
             aliasDefinitions.append(AliasDefinition(
@@ -130,20 +130,18 @@ extension KanataConfiguration {
         func wrapWithOneShotExit(
             _ output: String,
             layer: RuleCollectionLayer,
-            sourceKey: String,
-            hasLayerBasePush: Bool
+            sourceKey: String
         ) -> String {
             guard layer != .base, oneShotLayers.contains(layer) else { return output }
-            guard !hasLayerBasePush else { return output }
             if activatorKeysBySourceLayer[layer]?.contains(sourceKey) == true { return output }
-            // Use release-layer to explicitly release the layer-while-held, then output, then notify UI.
+            // Release the one-shot layer before emitting the mapped action.
             // `(release-layer ...)` inside a `multi` silently swallows subsequent
             // modifier-prefixed tokens (e.g. C-up, M-left) in kanata's runtime,
             // so we expand them to their explicit multi form first
             // (`(multi lctl up)`). Plain key outputs and already-S-expression
             // outputs pass through unchanged.
             let expandedOutput = expandOutputForMultiWrapping(output)
-            let exit = "(multi (release-layer \(layer.kanataName)) \(expandedOutput) (push-msg \"layer:base\"))"
+            let exit = "(multi (release-layer \(layer.kanataName)) \(expandedOutput))"
             return whileHeld(output, otherwise: exit, markers: holdMarkers[layer] ?? [])
         }
 
@@ -207,20 +205,19 @@ extension KanataConfiguration {
                         switch navActivationMode {
                         case .holdToShow:
                             // Hold-to-show: layer deactivates on key release (standard layer-while-held)
-                            "(tap-hold $tap-timeout \(navHoldTimeoutToken) \(tapOutput)\n    (multi\n      (layer-while-held \(layerName))\n      (on-press-fakekey kp-layer-\(layerName)-enter tap)\n      (on-release-fakekey kp-layer-\(layerName)-exit tap)))"
+                            "(tap-hold $tap-timeout \(navHoldTimeoutToken) \(tapOutput)\n    (layer-while-held \(layerName)))"
                         case .tapToToggle:
                             // Tap-to-toggle: layer stays active until next key (one-shot)
-                            "(tap-hold $tap-timeout \(navHoldTimeoutToken) \(tapOutput)\n    (multi\n      (on-press-fakekey kp-layer-\(layerName)-enter tap)\n      (one-shot-pause-processing \(oneShotPauseMs))\n      (one-shot-press \(oneShotTimeoutMs) (layer-while-held \(layerName)))))"
+                            "(tap-hold $tap-timeout \(navHoldTimeoutToken) \(tapOutput)\n    (multi\n      (one-shot-pause-processing \(oneShotPauseMs))\n      (one-shot-press \(oneShotTimeoutMs) (layer-while-held \(layerName)))))"
                         }
                     } else {
                         // Standard tap-hold for base layer activators
-                        "(tap-hold $tap-timeout $hold-timeout \(tapOutput)\n    (multi\n      (layer-while-held \(layerName))\n      (on-press-fakekey kp-layer-\(layerName)-enter tap)\n      (on-release-fakekey kp-layer-\(layerName)-exit tap)))"
+                        "(tap-hold $tap-timeout $hold-timeout \(tapOutput)\n    (layer-while-held \(layerName)))"
                     }
                 } else {
                     // One-shot for chained layers (e.g., nav → window, nav → sym)
                     // Activates target layer until next key press (or timeout).
-                    // Include layer notification fake keys for overlay and UI updates.
-                    "(multi (on-press-fakekey kp-layer-\(layerName)-enter tap) (one-shot-pause-processing \(oneShotPauseMs)) (one-shot-press \(oneShotTimeoutMs) (layer-while-held \(layerName))))"
+                    "(multi (one-shot-pause-processing \(oneShotPauseMs)) (one-shot-press \(oneShotTimeoutMs) (layer-while-held \(layerName))))"
                 }
                 aliasDefinitions.append(AliasDefinition(
                     aliasName: aliasName,
@@ -281,7 +278,6 @@ extension KanataConfiguration {
                 var layerOutputs: [RuleCollectionLayer: String] = [:]
 
                 let trimmedOutput = mapping.action.kanataOutput.trimmingCharacters(in: .whitespacesAndNewlines)
-                let hasLayerBasePush = trimmedOutput.contains("layer:base")
 
                 // Determine the output action based on behavior or simple output
                 var layerOutput: String
@@ -291,7 +287,7 @@ extension KanataConfiguration {
                     // Create alias for complex behaviors to keep deflayer clean
                     let aliasName = behaviorAliasName(for: mapping, layer: collection.targetLayer)
                     let rendered = renderMappingWithHeldLayer(
-                        mapping, aliasName: aliasName, sourceLayer: collection.targetLayer,
+                        mapping, aliasName: aliasName,
                         hyperLinkedLayerInfos: hyperLinkedLayerInfos,
                         oneShotLayers: oneShotLayers
                     )
@@ -338,12 +334,17 @@ extension KanataConfiguration {
                 }
 
                 if collection.targetLayer != .base {
-                    layerOutputs[collection.targetLayer] = wrapWithOneShotExit(
-                        layerOutput,
-                        layer: collection.targetLayer,
-                        sourceKey: sourceKey,
-                        hasLayerBasePush: hasLayerBasePush
-                    )
+                    // Hyper one-shot launcher mappings use Kanata's own consumption.
+                    // Preserve the explicit exit behavior of existing raw mappings.
+                    if collection.configuration.launcherGridConfig?.hyperTriggerMode == .tap
+                        || trimmedOutput.contains("layer:base")
+                    {
+                        layerOutputs[collection.targetLayer] = layerOutput
+                    } else {
+                        layerOutputs[collection.targetLayer] = wrapWithOneShotExit(
+                            layerOutput, layer: collection.targetLayer, sourceKey: sourceKey
+                        )
+                    }
                 }
                 let baseOutput: String =
                     if collection.targetLayer == .base {
@@ -375,8 +376,7 @@ extension KanataConfiguration {
                     let layerOutput = wrapWithOneShotExit(
                         "XX",
                         layer: collection.targetLayer,
-                        sourceKey: key,
-                        hasLayerBasePush: false
+                        sourceKey: key
                     )
                     return LayerEntry(
                         sourceKey: key,
@@ -393,8 +393,8 @@ extension KanataConfiguration {
         if !oneShotLayers.isEmpty {
             var layerOutputs: [RuleCollectionLayer: String] = [:]
             for layer in oneShotLayers {
-                // Use release-layer to explicitly release the layer-while-held, XX blocks output, notify UI
-                let exit = "(multi (release-layer \(layer.kanataName)) XX (push-msg \"layer:base\"))"
+                // Release the layer without sending Escape to the current app.
+                let exit = "(multi (release-layer \(layer.kanataName)) XX)"
                 let heldOutput = blocks.reversed().lazy.flatMap(\.entries).first {
                     $0.sourceKey == "esc" && $0.layerOutputs[layer] != nil
                 }?.layerOutputs[layer] ?? "esc"
@@ -407,7 +407,7 @@ extension KanataConfiguration {
             )
             let metadata = [
                 "  ;; === One-Shot Cancel (Esc) ===",
-                "  ;; Cancels one-shot layers and returns to base"
+                "  ;; Cancels the active one-shot layer"
             ]
             blocks.append(CollectionBlock(metadata: metadata, entries: [entry]))
         }
@@ -451,7 +451,7 @@ extension KanataConfiguration {
     }
 
     private static func renderMappingWithHeldLayer(
-        _ mapping: KeyMapping, aliasName: String, sourceLayer: RuleCollectionLayer,
+        _ mapping: KeyMapping, aliasName: String,
         hyperLinkedLayerInfos: [HyperLinkedLayerInfo],
         oneShotLayers: Set<RuleCollectionLayer>
     ) -> String {
@@ -462,18 +462,13 @@ extension KanataConfiguration {
         }
 
         let layer = RuleCollectionLayer(kanataName: name)
-        let layerName = layer.kanataName
-        var actions = ["(layer-while-held \(layerName))"]
+        let hold = "(layer-while-held \(layer.kanataName))"
         if oneShotLayers.contains(layer) {
             let marker = "kp-held-\(aliasName)"
-            actions += ["(on-press-fakekey \(marker) press)", "(on-release-fakekey \(marker) release)"]
+            behavior.holdAction = .rawKanata("(multi \(hold) (on-press-fakekey \(marker) press) (on-release-fakekey \(marker) release))")
+        } else {
+            behavior.holdAction = .rawKanata(hold)
         }
-        actions.append("(on-press-fakekey kp-layer-\(layerName)-enter tap)")
-        // From a nested layer, polling reports the active layer after release.
-        if sourceLayer == .base {
-            actions.append("(on-release-fakekey kp-layer-\(layerName)-exit tap)")
-        }
-        behavior.holdAction = .rawKanata("(multi \(actions.joined(separator: " ")))")
         return KanataBehaviorRenderer.renderDualRole(behavior, hyperLinkedLayerInfos: hyperLinkedLayerInfos)
     }
 

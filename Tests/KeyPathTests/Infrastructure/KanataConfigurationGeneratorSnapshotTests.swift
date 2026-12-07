@@ -114,8 +114,10 @@ final class KanataConfigurationGeneratorSnapshotTests: XCTestCase {
 
         assertContains(config, "layer_nav_spc")
         assertContains(config, "(one-shot-press 65000 (layer-while-held nav))")
-        assertContains(config, "(multi (release-layer nav) left (push-msg \"layer:base\"))")
+        assertContains(config, "(multi (release-layer nav) left)")
         assertContains(config, "@layer_nav_spc")
+        XCTAssertFalse(config.contains("kp-layer-"))
+        XCTAssertFalse(config.contains("push-msg \"layer:"))
     }
 
     func testNavigationActivatorUsesLayerWhileHeldInHoldMode() throws {
@@ -137,7 +139,7 @@ final class KanataConfigurationGeneratorSnapshotTests: XCTestCase {
         assertContains(config, "layer_nav_spc")
         // holdToShow uses standard layer-while-held (no one-shot)
         assertContains(config, "(layer-while-held nav)")
-        assertContains(config, "on-release-fakekey kp-layer-nav-exit tap")
+        XCTAssertFalse(config.contains("kp-layer-"))
         // Should NOT contain one-shot-press for nav
         XCTAssertFalse(
             config.contains("one-shot-press"),
@@ -180,7 +182,8 @@ final class KanataConfigurationGeneratorSnapshotTests: XCTestCase {
         assertContains(config, "layer_window_w")
         assertContains(config, "(one-shot-press 65000 (layer-while-held window))")
         assertContains(config, "act_window_h (push-msg \"window:left\")")
-        assertContains(config, "(multi (release-layer window) @act_window_h (push-msg \"layer:base\"))")
+        assertContains(config, "(multi (release-layer window) @act_window_h)")
+        XCTAssertFalse(config.contains("push-msg \"layer:"))
     }
 
     func testModifierChordsExpandedInsideMultiWrapper() throws {
@@ -205,20 +208,20 @@ final class KanataConfigurationGeneratorSnapshotTests: XCTestCase {
         // Modifier chords must expand inside the release-layer multi wrapper.
         // Kanata drops modifier-prefixed tokens after release-layer, so the
         // generator emits explicit nested multi forms instead.
-        assertContains(config, "(multi (release-layer nav) (multi lmet v) (push-msg \"layer:base\"))")
-        assertContains(config, "(multi (release-layer nav) (multi lctl lsft z) (push-msg \"layer:base\"))")
+        assertContains(config, "(multi (release-layer nav) (multi lmet v))")
+        assertContains(config, "(multi (release-layer nav) (multi lctl lsft z))")
 
         XCTAssertFalse(
-            config.contains("(multi (release-layer nav) M-v (push-msg \"layer:base\"))"),
+            config.contains("(multi (release-layer nav) M-v)"),
             "M-v should be expanded inside multi\n\nActual output:\n\(config)"
         )
         XCTAssertFalse(
-            config.contains("(multi (release-layer nav) C-S-z (push-msg \"layer:base\"))"),
+            config.contains("(multi (release-layer nav) C-S-z)"),
             "C-S-z should be expanded inside multi\n\nActual output:\n\(config)"
         )
     }
 
-    func testLauncherTapModeWrapsOutputAndAddsCancel() throws {
+    func testLauncherTapModePreservesAppActionAndBlocksEscape() throws {
         let config = try LauncherGridConfig(
             activationMode: .holdHyper,
             hyperTriggerMode: .tap,
@@ -246,11 +249,9 @@ final class KanataConfigurationGeneratorSnapshotTests: XCTestCase {
 
         let output = KanataConfiguration.generateFromCollections([launcherCollection])
 
-        assertContains(
-            output,
-            "(multi (push-msg \"launch:com.apple.calculator\") (push-msg \"layer:base\"))"
-        )
-        assertContains(output, "(multi XX (push-msg \"layer:base\"))")
+        assertContains(output, "(push-msg \"launch:com.apple.calculator\")")
+        assertContains(output, "(multi XX)")
+        XCTAssertFalse(output.contains("push-msg \"layer:"))
     }
 
     func testLauncherLeaderSequenceGeneratesNavigationLayerActivator() throws {
@@ -491,8 +492,7 @@ final class KanataConfigurationGeneratorSnapshotTests: XCTestCase {
         let whileHeldConfig = KanataConfiguration.generateFromCollections([whileHeldCollection])
         assertContains(
             whileHeldConfig.split(whereSeparator: \.isWhitespace).joined(separator: " "),
-            "beh_base_f (tap-hold-press $tap-timeout 150 f (multi (layer-while-held nav) " +
-                "(on-press-fakekey kp-layer-nav-enter tap) (on-release-fakekey kp-layer-nav-exit tap) ))"
+            "beh_base_f (tap-hold-press $tap-timeout 150 f (layer-while-held nav))"
         )
 
         let toggleCollection = try makeHomeRowModsCollection(HomeRowModsConfig(

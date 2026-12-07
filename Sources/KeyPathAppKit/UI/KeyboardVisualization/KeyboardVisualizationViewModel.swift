@@ -106,10 +106,6 @@ class KeyboardVisualizationViewModel {
     @ObservationIgnored var layerPreviewTask: Task<Void, Never>?
     /// Whether we're currently showing a layer preview (not a real kanata layer change)
     @ObservationIgnored var isShowingLayerPreview: Bool = false
-    /// The target layer of the currently active preview (for confirmation matching)
-    @ObservationIgnored var currentPreviewTargetLayer: String = ""
-    /// The real layer name before the preview override
-    @ObservationIgnored var prePreviewLayerName: String = "base"
 
     // MARK: - Launcher Mode State
 

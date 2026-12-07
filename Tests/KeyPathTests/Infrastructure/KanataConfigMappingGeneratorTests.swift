@@ -398,7 +398,7 @@ final class KanataConfigMappingGeneratorTests: XCTestCase {
         XCTAssertTrue(mappings[0].action.kanataOutput.contains("launch:com.apple.Safari"))
     }
 
-    func testLauncherGrid_TapMode_WrapsWithLayerSwitch() {
+    func testLauncherGrid_TapMode_ProducesDirectAppMapping() {
         var config = LauncherGridConfig()
         config.hyperTriggerMode = .tap
         config.mappings = [
@@ -406,10 +406,8 @@ final class KanataConfigMappingGeneratorTests: XCTestCase {
         ]
 
         let mappings = KanataConfiguration.generateLauncherGridMappings(from: config)
-        // Tap mode adds (multi action (push-msg "layer:base"))
         let aMapping = mappings.first(where: { $0.input == "a" })
-        XCTAssertNotNil(aMapping)
-        XCTAssertTrue(aMapping!.action.kanataOutput.contains("layer:base"))
+        XCTAssertEqual(aMapping?.action.kanataOutput, "(push-msg \"launch:com.apple.Safari\")")
     }
 
     func testLauncherGrid_TapMode_AddsEscapeKey() {
@@ -421,7 +419,7 @@ final class KanataConfigMappingGeneratorTests: XCTestCase {
 
         let mappings = KanataConfiguration.generateLauncherGridMappings(from: config)
         let escMapping = mappings.first(where: { $0.input == "esc" })
-        XCTAssertNotNil(escMapping, "Tap mode should add Escape key for exiting")
+        XCTAssertEqual(escMapping?.action.kanataOutput, "(multi XX)")
     }
 
     func testLauncherGrid_DisabledMappings_Excluded() {

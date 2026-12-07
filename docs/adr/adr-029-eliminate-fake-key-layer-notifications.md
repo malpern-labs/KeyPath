@@ -4,7 +4,20 @@
 **Date:** 2026-02-06
 **Priority:** High
 
-## Context
+## Implementation status
+
+Bundled Kanata emits `LayerChange` for held and one-shot layers on KeyPath's
+session control socket. Generated bindings rely on that event for layer changes.
+A chained one-shot can return to its parent layer before returning to Base, so
+the generator lets Kanata report the resulting layer.
+
+The generator still uses virtual hold markers when a physical hold and a
+one-shot can enter the same layer. Existing configs can still send layer
+messages, and the listener still queries the current layer on reconnect and
+periodically to recover missed events. The remaining cleanup is in the app's
+layer observers.
+
+## Original context
 
 KeyPath uses `layer-while-held` for momentary layer activation (hold spacebar to enter nav layer, release to return to base). However, Kanata's TCP server does **not** emit `LayerChange` broadcasts for `layer-while-held` transitions -- only for `layer-switch` and `layer-toggle`.
 
@@ -22,7 +35,7 @@ The dual notification path (push-msg vs native LayerChange) has caused:
 
 4. **Config bloat**: Every non-base layer requires two `deffakekeys` entries and `on-press-fakekey`/`on-release-fakekey` wiring in every alias.
 
-### Current Fake Key Usage
+### Original Fake Key Usage
 
 | Activation Mode | Enter Notification | Exit Notification | Gap |
 |---|---|---|---|
@@ -61,7 +74,7 @@ This is a change to Kanata's core layer management in `check_handle_layer_change
 
 - Eliminates the entire class of push-vs-kanata reconciliation bugs
 - Removes ~200 lines of coordination complexity (one-shot override, dual path handling)
-- Reduces generated config size (no fake key definitions)
+- Reduces generated config size by removing notification keys
 - Eliminates 500ms polling latency for one-shot layer exits
 - Single notification path simplifies reasoning about layer state
 

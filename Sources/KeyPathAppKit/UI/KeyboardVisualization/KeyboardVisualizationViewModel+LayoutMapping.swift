@@ -19,16 +19,31 @@ extension KeyboardVisualizationViewModel {
 
     // MARK: - Layer Mapping
 
-    /// Update the current layer and rebuild key mapping
+    /// Apply a layer reported by the engine.
     func updateLayer(_ layerName: String) {
         liveLayerName = layerName
         guard editingLayerName == nil else { return }
+        if isShowingLayerPreview {
+            clearLayerPreview()
+        }
         displayLayer(layerName)
     }
 
     func selectEditingLayer(_ layerName: String?) {
+        clearLayerPreview()
         editingLayerName = layerName
         displayLayer(layerName ?? liveLayerName)
+    }
+
+    func showLayerPreview(_ layerName: String) {
+        isShowingLayerPreview = true
+        displayLayer(layerName)
+    }
+
+    func clearLayerPreview() {
+        layerPreviewTask?.cancel()
+        layerPreviewTask = nil
+        isShowingLayerPreview = false
     }
 
     private func displayLayer(_ targetLayerName: String) {
