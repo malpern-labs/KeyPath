@@ -7,6 +7,33 @@ Versioning once public release tags are established.
 
 ## [Unreleased]
 
+## [1.5.1]
+
+### Added
+
+- Caps Word capitalizes one word and then turns itself off. Set it as the
+  Caps Lock tap action or turn on the option to press both Shift keys. You can
+  also show a small indicator beside the text cursor in supported editors.
+
+### Changed
+
+- Gallery previews show which bindings a pack will install. When bindings
+  overlap, you can keep an existing shortcut and skip the incoming binding.
+  Switching between Home Row Arrows and Home Row Mods takes one confirmation.
+- New choices for built-in rules appear automatically. Changes that need a
+  decision can be reviewed on the affected rule.
+
+### Fixed
+
+- The live keyboard overlay returns to the correct layer when you release a
+  layer key or use up a one-shot layer.
+- If a Gallery pack switch fails, KeyPath restores the previous pack and
+  settings so your existing shortcuts still work.
+- Setup distinguishes a missing macOS permission from a case that needs a
+  restart. You can sign out of macOS while the Setup window is open.
+- Changing rules while Caps Lock Remap is enabled for all keyboards no longer
+  leaves remapping stopped.
+
 ## [1.5.0] - 2026-12-03
 
 A new engine. KeyPath now runs entirely as you, with no privileged helper,
