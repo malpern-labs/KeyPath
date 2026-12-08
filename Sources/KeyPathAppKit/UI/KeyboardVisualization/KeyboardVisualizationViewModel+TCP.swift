@@ -279,14 +279,6 @@ extension KeyboardVisualizationViewModel {
             return
         }
 
-        // Legacy and hand-written configs can still report layers with push-msg.
-        if message.hasPrefix("layer:") {
-            let layerName = String(message.dropFirst(6)).trimmingCharacters(in: .whitespaces)
-            AppLogger.shared.info("🗂️ [KeyboardViz] Layer push message: '\(layerName)'")
-            updateLayer(layerName)
-            return
-        }
-
         AppLogger.shared.debug("📨 [KeyboardViz] Unhandled push message: \(message)")
     }
 

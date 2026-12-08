@@ -239,6 +239,17 @@ struct ActionDispatcherRoutingTests {
         #expect(receivedLayer == "editing")
     }
 
+    @Test("Ignores layer announcements from the engine", arguments: ["layer:base", "keypath://layer/nav/activate"])
+    func ignoresLayerAnnouncementsFromEngine(_ message: String) {
+        var receivedLayer: String?
+        dispatcher.onLayerAction = { receivedLayer = $0 }
+
+        let result = dispatcher.dispatch(message: message, origin: .engine)
+
+        #expect(result == .success)
+        #expect(receivedLayer == nil)
+    }
+
     @Test("Dispatches settings action")
     @MainActor
     func dispatchesSettingsAction() throws {
@@ -350,7 +361,7 @@ struct ActionDispatcherRoutingTests {
         }
 
         let uri = try #require(KeyPathActionURI(string: "keypath://layer/nav"))
-        let result = dispatcher.dispatch(uri)
+        let result = dispatcher.dispatch(uri, origin: .externalURL)
 
         #expect(result == .success)
         #expect(receivedLayer == "nav")

@@ -14,11 +14,10 @@ HUD. The overlay uses the resulting engine layer, including when a physical
 hold keeps that layer active.
 
 The generator still uses virtual hold markers when a physical hold and a
-one-shot can enter the same layer. Existing configs can still send layer
-messages. Escape clears their display override using the last reported engine
-layer. The listener still queries the current layer on reconnect and
-periodically to recover missed events. The remaining cleanup is in the app's
-layer observers.
+one-shot can enter the same layer. KeyPath ignores engine `push-msg` layer
+announcements. The listener queries the current layer on reconnect and
+periodically to recover missed events. App actions and external
+`keypath://layer/…` links can still control layer feedback in the UI.
 
 ## Original context
 

@@ -23,7 +23,6 @@ final class ContextHUDController {
     var dismissTask: Task<Void, Never>?
     var layerMapTask: Task<Void, Never>?
     private var layerObserver: NotificationCenter.ObservationToken?
-    private var pushObserver: NotificationCenter.ObservationToken?
     private var keyInputObserver: NotificationCenter.ObservationToken?
     private var holdObserver: NotificationCenter.ObservationToken?
     private var previousLayer: String = "base"
@@ -85,15 +84,6 @@ final class ContextHUDController {
         layerObserver = NotificationCenter.default.addObserver(for: KanataLayerChange.self) { [weak self] change in
             Task { @MainActor [weak self] in
                 self?.handleLayerChange(change.layerName, source: change.source)
-            }
-        }
-
-        // Accept layer announcements from legacy or hand-written configs.
-        pushObserver = NotificationCenter.default.addObserver(for: KanataMessagePush.self) { [weak self] event in
-            guard event.message.hasPrefix("layer:") else { return }
-            let layerName = String(event.message.dropFirst(6)).trimmingCharacters(in: .whitespaces)
-            Task { @MainActor [weak self] in
-                self?.handleLayerChange(layerName, source: .push)
             }
         }
 

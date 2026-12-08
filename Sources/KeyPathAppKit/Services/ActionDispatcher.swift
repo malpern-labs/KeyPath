@@ -161,6 +161,11 @@ public final class ActionDispatcher {
     /// prompt appears after this returns, and the action runs only if allowed.
     @discardableResult
     public func dispatch(_ uri: KeyPathActionURI, origin: ActionOrigin = .app) -> ActionDispatchResult {
+        // Engine layer state arrives through native LayerChange events.
+        if origin == .engine, uri.action == "layer" {
+            return .success
+        }
+
         AppLogger.shared.log("🎬 [ActionDispatcher] Dispatching \(uri.action) from \(origin)")
 
         if origin == .externalURL {
