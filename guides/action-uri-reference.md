@@ -63,7 +63,8 @@ open "keypath://window/snap/maximize"
 
 ### `keypath://layer/{name}`
 
-Signal a layer change for UI feedback.
+Signal a layer change for UI feedback. Inside a Kanata config, use a
+Kanata layer action. KeyPath receives the active layer from the engine.
 
 Subpaths: `/activate`, `/deactivate`, `/toggle`
 
