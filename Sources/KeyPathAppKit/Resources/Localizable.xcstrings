@@ -2803,6 +2803,7 @@
       }
     },
     "'%@' applies everywhere except [%@] — imported as global rule (app exclusions not yet supported)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5438,7 +5439,14 @@
         }
       }
     },
+    "App condition has no bundle identifiers" : {
+
+    },
+    "App condition pattern '%@' cannot be represented as an exact bundle identifier" : {
+
+    },
     "App condition uses regex pattern '%@' — only literal bundle IDs are supported" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -5447,6 +5455,9 @@
           }
         }
       }
+    },
+    "App conditions based on file paths are unsupported" : {
+
     },
     "App config validation failed: %@" : {
       "localizations" : {
@@ -9239,6 +9250,9 @@
           }
         }
       }
+    },
+    "Combining multiple app conditions is unsupported" : {
+
     },
     "Combo" : {
       "comment" : "Key behavior slot: what the key does when tapped, held, shifted, or pressed with another key",
@@ -15293,6 +15307,7 @@
       }
     },
     "Guarded by variable condition (%@) — layer-gated rules not yet supported" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -20428,6 +20443,9 @@
           }
         }
       }
+    },
+    "Launcher shortcuts cannot preserve an app condition" : {
+
     },
     "Launchers" : {
       "localizations" : {
@@ -31653,6 +31671,9 @@
         }
       }
     },
+    "Skipped Rules" : {
+
+    },
     "Slower" : {
       "localizations" : {
         "ja" : {
@@ -34858,6 +34879,9 @@
         }
       }
     },
+    "This remap behavior cannot be preserved in an app-specific rule" : {
+
+    },
     "This removes the rule from Custom Rules but leaves preset collections untouched." : {
       "localizations" : {
         "en" : {
@@ -36750,6 +36774,9 @@
         }
       }
     },
+    "Unsupported condition on an output action: %@" : {
+
+    },
     "Unsupported in driverless mode" : {
       "localizations" : {
         "ja" : {
@@ -36779,6 +36806,9 @@
           }
         }
       }
+    },
+    "Unsupported rule condition: %@" : {
+
     },
     "Until Learned" : {
       "localizations" : {

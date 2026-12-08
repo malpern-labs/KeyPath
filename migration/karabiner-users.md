@@ -186,13 +186,15 @@ keypath import karabiner ~/.config/karabiner/karabiner.json --profile=1
 keypath import karabiner ~/.config/karabiner/karabiner.json --collection="My Karabiner Rules"
 ```
 
-The converter handles simple remaps, tap-hold rules, chords, app-specific conditions, shell commands, and macros. It reports rules that it skips and the reason for each skip.
+The converter handles simple remaps, tap-hold rules, chords, macros, and launcher shortcuts. In KeyPath's import preview, simple app-specific remaps can target a list of exact bundle identifiers, such as `^com\.apple\.Terminal$`. The command line imports rule collections and reports app-specific remaps and launcher shortcuts you can review in KeyPath.
 
-**What gets skipped (with warnings):**
-- Mouse button rules
-- Input source switching
-- Variable-gated conditions (Karabiner's layer-via-variables pattern)
-- Pointing device rules
+KeyPath shows why it skipped each rule. Skipped rules include:
+
+- Rules that depend on devices, input sources, or variables
+- App exclusions, file path filters, app patterns that can match more than one bundle identifier, or multiple conditions on the same rule
+- Launcher shortcuts, tap-hold rules, chords, or macros that depend on which app is open
+- Rules with conditions on their output actions
+- Mouse button and pointing device rules, and input source switching
 
 If you see skipped rules, you can usually recreate them using KeyPath's native features — [layers]({{ '/guides/layers/' | relative_url }}), [packs]({{ '/guides/packs/' | relative_url }}), or the [Action URI system]({{ '/guides/action-uri-reference/' | relative_url }}).
 

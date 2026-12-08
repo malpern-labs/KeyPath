@@ -317,23 +317,30 @@ package struct KarabinerConverterService: Sendable {
             return
         }
 
-        // Extract app conditions
-        let appConditions = extractAppConditions(from: manipulator.conditions)
-        let variableConditions = extractVariableConditions(from: manipulator.conditions)
-
-        // Skip variable-only activation manipulators (these set up layers, not actual mappings)
+        // Variable activators describe layers and produce no imported mapping.
         if isVariableActivator(manipulator, layerVariables: layerVariables) {
             return
         }
 
-        // Skip manipulators guarded by variable conditions — KeyPath can't gate rules
-        // on variable state, so importing them unconditionally would change behavior
-        if !variableConditions.isEmpty {
-            let varNames = variableConditions.map(\.name).joined(separator: ", ")
+        let outputs = [
+            manipulator.to, manipulator.toIfAlone, manipulator.toIfHeldDown,
+            manipulator.toAfterKeyUp, manipulator.toDelayedAction?.toIfInvoked,
+            manipulator.toDelayedAction?.toIfCanceled, manipulator.from?.simultaneousOptions?.toAfterKeyUp
+        ].compactMap { $0 }.joined()
+        if let condition = outputs.lazy.compactMap({ $0.conditions?.first }).first {
             result.skipped.append(KarabinerSkippedRule(
                 description: rule,
-                reason: String(localized: "Guarded by variable condition (\(varNames)) — layer-gated rules not yet supported")
+                reason: String(localized: "Unsupported condition on an output action: \(condition.type)")
             ))
+            return
+        }
+
+        let appBundleIdentifiers: [String]
+        switch appScope(for: manipulator.conditions ?? []) {
+        case let .supported(bundleIdentifiers):
+            appBundleIdentifiers = bundleIdentifiers
+        case let .unsupported(reason):
+            result.skipped.append(KarabinerSkippedRule(description: rule, reason: reason))
             return
         }
 
@@ -341,24 +348,30 @@ package struct KarabinerConverterService: Sendable {
         let classification = classifyManipulator(manipulator)
 
         switch classification {
-        case .shellCommand:
-            convertShellCommand(manipulator, rule: rule, appConditions: appConditions, result: &result)
-
-        case .shellCommandWithDroppedTap:
-            result.warnings.append(String(localized: "'\(rule)': has both a shell command and a tap action (to_if_alone) — tap action was dropped; only the shell command was imported"))
-            convertShellCommand(manipulator, rule: rule, appConditions: appConditions, result: &result)
+        case .shellCommand, .shellCommandWithDroppedTap:
+            guard appBundleIdentifiers.isEmpty else {
+                result.skipped.append(KarabinerSkippedRule(
+                    description: rule,
+                    reason: String(localized: "Launcher shortcuts cannot preserve an app condition")
+                ))
+                return
+            }
+            if case .shellCommandWithDroppedTap = classification {
+                result.warnings.append(String(localized: "'\(rule)': has both a shell command and a tap action (to_if_alone) — tap action was dropped; only the shell command was imported"))
+            }
+            convertShellCommand(manipulator, rule: rule, result: &result)
 
         case .dualRole:
-            convertDualRole(manipulator, rule: rule, appConditions: appConditions, result: &result)
+            convertDualRole(manipulator, rule: rule, appBundleIdentifiers: appBundleIdentifiers, result: &result)
 
         case .chord:
-            convertChord(manipulator, rule: rule, appConditions: appConditions, result: &result)
+            convertChord(manipulator, rule: rule, appBundleIdentifiers: appBundleIdentifiers, result: &result)
 
         case .macro:
-            convertMacro(manipulator, rule: rule, appConditions: appConditions, result: &result)
+            convertMacro(manipulator, rule: rule, appBundleIdentifiers: appBundleIdentifiers, result: &result)
 
         case .simpleRemap:
-            convertSimpleRemap(manipulator, rule: rule, appConditions: appConditions, result: &result)
+            convertSimpleRemap(manipulator, rule: rule, appBundleIdentifiers: appBundleIdentifiers, result: &result)
 
         case let .unsupported(reason):
             result.skipped.append(KarabinerSkippedRule(description: rule, reason: reason))
@@ -424,7 +437,7 @@ package struct KarabinerConverterService: Sendable {
     private func convertSimpleRemap(
         _ manipulator: KarabinerManipulator,
         rule: String,
-        appConditions: [AppCondition],
+        appBundleIdentifiers: [String],
         result: inout RuleConversionResult
     ) {
         guard let from = manipulator.from,
@@ -493,7 +506,7 @@ package struct KarabinerConverterService: Sendable {
             description: "\(fromKey) → \(toKey)"
         )
 
-        routeMapping(mapping, appConditions: appConditions, rule: rule, result: &result)
+        routeMapping(mapping, appBundleIdentifiers: appBundleIdentifiers, rule: rule, result: &result)
     }
 
     // MARK: - Dual Role Conversion
@@ -501,7 +514,7 @@ package struct KarabinerConverterService: Sendable {
     private func convertDualRole(
         _ manipulator: KarabinerManipulator,
         rule: String,
-        appConditions: [AppCondition],
+        appBundleIdentifiers: [String],
         result: inout RuleConversionResult
     ) {
         guard let from = manipulator.from,
@@ -581,7 +594,7 @@ package struct KarabinerConverterService: Sendable {
             behavior: behavior
         )
 
-        routeMapping(mapping, appConditions: appConditions, rule: rule, result: &result)
+        routeMapping(mapping, appBundleIdentifiers: appBundleIdentifiers, rule: rule, result: &result)
     }
 
     // MARK: - Chord Conversion
@@ -589,7 +602,7 @@ package struct KarabinerConverterService: Sendable {
     private func convertChord(
         _ manipulator: KarabinerManipulator,
         rule: String,
-        appConditions: [AppCondition],
+        appBundleIdentifiers: [String],
         result: inout RuleConversionResult
     ) {
         guard let from = manipulator.from,
@@ -659,7 +672,7 @@ package struct KarabinerConverterService: Sendable {
             behavior: behavior
         )
 
-        routeMapping(mapping, appConditions: appConditions, rule: rule, result: &result)
+        routeMapping(mapping, appBundleIdentifiers: appBundleIdentifiers, rule: rule, result: &result)
     }
 
     // MARK: - Macro Conversion
@@ -667,7 +680,7 @@ package struct KarabinerConverterService: Sendable {
     private func convertMacro(
         _ manipulator: KarabinerManipulator,
         rule: String,
-        appConditions: [AppCondition],
+        appBundleIdentifiers: [String],
         result: inout RuleConversionResult
     ) {
         guard let from = manipulator.from,
@@ -742,7 +755,7 @@ package struct KarabinerConverterService: Sendable {
             behavior: behavior
         )
 
-        routeMapping(mapping, appConditions: appConditions, rule: rule, result: &result)
+        routeMapping(mapping, appBundleIdentifiers: appBundleIdentifiers, rule: rule, result: &result)
     }
 
     // MARK: - Shell Command Conversion
@@ -750,7 +763,6 @@ package struct KarabinerConverterService: Sendable {
     private func convertShellCommand(
         _ manipulator: KarabinerManipulator,
         rule: String,
-        appConditions _: [AppCondition],
         result: inout RuleConversionResult
     ) {
         guard let from = manipulator.from,
@@ -823,89 +835,72 @@ package struct KarabinerConverterService: Sendable {
 
     // MARK: - App Condition Helpers
 
-    private struct AppCondition {
-        let bundleIdentifiers: [String]
-        let isIf: Bool // true = frontmost_application_if, false = _unless
+    private enum AppScope {
+        case supported([String])
+        case unsupported(String)
     }
 
-    private func extractAppConditions(from conditions: [KarabinerCondition]?) -> [AppCondition] {
-        guard let conditions else { return [] }
-        return conditions.compactMap { condition in
-            guard condition.type == "frontmost_application_if" || condition.type == "frontmost_application_unless",
-                  let bundleIds = condition.bundleIdentifiers, !bundleIds.isEmpty
-            else { return nil }
-            return AppCondition(
-                bundleIdentifiers: bundleIds,
-                isIf: condition.type == "frontmost_application_if"
-            )
+    private func appScope(for conditions: [KarabinerCondition]) -> AppScope {
+        guard let condition = conditions.first else { return .supported([]) }
+        if let unsupported = conditions.first(where: { $0.type != "frontmost_application_if" }) {
+            return .unsupported(String(localized: "Unsupported rule condition: \(unsupported.type)"))
         }
-    }
-
-    private func extractVariableConditions(from conditions: [KarabinerCondition]?) -> [(name: String, value: KarabinerVariableValue)] {
-        guard let conditions else { return [] }
-        return conditions.compactMap { condition in
-            guard condition.type == "variable_if" || condition.type == "variable_unless",
-                  let name = condition.name, let value = condition.value
-            else { return nil }
-            return (name: name, value: value)
+        guard conditions.count == 1 else {
+            return .unsupported(String(localized: "Combining multiple app conditions is unsupported"))
         }
+        guard condition.filePaths?.isEmpty != false else {
+            return .unsupported(String(localized: "App conditions based on file paths are unsupported"))
+        }
+        guard let patterns = condition.bundleIdentifiers, !patterns.isEmpty else {
+            return .unsupported(String(localized: "App condition has no bundle identifiers"))
+        }
+
+        var seen: Set<String> = []
+        var bundleIdentifiers: [String] = []
+        for pattern in patterns {
+            // Karabiner searches a regex. Both anchors and escaped dots are
+            // required for it to match the same bundle ID as the app override.
+            guard pattern.wholeMatch(of: #/\^[a-zA-Z0-9-]+(?:\\\.[a-zA-Z0-9-]+)*\$/#) != nil else {
+                return .unsupported(String(localized: "App condition pattern '\(pattern)' cannot be represented as an exact bundle identifier"))
+            }
+            let bundleIdentifier = pattern.dropFirst().dropLast().replacingOccurrences(of: #"\."#, with: ".")
+            if seen.insert(bundleIdentifier).inserted {
+                bundleIdentifiers.append(bundleIdentifier)
+            }
+        }
+        return .supported(bundleIdentifiers)
     }
 
-    /// Route a mapping to app keymaps or global mappings based on app conditions.
-    /// Handles `_if` conditions as app-specific overrides, and `_unless` conditions
-    /// as global mappings with a warning (since KeyPath can't express "except in app X").
     private func routeMapping(
         _ mapping: KeyMapping,
-        appConditions: [AppCondition],
+        appBundleIdentifiers: [String],
         rule: String,
         result: inout RuleConversionResult
     ) {
-        let ifConditions = appConditions.filter(\.isIf)
-        let unlessConditions = appConditions.filter { !$0.isIf }
-
-        if !ifConditions.isEmpty {
-            // Add as app-specific overrides
-            for condition in ifConditions {
-                for bundleId in condition.bundleIdentifiers {
-                    // Strip regex anchors and escapes for bundle ID
-                    let cleanBundleId = bundleId
-                        .replacingOccurrences(of: "^", with: "")
-                        .replacingOccurrences(of: "$", with: "")
-                        .replacingOccurrences(of: "\\.", with: ".")
-
-                    // Skip bundle IDs that still contain regex metacharacters after cleanup
-                    // (e.g., "com.google.(Chrome|Chromium)" from "^com\.google\.(Chrome|Chromium)$")
-                    if cleanBundleId.contains(where: { "*+?[]|(){}\\".contains($0) }) {
-                        result.skipped.append(KarabinerSkippedRule(
-                            description: rule,
-                            reason: String(localized: "App condition uses regex pattern '\(bundleId)' — only literal bundle IDs are supported")
-                        ))
-                        continue
-                    }
-
-                    let override = AppKeyOverride(
-                        inputKey: mapping.input,
-                        action: mapping.action,
-                        description: mapping.description
-                    )
-
-                    let displayName = cleanBundleId.split(separator: ".").last.map(String.init) ?? cleanBundleId
-
-                    let keymap = AppKeymap(
-                        bundleIdentifier: cleanBundleId,
-                        displayName: displayName.capitalized,
-                        overrides: [override]
-                    )
-                    result.appKeymaps.append(keymap)
-                }
-            }
-        } else if !unlessConditions.isEmpty {
-            // Only "unless" conditions — add as global mapping with warning
-            let apps = unlessConditions.flatMap(\.bundleIdentifiers).joined(separator: ", ")
-            result.warnings.append(String(localized: "'\(rule)' applies everywhere except [\(apps)] — imported as global rule (app exclusions not yet supported)"))
+        guard !appBundleIdentifiers.isEmpty else {
             result.mappings.append(mapping)
-        } else {
-            result.mappings.append(mapping)
+            return
+        }
+        // App key overrides carry a single input and action, with no mapping behavior.
+        guard mapping.behavior == nil else {
+            result.skipped.append(KarabinerSkippedRule(
+                description: rule,
+                reason: String(localized: "This remap behavior cannot be preserved in an app-specific rule")
+            ))
+            return
+        }
+        for bundleIdentifier in appBundleIdentifiers {
+            let override = AppKeyOverride(
+                inputKey: mapping.input,
+                action: mapping.action,
+                description: mapping.description
+            )
+            let displayName = bundleIdentifier.split(separator: ".").last.map(String.init) ?? bundleIdentifier
+            result.appKeymaps.append(AppKeymap(
+                bundleIdentifier: bundleIdentifier,
+                displayName: displayName.capitalized,
+                overrides: [override]
+            ))
         }
     }
 
