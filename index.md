@@ -18,7 +18,7 @@ content_class: content-full kanata-landing
       <p class="kanata-landing-subtitle hero-animate hero-animate-3">Remap keys, launch apps, tile windows, and automate workflows — all without leaving the home row.</p>
 
       <div class="kanata-landing-actions hero-animate hero-animate-4">
-        <a class="button button-orange" href="https://github.com/malpern-labs/KeyPath/releases/download/v1.5.0/KeyPath-1.5.0.dmg">Download KeyPath 1.5.0 <span class="button-badge">Free</span></a>
+        <a class="button button-orange" href="https://github.com/malpern-labs/KeyPath/releases/download/v1.5.1/KeyPath-1.5.1.dmg">Download KeyPath 1.5.1 <span class="button-badge">Free</span></a>
       </div>
 
       <p class="kanata-landing-requirements hero-animate hero-animate-5">Requires macOS 27+ · Apple Silicon · <a href="{{ '/getting-started/installation/' | relative_url }}">Setup guide</a> · <a href="{{ '/guides/upgrading-from-1-0-1/' | relative_url }}">Moving from 1.0.1?</a></p>
@@ -1399,7 +1399,7 @@ content_class: content-full kanata-landing
     <h2 class="mt-0">Ready?</h2>
     <p>Download KeyPath and start customizing your keyboard.</p>
     <div class="kanata-landing-actions">
-      <a class="button button-orange" href="https://github.com/malpern-labs/KeyPath/releases/download/v1.5.0/KeyPath-1.5.0.dmg">Download KeyPath 1.5.0 <span class="button-badge">Free</span></a>
+      <a class="button button-orange" href="https://github.com/malpern-labs/KeyPath/releases/download/v1.5.1/KeyPath-1.5.1.dmg">Download KeyPath 1.5.1 <span class="button-badge">Free</span></a>
       <a class="button button-secondary" href="{{ site.github_url }}/discussions">Ask a question</a>
     </div>
   </section>
