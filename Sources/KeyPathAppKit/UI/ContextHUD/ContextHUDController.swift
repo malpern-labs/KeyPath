@@ -27,6 +27,7 @@ final class ContextHUDController {
     private var keyInputObserver: NotificationCenter.ObservationToken?
     private var holdObserver: NotificationCenter.ObservationToken?
     private var previousLayer: String = "base"
+    private var previousLayerSource: KanataLayerChange.Source?
 
     var holdLabelCache: [String: [UInt16: String]] = [:]
     var cachedEnabledCollections: [RuleCollection]?
@@ -87,7 +88,7 @@ final class ContextHUDController {
             }
         }
 
-        // Fake-key layer pushes cover layer-while-held actions that do not emit LayerChange.
+        // Accept layer announcements from legacy or hand-written configs.
         pushObserver = NotificationCenter.default.addObserver(for: KanataMessagePush.self) { [weak self] event in
             guard event.message.hasPrefix("layer:") else { return }
             let layerName = String(event.message.dropFirst(6)).trimmingCharacters(in: .whitespaces)
@@ -181,6 +182,7 @@ final class ContextHUDController {
             }
         }
 
+        previousLayerSource = source
         // Skip if no actual layer change
         guard normalized != previousLayer.lowercased() else { return }
         previousLayer = layerName
@@ -218,11 +220,13 @@ final class ContextHUDController {
             AppLogger.shared.debug("🎯 [ContextHUD] Clearing one-shot override '\(overrideLayer)' on key press: \(key)")
         }
 
-        // Dismiss on Escape (manual override for both modes)
         if Self.isEscapeKeyName(key) {
-            // Ensure overlay/layer indicators return to base even if Kanata layer-exit
-            // push messages are missed or delayed.
-            _ = ActionDispatcher.shared.dispatch(message: "layer:base")
+            // Let the next legacy announcement of this layer trigger the HUD again.
+            if previousLayerSource == .push {
+                previousLayer = "base"
+                previousLayerSource = nil
+            }
+            layerMapTask?.cancel()
             dismiss()
         }
     }
@@ -252,6 +256,7 @@ final class ContextHUDController {
     /// Reset state for testing
     func resetForTesting() {
         previousLayer = "base"
+        previousLayerSource = nil
         holdLabelCache.removeAll()
         cachedEnabledCollections = nil
         precomputeTask?.cancel()

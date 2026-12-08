@@ -724,12 +724,13 @@ final class ContextHUDControllerTests: XCTestCase {
 
     // MARK: - Key Input Handling
 
-    func testEscDismisses() {
-        preferenceFixture.preferences.contextHUDDisplayMode = .both
+    func testEscCancelsPendingHUDLayerMapping() {
+        let pendingMapping = Task<Void, Never> { await Task.yield() }
+        controller.layerMapTask = pendingMapping
 
-        // No window visible, but dismiss path is still hit
         controller.handleKeyInput(key: "esc", action: "press")
-        // No crash = passes (dismiss on nil window is a no-op)
+
+        XCTAssertTrue(pendingMapping.isCancelled)
     }
 
     func testEscapeDismisses() {
