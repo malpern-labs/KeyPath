@@ -1,3 +1,4 @@
+import KeyPathInstallationWizard
 import SwiftUI
 
 /// Shared settings primitives. Native controls retain platform keyboard/focus behavior.
@@ -62,6 +63,63 @@ struct SettingsCard<Content: View>: View {
             .padding(SettingsDesign.cardInset)
             .frame(maxWidth: .infinity, alignment: .leading)
             .settingsGroupBackground()
+    }
+}
+
+/// Keep simple controls inline. Open multi-step tasks in a sheet so
+/// Settings keeps its scroll position and the action has a clear exit.
+struct SettingsDetailRow<Content: View>: View {
+    let title: String
+    let icon: String
+    let action: String
+    let identifier: String
+    var status: String?
+    var isBusy = false
+    var toasts: WizardToastManager?
+    @ViewBuilder let content: () -> Content
+    @State private var isPresented = false
+    @State private var contentHeight: CGFloat = 420
+
+    var body: some View {
+        SettingsControlRow(title: title, icon: icon) {
+            if let status {
+                Text(status).font(.callout).foregroundStyle(.secondary)
+            }
+            Button(action) { isPresented = true }
+                .settingsAction()
+                .accessibilityLabel(Text(verbatim: "\(title), \(action)"))
+                .accessibilityIdentifier(identifier)
+        }
+        .sheet(isPresented: $isPresented) {
+            VStack(alignment: .leading, spacing: SettingsDesign.cardInset) {
+                Text(title).font(.headline).accessibilityAddTraits(.isHeader)
+                ScrollView {
+                    content()
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .onGeometryChange(for: CGFloat.self) { min(420, ceil($0.size.height)) } action: {
+                            contentHeight = $0
+                        }
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .frame(height: contentHeight)
+                HStack {
+                    Spacer()
+                    if isBusy { ProgressView().controlSize(.small) }
+                    Button("Done") { isPresented = false }
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(isBusy)
+                        .accessibilityIdentifier(identifier + "-done")
+                }
+            }
+            .padding(SettingsDesign.pageInset)
+            .frame(width: 560)
+            .interactiveDismissDisabled(isBusy)
+            .overlay {
+                if let toasts {
+                    Color.clear.allowsHitTesting(false).withToasts(toasts)
+                }
+            }
+        }
     }
 }
 
