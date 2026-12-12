@@ -10,7 +10,7 @@
 
   Remap keys, launch apps, tile windows, and automate workflows — all without leaving the home row.
 
-  <a href="https://keypath-app.com"><strong>keypath-app.com</strong></a> · <a href="https://github.com/malpern-labs/KeyPath/releases">Download</a> · <a href="https://malpern.github.io/KeyPath/docs.html">Docs</a> · <a href="https://github.com/malpern-labs/KeyPath/issues">Issues</a>
+  <a href="https://keypath-app.com"><strong>keypath-app.com</strong></a> · <a href="https://github.com/malpern-labs/KeyPath/releases">Download</a> · <a href="https://malpern.github.io/KeyPath/docs">Docs</a> · <a href="https://github.com/malpern-labs/KeyPath/issues">Issues</a>
 
   [![macOS 27+](https://img.shields.io/badge/macOS-27%2B-blue.svg)](https://www.apple.com/macos/)
   [![Swift 6.4](https://img.shields.io/badge/Swift-6.4-orange.svg)](https://swift.org)
@@ -22,11 +22,11 @@
 
 ## What is KeyPath?
 
-KeyPath is a native macOS app that gives you complete control over your keyboard. It's powered by [Kanata](https://github.com/jtroo/kanata), a cross-platform remapping engine — but you never need to touch a config file or the command line.
+KeyPath is a native macOS app for customizing your keyboard. It's powered by [Kanata](https://github.com/jtroo/kanata), a cross-platform remapping engine — but you never need to touch a config file or the command line.
 
 - **Record a remap in seconds** — click record, press input key, press output key, save. Done.
 - **Changes apply instantly** — no restart, no logout, no manual service management.
-- **Works at the system level** — remappings are active everywhere, including the login screen.
+- **Remap across apps while signed in.** Keep KeyPath open. Use the original keys at login, on the lock screen and whenever macOS enables Secure Input, such as in a protected password field.
 
 ---
 
@@ -34,7 +34,7 @@ KeyPath is a native macOS app that gives you complete control over your keyboard
 
 | Capability | What it means for you |
 |---|---|
-| **Basic remapping** | Swap any key for any other key. Caps Lock → Escape is one click. |
+| **Basic remapping** | Change what a key does. For example, tap Caps Lock for Escape on a compatible keyboard. |
 | **Home row mods** | Tap A/S/D/F for letters, hold them for Ctrl/Alt/Cmd/Shift. Your fingers never leave home row. |
 | **Tap-hold** | One key, two purposes. Tap Space for space, hold it for a layer switch. |
 | **Tap-dance** | Different actions based on how many times you tap — single, double, triple. |
@@ -62,7 +62,7 @@ Enable any of them with a single toggle.
 
 ## Works with your keyboard
 
-**Layouts:** QWERTY, Colemak, Colemak-DH, Dvorak, Workman, Graphite, AZERTY, QWERTZ, JIS, and more.
+**Overlay labels** can follow the active macOS input source with **Keymap → System**. Choose a fixed keymap such as Colemak or Dvorak to preview its labels. To change what you type, [choose the corresponding input source in macOS](guides/alternative-layouts.md).
 
 **Keyboards:** MacBook built-in, 60%, 65%, 75%, TKL, full-size, Corne, Ferris Sweep, Kinesis Advantage.
 
@@ -72,13 +72,7 @@ KeyPath's live keyboard overlay shows your active mappings on a visual represent
 
 ## Already using Kanata?
 
-Keep your config. Keep your workflow. Just add a native Mac app on top.
-
-- **Zero migration** — KeyPath auto-imports your existing `kanata.kbd`
-- **Edit anywhere** — changes hot-reload instantly
-- **One line added** — `(include keypath-apps.kbd)` enables app integration features
-
-Copy your config to `~/.config/keypath/keypath.kbd` and run the setup wizard.
+[Review your existing configuration](migration/kanata-users.md) before switching. Setup can link to your file and add an include for app-specific rules. Back up the original first. Some standalone features, including raw `cmd` actions, are unavailable in KeyPath.
 
 ---
 
@@ -87,16 +81,12 @@ Copy your config to `~/.config/keypath/keypath.kbd` and run the setup wizard.
 ### Setup (once)
 
 1. **Download** KeyPath from the [releases page](https://github.com/malpern-labs/KeyPath/releases) or [build from source](#build-from-source)
-2. **Run the setup wizard** — it walks you through the permissions KeyPath needs
+2. **Open KeyPath from Applications.** In Setup, choose **Open System Settings** and enable KeyPath in the privacy pane it opens.
 3. **Start remapping** — create rules visually or enable pre-built collections
 
 ### Under the hood
 
-KeyPath runs Kanata in your user session, with no system service or driver. The app talks to it over a private local socket that only KeyPath can open, for instant config reloads. You get:
-
-- Guided permission setup
-- Health monitoring
-- Emergency stop (**Ctrl + Space + Esc**) if anything goes wrong
+KeyPath.app launches Kanata as a worker under your account. Only the app that started it can connect to its private local socket. Quitting KeyPath stops remapping. To start again when you sign in, enable **Launch at login** in **Settings → General → Startup**.
 
 ---
 
@@ -104,7 +94,7 @@ KeyPath runs Kanata in your user session, with no system service or driver. The 
 
 - **Emergency stop** — Press **Ctrl + Space + Esc** to instantly disable all remappings
 - **Works offline** — remapping needs no internet; see [PRIVACY.md](PRIVACY.md) for the optional network features
-- **No telemetry** — zero data collection
+- **No uploaded telemetry** — diagnostic logs and optional Activity Insights stay on your Mac
 - **No drivers or system services** — KeyPath runs in your user session, with no kernel extension, keyboard driver or root helper
 - **Signed and notarized** — passes all macOS security checks
 
@@ -144,12 +134,7 @@ The Kanata engine is bundled. This driverless version does not install a Karabin
 
 ## Uninstall
 
-**From the app:** File → Uninstall KeyPath — removes all services, helpers, and the app.
-
-**From the command line:**
-```bash
-sudo ./Scripts/uninstall.sh
-```
+Use **Settings → Repair/Remove → Uninstall KeyPath** to back up your settings to Downloads, remove your rules and preferences, and move the app to the Trash. See [uninstall options](guides/uninstall.md) for the CLI and permission reset.
 
 ---
 
@@ -168,7 +153,7 @@ sudo ./Scripts/uninstall.sh
 ## Acknowledgments
 
 - [Kanata](https://github.com/jtroo/kanata) — the keyboard remapping engine that powers KeyPath
-- [Karabiner-Elements](https://karabiner-elements.pqrs.org/) — VirtualHID driver and architectural inspiration
+- [Karabiner-Elements](https://karabiner-elements.pqrs.org/) — architectural inspiration
 
 ---
 

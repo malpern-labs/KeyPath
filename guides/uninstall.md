@@ -41,8 +41,8 @@ KeyPath app, you can remove that link with `sudo rm /usr/local/bin/keypath-cli`.
 
 `keypath uninstall` does the same thing. On its own it only shows what it would do;
 add `--yes` to uninstall. Add `--reset-permissions` to also clear KeyPath's
-privacy permission entries, so a reinstall asks for Device Control and Data
-Access again.
+privacy permission entries, so a reinstall asks for the remapping
+permission again.
 
 ```bash
 keypath uninstall                        # show the plan; changes nothing

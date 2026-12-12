@@ -51,11 +51,11 @@ The remapping engine sits between your keyboard and your apps, transforming keys
 
 ## Permissions in the driverless version
 
-The driverless version asks for one permission: **Device Control and Data Access** (called **Accessibility** before macOS 27). The remapping runtime runs in your signed-in user session, without installing a virtual keyboard driver or a privileged remapping service.
+KeyPath.app starts Kanata as a worker under your account. It needs one permission for remapping in your signed-in session. It installs no keyboard driver or privileged service.
 
-### Device Control and Data Access
+### Allow remapping
 
-Allows KeyPath to intercept and send remapped keyboard events and support app-specific behavior. Setup guides you to the normal macOS consent screen.
+Choose **Open System Settings** in Setup and turn on **KeyPath** in the pane that opens. This allows KeyPath to read and send keyboard events. The pane may be called **Device Control and Data Access** or **System & App Protection Override**, depending on your macOS build. Older instructions call this same permission **Accessibility**.
 
 If remapping stops, open **KeyPath Settings → Status** and choose **Fix it**. Setup opens in a separate window. Close that window to return to Status.
 
