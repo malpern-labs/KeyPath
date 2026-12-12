@@ -32,14 +32,11 @@ struct PackDetailView: View {
     @State var isInstalled = false
     @State var isWorking = false
     @State var toggleTask: Task<Void, Never>?
-    @State var justInstalled = false
-    @State var justUninstalled = false
+    @State var undoBanner = PackUndoBanner()
     @State var errorMessage: String?
     @State var packConflict: PackConflictState?
     @State var installPreview: PackInstallPreviewState?
-    @State var noteMessage: String?
     @State var quickSettingValues: [String: Int] = [:]
-    @State var lastUndoSnapshot: UndoSnapshot?
     @State var showKeystrokeHistoryConsent = false
 
     /// Live tap/hold selection mirrored from the embedded picker. Drives
@@ -123,6 +120,13 @@ struct PackDetailView: View {
             debouncedRefresh()
         }
         .overlay(toastOverlay, alignment: .bottom)
+        .task(id: undoBanner.current?.id) { [id = undoBanner.current?.id] in
+            guard let id else { return }
+            do {
+                try await Task.sleep(for: .seconds(4))
+                withAnimation(.easeOut(duration: 0.3)) { undoBanner.dismiss(id: id) }
+            } catch { /* The view closed or another change replaced the banner. */ }
+        }
         .sheet(isPresented: $showingHomeRowModsHelp) {
             MarkdownHelpSheet(resource: "home-row-mods", title: String(localized: "Home Row Mods"))
         }

@@ -1,5 +1,36 @@
 import SwiftUI
 
+/// A delayed dismissal or a second press must never act on a newer change.
+struct PackUndoBanner {
+    enum Action: Equatable {
+        case uninstall
+        case reinstall(quickSettingValues: [String: Int])
+    }
+
+    struct Entry: Identifiable {
+        let id = UUID()
+        let action: Action
+        let note: String?
+
+        var expectsInstalled: Bool {
+            action == .uninstall
+        }
+    }
+
+    var current: Entry?
+
+    mutating func dismiss(id: UUID) {
+        if current?.id == id { current = nil }
+    }
+
+    mutating func take(id: UUID, isInstalled: Bool) -> Action? {
+        guard let entry = current, entry.id == id else { return nil }
+        current = nil
+        guard entry.expectsInstalled == isInstalled else { return nil }
+        return entry.action
+    }
+}
+
 // MARK: - Toast overlay
 
 extension PackDetailView {
@@ -14,30 +45,14 @@ extension PackDetailView {
             )
             .transition(.move(edge: .bottom).combined(with: .opacity))
             .padding(.bottom, 72)
-        } else if let note = noteMessage {
+        } else if let entry = undoBanner.current, !isWorking, managingPackName == nil,
+                  entry.expectsInstalled == isInstalled
+        {
             toastView(
-                icon: "info.circle.fill",
-                iconColor: .blue,
-                message: note,
-                action: nil
-            )
-            .transition(.move(edge: .bottom).combined(with: .opacity))
-            .padding(.bottom, 72)
-        } else if justInstalled {
-            toastView(
-                icon: "checkmark.circle.fill",
-                iconColor: .green,
-                message: installedToastMessage,
-                action: (String(localized: "Undo"), { Task { await undoInstall() } })
-            )
-            .transition(.move(edge: .bottom).combined(with: .opacity))
-            .padding(.bottom, 72)
-        } else if justUninstalled {
-            toastView(
-                icon: "checkmark.circle.fill",
-                iconColor: .green,
-                message: String(localized: "\(pack.name) turned off."),
-                action: (String(localized: "Undo"), { Task { await undoUninstall() } })
+                icon: entry.note == nil ? "checkmark.circle.fill" : "info.circle.fill",
+                iconColor: entry.note == nil ? .green : .blue,
+                message: entry.note ?? (isInstalled ? installedToastMessage : String(localized: "\(pack.name) turned off.")),
+                action: (String(localized: "Undo"), { Task { await undoChange(id: entry.id) } })
             )
             .transition(.move(edge: .bottom).combined(with: .opacity))
             .padding(.bottom, 72)
@@ -83,17 +98,6 @@ extension PackDetailView {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5)
         )
-    }
-
-    /// A one-line note after an install that resolved something automatically.
-    func showTemporaryNote(_ message: String) {
-        withAnimation { noteMessage = message }
-        Task {
-            try? await Task.sleep(nanoseconds: 5_000_000_000)
-            await MainActor.run {
-                withAnimation(.easeOut(duration: 0.3)) { noteMessage = nil }
-            }
-        }
     }
 
     func showTemporaryError(_ message: String) {

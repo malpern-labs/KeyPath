@@ -81,9 +81,3 @@ extension PackDetailView {
         return 20
     }
 }
-
-// MARK: - Undo snapshot
-
-struct UndoSnapshot {
-    let quickSettingValues: [String: Int]
-}
