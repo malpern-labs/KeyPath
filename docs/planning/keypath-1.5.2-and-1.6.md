@@ -4,9 +4,9 @@ December 12, 2026 · Proposed milestones · Original assessment [e3e37c45c](http
 
 **Goal for 1.5.2** — Preserve ordinary typing and the user's existing shortcuts through import, edits, updates and recovery. Keep the session worker architecture. Defer new engine features.
 
-## First parallel batch
+## First parallel batch · merged
 
-Use the [parallel development workflow](../ITERATION_WORKFLOW.md#parallel-development) for future batches. The pilot starts at [76038cd05](https://github.com/malpern-labs/KeyPath/commit/76038cd05). Each row has one owner. The two code changes can land independently.
+Use the [parallel development workflow](../ITERATION_WORKFLOW.md#parallel-development) for future batches. The pilot started at [76038cd05](https://github.com/malpern-labs/KeyPath/commit/76038cd05). Each row has one owner. The two code changes can land independently.
 
 | Owner | Scope | Acceptance and handoff |
 | --- | --- | --- |
@@ -16,12 +16,24 @@ Use the [parallel development workflow](../ITERATION_WORKFLOW.md#parallel-develo
 
 If the owners need a common persistence or trigger change, pause that part and have the lead sequence it. During verification, take the next independent item from the priorities below. Review the pilot's wait time, CI results, defects and rework before expanding concurrency.
 
+[The plan](https://github.com/malpern-labs/KeyPath/pull/1685), [pack ownership](https://github.com/malpern-labs/KeyPath/pull/1686) and [complete output sequences](https://github.com/malpern-labs/KeyPath/pull/1687) merged on December 12. All three passed CI and the merge queue on the first attempt. Eight local runs had zero build-slot wait. Finish review-driven changes before full tests when possible. The simple-modifier follow-up required another four-minute run. No serial baseline was measured.
+
+## Second parallel batch
+
+Start from [b1dba23c3](https://github.com/malpern-labs/KeyPath/commit/b1dba23c3). Keep one owner per worktree and one lead for the lab, merge queue and deployment.
+
+| Owner and branch | Scope and stopping condition |
+| --- | --- |
+| Importer · `codex/optional-inputs` | Audit optional modifiers, combinations with mandatory modifiers and malformed lists. Cover preview, CLI and generated rules with isolated fixtures. Keep valid siblings. Defer shared trigger representation to the design below. |
+| Guidance · `codex/session-guidance` | Check the signed-in worker, Secure Input and layout guidance against the current implementation. Leave the importer guide and strings to the importer owner. Track layout implementation separately from copy. |
+| Lead · `codex/trigger-plan` | Document the design and verify mixed imports in the Mini lab. Compare baseline, enabled and relaunched output. Stop on uncertain routing, unexpected output or a second worker. Record virtual and physical evidence separately. |
+
 ## 1.5.2 priorities
 
-1. **Protect Karabiner mappings.** [PR #1684](https://github.com/malpern-labs/KeyPath/pull/1684) rejects required input modifiers that would disappear or change sides. In a signed guest, Q → A survived import and relaunch while the rejected Fn-E and Right Command-R triggers left E and R unchanged. Next, check mixed macros for dropped output actions. Follow with optional modifiers. Compare preview, CLI result, saved rules and generated configuration.
+1. **Protect Karabiner mappings.** [PR #1684](https://github.com/malpern-labs/KeyPath/pull/1684) rejects required input modifiers that would disappear or change sides. In a signed guest, Q → A survived import and relaunch while the rejected Fn-E and Right Command-R triggers left E and R unchanged. [PR #1687](https://github.com/malpern-labs/KeyPath/pull/1687) skips incomplete macros and unrepresentable output combinations. Audit optional modifiers next. Compare preview, CLI result, saved rules and generated configuration.
 2. **Complete [#747](https://github.com/malpern-labs/KeyPath/issues/747).** On December 12 the macOS 27.3 guest retained permission and Q → A through the public Sparkle update from 1.5.0 to 1.5.1. Revocation and reapproval, logout with Setup open and automatic login after reboot also passed. Still open are same-boot sign-in with Launch at Login enabled and a physical Air lid test. Verify one worker and Q → A after sign-in. Record Option + 2 on the US layout before lid close and after wake, followed by an unmodified 2. Repeat the update check after 1.5.2 ships.
 3. **Correct public guidance.** Align README, site, onboarding and migration instructions with the signed-in session and Secure Input limits. Explain keyboard labels versus macOS input sources ([#377](https://github.com/malpern-labs/KeyPath/issues/377)). Verify the exact permission name on each supported OS version. Check links and screenshots.
-4. **Exercise persistence and rollback.** Schedule this after the pack ownership change. In an isolated store, save a rule, preview an overlapping pack, keep the original binding, interrupt the next save or reload, then relaunch. Compare persisted JSON, generated configuration, pack ownership, visible mappings and observed output. A failed operation must leave the last working state recoverable. Repeat install, uninstall and undo in the signed guest. Resolve [#468](https://github.com/malpern-labs/KeyPath/issues/468) before adding another overlapping system pack.
+4. **Exercise persistence and rollback.** Schedule this after the pack ownership change. In an isolated store, save a rule, preview an overlapping pack, keep the original binding, interrupt the next save or reload, then relaunch. Compare persisted JSON, generated configuration, pack ownership, visible mappings and observed output. A failed operation must leave the last working state recoverable. Repeat install, uninstall and undo in the signed guest. [#468](https://github.com/malpern-labs/KeyPath/issues/468) is closed. Retain its recovered-owner test as a prerequisite.
 
 ## Where to verify
 
@@ -41,7 +53,16 @@ For each result record the build SHA or public version, artifact hash, OS, input
 
 ## 1.6 discovery
 
-- Design a unified trigger model for keys, required and optional modifiers, side and conditions. Validate it against simple remaps, tap-hold, chords and per-keyboard rules before changing shared code. Reject semantics the generator cannot preserve. During internal development prefer direct replacement over a general migration layer. Back up personal configuration before any format change.
+### Karabiner-Elements importer · structured triggers end to end
+
+A Karabiner rule can mean “only when Command is held, pressing A emits B.” Converting that trigger to a string loses the distinction between the physical key and the matching policy. Putting `M-a` in Kanata’s `defsrc` cannot express that policy. Dropping the prefix would turn ordinary A into B. Keep rejecting unsupported combinations with a precise reason until the runtime can match them.
+
+1. **Represent the trigger explicitly.** Decode physical key or chord, mandatory modifiers, allowed extras (absent, empty, specific set or `any`), left/right constraints and app or device conditions. Keep output modifiers and ordered actions separate. Preserve enough source detail to explain each skip. Never expand a restricted trigger to a bare key.
+2. **Use one conversion result.** Have preview, CLI, editor, persistence and conflict detection consume the same typed trigger and action. Compare overlapping modifier sets explicitly. Replace the internal representation directly during internal development. Back up personal configuration before a format change and avoid a general migration framework.
+3. **Prove the backend first.** Prototype Command-A and plain A together. Keep physical keys in `defsrc` and evaluate modifier state in the generated behavior or worker. Verify consumption of required modifiers, propagation of allowed extras, key-up order, repeat and release on interruption. If the backend cannot express a combination exactly, skip just that mapping before saving. Check all currently accepted mandatory prefixes against real generated configuration before widening support.
+4. **Gate each supported shape on behavior.** Parse the generated configuration with bundled Kanata. Compare preview, saved rules, reloaded configuration and live down/up events before and after relaunch. For a left-Command-only trigger, plain A, right Command-A and disallowed extra modifiers must retain their original behavior. Left Command-A alone must produce the intended output exactly once. Repeat with allowed Shift, `any`, chords, tap-hold and app/device conditions before enabling each. Include a valid sibling in every rejection fixture.
+
+### Other discovery
 
 - Observe a first-time user granting access, creating a remap, discovering a held layer, resolving a conflict and undoing it. Measure time to a working first remap, help requests and wrong turns. Aim for under one minute after permission approval. Prioritize repeated failures.
 - Follow [#1646](https://github.com/malpern-labs/KeyPath/issues/1646) and [ADR-048](https://github.com/malpern-labs/KeyPath/blob/master/docs/adr/adr-048-opt-in-per-keyboard-rules.md) before enabling per-keyboard actions. Use the ESP32 and a second keyboard for overlapping presses, same-key holds and reconnects. Record missed, wrong and ambiguous matches and latency separately. Require safe fallback on ambiguity and investigate every wrong-device action before proceeding.
