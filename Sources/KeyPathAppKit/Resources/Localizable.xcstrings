@@ -1143,6 +1143,9 @@
         }
       }
     },
+    "%@ remaps keys. Select U.S. in macOS to avoid remapping twice." : {
+
+    },
     "%@ repeats per second" : {
       "comment" : "Accessibility value for a keyboard key's automatic repeat speed.",
       "localizations" : {
@@ -7549,6 +7552,7 @@
       }
     },
     "Change in System Settings" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -21603,6 +21607,9 @@
         }
       }
     },
+    "Manage Input Sources in System Settings." : {
+
+    },
     "Manage rule collections" : {
       "localizations" : {
         "ja" : {
@@ -24414,6 +24421,9 @@
         }
       }
     },
+    "Open Keyboard Settings" : {
+
+    },
     "Open Launcher Setup" : {
       "localizations" : {
         "ja" : {
@@ -26653,6 +26663,9 @@
           }
         }
       }
+    },
+    "QWERTY shows fixed U.S. labels with layout remapping off." : {
+
     },
     "Quad Tap" : {
       "localizations" : {
@@ -32892,6 +32905,9 @@
           }
         }
       }
+    },
+    "System follows your Mac’s input source with layout remapping off." : {
+
     },
     "System has %lld issue%@. Click to fix." : {
       "extractionState" : "stale",

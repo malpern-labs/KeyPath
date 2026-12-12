@@ -78,7 +78,7 @@ Look for **Ready** in the overlay header. Open a blank TextEdit document and try
 
 ![Ready in the KeyPath overlay header]({{ '/images/help/install-overlay-health-green.png' | relative_url }})
 
-If the letters differ, choose **Keymap → System** in the overlay settings to [follow your Mac’s input source]({{ '/guides/alternative-layouts/' | relative_url }}). Picking a fixed keymap changes the displayed labels only.
+If the letters differ, choose **Keymap → System** in the overlay settings to [follow your Mac’s input source]({{ '/guides/alternative-layouts/' | relative_url }}). If you choose an alternative layout such as Colemak in KeyPath, switch macOS to **U.S.** to avoid remapping twice.
 
 ---
 

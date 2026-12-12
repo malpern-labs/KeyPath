@@ -62,7 +62,7 @@ Enable any of them with a single toggle.
 
 ## Works with your keyboard
 
-**Overlay labels** can follow the active macOS input source with **Keymap → System**. Choose a fixed keymap such as Colemak or Dvorak to preview its labels. To change what you type, [choose the corresponding input source in macOS](guides/alternative-layouts.md).
+Choose **Keymap → System** to follow your Mac’s input source. To [remap keys to Colemak or Dvorak in KeyPath](guides/alternative-layouts.md), use the **U.S.** input source in macOS so the layout is applied once.
 
 **Keyboards:** MacBook built-in, 60%, 65%, 75%, TKL, full-size, Corne, Ferris Sweep, Kinesis Advantage.
 
