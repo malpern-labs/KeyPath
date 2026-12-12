@@ -39,8 +39,13 @@ extension RuleCollectionCatalog {
 
 public extension FunctionKeyMode {
     /// Whether the active backend can emit every key this mode maps F1–F12 to.
-    /// Media mode needs consumer-page output, which the driverless session lacks.
     var isSupportedInDriverlessSession: Bool {
         !RuleCollectionCatalog.emitsUnsupportedOutput(RuleCollectionCatalog.functionKeyMappings(for: self))
+    }
+}
+
+extension FunctionKeyMode {
+    static var mediaUnavailableReason: String? {
+        media.isSupportedInDriverlessSession ? nil : SystemActionInfo.driverlessMediaUnavailableReason
     }
 }

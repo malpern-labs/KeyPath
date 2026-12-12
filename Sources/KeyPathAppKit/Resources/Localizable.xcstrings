@@ -6623,6 +6623,16 @@
         }
       }
     },
+    "Brightness, volume, and playback" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "明るさ、音量、再生"
+          }
+        }
+      }
+    },
     "Bring your existing rules into KeyPath" : {
       "localizations" : {
         "ja" : {
@@ -7967,6 +7977,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "別のスクリプトを選択..."
+          }
+        }
+      }
+    },
+    "Choose F1–F12 or media controls for the top row." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最上段のキーをF1〜F12またはメディアコントロールに設定します。"
           }
         }
       }

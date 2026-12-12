@@ -45,6 +45,16 @@ final class BackendCapabilityProfileTests: XCTestCase {
         }
     }
 
+    func testFunctionKeyMediaWarningTracksOutputSupport() {
+        BackendCapabilityProfile.$testOverride.withValue(BackendCapabilityProfile { _ in true }) {
+            XCTAssertNil(FunctionKeyMode.mediaUnavailableReason)
+        }
+        BackendCapabilityProfile.$testOverride.withValue(BackendCapabilityProfile { $0 != "brdn" }) {
+            XCTAssertEqual(FunctionKeyMode.mediaUnavailableReason, SystemActionInfo.driverlessMediaUnavailableReason)
+            XCTAssertTrue(FunctionKeyMode.function.isSupportedInDriverlessSession)
+        }
+    }
+
     func testModifierPrefixesAreStrippedBeforeAsking() {
         XCTAssertEqual(BackendCapabilityProfile.baseKey(of: "C-S-n"), "n")
         XCTAssertEqual(BackendCapabilityProfile.baseKey(of: "RA-x"), "x")
