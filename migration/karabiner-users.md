@@ -169,13 +169,16 @@ launchctl bootout system/org.pqrs.karabiner.karabiner_grabber 2>/dev/null
 
 ### 4. Import your Karabiner config
 
-KeyPath can automatically convert most of your Karabiner rules. Two ways to import:
+Preview your rules before importing them. KeyPath skips triggers it cannot preserve and keeps supported mappings in the same rule.
 
 **During setup (recommended):** KeyPath's installation wizard detects `~/.config/karabiner/karabiner.json` and offers one-click import. You can review which rules will convert, see warnings for unsupported features, and choose which to import.
 
 **From the command line:**
 
 ```bash
+# Preview converted and skipped mappings
+keypath import karabiner ~/.config/karabiner/karabiner.json --dry-run
+
 # Import from your Karabiner config
 keypath import karabiner ~/.config/karabiner/karabiner.json
 
@@ -186,22 +189,21 @@ keypath import karabiner ~/.config/karabiner/karabiner.json --profile=1
 keypath import karabiner ~/.config/karabiner/karabiner.json --collection="My Karabiner Rules"
 ```
 
-The converter handles simple remaps, tap-hold rules, chords, macros, and launcher shortcuts. In KeyPath's import preview, simple app-specific remaps can target a list of exact bundle identifiers, such as `^com\.apple\.Terminal$`. The command line imports rule collections and reports app-specific remaps and launcher shortcuts you can review in KeyPath.
+KeyPath imports single-key substitutions from `simple_modifications`. Complex remaps, tap-hold rules, chords and macros require `"optional": ["any"]` in `from.modifiers` and no mandatory modifiers. For example, Q → A with this setting also allows Shift-Q → Shift-A. Omitting `optional` or using an empty list means modifiers must be up. KeyPath skips these triggers because a plain mapping would also fire with modifiers held. Adding `any` to the source rule changes its behavior.
 
-If a complex modification omits `optional` or uses an empty list, KeyPath keeps its existing approximation. A held modifier can still pass through to the remapped key, so a shortcut may fire with extra modifiers. Review these mappings before enabling them.
+The command line imports collections and reports app-specific remaps to review in KeyPath. Simple app-specific remaps can target exact bundle identifiers such as `^com\.apple\.Terminal$`.
 
 KeyPath shows why it skipped each rule. Skipped rules include:
 
 - Rules that depend on devices, input sources, or variables
 - App exclusions, file path filters, app patterns that can match more than one bundle identifier, or multiple conditions on the same rule
-- Launcher shortcuts, tap-hold rules, chords, or macros that depend on which app is open
+- Tap-hold rules, chords or macros that depend on which app is open
 - Entries in `simple_modifications` with input or output modifiers, or more than one output
 - Key combinations that require right Command, right Control or right Shift on output. Right Option has a distinct prefix and is supported.
 - Macros with an unsupported output, such as an unknown key or an unrepresentable modifier. KeyPath skips the entire sequence so a shortened macro cannot run.
-- Rules that combine a launcher with another action, or require additional held, release or delayed actions
-- Tap-hold rules and chords with mandatory input modifiers
-- Rules that allow only specific optional modifiers, such as Shift. In complex modifications, `"optional": ["any"]` works on key mappings without mandatory modifiers. KeyPath skips this option on launcher shortcuts and when combined with required modifiers.
-- Other triggers with mandatory modifiers that would be lost or change sides, such as Fn or right Command
+- Shell commands, including app and URL launches. KeyPath’s launcher uses a separate activation key, which would change the shortcut.
+- Rules requiring additional held, release or delayed actions
+- Triggers with mandatory modifiers such as Command-A or a limited set of optional modifiers such as Shift
 - Rules with conditions on their output actions
 - Mouse button and pointing device rules, and input source switching
 

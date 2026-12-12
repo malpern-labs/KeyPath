@@ -225,7 +225,7 @@ final class KarabinerConverterServiceTests: XCTestCase {
                             "type": "basic",
                             "from": {
                                 "key_code": "h",
-                                "modifiers": { "mandatory": ["left_command"] }
+                                "modifiers": { "optional": ["any"] }
                             },
                             "to": [{ "key_code": "left_arrow" }]
                         }]
@@ -240,7 +240,7 @@ final class KarabinerConverterServiceTests: XCTestCase {
         XCTAssertEqual(result.collections.count, 1)
         XCTAssertEqual(result.collections[0].name, "Vim arrows")
         XCTAssertEqual(result.collections[0].mappings.count, 1)
-        XCTAssertEqual(result.collections[0].mappings[0].input, "M-h")
+        XCTAssertEqual(result.collections[0].mappings[0].input, "h")
         XCTAssertEqual(result.collections[0].mappings[0].action.outputString, "left")
     }
 
@@ -253,9 +253,12 @@ final class KarabinerConverterServiceTests: XCTestCase {
             (key, "left_command", #""to":[{"key_code":"left_shift"}],"to_if_alone":[{"key_code":"b"}]"#),
             (#""simultaneous":[{"key_code":"a"},{"key_code":"s"}]"#, "left_shift", remap),
             (key, "fn", remap),
+            (key, "left_command", remap),
+            (key, "right_option", remap),
+            (key, "left_control", #""to":[{"key_code":"b"},{"key_code":"c"}]"#),
             (key, "right_command", remap),
             (key, "unknown_modifier", #""to":[{"key_code":"b"},{"key_code":"c"}]"#),
-            (#""consumer_key_code":"mute""#, "caps_lock", #""to":[{"shell_command":"open -a Finder"}]"#),
+            (#""consumer_key_code":"mute""#, "caps_lock", remap),
         ]
 
         for (trigger, modifier, actions) in cases {
@@ -266,12 +269,12 @@ final class KarabinerConverterServiceTests: XCTestCase {
                 "description":"Mixed triggers",
                 "manipulators":[
                     {"type":"basic","from":{\#(trigger),"modifiers":{"mandatory":\#(mandatory)}},\#(actions)},
-                    {"type":"basic","from":{"key_code":"k","modifiers":{"mandatory":["left_control"]}},"to":[{"key_code":"up_arrow"}]}
+                    {"type":"basic","from":{"key_code":"k","modifiers":{"optional":["any"]}},"to":[{"key_code":"up_arrow"}]}
                 ]
             }]}}]}
             """#
             let result = try service.convert(data: Data(json.utf8), profileIndex: 0)
-            XCTAssertEqual(result.collections.flatMap(\.mappings).map(\.input), ["C-k"], modifier)
+            XCTAssertEqual(result.collections.flatMap(\.mappings).map(\.input), ["k"], modifier)
             XCTAssertTrue(result.appKeymaps.isEmpty, modifier)
             XCTAssertTrue(result.launcherMappings.isEmpty, modifier)
             XCTAssertEqual(result.skippedRules.count, 1, modifier)
@@ -289,6 +292,7 @@ final class KarabinerConverterServiceTests: XCTestCase {
             "manipulators":[
                 {"from":{"key_code":"q","modifiers":{"optional":["any"]}},"to":[{"key_code":"a"}]},
                 {"from":{"key_code":"w","modifiers":{"optional":[]}},"to":[{"key_code":"b"}]},
+                {"from":{"key_code":"z"},"to":[{"key_code":"g"}]},
                 {"from":{"key_code":"e","modifiers":{"optional":["shift"]}},"to":[{"key_code":"c"}],
                     "conditions":[{"type":"frontmost_application_if","bundle_identifiers":["^com\\.apple\\.Terminal$"]}]},
                 {"from":{"key_code":"r","modifiers":{"mandatory":["left_control"],"optional":["any"]}},"to":[{"key_code":"d"}]},
@@ -301,11 +305,11 @@ final class KarabinerConverterServiceTests: XCTestCase {
         }]}}]}
         """#
         let result = try service.convert(data: Data(json.utf8), profileIndex: 0)
-        XCTAssertEqual(result.collections.flatMap(\.mappings).map(\.input), ["q", "w"])
+        XCTAssertEqual(result.collections.flatMap(\.mappings).map(\.input), ["q"])
         XCTAssertTrue(result.appKeymaps.isEmpty)
         XCTAssertTrue(result.launcherMappings.isEmpty)
         let skipped = result.skippedRules
-        let expected = ["shift", "any", "any, option", "command", "any", "fn", "left_shift"]
+        let expected = ["no held modifiers", "no held modifiers", "shift", "left_control", "any, option", "Launcher", "Launcher", "fn", "left_shift"]
         XCTAssertEqual(skipped.count, expected.count)
         for (rule, modifiers) in zip(skipped, expected) {
             XCTAssertTrue(rule.reason.contains(modifiers), rule.reason)
@@ -341,7 +345,7 @@ final class KarabinerConverterServiceTests: XCTestCase {
                         "description": "Caps Lock dual role",
                         "manipulators": [{
                             "type": "basic",
-                            "from": { "key_code": "caps_lock" },
+                            "from": { "key_code": "caps_lock", "modifiers": { "optional": ["any"] } },
                             "to": [{ "key_code": "left_control" }],
                             "to_if_alone": [{ "key_code": "escape" }]
                         }]
@@ -379,6 +383,7 @@ final class KarabinerConverterServiceTests: XCTestCase {
                             "type": "basic",
                             "from": {
                                 "key_code": "j",
+                                "modifiers": { "optional": ["any"] },
                                 "simultaneous": [{ "key_code": "k" }]
                             },
                             "to": [{ "key_code": "escape" }]
@@ -417,7 +422,7 @@ final class KarabinerConverterServiceTests: XCTestCase {
                             "type": "basic",
                             "from": {
                                 "key_code": "v",
-                                "modifiers": { "mandatory": ["left_command", "left_shift"] }
+                                "modifiers": { "optional": ["any"] }
                             },
                             "to": [
                                 { "key_code": "c", "modifiers": ["left_command"] },
@@ -466,8 +471,8 @@ final class KarabinerConverterServiceTests: XCTestCase {
             {"profiles":[{"name":"Default","complex_modifications":{"rules":[{
                 "description":"Mixed outputs",
                 "manipulators":[
-                    {"type":"basic","from":{"key_code":"a"},\#(actions)},
-                    {"type":"basic","from":{"key_code":"q"},"to":[{"key_code":"a"}]}
+                    {"type":"basic","from":{"key_code":"a","modifiers":{"optional":["any"]}},\#(actions)},
+                    {"type":"basic","from":{"key_code":"q","modifiers":{"optional":["any"]}},"to":[{"key_code":"a"}]}
                 ]
             }]}}]}
             """#
@@ -523,68 +528,22 @@ final class KarabinerConverterServiceTests: XCTestCase {
 
     // MARK: - Shell Command
 
-    func testShellCommandAppLaunch() throws {
-        let json = """
-        {
-            "profiles": [{
-                "name": "Default",
-                "complex_modifications": {
-                    "rules": [{
-                        "description": "Launch Safari",
-                        "manipulators": [{
-                            "type": "basic",
-                            "from": {
-                                "key_code": "s",
-                                "modifiers": { "mandatory": ["left_command", "left_shift"] }
-                            },
-                            "to": [{ "shell_command": "open -a Safari" }]
-                        }]
-                    }]
-                }
-            }]
-        }
-        """
-        let data = try XCTUnwrap(json.data(using: .utf8))
-        let result = try service.convert(data: data, profileIndex: 0)
-
-        XCTAssertEqual(result.launcherMappings.count, 1)
-        if case let .launchApp(name, _) = result.launcherMappings[0].action {
-            XCTAssertEqual(name, "Safari")
-        } else {
-            XCTFail("Expected app launcher action")
-        }
-    }
-
-    func testShellCommandURLOpen() throws {
-        let json = """
-        {
-            "profiles": [{
-                "name": "Default",
-                "complex_modifications": {
-                    "rules": [{
-                        "description": "Open Google",
-                        "manipulators": [{
-                            "type": "basic",
-                            "from": {
-                                "key_code": "g",
-                                "modifiers": { "mandatory": ["left_command", "left_shift"] }
-                            },
-                            "to": [{ "shell_command": "open https://google.com" }]
-                        }]
-                    }]
-                }
-            }]
-        }
-        """
-        let data = try XCTUnwrap(json.data(using: .utf8))
-        let result = try service.convert(data: data, profileIndex: 0)
-
-        XCTAssertEqual(result.launcherMappings.count, 1)
-        if case let .openURL(urlString) = result.launcherMappings[0].action {
-            XCTAssertEqual(urlString, "https://google.com")
-        } else {
-            XCTFail("Expected URL launcher action")
-        }
+    func testLauncherLayerCannotPreserveShellTriggers() throws {
+        let json = #"""
+        {"profiles":[{"name":"Default","complex_modifications":{"rules":[{
+            "description":"Launcher triggers",
+            "manipulators":[
+                {"from":{"key_code":"s","modifiers":{"mandatory":["left_command","left_shift"]}},"to":[{"shell_command":"open -a Safari"}]},
+                {"from":{"key_code":"g"},"to":[{"shell_command":"open https://example.com"}]},
+                {"from":{"key_code":"q","modifiers":{"optional":["any"]}},"to":[{"key_code":"a"}]}
+            ]
+        }]}}]}
+        """#
+        let result = try service.convert(data: Data(json.utf8), profileIndex: 0)
+        XCTAssertEqual(result.collections.flatMap(\.mappings).map(\.input), ["q"])
+        XCTAssertTrue(result.launcherMappings.isEmpty)
+        XCTAssertEqual(result.skippedRules.count, 2)
+        XCTAssertTrue(result.skippedRules.allSatisfy { $0.reason.contains("Launcher") })
     }
 
     // MARK: - App-Specific Rules
@@ -599,7 +558,7 @@ final class KarabinerConverterServiceTests: XCTestCase {
                         "description": "Chrome shortcuts",
                         "manipulators": [{
                             "type": "basic",
-                            "from": { "key_code": "j" },
+                            "from": { "key_code": "j", "modifiers": { "optional": ["any"] } },
                             "to": [{ "key_code": "down_arrow" }],
                             "conditions": [{
                                 "type": "frontmost_application_if",
@@ -657,8 +616,8 @@ final class KarabinerConverterServiceTests: XCTestCase {
                         "rules": [{
                             "description": "Mixed rules",
                             "manipulators": [
-                                {"type":"basic","from":{"key_code":"j"},"conditions":[\#(conditions)],\#(actions)},
-                                {"type":"basic","from":{"key_code":"k"},"to":[{"key_code":"up_arrow"}]}
+                                {"type":"basic","from":{"key_code":"j","modifiers":{"optional":["any"]}},"conditions":[\#(conditions)],\#(actions)},
+                                {"type":"basic","from":{"key_code":"k","modifiers":{"optional":["any"]}},"to":[{"key_code":"up_arrow"}]}
                             ]
                         }]
                     }
@@ -737,7 +696,7 @@ final class KarabinerConverterServiceTests: XCTestCase {
                         "enabled": false,
                         "manipulators": [{
                             "type": "basic",
-                            "from": { "key_code": "a" },
+                            "from": { "key_code": "a", "modifiers": { "optional": ["any"] } },
                             "to": [{ "key_code": "b" }]
                         }]
                     }]

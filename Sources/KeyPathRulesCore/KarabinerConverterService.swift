@@ -58,15 +58,6 @@ package struct KarabinerConverterService: Sendable {
     /// Maximum file size we'll accept (10 MB).
     private static let maxFileSize = 10 * 1024 * 1024
 
-    // Cached regex patterns for shell command parsing (compiled once)
-    // Handles flags before -a (e.g. open -n -a "Safari"), optional .app suffix, and extra args after app name
-    // swiftlint:disable:next force_try
-    private static let openAppRegex = try! NSRegularExpression(pattern: #"^open\s+(?:-\w+\s+)*-a\s+[\"']?([^\"']+?)[\"']?(?:\s+--args\b.*)?$"#)
-    // swiftlint:disable:next force_try
-    private static let openURLRegex = try! NSRegularExpression(pattern: #"^open\s+[\"']?(https?://[^\s\"']+)[\"']?\s*$"#)
-    // swiftlint:disable:next force_try
-    private static let openPathRegex = try! NSRegularExpression(pattern: #"^open\s+[\"']?([~/][^\s\"']+)[\"']?\s*$"#)
-
     // MARK: - Public API
 
     /// List available profiles in a Karabiner config file.
@@ -119,7 +110,6 @@ package struct KarabinerConverterService: Sendable {
     private func convertProfile(_ profile: KarabinerProfile) -> KarabinerConversionResult {
         var collections: [RuleCollection] = []
         var appKeymaps: [AppKeymap] = []
-        var launcherMappings: [LauncherMapping] = []
         var skipped: [KarabinerSkippedRule] = []
         var warnings: [String] = []
 
@@ -159,7 +149,6 @@ package struct KarabinerConverterService: Sendable {
                 }
 
                 appKeymaps.append(contentsOf: ruleResult.appKeymaps)
-                launcherMappings.append(contentsOf: ruleResult.launcherMappings)
                 skipped.append(contentsOf: ruleResult.skipped)
                 warnings.append(contentsOf: ruleResult.warnings)
             }
@@ -171,7 +160,7 @@ package struct KarabinerConverterService: Sendable {
         return KarabinerConversionResult(
             collections: collections,
             appKeymaps: appKeymaps,
-            launcherMappings: launcherMappings,
+            launcherMappings: [],
             skippedRules: skipped,
             warnings: warnings,
             profileName: profile.name
@@ -256,7 +245,6 @@ package struct KarabinerConverterService: Sendable {
         var icon: String
         var mappings: [KeyMapping] = []
         var appKeymaps: [AppKeymap] = []
-        var launcherMappings: [LauncherMapping] = []
         var skipped: [KarabinerSkippedRule] = []
         var warnings: [String] = []
     }
@@ -281,8 +269,6 @@ package struct KarabinerConverterService: Sendable {
         // Choose icon based on content
         if !result.appKeymaps.isEmpty {
             result.icon = "app.badge"
-        } else if !result.launcherMappings.isEmpty {
-            result.icon = "arrow.up.forward.app"
         } else if result.mappings.contains(where: { $0.behavior != nil }) {
             result.icon = "rectangle.on.rectangle"
         }
@@ -358,58 +344,7 @@ package struct KarabinerConverterService: Sendable {
             return
         }
 
-        // Classify and convert
-        let classification = classifyManipulator(manipulator)
-
-        // Validate before routing to collections, app keymaps or launcher shortcuts.
-        // Chords and tap-hold rules consume bare triggers, even for known prefixes.
-        let required = manipulator.from?.modifiers?.mandatory ?? []
-        let lost: [String] = switch classification {
-        case .dualRole, .chord:
-            required
-        case .simpleRemap, .macro, .shellCommand:
-            required.filter { !KarabinerKeyTranslator.supportsModifierPrefix($0) }
-        case .unsupported:
-            []
-        }
-        if !lost.isEmpty {
-            let names = lost.joined(separator: ", ")
-            result.skipped.append(KarabinerSkippedRule(
-                description: rule,
-                reason: String(localized: "Cannot preserve these required modifiers for this trigger: \(names)")
-            ))
-            return
-        }
-
-        // Kanata passes held modifiers through physical key mappings. Keep the
-        // existing approximation for absent or empty lists. A nonempty list
-        // needs unrestricted pass-through, without a required prefix.
-        let optional = manipulator.from?.modifiers?.optional ?? []
-        let losesOptional: Bool = switch classification {
-        case .simpleRemap, .dualRole, .macro, .chord: !required.isEmpty || optional != ["any"]
-        case .shellCommand: true
-        case .unsupported: false // Preserve the original skip reason.
-        }
-        if !optional.isEmpty, losesOptional {
-            let names = optional.joined(separator: ", ")
-            result.skipped.append(KarabinerSkippedRule(
-                description: rule,
-                reason: String(localized: "Cannot preserve these optional modifiers for this trigger: \(names)")
-            ))
-            return
-        }
-
-        switch classification {
-        case .shellCommand:
-            guard appBundleIdentifiers.isEmpty else {
-                result.skipped.append(KarabinerSkippedRule(
-                    description: rule,
-                    reason: String(localized: "Launcher shortcuts cannot preserve an app condition")
-                ))
-                return
-            }
-            convertShellCommand(manipulator, rule: rule, result: &result)
-
+        switch classifyManipulator(manipulator) {
         case .dualRole:
             convertDualRole(manipulator, rule: rule, appBundleIdentifiers: appBundleIdentifiers, result: &result)
 
@@ -434,11 +369,32 @@ package struct KarabinerConverterService: Sendable {
         case dualRole
         case chord
         case macro
-        case shellCommand
         case unsupported(String)
     }
 
     private func classifyManipulator(_ manipulator: KarabinerManipulator) -> ManipulatorClassification {
+        let action = classifyActions(manipulator)
+        if case .unsupported = action { return action }
+
+        // Kanata defsrc accepts physical keys, not output expressions like M-a.
+        // A bare mapping also passes through held modifiers, so it cannot enforce
+        // Karabiner's default of rejecting every unlisted modifier.
+        let modifiers = manipulator.from?.modifiers
+        if let required = modifiers?.mandatory, !required.isEmpty {
+            let names = required.joined(separator: ", ")
+            return .unsupported(String(localized: "Cannot preserve these required modifiers for this trigger: \(names)"))
+        }
+        guard let optional = modifiers?.optional, !optional.isEmpty else {
+            return .unsupported(String(localized: "This trigger requires no held modifiers. KeyPath would also match it with modifiers held."))
+        }
+        guard optional == ["any"] else {
+            let names = optional.joined(separator: ", ")
+            return .unsupported(String(localized: "Cannot preserve these optional modifiers for this trigger: \(names)"))
+        }
+        return action
+    }
+
+    private func classifyActions(_ manipulator: KarabinerManipulator) -> ManipulatorClassification {
         // Only plain key sequences can preserve more than one output.
         let to = manipulator.to ?? []
         let taps = manipulator.toIfAlone ?? []
@@ -472,7 +428,11 @@ package struct KarabinerConverterService: Sendable {
             guard taps.isEmpty, !(shell && chord) else {
                 return .unsupported(String(localized: "Cannot preserve this combination of output actions"))
             }
-            return shell ? .shellCommand : .chord
+            if shell {
+                // The launcher grid uses its own activation layer and single-key inputs.
+                return .unsupported(String(localized: "Launcher shortcuts cannot preserve the original trigger for a shell command"))
+            }
+            return .chord
         }
         if taps.count > 1 {
             return .unsupported(String(localized: "Cannot preserve this combination of output actions"))
@@ -532,12 +492,11 @@ package struct KarabinerConverterService: Sendable {
         }
 
         // Translate keys
-        let mandatoryMods = from.modifiers?.mandatory ?? []
 
         let kanataInput: String? = if from.keyCode != nil {
-            KarabinerKeyTranslator.toKanataExpression(keyCode: fromKey, modifiers: mandatoryMods)
+            KarabinerKeyTranslator.toKanata(fromKey)
         } else {
-            KarabinerKeyTranslator.consumerKeyToKanataExpression(keyCode: fromKey, modifiers: mandatoryMods)
+            KarabinerKeyTranslator.consumerKeyToKanata(fromKey)
         }
 
         guard let input = kanataInput, let output = keyOutput(toFirst) else {
@@ -727,11 +686,10 @@ package struct KarabinerConverterService: Sendable {
             return
         }
 
-        let mandatoryMods = from.modifiers?.mandatory ?? []
         let kanataInput: String? = if from.keyCode != nil {
-            KarabinerKeyTranslator.toKanataExpression(keyCode: fromKey, modifiers: mandatoryMods)
+            KarabinerKeyTranslator.toKanata(fromKey)
         } else {
-            KarabinerKeyTranslator.consumerKeyToKanataExpression(keyCode: fromKey, modifiers: mandatoryMods)
+            KarabinerKeyTranslator.consumerKeyToKanata(fromKey)
         }
 
         guard let input = kanataInput else {
@@ -771,81 +729,6 @@ package struct KarabinerConverterService: Sendable {
         )
 
         routeMapping(mapping, appBundleIdentifiers: appBundleIdentifiers, rule: rule, result: &result)
-    }
-
-    // MARK: - Shell Command Conversion
-
-    private func convertShellCommand(
-        _ manipulator: KarabinerManipulator,
-        rule: String,
-        result: inout RuleConversionResult
-    ) {
-        guard let from = manipulator.from,
-              let shellCmd = manipulator.to?.first(where: { $0.shellCommand != nil })?.shellCommand
-        else {
-            result.skipped.append(KarabinerSkippedRule(description: rule, reason: String(localized: "Incomplete shell command")))
-            return
-        }
-
-        let fromKey = from.keyCode ?? from.consumerKeyCode
-        guard let fromKey else {
-            result.skipped.append(KarabinerSkippedRule(description: rule, reason: String(localized: "Missing trigger key for shell command")))
-            return
-        }
-
-        let mandatoryMods = from.modifiers?.mandatory ?? []
-        let kanataInput: String? = if from.keyCode != nil {
-            KarabinerKeyTranslator.toKanataExpression(keyCode: fromKey, modifiers: mandatoryMods)
-        } else {
-            KarabinerKeyTranslator.consumerKeyToKanataExpression(keyCode: fromKey, modifiers: mandatoryMods)
-        }
-
-        guard let input = kanataInput else {
-            result.skipped.append(KarabinerSkippedRule(description: rule, reason: String(localized: "Unknown trigger key: \(fromKey)")))
-            return
-        }
-
-        // Parse shell command to detect app launches and URL opens
-        let action = parseShellCommand(shellCmd)
-
-        let launcherMapping = LauncherMapping(
-            key: input,
-            action: action
-        )
-        result.launcherMappings.append(launcherMapping)
-    }
-
-    /// Parse a shell command string to detect `open -a "App"`, `open "URL"`, or raw scripts.
-    private func parseShellCommand(_ cmd: String) -> KeyAction {
-        let trimmed = cmd.trimmingCharacters(in: .whitespacesAndNewlines)
-
-        // Detect: open [-n] -a "AppName" [--args ...] or open -a AppName.app
-        if let captured = captureGroup(in: trimmed, regex: Self.openAppRegex) {
-            let appName = captured.hasSuffix(".app") ? String(captured.dropLast(4)) : captured
-            return .launchApp(name: appName, bundleId: nil)
-        }
-
-        // Detect: open "https://..." or open https://...
-        if let captured = captureGroup(in: trimmed, regex: Self.openURLRegex) {
-            return .openURL(captured)
-        }
-
-        // Detect: open /path/to/folder or open ~/folder
-        if let captured = captureGroup(in: trimmed, regex: Self.openPathRegex) {
-            return .openFolder(path: captured, name: nil)
-        }
-
-        // Generic script
-        return .runScript(path: trimmed, name: nil)
-    }
-
-    /// Extract the first capture group from a pre-compiled regex match.
-    private func captureGroup(in string: String, regex: NSRegularExpression) -> String? {
-        guard let match = regex.firstMatch(in: string, range: NSRange(string.startIndex..., in: string)),
-              match.numberOfRanges > 1,
-              let captureRange = Range(match.range(at: 1), in: string)
-        else { return nil }
-        return String(string[captureRange]).trimmingCharacters(in: .whitespaces)
     }
 
     // MARK: - App Condition Helpers
