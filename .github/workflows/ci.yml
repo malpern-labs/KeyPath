@@ -473,6 +473,9 @@ jobs:
       run: |
         python3 Scripts/check-accessibility.py
 
+    - name: Test runner arguments, deadlines and bridge setup
+      run: python3 -B Scripts/tests/run_runner_checks.py
+
     - name: Installer Matrix Parser Check
       run: bash Scripts/test-parse-installer-matrix.sh
 
@@ -492,7 +495,8 @@ jobs:
         FORCE_UNWRAPS=0
         PRINT_STATEMENTS=0
 
-        python3 - <<'PY' > /tmp/keypath-force-unwraps.txt
+        report="$RUNNER_TEMP/keypath-force-unwraps.txt"
+        python3 - <<'PY' > "$report"
         from pathlib import Path
         import re
 
@@ -509,9 +513,9 @@ jobs:
                 if pattern.search(line):
                     print(f"{path}:{idx}: {stripped}")
         PY
-        if [ -s /tmp/keypath-force-unwraps.txt ]; then
+        if [ -s "$report" ]; then
           echo "::warning::Force unwraps found in manager files"
-          head -10 /tmp/keypath-force-unwraps.txt
+          head -10 "$report"
           FORCE_UNWRAPS=1
         fi
 
@@ -521,8 +525,8 @@ jobs:
           PRINT_STATEMENTS=1
         fi
 
-        echo "FORCE_UNWRAPS=$FORCE_UNWRAPS" >> $GITHUB_ENV
-        echo "PRINT_STATEMENTS=$PRINT_STATEMENTS" >> $GITHUB_ENV
+        echo "FORCE_UNWRAPS=$FORCE_UNWRAPS" >> "$GITHUB_ENV"
+        echo "PRINT_STATEMENTS=$PRINT_STATEMENTS" >> "$GITHUB_ENV"
 
     - name: Generate Code Quality Summary
       if: always()
