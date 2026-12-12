@@ -17371,6 +17371,7 @@
       }
     },
     "Incomplete shell command" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -20482,7 +20483,7 @@
         }
       }
     },
-    "Launcher shortcuts cannot preserve an app condition" : {
+    "Launcher shortcuts cannot preserve the original trigger for a shell command" : {
 
     },
     "Launchers" : {
@@ -22026,6 +22027,7 @@
       }
     },
     "Missing trigger key for shell command" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -34982,6 +34984,9 @@
         }
       }
     },
+    "This trigger requires no held modifiers. KeyPath would also match it with modifiers held." : {
+
+    },
     "This turns off Backup Caps Lock so the shortcut has one action." : {
 
     },
@@ -36737,6 +36742,7 @@
       }
     },
     "Unknown trigger key: %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {

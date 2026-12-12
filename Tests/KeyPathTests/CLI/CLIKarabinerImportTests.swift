@@ -1,4 +1,5 @@
 @testable import KeyPathAppKit
+import KeyPathCore
 import KeyPathRulesCore
 @preconcurrency import XCTest
 
@@ -59,7 +60,7 @@ final class CLIKarabinerImportTests: XCTestCase {
                         "description": "Tab to Escape",
                         "manipulators": [{
                             "type": "basic",
-                            "from": {"key_code": "tab"},
+                            "from": {"key_code": "tab", "modifiers": {"optional": ["any"]}},
                             "to": [{"key_code": "escape"}]
                         }]
                     }]
@@ -74,33 +75,38 @@ final class CLIKarabinerImportTests: XCTestCase {
         XCTAssertEqual(result.collections.first?.mappings.first?.input, "tab")
     }
 
-    func testComplexModificationWithModifiers() throws {
-        let json = """
-        {
-            "profiles": [{
-                "name": "Test",
-                "selected": true,
-                "complex_modifications": {
-                    "rules": [{
-                        "description": "Ctrl-A to Home",
-                        "manipulators": [{
-                            "type": "basic",
-                            "from": {
-                                "key_code": "a",
-                                "modifiers": {"mandatory": ["left_control"]}
-                            },
-                            "to": [{"key_code": "home"}]
-                        }]
-                    }]
-                }
-            }]
+    private func sourceKeys(in config: String) throws -> [String] {
+        let start = try XCTUnwrap(config.range(of: "(defsrc\n"))
+        let block = config[start.upperBound...].split(separator: "\n").prefix { $0 != ")" }
+        return block.flatMap { line in
+            line.prefix { $0 != ";" }.split(whereSeparator: \.isWhitespace).map(String.init)
         }
-        """
-        let result = try facade.importFromKarabiner(data: Data(json.utf8), collectionName: nil, profileIndex: nil)
+    }
 
-        XCTAssertEqual(result.collections.count, 1)
-        let mapping = result.collections.first?.mappings.first
-        XCTAssertEqual(mapping?.input, "C-a")
+    func testMandatoryInputPrefixesAreNotValidPhysicalSources() throws {
+        try SessionBridgeTestFixture.requireAvailable()
+        let path = fixture.directory.appendingPathComponent("candidate.kbd")
+        // Reproduce the old conversion and verify why an output expression cannot
+        // represent a required modifier on an input. The bare key is the control.
+        for input in ["a", "C-a", "M-a", "A-a", "AG-a", "S-a", "M-S-a"] {
+            let collection = RuleCollection(
+                name: "Modifier probe", summary: "", category: .custom,
+                mappings: [KeyMapping(input: input, action: .keystroke(key: "b"))]
+            )
+            let config = KanataConfiguration.generateFromCollections([collection], inputs: .init(navigationKeyCodes: []))
+            let keys = try sourceKeys(in: config)
+            XCTAssertTrue(keys.map { $0.lowercased() }.contains(input.lowercased()), "\(keys)")
+            try config.write(to: path, atomically: true, encoding: .utf8)
+            let result = KanataHostBridge.validateConfig(runtimeHost: SessionBridgeTestFixture.runtimeHost, configPath: path.path)
+            if input == "a" {
+                XCTAssertEqual(result, .valid)
+            } else {
+                guard case .invalid = result else {
+                    XCTFail("Expected a rejected physical source for \(input), got \(result)")
+                    continue
+                }
+            }
+        }
     }
 
     // MARK: - Dual Role
@@ -116,7 +122,7 @@ final class CLIKarabinerImportTests: XCTestCase {
                         "description": "Caps Lock dual role",
                         "manipulators": [{
                             "type": "basic",
-                            "from": {"key_code": "caps_lock"},
+                            "from": {"key_code": "caps_lock", "modifiers": {"optional": ["any"]}},
                             "to": [{"key_code": "left_control"}],
                             "to_if_alone": [{"key_code": "escape"}]
                         }]
@@ -144,8 +150,8 @@ final class CLIKarabinerImportTests: XCTestCase {
         {"profiles":[{"name":"Default","complex_modifications":{"rules":[{
             "description":"Mixed outputs",
             "manipulators":[
-                {"from":{"key_code":"a"},"to":[{"key_code":"b"},{"key_code":"future_key"}]},
-                {"from":{"key_code":"q"},"to":[{"key_code":"a"}]}
+                {"from":{"key_code":"a","modifiers":{"optional":["any"]}},"to":[{"key_code":"b"},{"key_code":"future_key"}]},
+                {"from":{"key_code":"q","modifiers":{"optional":["any"]}},"to":[{"key_code":"a"}]}
             ]
         }]}}]}
         """#
@@ -168,7 +174,7 @@ final class CLIKarabinerImportTests: XCTestCase {
                             "type": "basic",
                             "from": {
                                 "key_code": "f1",
-                                "modifiers": {"mandatory": ["left_command"]}
+                                "modifiers": {"optional": ["any"]}
                             },
                             "to": [
                                 {"key_code": "h"},
@@ -240,7 +246,7 @@ final class CLIKarabinerImportTests: XCTestCase {
                         "description": "Tab remap",
                         "manipulators": [{
                             "type": "basic",
-                            "from": {"key_code": "tab"},
+                            "from": {"key_code": "tab", "modifiers": {"optional": ["any"]}},
                             "to": [{"key_code": "escape"}]
                         }]
                     }]
@@ -273,7 +279,7 @@ final class CLIKarabinerImportTests: XCTestCase {
                 "description": "A to B",
                 "manipulators": [{
                     "type": "basic",
-                    "from": {"key_code": "a"},
+                    "from": {"key_code": "a", "modifiers": {"optional": ["any"]}},
                     "to": [{"key_code": "b"}]
                 }]
             }]
@@ -329,13 +335,16 @@ final class CLIKarabinerImportTests: XCTestCase {
             "manipulators":[
                 {"type":"basic","from":{"key_code":"q","modifiers":{"optional":["any"]}},"to":[{"key_code":"a"}]},
                 {"type":"basic","from":{"key_code":"e","modifiers":{"optional":["shift"]}},"to":[{"key_code":"b"}]},
-                {"type":"basic","from":{"key_code":"r","modifiers":{"mandatory":["left_control"],"optional":["any"]}},"to":[{"key_code":"c"}]}
+                {"type":"basic","from":{"key_code":"r","modifiers":{"mandatory":["left_control"],"optional":["any"]}},"to":[{"key_code":"c"}]},
+                {"type":"basic","from":{"key_code":"t","modifiers":{"mandatory":["left_command"]}},"to":[{"key_code":"d"}]},
+                {"type":"basic","from":{"key_code":"y"},"to":[{"key_code":"f"}]},
+                {"type":"basic","from":{"key_code":"u","modifiers":{"optional":[]}},"to":[{"key_code":"g"}]}
             ]
         }]}}]}
         """#
         let result = try facade.importFromKarabiner(data: Data(json.utf8), collectionName: nil, profileIndex: nil)
         XCTAssertEqual(result.collections.flatMap(\.mappings).map(\.input), ["q"])
-        XCTAssertEqual(result.skippedRules.count, 2)
+        XCTAssertEqual(result.skippedRules.count, 5)
 
         let exported = try XCTUnwrap(result.collections.first)
         let imported = try await facade.importCollection(exported)
@@ -347,7 +356,13 @@ final class CLIKarabinerImportTests: XCTestCase {
         let path = fixture.directory.appendingPathComponent("keypath.kbd").path
         let rendered = try KanataConfiguration.parse(config, path: path, lastModified: .distantPast)
         XCTAssertEqual(rendered.keyMappings.first { $0.input == "q" }?.action, .keystroke(key: "a"))
-        XCTAssertFalse(rendered.keyMappings.contains { ["e", "r", "C-r"].contains($0.input) })
+        let defaults = KanataConfiguration.generateFromCollections([], inputs: .init(navigationKeyCodes: []))
+        let expected = try sourceKeys(in: defaults) + ["q"]
+        XCTAssertEqual(try sourceKeys(in: config).sorted(), expected.sorted())
+
+        try SessionBridgeTestFixture.requireAvailable()
+        try config.write(toFile: path, atomically: true, encoding: .utf8)
+        XCTAssertEqual(KanataHostBridge.validateConfig(runtimeHost: SessionBridgeTestFixture.runtimeHost, configPath: path), .valid)
     }
 
     func testImportPersistsCollections() async throws {
@@ -378,33 +393,19 @@ final class CLIKarabinerImportTests: XCTestCase {
         XCTAssertEqual(imported.first?.mappingCount, 1)
     }
 
-    // MARK: - Shell Command Warning
-
-    func testShellCommandProducesLauncherWarning() throws {
-        let json = """
-        {
-            "profiles": [{
-                "name": "Test",
-                "selected": true,
-                "complex_modifications": {
-                    "rules": [{
-                        "description": "Launch Safari",
-                        "manipulators": [{
-                            "type": "basic",
-                            "from": {
-                                "key_code": "s",
-                                "modifiers": {"mandatory": ["left_command", "left_shift"]}
-                            },
-                            "to": [{"shell_command": "open -a Safari"}]
-                        }]
-                    }]
-                }
+    func testRejectedTriggersDoNotCreateAnEmptyReplacementCollection() throws {
+        let json = #"""
+        {"profiles":[{"name":"Default","complex_modifications":{"rules":[{
+            "description":"Launch Safari","manipulators":[{
+                "from":{"key_code":"s","modifiers":{"mandatory":["left_command","left_shift"]}},
+                "to":[{"shell_command":"open -a Safari"}]
             }]
-        }
-        """
-        let result = try facade.importFromKarabiner(data: Data(json.utf8), collectionName: nil, profileIndex: nil)
-
-        XCTAssertTrue(result.warnings.contains { $0.contains("launcher") })
+        }]}}]}
+        """#
+        let result = try facade.importFromKarabiner(data: Data(json.utf8), collectionName: "My Rules", profileIndex: nil)
+        XCTAssertTrue(result.collections.isEmpty)
+        XCTAssertTrue(result.warnings.isEmpty)
+        XCTAssertTrue(try XCTUnwrap(result.skippedRules.first).reason.contains("Launcher"))
     }
 
     // MARK: - Profile Listing

@@ -236,7 +236,7 @@ public struct CollectionsFacade: Sendable {
         }
 
         let exportedCollections: [CLIExportedCollection]
-        if let name = collectionName {
+        if let name = collectionName, !result.collections.isEmpty {
             let allMappings = result.collections.flatMap(\.mappings)
             let merged = RuleCollection(
                 name: name,
