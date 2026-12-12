@@ -188,6 +188,8 @@ keypath import karabiner ~/.config/karabiner/karabiner.json --collection="My Kar
 
 The converter handles simple remaps, tap-hold rules, chords, macros, and launcher shortcuts. In KeyPath's import preview, simple app-specific remaps can target a list of exact bundle identifiers, such as `^com\.apple\.Terminal$`. The command line imports rule collections and reports app-specific remaps and launcher shortcuts you can review in KeyPath.
 
+If a complex modification omits `optional` or uses an empty list, KeyPath keeps its existing approximation. A held modifier can still pass through to the remapped key, so a shortcut may fire with extra modifiers. Review these mappings before enabling them.
+
 KeyPath shows why it skipped each rule. Skipped rules include:
 
 - Rules that depend on devices, input sources, or variables
@@ -198,6 +200,7 @@ KeyPath shows why it skipped each rule. Skipped rules include:
 - Macros with an unsupported output, such as an unknown key or an unrepresentable modifier. KeyPath skips the entire sequence so a shortened macro cannot run.
 - Rules that combine a launcher with another action, or require additional held, release or delayed actions
 - Tap-hold rules and chords with mandatory input modifiers
+- Rules that allow only specific optional modifiers, such as Shift. In complex modifications, `"optional": ["any"]` works on key mappings without mandatory modifiers. KeyPath skips this option on launcher shortcuts and when combined with required modifiers.
 - Other triggers with mandatory modifiers that would be lost or change sides, such as Fn or right Command
 - Rules with conditions on their output actions
 - Mouse button and pointing device rules, and input source switching

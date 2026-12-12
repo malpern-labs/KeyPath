@@ -381,6 +381,24 @@ package struct KarabinerConverterService: Sendable {
             return
         }
 
+        // Kanata passes held modifiers through physical key mappings. Keep the
+        // existing approximation for absent or empty lists. A nonempty list
+        // needs unrestricted pass-through, without a required prefix.
+        let optional = manipulator.from?.modifiers?.optional ?? []
+        let losesOptional: Bool = switch classification {
+        case .simpleRemap, .dualRole, .macro, .chord: !required.isEmpty || optional != ["any"]
+        case .shellCommand: true
+        case .unsupported: false // Preserve the original skip reason.
+        }
+        if !optional.isEmpty, losesOptional {
+            let names = optional.joined(separator: ", ")
+            result.skipped.append(KarabinerSkippedRule(
+                description: rule,
+                reason: String(localized: "Cannot preserve these optional modifiers for this trigger: \(names)")
+            ))
+            return
+        }
+
         switch classification {
         case .shellCommand:
             guard appBundleIdentifiers.isEmpty else {

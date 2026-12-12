@@ -6879,6 +6879,9 @@
     "Cannot preserve held, release or delayed actions" : {
 
     },
+    "Cannot preserve these optional modifiers for this trigger: %@" : {
+
+    },
     "Cannot preserve these required modifiers for this trigger: %@" : {
 
     },

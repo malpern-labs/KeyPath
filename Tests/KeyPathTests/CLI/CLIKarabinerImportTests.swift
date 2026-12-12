@@ -322,6 +322,34 @@ final class CLIKarabinerImportTests: XCTestCase {
 
     // MARK: - Persist Import
 
+    func testOptionalModifierPreviewMatchesSavedAndGeneratedRemaps() async throws {
+        let json = #"""
+        {"profiles":[{"name":"Default","complex_modifications":{"rules":[{
+            "description":"Optional modifiers",
+            "manipulators":[
+                {"type":"basic","from":{"key_code":"q","modifiers":{"optional":["any"]}},"to":[{"key_code":"a"}]},
+                {"type":"basic","from":{"key_code":"e","modifiers":{"optional":["shift"]}},"to":[{"key_code":"b"}]},
+                {"type":"basic","from":{"key_code":"r","modifiers":{"mandatory":["left_control"],"optional":["any"]}},"to":[{"key_code":"c"}]}
+            ]
+        }]}}]}
+        """#
+        let result = try facade.importFromKarabiner(data: Data(json.utf8), collectionName: nil, profileIndex: nil)
+        XCTAssertEqual(result.collections.flatMap(\.mappings).map(\.input), ["q"])
+        XCTAssertEqual(result.skippedRules.count, 2)
+
+        let exported = try XCTUnwrap(result.collections.first)
+        let imported = try await facade.importCollection(exported)
+        let collections = await fixture.collections.loadCollections()
+        let saved = try XCTUnwrap(collections.first { $0.name == imported.name })
+        XCTAssertEqual(saved.mappings.map(\.input), ["q"])
+
+        let config = KanataConfiguration.generateFromCollections([saved], inputs: .init(navigationKeyCodes: []))
+        let path = fixture.directory.appendingPathComponent("keypath.kbd").path
+        let rendered = try KanataConfiguration.parse(config, path: path, lastModified: .distantPast)
+        XCTAssertEqual(rendered.keyMappings.first { $0.input == "q" }?.action, .keystroke(key: "a"))
+        XCTAssertFalse(rendered.keyMappings.contains { ["e", "r", "C-r"].contains($0.input) })
+    }
+
     func testImportPersistsCollections() async throws {
         let json = """
         {
