@@ -70,9 +70,9 @@ Most PR clock-time is latency, not rigor. Cut the latency without dropping any g
 
 ## Phase 5: Merge
 
-18. **Ask the user for permission to merge** — never merge without explicit approval.
-19. **Final freshness check** — before merging, verify `gh pr view <number> --json mergeStateStatus,mergeable` reports a clean, mergeable PR. If it is behind, update first and let checks rerun once.
-20. **Merge** — `gh pr merge <number> --merge --delete-branch` unless the PR explicitly needs another merge mode. This matches the repo's recent merge-commit history and preserves individual commits when a PR intentionally has more than one. If multiple worktrees are active, prefer `gh pr merge <number> --repo malpern-labs/KeyPath --merge --delete-branch` from outside the repo so `gh` does not try to switch a local worktree to `master`. If a local worktree error appears, verify GitHub state before retrying; the PR may already be merged.
+18. **Check scope.** Requested KeyPath development includes permission to merge and deploy locally. Respect explicit review-only instructions or holds.
+19. **Verify the PR.** Check the latest head, CI, review findings and conflicts. Resolve real conflicts. Let the merge queue check the combined revision.
+20. **Queue the merge.** Run `gh pr merge <number> --auto --merge` after checks and review pass. Monitor through completion. Never override branch protections.
 21. **Verify the merge** — `gh pr view <number> --json state` should show `"state": "MERGED"`.
 22. **Verify issues closed** — for each `Fixes #NNN` reference, confirm the issue is now closed: `gh issue view <number> --json state`.
 
@@ -87,7 +87,7 @@ If the PR added or changed files in `guides/`:
 
 23. **Exit the worktree** — `ExitWorktree` with `action: "remove"` and `discard_changes: true` (safe because all work is merged). This deletes the worktree directory and branch.
 24. **Pull master** — `git fetch --prune origin && git pull --ff-only origin master` from the intended master worktree. Verify it fast-forwards to include your merged PR. If another worktree owns `master`, do the pull and deploy from that worktree.
-25. **Deploy from master** — run `./Scripts/release-candidate.sh` so the running app matches merged master with a signed/notarized local build. For fast dev-only handoffs where notarization is explicitly unnecessary, use `./Scripts/quick-deploy.sh` and say that you did not produce a notarized build.
+25. **Deploy from master.** For internal development, run `build-slot -- env KEYPATH_QUICK_DEPLOY_BUILD_SCOPE=full ./Scripts/quick-deploy.sh` once per batch from clean, updated master. Verify the installed revision, Developer ID signature and runtime. Use the signed, notarized release-candidate workflow for release testing.
 26. **Confirm to the user** — state explicitly: PR merged, issues closed, master pulled, deployed, worktree cleaned up.
 
 ## What Can Go Wrong
@@ -106,8 +106,8 @@ If the PR added or changed files in `guides/`:
 
 ## Non-Negotiable Rules
 
-- **Never merge without user permission.** Even if CI is green and reviews are addressed.
-- **Never skip the deploy-from-master step.** This is the #1 cause of "lost work" — the code is in GitHub but the local app is running old code.
+- **Merge and deploy locally under [standing authorization](../../AGENTS.md#pr-workflow--git-safety).** Public releases and update publication require a separate request.
+- **Deploy from master unless the user directs otherwise.** This is the #1 cause of "lost work" — the code is in GitHub but the local app is running old code.
 - **Never leave a worktree behind.** Clean up on completion or abandonment.
 - **Never force-push to master.** Only force-push to feature branches during PR iteration.
 - **Always verify CI after every push.** Don't assume a previous green carries forward.

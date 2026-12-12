@@ -177,8 +177,16 @@ Notes:
 
 - Follow the invariants in `docs/process/agent-pr-invariants.md`. Step-by-step
   reference: `docs/process/agent-pr-workflow.md`.
-- After merging a PR, always pull `master` and deploy from `master` before
-  reporting done.
+- **Standing authorization for KeyPath development.** For requested work, open
+  the PR, resolve review findings, verify required checks and merge through
+  the queue without asking again. Honor any narrower user instruction such
+  as review only, hold the merge or skip deployment. Never bypass checks.
+- After merge, fast-forward clean local `master` and deploy from it without
+  another permission request. For a parallel batch, one lead deploys once
+  after the batch settles. Use `build-slot -- env KEYPATH_QUICK_DEPLOY_BUILD_SCOPE=full ./Scripts/quick-deploy.sh`
+  for a combined signed internal build. Verify the installed commit, signature
+  and runtime. Keep public release, update publication and distribution
+  separate. They still need an explicit user request.
 - Before creating any PR, run `./Scripts/review-gate.sh` against the branch
   diff and address findings. If local review tooling is unavailable, exit code
   2 means `remote review gate selected`; record that in the PR and do not merge
@@ -248,12 +256,12 @@ Notes:
   handoff.
 
 ### 2. Release Candidate: signed local testing
-Use after a PR is merged when `/Applications/KeyPath.app` should match a real
-Developer ID/notarized build for manual testing:
+Use this path for release testing or when notarization is requested. Routine
+internal batches use the signed quick deployment above.
 ```bash
 git fetch --prune origin
 git pull --ff-only origin master
-./Scripts/release-candidate.sh
+build-slot -- ./Scripts/release-candidate.sh
 ```
 
 Run this from the intended `master` worktree. If another worktree owns `master`,
@@ -355,9 +363,10 @@ under test.
 - `df`: run `./Scripts/quick-deploy.sh`, then respond `Eye eye Cap, fast deploying!`
 - `ds`: development ship workflow for the current changes, end to end: branch
   off `master`, format/lint, commit, run the review gate, push and open PR,
-  babysit CI, address feedback, merge, pull `master`, then run
-  `./Scripts/release-candidate.sh` from `master` for signed/notarized manual
-  testing. Public distribution is a separate explicit release:
+  monitor CI, address feedback, merge through the queue and fast-forward
+  `master`. Follow the signed internal deployment and verification steps in
+  PR Workflow & Git Safety once per batch. Public distribution requires a
+  separate explicit release request.
   `./Scripts/release-doctor.sh --ship && ./Scripts/release.sh <version>`.
 
 Test targets: `KeyPathTests` (`Tests/KeyPathTests/`), `KeyPathSmokeTests`,

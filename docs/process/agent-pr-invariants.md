@@ -42,15 +42,15 @@ What must be true at each phase boundary. The agent's job is to make these true 
 
 ## Required Status Checks
 
-`master` requires both **`build-and-test`** and **`code-quality`** (strict — branch must be up to date). `code-quality` enforces the swiftformat version pin and is gating (#649/#652). `ci.yml` runs on every PR, and those two jobs always run and report a real result. They pass only if the matching full job (`test-full`, `quality-full`) succeeded, or `classify-docs-only` succeeded and said docs-only (#650). GitHub counts a skipped check as passing, so never let a job with either name be skipped, and never report those names from a second workflow: that merged #1344 before its tests ran.
+`master` requires both **`build-and-test`** and **`code-quality`** through the merge queue. `code-quality` enforces the swiftformat version pin and is gating (#649/#652). `ci.yml` runs on every PR, and those two jobs always run and report a real result. They pass only if the matching full job (`test-full`, `quality-full`) succeeded, or `classify-docs-only` succeeded and said docs-only (#650). GitHub counts a skipped check as passing, so never let a job with either name be skipped, and never report those names from a second workflow: that merged #1344 before its tests ran.
 
 ## After Babysitting
 
 - [ ] All CI checks green
 - [ ] Zero unaddressed review comments
 - [ ] No merge conflicts with master
-- [ ] Branch is still current with `master`; if not, update first and rerun checks
-- [ ] User has approved the merge
+- [ ] Merge queue checks the combined revision against current `master`
+- [ ] PR is within requested scope and the user has placed no hold on merging
 
 ## After Merge — The Completion Gate
 
@@ -59,10 +59,12 @@ All of these must be true before the agent reports "done." If any fails, fix it 
 ```
 PR state == MERGED
 local master SHA == origin/master SHA
-running app built from master (not worktree; release-candidate build unless explicitly dev-only)
-linked issues state == CLOSED
+running app verified against merged master (one signed local deployment per batch)
+issues marked Fixes == CLOSED
 no worktrees left for this branch
 ```
+
+In parallel batches, each implementer hands off the tested commit and reports deployment as pending. The lead verifies that the installed revision includes every merged PR in the batch and lists them in the completion report.
 
 The agent must verify each assertion, not assume prior steps succeeded. A single verification block at the end catches everything — skipped steps, failed pushes, stale deploys.
 
@@ -74,7 +76,7 @@ The procedural workflow (`agent-pr-workflow.md`) is still useful as a reference 
 
 ## Non-Negotiable Rules
 
-- **Never merge without user permission.**
+- **Use the standing authorization in [AGENTS.md](../../AGENTS.md#pr-workflow--git-safety).** Merge reviewed, passing KeyPath work and deploy locally without further confirmation. Honor explicit holds. Public releases need a separate request.
 - **The running app must match merged master.** This is the #1 cause of "lost work."
 - **Never force-push to master.**
 - **Always link and verify issues.**
