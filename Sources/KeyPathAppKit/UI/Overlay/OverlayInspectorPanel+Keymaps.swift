@@ -40,26 +40,11 @@ private struct SystemKeymapCard: View {
         .buttonStyle(.plain)
         .accessibilityIdentifier("overlay-keymap-button-system")
         .accessibilityLabel("Select System keymap")
+        .accessibilityValue(Text(verbatim: subtitle))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityHint(KeymapGuidance.message(for: LogicalKeymap.systemId))
+        .help(KeymapGuidance.message(for: LogicalKeymap.systemId))
         .onHover { isHovering = $0 }
-    }
-
-    private var settingsLink: some View {
-        Button {
-            if let url = URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension") {
-                NSWorkspace.shared.open(url)
-            }
-        } label: {
-            HStack(spacing: 2) {
-                Text("Change in System Settings")
-                    .font(.caption2)
-                Image(systemName: "arrow.up.forward")
-                    .font(.system(size: 7, weight: .semibold))
-            }
-            .foregroundStyle(.secondary)
-        }
-        .buttonStyle(.plain)
-        .padding(.top, 1)
-        .accessibilityIdentifier("system-keymap-settings-link")
     }
 
     private var cardContent: some View {
@@ -77,10 +62,6 @@ private struct SystemKeymapCard: View {
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
-
-                if isSelected {
-                    settingsLink
-                }
             }
 
             Spacer()
@@ -105,6 +86,40 @@ private struct SystemKeymapCard: View {
     }
 }
 
+struct KeymapGuidance: View {
+    let selectedID: String
+
+    static func message(for id: String) -> Text {
+        if id == LogicalKeymap.systemId {
+            return Text("System follows your Mac’s input source with layout remapping off.")
+        }
+        guard id != LogicalKeymap.qwertyUSId, let keymap = LogicalKeymap.find(id: id) else {
+            return Text("QWERTY shows fixed U.S. labels with layout remapping off.")
+        }
+        return Text("\(keymap.name) remaps keys. Select U.S. in macOS to avoid remapping twice.")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Self.message(for: selectedID)
+            Button {
+                if let url = URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension") {
+                    NSWorkspace.shared.open(url)
+                }
+            } label: {
+                Label("Open Keyboard Settings", systemImage: "arrow.up.forward")
+            }
+            .buttonStyle(.link)
+            .accessibilityIdentifier("system-keymap-settings-link")
+            .accessibilityHint("Manage Input Sources in System Settings.")
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, 4)
+    }
+}
+
 extension OverlayInspectorPanel {
     // MARK: - Keymaps Content
 
@@ -118,6 +133,8 @@ extension OverlayInspectorPanel {
             ) {
                 selectedKeymapId = LogicalKeymap.systemId
             }
+
+            KeymapGuidance(selectedID: selectedKeymapId)
 
             // Alt layouts section (QWERTY + ergonomic layouts) - no header
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {

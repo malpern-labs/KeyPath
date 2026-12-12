@@ -43,6 +43,7 @@ struct KeymapCard: View {
                             .foregroundStyle(.secondary)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier("overlay-keymap-info-\(keymap.id)")
                     .accessibilityLabel("Learn more about \(keymap.name)")
                 }
             }
@@ -58,6 +59,9 @@ struct KeymapCard: View {
         .buttonStyle(.plain)
         .accessibilityIdentifier("overlay-keymap-button-\(keymap.id)")
         .accessibilityLabel("Select keymap \(keymap.name)")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityHint(KeymapGuidance.message(for: keymap.id))
+        .help(KeymapGuidance.message(for: keymap.id))
         .onHover { isHovering = $0 }
         .onAppear { loadSVG() }
     }

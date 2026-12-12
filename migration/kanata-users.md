@@ -36,7 +36,7 @@ KeyPath generates `~/.config/keypath/keypath-apps.kbd` for app-specific rules. K
 - **Device filters.** KeyPath’s session worker rejects `macos-dev-names-include` and `macos-dev-names-exclude`. If a rule must be limited to one device, keep using your existing setup until you have a suitable replacement. Removing a filter could apply a rule to another keyboard.
 - **Commands.** The bundled engine does not run raw Kanata `(cmd ...)` actions. KeyPath handles [action messages]({{ '/guides/action-uri/' | relative_url }}) such as `push-msg` in the app. [Script execution]({{ '/guides/script-execution/' | relative_url }}) is off by default.
 - **Visual editing.** Handwritten rules may have no equivalent in the editor. If KeyPath cannot reproduce your configuration, it refuses to overwrite it when saving global rules. Keep editing the file directly or make a backup before converting it.
-- **Keyboard labels.** Kanata key names describe physical positions. Choose **Keymap → System** in the overlay to follow the active macOS input source. A fixed overlay keymap changes labels only.
+- **Keyboard layouts.** Kanata key names describe physical positions. **Keymap → System** follows your Mac’s input source. **QWERTY** shows fixed U.S. labels. Both remove KeyPath’s layout remaps. Other keymaps generate base-layer mappings, so use the **U.S.** input source in macOS to avoid applying a layout twice.
 
 ## Test your configuration
 

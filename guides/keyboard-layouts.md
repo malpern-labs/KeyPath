@@ -127,7 +127,7 @@ KeyPath uses your physical layout selection to:
 - **Display rules visually** — see your remapping rules on an accurate representation of your keyboard
 - **Show the right keys** — a 40% board won't show function keys that don't exist
 
-You can combine any physical layout with any [logical keymap]({{ '/guides/alternative-layouts/' | relative_url }}). For example, select "Corne" as your physical layout and "Colemak-DH" as your keymap to see Colemak-DH labels on a Corne board.
+You can combine any physical layout with any [logical keymap]({{ '/guides/alternative-layouts/' | relative_url }}). For example, **Corne** sets the keyboard shape. **Colemak-DH** changes the labels and remaps the keys. Use the **U.S.** input source in macOS with this combination.
 
 ---
 

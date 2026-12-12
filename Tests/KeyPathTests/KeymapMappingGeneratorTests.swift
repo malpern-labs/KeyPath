@@ -3,6 +3,19 @@ import KeyPathRulesCore
 import XCTest
 
 final class KeymapMappingGeneratorTests: XCTestCase {
+    func testOnlyAlternativeKeymapsChangeBaseLayerTyping() throws {
+        for id in [LogicalKeymap.systemId, LogicalKeymap.qwertyUSId] {
+            XCTAssertNil(KeymapMappingGenerator.generateCollection(for: id, includePunctuation: true))
+        }
+
+        let collection = try XCTUnwrap(KeymapMappingGenerator.generateCollection(
+            for: LogicalKeymap.colemak.id, includePunctuation: false
+        ))
+        let config = KanataConfiguration.generateFromCollections([collection], inputs: .init(navigationKeyCodes: []))
+        let parsed = try KanataConfiguration.parse(config, path: #function, lastModified: .distantPast)
+        XCTAssertEqual(parsed.keyMappings.first { $0.input == "e" }?.action, .keystroke(key: "f"))
+    }
+
     // MARK: - QWERTY Tests
 
     func testQWERTYGeneratesNoMappings() {

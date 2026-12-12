@@ -1,7 +1,7 @@
 ---
 layout: default
 title: "Alternative Layouts"
-description: "Show the labels for your Mac’s input source or preview a different keymap"
+description: "Follow your Mac’s input source or remap keys to an alternative layout in KeyPath"
 theme: parchment
 header_image: header-alternative-layouts.jpg
 permalink: /guides/alternative-layouts/
@@ -12,7 +12,11 @@ permalink: /guides/alternative-layouts/
 
 If the letters you type differ from the overlay, open the overlay settings and choose **Keymap → System**. KeyPath will show labels from the current macOS input source and update them when you switch sources.
 
-Choosing a named keymap such as Colemak changes only the labels. To type in Colemak, select that input source in macOS. KeyPath rules still refer to physical key positions.
+Apply your layout in one place, either macOS or KeyPath.
+
+- **System** follows your Mac’s input source. Use it if macOS already handles your layout.
+- **QWERTY** keeps U.S. labels even when the Mac’s input source changes. Both System and QWERTY remove KeyPath’s layout remaps and leave your other rules in place.
+- **Other keymaps** change the labels and remap keys from U.S. QWERTY positions. Select **U.S.** in macOS first. Applying the same layout in both places can produce unexpected characters.
 
 ---
 
@@ -183,12 +187,12 @@ The standard German keyboard layout, also used across Central Europe. The main d
 1. Open the keyboard overlay and click the gear to open the settings shelf.
 2. Choose **Physical Layout** to match the shape of your keyboard.
 3. Choose **Keymap → System**. The System card shows your current input source.
-4. To add a different input source, click **Change in System Settings** on the selected System card. Manage input sources in **System Settings → Keyboard**, then switch sources using the Mac’s input menu.
+4. To add an input source, click **Open Keyboard Settings** and find **Input Sources**. Switch sources using the Mac’s input menu.
 5. Try an unmapped letter and a shifted symbol in a blank TextEdit document. Check shortcuts in the apps you use. An input method that combines several keystrokes can produce text beyond what a single key label shows.
 
 ![The System card above fixed keymaps, with QWERTY selected]({{ '/images/help/alt-layouts-keymap-picker.png' | relative_url }})
 
-For example, with the U.S. input source and no rule on the E key, selecting **Colemak** in KeyPath displays **F** in that position. It still types **e** until you change your Mac’s input source. Choose **System** to follow the active source again.
+For example, select **U.S.** in macOS and **Colemak** in KeyPath. With remapping active, pressing the physical E key types **f** unless another rule overrides it. If you prefer to use the macOS Colemak input source, choose **System** in KeyPath first. For a full international layout, including shifted symbols, use the corresponding macOS input source with **System**.
 
 **Tip:** If you're learning a new layout, keep the KeyPath overlay visible on your desktop as a cheat sheet. As you build muscle memory, you'll glance at it less.
 
