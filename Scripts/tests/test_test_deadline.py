@@ -1,6 +1,7 @@
 """Exercise the runner's real deadline loop with a simulated clock and process."""
 import pathlib
 import subprocess
+import tempfile
 import unittest
 
 HELPER = pathlib.Path(__file__).resolve().parents[1] / 'lib' / 'test-deadline.sh'
@@ -20,9 +21,11 @@ INCREMENT="$2"
 if keypath_wait_for_test_deadline 999 240 100; then result=0; else result=$?; fi
 printf '%s %s' "$result" "$sleeps"
 '''
-        result = subprocess.run(
-            ['bash', '-c', script, 'deadline-test', str(HELPER), str(increment), str(exit_after)],
-            text=True, capture_output=True, check=True, timeout=5)
+        with tempfile.TemporaryDirectory() as directory:
+            result = subprocess.run(
+                ['bash', '-c', script, 'deadline-test', str(HELPER), str(increment), str(exit_after)],
+                cwd=directory, env={'PATH': '/usr/bin:/bin'},
+                text=True, capture_output=True, check=True, timeout=5)
         self.assertEqual(result.stdout, expected)
 
     def test_sleep_jump_expires_on_first_wake(self):

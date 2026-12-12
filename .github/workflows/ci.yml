@@ -474,8 +474,7 @@ jobs:
         python3 Scripts/check-accessibility.py
 
     - name: Test runner arguments, deadlines and bridge setup
-      working-directory: Scripts/tests
-      run: python3 -B -m unittest -v test_runner_arguments test_test_deadline test_test_bridge
+      run: python3 -B Scripts/tests/run_runner_checks.py
 
     - name: Installer Matrix Parser Check
       run: bash Scripts/test-parse-installer-matrix.sh
