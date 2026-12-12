@@ -6,6 +6,20 @@
 | Mini | Required macOS CI, signed builds when the Air is busy, and desktop QA in the VM lab. |
 | Linux | Documentation, shell and Python checks, and analysis of sanitized test logs. Use Apple hardware for Xcode, SwiftUI/AppKit, Metal, signing, and live remap verification. |
 
+## Parallel development
+
+Start with one lead and up to two other agents. Use fewer when work depends on a shared decision. Follow [AGENTS.md](../AGENTS.md) for repository gates and [PR invariants](process/agent-pr-invariants.md) for integration.
+
+1. **Split by behavior.** The lead picks independent changes, names the owner of each subsystem and identifies the test that would disprove each fix. Each PR should be safe to merge or revert alone. If two changes need the same schema, persistence transaction or engine contract, agree on that contract first and land its prerequisite separately.
+2. **Isolate the work.** Give each writer a dedicated worktree from freshly fetched `origin/master`, a private build directory and isolated test fixtures. Reserve shared files such as the string catalog for one writer at a time. Pause and tell the lead when scope crosses a boundary. Never edit another agent's checkout during implementation.
+3. **Overlap waiting with useful work.** While one change runs through CI or the VM, another can be implemented or reviewed. Check `build-slot status` before allocating builds and use `build-slot` for every Swift or Xcode build and test. Stop Poltergeist before parallel work. Break implementation into small independent changes and run filtered tests as each is complete. If resources fill up, switch to review or documentation.
+4. **Assign verification explicitly.** The lead or a designated QA agent owns the VM lease, build identity and evidence. Use a warm guest for routine remaps and a fresh one for consent, installation or release checks. Give the ESP32 one operator. Verify the assignment, guest keyboard, focus and release state before authorized input. Stop on uncertainty. Detach and verify host return, then close only the lease you own. A routing probe proves no keystroke behavior.
+5. **Review across owners.** Someone other than the author checks the diff, failure paths and evidence. Return defects to the owner. Run the repository review gate and required full checks for each PR. The lead resolves dependencies, verifies the merge queue and coordinates one deployment owner. Recheck the combined revision when changes interact. Use Developer ID signing for internal builds. Reserve notarization for distribution, release candidates and trust checks.
+
+For every assignment record the issue or hypothesis, owner, branch and base SHA, allowed files, dependencies, shared resources, expected outcome and stopping condition. Hand back the tested commit, checks and results, evidence location, elapsed and blocked time, remaining risk and cleanup status. Distinguish local, CI, installed and live verification.
+
+After a batch, compare time from selection to verified merge, first-pass CI, build-slot and VM waits, regressions and conflict rework against similar previous changes. Record unknowns explicitly. Reduce concurrency when integration or review queues grow. Add another agent only when independent work and spare capacity justify it.
+
 ## Air inner loop
 
 Keep one owner for installed-app changes during an iteration. Other agents can
