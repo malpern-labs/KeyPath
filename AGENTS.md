@@ -177,8 +177,16 @@ Notes:
 
 - Follow the invariants in `docs/process/agent-pr-invariants.md`. Step-by-step
   reference: `docs/process/agent-pr-workflow.md`.
-- After merging a PR, always pull `master` and deploy from `master` before
-  reporting done.
+- **Standing authorization for KeyPath development.** For requested work, open
+  the PR, resolve review findings, verify required checks and merge through
+  the queue without asking again. Honor any narrower user instruction such
+  as review only, hold the merge or skip deployment. Never bypass checks.
+- After merge, fast-forward clean local `master` and deploy from it without
+  another permission request. For a parallel batch, one lead deploys once
+  after the batch settles. Use `build-slot -- env KEYPATH_QUICK_DEPLOY_BUILD_SCOPE=full ./Scripts/quick-deploy.sh`
+  for a combined signed internal build. Verify the installed commit, signature
+  and runtime. Keep public release, update publication and distribution
+  separate. They still need an explicit user request.
 - Before creating any PR, run `./Scripts/review-gate.sh` against the branch
   diff and address findings. If local review tooling is unavailable, exit code
   2 means `remote review gate selected`; record that in the PR and do not merge
