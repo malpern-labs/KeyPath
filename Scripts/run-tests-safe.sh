@@ -6,6 +6,12 @@ set -euo pipefail
 # - Skips CGEvent taps in code under test to prevent hangs
 # - Adds a watchdog timeout so CI never freezes
 
+if (( $# )); then
+  echo "Unexpected test runner arguments. Use KEYPATH_TEST_FILTER for a focused run and SWIFT_TEST_ARGS for Swift flags." >&2
+  echo "Example: build-slot -- env KEYPATH_TEST_FILTER=MyTests SWIFT_TEST_ARGS=--parallel ./Scripts/run-tests-safe.sh" >&2
+  exit 64
+fi
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd -P)"
 source "$SCRIPT_DIR/lib/xcode.sh"
