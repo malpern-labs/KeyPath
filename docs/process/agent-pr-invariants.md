@@ -64,6 +64,8 @@ issues marked Fixes == CLOSED
 no worktrees left for this branch
 ```
 
+In parallel batches, each implementer hands off the tested commit and reports deployment as pending. The lead verifies that the installed revision includes every merged PR in the batch and lists them in the completion report.
+
 The agent must verify each assertion, not assume prior steps succeeded. A single verification block at the end catches everything — skipped steps, failed pushes, stale deploys.
 
 ## Why Invariants Over Checklists

@@ -256,12 +256,12 @@ Notes:
   handoff.
 
 ### 2. Release Candidate: signed local testing
-Use after a PR is merged when `/Applications/KeyPath.app` should match a real
-Developer ID/notarized build for manual testing:
+Use this path for release testing or when notarization is requested. Routine
+internal batches use the signed quick deployment above.
 ```bash
 git fetch --prune origin
 git pull --ff-only origin master
-./Scripts/release-candidate.sh
+build-slot -- ./Scripts/release-candidate.sh
 ```
 
 Run this from the intended `master` worktree. If another worktree owns `master`,
@@ -363,9 +363,10 @@ under test.
 - `df`: run `./Scripts/quick-deploy.sh`, then respond `Eye eye Cap, fast deploying!`
 - `ds`: development ship workflow for the current changes, end to end: branch
   off `master`, format/lint, commit, run the review gate, push and open PR,
-  babysit CI, address feedback, merge, pull `master`, then run
-  `./Scripts/release-candidate.sh` from `master` for signed/notarized manual
-  testing. Public distribution is a separate explicit release:
+  monitor CI, address feedback, merge through the queue and fast-forward
+  `master`. Follow the signed internal deployment and verification steps in
+  PR Workflow & Git Safety once per batch. Public distribution requires a
+  separate explicit release request.
   `./Scripts/release-doctor.sh --ship && ./Scripts/release.sh <version>`.
 
 Test targets: `KeyPathTests` (`Tests/KeyPathTests/`), `KeyPathSmokeTests`,
