@@ -19,7 +19,7 @@ Open KeyPath → Settings → General.
   - Turn on **Show when a layer is active** if you want the overlay out of the way on the base layer. It stays hidden when KeyPath starts, appears when a hold, one-shot, or toggled layer becomes active, and hides shortly after returning to base. It follows the Hold or Tap choice above: with Hold, a quick move like Space then J doesn't bring it up. Ordinary typing and modifier keys never show it. You can still open it yourself with ⌥⌘K. Turning the setting off doesn't reopen the overlay; open it with ⌥⌘K when you want it.
 - **Recording:** choose sequences or combinations, and whether recording captures physical keys or includes your mappings.
 - **Keyboard Setup:** Caps Lock rules apply to every compatible keyboard by default, with per-keyboard exceptions and an advanced one-keyboard mode ([details](driverless-caps-lock.md)). Manual keyboard setup is available under its disclosure. You can also import Karabiner rules here.
-- **Advanced:** expand Logs & Diagnostics or Virtual Keys when needed. Development builds also expose Experimental settings.
+- **Advanced:** choose **Details…** beside Logs & Diagnostics or **Inspect…** beside Virtual Keys. Choose **Done** to return. Development builds also expose Experimental settings.
 
 Appearance previews change only how keys are displayed. Recording choices apply to recording new rules.
 

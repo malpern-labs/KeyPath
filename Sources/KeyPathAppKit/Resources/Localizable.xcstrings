@@ -11793,6 +11793,9 @@
         }
       }
     },
+    "Details…" : {
+
+    },
     "Detected %@" : {
       "localizations" : {
         "ja" : {
@@ -17522,6 +17525,9 @@
           }
         }
       }
+    },
+    "Inspect…" : {
+
     },
     "Install" : {
       "localizations" : {
@@ -37497,6 +37503,9 @@
           }
         }
       }
+    },
+    "View Backups…" : {
+
     },
     "View Current Anthropic Pricing →" : {
       "localizations" : {

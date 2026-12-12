@@ -143,27 +143,33 @@ struct GeneralSettingsTabView: View {
                 SettingsSection(title: String(localized: "Advanced")) {
                     SettingsCard {
                         VStack(alignment: .leading, spacing: SettingsDesign.rowGap) {
-                            DisclosureGroup {
+                            SettingsDetailRow(
+                                title: String(localized: "Logs & Diagnostics"), icon: "waveform.path.ecg",
+                                action: String(localized: "Details…"), identifier: "settings-logs-disclosure"
+                            ) {
                                 VStack(alignment: .leading, spacing: SettingsDesign.rowGap) {
                                     Button("KeyPath Log") { openLogFile(KeyPathConstants.Logs.userDebugLog) }
                                         .settingsAction().accessibilityIdentifier("settings-open-keypath-log-button")
                                     VerboseLoggingToggle()
-                                }.padding(.top, SettingsDesign.rowGap)
-                            } label: { Label("Logs & Diagnostics", systemImage: "waveform.path.ecg") }
-                                .accessibilityIdentifier("settings-logs-disclosure")
+                                }
+                            }
                             if FeatureFlags.simulatorAndVirtualKeysEnabled {
                                 Divider()
-                                DisclosureGroup {
+                                SettingsDetailRow(
+                                    title: String(localized: "Virtual Keys"), icon: "keyboard.badge.ellipsis",
+                                    action: String(localized: "Inspect…"), identifier: "settings-virtual-keys-disclosure"
+                                ) {
                                     VirtualKeysInspectorView()
-                                } label: { Label("Virtual Keys", systemImage: "keyboard.badge.ellipsis") }
-                                    .accessibilityIdentifier("settings-virtual-keys-disclosure")
+                                }
                             }
                             #if DEBUG
                                 Divider()
-                                DisclosureGroup {
-                                    ExperimentalSettingsSection().padding(.top, SettingsDesign.rowGap)
-                                } label: { Label("Experimental", systemImage: "flask") }
-                                    .accessibilityIdentifier("settings-experimental-disclosure")
+                                SettingsDetailRow(
+                                    title: String(localized: "Experimental"), icon: "flask",
+                                    action: String(localized: "Details…"), identifier: "settings-experimental-disclosure"
+                                ) {
+                                    ExperimentalSettingsSection()
+                                }
                             #endif
                         }
                     }

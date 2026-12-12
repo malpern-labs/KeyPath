@@ -15,7 +15,7 @@ struct AdvancedSettingsTabView: View {
 
     @State private var showingRemoveDuplicatesConfirm = false
 
-    @State private var showBackupHistory = false
+    @State private var backupToasts = WizardToastManager()
     @State private var backups: [BackupInfo] = []
     @State private var backupToRestore: BackupInfo?
     @State private var showingRestoreConfirm = false
@@ -120,20 +120,6 @@ struct AdvancedSettingsTabView: View {
         } message: {
             Text("The copy in Applications stays. You can restore the others from the Trash.")
         }
-        .alert("Restore Configuration?", isPresented: $showingRestoreConfirm) {
-            Button("Cancel", role: .cancel) {
-                backupToRestore = nil
-            }
-            Button("Restore", role: .destructive) {
-                if let backup = backupToRestore {
-                    Task { await restoreBackup(backup) }
-                }
-            }
-        } message: {
-            if let backup = backupToRestore {
-                Text("Restore rules and configuration from \(backup.formattedDate)?")
-            }
-        }
     }
 
     // MARK: - Sections
@@ -179,69 +165,79 @@ struct AdvancedSettingsTabView: View {
 
     private var configBackupsSection: some View {
         SettingsCard {
-            DisclosureGroup(isExpanded: $showBackupHistory) {
-                VStack(alignment: .leading, spacing: SettingsDesign.rowGap) {
-                    Text("KeyPath keeps up to 5 recent rule and configuration backups. Older config-only backups can be opened for manual recovery.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-
-                    if !backups.isEmpty {
-                        VStack(spacing: 0) {
-                            ForEach(Array(backups.enumerated()), id: \.element.filename) { index, backup in
-                                HStack {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(backup.createdAt.relativeDescription)
-                                            .font(.subheadline)
-                                        Text("\(backup.formattedDate) \u{2022} \(backup.formattedSize)")
-                                            .font(.caption)
-                                            .foregroundColor(.secondary)
-                                    }
-
-                                    Spacer()
-
-                                    Button("Open") {
-                                        openFileInPreferredEditor(URL(fileURLWithPath: backup.fullPath))
-                                    }
-                                    .accessibilityIdentifier("settings-open-backup-\(index)")
-
-                                    Button("Restore") {
-                                        backupToRestore = backup
-                                        showingRestoreConfirm = true
-                                    }
-                                    .settingsAction()
-                                    .accessibilityIdentifier("settings-restore-backup-\(index)")
-                                    .disabled(restoreInProgress || !FileManager.default.fileExists(atPath: backup.fullPath + ".json"))
-                                }
-                                .padding(.vertical, 8)
-                                .padding(.horizontal, 12)
-
-                                if index < backups.count - 1 {
-                                    Divider()
-                                }
-                            }
-                        }
-                    }
-                }
-                .padding(.top, SettingsDesign.rowGap)
-            } label: {
-                HStack {
-                    Text("Configuration Backups")
-                        .fontWeight(.medium)
-                    Spacer()
-                    Group {
-                        if let latest = backups.first {
-                            Text(latest.createdAt.relativeDescription)
-                        } else {
-                            Text("No backups yet")
-                        }
-                    }
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                }
-                .contentShape(Rectangle())
+            SettingsDetailRow(
+                title: String(localized: "Configuration Backups"), icon: "clock.arrow.circlepath",
+                action: String(localized: "View Backups…"), identifier: "settings-backup-history",
+                status: backups.first?.createdAt.relativeDescription ?? String(localized: "No backups yet"),
+                isBusy: restoreInProgress, toasts: backupToasts
+            ) {
+                backupHistory
             }
-            .accessibilityIdentifier("settings-backup-history")
+        }
+    }
+
+    private var backupHistory: some View {
+        VStack(alignment: .leading, spacing: SettingsDesign.rowGap) {
+            Text("KeyPath keeps up to 5 recent rule and configuration backups. Older config-only backups can be opened for manual recovery.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if backups.isEmpty {
+                Text("No backups yet").foregroundStyle(.secondary)
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(Array(backups.enumerated()), id: \.element.filename) { index, backup in
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(backup.createdAt.relativeDescription)
+                                    .font(.subheadline)
+                                Text("\(backup.formattedDate) \u{2022} \(backup.formattedSize)")
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            }
+
+                            Spacer()
+
+                            Button("Open") {
+                                openFileInPreferredEditor(URL(fileURLWithPath: backup.fullPath))
+                            }
+                            .accessibilityIdentifier("settings-open-backup-\(index)")
+
+                            Button("Restore") {
+                                backupToRestore = backup
+                                showingRestoreConfirm = true
+                            }
+                            .settingsAction()
+                            .accessibilityIdentifier("settings-restore-backup-\(index)")
+                            .disabled(restoreInProgress || !FileManager.default.fileExists(atPath: backup.fullPath + ".json"))
+                        }
+                        .padding(.vertical, 8)
+                        .padding(.horizontal, 12)
+
+                        if index < backups.count - 1 {
+                            Divider()
+                        }
+                    }
+                }
+            }
+        }
+        .onAppear {
+            backups = kanataManager.underlyingManager.configBackupManager.getAvailableBackups()
+        }
+        .alert("Restore Configuration?", isPresented: $showingRestoreConfirm) {
+            Button("Cancel", role: .cancel) {
+                backupToRestore = nil
+            }
+            Button("Restore", role: .destructive) {
+                if let backup = backupToRestore {
+                    Task { await restoreBackup(backup) }
+                }
+            }
+        } message: {
+            if let backup = backupToRestore {
+                Text("Restore rules and configuration from \(backup.formattedDate)?")
+            }
         }
     }
 
@@ -254,13 +250,13 @@ struct AdvancedSettingsTabView: View {
         backups = kanataManager.underlyingManager.configBackupManager.getAvailableBackups()
         if result.success {
             if result.reloadResult?.disposition == .pending {
-                settingsToastManager.showInfo(String(localized: "Rules restored. Start KeyPath to apply them."))
+                backupToasts.showInfo(String(localized: "Rules restored. Start KeyPath to apply them."))
             } else {
-                settingsToastManager.showSuccess(String(localized: "Restored rules from \(backup.createdAt.relativeDescription)"))
+                backupToasts.showSuccess(String(localized: "Restored rules from \(backup.createdAt.relativeDescription)"))
             }
         } else {
             let reason = result.error?.localizedDescription ?? String(localized: "Your current setup was kept.")
-            settingsToastManager.showError(String(localized: "Restore failed: \(reason)"))
+            backupToasts.showError(String(localized: "Restore failed: \(reason)"))
         }
     }
 
