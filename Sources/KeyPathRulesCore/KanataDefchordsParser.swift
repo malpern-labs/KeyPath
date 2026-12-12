@@ -1,4 +1,5 @@
 import Foundation
+import KeyPathCore
 
 package enum KanataDefchordsParser {
     package static func parseGroups(from content: String) -> [ChordGroupConfig] {

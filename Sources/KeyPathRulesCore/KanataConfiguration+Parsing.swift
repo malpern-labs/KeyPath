@@ -66,9 +66,9 @@ extension KanataConfiguration {
                 continue
             }
 
-            if inDefsrc, !trimmed.isEmpty, !trimmed.hasPrefix(";") {
+            if inDefsrc, !trimmed.isEmpty {
                 srcKeys.append(contentsOf: KanataConfigTokenizer.tokenize(trimmed))
-            } else if inDeflayer, !trimmed.isEmpty, !trimmed.hasPrefix(";") {
+            } else if inDeflayer, !trimmed.isEmpty {
                 layerKeys.append(contentsOf: KanataConfigTokenizer.tokenize(trimmed))
             }
         }

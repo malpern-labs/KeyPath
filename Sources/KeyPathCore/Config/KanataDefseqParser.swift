@@ -136,13 +136,13 @@ public enum KanataDefseqParser {
         return uniqueSequences
     }
 
-    /// Remove Lisp-style comments from content
+    /// Remove Kanata comments from content
     private static func removeComments(from content: String) -> String {
         var result = ""
         var inBlockComment = false
 
         for line in content.split(separator: "\n", omittingEmptySubsequences: false) {
-            var cleanLine = String(line)
+            let cleanLine = inBlockComment ? String(line) : KanataConfigTokenizer.stripInlineComment(String(line))
 
             // Handle block comments
             if cleanLine.contains("#|") {
@@ -153,11 +153,6 @@ public enum KanataDefseqParser {
                     inBlockComment = false
                 }
                 continue
-            }
-
-            // Handle line comments
-            if let commentIndex = cleanLine.firstIndex(of: ";") {
-                cleanLine = String(cleanLine[..<commentIndex])
             }
 
             result += cleanLine + "\n"

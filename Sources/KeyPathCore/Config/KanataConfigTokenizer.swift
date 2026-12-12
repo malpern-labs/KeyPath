@@ -2,8 +2,24 @@ import Foundation
 
 package enum KanataConfigTokenizer {
     package static func stripInlineComment(_ line: String) -> String {
-        guard let index = line.firstIndex(of: ";") else { return line }
-        return String(line[..<index])
+        // Kanata's sexpr lexer recognizes ;; only at the start of a token.
+        // A single ; is a key, including at the start of a keyboard row.
+        guard line.contains(";;") else { return line }
+        var atTokenStart = true
+        var quoted = false
+        for index in line.indices {
+            let character = line[index]
+            if character == "\"" {
+                quoted.toggle()
+                atTokenStart = true
+            } else if !quoted {
+                if atTokenStart, line[index...].hasPrefix(";;") {
+                    return String(line[..<index])
+                }
+                atTokenStart = character.isWhitespace || character == "(" || character == ")"
+            }
+        }
+        return line
     }
 
     /// Tokenize a Kanata config line while keeping parenthesized expressions intact.
