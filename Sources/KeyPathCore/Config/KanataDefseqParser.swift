@@ -42,7 +42,7 @@ public enum KanataDefseqParser {
         var sequences: [ParsedSequence] = []
 
         // Remove comments first
-        let cleanedContent = removeComments(from: content)
+        let cleanedContent = KanataConfigTokenizer.stripComments(content)
         logger.debug("🔍 [DefseqParser] After comment removal: \(cleanedContent.count) characters")
 
         // Pattern 1: Single sequence format
@@ -134,30 +134,5 @@ public enum KanataDefseqParser {
 
         logger.debug("✅ [DefseqParser] Returning \(uniqueSequences.count) unique sequences")
         return uniqueSequences
-    }
-
-    /// Remove Kanata comments from content
-    private static func removeComments(from content: String) -> String {
-        var result = ""
-        var inBlockComment = false
-
-        for line in content.split(separator: "\n", omittingEmptySubsequences: false) {
-            let cleanLine = inBlockComment ? String(line) : KanataConfigTokenizer.stripInlineComment(String(line))
-
-            // Handle block comments
-            if cleanLine.contains("#|") {
-                inBlockComment = true
-            }
-            if inBlockComment {
-                if cleanLine.contains("|#") {
-                    inBlockComment = false
-                }
-                continue
-            }
-
-            result += cleanLine + "\n"
-        }
-
-        return result
     }
 }

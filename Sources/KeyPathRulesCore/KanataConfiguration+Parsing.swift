@@ -41,7 +41,7 @@ extension KanataConfiguration {
     /// Extract key mappings from Kanata configuration content
     private static func extractKeyMappingsFromContent(_ configContent: String) -> [KeyMapping] {
         var mappings: [KeyMapping] = []
-        let lines = configContent.components(separatedBy: .newlines)
+        let lines = KanataConfigTokenizer.stripComments(configContent).components(separatedBy: .newlines)
 
         var inDefsrc = false
         var inDeflayer = false
@@ -49,8 +49,7 @@ extension KanataConfiguration {
         var layerKeys: [String] = []
 
         for line in lines {
-            let trimmed = KanataConfigTokenizer.stripInlineComment(line)
-                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
 
             if trimmed.hasPrefix("(defsrc") {
                 inDefsrc = true

@@ -3,14 +3,13 @@ import KeyPathCore
 
 package enum KanataDefchordsParser {
     package static func parseGroups(from content: String) -> [ChordGroupConfig] {
-        let lines = content.components(separatedBy: .newlines)
+        let lines = KanataConfigTokenizer.stripComments(content).components(separatedBy: .newlines)
         var groups: [ChordGroupConfig] = []
         var currentGroup: ChordGroupConfig?
         var depth = 0
 
         for line in lines {
-            let noComment = KanataConfigTokenizer.stripInlineComment(line)
-            let trimmed = noComment.trimmingCharacters(in: .whitespacesAndNewlines)
+            let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
             if trimmed.isEmpty { continue }
 
             if currentGroup == nil {
@@ -22,7 +21,7 @@ package enum KanataDefchordsParser {
                 let name = headerTokens[1]
                 let timeoutToken = headerTokens[2].trimmingCharacters(in: CharacterSet(charactersIn: ")"))
                 currentGroup = ChordGroupConfig(name: name, timeoutToken: timeoutToken, chords: [])
-                depth = parenDelta(in: noComment)
+                depth = parenDelta(in: line)
                 if depth <= 0, let group = currentGroup {
                     groups.append(group)
                     currentGroup = nil
@@ -30,7 +29,7 @@ package enum KanataDefchordsParser {
                 continue
             }
 
-            depth += parenDelta(in: noComment)
+            depth += parenDelta(in: line)
 
             if trimmed == ")" {
                 if depth <= 0, let group = currentGroup {

@@ -47,8 +47,29 @@ final class KanataConfigurationParsingTests: XCTestCase {
         XCTAssertEqual(parsed.sequences, [.init(name: "punctuation", keys: [";", "b"])])
     }
 
+    func testCommentMarkersCannotOpenOrHideOtherComments() throws {
+        let content = """
+        #| old binding ;; note |#
+        (defseq first (a b)) ;; #| ignored
+        (defseq second (; c))
+        #| disabled
+        (defseq ignored (d e))
+        ;; |# (defseq third (f g))
+        """
+        let parsed = try KanataConfiguration.parse(content, path: #function, lastModified: .distantPast)
+        XCTAssertEqual(parsed.sequences.map(\.name), ["first", "second", "third"])
+    }
+
+    func testRawStringCanContainQuotesAndCommentMarkersAcrossLines() {
+        let code = ##"""
+        (cmd r#"echo " ;; literal
+        #| still literal"#)
+        """##
+        XCTAssertEqual(KanataConfigTokenizer.stripComments(code + ";; ignored"), code)
+    }
+
     func testDoubleSemicolonInsideTokenOrStringIsLiteral() {
         let code = #"(macro "a ;; b" @name;;suffix)"#
-        XCTAssertEqual(KanataConfigTokenizer.stripInlineComment(code + ";; ignored"), code)
+        XCTAssertEqual(KanataConfigTokenizer.stripComments(code + ";; ignored"), code)
     }
 }
