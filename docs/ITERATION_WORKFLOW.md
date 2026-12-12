@@ -66,13 +66,11 @@ Check the printed filter and Swift arguments. Both `run-tests-safe.sh` and
 
 For parallel agent work, give each agent its own worktree and build directory.
 Run focused tests before allocating a full macOS build. Record queue wait,
-build time, and test time separately when investigating a slowdown. Keep the
-full Swift CI lane serialized until test isolation and measured resource
-use justify a second lane. On November 20, 2026, three successful Mini runs
-spent 3m 09s to 3m 50s executing the full Swift job. Two waited about 20–22
-minutes for the runner. The quality jobs began within two seconds and
-finished in 12–13 seconds. These runs show why queue time matters when
-several agents open PRs together.
+build time, and test time separately when investigating a slowdown. Use one
+full Swift job per Mini runner. Avoid stacking extra compiles on the Mini
+when both are busy. On December 12, 2026, the two merge-queue Swift jobs for
+#1696 and #1697 overlapped by 2m 41s and both passed. Keep the lab under
+one owner and start guest preparation alongside independent work.
 
 ## Portable checks on Linux
 
