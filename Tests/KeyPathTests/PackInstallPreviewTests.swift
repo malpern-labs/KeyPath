@@ -12,6 +12,7 @@ final class PackInstallPreviewTests: KeyPathTestCase {
     private var directory: URL!
     private var manager: RuleCollectionsManager!
     private var tracker: InstalledPackTracker!
+    private let suite = "KeyPathTests.pack-preview.\(UUID().uuidString)"
     private let allowAll = BackendCapabilityProfile { _ in true }
 
     override func setUp() async throws {
@@ -19,13 +20,20 @@ final class PackInstallPreviewTests: KeyPathTestCase {
         try SessionBridgeTestFixture.requireAvailable()
         directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try openStores()
+        try await manager.configurationService.saveRuleState(
+            ruleCollections: [], customRules: [],
+            collectionStore: manager.ruleCollectionStore, customStore: manager.customRulesStore
+        )
+    }
+
+    /// Reopening the same directory must not seed, repair or overwrite any files.
+    private func openStores() throws {
         let collections = RuleCollectionStore.testStore(at: directory.appendingPathComponent("RuleCollections.json"))
         let rules = CustomRulesStore.testStore(at: directory.appendingPathComponent("CustomRules.json"))
         let service = ConfigurationService.sessionTestService(configDirectory: directory.path, ruleCollectionStore: collections, customRulesStore: rules)
         tracker = InstalledPackTracker(fileURL: directory.appendingPathComponent("installed-packs.json"))
-        let suite = "KeyPathTests.pack-preview.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
         manager = RuleCollectionsManager(
             ruleCollectionStore: collections, customRulesStore: rules, configurationService: service,
             keymapPreferences: defaults, preferencesService: PreferencesService(leaderDefaults: defaults, defaults: defaults),
@@ -33,12 +41,15 @@ final class PackInstallPreviewTests: KeyPathTestCase {
         )
         manager.ruleCollections = []
         manager.customRules = []
-        try await service.saveRuleState(ruleCollections: [], customRules: [], collectionStore: collections, customStore: rules)
     }
 
     override func tearDown() async throws {
-        if let directory { try? FileManager.default.removeItem(at: directory) }
+        if let directory {
+            try? FileManager.default.removeItem(at: directory)
+            try? FileManager.default.removeItem(at: ConfigurationOperationGate.lockFileURL(for: directory))
+        }
         manager = nil; tracker = nil; directory = nil
+        UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite)
         try await super.tearDown()
     }
 
@@ -187,7 +198,29 @@ final class PackInstallPreviewTests: KeyPathTestCase {
         XCTAssertFalse(generated.contains("(defchords pack-chords"))
     }
 
-    func testUninstallRestoresSkippedCollectionMapping() async throws {
+    private func packFiles() throws -> [String: Data] {
+        try Dictionary(uniqueKeysWithValues: ["keypath.kbd", "CustomRules.json", "RuleCollections.json", "installed-packs.json"].map {
+            try ($0, Data(contentsOf: directory.appendingPathComponent($0)))
+        })
+    }
+
+    private func navigationOutput(for input: String, in config: String) throws -> String {
+        func tokens(in block: String) throws -> [String] {
+            let body = try XCTUnwrap(config.components(separatedBy: "(\(block)\n").dropFirst().first)
+            return body.components(separatedBy: "\n").prefix { $0 != ")" }
+                // A lone semicolon is a physical key in the generated grid.
+                .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix(";;") }
+                .flatMap(KanataConfigTokenizer.tokenize)
+        }
+        let inputs = try tokens(in: "defsrc")
+        let outputs = try tokens(in: "deflayer nav")
+        XCTAssertEqual(inputs.count, outputs.count)
+        let matches = zip(inputs, outputs).filter { $0.0 == input }
+        XCTAssertEqual(matches.count, 1)
+        return try XCTUnwrap(matches.first?.1)
+    }
+
+    func testKeptBindingSurvivesInterruptedSaveAndUninstallAfterRelaunch() async throws {
         let installer = PackInstaller.testInstaller()
         let pack = PackRegistry.vimNavigation
         let id = try XCTUnwrap(pack.associatedCollectionID)
@@ -199,19 +232,76 @@ final class PackInstallPreviewTests: KeyPathTestCase {
         let existing = CustomRule(title: "My navigation shortcut", input: "h", action: .keystroke(key: "f16"),
                                   createdAt: Date(timeIntervalSince1970: 100),
                                   targetLayer: collection.targetLayer)
+        // Start with a complete profile so bootstrap doesn't need to add the
+        // mandatory function keys when regenerating the recovered configuration.
+        let profile = RuleCollectionCatalog().defaultCollections().map { $0.id == id ? collection : $0 }
         try await manager.configurationService.saveRuleState(
-            ruleCollections: [collection], customRules: [existing],
+            ruleCollections: profile, customRules: [existing],
             collectionStore: manager.ruleCollectionStore, customStore: manager.customRulesStore
         )
 
-        let skip = PackInstallPreview.Binding.mapping(collectionID: id, input: "h")
-        _ = try await installer.install(
+        let skip: PackInstallPreview.Binding
+        do {
+            try await installer.install(pack, manager: manager, installedPackTracker: tracker, admission: .checked)
+            return XCTFail("The existing H binding must be reviewed")
+        } catch let PackInstaller.InstallError.needsReview(preview) {
+            XCTAssertEqual(preview.disableOptions.map(\.id), [existing.id])
+            skip = try XCTUnwrap(preview.items.flatMap(\.skipOptions).first?.id)
+            XCTAssertEqual(skip, .mapping(collectionID: id, input: "h"))
+        }
+        let installed = try await installer.install(
             pack, manager: manager, installedPackTracker: tracker,
             admission: .confirmed(disablingCollections: [], disablingRules: [], removingPacks: [], skippingBindings: [skip])
         )
         let applied = try XCTUnwrap(manager.ruleCollections.first { $0.id == id })
         XCTAssertTrue(applied.isEnabled)
         XCTAssertFalse(applied.mappings.contains(customMapping))
+        XCTAssertEqual(installed.skippedCollectionBindings, [.mapping(collectionID: id, index: index, mapping: customMapping)])
+        let working = try packFiles()
+        let generated = try String(decoding: XCTUnwrap(working["keypath.kbd"]), as: UTF8.self)
+        XCTAssertEqual(try navigationOutput(for: "h", in: generated), "f16")
+
+        // Simulate process loss after staging a different revision but before
+        // reload and settlement. All four files must actually have changed.
+        let service = manager.configurationService
+        try await service.operationGate.withOperation { @MainActor permit in
+            _ = try await service.stageRuleState(
+                ruleCollections: profile, customRules: [],
+                collectionStore: self.manager.ruleCollectionStore, customStore: self.manager.customRulesStore,
+                mutationPermit: permit, packRecord: .init(tracker: self.tracker, removing: pack.id),
+                preferenceDefaults: self.manager.preferencesService.persistenceDefaults
+            )
+        }
+        let interrupted = try packFiles()
+        for (name, bytes) in working {
+            XCTAssertNotEqual(interrupted[name], bytes, name)
+        }
+
+        try openStores()
+        var recovered: [String: Data]?
+        manager.onBeforeSave = { [unowned self] in recovered = try? packFiles() }
+        manager.onError = { XCTFail($0) }
+        await manager.bootstrap()
+        // Inspect recovery before bootstrap regenerates the configuration.
+        manager.onBeforeSave = nil
+        XCTAssertEqual(recovered, working)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: RecoverableRuleWrite.journalURL(directory, scope: .packRules).path))
+        let relaunched = try packFiles()
+        let regenerated = try String(decoding: XCTUnwrap(relaunched["keypath.kbd"]), as: UTF8.self)
+        XCTAssertTrue(AppConfigGenerator.matchesManagedContent(regenerated, expected: generated))
+        let persistedRules = try await manager.customRulesStore.loadForMutation()
+        let persistedCollections = try await manager.ruleCollectionStore.loadForMutation()
+        XCTAssertEqual(persistedRules, [existing])
+        XCTAssertEqual(persistedCollections.first { $0.id == id }, applied)
+        let owner = await tracker.packManagingCollection(id)
+        XCTAssertEqual(owner?.packID, pack.id)
+        let record = await tracker.record(for: pack.id)
+        XCTAssertEqual(record?.skippedCollectionBindings, installed.skippedCollectionBindings)
+        let visible = RuleCollectionsManager.assignmentRule(input: "h", layer: .navigation, in: manager.committedCustomRules)
+        XCTAssertEqual(visible, existing)
+        let active = try XCTUnwrap(manager.committedRuleCollections.first { $0.id == id })
+        XCTAssertTrue(active.isEnabled)
+        XCTAssertFalse(active.mappings.contains { $0.input == "h" })
 
         try await installer.uninstall(packID: pack.id, manager: manager, installedPackTracker: tracker)
         let restored = try XCTUnwrap(manager.ruleCollections.first { $0.id == id })
