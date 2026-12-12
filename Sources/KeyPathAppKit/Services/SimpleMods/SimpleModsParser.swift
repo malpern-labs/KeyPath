@@ -1,4 +1,5 @@
 import Foundation
+import KeyPathCore
 import KeyPathRulesCore
 
 /// Parser for reading and indexing simple modifications sentinel blocks
@@ -128,7 +129,7 @@ public final class SimpleModsParser: Sendable {
             } else {
                 // Ordinary defsrc/deflayer rows are positional keys, not mapping pairs.
                 // Index only entries in an explicit base deflayermap.
-                let code = KanataConfigTokenizer.stripInlineComment(line)
+                let code = KanataConfigTokenizer.stripComments(line)
                     .trimmingCharacters(in: .whitespaces)
                 let depthChange = code.filter { $0 == "(" }.count - code.filter { $0 == ")" }.count
                 if externalMapDepth == 0 {

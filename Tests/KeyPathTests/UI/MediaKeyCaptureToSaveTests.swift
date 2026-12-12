@@ -122,7 +122,7 @@ final class MediaKeyCaptureToSaveTests: KeyPathTestCase {
             XCTAssertFalse(vm.statusIsError, vm.statusMessage ?? "")
             let config = try String(contentsOfFile: service.configurationPath, encoding: .utf8)
             let sourceKeys = config.components(separatedBy: .newlines)
-                .map { KanataConfigTokenizer.stripInlineComment($0).trimmingCharacters(in: .whitespaces) }
+                .map { KanataConfigTokenizer.stripComments($0).trimmingCharacters(in: .whitespaces) }
                 .drop(while: { $0 != "(defsrc" }).dropFirst()
                 .prefix(while: { $0 != ")" })
                 .flatMap(KanataConfigTokenizer.tokenize)
