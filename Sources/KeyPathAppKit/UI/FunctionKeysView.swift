@@ -5,7 +5,7 @@ import SwiftUI
 // MARK: - Function Keys View
 
 /// A visual view for the macOS Function Keys rule collection.
-/// Shows F1-F12 and explains unavailable media remapping.
+/// Shows the selected top-row mode and any media output limitation.
 struct FunctionKeysView: View {
     let mappings: [KeyMapping]
     /// The current function key mode from the collection
@@ -13,7 +13,7 @@ struct FunctionKeysView: View {
     /// Callback when display mode changes
     var onModeChange: ((FunctionKeyMode) -> Void)?
 
-    /// The saved mode, including unsupported media configurations that need changing.
+    /// Preserve the saved selection even if the current backend cannot emit it.
     @State private var preferMediaKeys: Bool = false
 
     init(mappings: [KeyMapping], currentMode: FunctionKeyMode? = nil, onModeChange: ((FunctionKeyMode) -> Void)? = nil) {
@@ -32,10 +32,12 @@ struct FunctionKeysView: View {
             // Toggle control
             DisplayModeToggle(showMediaKeys: $preferMediaKeys)
 
-            Text(SystemActionInfo.driverlessMediaUnavailableReason + " " + String(localized: "Your keyboard’s normal media controls remain managed by macOS."))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            if let reason = FunctionKeyMode.mediaUnavailableReason {
+                Text(reason + " " + String(localized: "Your keyboard’s normal media controls remain managed by macOS."))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(.vertical, 12)
         .onChange(of: preferMediaKeys) { _, newValue in
@@ -169,7 +171,9 @@ private struct DisplayModeToggle: View {
                     identifier: "function-key-mode-media",
                     icon: "sun.max",
                     title: String(localized: "Media Keys"),
-                    subtitle: String(localized: "Unsupported in driverless mode"),
+                    subtitle: FunctionKeyMode.mediaUnavailableReason == nil
+                        ? String(localized: "Brightness, volume, and playback")
+                        : String(localized: "Unsupported in driverless mode"),
                     isSelected: showMediaKeys
                 ) {
                     guard FunctionKeyMode.media.isSupportedInDriverlessSession else { return }
