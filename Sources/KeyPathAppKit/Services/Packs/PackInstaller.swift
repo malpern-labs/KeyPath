@@ -68,8 +68,10 @@ public final class PackInstaller {
 
     /// Recover before reading installed state, including metadata-only operations
     /// that would otherwise overwrite the pending transaction's record revision.
+    /// Return installed catalog packs in registry order from that validated revision.
+    @discardableResult
     func recoverAndValidateState(manager: RuleCollectionsManager, tracker: InstalledPackTracker,
-                                 permit: ConfigurationOperationGate.Permit) async throws
+                                 permit: ConfigurationOperationGate.Permit) async throws -> [Pack]
     {
         try await manager.configurationService.recoverPendingAppKeymapWrite(mutationPermit: permit)
         let recovered = try await manager.configurationService.recoverPendingRuleWrite(
@@ -86,7 +88,8 @@ public final class PackInstaller {
             }
             throw error
         }
-        try await tracker.validateForMutation()
+        let installedIDs = try await tracker.validateForMutation()
+        return PackRegistry.starterKit.filter { installedIDs.contains($0.id) }
     }
 
     /// Change only a visual capability's installed record. Legacy Rules toggles
@@ -133,9 +136,13 @@ public final class PackInstaller {
         installedPackTracker: InstalledPackTracker = .shared
     ) async throws -> InstalledPackRecord? {
         try await manager.configurationService.operationGate.withOperation { @MainActor permit in
-            try await self.recoverAndValidateState(manager: manager, tracker: installedPackTracker, permit: permit)
+            let installed = try await self.recoverAndValidateState(manager: manager, tracker: installedPackTracker, permit: permit)
             if let existing = await installedPackTracker.record(for: pack.id) { return existing }
-            guard let collectionID = pack.associatedCollectionID else { return nil }
+            // An enabled collection may belong to another system. Opening
+            // Gallery must never create a second owner by inferring a record.
+            guard let collectionID = pack.associatedCollectionID,
+                  PackDependencyChecker.overlappingSystemPacks(for: pack, installed: installed).isEmpty
+            else { return nil }
             let loaded = await manager.ruleCollectionStore.loadCollectionsDetailed()
             guard !loaded.wasFullReset, loaded.failedCollectionNames.isEmpty else {
                 throw InstallError.saveFailed(String(localized: "Rule collections could not be read completely"))
@@ -219,7 +226,13 @@ public final class PackInstaller {
             return nil
         })
         return try await manager.withStagedRuleMutation(using: mutationPermit) { @MainActor [self] permit in
-            try await recoverAndValidateState(manager: manager, tracker: installedPackTracker, permit: permit)
+            let installed = try await recoverAndValidateState(manager: manager, tracker: installedPackTracker, permit: permit)
+            // Even a confirmed replacement must restore the old owner's snapshot
+            // before the next system pack can capture its own baseline.
+            let owners = PackDependencyChecker.overlappingSystemPacks(for: pack, installed: installed)
+            if !owners.isEmpty {
+                throw InstallError.mutuallyExclusive(conflicts: owners.map { (id: $0.id, name: $0.name) })
+            }
             AppLogger.shared.log(
                 "📦 [PackInstaller] Installing pack '\(pack.name)' (id=\(pack.id), v\(pack.version))"
             )

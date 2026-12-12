@@ -79,8 +79,10 @@ public actor InstalledPackTracker {
 
     /// Mutating decisions cannot rely on the display-only fallback snapshot.
     /// Call under configuration admission before staging source changes.
-    package func validateForMutation() throws {
+    @discardableResult
+    package func validateForMutation() throws -> Set<String> {
         lastReadableRecords = try readRecords()
+        return Set(lastReadableRecords.keys)
     }
 
     package var persistenceURL: URL {

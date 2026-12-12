@@ -47,6 +47,8 @@ When installing a pack, the install record is written to `InstalledPackTracker` 
 
 `packManagingCollection()` prefers a parent pack (where `associatedCollectionID != collectionID`) over a self-managing pack. This handles the case where both the Home Row Mods pack and the Vallack pack are installed — Vallack is returned as the owner, not the HRM pack itself.
 
+Two system packs cannot own the same collection ([#468](https://github.com/malpern-labs/KeyPath/issues/468)). After recovering pending writes, the installer compares the incoming pack’s `managedCollectionIDs` with each other installed system pack. This includes collections disabled on install because uninstall can restore them. A conflict names the installed pack to turn off first, even if the caller already confirmed a replacement. Gallery also skips inferring an installation record from an enabled collection when another system owns it. Reinstalling the same pack and installing systems with disjoint collections remain valid.
+
 ### 4. Notification-driven refresh with debounce
 
 Views listen for `.installedPacksChanged` and `.ruleCollectionsChanged` notifications. Multiple rapid notifications (e.g. during a multi-step install) are coalesced by cancelling the previous refresh task and starting a new one with a short delay. This prevents stale intermediate states from flashing in the UI.
@@ -73,6 +75,6 @@ Before applying a pack's config, the existing state is serialized to a JSON file
 
 **Notification fan-out** (Principle 4): The detail page listens for two notifications and debounces. The Rules list listens for `.installedPacksChanged` to refresh ownership, and separately relies on the ViewModel's state stream for collection data. These are two parallel refresh mechanisms for related state. If the system grows, consider unifying into a single ownership-change event.
 
-**Vallack-specific branching** (Principle 5): `Pack.managedCollectionIDs` uses a hardcoded ID check for the Vallack pack. `usesTopRowKeys` is a heuristic based on `enabledKeys` content rather than explicit ownership. Both work correctly today but would need generalization for a second multi-collection system pack. Tracked in [#468](https://github.com/malpern-labs/KeyPath/issues/468).
+**Reset defaults** (Principle 5). The Home Row Mods UI still uses `usesTopRowKeys` to infer Vallack mode. Revisit that heuristic if another pack introduces a different top-row baseline.
 
 **Detail page refresh scope** (Principle 4): `refreshInstallState()` re-queries everything (install state, ownership, live config, tap/hold selections) on every notification. Most of these don't change when a sibling pack is installed. A more targeted refresh would be more efficient, but the current approach is correct and the cost is negligible with the current number of packs.

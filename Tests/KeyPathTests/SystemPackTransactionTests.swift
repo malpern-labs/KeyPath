@@ -111,6 +111,76 @@ final class SystemPackTransactionTests: KeyPathTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: RecoverableRuleWrite.journalURL(directory, scope: .packRules).path))
     }
 
+    func testCompetingSystemPackCannotReplaceOwnerOrItsRestorePoint() async throws {
+        try await install()
+        let before = try files()
+        let collections = manager.ruleCollections
+        let incoming = Pack(
+            id: UUID().uuidString, version: "1", name: "Another system", tagline: "",
+            shortDescription: "", longDescription: "", category: "", iconSymbol: "", bindings: [],
+            associatedCollectionID: pack.associatedCollectionID,
+            managedDefaults: [ManagedCollectionDefault(
+                collectionID: RuleCollectionIdentifier.capsLockRemap, displayName: "Caps Lock"
+            )]
+        )
+        XCTAssertTrue(collections.contains { $0.id == incoming.associatedCollectionID && $0.isEnabled })
+        let inferred = try await PackInstaller.testInstaller().reconcileInstallRecord(
+            for: incoming, manager: manager, installedPackTracker: tracker
+        )
+        XCTAssertNil(inferred)
+        XCTAssertEqual(try files(), before)
+
+        let reverse = PackDependencyChecker.overlappingSystemPacks(for: pack, installed: [incoming])
+        XCTAssertEqual(reverse.map(\.id), [incoming.id])
+
+        // Simulate a crash during removal. Admission must check the recovered
+        // owner even though the staged metadata no longer lists it.
+        let service = manager.configurationService
+        try await service.operationGate.withOperation { @MainActor permit in
+            _ = try await service.stageRuleState(
+                ruleCollections: [], customRules: [], collectionStore: self.manager.ruleCollectionStore,
+                customStore: self.manager.customRulesStore, mutationPermit: permit,
+                packRecord: .init(tracker: self.tracker, removing: self.pack.id),
+                preferenceDefaults: self.preferences.defaults
+            )
+        }
+        let staged = await tracker.record(for: pack.id)
+        XCTAssertNil(staged)
+        var reloads = 0
+        manager.onRulesChanged = {
+            reloads += 1
+            XCTAssertEqual(try? self.files(), before)
+            return Self.reload(.applied)
+        }
+        let admissions: [PackInstallAdmission] = [
+            .unchecked, .checked, .confirmed(disablingCollections: [], disablingRules: [], removingPacks: [pack.id]),
+        ]
+        for admission in admissions {
+            do {
+                try await PackInstaller.testInstaller().install(
+                    incoming, manager: manager, installedPackTracker: tracker, admission: admission
+                )
+                XCTFail("Overlapping system packs must not share a restore point")
+            } catch let PackInstaller.InstallError.mutuallyExclusive(conflicts) {
+                XCTAssertEqual(conflicts.map(\.id), [pack.id])
+                XCTAssertEqual(conflicts.map(\.name), [pack.name])
+            }
+            XCTAssertEqual(reloads, 1, "Only journal recovery should reload")
+            XCTAssertEqual(try files(), before)
+            XCTAssertEqual(manager.ruleCollections, collections)
+            XCTAssertEqual(manager.committedRuleCollections, collections)
+        }
+    }
+
+    func testSystemPackClaimsAllowReinstallDisjointSystemsAndStandaloneChildren() {
+        let vallack = PackRegistry.vallackSystem
+        let child = PackRegistry.homeRowMods
+        let installed = [pack, vallack, child]
+        for candidate in installed {
+            XCTAssertTrue(PackDependencyChecker.overlappingSystemPacks(for: candidate, installed: installed).isEmpty)
+        }
+    }
+
     func testRejectedInstallRestoresAllFilesAndOriginalCollections() async throws {
         let before = try files()
         let collections = manager.ruleCollections
