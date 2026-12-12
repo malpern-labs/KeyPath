@@ -486,7 +486,7 @@ final class PackRuleTransactionTests: KeyPathTestCase {
         let tracker = tracker!
 
         try await service.operationGate.withOperation { permit in
-            try await PackInstaller.testInstaller().recoverAndValidateState(
+            _ = try await PackInstaller.testInstaller().recoverAndValidateState(
                 manager: freshManager, tracker: tracker, permit: permit
             )
         }

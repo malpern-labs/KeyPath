@@ -22,6 +22,17 @@ package enum PackDependencyChecker {
         }
     }
 
+    /// Only system packs capture restore snapshots. A standalone child
+    /// can still be installed alongside its parent (e.g. Home Row Mods).
+    package static func overlappingSystemPacks(for pack: Pack, installed: [Pack]) -> [Pack] {
+        guard pack.isSystemPack else { return [] }
+        let claims = Set(pack.managedCollectionIDs)
+        return installed.filter { other in
+            other.id != pack.id && other.isSystemPack
+                && !claims.isDisjoint(with: other.managedCollectionIDs)
+        }
+    }
+
     /// Installed packs this pack declares `conflictsWith`, in either direction.
     /// Declared in the registry since M1; read here for the first time so the
     /// admission engine (phase 3) can turn them into verdicts.
