@@ -55,7 +55,7 @@ KeyPath.app starts Kanata as a worker under your account. It needs one permissio
 
 ### Allow remapping
 
-Choose **Open System Settings** in Setup and turn on **KeyPath** in the pane that opens. This allows KeyPath to read and send keyboard events. The pane may be called **Device Control and Data Access** or **System & App Protection Override**, depending on your macOS build. Older instructions call this same permission **Accessibility**.
+Choose **Open System Settings** in Setup and turn on **KeyPath** in the pane that opens. This allows KeyPath to read and send keyboard events and to move and resize windows when you use [Window Snapping]({{ '/guides/window-management/' | relative_url }}). The pane may be called **Device Control and Data Access** or **System & App Protection Override**, depending on your macOS build. If you also see a separate **Accessibility** list, leave it unchanged.
 
 If remapping stops, open **KeyPath Settings → Status** and choose **Fix it**. Setup opens in a separate window. Close that window to return to Status.
 

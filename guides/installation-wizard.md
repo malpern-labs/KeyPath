@@ -18,7 +18,7 @@ To remap keys across apps, keep KeyPath open while you’re signed in. KeyPath s
 3. Choose **Open System Settings**. Turn on **KeyPath** in the privacy pane that opens. macOS may ask for your password.
 4. Return to KeyPath. Remapping starts automatically, then the keyboard tour walks you through your first mapping.
 
-The permission lets KeyPath read and send key presses. Under **Privacy & Security**, look for the name shown in Setup. Depending on your macOS build it may be **Device Control and Data Access** or **System & App Protection Override**. Older instructions call this same permission **Accessibility**.
+The permission lets KeyPath read and send key presses. Under **Privacy & Security**, look for the name shown in Setup. Depending on your macOS build it may be **Device Control and Data Access** or **System & App Protection Override**. If you also see a separate **Accessibility** list, leave it unchanged.
 
 If Setup offers **Restart KeyPath**, use it to apply the change.
 
