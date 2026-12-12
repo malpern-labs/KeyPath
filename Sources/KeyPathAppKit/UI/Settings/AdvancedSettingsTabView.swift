@@ -230,7 +230,8 @@ struct AdvancedSettingsTabView: View {
                 backupToRestore = nil
             }
             Button("Restore", role: .destructive) {
-                if let backup = backupToRestore {
+                if let backup = backupToRestore, !restoreInProgress {
+                    restoreInProgress = true
                     Task { await restoreBackup(backup) }
                 }
             }
@@ -243,8 +244,6 @@ struct AdvancedSettingsTabView: View {
 
     @MainActor
     private func restoreBackup(_ backup: BackupInfo) async {
-        guard !restoreInProgress else { return }
-        restoreInProgress = true
         defer { restoreInProgress = false; backupToRestore = nil }
         let result = await kanataManager.underlyingManager.restoreFromBackup(backup)
         backups = kanataManager.underlyingManager.configBackupManager.getAvailableBackups()
