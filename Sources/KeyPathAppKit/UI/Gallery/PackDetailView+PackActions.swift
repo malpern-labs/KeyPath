@@ -24,6 +24,7 @@ extension PackDetailView {
         managedSettingDecisions: [UUID: PackInstallPreview.ManagedSettingDecision] = [:]
     ) async {
         isWorking = true
+        undoBanner.current = nil
         errorMessage = nil
         do {
             let manager = kanataManager.underlyingManager.ruleCollectionsManager
@@ -36,17 +37,9 @@ extension PackDetailView {
                 admission: admission,
                 managedSettingDecisions: managedSettingDecisions
             )
-            if let line = summary.first { showTemporaryNote(line) }
-            lastUndoSnapshot = .init(quickSettingValues: quickSettingValues)
             await refreshInstallState()
             withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
-                justInstalled = true
-            }
-            Task {
-                try? await Task.sleep(nanoseconds: 4_000_000_000)
-                await MainActor.run {
-                    withAnimation(.easeOut(duration: 0.3)) { justInstalled = false }
-                }
+                undoBanner.current = .init(action: .uninstall, note: summary.first)
             }
         } catch is CancellationError {
             await refreshInstallState()
@@ -71,19 +64,15 @@ extension PackDetailView {
 
     func uninstall() async {
         isWorking = true
+        undoBanner.current = nil
         errorMessage = nil
         do {
             let manager = kanataManager.underlyingManager.ruleCollectionsManager
+            let settings = quickSettingValues
             try await PackInstaller.shared.uninstall(packID: pack.id, manager: manager)
             await refreshInstallState()
             withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
-                justUninstalled = true
-            }
-            Task {
-                try? await Task.sleep(nanoseconds: 4_000_000_000)
-                await MainActor.run {
-                    withAnimation(.easeOut(duration: 0.3)) { justUninstalled = false }
-                }
+                undoBanner.current = .init(action: .reinstall(quickSettingValues: settings), note: nil)
             }
         } catch {
             await refreshInstallState()
@@ -92,18 +81,16 @@ extension PackDetailView {
         isWorking = false
     }
 
-    func undoInstall() async {
-        withAnimation(.easeOut(duration: 0.2)) { justInstalled = false }
-        await uninstall()
-    }
-
-    func undoUninstall() async {
-        withAnimation(.easeOut(duration: 0.2)) { justUninstalled = false }
-        // Re-install with the saved settings from just before uninstall.
-        if let snap = lastUndoSnapshot {
-            quickSettingValues = snap.quickSettingValues
+    func undoChange(id: UUID) async {
+        guard !isWorking, managingPackName == nil,
+              let action = undoBanner.take(id: id, isInstalled: isInstalled) else { return }
+        switch action {
+        case .uninstall:
+            await uninstall()
+        case let .reinstall(settings):
+            quickSettingValues = settings
+            await install()
         }
-        await install()
     }
 
     func resolveConflictAndInstall(_ conflict: PackConflictState) async {
