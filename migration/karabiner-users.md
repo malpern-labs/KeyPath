@@ -193,6 +193,8 @@ KeyPath shows why it skipped each rule. Skipped rules include:
 - Rules that depend on devices, input sources, or variables
 - App exclusions, file path filters, app patterns that can match more than one bundle identifier, or multiple conditions on the same rule
 - Launcher shortcuts, tap-hold rules, chords, or macros that depend on which app is open
+- Tap-hold rules and chords with mandatory input modifiers
+- Other triggers with mandatory modifiers that would be lost or change sides, such as Fn or right Command
 - Rules with conditions on their output actions
 - Mouse button and pointing device rules, and input source switching
 

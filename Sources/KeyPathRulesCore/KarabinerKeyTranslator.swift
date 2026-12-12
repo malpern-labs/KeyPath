@@ -180,6 +180,11 @@ enum KarabinerKeyTranslator {
         "any": "any",
     ]
 
+    /// A right-side requirement must not become the corresponding left-side prefix.
+    static func supportsMandatoryInput(_ modifier: String) -> Bool {
+        modifierPrefix(modifier) != nil && (!modifier.hasPrefix("right_") || modifier == "right_option")
+    }
+
     /// Modifier names that have no Kanata prefix equivalent.
     /// When encountered, callers should emit a warning instead of silently dropping them.
     static let unsupportedModifierPrefixes: Set<String> = ["fn"]

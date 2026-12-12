@@ -347,6 +347,26 @@ package struct KarabinerConverterService: Sendable {
         // Classify and convert
         let classification = classifyManipulator(manipulator)
 
+        // Validate before routing to collections, app keymaps or launcher shortcuts.
+        // Chords and tap-hold rules consume bare triggers, even for known prefixes.
+        let required = manipulator.from?.modifiers?.mandatory ?? []
+        let lost: [String] = switch classification {
+        case .dualRole, .chord:
+            required
+        case .simpleRemap, .macro, .shellCommand, .shellCommandWithDroppedTap:
+            required.filter { !KarabinerKeyTranslator.supportsMandatoryInput($0) }
+        case .unsupported:
+            []
+        }
+        if !lost.isEmpty {
+            let names = lost.joined(separator: ", ")
+            result.skipped.append(KarabinerSkippedRule(
+                description: rule,
+                reason: String(localized: "Cannot preserve these required modifiers for this trigger: \(names)")
+            ))
+            return
+        }
+
         switch classification {
         case .shellCommand, .shellCommandWithDroppedTap:
             guard appBundleIdentifiers.isEmpty else {
@@ -468,10 +488,9 @@ package struct KarabinerConverterService: Sendable {
         let toMods = toFirst.modifiers ?? []
 
         // Warn about unsupported modifier prefixes (e.g., fn)
-        let droppedFromMods = mandatoryMods.filter { KarabinerKeyTranslator.unsupportedModifierPrefixes.contains($0) }
         let droppedToMods = toMods.filter { KarabinerKeyTranslator.unsupportedModifierPrefixes.contains($0) }
-        if !droppedFromMods.isEmpty || !droppedToMods.isEmpty {
-            let dropped = (droppedFromMods + droppedToMods).joined(separator: ", ")
+        if !droppedToMods.isEmpty {
+            let dropped = droppedToMods.joined(separator: ", ")
             result.warnings.append(String(localized: "'\(rule)': modifier '\(dropped)' has no Kanata prefix equivalent and was dropped from the key expression"))
         }
 

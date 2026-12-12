@@ -6873,6 +6873,9 @@
         }
       }
     },
+    "Cannot preserve these required modifiers for this trigger: %@" : {
+
+    },
     "Cannot trigger '%@': Kanata service is not running. Start KeyPath to enable virtual keys." : {
       "localizations" : {
         "ja" : {
