@@ -445,6 +445,22 @@ final class KarabinerConverterServiceTests: XCTestCase {
         XCTAssertEqual(result.skippedRules.map(\.description), ["Chord launcher"])
     }
 
+    func testSimpleModificationsSkipModifiedKeysAndKeepBareSiblings() throws {
+        let json = #"""
+        {"profiles":[{"name":"Default","simple_modifications":[
+            {"from":{"key_code":"a","modifiers":{"mandatory":["command"]}},"to":[{"key_code":"b"}]},
+            {"from":{"key_code":"c","modifiers":["left_shift"]},"to":[{"key_code":"d"}]},
+            {"from":{"key_code":"e"},"to":[{"key_code":"f","modifiers":["right_command"]}]},
+            {"from":{"key_code":"g"},"to":[{"key_code":"h","modifiers":{"mandatory":["option"]}}]},
+            {"from":{"key_code":"j","modifiers":{"mandatory":[],"optional":[]}},"to":[{"key_code":"k","modifiers":[]}]},
+            {"from":{"key_code":"q"},"to":[{"key_code":"a"}]}
+        ]}]}
+        """#
+        let result = try service.convert(data: Data(json.utf8), profileIndex: 0)
+        XCTAssertEqual(result.collections.flatMap(\.mappings).map(\.input), ["j", "q"])
+        XCTAssertEqual(result.skippedRules.count, 4)
+    }
+
     func testSimpleModificationsDoNotKeepOnlyTheFirstOutput() throws {
         let json = #"""
         {"profiles":[{"name":"Default","simple_modifications":[

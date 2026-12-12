@@ -197,6 +197,13 @@ package struct KarabinerConverterService: Sendable {
                 ))
                 continue
             }
+            if mod.from.modifiers?.isEmpty == false || mod.to.first?.modifiers?.isEmpty == false {
+                skipped.append(KarabinerSkippedRule(
+                    description: "Simple: \(fromKey ?? "unknown") → \(toKey ?? "unknown")",
+                    reason: String(localized: "Simple remaps cannot preserve input or output modifiers")
+                ))
+                continue
+            }
             guard let fromKey, let toKey else {
                 let desc = "Simple: \(mod.from.keyCode ?? mod.from.consumerKeyCode ?? "unknown") → \(mod.to.first?.keyCode ?? "unknown")"
                 skipped.append(KarabinerSkippedRule(description: desc, reason: String(localized: "Unsupported key type (pointing button or unknown)")))

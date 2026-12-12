@@ -54,11 +54,32 @@ struct KarabinerSimpleModification: Decodable {
         let keyCode: String?
         let consumerKeyCode: String?
         let pointingButton: String?
+        let modifiers: SimpleModifiers?
+
+        /// Only bare keys can be represented in a simple remap. Treat unrecognized
+        /// modifier shapes as unsupported for this remap without losing its siblings.
+        struct SimpleModifiers: Decodable {
+            let isEmpty: Bool
+
+            init(from decoder: Decoder) throws {
+                let value = try decoder.singleValueContainer()
+                if let list = try? value.decode([String].self) {
+                    isEmpty = list.isEmpty
+                } else if let groups = try? value.decode([String: [String]].self) {
+                    isEmpty = groups.allSatisfy { name, list in
+                        (name == "mandatory" || name == "optional") && list.isEmpty
+                    }
+                } else {
+                    isEmpty = false
+                }
+            }
+        }
 
         private enum CodingKeys: String, CodingKey {
             case keyCode = "key_code"
             case consumerKeyCode = "consumer_key_code"
             case pointingButton = "pointing_button"
+            case modifiers
         }
     }
 }

@@ -31457,6 +31457,9 @@
         }
       }
     },
+    "Simple remaps cannot preserve input or output modifiers" : {
+
+    },
     "Simple remaps require exactly one output" : {
 
     },
