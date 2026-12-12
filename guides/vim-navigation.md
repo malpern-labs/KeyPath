@@ -43,7 +43,7 @@ The pack's page draws the layer on your keyboard: each key you can use while hol
 
 **Key names.** Below the list, choose **Plain** (Copy, Paste, Top — the default) or **Vim terms** (yank, put, gg). The choice changes the keys on the overlay and in the Shortcut List too.
 
-![Screenshot — Vim Navigation pack detail showing the layer on the keyboard](pack-detail-vim-navigation.png)
+![Screenshot — Vim Navigation pack detail showing the layer on the keyboard]({{ '/images/help/pack-detail-vim-navigation.png' | relative_url }})
 
 ---
 
