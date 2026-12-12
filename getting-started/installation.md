@@ -54,7 +54,7 @@ Want to see what's possible before you start? Check out [What You Can Build]({{ 
 
 Choose **Open System Settings** in Setup. Under **Privacy & Security**, turn on **KeyPath** in the pane that opens. Only KeyPath needs access. macOS may ask you to confirm with your password or Touch ID.
 
-This permission lets KeyPath read key presses and send remapped keys. The English pane name varies by macOS build. You may see **Device Control and Data Access** or **System & App Protection Override**. Follow the name shown in Setup. Older instructions call this same permission **Accessibility**.
+This permission lets KeyPath read key presses and send remapped keys. The English pane name varies by macOS build. You may see **Device Control and Data Access** or **System & App Protection Override**. Follow the name shown in Setup. If you also see a separate **Accessibility** list, leave it unchanged.
 
 ![KeyPath enabled in Device Control and Data Access]({{ '/images/help/screenshot-accessibility-settings.png' | relative_url }})
 
