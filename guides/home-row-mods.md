@@ -60,7 +60,7 @@ The defaults use the CAGS layout shown above. Practice for a few days — occasi
 
 If Home Row Arrows is already installed, KeyPath asks which pack to keep. Choose **Switch to Home Row Mods** to turn off Home Row Arrows and use your Home Row Mods settings.
 
-![Screenshot — Home Row Mods pack detail in KeyPath](pack-detail-home-row-mods.png)
+![Screenshot — Home Row Mods pack detail in KeyPath]({{ '/images/help/pack-detail-home-row-mods.png' | relative_url }})
 
 **Tip:** Start by using home row mods only for shortcuts you already know (⌘C, ⌘V, ⌘Z). Once those feel natural, expand to new shortcuts.
 
