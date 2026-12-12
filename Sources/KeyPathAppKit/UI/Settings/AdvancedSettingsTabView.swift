@@ -15,6 +15,7 @@ struct AdvancedSettingsTabView: View {
 
     @State private var showingRemoveDuplicatesConfirm = false
 
+    @State private var showBackupHistory = false
     @State private var backups: [BackupInfo] = []
     @State private var backupToRestore: BackupInfo?
     @State private var showingRestoreConfirm = false
@@ -177,19 +178,15 @@ struct AdvancedSettingsTabView: View {
     // MARK: - Configuration Backups
 
     private var configBackupsSection: some View {
-        SettingsSection(title: String(localized: "Configuration Backups")) {
-            SettingsCard {
+        SettingsCard {
+            DisclosureGroup(isExpanded: $showBackupHistory) {
                 VStack(alignment: .leading, spacing: SettingsDesign.rowGap) {
                     Text("KeyPath keeps up to 5 recent rule and configuration backups. Older config-only backups can be opened for manual recovery.")
                         .font(.caption)
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
 
-                    if backups.isEmpty {
-                        Text("No backups yet")
-                            .font(.subheadline)
-                            .foregroundColor(.secondary.opacity(0.6))
-                            .padding(.vertical, 4)
-                    } else {
+                    if !backups.isEmpty {
                         VStack(spacing: 0) {
                             ForEach(Array(backups.enumerated()), id: \.element.filename) { index, backup in
                                 HStack {
@@ -226,7 +223,25 @@ struct AdvancedSettingsTabView: View {
                         }
                     }
                 }
+                .padding(.top, SettingsDesign.rowGap)
+            } label: {
+                HStack {
+                    Text("Configuration Backups")
+                        .fontWeight(.medium)
+                    Spacer()
+                    Group {
+                        if let latest = backups.first {
+                            Text(latest.createdAt.relativeDescription)
+                        } else {
+                            Text("No backups yet")
+                        }
+                    }
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                }
+                .contentShape(Rectangle())
             }
+            .accessibilityIdentifier("settings-backup-history")
         }
     }
 
