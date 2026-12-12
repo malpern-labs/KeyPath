@@ -59,6 +59,11 @@ the configured outage fallback. CI runs directly on the Mini. The VM lab
 provides separate desktop evidence. The docs-only classifier serves the
 required check names without scheduling the full macOS jobs for docs changes.
 
+For a focused parallel XCTest run, use
+`build-slot -- env KEYPATH_TEST_FILTER=MyTests SWIFT_TEST_ARGS=--parallel ./Scripts/run-tests-safe.sh`.
+Check the printed filter and Swift arguments. Both `run-tests-safe.sh` and
+`test-full.sh` reject positional arguments before starting a build.
+
 For parallel agent work, give each agent its own worktree and build directory.
 Run focused tests before allocating a full macOS build. Record queue wait,
 build time, and test time separately when investigating a slowdown. Keep the
