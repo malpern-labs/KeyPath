@@ -350,8 +350,12 @@ struct MainAppStateControllerBehaviorTests {
         #if DEBUG
             var probeCount = 0
             var observedNonRespondingProbe = false
+            var now = Date(timeIntervalSince1970: 1000)
             controller.configureStartupGateTestingState(
+                nowOverride: { now },
+                permissionsOverride: { sessionPermissions(runtimeKeyAccess: .granted) },
                 healthOverride: {
+                    now.addTimeInterval(0.01)
                     probeCount += 1
                     let isResponding = probeCount >= 2
                     if !isResponding {
@@ -366,7 +370,7 @@ struct MainAppStateControllerBehaviorTests {
                 timingOverride: (
                     definitiveGrace: 1.0,
                     transientGrace: 1.05,
-                    checkInterval: 0.01
+                    checkInterval: 0
                 )
             )
             defer { controller.resetStartupGateTestingState() }
@@ -384,15 +388,21 @@ struct MainAppStateControllerBehaviorTests {
     func startupGateDoesNotReportReadyForPersistentNoRuntime() async {
         let controller = MainAppStateController()
         #if DEBUG
+            var probes = 0
+            var now = Date(timeIntervalSince1970: 1000)
             controller.configureStartupGateTestingState(
+                nowOverride: { now },
+                permissionsOverride: { sessionPermissions(runtimeKeyAccess: .granted) },
                 healthOverride: {
-                    KanataRuntimeReadiness(isRunning: false, isResponding: false)
+                    probes += 1
+                    now.addTimeInterval(0.03)
+                    return KanataRuntimeReadiness(isRunning: false, isResponding: false)
                 },
                 transientWindowOverride: { false },
                 timingOverride: (
                     definitiveGrace: 0.05,
                     transientGrace: 0.08,
-                    checkInterval: 0.01
+                    checkInterval: 0
                 )
             )
             defer { controller.resetStartupGateTestingState() }
@@ -400,22 +410,30 @@ struct MainAppStateControllerBehaviorTests {
 
         let ready = await controller.evaluateKanataStartupGateForTesting()
         #expect(ready == false)
+        #if DEBUG
+            #expect(probes == 2)
+        #endif
     }
 
     @Test("startup gate does not turn transient non-ready state into ready")
     func startupGateDoesNotPromoteTransientNonReadyState() async {
         let controller = MainAppStateController()
         #if DEBUG
+            var probes = 0
+            var now = Date(timeIntervalSince1970: 1000)
             controller.configureStartupGateTestingState(
+                nowOverride: { now },
                 permissionsOverride: { sessionPermissions(runtimeKeyAccess: .granted) },
                 healthOverride: {
-                    KanataRuntimeReadiness(isRunning: false, isResponding: false)
+                    probes += 1
+                    now.addTimeInterval(0.03)
+                    return KanataRuntimeReadiness(isRunning: false, isResponding: false)
                 },
                 transientWindowOverride: { true },
                 timingOverride: (
                     definitiveGrace: 0.05,
                     transientGrace: 0.08,
-                    checkInterval: 0.01
+                    checkInterval: 0
                 )
             )
             defer { controller.resetStartupGateTestingState() }
@@ -423,6 +441,9 @@ struct MainAppStateControllerBehaviorTests {
 
         let ready = await controller.evaluateKanataStartupGateForTesting()
         #expect(ready == false)
+        #if DEBUG
+            #expect(probes == 3)
+        #endif
     }
 
     @Test("Consecutive startup validations publish changed permission evidence")
