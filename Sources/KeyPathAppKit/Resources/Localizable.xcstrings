@@ -2836,6 +2836,7 @@
       }
     },
     "'%@': %lld key(s) in macro sequence could not be translated and were dropped" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2852,6 +2853,7 @@
       }
     },
     "'%@': has both a shell command and a tap action (to_if_alone) — tap action was dropped; only the shell command was imported" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -2862,6 +2864,7 @@
       }
     },
     "'%@': modifier '%@' has no Kanata prefix equivalent and was dropped from the key expression" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6873,7 +6876,26 @@
         }
       }
     },
+    "Cannot preserve held, release or delayed actions" : {
+
+    },
     "Cannot preserve these required modifiers for this trigger: %@" : {
+
+    },
+    "Cannot preserve this combination of output actions" : {
+
+    },
+    "Cannot translate key or modifiers for %@ → %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Cannot translate key or modifiers for %1$@ → %2$@"
+          }
+        }
+      }
+    },
+    "Cannot translate output action %lld in this sequence" : {
 
     },
     "Cannot trigger '%@': Kanata service is not running. Start KeyPath to enable virtual keys." : {
@@ -23522,6 +23544,7 @@
       }
     },
     "No translatable output keys in macro" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -31434,6 +31457,12 @@
         }
       }
     },
+    "Simple remaps cannot preserve input or output modifiers" : {
+
+    },
+    "Simple remaps require exactly one output" : {
+
+    },
     "Simulate as:" : {
       "localizations" : {
         "ja" : {
@@ -36616,6 +36645,7 @@
       }
     },
     "Unknown key: %@ or %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
