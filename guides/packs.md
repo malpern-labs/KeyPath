@@ -144,7 +144,7 @@ Programming symbols under your home row — brackets, operators, and the shifted
 
 ### Function
 
-The Function pack is unavailable in driverless mode because it includes media and brightness outputs. Ordinary F1–F12 mappings remain supported. See [Function pack availability]({{ '/guides/fun-layer/' | relative_url }}).
+Use your right hand for F1–F12 and your left for playback, volume and brightness. With Vim Navigation and Function enabled, hold Space, tap F, then tap M for F1. Release Space to return to typing.
 
 [Full guide &rarr;]({{ '/guides/fun-layer/' | relative_url }})
 

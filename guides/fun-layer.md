@@ -1,40 +1,49 @@
 ---
 layout: default
-title: "Function Pack Availability"
-description: "F1–F12 mappings are supported; the combined media and brightness Function pack is unavailable in driverless mode."
+title: "F-Keys and Media Controls"
+description: "Use letter keys for F1–F12, playback, volume and brightness on a compact keyboard."
 theme: parchment
 header_image: header-fun-layer.jpg
 permalink: /guides/fun-layer/
 ---
 
-# Function Pack Availability
+# Use F-keys and media controls without a function row
 
-**The Function pack is unavailable in driverless mode.** It combines F1–F12
-with media and brightness actions, which the driverless runtime cannot emit.
-KeyPath keeps the pack unavailable rather than activating only part of it.
+If your keyboard has no function row, the **Function** pack puts F1–F12 under
+your right hand and playback, volume and brightness controls under your left.
 
-## What you can use
+## Try F1
 
-Ordinary **F1–F12** mappings remain supported. Choose a function key as the output
-of a regular mapping for an app shortcut. Function keys and media controls are
-different outputs: F7 is not Previous Track, and F12 is not Volume Up.
+1. Open **Settings → Rules**. Search for **Vim** and turn on **Vim - Apple Keyboard Shortcuts**. Its detail window calls this pack **Vim Navigation**.
+2. Search for **Function** and turn on **Function**. The separate **macOS Function Keys** setting controls the top row of your keyboard.
+3. Hold **Space**, tap and release **F**, then tap **M** to send **F1**. Release **Space**.
 
-Your keyboard's normal volume, playback and brightness controls remain managed
-by macOS. Use those controls or macOS Control Center to adjust media and display
-settings.
+These examples use the default [Leader key]({{ '/guides/leader-key/' | relative_url }})
+setting. Hold Space, or hold your chosen Leader key. Tapping F selects
+the Function layer for the next key. Repeat the sequence for each action.
 
-## Why can't I select a media action?
+## Choose the last key
 
-Play/Pause, Previous Track, Next Track, Mute, Volume Up/Down and Brightness Up/Down
-are unavailable as remapped outputs. Granting permissions again will not enable
-them, and changing the standard function-key preference will not add support.
+For example, to turn up the volume, hold **Space**, tap **F**, tap **G**, then
+release **Space**. To play or pause, tap **F** twice while holding **Space**.
 
-Imported or manually edited configurations containing unsupported actions must
-also pass runtime validation. Keep a supported mapping instead of bypassing the
-disabled control.
+| Tap after F | Function key |
+| --- | --- |
+| M, comma, period | F1, F2, F3 |
+| J, K, L | F4, F5, F6 |
+| U, I, O | F7, F8, F9 |
+| N, slash, semicolon | F10, F11, F12 |
+
+| Tap after F | Action |
+| --- | --- |
+| F | Play or pause |
+| D / S | Previous / next track |
+| A | Mute |
+| R / G | Volume down / up |
+| C / V | Brightness down / up |
 
 ## Related guides
 
-- [Choose Your Leader Key]({{ '/guides/leader-key/' | relative_url }})
-- [Keyboard Concepts]({{ '/guides/concepts/' | relative_url }})
-- [Caps Lock in driverless KeyPath]({{ '/guides/driverless-caps-lock/' | relative_url }})
+- [Choose your Leader key]({{ '/guides/leader-key/' | relative_url }})
+- [Navigate with the keyboard]({{ '/guides/vim-navigation/' | relative_url }})
+- [Use layers for more shortcuts]({{ '/guides/layers/' | relative_url }})
