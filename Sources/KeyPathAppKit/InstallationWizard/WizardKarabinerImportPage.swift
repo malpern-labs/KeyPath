@@ -240,6 +240,21 @@ struct WizardKarabinerImportPage: View {
                 }
             }
 
+            if !result.skippedRules.isEmpty {
+                Text("Skipped Rules")
+                    .font(.headline)
+                ForEach(result.skippedRules) { skipped in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(skipped.description)
+                            .font(.caption)
+                            .fontWeight(.medium)
+                        Text(skipped.reason)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+
             // Warnings
             ForEach(result.warnings, id: \.self) { warning in
                 HStack(alignment: .top, spacing: 8) {

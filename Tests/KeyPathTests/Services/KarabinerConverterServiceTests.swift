@@ -441,7 +441,7 @@ final class KarabinerConverterServiceTests: XCTestCase {
                             "to": [{ "key_code": "down_arrow" }],
                             "conditions": [{
                                 "type": "frontmost_application_if",
-                                "bundle_identifiers": ["^com\\\\.google\\\\.Chrome$"]
+                                "bundle_identifiers": ["^com\\\\.google\\\\.Chrome$", "^com\\\\.apple\\\\.Safari$"]
                             }]
                         }]
                     }]
@@ -452,12 +452,67 @@ final class KarabinerConverterServiceTests: XCTestCase {
         let data = try XCTUnwrap(json.data(using: .utf8))
         let result = try service.convert(data: data, profileIndex: 0)
 
-        XCTAssertFalse(result.appKeymaps.isEmpty, "Should have app keymaps")
-        let keymap = result.appKeymaps[0]
+        XCTAssertTrue(result.collections.isEmpty)
+        XCTAssertTrue(result.skippedRules.isEmpty)
+        XCTAssertEqual(result.appKeymaps.map(\.mapping.bundleIdentifier), ["com.google.Chrome", "com.apple.Safari"])
+        let keymap = try XCTUnwrap(result.appKeymaps.first)
         XCTAssertEqual(keymap.mapping.bundleIdentifier, "com.google.Chrome")
         XCTAssertEqual(keymap.overrides.count, 1)
         XCTAssertEqual(keymap.overrides[0].inputKey, "j")
         XCTAssertEqual(keymap.overrides[0].action.outputString, "down")
+    }
+
+    func testUnsupportedConditionsSkipTheAffectedManipulator() throws {
+        let app = #"{"type":"frontmost_application_if","bundle_identifiers":["^com\\.apple\\.Terminal$"]}"#
+        let exclusion = #"{"type":"frontmost_application_unless","bundle_identifiers":["com.apple.Terminal"]}"#
+        let remap = #""to": [{"key_code":"down_arrow"}]"#
+        let cases: [(conditions: String, actions: String, reason: String)] = [
+            (#"{"type":"device_if","identifiers":[{"vendor_id":1452}]}"#, remap, "device_if"),
+            (#"{"type":"input_source_if","input_sources":[{"language":"en"}]}"#, remap, "input_source_if"),
+            (#"{"type":"variable_if","name":"nav","value":1}"#, remap, "variable_if"),
+            (#"{"type":"future_condition"}"#, remap, "future_condition"),
+            (exclusion, remap, "frontmost_application_unless"),
+            (app + "," + exclusion, remap, "frontmost_application_unless"),
+            (app + "," + app, remap, "multiple app conditions"),
+            (#"{"type":"frontmost_application_if","file_paths":["/Terminal$"]}"#, remap, "file paths"),
+            (#"{"type":"frontmost_application_if","bundle_identifiers":[]}"#, remap, "no bundle identifiers"),
+            (#"{"type":"frontmost_application_if","bundle_identifiers":["^com\\.apple\\.Terminal$","^com\\.google\\.(Chrome|Chromium)$"]}"#,
+             remap, "exact bundle identifier"),
+            (#"{"type":"frontmost_application_if","bundle_identifiers":["com.apple.Safari"]}"#, remap, "exact bundle identifier"),
+            (#"{"type":"frontmost_application_if","bundle_identifiers":["^com.apple.Terminal$"]}"#, remap, "exact bundle identifier"),
+            (app, #""to": [{"shell_command":"open -a Safari"}]"#, "Launcher shortcuts"),
+            (app, remap + #", "to_if_alone": [{"key_code":"spacebar"}]"#, "app-specific rule"),
+            ("", #""to": [{"key_code":"down_arrow","conditions":[{"type":"variable_if","name":"nav","value":1}]}]"#,
+             "output action")
+        ]
+
+        for (conditions, actions, reason) in cases {
+            let json = #"""
+            {
+                "profiles": [{
+                    "name": "Default",
+                    "complex_modifications": {
+                        "rules": [{
+                            "description": "Mixed rules",
+                            "manipulators": [
+                                {"type":"basic","from":{"key_code":"j"},"conditions":[\#(conditions)],\#(actions)},
+                                {"type":"basic","from":{"key_code":"k"},"to":[{"key_code":"up_arrow"}]}
+                            ]
+                        }]
+                    }
+                }]
+            }
+            """#
+            let result = try service.convert(data: Data(json.utf8), profileIndex: 0)
+
+            XCTAssertEqual(result.collections.flatMap(\.mappings).map(\.input), ["k"], reason)
+            XCTAssertTrue(result.appKeymaps.isEmpty, reason)
+            XCTAssertTrue(result.launcherMappings.isEmpty, reason)
+            XCTAssertEqual(result.skippedRules.count, 1, reason)
+            let skipped = try XCTUnwrap(result.skippedRules.first)
+            XCTAssertEqual(skipped.description, "Mixed rules")
+            XCTAssertTrue(skipped.reason.contains(reason), skipped.reason)
+        }
     }
 
     // MARK: - Skipped Rules

@@ -183,6 +183,7 @@ struct KarabinerTo: Decodable {
     let setVariable: KarabinerSetVariable?
     let mouseKey: KarabinerMouseKey?
     let modifiers: [String]?
+    let conditions: [KarabinerCondition]?
     let lazy: Bool?
     let `repeat`: Bool?
     let halt: Bool?
@@ -197,6 +198,7 @@ struct KarabinerTo: Decodable {
         case setVariable = "set_variable"
         case mouseKey = "mouse_key"
         case modifiers
+        case conditions
         case lazy
         case `repeat`
         case halt
@@ -289,17 +291,11 @@ struct KarabinerCondition: Decodable {
     let type: String
     let bundleIdentifiers: [String]?
     let filePaths: [String]?
-    let name: String?
-    let value: KarabinerVariableValue?
-    let description: String?
 
     private enum CodingKeys: String, CodingKey {
         case type
         case bundleIdentifiers = "bundle_identifiers"
         case filePaths = "file_paths"
-        case name
-        case value
-        case description
     }
 }
 
