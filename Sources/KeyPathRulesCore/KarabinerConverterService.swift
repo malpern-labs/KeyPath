@@ -190,6 +190,13 @@ package struct KarabinerConverterService: Sendable {
             let fromKey = mod.from.keyCode ?? mod.from.consumerKeyCode
             let toKey = mod.to.first?.keyCode ?? mod.to.first?.consumerKeyCode
 
+            guard mod.to.count == 1 else {
+                skipped.append(KarabinerSkippedRule(
+                    description: "Simple: \(fromKey ?? "unknown")",
+                    reason: String(localized: "Simple remaps require exactly one output")
+                ))
+                continue
+            }
             guard let fromKey, let toKey else {
                 let desc = "Simple: \(mod.from.keyCode ?? mod.from.consumerKeyCode ?? "unknown") → \(mod.to.first?.keyCode ?? "unknown")"
                 skipped.append(KarabinerSkippedRule(description: desc, reason: String(localized: "Unsupported key type (pointing button or unknown)")))
@@ -353,8 +360,8 @@ package struct KarabinerConverterService: Sendable {
         let lost: [String] = switch classification {
         case .dualRole, .chord:
             required
-        case .simpleRemap, .macro, .shellCommand, .shellCommandWithDroppedTap:
-            required.filter { !KarabinerKeyTranslator.supportsMandatoryInput($0) }
+        case .simpleRemap, .macro, .shellCommand:
+            required.filter { !KarabinerKeyTranslator.supportsModifierPrefix($0) }
         case .unsupported:
             []
         }
@@ -368,16 +375,13 @@ package struct KarabinerConverterService: Sendable {
         }
 
         switch classification {
-        case .shellCommand, .shellCommandWithDroppedTap:
+        case .shellCommand:
             guard appBundleIdentifiers.isEmpty else {
                 result.skipped.append(KarabinerSkippedRule(
                     description: rule,
                     reason: String(localized: "Launcher shortcuts cannot preserve an app condition")
                 ))
                 return
-            }
-            if case .shellCommandWithDroppedTap = classification {
-                result.warnings.append(String(localized: "'\(rule)': has both a shell command and a tap action (to_if_alone) — tap action was dropped; only the shell command was imported"))
             }
             convertShellCommand(manipulator, rule: rule, result: &result)
 
@@ -406,50 +410,69 @@ package struct KarabinerConverterService: Sendable {
         case chord
         case macro
         case shellCommand
-        case shellCommandWithDroppedTap
         case unsupported(String)
     }
 
     private func classifyManipulator(_ manipulator: KarabinerManipulator) -> ManipulatorClassification {
-        // Shell command (takes priority; warn if to_if_alone tap action will be dropped)
-        if manipulator.to?.contains(where: { $0.shellCommand != nil }) == true {
-            if manipulator.toIfAlone != nil {
-                return .shellCommandWithDroppedTap
+        // Only plain key sequences can preserve more than one output.
+        let to = manipulator.to ?? []
+        let taps = manipulator.toIfAlone ?? []
+        let extraActions = [
+            manipulator.toIfHeldDown, manipulator.toAfterKeyUp,
+            manipulator.toDelayedAction?.toIfInvoked, manipulator.toDelayedAction?.toIfCanceled,
+            manipulator.from?.simultaneousOptions?.toAfterKeyUp
+        ]
+        if extraActions.contains(where: { $0?.isEmpty == false }) {
+            return .unsupported(String(localized: "Cannot preserve held, release or delayed actions"))
+        }
+
+        let shell = to.contains { $0.shellCommand != nil }
+        let chord = manipulator.from?.simultaneous != nil
+        for action in to + taps {
+            let kinds = [
+                action.keyCode != nil, action.consumerKeyCode != nil, action.pointingButton != nil,
+                action.setVariable != nil, action.mouseKey != nil, action.shellCommand != nil, action.selectInputSource != nil
+            ]
+            if kinds.count(where: { $0 }) > 1 || (action.shellCommand != nil && action.modifiers?.isEmpty == false) {
+                return .unsupported(String(localized: "Cannot preserve this combination of output actions"))
             }
-            return .shellCommand
         }
-
-        // Chord (simultaneous keys)
-        if manipulator.from?.simultaneous != nil {
-            return .chord
-        }
-
-        // Dual-role (to + to_if_alone)
-        if manipulator.toIfAlone != nil, manipulator.to != nil {
-            return .dualRole
-        }
-
-        // Multi-key sequence (macro)
-        if let toArray = manipulator.to, toArray.count > 1,
-           toArray.allSatisfy({ $0.keyCode != nil || $0.consumerKeyCode != nil })
-        {
+        if to.count > 1 {
+            guard !shell, !chord, taps.isEmpty else {
+                return .unsupported(String(localized: "Cannot preserve this combination of output actions"))
+            }
             return .macro
         }
-
-        // Variable set (layer toggle via variable)
-        if manipulator.to?.contains(where: { $0.setVariable != nil }) == true {
-            // If the only "to" action is setting a variable, this is a layer activator
-            if manipulator.to?.allSatisfy({ $0.setVariable != nil || $0.keyCode == nil && $0.consumerKeyCode == nil && $0.shellCommand == nil }) == true {
-                return .simpleRemap // Will be handled as a layer toggle
+        if shell || chord {
+            guard taps.isEmpty, !(shell && chord) else {
+                return .unsupported(String(localized: "Cannot preserve this combination of output actions"))
             }
+            return shell ? .shellCommand : .chord
         }
+        if taps.count > 1 {
+            return .unsupported(String(localized: "Cannot preserve this combination of output actions"))
+        }
+        if !taps.isEmpty { return .dualRole }
 
         // Simple remap
-        if manipulator.from != nil, manipulator.to != nil {
+        if manipulator.from != nil, !to.isEmpty {
             return .simpleRemap
         }
 
         return .unsupported(String(localized: "No recognized from/to mapping"))
+    }
+
+    /// Never fall back to a bare key or an untranslated Karabiner name.
+    private func keyOutput(_ action: KarabinerTo) -> String? {
+        let modifiers = action.modifiers ?? []
+        guard modifiers.allSatisfy(KarabinerKeyTranslator.supportsModifierPrefix) else { return nil }
+        if let key = action.keyCode {
+            return KarabinerKeyTranslator.toKanataExpression(keyCode: key, modifiers: modifiers)
+        }
+        if let key = action.consumerKeyCode {
+            return KarabinerKeyTranslator.consumerKeyToKanataExpression(keyCode: key, modifiers: modifiers)
+        }
+        return nil
     }
 
     // MARK: - Simple Remap Conversion
@@ -485,14 +508,6 @@ package struct KarabinerConverterService: Sendable {
 
         // Translate keys
         let mandatoryMods = from.modifiers?.mandatory ?? []
-        let toMods = toFirst.modifiers ?? []
-
-        // Warn about unsupported modifier prefixes (e.g., fn)
-        let droppedToMods = toMods.filter { KarabinerKeyTranslator.unsupportedModifierPrefixes.contains($0) }
-        if !droppedToMods.isEmpty {
-            let dropped = droppedToMods.joined(separator: ", ")
-            result.warnings.append(String(localized: "'\(rule)': modifier '\(dropped)' has no Kanata prefix equivalent and was dropped from the key expression"))
-        }
 
         let kanataInput: String? = if from.keyCode != nil {
             KarabinerKeyTranslator.toKanataExpression(keyCode: fromKey, modifiers: mandatoryMods)
@@ -500,16 +515,10 @@ package struct KarabinerConverterService: Sendable {
             KarabinerKeyTranslator.consumerKeyToKanataExpression(keyCode: fromKey, modifiers: mandatoryMods)
         }
 
-        let kanataOutput: String? = if toFirst.keyCode != nil {
-            KarabinerKeyTranslator.toKanataExpression(keyCode: toKey, modifiers: toMods)
-        } else {
-            KarabinerKeyTranslator.consumerKeyToKanataExpression(keyCode: toKey, modifiers: toMods)
-        }
-
-        guard let input = kanataInput, let output = kanataOutput else {
+        guard let input = kanataInput, let output = keyOutput(toFirst) else {
             result.skipped.append(KarabinerSkippedRule(
                 description: rule,
-                reason: String(localized: "Unknown key: \(fromKey) or \(toKey)")
+                reason: String(localized: "Cannot translate key or modifiers for \(fromKey) → \(toKey)")
             ))
             return
         }
@@ -561,31 +570,16 @@ package struct KarabinerConverterService: Sendable {
             return
         }
 
-        // Tap action (to_if_alone)
-        let tapKey = aloneFirst.keyCode ?? aloneFirst.consumerKeyCode ?? ""
-        let tapMods = aloneFirst.modifiers ?? []
-        let tapAction: String = if let key = aloneFirst.keyCode {
-            KarabinerKeyTranslator.toKanataExpression(keyCode: key, modifiers: tapMods) ?? key
-        } else if let key = aloneFirst.consumerKeyCode {
-            KarabinerKeyTranslator.consumerKeyToKanataExpression(keyCode: key, modifiers: tapMods) ?? key
+        let hold: String? = if toFirst.keyCode == nil, toFirst.consumerKeyCode == nil,
+                               toFirst.pointingButton == nil, toFirst.setVariable == nil,
+                               toFirst.mouseKey == nil, toFirst.selectInputSource == nil,
+                               let modifiers = toFirst.modifiers, modifiers.count == 1
+        {
+            KarabinerKeyTranslator.modifierToKanata(modifiers[0])
         } else {
-            tapKey
+            keyOutput(toFirst)
         }
-
-        // Hold action (to)
-        let holdKey = toFirst.keyCode ?? toFirst.consumerKeyCode ?? ""
-        let holdMods = toFirst.modifiers ?? []
-        let holdAction: String = if let key = toFirst.keyCode {
-            KarabinerKeyTranslator.toKanataExpression(keyCode: key, modifiers: holdMods) ?? key
-        } else if let key = toFirst.consumerKeyCode {
-            KarabinerKeyTranslator.consumerKeyToKanataExpression(keyCode: key, modifiers: holdMods) ?? key
-        } else if holdMods.count == 1, let mod = KarabinerKeyTranslator.modifierToKanata(holdMods[0]) {
-            mod
-        } else {
-            holdKey
-        }
-
-        guard !tapAction.isEmpty, !holdAction.isEmpty else {
+        guard let tapAction = keyOutput(aloneFirst), let holdAction = hold else {
             result.skipped.append(KarabinerSkippedRule(description: rule, reason: String(localized: "Could not translate dual-role actions")))
             return
         }
@@ -658,14 +652,7 @@ package struct KarabinerConverterService: Sendable {
             return
         }
 
-        // Translate output
-        let toMods = toFirst.modifiers ?? []
-        let output: String
-        if let key = toFirst.keyCode {
-            output = KarabinerKeyTranslator.toKanataExpression(keyCode: key, modifiers: toMods) ?? key
-        } else if let key = toFirst.consumerKeyCode {
-            output = KarabinerKeyTranslator.consumerKeyToKanataExpression(keyCode: key, modifiers: toMods) ?? key
-        } else {
+        guard let output = keyOutput(toFirst) else {
             result.skipped.append(KarabinerSkippedRule(description: rule, reason: String(localized: "No output for chord")))
             return
         }
@@ -727,32 +714,16 @@ package struct KarabinerConverterService: Sendable {
             return
         }
 
-        // Translate each output key
         var outputs: [String] = []
-        var droppedKeyCount = 0
-        for to in toArray {
-            if let key = to.keyCode {
-                if let kanata = KarabinerKeyTranslator.toKanataExpression(keyCode: key, modifiers: to.modifiers ?? []) {
-                    outputs.append(kanata)
-                } else {
-                    droppedKeyCount += 1
-                }
-            } else if let key = to.consumerKeyCode {
-                if let kanata = KarabinerKeyTranslator.consumerKeyToKanataExpression(keyCode: key, modifiers: to.modifiers ?? []) {
-                    outputs.append(kanata)
-                } else {
-                    droppedKeyCount += 1
-                }
+        for (index, action) in toArray.enumerated() {
+            guard let output = keyOutput(action) else {
+                result.skipped.append(KarabinerSkippedRule(
+                    description: rule,
+                    reason: String(localized: "Cannot translate output action \(index + 1) in this sequence")
+                ))
+                return
             }
-        }
-
-        guard !outputs.isEmpty else {
-            result.skipped.append(KarabinerSkippedRule(description: rule, reason: String(localized: "No translatable output keys in macro")))
-            return
-        }
-
-        if droppedKeyCount > 0 {
-            result.warnings.append(String(localized: "'\(rule)': \(droppedKeyCount) key(s) in macro sequence could not be translated and were dropped"))
+            outputs.append(output)
         }
 
         let behavior = MappingBehavior.macro(MacroBehavior(

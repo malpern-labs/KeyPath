@@ -139,6 +139,22 @@ final class CLIKarabinerImportTests: XCTestCase {
 
     // MARK: - Macro
 
+    func testPartialMacroIsExcludedFromPreview() throws {
+        let json = #"""
+        {"profiles":[{"name":"Default","complex_modifications":{"rules":[{
+            "description":"Mixed outputs",
+            "manipulators":[
+                {"from":{"key_code":"a"},"to":[{"key_code":"b"},{"key_code":"future_key"}]},
+                {"from":{"key_code":"q"},"to":[{"key_code":"a"}]}
+            ]
+        }]}}]}
+        """#
+        let result = try facade.importFromKarabiner(data: Data(json.utf8), collectionName: nil, profileIndex: nil)
+        XCTAssertEqual(result.collections.flatMap(\.mappings).map(\.input), ["q"])
+        XCTAssertEqual(result.skippedRules.count, 1)
+        XCTAssertTrue(try XCTUnwrap(result.skippedRules.first).reason.contains("2"))
+    }
+
     func testMacroImport() throws {
         let json = """
         {

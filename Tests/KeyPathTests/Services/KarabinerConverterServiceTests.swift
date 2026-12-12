@@ -395,6 +395,67 @@ final class KarabinerConverterServiceTests: XCTestCase {
         }
     }
 
+    func testUnrepresentableOutputsSkipOnlyTheirManipulator() throws {
+        let cases = [
+            #""to":[{"key_code":"b"},{"key_code":"future_key"},{"key_code":"c"}]"#,
+            #""to":[{"key_code":"b"},{"consumer_key_code":"future_media"}]"#,
+            #""to":[{"key_code":"b"},{"pointing_button":"button1"}]"#,
+            #""to":[{"key_code":"b"},{"shell_command":"open -a Safari"}]"#,
+            #""to":[{"key_code":"b","shell_command":"open -a Safari"}]"#,
+            #""to":[{"shell_command":"open -a Safari","modifiers":["left_command"]}]"#,
+            #""to":[{"shell_command":"open -a Safari"}],"to_if_alone":[{"key_code":"b"}]"#,
+            #""to":[{"key_code":"b","modifiers":["left_shift","fn"]}]"#,
+            #""to":[{"key_code":"b"},{"key_code":"c","modifiers":["right_command"]}]"#,
+            #""to":[{"key_code":"b"}],"to_after_key_up":[{"key_code":"c"}]"#,
+            #""to":[{"key_code":"b"}],"to_if_held_down":[{"key_code":"c"}]"#,
+            #""to":[{"key_code":"b"}],"to_delayed_action":{"to_if_invoked":[{"key_code":"c"}]}"#,
+            #""to":[{"key_code":"b"}],"to_if_alone":[{"key_code":"c"},{"key_code":"d"}]"#,
+            #""to":[{"key_code":"b"}],"to_if_alone":[{"key_code":"future_key"}]"#
+        ]
+        for actions in cases {
+            let json = #"""
+            {"profiles":[{"name":"Default","complex_modifications":{"rules":[{
+                "description":"Mixed outputs",
+                "manipulators":[
+                    {"type":"basic","from":{"key_code":"a"},\#(actions)},
+                    {"type":"basic","from":{"key_code":"q"},"to":[{"key_code":"a"}]}
+                ]
+            }]}}]}
+            """#
+            let result = try service.convert(data: Data(json.utf8), profileIndex: 0)
+            XCTAssertEqual(result.collections.flatMap(\.mappings).map(\.input), ["q"], actions)
+            XCTAssertTrue(result.launcherMappings.isEmpty, actions)
+            XCTAssertEqual(result.skippedRules.map(\.description), ["Mixed outputs"], actions)
+        }
+    }
+
+    func testChordDoesNotBecomeSingleKeyLauncher() throws {
+        let json = #"""
+        {"profiles":[{"name":"Default","complex_modifications":{"rules":[{
+            "description":"Chord launcher",
+            "manipulators":[{
+                "type":"basic","from":{"key_code":"a","simultaneous":[{"key_code":"s"},{"key_code":"d"}]},
+                "to":[{"shell_command":"open -a Safari"}]
+            }]
+        }]}}]}
+        """#
+        let result = try service.convert(data: Data(json.utf8), profileIndex: 0)
+        XCTAssertTrue(result.collections.isEmpty)
+        XCTAssertTrue(result.launcherMappings.isEmpty)
+        XCTAssertEqual(result.skippedRules.map(\.description), ["Chord launcher"])
+    }
+
+    func testSimpleModificationsDoNotKeepOnlyTheFirstOutput() throws {
+        let json = #"""
+        {"profiles":[{"name":"Default","simple_modifications":[
+            {"from":{"key_code":"a"},"to":[{"key_code":"b"},{"key_code":"c"}]}
+        ]}]}
+        """#
+        let result = try service.convert(data: Data(json.utf8), profileIndex: 0)
+        XCTAssertTrue(result.collections.isEmpty)
+        XCTAssertEqual(result.skippedRules.count, 1)
+    }
+
     // MARK: - Shell Command
 
     func testShellCommandAppLaunch() throws {
