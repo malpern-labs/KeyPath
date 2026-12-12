@@ -280,6 +280,55 @@ final class KarabinerConverterServiceTests: XCTestCase {
         }
     }
 
+    // MARK: - Optional input modifiers
+
+    func testOptionalModifiersAreCheckedBeforeRouting() throws {
+        let json = #"""
+        {"profiles":[{"name":"Default","complex_modifications":{"rules":[{
+            "description":"Optional modifiers",
+            "manipulators":[
+                {"from":{"key_code":"q","modifiers":{"optional":["any"]}},"to":[{"key_code":"a"}]},
+                {"from":{"key_code":"w","modifiers":{"optional":[]}},"to":[{"key_code":"b"}]},
+                {"from":{"key_code":"e","modifiers":{"optional":["shift"]}},"to":[{"key_code":"c"}],
+                    "conditions":[{"type":"frontmost_application_if","bundle_identifiers":["^com\\.apple\\.Terminal$"]}]},
+                {"from":{"key_code":"r","modifiers":{"mandatory":["left_control"],"optional":["any"]}},"to":[{"key_code":"d"}]},
+                {"from":{"key_code":"t","modifiers":{"optional":["any","option"]}},"to":[{"key_code":"f"},{"key_code":"g"}]},
+                {"from":{"key_code":"y","modifiers":{"optional":["command"]}},"to":[{"shell_command":"open -a Safari"}]},
+                {"from":{"key_code":"u","modifiers":{"optional":["any"]}},"to":[{"shell_command":"open -a Safari"}]},
+                {"from":{"key_code":"i","modifiers":{"optional":["fn"]}},"to":[{"key_code":"left_control"}],"to_if_alone":[{"key_code":"escape"}]},
+                {"from":{"simultaneous":[{"key_code":"j"},{"key_code":"k"}],"modifiers":{"optional":["left_shift"]}},"to":[{"key_code":"l"}]}
+            ]
+        }]}}]}
+        """#
+        let result = try service.convert(data: Data(json.utf8), profileIndex: 0)
+        XCTAssertEqual(result.collections.flatMap(\.mappings).map(\.input), ["q", "w"])
+        XCTAssertTrue(result.appKeymaps.isEmpty)
+        XCTAssertTrue(result.launcherMappings.isEmpty)
+        let skipped = result.skippedRules
+        let expected = ["shift", "any", "any, option", "command", "any", "fn", "left_shift"]
+        XCTAssertEqual(skipped.count, expected.count)
+        for (rule, modifiers) in zip(skipped, expected) {
+            XCTAssertTrue(rule.reason.contains(modifiers), rule.reason)
+        }
+    }
+
+    func testOptionalListDoesNotHideAnUnsupportedAction() throws {
+        func skipReason(optional: String) throws -> String {
+            let json = #"""
+            {"profiles":[{"name":"Default","complex_modifications":{"rules":[{
+                "description":"Unsupported sequence",
+                "manipulators":[{
+                    "from":{"key_code":"q","modifiers":{"optional":\#(optional)}},
+                    "to":[{"key_code":"a"},{"shell_command":"open -a Safari"}]
+                }]
+            }]}}]}
+            """#
+            let result = try service.convert(data: Data(json.utf8), profileIndex: 0)
+            return try XCTUnwrap(result.skippedRules.first).reason
+        }
+        XCTAssertEqual(try skipReason(optional: #"["shift"]"#), try skipReason(optional: "[]"))
+    }
+
     // MARK: - Dual Role
 
     func testDualRoleConversion() throws {
