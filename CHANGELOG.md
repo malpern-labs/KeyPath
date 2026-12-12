@@ -56,11 +56,10 @@ background daemon or virtual keyboard driver, and needs one permission.
   privileged helper, the launch daemon and the Karabiner virtual keyboard
   driver from 1.0.x are gone, and installing KeyPath no longer asks for an
   administrator password or a driver approval.
-- One permission instead of several: KeyPath needs only macOS's control
-  permission ("Device Control and Data Access" on macOS 27.0 to 27.2,
-  "System & App Protection Override" on 27.3). Input Monitoring and Full Disk
-  Access are no longer requested. KeyPath shows the pane's name as macOS
-  itself names it, in your language.
+- Setup asks for one permission to remap keys. The pane name varies by macOS
+  build, even within 27.3. You may see "Device Control and Data Access" or
+  "System & App Protection Override". Use the pane that Setup opens. KeyPath
+  no longer asks for Input Monitoring or Full Disk Access.
 - Moving from 1.0.1: the old helper and services are not removed
   automatically. Follow [Moving from KeyPath 1.0.1](https://malpern.github.io/KeyPath/guides/upgrading-from-1-0-1/)
   once; your rules are kept.

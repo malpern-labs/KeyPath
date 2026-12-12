@@ -22,7 +22,7 @@ Trigger any KeyPath action from Terminal or any tool that can open URLs:
 
 ```bash
 open "keypath://launch/Safari"
-open "keypath://window/snap/left"
+open "keypath://window/left"
 open "keypath://notify?title=Deployed&body=Build complete"
 ```
 
@@ -48,15 +48,17 @@ open "keypath://launch/Visual Studio Code"
 
 ---
 
-### `keypath://window/snap/{position}`
+### `keypath://window/{position}`
 
-Tile the current window to a screen position.
+Move or resize the frontmost window. KeyPath asks for confirmation each time another app opens a window action link. [Window Snapping]({{ '/guides/window-management/' | relative_url }}) uses the same macOS permission as remapping.
 
-Positions: `left`, `right`, `top`, `bottom`, `topleft`, `topright`, `bottomleft`, `bottomright`, `maximize`, `center`
+- Halves and corners use `left`, `right`, `top-left`, `top-right`, `bottom-left` or `bottom-right`.
+- Use `maximize`, `center` or `undo` to change or restore the window position.
+- To move between displays or Spaces, use `previous-display`, `next-display`, `previous-space` or `next-space`.
 
 ```bash
-open "keypath://window/snap/left"
-open "keypath://window/snap/maximize"
+open "keypath://window/left"
+open "keypath://window/maximize"
 ```
 
 ---
@@ -164,14 +166,10 @@ spoon.KeyPath:sendAction("launch/Safari")
 
 ### Shell scripts
 
-Chain multiple actions:
+To request a window move from a shell script, open the link and confirm the action in KeyPath. The `open` command can return before you confirm.
 
 ```bash
-#!/bin/bash
-open "keypath://window/snap/left"
-sleep 0.5
-open "keypath://launch/Terminal"
-open "keypath://window/snap/right"
+open "keypath://window/right"
 ```
 
 ---

@@ -20,7 +20,7 @@ Open the Pack Gallery from the KeyPath menu bar icon or the app's main window.
 Most packs are standalone — install one and it works immediately. Some build on each other:
 
 - **Vim Navigation** is the foundation for layers. It makes Space your Leader key — hold Space, then press another key to access a layer (arrows, window snapping, numpad, etc.)
-- **Layer packs** (Numpad, Symbol, Function, Window Snapping, Mission Control) require a Leader key, which Vim Navigation provides by default
+- **Layer packs** (Numpad, Symbol, Function, Mission Control) require a Leader key, which Vim Navigation provides by default
 - **Caps Lock Remap** frees up your Caps Lock for more useful duties, and pairs well with almost everything
 
 A good starting point for most people: install **Caps Lock Remap** and **Vim Navigation**, then explore from there.
@@ -108,9 +108,9 @@ Installs three coordinated collections: Navigation Layer, Top-Row Modifiers, and
 
 ### Window Snapping
 
-Snap windows to halves, corners, or full screen with keyboard shortcuts. Hold Space + W, then pick a position: L/R for halves, U/I/J/K for corners, brackets for displays, comma/period for Spaces.
+With **Leader Key** activation, use Vim Navigation’s Leader key (Space by default), then W. With **Quick Launcher** activation, hold Hyper and press W. In the Standard layout, press L or R for the left or right half, or U, I, J or K for a corner.
 
-Requires Vim Navigation and Accessibility permission.
+Window Snapping uses the same macOS permission you granted in Setup.
 
 [Full guide &rarr;]({{ '/guides/window-management/' | relative_url }})
 

@@ -42,7 +42,13 @@ sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" \
   | xxd -r -p > /tmp/r && csreq -r /tmp/r -t
 ```
 
-## 2026-12-01: macOS 27.3 renames it again
+## macOS 27.3 build differences
+
+The English `ACCESSIBILITY` entry reads “Device Control and Data Access” on
+`26C5035r` and “System & App Protection Override” on `26C5056a`. Use the build
+number when recording results. Checking the string table verifies the name
+KeyPath reads. Verify the pane separately by choosing **Open System Settings**
+in Setup and comparing its title with the instruction in KeyPath.
 
 macOS 27.3 beta 3 (`26C5056a`, checked in a lab guest) splits the pane in two,
 as Apple announced on 2026-11-16. The same `ACCESSIBILITY` key now reads

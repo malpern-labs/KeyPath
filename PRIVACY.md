@@ -17,8 +17,8 @@ The user-facing version of this page, with diagrams, is
 - **Keyboard data stays on your Mac.** Key events are processed locally for
   remapping. KeyPath does not log the keys you press. Diagnostic logs can name
   keys from your mappings; nothing uploads them.
-- **One permission.** Accessibility (shown as **Device Control and Data
-  Access** on macOS 27). No Input Monitoring, no Full Disk Access.
+- **One permission for remapping.** Setup opens the macOS privacy pane
+  where you enable KeyPath. Window snapping uses the same permission.
 - **No root.** KeyPath does not install a privileged helper, a system service
   or a keyboard driver.
 
@@ -171,8 +171,12 @@ Earlier builds used an unauthenticated port on `127.0.0.1:37001`. It is gone.
 
 | Permission | Why It's Needed |
 |------------|-----------------|
-| **Accessibility** (Device Control and Data Access on macOS 27) | Reading and remapping keys, and app-specific behaviour |
+| **Device Control and Data Access** or **System & App Protection Override** | Reading and remapping keys, app-specific behaviour and window snapping |
 | **Automation** (only if prompted) | Actions you configure that control other apps, such as AppleScript actions |
+
+The pane name varies by macOS build. In Setup, choose **Open System Settings**
+and turn on **KeyPath** in the pane that opens. If **Accessibility** appears
+as a separate list, leave it unchanged.
 
 KeyPath does not request Input Monitoring or Full Disk Access, and does not
 read macOS's permission databases.
@@ -217,9 +221,9 @@ Updates.
 - **Delete your data** — **Settings → Repair/Remove → Uninstall KeyPath**
   saves a backup to Downloads, removes your rules and preferences, and moves
   the app to the Trash. Diagnostic logs remain in `~/Library/Logs/KeyPath/`
-  until you delete them. Uninstalling does not revoke the Accessibility grant;
-  remove it in System Settings. The command-line tool's link in
-  `~/.local/bin` is removed too. A copy installed by a version before
+  until you delete them. Uninstalling leaves the permission in place.
+  You can remove it in the same privacy pane in System Settings.
+  The command-line tool's link in `~/.local/bin` is removed too. A copy installed by a version before
   November 2026 at `/usr/local/bin/keypath-cli` stays; remove it with
   `sudo rm /usr/local/bin/keypath-cli`.
 
