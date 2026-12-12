@@ -244,6 +244,42 @@ final class KarabinerConverterServiceTests: XCTestCase {
         XCTAssertEqual(result.collections[0].mappings[0].action.outputString, "left")
     }
 
+    // MARK: - Mandatory input modifiers
+
+    func testRequiredModifiersCannotBecomeBareTriggers() throws {
+        let key = #""key_code":"a""#
+        let remap = #""to":[{"key_code":"b"}]"#
+        let cases = [
+            (key, "left_command", #""to":[{"key_code":"left_shift"}],"to_if_alone":[{"key_code":"b"}]"#),
+            (#""simultaneous":[{"key_code":"a"},{"key_code":"s"}]"#, "left_shift", remap),
+            (key, "fn", remap),
+            (key, "right_command", remap),
+            (key, "unknown_modifier", #""to":[{"key_code":"b"},{"key_code":"c"}]"#),
+            (#""consumer_key_code":"mute""#, "caps_lock", #""to":[{"shell_command":"open -a Finder"}]"#),
+        ]
+
+        for (trigger, modifier, actions) in cases {
+            let required = modifier == "fn" ? ["left_control", modifier] : [modifier]
+            let mandatory = try String(decoding: JSONEncoder().encode(required), as: UTF8.self)
+            let json = #"""
+            {"profiles":[{"name":"Default","complex_modifications":{"rules":[{
+                "description":"Mixed triggers",
+                "manipulators":[
+                    {"type":"basic","from":{\#(trigger),"modifiers":{"mandatory":\#(mandatory)}},\#(actions)},
+                    {"type":"basic","from":{"key_code":"k","modifiers":{"mandatory":["left_control"]}},"to":[{"key_code":"up_arrow"}]}
+                ]
+            }]}}]}
+            """#
+            let result = try service.convert(data: Data(json.utf8), profileIndex: 0)
+            XCTAssertEqual(result.collections.flatMap(\.mappings).map(\.input), ["C-k"], modifier)
+            XCTAssertTrue(result.appKeymaps.isEmpty, modifier)
+            XCTAssertTrue(result.launcherMappings.isEmpty, modifier)
+            XCTAssertEqual(result.skippedRules.count, 1, modifier)
+            let skipped = try XCTUnwrap(result.skippedRules.first)
+            XCTAssertTrue(skipped.reason.contains(modifier), skipped.reason)
+        }
+    }
+
     // MARK: - Dual Role
 
     func testDualRoleConversion() throws {

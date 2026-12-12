@@ -7,6 +7,13 @@ Versioning once public release tags are established.
 
 ## [Unreleased]
 
+### Fixed
+
+- Karabiner import skips rules that would lose a required modifier or switch
+  it to the other side of the keyboard. This includes tap-hold rules and
+  chords with required modifiers. If you re-import a configuration, review
+  skipped rules for shortcuts that previously used the wrong key.
+
 ## [1.5.1]
 
 ### Added
