@@ -335,15 +335,15 @@ Prototype the visible menu, assignment list and scoped removal first. Next valid
 
 ### 1.7 research · App and keyboard together
 
-**Question.** Can a user limit one mapping to Safari on a Magic Keyboard while keeping their other keyboards and apps unchanged? Schedule research in 1.7. Keep per-keyboard activation experimental until the evidence below supports shipping it. Input Monitoring stays opt-in.
+**Question.** Can a user limit one mapping to Safari on an external keyboard while keeping their other keyboards and apps unchanged? Schedule research in 1.7. Keep per-keyboard activation experimental until the evidence below supports shipping it. Input Monitoring stays opt-in.
 
-**Prototype.** Keep one quiet Everywhere control above the keycaps. Show an app picker and, when available, a keyboard picker in its popover. Both filters can be active. Show “Safari on Magic Keyboard” even with the popover closed. Apply the same scope to all behaviors in this mapping. Clearing one filter preserves the other. Everywhere resets both. Cancel discards the draft and Undo restores both filters and assignments. A disconnected device stays named and inactive. Never silently widen a rule.
+**Prototype.** Keep one quiet Everywhere control above the keycaps. Show an app picker and, when available, a keyboard picker in its popover. Use the names reported by connected keyboards. Built-in Keyboard and External Keyboard are examples for the study. Keep device identity separate from the display name. Both filters can be active. Show “Safari on External Keyboard” even with the popover closed. Apply the same scope to all behaviors in this mapping. Clearing one filter preserves the other. Everywhere resets both. Cancel discards the draft and Undo restores both filters and assignments. A disconnected device stays named and inactive. Never silently widen a rule.
 
 **Current blockers.** In the [Mapper save path](https://github.com/malpern-labs/KeyPath/blob/56d8f6071/Sources/KeyPathAppKit/UI/Mapper/MapperViewModel+RuleManagement.swift#L47-L143), app-specific saves return before device overrides are built. The [app keymap writer](https://github.com/malpern-labs/KeyPath/blob/56d8f6071/Sources/KeyPathAppKit/UI/Mapper/MapperViewModel+AppKeymapIntegration.swift#L30-L50) replaces overrides by input within an app. A combined rule needs its own identity and must preserve an existing app-only rule. Per-keyboard controls remain disabled. [ADR-048](https://github.com/malpern-labs/KeyPath/blob/master/docs/adr/adr-048-opt-in-per-keyboard-rules.md) reports merged simultaneous presses of the same key. Separate-key results cannot establish accuracy for those cases.
 
 **First experiment.** Begin with a single plain remap of Caps Lock to Escape, then repeat with a customized tap and a hold. Test the four cells independently, reverse the target keyboard and repeat after relaunch. Use the existing mapping as the baseline in every cell.
 
-| Frontmost app | Magic Keyboard | Built-in keyboard |
+| Frontmost app | External Keyboard | Built-in Keyboard |
 | --- | --- | --- |
 | Safari | Escape | Baseline |
 | TextEdit | Baseline | Baseline |
