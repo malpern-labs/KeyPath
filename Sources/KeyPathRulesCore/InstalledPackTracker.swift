@@ -48,6 +48,11 @@ public actor InstalledPackTracker {
     public static let shared = InstalledPackTracker()
 
     private let fileURL: URL
+
+    nonisolated var configurationDirectory: URL {
+        fileURL.deletingLastPathComponent()
+    }
+
     private var writeFile: @Sendable (Data, URL) throws -> Void = { try DurableRuleFile.write($0, $1) }
     private var lastReadableRecords: [String: InstalledPackRecord] = [:]
 
