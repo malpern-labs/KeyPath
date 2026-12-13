@@ -16534,12 +16534,12 @@
         }
       }
     },
-    "How long KeyPath waits before activating the hold action in this mode." : {
+    "How long you have to complete a shortcut before the hold action starts." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このモードでKeyPathが長押しアクションを有効にするまで待つ時間。"
+            "value" : "長押しアクションが始まるまでにショートカットを完了できる時間です。"
           }
         }
       }
@@ -16571,12 +16571,12 @@
         }
       }
     },
-    "How long you must pause after typing before holds are allowed. Prevents accidental modifiers mid-word." : {
+    "How long to pause after typing before starting a shortcut." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "入力後、長押しが有効になるまでに必要な間隔。単語の入力中に誤って修飾キーが働くのを防ぎます。"
+            "value" : "入力後、ショートカットを開始するまでに必要な間隔です。"
           }
         }
       }
@@ -20994,12 +20994,12 @@
         }
       }
     },
-    "Letters feel snappy" : {
+    "Shorter delay" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "文字入力がきびきび"
+            "value" : "短い待ち時間"
           }
         }
       }
@@ -22119,12 +22119,12 @@
         }
       }
     },
-    "Modifiers feel snappy" : {
+    "Longer delay" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "修飾キーの反応が速い"
+            "value" : "長い待ち時間"
           }
         }
       }
@@ -22149,12 +22149,12 @@
         }
       }
     },
-    "Modifiers work mid-typing" : {
+    "Shorter pause" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "入力中でも修飾キーが使える"
+            "value" : "短い入力間隔"
           }
         }
       }
@@ -23407,12 +23407,12 @@
         }
       }
     },
-    "No misfires while typing" : {
+    "Longer pause" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "入力中の誤作動なし"
+            "value" : "長い入力間隔"
           }
         }
       }

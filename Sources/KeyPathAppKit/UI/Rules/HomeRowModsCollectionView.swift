@@ -11,12 +11,9 @@ struct HomeRowModsCollectionView: View {
     let availableLayers: [String]
     let onConfigChanged: (HomeRowModsConfig) -> Void
     let onEnsureLayersExist: ([String]) async -> Void
-    var holdTimingBinding: Binding<Double>?
-    var holdTimingValue: Int = 180
-    var holdTimingDefault: Int = 180
+    var showsHoldTiming = false
     var holdTimingRange: ClosedRange<Double> = 120 ... 300
     var holdTimingStep: Double = 20
-    var onResetHoldTiming: (() -> Void)?
     var isCollectionEnabled: Bool = true
 
     @AppStorage(KeymapPreferences.keymapIdKey) private var selectedKeymapId: String = LogicalKeymap.defaultId
@@ -71,21 +68,15 @@ struct HomeRowModsCollectionView: View {
             }
             .padding(.bottom, 8)
 
-            if let holdTimingBinding {
+            if showsHoldTiming {
                 HoldTimingSliderRow(
-                    value: holdTimingBinding,
+                    value: $config.timing.holdDelay,
                     range: holdTimingRange,
                     step: holdTimingStep,
                     suffix: " ms",
-                    currentValue: holdTimingValue,
-                    onSliderReleased: { startTimingPreview() },
-                    onValueChanged: { newHoldMs in
-                        let lo = holdTimingRange.lowerBound
-                        let hi = holdTimingRange.upperBound
-                        let fraction = (newHoldMs - lo) / (hi - lo)
-                        let idleMs = Int(50 + fraction * 200)
-                        config.timing.requirePriorIdleMs = idleMs
-                        onConfigChanged(config)
+                    onSliderReleased: {
+                        updateConfig()
+                        startTimingPreview()
                     }
                 )
                 .padding(.horizontal, 10)
@@ -281,7 +272,6 @@ struct HomeRowModsCollectionView: View {
         if config.timing != baseline.timing { return true }
         if config.oppositeHandMode != baseline.oppositeHandMode { return true }
         if config.modifierAssignments != baseline.modifierAssignments { return true }
-        if holdTimingBinding != nil, holdTimingValue != holdTimingDefault { return true }
         return false
     }
 
@@ -294,10 +284,10 @@ struct HomeRowModsCollectionView: View {
     private func startTimingPreview() {
         timingPreviewTask?.cancel()
         timingPreviewTask = Task { @MainActor in
-            let raw = Double(holdTimingValue)
+            let raw = Double(config.timing.holdDelay)
             let lo = holdTimingRange.lowerBound
             let hi = holdTimingRange.upperBound
-            let fraction = (raw - lo) / (hi - lo)
+            let fraction = min(1, max(0, (raw - lo) / (hi - lo)))
 
             // Exaggerate: "prefer letters" holds letters for 1.2s,
             // "prefer modifiers" holds letters for only 0.15s
@@ -327,7 +317,6 @@ struct HomeRowModsCollectionView: View {
         config.timing = baseline.timing
         config.oppositeHandMode = baseline.oppositeHandMode
         config.holdMode = baseline.holdMode
-        onResetHoldTiming?()
         updateConfig()
     }
 }

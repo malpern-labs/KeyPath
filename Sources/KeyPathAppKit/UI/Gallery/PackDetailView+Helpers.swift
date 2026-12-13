@@ -59,10 +59,6 @@ extension PackDetailView {
         )
     }
 
-    var holdTimingDefaultValue: Int {
-        holdTimingQuickSetting?.defaultSliderValue ?? 180
-    }
-
     var holdTimingQuickSetting: PackQuickSetting? {
         pack.quickSettings.first { $0.id == "holdTimeout" }
     }

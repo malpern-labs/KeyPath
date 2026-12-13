@@ -181,6 +181,9 @@ extension PackDetailView {
     /// reload is suppressed so the config save is the only reload.
     func applyHomeRowEdit(_ newConfig: HomeRowModsConfig, collectionID: UUID) async {
         homeRowModsConfig = newConfig
+        if holdTimingQuickSetting != nil {
+            quickSettingValues["holdTimeout"] = newConfig.timing.holdDelay
+        }
         if !isInstalled {
             await install(skipFinalReload: true)
         }

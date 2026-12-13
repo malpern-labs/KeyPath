@@ -5,18 +5,16 @@ import SwiftUI
 #endif
 
 struct HoldTimingSliderRow: View {
-    @Binding var value: Double
+    @Binding var value: Int
     let range: ClosedRange<Double>
     let step: Double
     let suffix: String
-    let currentValue: Int
     var onSliderReleased: (() -> Void)?
-    var onValueChanged: ((Double) -> Void)?
 
     @State private var isEditing = false
 
     /// Debounces `onSliderReleased` for accessibility Increment/Decrement
-    /// actions. Unlike a mouse drag — which fires `onValueChanged`
+    /// actions. Unlike a mouse drag — which updates the binding
     /// continuously but `onSliderReleased` exactly once, on release — each
     /// VoiceOver arrow-key press is its own discrete gesture, so without
     /// debouncing, a user pressing Increment several times in a row would
@@ -25,13 +23,17 @@ struct HoldTimingSliderRow: View {
     /// instead of once the value settles.
     @State private var axReleaseTask: Task<Void, Never>?
 
+    /// Raw values in Rules can exceed the catalog slider's range.
+    private var displayedHold: Double {
+        min(range.upperBound, max(range.lowerBound, Double(value)))
+    }
+
     private var invertedBinding: Binding<Double> {
         Binding(
-            get: { range.upperBound + range.lowerBound - value },
+            get: { range.upperBound + range.lowerBound - displayedHold },
             set: { newInverted in
                 let raw = range.upperBound + range.lowerBound - newInverted
-                value = raw
-                onValueChanged?(raw)
+                value = Int(raw)
             }
         )
     }
@@ -75,12 +77,11 @@ struct HoldTimingSliderRow: View {
             .frame(maxWidth: 200)
             .accessibilityIdentifier("pack-detail-hold-timing-slider")
             .accessibilityLabel("Hold timing")
-            .accessibilityValue("\(currentValue)\(suffix)")
+            .accessibilityValue("\(value)\(suffix)")
             .accessibilityAdjustableAction { direction in
-                let newValue = Self.adjustedValue(current: value, direction: direction, range: range, step: step)
-                guard newValue != value else { return }
-                value = newValue
-                onValueChanged?(newValue)
+                let newValue = Self.adjustedValue(current: displayedHold, direction: direction, range: range, step: step)
+                guard newValue != displayedHold else { return }
+                value = Int(newValue)
 
                 // Debounce: wait for a pause in Increment/Decrement actions
                 // before treating the adjustment as "released", so rapid
@@ -96,12 +97,12 @@ struct HoldTimingSliderRow: View {
             .overlay(alignment: .top) {
                 if isEditing {
                     GeometryReader { geo in
-                        let fraction = (range.upperBound + range.lowerBound - value - range.lowerBound) / (range.upperBound - range.lowerBound)
+                        let fraction = (range.upperBound + range.lowerBound - displayedHold - range.lowerBound) / (range.upperBound - range.lowerBound)
                         let trackInset: CGFloat = 10
                         let trackWidth = geo.size.width - trackInset * 2
                         let thumbX = trackInset + trackWidth * fraction
 
-                        Text("\(currentValue) ms")
+                        Text("\(value) ms")
                             .font(.caption.weight(.semibold).width(.condensed))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 6)

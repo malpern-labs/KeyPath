@@ -598,6 +598,7 @@ final class PackRuleTransactionTests: KeyPathTestCase {
 
     func testPendingTimingChangeCommitsSettingAndCollectionWithOneReload() async throws {
         try await prepareHomeRowSettings()
+        let before = try XCTUnwrap(manager.ruleCollections.first?.configuration.homeRowModsConfig)
         var reloads = 0
         manager.onRulesChanged = { reloads += 1; return Self.reload(.pending) }
         try await PackInstaller.testInstaller().updateQuickSettings(packID: PackRegistry.homeRowMods.id, newValues: ["holdTimeout": 280], manager: manager, installedPackTracker: tracker)
@@ -605,7 +606,9 @@ final class PackRuleTransactionTests: KeyPathTestCase {
         let record = await tracker.record(for: PackRegistry.homeRowMods.id)
         XCTAssertEqual(record?.quickSettingValues["holdTimeout"], 280)
         guard case let .homeRowMods(config) = manager.ruleCollections[0].configuration else { return XCTFail("Missing timing configuration") }
-        XCTAssertEqual(config.timing.holdDelay, 280)
+        var expected = before.timing
+        expected.holdDelay = 280
+        XCTAssertEqual(config.timing, expected)
         let stored = await manager.ruleCollectionStore.loadCollections()
         XCTAssertEqual(stored.first(where: { $0.id == RuleCollectionIdentifier.homeRowMods }), manager.ruleCollections[0])
     }
