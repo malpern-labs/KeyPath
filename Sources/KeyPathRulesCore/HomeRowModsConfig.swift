@@ -287,6 +287,10 @@ public enum KeySelection: String, Codable, Sendable {
 public struct TimingConfig: Codable, Equatable, Sendable {
     public var tapWindow: Int
     public var holdDelay: Int
+    /// Give a second press of the same key directly to macOS in opposite-hand modes.
+    public var tapAgainToRepeat: Bool = false
+    public static let repeatWindowMs: UInt16 = 200
+
     public var quickTapEnabled: Bool
     /// Extra ms added to tap window when quick tap is enabled (helps prevent accidental holds)
     public var quickTapTermMs: Int
@@ -324,6 +328,7 @@ public struct TimingConfig: Codable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case tapWindow
         case holdDelay
+        case tapAgainToRepeat
         case quickTapEnabled
         case quickTapTermMs
         case tapOffsets
@@ -335,6 +340,7 @@ public struct TimingConfig: Codable, Equatable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         tapWindow = try container.decodeIfPresent(Int.self, forKey: .tapWindow) ?? 200
         holdDelay = try container.decodeIfPresent(Int.self, forKey: .holdDelay) ?? 150
+        tapAgainToRepeat = try container.decodeIfPresent(Bool.self, forKey: .tapAgainToRepeat) ?? false
         quickTapEnabled = try container.decodeIfPresent(Bool.self, forKey: .quickTapEnabled) ?? false
         quickTapTermMs = try container.decodeIfPresent(Int.self, forKey: .quickTapTermMs) ?? 0
         tapOffsets = try container.decodeIfPresent([String: Int].self, forKey: .tapOffsets) ?? [:]
@@ -348,6 +354,9 @@ public struct TimingConfig: Codable, Equatable, Sendable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(tapWindow, forKey: .tapWindow)
         try container.encode(holdDelay, forKey: .holdDelay)
+        if tapAgainToRepeat {
+            try container.encode(true, forKey: .tapAgainToRepeat)
+        }
         try container.encode(quickTapEnabled, forKey: .quickTapEnabled)
         try container.encode(quickTapTermMs, forKey: .quickTapTermMs)
         try container.encode(tapOffsets, forKey: .tapOffsets)

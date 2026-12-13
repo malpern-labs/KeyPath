@@ -111,16 +111,10 @@ public enum KanataBehaviorRenderer {
             // tap-hold-release-order: purely release-order based, no timeout latency.
             // Kanata PR #1970: (tap-hold-release-order <buffer-ms> <tap> <hold>)
             base = "(tap-hold-release-order \(tapTimeoutStr) \(tapAction) \(holdAction))"
-        } else if dr.useOppositeHandRelease {
-            // tap-hold-opposite-hand-release: release-time opposite-hand detection.
-            // More forgiving than press-time — waits for interrupting key's press+release.
-            // Kanata PR #1991: (tap-hold-opposite-hand-release <timeout> <tap> <hold>)
-            base = "(tap-hold-opposite-hand-release \(holdTimeoutStr) \(tapAction) \(holdAction))"
-        } else if dr.useOppositeHand {
-            // tap-hold-opposite-hand: press-time opposite-hand detection via defhands.
-            // Uses a single timeout (hold-time) — not dual tap/hold timeouts.
-            // Kanata PR #1955: (tap-hold-opposite-hand <timeout> <tap> <hold>)
-            base = "(tap-hold-opposite-hand \(holdTimeoutStr) \(tapAction) \(holdAction))"
+        } else if dr.useOppositeHandRelease || dr.useOppositeHand {
+            let action = dr.useOppositeHandRelease ? "tap-hold-opposite-hand-release" : "tap-hold-opposite-hand"
+            let repeatOption = dr.tapRepressTimeoutMs.map { " (tap-repress-timeout \($0))" } ?? ""
+            base = "(\(action) \(holdTimeoutStr) \(tapAction) \(holdAction)\(repeatOption))"
         } else if !dr.customTapKeys.isEmpty {
             // tap-hold-release-keys: early tap on specific keys (legacy split-hand HRM)
             let keys = dr.customTapKeys.map { KanataKeyConverter.convertToKanataKey($0) }.joined(separator: " ")
