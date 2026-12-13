@@ -34,17 +34,7 @@ package struct CLIPackCatalog: Sendable {
 
     package func showPack(nameOrId: String) async throws -> CLIPackDetail? {
         guard let pack = try Self.resolvePack(nameOrId: nameOrId) else { return nil }
-        var record = await installedPackTracker.record(for: pack.id)
-        // The catalog editor saves timing in the collection. Read the persisted
-        // revision without merging defaults or running recovery on a show command.
-        if record != nil, pack.id == PackRegistry.homeRowMods.id, let id = pack.associatedCollectionID {
-            let store = RuleCollectionStore(fileURL: installedPackTracker.configurationDirectory.appendingPathComponent("RuleCollections.json"))
-            if let collection = try await store.loadForMutation().first(where: { $0.id == id }),
-               case let .homeRowMods(config) = collection.configuration
-            {
-                record?.quickSettingValues["holdTimeout"] = config.timing.holdDelay
-            }
-        }
+        let record = try await installedPackTracker.detailRecord(for: pack)
         return CLIPackDetail(from: pack, record: record)
     }
 

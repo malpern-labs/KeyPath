@@ -86,9 +86,20 @@ public struct PacksFacade: Sendable {
             }
 
             await loadPackSources(into: manager)
+            var configuration: RuleCollectionConfiguration?
+            if pack.id == PackRegistry.homeRowMods.id, let timeout = settingValues["holdTimeout"] {
+                guard let collection = manager.ruleCollections.first(where: { $0.id == pack.associatedCollectionID }),
+                      case var .homeRowMods(config) = collection.configuration
+                else {
+                    throw PackInstaller.InstallError.saveFailed(String(localized: "The pack's timing collection is missing or cannot be edited. Your settings were not changed."))
+                }
+                config.timing.holdDelay = timeout
+                configuration = .homeRowMods(config)
+            }
             let record = try await PackInstaller.shared.install(
                 pack,
                 quickSettingValues: settingValues,
+                collectionConfiguration: configuration,
                 manager: manager,
                 installedPackTracker: installedPackTracker,
                 mutationPermit: permit,

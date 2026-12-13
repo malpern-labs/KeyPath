@@ -49,10 +49,6 @@ public actor InstalledPackTracker {
 
     private let fileURL: URL
 
-    nonisolated var configurationDirectory: URL {
-        fileURL.deletingLastPathComponent()
-    }
-
     private var writeFile: @Sendable (Data, URL) throws -> Void = { try DurableRuleFile.write($0, $1) }
     private var lastReadableRecords: [String: InstalledPackRecord] = [:]
 
@@ -173,7 +169,28 @@ public actor InstalledPackTracker {
 
     /// Returns the installed pack that manages a given collection, or nil.
     public func packManagingCollection(_ collectionID: UUID) async -> (packID: String, packName: String)? {
+        packManagingCollection(collectionID, in: readSnapshot())
+    }
+
+    func detailRecord(for pack: Pack) async throws -> InstalledPackRecord? {
         let records = readSnapshot()
+        guard var record = records[pack.id] else { return nil }
+        guard pack.id == PackRegistry.homeRowMods.id, let id = pack.associatedCollectionID,
+              packManagingCollection(id, in: records)?.packID == pack.id else { return record }
+
+        // Catalog edits save timing in the collection. Read just the persisted
+        // revision without merging defaults or running recovery on a show command.
+        let url = fileURL.deletingLastPathComponent().appendingPathComponent("RuleCollections.json")
+        let store = RuleCollectionStore(fileURL: url)
+        guard let collection = try await store.loadForMutation().first(where: { $0.id == id }) else { return record }
+        guard case let .homeRowMods(config) = collection.configuration else {
+            throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "Invalid Home Row Mods configuration"))
+        }
+        record.quickSettingValues["holdTimeout"] = config.timing.holdDelay
+        return record
+    }
+
+    private func packManagingCollection(_ collectionID: UUID, in records: [String: InstalledPackRecord]) -> (packID: String, packName: String)? {
         // Prefer a pack that manages this collection WITHOUT it being the
         // pack's own associated collection (i.e. a parent pack like Vallack
         // managing Home Row Mods). Fall back to self-managing pack only if

@@ -41,7 +41,7 @@ final class CLIPackCRUDTests: XCTestCase {
 
     func testShowReadsCatalogTimingWithoutRewritingInstallRecord() async throws {
         let pack = PackRegistry.homeRowMods
-        _ = try await facade.installPack(nameOrId: pack.id, settingValues: ["holdTimeout": 150])
+        _ = try await facade.installPack(nameOrId: pack.id, settingValues: ["holdTimeout": 200])
         let url = tempDir.appendingPathComponent("RuleCollections.json")
         let store = RuleCollectionStore(fileURL: url)
         var collections = try await store.loadForMutation()
@@ -49,6 +49,7 @@ final class CLIPackCRUDTests: XCTestCase {
         guard case var .homeRowMods(config) = collections[index].configuration else {
             return XCTFail("Missing installed Home Row Mods configuration")
         }
+        XCTAssertEqual(config.timing.holdDelay, 200)
         config.timing.holdDelay = 160
         collections[index].configuration = .homeRowMods(config)
         try await store.saveCollections(collections)
@@ -56,11 +57,36 @@ final class CLIPackCRUDTests: XCTestCase {
         let detail = try await facade.showPack(nameOrId: "home-row-mods")
         XCTAssertEqual(detail?.quickSettingValues["holdTimeout"], 160)
         let record = await installedPacks.record(for: pack.id)
-        XCTAssertEqual(record?.quickSettingValues["holdTimeout"], 150)
+        XCTAssertEqual(record?.quickSettingValues["holdTimeout"], 200)
 
-        try await store.saveCollections([])
+        collections[index].configuration = .list
+        try await store.saveCollections(collections)
+        do {
+            _ = try await facade.showPack(nameOrId: pack.id)
+            XCTFail("Expected a decoding error for a mismatched collection")
+        } catch is DecodingError {}
+        collections[index].configuration = .homeRowMods(config)
+        try await store.saveCollections(collections)
+
+        let parent = PackRegistry.vallackSystem
+        try await installedPacks.upsert(InstalledPackRecord(packID: parent.id, version: parent.version))
+        let managed = try await facade.showPack(nameOrId: pack.id)
+        XCTAssertEqual(managed?.quickSettingValues["holdTimeout"], 200)
+    }
+
+    func testShowWithMissingOrCorruptCollectionFile() async throws {
+        let pack = PackRegistry.homeRowMods
+        try await installedPacks.upsert(InstalledPackRecord(packID: pack.id, version: pack.version, quickSettingValues: ["holdTimeout": 200]))
         let fallback = try await facade.showPack(nameOrId: pack.id)
-        XCTAssertEqual(fallback?.quickSettingValues["holdTimeout"], 150)
+        XCTAssertEqual(fallback?.quickSettingValues["holdTimeout"], 200)
+        let url = tempDir.appendingPathComponent("RuleCollections.json")
+        let invalid = Data("{".utf8)
+        try invalid.write(to: url)
+        do {
+            _ = try await facade.showPack(nameOrId: pack.id)
+            XCTFail("Expected a decoding error")
+        } catch is DecodingError {}
+        XCTAssertEqual(try Data(contentsOf: url), invalid)
     }
 
     override func tearDown() async throws {
