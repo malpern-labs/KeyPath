@@ -154,7 +154,7 @@ Use your right hand for F1–F12 and your left for playback, volume and brightne
 
 ### Home Row Mods
 
-Tap your home row keys normally. Hold them for modifier keys — A for Control, S for Option, D for Shift, F for Command (and mirrored on the right hand). Every keyboard shortcut stays under your fingers.
+Tap a home row key to type its letter or hold it as a modifier. Check your assignments in Home Row Mods. On the default US layout, pause after typing, hold **J** with your right hand and tap **C** with your left to copy. Release **J**. To paste, hold **J** and tap **V**.
 
 This is one of the most powerful features in KeyPath, but it takes some adjustment. The hold timing slider helps you find the sweet spot between accidental triggers and comfortable activation.
 

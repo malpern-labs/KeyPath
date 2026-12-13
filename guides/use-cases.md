@@ -40,9 +40,9 @@ Every keyboard shortcut requires a modifier — Command, Shift, Control, Option.
 
 ![Screenshot — Home Row Mods pack detail]({{ '/images/help/pack-detail-home-row-mods.png' | relative_url }})
 
-Hold F + press C = Copy. Hold A + press Tab = Shift+Tab. Your hands never move.
+On the default US layout, pause after typing, hold **J** with your right hand and tap **C** with your left to copy. Release **J**. To paste, hold **J** and tap **V**.
 
-**How to set it up:** Enable the "Home Row Mods" pre-built rule in the Custom Rules tab. See the full [Shortcuts Without Reaching guide]({{ '/guides/home-row-mods/' | relative_url }}).
+Install **Home Row Mods** from the Pack Gallery. See the [Home Row Mods guide]({{ '/guides/home-row-mods/' | relative_url }}).
 
 ---
 

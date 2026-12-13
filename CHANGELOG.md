@@ -7,7 +7,20 @@ Versioning once public release tags are established.
 
 ## [Unreleased]
 
+### Changed
+
+- Window Snapping keeps **More shortcuts** beside the preview, even when a
+  permission warning is visible. Open it to see display, Space and undo shortcuts.
+- Offline Help now uses guides for the exact app version.
+
 ### Fixed
+
+- Reimporting Karabiner-Elements rules keeps unrelated shortcuts for the
+  same app. KeyPath reports conflicts before saving the imported app mappings.
+- Gallery Undo stays in sync when you switch packs quickly.
+- Setup waits for permission checks to finish before advancing.
+- Configuration backups include rules. You can open older configuration-only
+  backups for manual recovery.
 
 - Karabiner import skips rules that would lose a required modifier or switch
   it to the other side of the keyboard. This includes tap-hold rules and

@@ -30,7 +30,7 @@ instructions.
 
 The tour can set up Escape on a quick Caps Lock tap and Hyper when held, then
 help you make a shortcut. KeyPath prepares a compatible keyboard automatically.
-If it cannot, use **Settings → General → Keyboard Setup** to review the keyboard.
+If it cannot, review **Settings → General → Caps Lock rules** and choose **Check Again** if available.
 See [Caps Lock and F18]({{ '/guides/driverless-caps-lock/' | relative_url }})
 for compatibility, the F18 reservation, and recovery details.
 
