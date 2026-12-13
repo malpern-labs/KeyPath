@@ -24,7 +24,7 @@ theme: parchment
 
 <div class="docs-card">
 <h3><a href="{{ '/getting-started/installation/' | relative_url }}">Getting Started</a></h3>
-<p>Install KeyPath and get your keyboard remapping in two minutes flat.</p>
+<p>Set up remapping for your signed-in session. Use the original keys at login and while Secure Input is active.</p>
 <ul class="docs-card-links">
 <li><a href="{{ '/getting-started/installation/' | relative_url }}">Setting Up KeyPath</a></li>
 <li><a href="{{ '/guides/upgrading-from-1-0-1/' | relative_url }}">Move from KeyPath 1.0.1</a></li>
@@ -60,8 +60,8 @@ theme: parchment
 <li><a href="{{ '/guides/chords/' | relative_url }}">Chords</a></li>
 <li><a href="{{ '/guides/sequences/' | relative_url }}">Memorable Shortcut Paths</a></li>
 <li><a href="{{ '/guides/auto-shift/' | relative_url }}">Auto-Shift Symbols</a></li>
-<li><a href="{{ '/guides/alternative-layouts/' | relative_url }}">Alternative Layouts</a></li>
-<li><a href="{{ '/guides/keyboard-layouts/' | relative_url }}">Works With Your Keyboard</a></li>
+<li><a href="{{ '/guides/alternative-layouts/' | relative_url }}">Match Labels to Your Input Source</a></li>
+<li><a href="{{ '/guides/keyboard-layouts/' | relative_url }}">Choose Your Physical Keyboard</a></li>
 <li><a href="{{ '/guides/kindavim/' | relative_url }}">KindaVim</a></li>
 <li><a href="{{ '/guides/neovim-terminal/' | relative_url }}">Neovim in the Terminal</a></li>
 <li><a href="{{ '/guides/electron-text-parity/' | relative_url }}">Why Text Tools Break in Electron Apps</a></li>

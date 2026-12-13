@@ -9,27 +9,28 @@ permalink: /guides/installation-wizard/
 
 # Set up KeyPath
 
-The driverless version runs while you are signed in and needs one permission:
-**Device Control and Data Access** (called **Accessibility** before macOS 27).
-It lets KeyPath read and remap keys. Setup does not install a keyboard driver or
-ask for any other privacy permission.
+To remap keys across apps, keep KeyPath open while you’re signed in. KeyPath starts Kanata under your account and stops remapping when you quit. Setup needs one permission and installs no keyboard driver or system service.
 
 ## First launch
 
 1. Open the downloaded disk image and drag **KeyPath** to **Applications**.
 2. Open KeyPath from Applications and choose **Get Started**.
-3. Follow the wizard to enable KeyPath in **System Settings → Privacy & Security → Accessibility**. macOS may ask for your password.
+3. Choose **Open System Settings**. Turn on **KeyPath** in the privacy pane that opens. macOS may ask for your password.
 4. Return to KeyPath. Remapping starts automatically, then the keyboard tour walks you through your first mapping.
+
+The permission lets KeyPath read and send key presses. Under **Privacy & Security**, look for the name shown in Setup. Depending on your macOS build it may be **Device Control and Data Access** or **System & App Protection Override**. If you also see a separate **Accessibility** list, leave it unchanged.
+
+If Setup offers **Restart KeyPath**, use it to apply the change.
 
 If you opened the app from Downloads or the disk image, move it to Applications
 and reopen it before granting access. If startup fails, KeyPath shows recovery
-instructions instead of asking you to start the runtime as a routine setup step.
+instructions.
 
 ## Caps Lock can do two jobs
 
 The tour can set up Escape on a quick Caps Lock tap and Hyper when held, then
 help you make a shortcut. KeyPath prepares a compatible keyboard automatically.
-If it cannot, use **Settings → General → Keyboard Setup** to review the keyboard.
+If it cannot, review **Settings → General → Caps Lock rules** and choose **Check Again** if available.
 See [Caps Lock and F18]({{ '/guides/driverless-caps-lock/' | relative_url }})
 for compatibility, the F18 reservation, and recovery details.
 
@@ -37,7 +38,7 @@ for compatibility, the F18 reservation, and recovery details.
 
 Enable **Launch at login** in **Settings → General → Startup**. It is optional.
 If macOS needs approval, KeyPath offers **Open Login Items**. This starts KeyPath
-after you sign in; it does not remap the login screen or protected password fields.
+after you sign in.
 
 ## Run setup again
 
@@ -59,8 +60,6 @@ app. Keep any Karabiner-Elements driver used by Karabiner-Elements.
 
 ## When remapping is unavailable
 
-KeyPath does not remap protected password-entry or Secure Input contexts, or the
-login screen. Do not rely on a remapped key to enter a password. Check KeyPath’s
-status before relying on remapping after a permissions change or keyboard change.
+Use the original keys on the login and lock screens and when entering passwords. Secure Input can pause remapping, for example in a protected password field. Leave the field, release held keys and try a mapped key in a blank TextEdit document.
 
 See [Privacy and permissions]({{ '/guides/privacy/' | relative_url }}) for more.

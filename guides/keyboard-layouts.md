@@ -1,7 +1,7 @@
 ---
 layout: default
 title: "Works With Your Keyboard"
-description: "15 physical keyboard layouts from MacBook to Kinesis Advantage 360"
+description: "Match the keyboard overlay to the shape of your board"
 theme: parchment
 header_image: header-keyboard-layouts.jpg
 permalink: /guides/keyboard-layouts/
@@ -46,7 +46,7 @@ Your keyboard's physical layout determines which keys exist, where they are, and
 
 ## Supported keyboards
 
-KeyPath includes layouts for 12 keyboards across three categories:
+Here are some of the keyboards you can display in KeyPath.
 
 ### Standard ANSI
 
@@ -116,52 +116,18 @@ Split keyboards place each hand on its own half, allowing a natural shoulder-wid
 
 ## How to change your layout in KeyPath
 
-1. Open KeyPath — the keyboard overlay appears
-2. Click the **gear icon** on the overlay to reveal the settings tabs
-3. Click the **Layout** tab
-4. Click your keyboard — the overlay updates instantly
+1. Open the keyboard overlay and click the gear to open the settings shelf.
+2. Choose **Physical Layout** and select your keyboard.
+3. To match the letters you type, choose **Keymap → System**. This follows the current macOS input source. Changing the keyboard shape alone leaves the input source unchanged.
 
-
-![Screenshot]({{ '/images/help/kb-layouts-layout-picker.png' | relative_url }})
-Screenshot — Physical Layout picker (2-column grid):
-```
-  ┌─────────────────────────────────────────────────────┐
-  │  Physical Layout                                    │
-  │                                                     │
-  │  STANDARD                                           │
-  │  ┌──────────────┐  ┌──────────────┐                 │
-  │  │  ▣ ANSI 100% │  │  ANSI 80%    │                 │
-  │  │  (selected)  │  │  (TKL)       │                 │
-  │  └──────────────┘  └──────────────┘                 │
-  │  ┌──────────────┐  ┌──────────────┐                 │
-  │  │  ANSI 75%    │  │  ANSI 65%    │                 │
-  │  └──────────────┘  └──────────────┘                 │
-  │  ┌──────────────┐  ┌──────────────┐                 │
-  │  │  ANSI 60%    │  │  ANSI 40%    │                 │
-  │  └──────────────┘  └──────────────┘                 │
-  │  ┌──────────────┐                                   │
-  │  │     HHKB     │                                   │
-  │  └──────────────┘                                   │
-  │                                                     │
-  │  SPLIT & ERGONOMIC                                  │
-  │  ┌──────────────┐  ┌──────────────┐                 │
-  │  │    Corne     │  │   Cornix     │                 │
-  │  └──────────────┘  └──────────────┘                 │
-  │  ┌──────────────┐  ┌──────────────┐                 │
-  │  │ Ferris Sweep │  │    Sofle     │                 │
-  │  └──────────────┘  └──────────────┘                 │
-  │  ┌──────────────┐                                   │
-  │  │ Kinesis 360  │                                   │
-  │  └──────────────┘                                   │
-  └─────────────────────────────────────────────────────┘
-```
+![The Physical Layout picker with a keyboard search field]({{ '/images/help/kb-layouts-layout-picker.png' | relative_url }})
 
 KeyPath uses your physical layout selection to:
 - **Shape the overlay** — keys appear in the right positions for your board
 - **Display rules visually** — see your remapping rules on an accurate representation of your keyboard
 - **Show the right keys** — a 40% board won't show function keys that don't exist
 
-You can combine any physical layout with any [logical keymap]({{ '/guides/alternative-layouts/' | relative_url }}). For example, select "Corne" as your physical layout and "Colemak-DH" as your keymap to see Colemak-DH labels on a Corne board.
+You can combine any physical layout with any [logical keymap]({{ '/guides/alternative-layouts/' | relative_url }}). For example, **Corne** sets the keyboard shape. **Colemak-DH** changes the labels and remaps the keys. Use the **U.S.** input source in macOS with this combination.
 
 ---
 

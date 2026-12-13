@@ -40,7 +40,7 @@ Not every keyboard improvement needs a full setup guide. These packs are simple 
 | **Delete Word** | Option+Backspace on the navigation layer |
 | **Delete Line** | Cmd+Backspace on the navigation layer |
 
-Requires the navigation layer to be active (hold Leader key).
+If you turn on Delete Enhancement before setting up a navigation shortcut, KeyPath shows the available activation methods and the keys to press. Enabling the rule also turns on the activation method you choose.
 
 ---
 

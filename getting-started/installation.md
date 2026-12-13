@@ -1,7 +1,7 @@
 ---
 layout: default
 title: "Setting Up KeyPath"
-description: "In two minutes your keyboard will launch apps, tile windows, and remap any key — all from the home row"
+description: "Allow KeyPath to remap keys while signed in and test your first mapping"
 theme: parchment
 header_image: header-installation.jpg
 permalink: /getting-started/installation/
@@ -10,9 +10,7 @@ permalink: /getting-started/installation/
 
 # Setting Up KeyPath
 
-In two minutes, your keyboard will be able to launch apps, tile windows, fire shortcuts without reaching, and remap any key — all from the home row. This guide walks you through setup and explains what's happening at each step.
-
-Setup asks for **one permission** and installs nothing outside the app: no keyboard driver, no background system service, and no admin-level helper.
+KeyPath runs while you’re signed in. The app starts Kanata under your account to apply your rules. Quitting KeyPath stops remapping. Setup needs one permission and installs no keyboard driver or system service.
 
 > This guide is for **session-runtime builds on macOS 27 or later**. If your download is **KeyPath 1.0.1**, use the [1.0.1 setup guide](https://github.com/malpern-labs/KeyPath/blob/v1.0.1/getting-started/installation.md). If you already installed 1.0.1 and are switching to a session-runtime build, [remove the old keyboard service first]({{ '/guides/upgrading-from-1-0-1/' | relative_url }}).
 
@@ -22,12 +20,12 @@ Setup asks for **one permission** and installs nothing outside the app: no keybo
 
 Once setup is complete, KeyPath gives you:
 
-- **System-wide remapping** — Caps Lock becomes Escape, or a Hyper key, or anything you want
+- **Remapping across apps** — tap Caps Lock for Escape and hold it for Hyper on a compatible keyboard
 - **App launching** — Hold one key + press a letter to open any app instantly
 - **Window tiling** — Snap windows to halves, thirds, or corners with a key combo
 - **Home row shortcuts** — Your modifier keys live under your fingertips, not in the corner
 
-![Screenshot — The KeyPath overlay with rules panel](full-window-rules-tab.png)
+![Screenshot — The KeyPath overlay with rules panel]({{ '/images/help/full-window-rules-tab.png' | relative_url }})
 
 Want to see what's possible before you start? Check out [What You Can Build]({{ '/guides/use-cases/' | relative_url }}).
 
@@ -52,31 +50,15 @@ Want to see what's possible before you start? Check out [What You Can Build]({{ 
 
 ---
 
-## Step 2: Allow Accessibility
+## Step 2: Allow KeyPath to remap keys
 
-**Why:** This permission lets KeyPath read the keys you press and send the remapped ones to your apps. On macOS 27 it appears in System Settings as **Device Control and Data Access**; earlier versions called it **Accessibility**.
+Choose **Open System Settings** in Setup. Under **Privacy & Security**, turn on **KeyPath** in the pane that opens. Only KeyPath needs access. macOS may ask you to confirm with your password or Touch ID.
 
-The setup wizard opens the right pane in System Settings. Turn **KeyPath** on. macOS may ask for your password or Touch ID — that is macOS confirming the change, not KeyPath installing anything.
+This permission lets KeyPath read key presses and send remapped keys. The English pane name varies by macOS build. You may see **Device Control and Data Access** or **System & App Protection Override**. Follow the name shown in Setup. If you also see a separate **Accessibility** list, leave it unchanged.
 
+![KeyPath enabled in Device Control and Data Access]({{ '/images/help/screenshot-accessibility-settings.png' | relative_url }})
 
-![KeyPath enabled in macOS 27 Device Control and Data Access]({{ '/images/help/screenshot-accessibility-settings.png' | relative_url }})
-Screenshot from a macOS 27 test Mac: **KeyPath** is on. The other apps shown are lab tools; you do not need to add or enable them.
-
-System Settings > Privacy & Security > Device Control and Data Access (Accessibility before macOS 27):
-```
-  ┌──────────────────────────────────────────────┐
-  │  Privacy & Security > Device Control …       │
-  │                                              │
-  │  Allow the apps below to control             │
-  │  your computer.                              │
-  │                                              │
-  │  ┌──────────────────────────────────┐        │
-  │  │ 🔑 KeyPath.app          [  ●  ] │ ← ON   │
-  │  └──────────────────────────────────┘        │
-  └──────────────────────────────────────────────┘
-```
-
-Only **KeyPath** needs to be in this list. You do not add any other program.
+The other apps in this example are lab tools. Leave your other apps’ settings as they are.
 
 KeyPath does not ask for Input Monitoring or Full Disk Access. Later, if you add an action that controls another app (for example an AppleScript action), macOS may ask once for Automation permission for that app.
 
@@ -92,20 +74,11 @@ The keyboard tour then walks you through your first mapping. It can set up Caps 
 
 ## Verify It's Working
 
-Look at the overlay in the bottom-center of your screen:
+Look for **Ready** in the overlay header. Open a blank TextEdit document and try a key you mapped in the tour. Check the result in TextEdit even if the overlay looks correct.
 
+![Ready in the KeyPath overlay header]({{ '/images/help/install-overlay-health-green.png' | relative_url }})
 
-![Screenshot]({{ '/images/help/install-overlay-health-green.png' | relative_url }})
-Screenshot — Overlay header with green health indicator:
-```
-  ┌──────────────────────────────────────────────┐
-  │  ● KeyPath                    Base Layer      │
-  └──────────────────────────────────────────────┘
-       ▲
-       Green dot = remapping is running
-```
-
-**Quick test:** Press a key you mapped in the tour and confirm it does what you chose.
+If the letters differ, choose **Keymap → System** in the overlay settings to [follow your Mac’s input source]({{ '/guides/alternative-layouts/' | relative_url }}). If you choose an alternative layout such as Colemak in KeyPath, switch macOS to **U.S.** to avoid remapping twice.
 
 ---
 
@@ -119,7 +92,7 @@ This starts KeyPath after you sign in. It does not remap the login screen.
 
 ## Where Remapping Doesn't Apply
 
-KeyPath does not remap keys in password fields and other Secure Input contexts, or at the login screen. Don't rely on a remapped key to type a password.
+Use the original keys at login, on the lock screen and when entering passwords. Remapping pauses while macOS Secure Input is active, including in protected password fields. Leave the protected field and release any held keys, then test again in TextEdit.
 
 ---
 
@@ -127,8 +100,8 @@ KeyPath does not remap keys in password fields and other Secure Input contexts, 
 
 | Problem | Fix |
 |---------|-----|
-| The toggle is on but setup still shows a warning | Quit KeyPath completely (Cmd+Q) and reopen it. macOS sometimes needs a fresh launch to apply a new permission. |
-| KeyPath doesn't appear in the Accessibility list | Make sure KeyPath is in Applications and was opened from there, then run setup again. |
+| The toggle is on but setup still shows a warning | Choose **Restart KeyPath** if offered, or quit and reopen the app. |
+| KeyPath doesn't appear in the privacy pane | Make sure KeyPath is in Applications and was opened from there, then run setup again. |
 | Remapping doesn't start | Choose **File → Set Up KeyPath…**. Setup shows what is missing and offers recovery steps. |
 | Keys behave strangely with another remapper installed | Quit Karabiner-Elements or the other remapper, then run setup again. |
 | Permission granted but a key isn't remapped | Check that the rule is turned on, and that you aren't in a password field. |

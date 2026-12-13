@@ -28,7 +28,7 @@ Stop reaching for the Dock or Spotlight. Hold one key, press a letter, and your 
 
 One key hold + one letter = instant access to anything on your Mac. No mouse, no Cmd+Space, no typing a name.
 
-![Screenshot — KeyPath with the Rules panel open](full-window-rules-tab.png)
+![Screenshot — KeyPath with the Rules panel open]({{ '/images/help/full-window-rules-tab.png' | relative_url }})
 
 **How to set it up:** Open the **Launchers** tab, click **Add Shortcut**, choose your key and target. See the [Launching Apps guide]({{ '/guides/action-uri/' | relative_url }}) for the full walkthrough.
 
@@ -38,11 +38,11 @@ One key hold + one letter = instant access to anything on your Mac. No mouse, no
 
 Every keyboard shortcut requires a modifier — Command, Shift, Control, Option. Normally those keys are in the corners, forcing your hands off the home row. Home row mods put them right under your fingertips:
 
-![Screenshot — Home Row Mods pack detail](pack-detail-home-row-mods.png)
+![Screenshot — Home Row Mods pack detail]({{ '/images/help/pack-detail-home-row-mods.png' | relative_url }})
 
-Hold F + press C = Copy. Hold A + press Tab = Shift+Tab. Your hands never move.
+On the default US layout, pause after typing, hold **J** with your right hand and tap **C** with your left to copy. Release **J**. To paste, hold **J** and tap **V**.
 
-**How to set it up:** Enable the "Home Row Mods" pre-built rule in the Custom Rules tab. See the full [Shortcuts Without Reaching guide]({{ '/guides/home-row-mods/' | relative_url }}).
+Install **Home Row Mods** from the Pack Gallery. See the [Home Row Mods guide]({{ '/guides/home-row-mods/' | relative_url }}).
 
 ---
 

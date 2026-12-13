@@ -9,75 +9,42 @@ permalink: /guides/window-management/
 
 # Window Management
 
-Dragging windows with a mouse breaks your flow. KeyPath lets you tile, snap, and move windows with keyboard shortcuts — left half, right half, corners, maximize, center, and switch between displays. All without touching the trackpad.
+Tile two windows side by side, move a window to another display or undo the last move from your keyboard.
 
 ---
 
-## Quick start: the Window Snapping pack
+## Try Window Snapping
 
-The fastest way to get window management:
+1. Open the **Pack Gallery** and install **Window Snapping**.
+2. Check **Activation** in the pack settings. Enable [Vim Navigation]({{ '/guides/vim-navigation/' | relative_url }}) for **Leader Key** mode or [Quick Launcher]({{ '/guides/quick-launcher/' | relative_url }}) for **Quick Launcher** mode.
+3. Open a resizable TextEdit window. Follow the activation hint to enter the window layer. For example, with Space as your Leader key in hold mode, hold Space and press W.
+4. With the **Standard** shortcuts, press L to move the window to the left half of the screen. Release any held keys.
 
-1. Open the **Pack Gallery**
-2. Install **Window Snapping**
-3. Install **Vim Navigation** if you haven't already (Window Snapping requires it)
+### Permission to move windows
 
-Now hold Space, press W to enter the window layer, then press a key to snap:
+Window Snapping uses the same macOS permission you granted in [Setup]({{ '/guides/installation-wizard/' | relative_url }}). If KeyPath reports missing access, choose **File → Set Up KeyPath…** and follow the instructions. Choose **Open System Settings** if offered and turn on **KeyPath** in the pane that opens. If macOS shows a separate **Accessibility** list, leave it unchanged.
 
-```
-  Hold Space, then W, then:
+## Standard shortcuts
 
-  ┌─────┬─────┬─────┐
-  │  U  │  I  │     │     U = Top-left corner
-  │ ◸   │ ◹   │     │     I = Top-right corner
-  ├─────┼─────┼─────┤
-  │  J  │  K  │  L  │     J = Left half
-  │ ◧   │ ☐   │ ◨   │     K = Maximize    L = Right half
-  ├─────┼─────┼─────┤
-  │  N  │  M  │     │     N = Bottom-left corner
-  │ ◺   │ ◻   │     │     M = Bottom-right corner
-  └─────┴─────┴─────┘
+The **Vim** convention uses different keys. Check the shortcuts shown in the pack settings if you change conventions.
 
-  Also:
-  [ = Previous display    ] = Next display
-  , = Previous Space      . = Next Space
-```
+| Key | Action |
+|-----|--------|
+| L | Left half |
+| R | Right half |
+| M | Maximize |
+| C | Center at the current size |
+| U | Top-left corner |
+| I | Top-right corner |
+| J | Bottom-left corner |
+| K | Bottom-right corner |
+| [ | Previous display |
+| ] | Next display |
+| , | Previous Space |
+| . | Next Space |
+| Z | Undo the last move |
 
-Release Space to leave the window layer.
-
----
-
-## How it works
-
-Window snapping uses macOS Accessibility APIs to move and resize the frontmost window. When you press a position key, KeyPath:
-
-1. Reads the current screen dimensions
-2. Calculates the target frame (e.g., left half = left edge, full height, 50% width)
-3. Moves and resizes the window via the Accessibility API
-
-This works in every app — no per-app configuration needed.
-
-### Accessibility permission required
-
-The first time you use window snapping, macOS will ask you to grant KeyPath Accessibility permission in **System Settings > Privacy & Security > Accessibility**. Window management won't work without this.
-
----
-
-## All window positions
-
-| Key | Position | What it does |
-|-----|----------|-------------|
-| J | Left half | Window fills the left 50% of the screen |
-| L | Right half | Window fills the right 50% |
-| K | Maximize | Window fills the entire screen |
-| ; | Center | Window centers on screen at current size |
-| U | Top-left | Window fills the top-left quarter |
-| I | Top-right | Window fills the top-right quarter |
-| N | Bottom-left | Window fills the bottom-left quarter |
-| M | Bottom-right | Window fills the bottom-right quarter |
-| [ | Previous display | Move window to the display on the left |
-| ] | Next display | Move window to the display on the right |
-| , | Previous Space | Move window to the previous desktop Space |
-| . | Next Space | Move window to the next desktop Space |
+Some windows have a fixed size. Moving between displays requires a second display. Moving between Spaces depends on macOS support.
 
 ---
 
@@ -94,7 +61,7 @@ open "keypath://window/top-left"
 open "keypath://window/next-display"
 ```
 
-This works from Raycast, Alfred, Hammerspoon, or any automation tool. See the [Action URI Reference]({{ '/guides/action-uri-reference/' | relative_url }}) for the full list.
+KeyPath asks for confirmation each time another app opens a window action link. This prompt is separate from the macOS permission in Setup. See the [Action URI Reference]({{ '/guides/action-uri-reference/' | relative_url }}) for the full list.
 
 ---
 
@@ -143,33 +110,33 @@ Now HJKL works as arrow keys in Safari. Switch to any other app and they go back
 
 ## Combining with other features
 
-**Quick Launcher + Window Snapping:** Launch an app and immediately tile it. Hold Hyper to launch Safari, then Space → W → L to snap it to the right half.
+**Tile a newly opened window.** Launch Safari with Quick Launcher. If Window Snapping uses Leader Key activation and Standard shortcuts, use Leader → W → R to move the window to the right half.
 
 **Vim Navigation + Window Snapping:** Navigate text with Space → HJKL, then Space → W to tile the window, all without lifting your hands.
 
-**[Running Scripts]({{ '/guides/script-execution/' | relative_url }}) + Window Snapping:** Script complex layouts — open three apps and tile them into a coding workspace with one key.
+**Undo a move.** Enter the window layer and press Z to return the window to its previous position.
 
 ---
 
 ## Troubleshooting
 
 **Window snapping doesn't work:**
-- Check that Accessibility permission is granted in System Settings
-- Make sure the Window Snapping pack is installed and enabled
-- Try the CLI: `open "keypath://window/left"` — if that works, the issue is in the layer activation
+- Try a resizable window in TextEdit. If KeyPath reports missing access, [check the permission in Setup]({{ '/guides/installation-wizard/' | relative_url }}).
+- Check **Activation** and the shortcut keys in the Window Snapping pack.
+- Try `open "keypath://window/left"` in Terminal and confirm the action. If the Terminal window moves, check how you enter the window layer.
 
 **App-specific rules don't activate:**
 - Verify the app appears in your rules list
-- Check that KeyPath's service is running (green status indicator)
+- Check that KeyPath is open and remapping is on
 - Try switching away from the app and back
-- Check **File > View Logs** for errors
+- Check **File → Logs…** for errors
 
 ---
 
 ## Related guides
 
 - **[Packs & Layers]({{ '/guides/packs/' | relative_url }})** — Browse the full pack catalog
-- **[Vim Navigation]({{ '/guides/vim-navigation/' | relative_url }})** — The foundation layer that Window Snapping builds on
+- **[Vim Navigation]({{ '/guides/vim-navigation/' | relative_url }})** — Enter the window layer with your Leader key
 - **[Action URI Reference]({{ '/guides/action-uri-reference/' | relative_url }})** — All `keypath://window/` action types
 - **[Quick Launcher]({{ '/guides/quick-launcher/' | relative_url }})** — Launch apps with one key
 - **[Running Scripts]({{ '/guides/script-execution/' | relative_url }})** — Automate complex workflows

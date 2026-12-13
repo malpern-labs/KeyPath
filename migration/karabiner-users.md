@@ -169,13 +169,18 @@ launchctl bootout system/org.pqrs.karabiner.karabiner_grabber 2>/dev/null
 
 ### 4. Import your Karabiner config
 
-KeyPath can automatically convert most of your Karabiner rules. Two ways to import:
+Preview your rules before importing them. KeyPath skips triggers it cannot preserve and keeps supported mappings in the same rule.
 
 **During setup (recommended):** KeyPath's installation wizard detects `~/.config/karabiner/karabiner.json` and offers one-click import. You can review which rules will convert, see warnings for unsupported features, and choose which to import.
+
+When importing in KeyPath, new app shortcuts join your existing ones. Disabled apps stay disabled. An identical shortcut is safe to import again. If the same key has two different actions in one app, KeyPath stops before saving the selection. Deselect that app to import the rest, or resolve the conflict and try again.
 
 **From the command line:**
 
 ```bash
+# Preview converted and skipped mappings
+keypath import karabiner ~/.config/karabiner/karabiner.json --dry-run
+
 # Import from your Karabiner config
 keypath import karabiner ~/.config/karabiner/karabiner.json
 
@@ -186,13 +191,23 @@ keypath import karabiner ~/.config/karabiner/karabiner.json --profile=1
 keypath import karabiner ~/.config/karabiner/karabiner.json --collection="My Karabiner Rules"
 ```
 
-The converter handles simple remaps, tap-hold rules, chords, app-specific conditions, shell commands, and macros. It reports rules that it skips and the reason for each skip.
+KeyPath imports single-key substitutions from `simple_modifications`. Complex remaps, tap-hold rules, chords and macros require `"optional": ["any"]` in `from.modifiers` and no mandatory modifiers. For example, Q → A with this setting also allows Shift-Q → Shift-A. Omitting `optional` or using an empty list means modifiers must be up. KeyPath skips these triggers because a plain mapping would also fire with modifiers held. Adding `any` to the source rule changes its behavior.
 
-**What gets skipped (with warnings):**
-- Mouse button rules
-- Input source switching
-- Variable-gated conditions (Karabiner's layer-via-variables pattern)
-- Pointing device rules
+The command line imports collections and reports app-specific remaps to review in KeyPath. Simple app-specific remaps can target exact bundle identifiers such as `^com\.apple\.Terminal$`.
+
+KeyPath shows why it skipped each rule. Skipped rules include:
+
+- Rules that depend on devices, input sources, or variables
+- App exclusions, file path filters, app patterns that can match more than one bundle identifier, or multiple conditions on the same rule
+- Tap-hold rules, chords or macros that depend on which app is open
+- Entries in `simple_modifications` with input or output modifiers, or more than one output
+- Key combinations that require right Command, right Control or right Shift on output. Right Option has a distinct prefix and is supported.
+- Macros with an unsupported output, such as an unknown key or an unrepresentable modifier. KeyPath skips the entire sequence so a shortened macro cannot run.
+- Shell commands, including app and URL launches. KeyPath’s launcher uses a separate activation key, which would change the shortcut.
+- Rules requiring additional held, release or delayed actions
+- Triggers with mandatory modifiers such as Command-A or a limited set of optional modifiers such as Shift
+- Rules with conditions on their output actions
+- Mouse button and pointing device rules, and input source switching
 
 If you see skipped rules, you can usually recreate them using KeyPath's native features — [layers]({{ '/guides/layers/' | relative_url }}), [packs]({{ '/guides/packs/' | relative_url }}), or the [Action URI system]({{ '/guides/action-uri-reference/' | relative_url }}).
 

@@ -1,7 +1,7 @@
 ---
 layout: default
 title: "Alternative Layouts"
-description: "Colemak, Dvorak, Workman, and more — KeyPath supports 8 keymaps with a live overlay"
+description: "Follow your Mac’s input source or remap keys to an alternative layout in KeyPath"
 theme: parchment
 header_image: header-alternative-layouts.jpg
 permalink: /guides/alternative-layouts/
@@ -10,9 +10,13 @@ permalink: /guides/alternative-layouts/
 
 # Alternative Layouts
 
-Most people type on QWERTY — a layout designed in the 1870s to prevent typewriter jams, not for comfort or speed. Alternative layouts rearrange the keys to put the most-used letters on the home row, reduce finger travel, and promote comfortable typing patterns.
+If the letters you type differ from the overlay, open the overlay settings and choose **Keymap → System**. KeyPath will show labels from the current macOS input source and update them when you switch sources.
 
-KeyPath supports 8 keymaps out of the box, and its keyboard overlay updates instantly when you switch — so you can see the new layout right on your screen while you learn.
+Apply your layout in one place, either macOS or KeyPath.
+
+- **System** follows your Mac’s input source. Use it if macOS already handles your layout.
+- **QWERTY** keeps U.S. labels even when the Mac’s input source changes. Both System and QWERTY remove KeyPath’s layout remaps and leave your other rules in place.
+- **Other keymaps** change the labels and remap keys from U.S. QWERTY positions. Select **U.S.** in macOS first. Applying the same layout in both places can produce unexpected characters.
 
 ---
 
@@ -178,55 +182,17 @@ The standard German keyboard layout, also used across Central Europe. The main d
 
 ---
 
-## How to switch in KeyPath
+## Match the overlay to what you type
 
-Changing your keyboard overlay to a different layout takes two clicks:
+1. Open the keyboard overlay and click the gear to open the settings shelf.
+2. Choose **Physical Layout** to match the shape of your keyboard.
+3. Choose **Keymap → System**. The System card shows your current input source.
+4. To add an input source, click **Open Keyboard Settings** and find **Input Sources**. Switch sources using the Mac’s input menu.
+5. Try an unmapped letter and a shifted symbol in a blank TextEdit document. Check shortcuts in the apps you use. An input method that combines several keystrokes can produce text beyond what a single key label shows.
 
-1. Open KeyPath — the keyboard overlay appears
-2. Click the **gear icon** on the overlay to reveal the settings tabs
-3. Click the **Keymap** tab
-4. Click any layout card — the overlay updates instantly
+![The System card above fixed keymaps, with QWERTY selected]({{ '/images/help/alt-layouts-keymap-picker.png' | relative_url }})
 
-
-![Screenshot]({{ '/images/help/alt-layouts-settings-toolbar.png' | relative_url }})
-Screenshot — Settings toolbar (after clicking the gear):
-```
-  ┌─────────────────────────────────────────────────────┐
-  │                                                     │
-  │     [ Keymap ]  [ Layout ]  [ Keycaps ]  [ Sounds ] │
-  │       ^^^^^^^                                       │
-  │       selected                                      │
-  └─────────────────────────────────────────────────────┘
-```
-
-
-![Screenshot]({{ '/images/help/alt-layouts-keymap-picker.png' | relative_url }})
-Screenshot — Keymap picker (2-column grid of layout cards):
-```
-  ┌─────────────────────────────────────────────────────┐
-  │  Keymap                                             │
-  │                                                     │
-  │  ┌──────────────┐  ┌──────────────┐                 │
-  │  │  ▣ QWERTY    │  │    Dvorak    │                 │
-  │  │  (selected)  │  │              │                 │
-  │  └──────────────┘  └──────────────┘                 │
-  │  ┌──────────────┐  ┌──────────────┐                 │
-  │  │   Colemak    │  │  Colemak-DH  │                 │
-  │  │              │  │              │                 │
-  │  └──────────────┘  └──────────────┘                 │
-  │  ┌──────────────┐  ┌──────────────┐                 │
-  │  │   Workman    │  │   Graphite   │                 │
-  │  │              │  │              │                 │
-  │  └──────────────┘  └──────────────┘                 │
-  │                                                     │
-  │  INTERNATIONAL                                      │
-  │  ┌──────────────┐  ┌──────────────┐                 │
-  │  │    AZERTY    │  │   QWERTZ     │                 │
-  │  └──────────────┘  └──────────────┘                 │
-  └─────────────────────────────────────────────────────┘
-```
-
-KeyPath doesn't change your operating system's input method. The overlay's geometry follows your selected physical keyboard layout, and its labels follow your selected keymap. Driverless rules use physical key positions; the characters your apps receive also depend on the macOS input source and any input method. Changing the overlay alone does not verify an OS layout or IME combination.
+For example, select **U.S.** in macOS and **Colemak** in KeyPath. With remapping active, pressing the physical E key types **f** unless another rule overrides it. If you prefer to use the macOS Colemak input source, choose **System** in KeyPath first. For a full international layout, including shifted symbols, use the corresponding macOS input source with **System**.
 
 **Tip:** If you're learning a new layout, keep the KeyPath overlay visible on your desktop as a cheat sheet. As you build muscle memory, you'll glance at it less.
 
@@ -246,7 +212,7 @@ KeyPath doesn't change your operating system's input method. The overlay's geome
 
 - **[Keyboard Concepts]({{ '/guides/concepts/' | relative_url }})** — Layers, modifiers, and tap-hold fundamentals
 - **[Keyboard Layouts]({{ '/guides/keyboard-layouts/' | relative_url }})** — Physical keyboard support (ANSI, split, ergonomic)
-- **[Shortcuts Without Reaching]({{ '/guides/home-row-mods/' | relative_url }})** — Modifiers on the home row, compatible with any layout
+- **[Shortcuts Without Reaching]({{ '/guides/home-row-mods/' | relative_url }})** — Set up modifiers by key position
 - **[What You Can Build]({{ '/guides/use-cases/' | relative_url }})** — All KeyPath features at a glance
 - **[One Key, Multiple Actions]({{ '/guides/tap-hold/' | relative_url }})** — Fine-tune dual-role key behavior
 - **[Back to Docs](https://malpern.github.io/KeyPath/docs)**

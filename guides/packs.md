@@ -20,10 +20,16 @@ Open the Pack Gallery from the KeyPath menu bar icon or the app's main window.
 Most packs are standalone — install one and it works immediately. Some build on each other:
 
 - **Vim Navigation** is the foundation for layers. It makes Space your Leader key — hold Space, then press another key to access a layer (arrows, window snapping, numpad, etc.)
-- **Layer packs** (Numpad, Symbol, Function, Window Snapping, Mission Control) require a Leader key, which Vim Navigation provides by default
+- **Layer packs** (Numpad, Symbol, Function, Mission Control) require a Leader key, which Vim Navigation provides by default
 - **Caps Lock Remap** frees up your Caps Lock for more useful duties, and pairs well with almost everything
 
 A good starting point for most people: install **Caps Lock Remap** and **Vim Navigation**, then explore from there.
+
+### Keep your existing shortcuts
+
+If installation opens a conflict preview, check **Skip** next to an incoming
+binding to keep the existing shortcut and install the other bindings. Where
+available, you can also turn off the conflicting rule or switch packs.
 
 ---
 
@@ -36,7 +42,7 @@ A good starting point for most people: install **Caps Lock Remap** and **Vim Nav
 > See [behavior and limitations]({{ '/guides/driverless-caps-lock/' | relative_url }})
 > before relying on these recipes.
 
-Make Caps Lock actually useful. Tap it for a quick action (Escape, Backspace, or Hyper). Hold it for a modifier (Hyper, Control, Shift, or Meh). Pick your preferred combo in the pack settings.
+Make Caps Lock actually useful. Tap it for a quick action (Escape, Delete, Hyper, or [Caps Word]({{ '/guides/remapping/' | relative_url }}#caps-lock--caps-word), which types one word in capitals). Hold it for a modifier (Hyper, Control, Shift, or Meh). Pick your preferred combo in the pack settings.
 
 Pairs well with everything — most users install this first.
 
@@ -102,9 +108,9 @@ Installs three coordinated collections: Navigation Layer, Top-Row Modifiers, and
 
 ### Window Snapping
 
-Snap windows to halves, corners, or full screen with keyboard shortcuts. Hold Space + W, then pick a position: L/R for halves, U/I/J/K for corners, brackets for displays, comma/period for Spaces.
+With **Leader Key** activation, use Vim Navigation’s Leader key (Space by default), then W. With **Quick Launcher** activation, hold Hyper and press W. In the Standard layout, press L or R for the left or right half, or U, I, J or K for a corner.
 
-Requires Vim Navigation and Accessibility permission.
+Window Snapping uses the same macOS permission you granted in Setup.
 
 [Full guide &rarr;]({{ '/guides/window-management/' | relative_url }})
 
@@ -138,7 +144,7 @@ Programming symbols under your home row — brackets, operators, and the shifted
 
 ### Function
 
-The Function pack is unavailable in driverless mode because it includes media and brightness outputs. Ordinary F1–F12 mappings remain supported. See [Function pack availability]({{ '/guides/fun-layer/' | relative_url }}).
+Use your right hand for F1–F12 and your left for playback, volume and brightness. With Vim Navigation and Function enabled, hold Space, tap F, then tap M for F1. Release Space to return to typing.
 
 [Full guide &rarr;]({{ '/guides/fun-layer/' | relative_url }})
 
@@ -148,7 +154,7 @@ The Function pack is unavailable in driverless mode because it includes media an
 
 ### Home Row Mods
 
-Tap your home row keys normally. Hold them for modifier keys — A for Control, S for Option, D for Shift, F for Command (and mirrored on the right hand). Every keyboard shortcut stays under your fingers.
+Tap a home row key to type its letter or hold it as a modifier. Check your assignments in Home Row Mods. On the default US layout, pause after typing, hold **J** with your right hand and tap **C** with your left to copy. Release **J**. To paste, hold **J** and tap **V**.
 
 This is one of the most powerful features in KeyPath, but it takes some adjustment. The hold timing slider helps you find the sweet spot between accidental triggers and comfortable activation.
 

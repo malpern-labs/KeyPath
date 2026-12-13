@@ -22,7 +22,7 @@ Home row mods fix this by putting modifiers right under your fingertips:
               Tap for letters, hold for modifiers
 ```
 
-Tap a key normally and you get the letter. Hold it briefly and it becomes a modifier. Your hands never move — every shortcut is one fluid motion from the home row.
+Tap a key normally and you get the letter. Hold it briefly and it becomes a modifier.
 
 If you're new to keyboard customization, read [Keyboard Concepts]({{ '/guides/concepts/' | relative_url }}) first for background on dual-role keys and layers.
 
@@ -45,20 +45,21 @@ Every home row key gets a second job:
 
 This is the **CAGS** layout (Command on index, Alt/Option on middle, Control on ring, Shift on pinky) — mirrored on both hands.
 
-The result: any keyboard shortcut is one fluid motion. Hold F + press C = ⌘C (Copy). Hold A + press tab = ⇧Tab (Shift-Tab). No reaching, no contortion.
+On the default US layout, pause after typing, hold **J** with your right hand and tap **C** with your left to copy. Release **J**. To paste, hold **J** and tap **V**. With opposite-hand activation, F and C are on the same hand, so use J for Copy. Tab has no hand assignment.
 
 ---
 
 ## Getting started with defaults
 
-1. Open KeyPath and click the gear icon to open the inspector panel
-2. Go to the **Custom Rules** tab
-3. Enable the **Home Row Mods** pre-built rule
-4. Start typing normally
+1. Open the **Pack Gallery** and select **Home Row Mods**.
+2. Install the pack and check the modifier assignments.
+3. In a text editor, select a word and try the Copy and Paste shortcuts above.
 
 The defaults use the CAGS layout shown above. Practice for a few days — occasional misfires during fast typing are normal at first and improve as you adjust.
 
-![Screenshot — Home Row Mods pack detail in KeyPath](pack-detail-home-row-mods.png)
+If Home Row Arrows is already installed, KeyPath asks which pack to keep. Choose **Switch to Home Row Mods** to turn off Home Row Arrows and use your Home Row Mods settings.
+
+![Screenshot — Home Row Mods pack detail in KeyPath]({{ '/images/help/pack-detail-home-row-mods.png' | relative_url }})
 
 **Tip:** Start by using home row mods only for shortcuts you already know (⌘C, ⌘V, ⌘Z). Once those feel natural, expand to new shortcuts.
 
@@ -126,11 +127,11 @@ Quick tap is available only when opposite-hand activation is off. Opposite-hand 
 
 ## How KeyPath makes home row mods reliable
 
-KeyPath uses two powerful features to make home row mods virtually misfire-free:
+Two settings help KeyPath distinguish typing from shortcuts.
 
 ### Opposite-hand activation
 
-Hold actions (modifiers or layers) only activate when you press a key with the **other hand**. Same-hand typing always produces letters — no accidental modifiers during fast rolls.
+Hold actions (modifiers or layers) only activate when you press a key with the **other hand**. This helps prevent accidental modifiers during same-hand rolls.
 
 ```
   Left Hand                     Right Hand
@@ -188,13 +189,13 @@ These are techniques being explored in the mechanical keyboard community. Some a
 
 ### Anti-cascade / nomods layer
 
-After a tap resolves, temporarily disable all home row mods for the rest of the typing burst, re-enabling them after a brief idle. This prevents chain-reaction misfires.
+After a tap resolves, temporarily disable all home row mods for the rest of the typing burst, re-enabling them after a brief idle. This reduces accidental shortcuts during fast typing.
 
 Pioneered by [Sunaku's home row mods configuration](https://sunaku.github.io/home-row-mods.html), which implements this via a dedicated "nomods" layer in Kanata.
 
 ### Typing streak detection
 
-Track sustained typing bursts and suppress modifier activation entirely during the streak. Only re-enable modifiers after a pause. This eliminates nearly all misfires during fast prose typing.
+Track sustained typing bursts and suppress modifier activation entirely during the streak. Only re-enable modifiers after a pause. If a shortcut types letters instead, pause before trying it again.
 
 See [Sunaku's bilateral combinations approach](https://sunaku.github.io/home-row-mods.html) for a detailed implementation.
 

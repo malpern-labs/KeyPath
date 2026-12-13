@@ -8,7 +8,7 @@ permalink: /guides/restore-rules/
 
 # Restore your rules
 
-Open **Settings → Repair/Remove → Configuration Backups**. Choose **Restore** beside the version you want, then confirm. KeyPath saves your current setup before restoring the selected rules and their configuration. Up to five recent backups are kept.
+Open **Settings → Repair/Remove**. Click **View Backups…** next to **Configuration Backups** to see the saved versions. Choose **Restore** beside the version you want, then confirm. KeyPath saves your current setup before restoring the selected rules and their configuration. Up to five recent backups are kept.
 
 If KeyPath is stopped, the rules are saved and will apply when you start it. If the running keyboard service rejects the restored rules, KeyPath puts the previous version back and reports the failure.
 

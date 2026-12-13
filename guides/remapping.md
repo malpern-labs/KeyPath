@@ -131,6 +131,45 @@ The most popular simple remap. Caps Lock sits in prime real estate next to the h
 
 Done. Caps Lock now sends Escape every time you press it.
 
+### Caps Lock → Caps Word
+
+Caps Word types ONE WORD in capitals, then turns itself off. It is handy for
+names like `MAX_RETRY_COUNT` or a single shouted word, without having to turn
+Caps Lock back off.
+
+1. Open **Caps Lock Remap** (Gallery or Rules)
+2. Under **Tap**, choose **⇪ Caps Word**
+
+Now tap Caps Lock and type. Letters come out in capitals, and `-` types as
+`_`. Space, punctuation, Return, or a pause end it. Numbers, Backspace and the
+arrow keys keep it on. Tap Caps Lock again to end it early.
+
+```
+  Tap ⇪, then type:  max-retry-count = 3
+  You get:           MAX_RETRY_COUNT = 3
+```
+
+The **Caps Word** controls are below **Hold** in **Caps Lock Remap** and also in **Settings → General → Caps Word**. The two triggers can be used together or separately:
+
+- **Caps Lock tap**: use Caps Lock to start Caps Word. You can also set its tap action in **Caps Lock Remap**.
+- **Both Shift keys**: press both physical Shift keys, release them, and type. Press both again to end Caps Word early. This is off by default and works with any Caps Lock tap action. If Backup Caps Lock uses the shortcut, KeyPath asks which action to keep.
+- **Turns off after**: how long a pause ends it (1 to 10 seconds, default 3).
+- **Hyphens become underscores**: turn this off to keep `-` as `-` (you get `MAX-RETRY-COUNT`).
+- **Show indicator near the text cursor**: turn this on to see a small Caps Word badge where you type. The badge appears in editors that report the text cursor location and stays hidden in password fields.
+
+Holding Caps Lock still does whatever you chose under **Hold**.
+The keyboard overlay shows `⇪W` on the Caps Lock keycap when tapping it runs Caps Word.
+Caps Lock and both Shift keys light up while Caps Word is on.
+
+### Updates to built-in rules
+
+New tap and hold choices appear automatically when they leave your shortcuts
+intact. If an update would change a shortcut, open **Rules** and choose
+**Review change** beside that rule. Compare **Current** and **With update**,
+then choose **Keep Current** to leave your shortcuts as they are or **Apply
+Update** to use the new behavior. KeyPath backs up your saved rules before
+applying the update.
+
 ### Right Option → Forward Delete
 
 Macs don't have a Forward Delete key (delete the character *after* the cursor). Right Option is right there and almost nobody uses it deliberately. Remap it:
@@ -207,7 +246,7 @@ You've seen two kinds of remapping — a simple key swap (Caps Lock → Escape) 
 | Pack | What it does |
 |------|-------------|
 | [Home Row Arrows]({{ '/guides/packs/' | relative_url }}) | Hold F for arrow keys on IJKL. Installed by default. |
-| [Caps Lock Remap]({{ '/guides/packs/' | relative_url }}) | Tap: Escape (or Backspace/Hyper). Hold: modifier. |
+| [Caps Lock Remap]({{ '/guides/packs/' | relative_url }}) | Tap: Escape (or Delete, Hyper, Caps Word). Hold: modifier. |
 | [Escape Remap]({{ '/guides/packs/' | relative_url }}) | Move Escape to Caps Lock, Backtick, or Tab. |
 | [Delete Enhancement]({{ '/guides/packs/' | relative_url }}) | Forward-delete, word-delete, and line-delete from Backspace. |
 | [Backup Caps Lock]({{ '/guides/packs/' | relative_url }}) | Both Shift keys together → Caps Lock. |
