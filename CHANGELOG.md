@@ -7,6 +7,8 @@ Versioning once public release tags are established.
 
 ## [Unreleased]
 
+## [1.5.2]
+
 ### Changed
 
 - Window Snapping keeps **More shortcuts** beside the preview, even when a
@@ -21,7 +23,6 @@ Versioning once public release tags are established.
 - Setup waits for permission checks to finish before advancing.
 - Configuration backups include rules. You can open older configuration-only
   backups for manual recovery.
-
 - Karabiner import skips rules that would lose a required modifier or switch
   it to the other side of the keyboard. This includes tap-hold rules and
   chords with required modifiers. If you re-import a configuration, review
