@@ -123,6 +123,45 @@ package actor AppKeymapStore {
         postChangeNotification()
     }
 
+    /// Karabiner supplies a subset of an app's shortcuts, never a replacement keymap.
+    /// Stage the whole selection so a conflict leaves even earlier apps untouched.
+    package nonisolated static func importKarabinerKeymaps(
+        _ incoming: [AppKeymap], into keymaps: inout [AppKeymap]
+    ) throws {
+        var staged = keymaps
+        for imported in incoming {
+            let index = staged.firstIndex { $0.mapping.bundleIdentifier == imported.mapping.bundleIdentifier }
+            var target = index.map { staged[$0] } ?? AppKeymap(id: imported.id, mapping: imported.mapping)
+            let originalCount = target.overrides.count
+            var actions = Dictionary(
+                target.overrides.map { ($0.inputKey.lowercased(), $0.action) },
+                uniquingKeysWith: { first, _ in first }
+            )
+            for shortcut in imported.overrides {
+                // Match AppConfigGenerator's input identity, even for a disabled app.
+                let key = shortcut.inputKey.lowercased()
+                if let existing = actions[key] {
+                    guard existing == shortcut.action else {
+                        throw AppConfigError.duplicateKeys(duplicates: [
+                            AppKeymapDuplicate(app: target.mapping.displayName, keys: [key])
+                        ])
+                    }
+                    continue // Re-import preserves the original ID and description.
+                }
+                actions[key] = shortcut.action
+                target.overrides.append(shortcut)
+            }
+            guard target.overrides.count > originalCount else { continue }
+            if let index {
+                target.mapping.modifiedAt = Date()
+                staged[index] = target
+            } else {
+                upsert(target, in: &staged)
+            }
+        }
+        keymaps = staged
+    }
+
     package nonisolated static func upsert(_ keymap: AppKeymap, in keymaps: inout [AppKeymap]) {
         if let index = keymaps.firstIndex(where: { $0.mapping.bundleIdentifier == keymap.mapping.bundleIdentifier }) {
             keymaps[index] = keymap

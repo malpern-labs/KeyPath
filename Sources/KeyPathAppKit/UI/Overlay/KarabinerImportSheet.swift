@@ -21,6 +21,7 @@ struct KarabinerImportSheet: View {
     @State private var selectedLauncherIds: Set<UUID> = []
 
     @State private var isLoading = false
+    @State private var isImporting = false
     @State private var errorMessage: String?
     @State private var showFilePicker = false
     @State private var showSkippedRules = false
@@ -57,9 +58,25 @@ struct KarabinerImportSheet: View {
                 }
                 .padding()
             }
+            if let error = errorMessage {
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.red)
+                    Text(error)
+                        .foregroundStyle(.red)
+                        .font(.caption)
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.red.opacity(0.1))
+                .clipShape(.rect(cornerRadius: 8))
+                .padding(.horizontal)
+            }
+
             Divider()
             footer
         }
+        .disabled(isImporting)
         .frame(width: 560, height: 620)
         .fileImporter(
             isPresented: $showFilePicker,
@@ -136,21 +153,6 @@ struct KarabinerImportSheet: View {
                     }
                     .pickerStyle(.menu)
                 }
-            }
-
-            // Error
-            if let error = errorMessage {
-                HStack(alignment: .top, spacing: 8) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.red)
-                    Text(error)
-                        .foregroundStyle(.red)
-                        .font(.caption)
-                }
-                .padding(10)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.red.opacity(0.1))
-                .clipShape(.rect(cornerRadius: 8))
             }
 
             // Convert button
@@ -344,6 +346,7 @@ struct KarabinerImportSheet: View {
         HStack {
             if conversionResult != nil {
                 Button("Back") {
+                    errorMessage = nil
                     conversionResult = nil
                 }
                 .accessibilityIdentifier("karabiner-import-back")
@@ -574,27 +577,28 @@ struct KarabinerImportSheet: View {
     // MARK: - Import
 
     private func performImport() async {
-        guard let result = conversionResult else { return }
-        var errors: [String] = []
+        guard !isImporting, let result = conversionResult else { return }
+        isImporting = true
+        defer { isImporting = false }
+        errorMessage = nil
 
-        // Import selected collections
-        for collection in result.collections where selectedCollectionIds.contains(collection.id) {
-            if await !(kanataManager.addRuleCollection(collection)) {
-                errors.append(String(localized: "Collection '\(collection.name)' was not imported."))
-            }
-        }
-
-        // Import selected app keymaps
+        // Resolve app conflicts inside the save transaction before writing other selections.
         let appKeymaps = result.appKeymaps.filter { selectedAppKeymapIds.contains($0.id) }
         if !appKeymaps.isEmpty {
             do {
                 try await kanataManager.underlyingManager.mutateAppKeymaps(store: services.appKeymapStore) { current in
-                    for keymap in appKeymaps {
-                        AppKeymapStore.upsert(keymap, in: &current)
-                    }
+                    try AppKeymapStore.importKarabinerKeymaps(appKeymaps, into: &current)
                 }
             } catch {
-                errors.append(String(localized: "App keymaps: \(error.localizedDescription)"))
+                errorMessage = String(localized: "App keymaps: \(error.localizedDescription)")
+                return
+            }
+        }
+
+        var errors: [String] = []
+        for collection in result.collections where selectedCollectionIds.contains(collection.id) {
+            if await !(kanataManager.addRuleCollection(collection)) {
+                errors.append(String(localized: "Collection '\(collection.name)' was not imported."))
             }
         }
 

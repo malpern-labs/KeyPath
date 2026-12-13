@@ -173,6 +173,8 @@ Preview your rules before importing them. KeyPath skips triggers it cannot prese
 
 **During setup (recommended):** KeyPath's installation wizard detects `~/.config/karabiner/karabiner.json` and offers one-click import. You can review which rules will convert, see warnings for unsupported features, and choose which to import.
 
+When importing in KeyPath, new app shortcuts join your existing ones. Disabled apps stay disabled. An identical shortcut is safe to import again. If the same key has two different actions in one app, KeyPath stops before saving the selection. Deselect that app to import the rest, or resolve the conflict and try again.
+
 **From the command line:**
 
 ```bash
