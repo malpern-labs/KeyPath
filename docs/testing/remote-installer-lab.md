@@ -33,7 +33,7 @@ when the batch ends.
 - The installed `vm-lab` launcher; confirm its checkout and commit with
   `vm-lab --version`. Do not infer the controller binary from a shell
   `crabbox --version`: shell and controller installations may differ.
-- A full 40-character KeyPath commit SHA present in the local repository.
+- A full 40-character KeyPath commit SHA present in the registered tenant repository.
 - A signed installer artifact whose SHA-256 checksum can be recorded.
 
 `--ttl` defaults to `2h` and accepts values from one second through two hours,
@@ -44,7 +44,8 @@ matching the maximum lifecycle exposed by the existing launchers.
 1. Run `vm-lab keypath preflight` and `vm-lab keypath list`. Build and sign once
    for the selected commit, record the installer SHA-256, and reuse that exact
    ZIP across retries. Admission can reuse an existing archive for that pair.
-2. Admit a fresh `unmanaged-ui` desktop lease. Record the guest OS build and
+2. [Check the source](#check-the-source-before-a-fresh-guest) and admit a fresh
+   `unmanaged-ui` desktop lease. Record the guest OS build and
    confirm KeyPath is absent before installing it. Run
    `vm-lab keypath ui LEASE -- preflight`, then verify a visible, unlocked
    desktop independently. A working accessibility bridge and the correct
@@ -312,6 +313,64 @@ serialized on their shared enrollment identity even when Parallels has spare
 capacity. Keep Tart at one by default until repeated concurrent Tart runs prove
 that host resources and provider inventory remain isolated.
 
+### Check the source before a fresh guest
+
+On the Mini as `malpern`, check the commit **before** `daily --fresh` or
+`create`. The lab archives it from the registered KeyPath repository. Both
+`HEAD` and `origin/master` there can be stale even when they agree. Fetching
+in a separate build clone does not update the tenant.
+
+For a current master build, start with a clean worktree and the
+[signed build receipt](#verified-signed-development-run) for the exact ZIP.
+The check compares the ZIP with the receipt’s `archiveSHA256`.
+The following Bash check refreshes only the remote-tracking
+branch and leaves the checkout, local branches and shared `FETCH_HEAD` alone.
+
+```bash
+check_keypath_lab_source() {
+  local receipt=$1 zip=$2 branch=${3:-master} repo expected actual
+  repo=$(awk -F '\t' '$1 == "keypath" {print $2; exit}' \
+    "${VM_LAB_REGISTRY:-$HOME/.config/vm-lab/tenants.tsv}") || return 1
+  [[ -n "$repo" && -f "$repo/.vm-lab.tsv" ]] || { echo "Check the KeyPath tenant path" >&2; return 1; }
+  expected=$(python3 - "$receipt" "$zip" <<'PYTHON'
+import hashlib, json, sys
+with open(sys.argv[1]) as source:
+    build = json.load(source)
+if build.get("dirty") is not False:
+    sys.exit("Use a receipt from a clean build")
+digest = hashlib.sha256()
+with open(sys.argv[2], "rb") as archive:
+    for chunk in iter(lambda: archive.read(1024 * 1024), b""):
+        digest.update(chunk)
+if digest.hexdigest() != build["archiveSHA256"]:
+    sys.exit("Installer ZIP and build receipt differ")
+print(build["commit"])
+PYTHON
+  ) || return 1
+  [[ "$expected" =~ ^[0-9a-f]{40}$ ]] || { echo "Invalid build commit" >&2; return 1; }
+  git check-ref-format "refs/heads/$branch" || return 1
+  git -C "$repo" fetch --no-tags --no-write-fetch-head --no-recurse-submodules \
+    origin "refs/heads/${branch}:refs/remotes/origin/$branch" || return 1
+  actual=$(git -C "$repo" rev-parse --verify "refs/remotes/origin/$branch^{commit}") || return 1
+  if [[ "$actual" != "$expected" ]]; then
+    echo "Installer $expected differs from origin/$branch $actual" >&2
+    return 1
+  fi
+  printf '%s\n' "$expected"
+}
+
+SHA=$(check_keypath_lab_source /absolute/source.json /absolute/KeyPath.zip) && echo "$SHA"
+```
+
+Stop on failure. If master has advanced, use a matching build for the new
+tip. Never relabel a ZIP. For a pushed PR tip, pass its branch name as the
+third argument. If Git rejects a rewritten PR branch, stop and review the
+new history before refreshing the shared tracking ref. For an intentionally
+older build, fetch the containing
+branch in the registered repository and verify the recorded commit there
+with `git cat-file -e "<full-sha>^{commit}"` instead of checking tip equality.
+Keep the original SHA for admission.
+
 ## Lifecycle
 
 Creation never syncs the current worktree. It exports the explicit commit with
@@ -329,26 +388,26 @@ a per-key lock, so concurrent requests either publish once or validate and reuse
 the completed archive.
 
 ```bash
-SHA=$(git rev-parse HEAD)
-vm-lab keypath create \
+SHA=$(check_keypath_lab_source /absolute/source.json /absolute/KeyPath.zip) &&
+vm-lab --host malpern@localhost keypath create \
   --macos 27 \
   --lane unmanaged-ui \
   --commit "$SHA" \
-  --installer dist/KeyPath.zip \
+  --installer /absolute/KeyPath.zip \
   --ttl 2h \
   --desktop
+```
 
-vm-lab keypath list
-vm-lab keypath status cbx_example
-vm-lab keypath install-app cbx_example
-vm-lab keypath nameplate cbx_example enable
-vm-lab keypath run cbx_example -- sw_vers
-vm-lab keypath secure-dialog-input cbx_example \
-  --app 'System Settings' --field Password --submit 'Modify Settings'
-vm-lab keypath artifacts cbx_example
-vm-lab keypath destroy cbx_example
-vm-lab keypath cleanup --dry-run
-vm-lab keypath cleanup
+After successful admission, replace `cbx_example` with the returned lease ID.
+
+```bash
+vm-lab --host malpern@localhost keypath list
+vm-lab --host malpern@localhost keypath status cbx_example
+vm-lab --host malpern@localhost keypath install-app cbx_example
+vm-lab --host malpern@localhost keypath nameplate cbx_example enable
+vm-lab --host malpern@localhost keypath run cbx_example -- sw_vers
+vm-lab --host malpern@localhost keypath artifacts cbx_example
+vm-lab --host malpern@localhost keypath destroy cbx_example
 ```
 
 Every manifest records the source commit, macOS product version and build,
