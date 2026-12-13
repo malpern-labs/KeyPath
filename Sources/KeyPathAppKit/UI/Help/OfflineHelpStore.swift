@@ -9,6 +9,7 @@ struct HelpManifest: Codable, Sendable {
 
     func validate(for version: String) throws {
         guard schema == 1, appVersion == version, Self.isHash(revision),
+              version.wholeMatch(of: #/[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z][0-9A-Za-z.-]*)?/#) != nil,
               !files.isEmpty, files.count <= 512, files["assets/help-theme.css"] != nil,
               files.keys.contains(where: { $0.hasPrefix("articles/") }) else { throw HelpContentError.invalidPackage }
         for (path, hash) in files {
@@ -36,12 +37,15 @@ struct LocalHelpArticle: Sendable {
 /// Reads local content first. A failed or incomplete refresh never replaces a usable copy.
 /// Generations stay immutable while WebKit may still be reading their assets.
 actor OfflineHelpStore {
+    static var bundleVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+    }
+
     static let shared = OfflineHelpStore(
         bundledRoot: (Bundle.main.resourceURL ?? Bundle.main.bundleURL).appendingPathComponent("OfflineHelp"),
         storageRoot: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("KeyPath/Help"),
-        appVersion: (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")
-            .split(separator: ".").prefix(2).joined(separator: "."),
+        appVersion: bundleVersion,
         updateBase: URL(string: "https://malpern.github.io/KeyPath/offline-help/")!
     )
 
@@ -52,6 +56,7 @@ actor OfflineHelpStore {
     private let updateBase: URL
     private let fetch: Fetch
     private let fm = FileManager.default
+    private var baseline: HelpManifest?
     private var current: (URL, HelpManifest)?
     private var didLoad = false
     private var refreshing = false
@@ -70,7 +75,7 @@ actor OfflineHelpStore {
 
     func article(for webURL: URL) -> LocalHelpArticle? {
         loadCurrentIfNeeded()
-        guard webURL.scheme == "https", webURL.host == "malpern.github.io",
+        guard baseline != nil, webURL.scheme == "https", webURL.host == "malpern.github.io",
               webURL.path.hasPrefix("/KeyPath/guides/") else { return nil }
         let resource = webURL.lastPathComponent
         guard !resource.isEmpty, !resource.contains("."), !resource.contains("%") else { return nil }
@@ -93,11 +98,11 @@ actor OfflineHelpStore {
         defer { refreshing = false }
         do {
             loadCurrentIfNeeded()
+            guard let baseline else { return }
             let data = try await fetch(updateBase.appendingPathComponent("manifest.json"))
             guard data.count <= 256 * 1024 else { throw HelpContentError.invalidPackage }
             let manifest = try JSONDecoder().decode(HelpManifest.self, from: data)
             try manifest.validate(for: appVersion)
-            let baseline = try readManifest(bundledRoot)
             let required = Set(baseline.files.keys.filter { $0.hasPrefix("articles/") })
             guard required.isSubset(of: Set(manifest.files.keys)) else { throw HelpContentError.invalidPackage }
             if manifest.revision == (current?.1.revision ?? baseline.revision) {
@@ -142,6 +147,9 @@ actor OfflineHelpStore {
     private func loadCurrentIfNeeded() {
         guard !didLoad else { return }
         didLoad = true
+        // Verify the signed baseline before touching any versioned cache or update URL.
+        baseline = try? readManifest(bundledRoot)
+        guard baseline != nil else { return }
         if let name = try? String(contentsOf: storageRoot.appendingPathComponent("current"), encoding: .utf8),
            UUID(uuidString: name) != nil
         {

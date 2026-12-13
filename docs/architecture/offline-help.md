@@ -15,15 +15,18 @@ and fails on missing images, internal links or native Help topics. No runtime
 Python, pandoc, Markdown renderer, CDN or JavaScript dependency is added.
 
 The signed app build and quick-deploy generate `Contents/Resources/OfflineHelp`.
-The baseline currently contains 43 articles and 106 files (about 54 MiB).
+Both use the full CFBundleShortVersionString from the app plist, including
+any prerelease suffix. Without pandoc, quick-deploy requires an installed
+baseline for that exact version before it can proceed.
 `Scripts/lint-help-content.sh` validates generation without installing the app.
 
 `Scripts/publish-guides.sh` also generates the downloadable snapshot. The
 `--publish-root DIR` generator option stages immutable revisions as
-`DIR/<major.minor>/<revision>/...` plus `DIR/<major.minor>/manifest.json`.
+`DIR/<version>/<revision>/...` plus `DIR/<version>/manifest.json`.
 Publish the entire revision before its manifest; one normal GitHub Pages commit
-keeps them together. Never rewrite an existing revision. Keep older version
-folders so older apps keep a compatible source. The production root is
+keeps them together. Never rewrite an existing revision. Stage from the intended release
+checkout after the version bump. For example, 1.5.2 and 1.5.2-beta.1 have
+separate directories. Leave all prior revisions untouched. The production root is
 `https://malpern.github.io/KeyPath/offline-help/`.
 
 ## Runtime behavior
@@ -34,7 +37,12 @@ a failure, within the current process). Downloads never block reading or replace
 the page currently being read. A complete compatible revision appears on the next
 article navigation/open. Unchanged bundled/downloaded files are reused.
 
-Updates live under `~/Library/Application Support/KeyPath/Help/<major.minor>`;
+Cache and feed use the exact same version as the signed baseline. Sharing
+a major.minor feed let a different patch replace bundled guidance because
+revision hashes identify content without ordering it. The app never consults
+a shared minor feed or imports earlier caches.
+
+Updates live under `~/Library/Application Support/KeyPath/Help/<version>`;
 existing session uninstall cleanup already includes that parent directory.
 A manifest names files and SHA-256 hashes. Validate schema, version, paths,
 coverage and size, then download into a fresh generation. Commit only by atomically
@@ -51,10 +59,10 @@ macOS permission or a privileged service.
 
 ## Verification
 
-- Run `TEST_FILTER=OfflineHelpStore Scripts/run-tests-safe.sh` for fresh offline
+- Run `TEST_FILTER=OfflineHelpStore build-slot -- Scripts/run-tests-safe.sh` for fresh offline
   use, compatible update persistence, interrupted/hash-mismatched updates,
   incompatible/unsafe manifests, corrupt cache and internal topic routing.
-- Run `Scripts/test-offline-help.sh OUTPUT`, then open its `OfflineHelpQA.app`.
+- Run `build-slot -- Scripts/test-offline-help.sh OUTPUT`, then open its `OfflineHelpQA.app`.
   This standalone Help-only fixture never starts the KeyPath runtime. Updates use
   an injected offline transport. Its automatic WebKit sweep uses a new
   nonpersistent data store, explicitly blocks all HTTP(S), and checks every guide's

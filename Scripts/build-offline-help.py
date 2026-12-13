@@ -13,6 +13,9 @@ import subprocess
 ROOT = Path(__file__).resolve().parent.parent
 
 def build(output, app_version):
+    # Match release.sh, including prerelease suffixes. Never stage a shared minor feed.
+    if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z][0-9A-Za-z.-]*)?', app_version):
+        raise SystemExit('Expected full app version X.Y.Z[-prerelease]')
     if not shutil.which('pandoc'):
         raise SystemExit('pandoc is required to build offline help (brew install pandoc)')
     output.mkdir(parents=True, exist_ok=True)
@@ -85,7 +88,7 @@ if __name__ == '__main__':
     p.add_argument('--output', type=Path, required=True)
     version = plistlib.loads((ROOT / 'Sources/KeyPathApp/Info.plist').read_bytes())['CFBundleShortVersionString']
     p.add_argument('--publish-root', type=Path, help='Also stage an immutable update revision under this root')
-    p.add_argument('--app-version', default='.'.join(version.split('.')[:2]), help='Compatible app major.minor version')
+    p.add_argument('--app-version', default=version, help='Exact app version X.Y.Z[-prerelease]')
     args = p.parse_args()
     manifest = build(args.output, args.app_version)
     if args.publish_root:
