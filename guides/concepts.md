@@ -126,7 +126,7 @@ The problem: they're all in the corners. Every shortcut forces your fingers off 
 
 ![Home row mods — modifiers on the home row]({{ '/images/help/header-home-row-mods.jpg' | relative_url }})
 
-Hold F + press C = ⌘C (Copy). Hold A + press Tab = ⇧Tab. Your hands never move.
+On the default US layout, pause after typing, hold **J** with your right hand and tap **C** with your left to copy. Release **J**. To paste, hold **J** and tap **V**.
 
 The challenge is avoiding misfires during fast typing. KeyPath uses opposite-hand activation (same-hand = letter, cross-hand = modifier), fast typing protection, and per-finger timing to make it reliable. Read the full [Shortcuts Without Reaching guide]({{ '/guides/home-row-mods/' | relative_url }}) for details.
 
