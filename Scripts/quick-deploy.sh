@@ -238,6 +238,16 @@ if [[ ! -d "$APP_BUNDLE" ]]; then
     exit 1
 fi
 
+# Without pandoc we can reuse only an exact-version baseline. Check before stopping the app.
+if ! command -v pandoc >/dev/null 2>&1; then
+    help_version=$(plutil -extract appVersion raw -o - "$RESOURCES_DIR/OfflineHelp/manifest.json" 2>/dev/null || true)
+    app_version=$(plutil -extract CFBundleShortVersionString raw -o - "$PROJECT_DIR/Sources/KeyPathApp/Info.plist")
+    if [[ -z "$help_version" || "$help_version" != "$app_version" ]]; then
+        echo "Offline Help for $app_version needs pandoc. Install it with brew install pandoc before deploying." >&2
+        exit 1
+    fi
+fi
+
 # Check if SwiftPM is already building (additional safety)
 SWIFTPM_LOCK="$PROJECT_DIR/.build/workspace-state.json"
 if [[ -f "$SWIFTPM_LOCK" ]] && lsof "$SWIFTPM_LOCK" 2>/dev/null | grep -q swift; then

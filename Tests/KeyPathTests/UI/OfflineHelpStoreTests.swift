@@ -10,7 +10,7 @@ private actor HelpTestServer {
     }
 
     func fetch(_ url: URL) throws -> Data {
-        requests.append(url.lastPathComponent)
+        requests.append(url.path)
         guard let data = files[url.lastPathComponent] else { throw URLError(.notConnectedToInternet) }
         return data
     }
@@ -28,7 +28,7 @@ struct OfflineHelpStoreTests {
         return (root, bundle, files)
     }
 
-    private func manifest(_ files: [String: Data], version: String = "1.0", revision: String = String(repeating: "a", count: 64)) throws -> Data {
+    private func manifest(_ files: [String: Data], version: String = "1.5.2", revision: String = String(repeating: "a", count: 64)) throws -> Data {
         try JSONEncoder().encode(HelpManifest(schema: 1, appVersion: version, revision: revision,
                                               files: files.mapValues(OfflineHelpStore.hash)))
     }
@@ -43,7 +43,7 @@ struct OfflineHelpStoreTests {
     }
 
     private func makeStore(_ bundle: URL, _ root: URL, _ server: HelpTestServer) -> OfflineHelpStore {
-        OfflineHelpStore(bundledRoot: bundle, storageRoot: root.appendingPathComponent("cache"), appVersion: "1.0",
+        OfflineHelpStore(bundledRoot: bundle, storageRoot: root.appendingPathComponent("cache"), appVersion: "1.5.2",
                          updateBase: URL(string: "https://example.com/help/")!, fetch: { try await server.fetch($0) })
     }
 
@@ -85,7 +85,9 @@ struct OfflineHelpStoreTests {
         let article = try #require(await restarted.article(for: webURL))
         #expect(article.root != bundle)
         #expect(try String(contentsOf: article.url, encoding: .utf8) == "Updated guide")
-        #expect(await server.requests == ["manifest.json", "tap-hold.html"])
+        let revision = String(repeating: "b", count: 64)
+        #expect(await server.requests == ["/help/1.5.2/manifest.json", "/help/1.5.2/\(revision)/articles/tap-hold.html"])
+        #expect(article.root.deletingLastPathComponent().lastPathComponent == "1.5.2")
     }
 
     @Test("Interrupted and hash-mismatched updates keep the previous working generation")
@@ -111,6 +113,53 @@ struct OfflineHelpStoreTests {
         #expect(await restarted.article(for: webURL)?.url == good.url)
     }
 
+    @Test("A previous Help cache and feed cannot replace the bundled guide", arguments: ["1.5", "1.5.1", "1.5.2-beta.1"])
+    func patchIsolation(previous: String) async throws {
+        let (root, bundle, files) = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let server = HelpTestServer()
+        let cache = root.appendingPathComponent("cache/\(previous)")
+        let generation = UUID().uuidString
+        let old = cache.appendingPathComponent(generation)
+        var stale = files
+        stale["articles/tap-hold.html"] = Data("Previous guide".utf8)
+        try write(stale, to: old)
+        let payload = try manifest(stale, version: previous, revision: String(repeating: "b", count: 64))
+        try payload.write(to: old.appendingPathComponent("manifest.json"))
+        try Data(generation.utf8).write(to: cache.appendingPathComponent("current"))
+        await server.set(["manifest.json": payload, "tap-hold.html": stale["articles/tap-hold.html"]!])
+
+        let store = makeStore(bundle, root, server)
+        #expect(await store.article(for: webURL)?.root == bundle)
+        await store.refreshIfNeeded(force: true)
+        #expect(await store.article(for: webURL)?.root == bundle)
+        #expect(await server.requests == ["/help/1.5.2/manifest.json"])
+        #expect(FileManager.default.fileExists(atPath: old.path))
+    }
+
+    @Test("Full prerelease versions remain distinct and shared minor versions are invalid")
+    func manifestVersion() throws {
+        let (root, _, files) = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let beta = try JSONDecoder().decode(HelpManifest.self, from: manifest(files, version: "1.5.2-beta.1"))
+        try beta.validate(for: "1.5.2-beta.1")
+        #expect(throws: HelpContentError.self) { try beta.validate(for: "1.5.2") }
+        let shared = try JSONDecoder().decode(HelpManifest.self, from: manifest(files, version: "1.5"))
+        #expect(throws: HelpContentError.self) { try shared.validate(for: "1.5") }
+    }
+
+    @Test("A mismatched bundle cannot open a stale article or contact a feed")
+    func staleBaseline() async throws {
+        let (root, bundle, files) = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try manifest(files, version: "1.5.1").write(to: bundle.appendingPathComponent("manifest.json"))
+        let server = HelpTestServer()
+        let store = makeStore(bundle, root, server)
+        #expect(await store.article(for: webURL) == nil)
+        await store.refreshIfNeeded(force: true)
+        #expect(await server.requests.isEmpty)
+    }
+
     @Test("Incompatible versions and unsafe manifest paths are rejected")
     func invalidUpdates() async throws {
         let (root, bundle, files) = try fixture()
@@ -124,7 +173,7 @@ struct OfflineHelpStoreTests {
             await store.refreshIfNeeded(force: true)
             #expect(await store.article(for: webURL)?.root == bundle)
         }
-        #expect(await server.requests == ["manifest.json", "manifest.json"])
+        #expect(await server.requests == ["/help/1.5.2/manifest.json", "/help/1.5.2/manifest.json"])
     }
 
     @Test("Corrupted downloaded content falls back to bundled help")

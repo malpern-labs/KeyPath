@@ -33,6 +33,8 @@ private final class OfflineProbe: NSObject, WKNavigationDelegate {
 
     func run(root: URL, report: URL) async {
         do {
+            let manifest = try JSONDecoder().decode(HelpManifest.self, from: Data(contentsOf: root.appendingPathComponent("manifest.json")))
+            try manifest.validate(for: OfflineHelpStore.bundleVersion)
             web.navigationDelegate = self
             let rules = """
             [{"trigger":{"url-filter":"^https?://"},"action":{"type":"block"}}]
@@ -102,7 +104,7 @@ struct OfflineHelpQA {
         let root = Bundle.main.resourceURL!.appendingPathComponent("OfflineHelp")
         let report = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("offline-report.json")
         let store = OfflineHelpStore(bundledRoot: root, storageRoot: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString),
-                                     appVersion: "1.0", updateBase: URL(string: "https://offline.invalid/")!,
+                                     appVersion: OfflineHelpStore.bundleVersion, updateBase: URL(string: "https://offline.invalid/")!,
                                      fetch: { _ in throw URLError(.notConnectedToInternet) })
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 850, height: 650), styleMask: [.titled, .closable], backing: .buffered, defer: false)
         window.title = "KeyPath Help — Offline QA"
