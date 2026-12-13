@@ -1,4 +1,5 @@
 @testable import KeyPathAppKit
+import KeyPathRulesCore
 import SwiftUI
 import XCTest
 
@@ -13,6 +14,17 @@ import XCTest
 final class HoldTimingSliderRowTests: XCTestCase {
     private let range: ClosedRange<Double> = 120 ... 300
     private let step: Double = 20
+
+    func testOppositeHandIncrementExtendsDecisionWindow() {
+        for mode in [OppositeHandMode.press, .release] {
+            XCTAssertEqual(HoldTimingSliderRow.adjustedValue(
+                current: 150, direction: .increment, range: range, step: 10, mode: mode
+            ), 160)
+            XCTAssertEqual(HoldTimingSliderRow.adjustedValue(
+                current: 150, direction: .decrement, range: range, step: 10, mode: mode
+            ), 140)
+        }
+    }
 
     func testIncrementMovesDisplayedThumbTowardPreferModifiers() {
         // Displayed (inverted) position for value=180 is 120+300-180=240.

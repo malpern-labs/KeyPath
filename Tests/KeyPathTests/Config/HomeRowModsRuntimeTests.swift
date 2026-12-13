@@ -1,3 +1,4 @@
+@testable import KeyPathAppKit
 import KeyPathRulesCore
 @preconcurrency import XCTest
 
@@ -48,6 +49,29 @@ final class HomeRowModsRuntimeTests: XCTestCase {
 
     func testOnReleaseShortcuts() async throws {
         try await checkShortcuts(mode: .release)
+    }
+
+    func testOppositeHandSliderFavorsLettersOnLeftAndCopyOnRight() async throws {
+        let simulator = try SimulatorService.forTesting(simulatorPath: SimulatorFixture.requirePath())
+        for mode in [OppositeHandMode.press, .release] {
+            var collection = try catalogCollection()
+            var settings = try XCTUnwrap(collection.configuration.homeRowModsConfig)
+            settings.oppositeHandMode = mode
+            collection.isEnabled = true
+            for (position, expected) in [(0.0, "↓j ↓c ↑c ↑j"), (1.0, "↓rmet ↓c ↑c ↑rmet")] {
+                TypingFeelMapping.applySliderPosition(position, to: &settings)
+                collection.configuration = .homeRowMods(settings)
+                let config = try simulatorConfig(KanataConfiguration.generateFromCollections([collection]))
+                // C starts after the short window and ends before the long one.
+                let script = "t:300 d:j t:140 d:c t:25 u:c t:10 u:j t:300"
+                let result = try await simulator.simulateRaw(simContent: script, configPath: config)
+                let output = result.events.compactMap { event -> String? in
+                    guard case let .output(_, action, key) = event else { return nil }
+                    return "\(action.symbol)\(key)"
+                }.joined(separator: " ")
+                XCTAssertEqual(output, expected, "\(mode) at \(position)")
+            }
+        }
     }
 
     private func checkShortcuts(mode: OppositeHandMode) async throws {

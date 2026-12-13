@@ -56,11 +56,13 @@ public enum TypingFeelMapping {
         }
         let range = holdDelayRange
         guard (range.min ... range.max).contains(timing.holdDelay) else { return nil }
-        return Double(range.max - timing.holdDelay) / Double(range.max - range.min)
+        return Double(timing.holdDelay - range.min) / Double(range.max - range.min)
     }
 
     static func applySliderPosition(_ position: Double, to config: inout HomeRowModsConfig) {
-        let values = timingValues(forSliderPosition: position)
+        // Ordinary timeout activates a hold. Opposite-hand timeout emits
+        // the letter, so a longer window gives the other hand more time.
+        let values = timingValues(forSliderPosition: config.oppositeHandMode.isEnabled ? 1 - position : position)
         if config.oppositeHandMode.usesTapWindow {
             config.timing.tapWindow = values.tapWindow
         }

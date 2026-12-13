@@ -1,3 +1,4 @@
+import KeyPathRulesCore
 import SwiftUI
 
 #if os(macOS)
@@ -6,6 +7,7 @@ import SwiftUI
 
 struct HoldTimingSliderRow: View {
     @Binding var value: Int
+    let mode: OppositeHandMode
     let range: ClosedRange<Double>
     let step: Double
     let suffix: String
@@ -28,37 +30,34 @@ struct HoldTimingSliderRow: View {
         min(range.upperBound, max(range.lowerBound, Double(value)))
     }
 
-    private var invertedBinding: Binding<Double> {
+    /// Converts either way between milliseconds and track position.
+    /// Expiry emits a letter in opposite-hand modes and a modifier in Off.
+    nonisolated static func project(_ value: Double, mode: OppositeHandMode, range: ClosedRange<Double>) -> Double {
+        mode.isEnabled ? value : range.upperBound + range.lowerBound - value
+    }
+
+    private var trackBinding: Binding<Double> {
         Binding(
-            get: { range.upperBound + range.lowerBound - displayedHold },
-            set: { newInverted in
-                let raw = range.upperBound + range.lowerBound - newInverted
-                value = Int(raw)
-            }
+            get: { Self.project(displayedHold, mode: mode, range: range) },
+            set: { value = Int(Self.project($0, mode: mode, range: range).rounded()) }
         )
     }
 
-    /// Computes the new raw (non-inverted) hold-timing value produced by an
-    /// accessibility Increment/Decrement action on the displayed (inverted)
-    /// slider position. Increment always moves the *displayed* thumb toward
-    /// "Prefer modifiers" (right), matching the visual track direction,
-    /// regardless of whether that corresponds to a larger or smaller raw
-    /// value. Pulled out as a static, pure function so it can be unit
-    /// tested without going through SwiftUI's accessibility runtime.
     nonisolated static func adjustedValue(
         current value: Double,
         direction: AccessibilityAdjustmentDirection,
         range: ClosedRange<Double>,
-        step: Double
+        step: Double,
+        mode: OppositeHandMode = .off
     ) -> Double {
         let displayedDelta: Double = switch direction {
         case .increment: step
         case .decrement: -step
         @unknown default: 0
         }
-        let currentDisplayed = range.upperBound + range.lowerBound - value
+        let currentDisplayed = project(value, mode: mode, range: range)
         let newDisplayed = min(max(currentDisplayed + displayedDelta, range.lowerBound), range.upperBound)
-        return range.upperBound + range.lowerBound - newDisplayed
+        return project(newDisplayed, mode: mode, range: range)
     }
 
     var body: some View {
@@ -68,7 +67,7 @@ struct HoldTimingSliderRow: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
 
-            Slider(value: invertedBinding, in: range, step: step) { editing in
+            Slider(value: trackBinding, in: range, step: step) { editing in
                 isEditing = editing
                 if !editing {
                     onSliderReleased?()
@@ -79,7 +78,7 @@ struct HoldTimingSliderRow: View {
             .accessibilityLabel("Hold timing")
             .accessibilityValue("\(value)\(suffix)")
             .accessibilityAdjustableAction { direction in
-                let newValue = Self.adjustedValue(current: displayedHold, direction: direction, range: range, step: step)
+                let newValue = Self.adjustedValue(current: displayedHold, direction: direction, range: range, step: step, mode: mode)
                 guard newValue != displayedHold else { return }
                 value = Int(newValue)
 
@@ -97,7 +96,7 @@ struct HoldTimingSliderRow: View {
             .overlay(alignment: .top) {
                 if isEditing {
                     GeometryReader { geo in
-                        let fraction = (range.upperBound + range.lowerBound - displayedHold - range.lowerBound) / (range.upperBound - range.lowerBound)
+                        let fraction = (trackBinding.wrappedValue - range.lowerBound) / (range.upperBound - range.lowerBound)
                         let trackInset: CGFloat = 10
                         let trackWidth = geo.size.width - trackInset * 2
                         let thumbX = trackInset + trackWidth * fraction

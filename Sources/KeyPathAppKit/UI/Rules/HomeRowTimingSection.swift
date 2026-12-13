@@ -155,7 +155,7 @@ struct HomeRowTimingSection: View {
                             Text(config.oppositeHandMode.decisionWindowLabel)
                                 .font(.subheadline)
                                 .foregroundColor(.secondary)
-                            InfoTip(String(localized: "How long you have to complete a shortcut before the hold action starts."))
+                            InfoTip(decisionWindowHelp)
                         }
                         if config.showExpertTiming {
                             HStack(spacing: 16) {
@@ -610,7 +610,8 @@ struct HomeRowTimingSection: View {
                 liveTraceSection
             }
 
-            if !hrmObservability.recommendations.isEmpty {
+            // Calibration assumes timeout activates a hold. Opposite-hand expiry types a letter.
+            if usesTimedTapWindow, !hrmObservability.recommendations.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Recommendation Preview")
                         .font(.subheadline)
@@ -745,11 +746,19 @@ struct HomeRowTimingSection: View {
         config.oppositeHandMode.usesTapWindow
     }
 
+    private var decisionWindowHelp: String {
+        switch config.oppositeHandMode {
+        case .off: String(localized: "How long to hold a key before it becomes a modifier or activates a layer.")
+        case .press: String(localized: "Press a key with the other hand within this time. Otherwise, KeyPath types the letter.")
+        case .release: String(localized: "Press and release a key with the other hand within this time. Otherwise, KeyPath types the letter.")
+        }
+    }
+
     private var timingSliderAccessibilityValue: String {
         if usesTimedTapWindow {
             return String(localized: "tap window \(config.timing.tapWindow) ms, hold delay \(config.timing.holdDelay) ms")
         }
-        return String(localized: "hold delay \(config.timing.holdDelay) ms")
+        return "\(config.oppositeHandMode.decisionWindowLabel) \(config.timing.holdDelay) ms"
     }
 
     private var hasNonDefaultTiming: Bool {

@@ -71,6 +71,7 @@ struct HomeRowModsCollectionView: View {
             if showsHoldTiming {
                 HoldTimingSliderRow(
                     value: $config.timing.holdDelay,
+                    mode: config.oppositeHandMode,
                     range: holdTimingRange,
                     step: holdTimingStep,
                     suffix: " ms",
@@ -277,12 +278,15 @@ struct HomeRowModsCollectionView: View {
 
     var homeRowModsAccessibilityValue: String {
         let enabledKeys = config.enabledKeys.sorted().joined(separator: ",")
-        return "mode \(config.holdMode.displayName), layer activation \(config.layerToggleMode.displayName), enabled keys \(enabledKeys), tap window \(config.timing.tapWindow) ms, hold delay \(config.timing.holdDelay) ms, opposite hand \(config.oppositeHandMode.displayName)"
+        let tap = config.oppositeHandMode.usesTapWindow ? "tap window \(config.timing.tapWindow) ms, " : ""
+        return "mode \(config.holdMode.displayName), layer activation \(config.layerToggleMode.displayName), enabled keys \(enabledKeys), \(tap)\(config.oppositeHandMode.decisionWindowLabel) \(config.timing.holdDelay) ms, opposite hand \(config.oppositeHandMode.displayName)"
     }
 
-    /// Reset assignments to the default for the current hold mode
+    /// A single key can only turn into a modifier when opposite-hand activation is off.
     private func startTimingPreview() {
         timingPreviewTask?.cancel()
+        timingPreviewPhase = .idle
+        guard config.oppositeHandMode.usesTapWindow else { return }
         timingPreviewTask = Task { @MainActor in
             let raw = Double(config.timing.holdDelay)
             let lo = holdTimingRange.lowerBound

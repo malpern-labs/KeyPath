@@ -16534,12 +16534,13 @@
         }
       }
     },
-    "How long you have to complete a shortcut before the hold action starts." : {
+
+    "How long to hold a key before it becomes a modifier or activates a layer." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "長押しアクションが始まるまでにショートカットを完了できる時間です。"
+            "value" : "修飾キーまたはレイヤーが有効になるまでキーを長押しする時間です。"
           }
         }
       }
@@ -25930,6 +25931,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "プリセットの選択"
+          }
+        }
+      }
+    },
+    "Press and release a key with the other hand within this time. Otherwise, KeyPath types the letter." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この時間内に反対の手でキーを押して離します。時間を過ぎると文字が入力されます。"
+          }
+        }
+      }
+    },
+    "Press a key with the other hand within this time. Otherwise, KeyPath types the letter." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この時間内に反対の手でキーを押します。時間を過ぎると文字が入力されます。"
           }
         }
       }
@@ -39816,16 +39837,7 @@
         }
       }
     },
-    "hold delay %lld ms" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "長押し遅延 %lldミリ秒"
-          }
-        }
-      }
-    },
+
     "hover docs" : {
       "comment" : "Vim command meaning, shown next to its keys",
       "localizations" : {

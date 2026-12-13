@@ -154,8 +154,8 @@ final class TypingFeelMappingTests: XCTestCase {
     func testFeelEndpointsRenderEffectiveTimeoutsWithoutChangingProtection() throws {
         let cases: [(OppositeHandMode, String, String)] = [
             (.off, "tap-hold-press 250 $hold-timeout", "tap-hold-press 150 100"),
-            (.press, "tap-hold-opposite-hand $hold-timeout", "tap-hold-opposite-hand 100"),
-            (.release, "tap-hold-opposite-hand-release $hold-timeout", "tap-hold-opposite-hand-release 100")
+            (.press, "tap-hold-opposite-hand 100", "tap-hold-opposite-hand $hold-timeout"),
+            (.release, "tap-hold-opposite-hand-release 100", "tap-hold-opposite-hand-release $hold-timeout")
         ]
         for (mode, letters, modifiers) in cases {
             for idle in [0, 235] {
@@ -182,7 +182,7 @@ final class TypingFeelMappingTests: XCTestCase {
         XCTAssertNil(TypingFeelMapping.sliderPosition(for: config))
         for mode in [OppositeHandMode.press, .release] {
             config.oppositeHandMode = mode
-            XCTAssertEqual(TypingFeelMapping.sliderPosition(for: config), 0.25)
+            XCTAssertEqual(TypingFeelMapping.sliderPosition(for: config), 0.75)
         }
         XCTAssertEqual(config.timing, custom)
     }
