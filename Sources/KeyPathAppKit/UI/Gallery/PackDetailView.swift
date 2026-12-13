@@ -706,9 +706,9 @@ struct PackDetailView: View {
 
                         Spacer(minLength: 0)
 
-                        Image(systemName: "chevron.right")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.tertiary)
+                        Image(systemName: "arrow.up.forward.square")
+                            .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 8)
@@ -719,6 +719,8 @@ struct PackDetailView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier("pack-detail-dependency-\(item.pack.id)")
+                .help(String(localized: "Open \(item.pack.name)"))
             }
         }
     }

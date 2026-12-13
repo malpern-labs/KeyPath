@@ -11,7 +11,6 @@ struct KindaVimStatusBlock: View {
     @State private var appInstalled: Bool = FileManager.default
         .fileExists(atPath: "/Applications/kindaVim.app")
     @State private var showClearTelemetryConfirmation: Bool = false
-    @State private var showTerminalInfo: Bool = false
 
     private static let websiteURL = URL(string: "https://kindavim.app")!
 
@@ -66,32 +65,13 @@ struct KindaVimStatusBlock: View {
                 id: "kindavim-status-show-hints-terminals"
             )
 
-            Button {
-                withAnimation(.easeInOut(duration: 0.2)) { showTerminalInfo.toggle() }
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "chevron.right")
-                        .font(.caption2.weight(.semibold))
-                        .rotationEffect(.degrees(showTerminalInfo ? 90 : 0))
-                    Text("Setting up vim mode in Terminal")
-                        .font(.subheadline.weight(.medium))
-                    Spacer()
-                }
-                .foregroundStyle(.secondary)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("kindavim-status-terminal-info")
-
-            if showTerminalInfo {
-                Text(
-                    "Terminal apps are usually in KindaVim's ignore list. To practice vim motions there, add `bindkey -v` to your ~/.zshrc to enable zsh's built-in vi mode, then turn on \"Show vim hints in terminal apps\" above."
-                )
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.leading, 15)
-                .transition(.opacity.combined(with: .move(edge: .top)))
+            SettingsDetailRow(
+                title: String(localized: "Setting up vim mode in Terminal"), icon: "terminal",
+                action: String(localized: "Details…"), identifier: "kindavim-status-terminal-info"
+            ) {
+                Text("KindaVim usually ignores terminal apps. To use vi mode in zsh, add `bindkey -v` to `~/.zshrc` and open a new terminal session. Then turn on “Show vim hints in terminal apps” in the KindaVim pack.")
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
             }
 
             Divider()

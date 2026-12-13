@@ -5,77 +5,12 @@ import SwiftUI
     import AppKit
 #endif
 
-// MARK: - Component Card
-
-struct SystemPackComponentCard: View {
-    let icon: String
-    let identifier: String
-    let title: String
-    let summary: String
-    let isExpanded: Bool
-    let onToggle: () -> Void
-    let content: AnyView
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Button(action: onToggle) {
-                HStack(spacing: 10) {
-                    Image(systemName: icon)
-                        .font(.body.weight(.medium))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 20)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(title)
-                            .font(.body.weight(.semibold))
-                            .foregroundStyle(.primary)
-                        Text(summary)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(isExpanded ? nil : 1)
-                    }
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.tertiary)
-                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
-                        .animation(.easeInOut(duration: 0.2), value: isExpanded)
-                }
-                .padding(.vertical, 10)
-                .padding(.horizontal, 12)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier(identifier)
-
-            if isExpanded {
-                Divider()
-                    .padding(.horizontal, 12)
-                content
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 10)
-            }
-        }
-        .clipped()
-        .background(
-            RoundedRectangle(cornerRadius: 8)
-                .fill(Color(NSColor.controlBackgroundColor).opacity(0.5))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8)
-                        .strokeBorder(Color.white.opacity(0.1), lineWidth: 1)
-                )
-        )
-    }
-}
-
-// MARK: - Main Content
-
 struct VallackSystemPackContent: View {
     let navCollection: RuleCollection?
     let modsCollection: RuleCollection?
     let togglesCollection: RuleCollection?
     let isInstalled: Bool
 
-    @State private var expandedComponent: String?
     @State private var selectedLayer: String = "home"
     @State private var preHoldLayer: String?
 
@@ -152,42 +87,29 @@ struct VallackSystemPackContent: View {
 
             vallackQuickStart
 
-            // How it works
-            VStack(alignment: .leading, spacing: 6) {
-                Text("How it works")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-                    .padding(.leading, 4)
-
-                SystemPackComponentCard(
-                    icon: "hand.tap",
-                    identifier: "system-pack-card-layer-activation",
-                    title: String(localized: "Layer Activation"),
-                    summary: String(localized: "Hold either index finger to enter nav"),
-                    isExpanded: expandedComponent == "toggles",
-                    onToggle: { toggleExpanded("toggles") },
-                    content: AnyView(activatorCardContent)
-                )
-
-                SystemPackComponentCard(
-                    icon: "keyboard",
-                    identifier: "system-pack-card-top-row-modifiers",
-                    title: String(localized: "Top Row Modifiers"),
-                    summary: String(localized: "Tap for letters, hold for ⌃ ⌥ ⌘"),
-                    isExpanded: expandedComponent == "mods",
-                    onToggle: { toggleExpanded("mods") },
-                    content: AnyView(modsCardContent)
-                )
-
-                SystemPackComponentCard(
-                    icon: "arrow.up.and.down.and.arrow.left.and.right",
-                    identifier: "system-pack-card-navigation-mappings",
-                    title: String(localized: "Navigation Mappings"),
-                    summary: String(localized: "\(navCollection?.mappings.count ?? 0) keys — arrows, clipboard, tabs"),
-                    isExpanded: expandedComponent == "nav",
-                    onToggle: { toggleExpanded("nav") },
-                    content: AnyView(navCardContent)
-                )
+            SettingsSection(title: String(localized: "How it works")) {
+                SettingsCard {
+                    VStack(alignment: .leading, spacing: SettingsDesign.rowGap) {
+                        SettingsDetailRow(
+                            title: String(localized: "Layer Activation"), icon: "hand.tap",
+                            action: String(localized: "Details…"), identifier: "system-pack-card-layer-activation",
+                            status: String(localized: "Hold either index finger to enter nav")
+                        ) { activatorCardContent }
+                        Divider()
+                        SettingsDetailRow(
+                            title: String(localized: "Top Row Modifiers"), icon: "keyboard",
+                            action: String(localized: "Details…"), identifier: "system-pack-card-top-row-modifiers",
+                            status: String(localized: "Tap for letters, hold for ⌃ ⌥ ⌘")
+                        ) { modsCardContent }
+                        Divider()
+                        SettingsDetailRow(
+                            title: String(localized: "Navigation Mappings"), icon: "arrow.up.and.down.and.arrow.left.and.right",
+                            action: String(localized: "Details…"), identifier: "system-pack-card-navigation-mappings",
+                            status: String(localized: "\(navCollection?.mappings.count ?? 0) keys — arrows, clipboard, tabs")
+                        ) { navCardContent }
+                        .disabled(navCollection == nil)
+                    }
+                }
             }
         }
     }
@@ -359,12 +281,6 @@ struct VallackSystemPackContent: View {
                     }
                 )
             }
-        }
-    }
-
-    private func toggleExpanded(_ id: String) {
-        withAnimation(.easeInOut(duration: 0.2)) {
-            expandedComponent = expandedComponent == id ? nil : id
         }
     }
 }

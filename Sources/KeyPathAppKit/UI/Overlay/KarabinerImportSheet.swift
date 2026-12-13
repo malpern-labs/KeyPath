@@ -24,6 +24,7 @@ struct KarabinerImportSheet: View {
     @State private var errorMessage: String?
     @State private var showFilePicker = false
     @State private var showSkippedRules = false
+    @State private var skippedRulesHeight: CGFloat = 320
     @State private var pasteDebounceTask: Task<Void, Never>?
 
     private let converterService = KarabinerConverterService()
@@ -323,32 +324,6 @@ struct KarabinerImportSheet: View {
                     }
                 }
 
-                // Skipped Rules
-                if !result.skippedRules.isEmpty {
-                    DisclosureGroup(isExpanded: $showSkippedRules) {
-                        ForEach(result.skippedRules) { skipped in
-                            HStack(alignment: .top, spacing: 8) {
-                                Image(systemName: "exclamationmark.triangle")
-                                    .foregroundStyle(.orange)
-                                    .font(.caption)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(skipped.description)
-                                        .font(.caption)
-                                        .fontWeight(.medium)
-                                    Text(skipped.reason)
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                            .padding(.vertical, 2)
-                        }
-                    } label: {
-                        Text("\(result.skippedRules.count) skipped rules")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
                 // Warnings
                 ForEach(result.warnings, id: \.self) { warning in
                     HStack(alignment: .top, spacing: 8) {
@@ -401,11 +376,56 @@ struct KarabinerImportSheet: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            if !result.skippedRules.isEmpty {
+                Spacer(minLength: 0)
+                Button("Skipped Rules…") { showSkippedRules = true }
+                    .settingsAction()
+                    .accessibilityIdentifier("karabiner-import-skipped-rules")
+                    .accessibilityValue(Text("\(result.skippedRules.count) skipped rules"))
+                    .popover(isPresented: $showSkippedRules) {
+                        skippedRulesDetails(result)
+                    }
+            }
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(converted > 0 ? Color.green.opacity(0.1) : Color.orange.opacity(0.1))
         .clipShape(.rect(cornerRadius: 8))
+    }
+
+    // Keep the review visible and its selections intact while inspecting skipped rules.
+    private func skippedRulesDetails(_ result: KarabinerConversionResult) -> some View {
+        VStack(alignment: .leading, spacing: SettingsDesign.rowGap) {
+            Text("\(result.skippedRules.count) skipped rules")
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+            ScrollView {
+                VStack(alignment: .leading, spacing: SettingsDesign.rowGap) {
+                    ForEach(result.skippedRules) { skipped in
+                        VStack(alignment: .leading, spacing: SettingsDesign.labelGap) {
+                            Text(skipped.description).fontWeight(.medium)
+                            Text(skipped.reason).foregroundStyle(.secondary)
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: CGFloat.self) { min(320, ceil($0.size.height)) } action: {
+                    skippedRulesHeight = $0
+                }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(height: skippedRulesHeight)
+            HStack {
+                Spacer()
+                Button("Done") { showSkippedRules = false }
+                    .keyboardShortcut(.defaultAction)
+                    .accessibilityIdentifier("karabiner-import-skipped-rules-done")
+            }
+        }
+        .padding(SettingsDesign.cardInset)
+        .frame(width: 420)
     }
 
     private func sectionHeader(_ title: String, count: Int) -> some View {
