@@ -1460,6 +1460,16 @@
         }
       }
     },
+    "%@ · Taps %lld · Holds %lld" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · タップ %lld回 · 長押し %lld回"
+          }
+        }
+      }
+    },
     "%@ — Unsupported" : {
       "localizations" : {
         "ja" : {
@@ -6025,6 +6035,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "利用可能なレイヤー"
+          }
+        }
+      }
+    },
+    "Average %lld ms" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "平均 %lldミリ秒"
           }
         }
       }
@@ -20995,6 +21015,16 @@
         }
       }
     },
+    "Live decisions are available, but stats require Kanata's hrm-stats capability." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "判定はリアルタイムで表示できますが、統計にはKanataのhrm-stats機能が必要です。"
+          }
+        }
+      }
+    },
     "Shorter delay" : {
       "localizations" : {
         "ja" : {
@@ -32314,6 +32344,36 @@
         }
       }
     },
+    "Stats are unavailable because HRM telemetry is disabled in the active runtime config." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在の設定ではHRMテレメトリが無効なため、統計を利用できません。"
+          }
+        }
+      }
+    },
+    "Stats are unavailable because this Kanata build does not advertise HRM telemetry." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このKanataビルドはHRMテレメトリに対応していないため、統計を利用できません。"
+          }
+        }
+      }
+    },
+    "Stats are unavailable until Kanata reports HRM telemetry support." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KanataがHRMテレメトリへの対応を通知するまで統計を利用できません。"
+          }
+        }
+      }
+    },
     "Status" : {
       "comment" : "Settings tab",
       "localizations" : {
@@ -35780,6 +35840,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "別の検索語を試すか、フィルタをクリアしてください。"
+          }
+        }
+      }
+    },
+    "Try a letter and a shortcut. These counts show how KeyPath interpreted each press. Only you can tell whether it matched what you meant." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文字とショートカットを試してください。各キー入力をKeyPathがどう判定したかを示す回数です。意図した操作と一致するか確認してください。"
           }
         }
       }

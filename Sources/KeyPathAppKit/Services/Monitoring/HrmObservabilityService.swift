@@ -27,13 +27,6 @@ final class HrmObservabilityService {
         }
     }
 
-    enum CalibrationState: Equatable, Sendable {
-        case idle
-        case running
-        case completed
-        case failed(String)
-    }
-
     struct ReasonSummary: Identifiable, Equatable, Sendable {
         let reason: KanataHrmDecisionReason
         let count: Int
@@ -48,25 +41,11 @@ final class HrmObservabilityService {
         let decisions: Int
         let tapCount: Int
         let holdCount: Int
-        let avgLatencyMs: Int
+        let avgLatencyMs: Int?
         let topReason: KanataHrmDecisionReason?
 
         var id: String {
             key
-        }
-    }
-
-    struct TimingRecommendation: Identifiable, Equatable, Sendable {
-        let id: String
-        let title: String
-        let details: String
-        let holdDelayDeltaMs: Int
-        let tapWindowDeltaMs: Int
-        let tapOffsetDeltaMsByKey: [String: Int]
-        let holdOffsetDeltaMsByKey: [String: Int]
-
-        var hasEffect: Bool {
-            holdDelayDeltaMs != 0 || tapWindowDeltaMs != 0 || !tapOffsetDeltaMsByKey.isEmpty || !holdOffsetDeltaMsByKey.isEmpty
         }
     }
 
@@ -76,12 +55,6 @@ final class HrmObservabilityService {
     private(set) var recentTraceEvents: [KanataHrmTraceEvent] = []
     private(set) var topReasons: [ReasonSummary] = []
     private(set) var perKeyBreakdown: [KeyBreakdown] = []
-    private(set) var recommendations: [TimingRecommendation] = []
-    private(set) var calibrationState: CalibrationState = .idle
-    private(set) var calibrationRemainingSeconds: Int = 0
-    private(set) var calibrationStartedAt: Date?
-    private(set) var calibrationFinishedAt: Date?
-
     var supportsHrmStats: Bool {
         advertisedCapabilities.contains("hrm-stats")
     }
@@ -98,10 +71,8 @@ final class HrmObservabilityService {
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private var isMonitoring = false
     @ObservationIgnored private var statsPollTask: Task<Void, Never>?
-    @ObservationIgnored private var calibrationTask: Task<Void, Never>?
     @ObservationIgnored private var breakdownRebuildTask: Task<Void, Never>?
     @ObservationIgnored private var statsConsecutiveFailureCount = 0
-    @ObservationIgnored private var calibrationRunToken = UUID()
     @ObservationIgnored private var didLogTraceTruncation = false
 
     private let maxTraceEvents = 1000
@@ -136,14 +107,6 @@ final class HrmObservabilityService {
             perKeyBreakdown = buildPerKeyBreakdown(from: traces)
         }
 
-        func _testBuildRecommendations() -> [TimingRecommendation] {
-            buildRecommendations(stats: latestStats, traces: recentTraceEvents)
-        }
-
-        func _testSetRecommendations(_ values: [TimingRecommendation]) {
-            recommendations = values
-        }
-
         func _testSetAvailability(_ value: AvailabilityState) {
             availability = value
         }
@@ -155,7 +118,6 @@ final class HrmObservabilityService {
 
     deinit {
         statsPollTask?.cancel()
-        calibrationTask?.cancel()
         breakdownRebuildTask?.cancel()
     }
 
@@ -169,94 +131,17 @@ final class HrmObservabilityService {
     func stopMonitoring() {
         statsPollTask?.cancel()
         statsPollTask = nil
-        calibrationTask?.cancel()
-        calibrationTask = nil
         breakdownRebuildTask?.cancel()
         breakdownRebuildTask = nil
         statsConsecutiveFailureCount = 0
         isMonitoring = false
-        calibrationRunToken = UUID()
-        calibrationState = .idle
-        calibrationRemainingSeconds = 0
-    }
-
-    func startCalibration(durationSeconds: Int = 60) {
-        guard isMonitoring else {
-            calibrationState = .failed(String(localized: "The remapping engine is not being monitored."))
-            return
-        }
-        guard supportsHrmStats else {
-            calibrationState = .failed(String(localized: "HRM telemetry is not supported by the current Kanata build."))
-            return
-        }
-
-        calibrationTask?.cancel()
-        let runToken = UUID()
-        calibrationRunToken = runToken
-        calibrationState = .running
-        calibrationRemainingSeconds = max(1, durationSeconds)
-        calibrationStartedAt = now()
-        calibrationFinishedAt = nil
-        recommendations = []
-        recentTraceEvents.removeAll(keepingCapacity: true)
-        didLogTraceTruncation = false
-
-        calibrationTask = Task { [weak self, runToken] in
-            guard let self else { return }
-            let client = KanataTCPClient(timeout: 3.0)
-            defer {
-                Task {
-                    await client.cancelInflightAndCloseConnection()
-                }
-            }
-
-            if supportsHrmStats {
-                do {
-                    try await client.resetHrmStats()
-                } catch {
-                    guard calibrationRunToken == runToken else { return }
-                    calibrationRemainingSeconds = 0
-                    calibrationState = .failed(String(localized: "Failed to reset HRM stats: \(error.localizedDescription)"))
-                    return
-                }
-            }
-
-            for second in stride(from: calibrationRemainingSeconds, through: 1, by: -1) {
-                guard calibrationRunToken == runToken else { return }
-                calibrationRemainingSeconds = second
-                do {
-                    try await Task.sleep(for: .seconds(1))
-                } catch is CancellationError {
-                    guard calibrationRunToken == runToken else { return }
-                    calibrationRemainingSeconds = 0
-                    calibrationState = .idle
-                    return
-                } catch {
-                    continue
-                }
-            }
-            guard calibrationRunToken == runToken else { return }
-            calibrationRemainingSeconds = 0
-
-            await refreshStats(using: client)
-            guard calibrationRunToken == runToken else { return }
-            recommendations = buildRecommendations(stats: latestStats, traces: recentTraceEvents)
-            calibrationFinishedAt = now()
-            calibrationState = .completed
-        }
-    }
-
-    func applyRecommendations(to config: inout HomeRowModsConfig) {
-        for recommendation in recommendations where recommendation.hasEffect {
-            apply(recommendation: recommendation, to: &config)
-        }
     }
 
     func refreshNow() {
         guard isMonitoring else { return }
         Task { [weak self] in
             guard let self else { return }
-            await refreshStats(using: nil)
+            await refreshStats()
         }
     }
 
@@ -300,7 +185,7 @@ final class HrmObservabilityService {
         statsPollTask = Task { [weak self] in
             guard let self else { return }
             while !Task.isCancelled {
-                await refreshStats(using: nil)
+                await refreshStats()
                 if Task.isCancelled { return }
                 try? await Task.sleep(for: currentStatsPollInterval())
             }
@@ -347,7 +232,6 @@ final class HrmObservabilityService {
                 latestStats = nil
                 topReasons = []
                 perKeyBreakdown = []
-                recommendations = []
             }
         }
     }
@@ -401,18 +285,12 @@ final class HrmObservabilityService {
         }
     }
 
-    private func refreshStats(using existingClient: KanataTCPClient?) async {
+    private func refreshStats() async {
         guard supportsHrmStats else { return }
         guard isMonitoring else { return }
 
-        let client = existingClient ?? KanataTCPClient(timeout: 2.0)
-        defer {
-            if existingClient == nil {
-                Task {
-                    await client.cancelInflightAndCloseConnection()
-                }
-            }
-        }
+        let client = KanataTCPClient(timeout: 2.0)
+        defer { Task { await client.cancelInflightAndCloseConnection() } }
 
         do {
             let stats = try await client.requestHrmStats()
@@ -498,7 +376,7 @@ final class HrmObservabilityService {
             }
             let holdCount = events.count - tapCount
             let latencies = events.compactMap(\.decideLatencyMs)
-            let average = latencies.isEmpty ? 0 : Int(Double(latencies.reduce(0, +)) / Double(latencies.count))
+            let average = latencies.isEmpty ? nil : Int(Double(latencies.reduce(0, +)) / Double(latencies.count))
 
             let topReason = Dictionary(grouping: events, by: \.reason)
                 .max { lhs, rhs in
@@ -520,113 +398,8 @@ final class HrmObservabilityService {
         }
     }
 
-    private func buildRecommendations(
-        stats: KanataHrmStatsSnapshot?,
-        traces: [KanataHrmTraceEvent]
-    ) -> [TimingRecommendation] {
-        guard let stats, stats.decisionsTotal > 0 else { return [] }
-
-        var generated: [TimingRecommendation] = []
-        let total = Double(stats.decisionsTotal)
-        let releaseRate = Double(stats.reasonCounts.releaseBeforeTimeout) / total
-        let timeoutRate = Double(stats.reasonCounts.timeout) / total
-
-        if releaseRate >= 0.25, releaseRate > timeoutRate + 0.1 {
-            generated.append(
-                TimingRecommendation(
-                    id: "reduce-hold-delay-release-before-decide",
-                    title: String(localized: "Reduce hold delay slightly"),
-                    details: String(localized: "High release-before-decide rates suggest hold activation is arriving too late. Try making hold activation a bit faster."),
-                    holdDelayDeltaMs: -10,
-                    tapWindowDeltaMs: 0,
-                    tapOffsetDeltaMsByKey: [:],
-                    holdOffsetDeltaMsByKey: [:]
-                )
-            )
-        } else if timeoutRate >= 0.25 {
-            generated.append(
-                TimingRecommendation(
-                    id: "increase-hold-delay-timeout",
-                    title: String(localized: "Increase hold delay"),
-                    details: String(localized: "Timeout-driven holds are high. Increase hold delay to reduce accidental modifier activation during regular typing."),
-                    holdDelayDeltaMs: 10,
-                    tapWindowDeltaMs: 5,
-                    tapOffsetDeltaMsByKey: [:],
-                    holdOffsetDeltaMsByKey: [:]
-                )
-            )
-        }
-
-        let accidentalReasons: Set<KanataHrmDecisionReason> = [.releaseBeforeTimeout, .sameHandRoll, .unknownHand]
-        let accidentalByKey = traces.reduce(into: [String: Int]()) { partialResult, trace in
-            guard accidentalReasons.contains(trace.reason) else { return }
-            let normalized = trace.key.lowercased()
-            guard HomeRowModsConfig.allKeys.contains(normalized) else { return }
-            partialResult[normalized, default: 0] += 1
-        }
-
-        let clusteredKeys = accidentalByKey
-            .filter { $0.value >= 3 }
-            .sorted { lhs, rhs in
-                if lhs.value == rhs.value {
-                    return lhs.key < rhs.key
-                }
-                return lhs.value > rhs.value
-            }
-            .prefix(3)
-
-        if !clusteredKeys.isEmpty {
-            var tapOffsets: [String: Int] = [:]
-            let preview = clusteredKeys.map { "\($0.key.uppercased()) (\($0.value))" }.joined(separator: ", ")
-            for key in clusteredKeys.map(\.key) {
-                tapOffsets[key] = 15
-            }
-
-            generated.append(
-                TimingRecommendation(
-                    id: "per-key-tap-offset-cluster",
-                    title: String(localized: "Add per-key tap offsets"),
-                    details: String(localized: "Accidental decisions are clustered on \(preview). Add a small per-key tap offset for those keys."),
-                    holdDelayDeltaMs: 0,
-                    tapWindowDeltaMs: 0,
-                    tapOffsetDeltaMsByKey: tapOffsets,
-                    holdOffsetDeltaMsByKey: [:]
-                )
-            )
-        }
-
-        return generated
-    }
-
-    private func apply(recommendation: TimingRecommendation, to config: inout HomeRowModsConfig) {
-        config.timing.holdDelay = clamp(config.timing.holdDelay + recommendation.holdDelayDeltaMs, min: 60, max: 400)
-        config.timing.tapWindow = clamp(config.timing.tapWindow + recommendation.tapWindowDeltaMs, min: 60, max: 400)
-
-        for (key, delta) in recommendation.tapOffsetDeltaMsByKey {
-            let next = (config.timing.tapOffsets[key] ?? 0) + delta
-            if next == 0 {
-                config.timing.tapOffsets.removeValue(forKey: key)
-            } else {
-                config.timing.tapOffsets[key] = clamp(next, min: -100, max: 200)
-            }
-        }
-
-        for (key, delta) in recommendation.holdOffsetDeltaMsByKey {
-            let next = (config.timing.holdOffsets[key] ?? 0) + delta
-            if next == 0 {
-                config.timing.holdOffsets.removeValue(forKey: key)
-            } else {
-                config.timing.holdOffsets[key] = clamp(next, min: -100, max: 200)
-            }
-        }
-    }
-
     private func isLikelyRuntimeDisabled(_ error: Error) -> Bool {
         let message = String(describing: error).lowercased()
         return message.contains("disabled") || message.contains("not enabled")
-    }
-
-    private func clamp(_ value: Int, min: Int, max: Int) -> Int {
-        Swift.max(min, Swift.min(max, value))
     }
 }

@@ -572,48 +572,24 @@ struct HomeRowTimingSection: View {
                     .accessibilityValue(hrmObservability.availability.displayName)
             }
 
-            Text("Live observability for home-row tap/hold decisions. Use calibration to preview conservative timing suggestions before applying.")
+            Text("Try a letter and a shortcut. These counts show how KeyPath interpreted each press. Only you can tell whether it matched what you meant.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
-            HStack(spacing: 8) {
-                Button("Start 60s Calibration") {
-                    hrmObservability.startCalibration(durationSeconds: 60)
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(!hrmObservability.supportsHrmStats || hrmObservability.calibrationState == .running)
-                .accessibilityIdentifier("home-row-mods-hrm-start-calibration-button")
-                .accessibilityHint(hrmCalibrationButtonAccessibilityHint)
-
-                Button("Refresh Stats") {
-                    hrmObservability.refreshNow()
-                }
-                .buttonStyle(.bordered)
-                .disabled(!hrmObservability.supportsHrmStats)
-                .accessibilityIdentifier("home-row-mods-hrm-refresh-stats-button")
-                .accessibilityHint(hrmRefreshButtonAccessibilityHint)
+            Button("Refresh Stats") {
+                hrmObservability.refreshNow()
             }
+            .buttonStyle(.bordered)
+            .disabled(!hrmObservability.supportsHrmStats)
+            .accessibilityIdentifier("home-row-mods-hrm-refresh-stats-button")
+            .accessibilityHint(hrmRefreshButtonAccessibilityHint)
 
             if !hrmObservability.supportsHrmStats {
                 Text(hrmStatsUnavailableMessage)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("home-row-mods-hrm-stats-unavailable")
-            }
-
-            if hrmObservability.calibrationState == .running {
-                Text("Calibration running: \(hrmObservability.calibrationRemainingSeconds)s remaining")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("home-row-mods-hrm-calibration-running")
-            } else if case let .failed(message) = hrmObservability.calibrationState {
-                Text(message)
-                    .font(.caption)
-                    .foregroundStyle(.red)
-                    .accessibilityIdentifier("home-row-mods-hrm-calibration-error")
-            }
-
-            if let stats = hrmObservability.latestStats {
+            } else if let stats = hrmObservability.latestStats {
                 hrmStatsSummary(stats)
             } else {
                 Text("No HRM stats available yet. Trigger some typing activity, then refresh stats.")
@@ -623,34 +599,6 @@ struct HomeRowTimingSection: View {
 
             if !hrmObservability.recentTraceEvents.isEmpty {
                 liveTraceSection
-            }
-
-            // Calibration assumes timeout activates a hold. Opposite-hand expiry types a letter.
-            if usesTimedTapWindow, !hrmObservability.recommendations.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Recommendation Preview")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    ForEach(hrmObservability.recommendations) { recommendation in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(recommendation.title)
-                                .font(.caption.weight(.semibold))
-                            Text(recommendation.details)
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                        }
-                        .padding(.vertical, 2)
-                    }
-
-                    Button("Apply Suggestions") {
-                        var updatedConfig = config
-                        hrmObservability.applyRecommendations(to: &updatedConfig)
-                        config = updatedConfig
-                        updateConfig()
-                    }
-                    .buttonStyle(.bordered)
-                    .accessibilityIdentifier("home-row-mods-hrm-apply-suggestions-button")
-                }
             }
         }
     }
@@ -680,9 +628,12 @@ struct HomeRowTimingSection: View {
                     Text("Per-Key Breakdown")
                         .font(.caption.weight(.semibold))
                     ForEach(hrmObservability.perKeyBreakdown) { breakdown in
-                        Text(
-                            "\(breakdown.key.uppercased()): \(breakdown.tapCount) tap / \(breakdown.holdCount) hold • \(breakdown.avgLatencyMs)ms avg"
-                        )
+                        HStack {
+                            Text("\(breakdown.key.uppercased()) · Taps \(breakdown.tapCount) · Holds \(breakdown.holdCount)")
+                            if let average = breakdown.avgLatencyMs {
+                                Text("Average \(average) ms")
+                            }
+                        }
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     }
@@ -802,26 +753,16 @@ struct HomeRowTimingSection: View {
     private var hrmStatsUnavailableMessage: String {
         switch hrmObservability.availability {
         case .traceOnly:
-            String(localized: "Live decisions are available, but stats and calibration require Kanata's hrm-stats capability.")
+            String(localized: "Live decisions are available, but stats require Kanata's hrm-stats capability.")
         case .unsupported:
-            String(localized: "Stats and calibration are unavailable because this Kanata build does not advertise HRM telemetry.")
+            String(localized: "Stats are unavailable because this Kanata build does not advertise HRM telemetry.")
         case .unknown:
-            String(localized: "Stats and calibration are unavailable until Kanata reports HRM telemetry support.")
+            String(localized: "Stats are unavailable until Kanata reports HRM telemetry support.")
         case .disabledInRuntimeConfig:
-            String(localized: "Stats and calibration are unavailable because HRM telemetry is disabled in the active runtime config.")
+            String(localized: "Stats are unavailable because HRM telemetry is disabled in the active runtime config.")
         case .supported:
             ""
         }
-    }
-
-    private var hrmCalibrationButtonAccessibilityHint: String {
-        if hrmObservability.calibrationState == .running {
-            return String(localized: "Calibration is already running.")
-        }
-        if !hrmObservability.supportsHrmStats {
-            return hrmStatsUnavailableMessage
-        }
-        return String(localized: "Starts a 60 second home row mods calibration.")
     }
 
     private var hrmRefreshButtonAccessibilityHint: String {
