@@ -82,6 +82,13 @@ struct WindowSnappingView: View {
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer(minLength: 0)
+                        Button("More shortcuts") { showingShortcuts = true }
+                            .settingsAction()
+                            .fixedSize()
+                            .accessibilityIdentifier("window-snapping-more-shortcuts")
+                            .popover(isPresented: $showingShortcuts) {
+                                shortcutReference
+                            }
                     }
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
                         ForEach(zones, id: \.rawValue) { zone in
@@ -104,13 +111,6 @@ struct WindowSnappingView: View {
                             .accessibilityIdentifier("window-snapping-preview-\(zone.rawValue)")
                         }
                     }
-                    Button("More shortcuts") { showingShortcuts = true }
-                        .settingsAction()
-                        .accessibilityIdentifier("window-snapping-more-shortcuts")
-                        .popover(isPresented: $showingShortcuts) {
-                            shortcutReference
-                        }
-                        .frame(maxWidth: .infinity, alignment: .trailing)
                 }
             }
         }
