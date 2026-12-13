@@ -4,7 +4,7 @@ December 12, 2026 · Proposed milestones · Original assessment [e3e37c45c](http
 
 **Goal for 1.5.2** — Preserve ordinary typing and the user's existing shortcuts through import, edits, updates and recovery. Keep the session worker architecture. Defer new engine features.
 
-## Progress · December 12, 2026
+## Progress · December 13, 2026
 
 Update this table in every batch. Link the PRs, record the revision actually tested and separate local tests, CI, installed checks and live input. Keep open items visible until they have evidence.
 
@@ -16,14 +16,24 @@ Update this table in every batch. Link the PRs, record the revision actually tes
 | 3 · [Settings sheets](https://github.com/malpern-labs/KeyPath/pull/1694) | Merged as `9ddf407e8` after CI and queue. Candidate `8d4ff8155` passed 5,642 full tests on the combined code. The focused run covered both settings snapshots and 14 backup checks. | Guest verified opening and cancellation. Batch 4 covers confirmed restore. The debug-only Experimental sheet still needs live coverage. |
 | 4 · [Import safety](https://github.com/malpern-labs/KeyPath/pull/1696), [semicolon keys](https://github.com/malpern-labs/KeyPath/pull/1697) | Importer `e980729c` passed 56 focused and 5,633 full tests. Kanata rejected all six prefixed source examples and accepted the supported sibling. Tokenizer `7430b7e1` passed 90 focused and 5,640 full tests after a review fix for mixed block and line comments. | Bare virtual keys passed on the deployed build. Held modifiers and physical sleep remain separate. |
 | 5 · [Permission guidance](https://github.com/malpern-labs/KeyPath/pull/1699), [test arguments](https://github.com/malpern-labs/KeyPath/pull/1700), [Gallery Undo](https://github.com/malpern-labs/KeyPath/pull/1701) | Checked 65 local references and 13 window actions. Full gates passed for runner `c93fb296` and Gallery `39a2224b`. Gallery completed all 27 focused parallel cases. On the signed batch 4 build, conflict cancellation and live restore passed. Rapid toggling reproduced a stale Undo banner. | Verified on signed master below. Separately disabled rules are outside pack Undo. Guides still need publication review. |
-| 6 · [Function guide](https://github.com/malpern-labs/KeyPath/pull/1703), [CI isolation](https://github.com/malpern-labs/KeyPath/pull/1704), [screenshots](https://github.com/malpern-labs/KeyPath/pull/1705) | Merged through `4e6500a9f`. Checked 20 bindings against 1.5.1 and master. Reproduced six broken screenshot references with Jekyll. Five fixed here, one already fixed on master. Offline help stayed byte-identical. | Review the public permission copy before publishing. Physical lid test requires the Air. |
+| 6 · [Function guide](https://github.com/malpern-labs/KeyPath/pull/1703), [CI isolation](https://github.com/malpern-labs/KeyPath/pull/1704), [screenshots](https://github.com/malpern-labs/KeyPath/pull/1705) | Merged through `4e6500a9f`. Checked 20 bindings against 1.5.1 and master. Reproduced six broken screenshot references with Jekyll. Five fixed here, one already fixed on master. Offline help stayed byte-identical. | Review the public permission copy before publishing. Physical lid test passed in batch 7. |
 
-### Batch 6 follow-up · Release on hold
+### Batch 7 · December 13
+
+- **Physical lid check passed on signed `c40da15c3`.** On the US layout, Micah observed ™ from Option–2 before closing the Air and ™ followed by 2 after reopening it. macOS recorded clamshell sleep at 08:08:58 Pacific and lid wake 21 seconds later. The app PID stayed 51562. The worker changed from 52003 to 58881 and reported running on the base layer. This confirms the shortcut and modifier release on this internal build.
+- **Setup.** [#1710](https://github.com/malpern-labs/KeyPath/pull/1710) waits for fresh permission evidence before moving on and keeps restart guidance during an inconclusive refresh. The Air slept during discovery. The Mini passed 5,655 tests with snapshots on the same Git tree, including five new regression tests.
+- **Development loop.** [#1709](https://github.com/malpern-labs/KeyPath/pull/1709) adds a preflight to the fresh guest instructions. Check the Mini’s registered repository, clean build receipt, ZIP hash and branch tip before admission. Bash and zsh each passed ten isolated source checks and eight simulated admissions. The focused Swift run enumerated 36 cases but reported zero passes. Track parallel XCTest progress separately from explicit pass records and preserve the crash checks.
+- **Public guidance.** Hold bulk publication. Against the 1.5.1 site at `f4d82e47`, the review found 23 Markdown differences and one shared screenshot. Review permission labels, the window management second-grant claim, six screenshot links and the lab tools caption. Hold new settings labels, the keymap image and stricter importer guarantees for their matching release. Compare the shared `offline-help/1.5` manifest separately and preserve 76 site-only assets.
+- **Signed build.** Both PRs merged through `1278105c3`. The Air passed Developer ID signature verification, configuration validation and the runtime readiness check. The ZIP SHA-256 is `63f50047998285726255e6b6882bc249db832bb9b5143037bff218fb58fbc99c`. Executable SHA-256 is `887fa132a5e3a02ca070ae9013dc7a69ee2527c415b808b0e40c881f86954edb`.
+- **Fresh macOS 27 guest passed.** The new preflight fetched the exact revision before admission. On `cbx_6a8dc59496a6`, normal consent passed and the runtime verified in 1.78 seconds without manual relaunch. Samples 15 seconds apart showed the same app and single UID 502 worker with no repeated Accessibility/Summary transitions. Virtual Q yielded q, then a after remapping, then a after reopening. Cleanup returned 0, the base verified, and no VM or staged copy remained. The lab still warns about a stale shared checkout and historical nonzero cleanups. This run exercised virtual input only.
+- **Settings and catalog.** The audit found more disclosures in Window Snapping, timing and Home Row controls, dependent rules, KindaVim, Vallack and skipped imports. Use a named button for the shortcut reference and skipped rules, inline controls for simple values, anchored help for explanations and sheets for larger tasks. Keep keystroke sequences readable.
+
+### Batch 6 follow-up · First-run issue
 
 - [Function key settings](https://github.com/malpern-labs/KeyPath/pull/1706) and [the evidence update](https://github.com/malpern-labs/KeyPath/pull/1707) merged. The Air received a single signed internal deployment of `c40da15c3`. Signature and configuration checks passed. The worker was running when the Air was unlocked.
 - Guest `cbx_dffe99ed8a03` used archive SHA-256 `8d563b64c8eab1bcdadeb18b57a374471fa52806f998feea66e918c16dcc92dc` and executable SHA-256 `87ff44a4c90a91600ba8a96fc562fa697f15bc81cafe34e923d25376ef0e50ab`.
 - **First-run Setup needs a fix.** The matching macOS 27.2.1 guest completed permission consent but timed out waiting for the worker. Setup repeatedly switched between Accessibility and Summary. A manual relaunch restored one worker and a ready status. The first affected revision is unknown.
-- **Remapping remains unverified on this build.** Only baseline Q was captured before the transport failed and the lease expired. The lab confirmed cleanup succeeded and the base still verifies. Repeat normal consent, automatic worker startup and Q → A before and after relaunch on a fresh guest.
+- **Remapping remains unverified on this build.** Only baseline Q was captured before the transport failed and the lease expired. The lab confirmed cleanup succeeded and the base still verifies. Batch 7 repeated these checks on the fix.
 - **Development loop.** The nine isolated portable checks ran in 1.04 seconds on #1704 and 0.62 seconds on #1706. Keep two CI runners. Check the Mini has the candidate commit before admission and let the Mini finish verification and cleanup independently of the Air’s connection. Measure Rust rebuilds before changing caches.
 
 ### Batch 6 verification · December 12
@@ -43,7 +53,7 @@ All four PRs, including [the plan](https://github.com/malpern-labs/KeyPath/pull/
 
 ### Settings conventions
 
-Keep toggles and pickers in the row. Use an info button for brief help. For history, diagnostics and other tasks that need space, use `SettingsDetailRow` with a labeled trailing button and a native sheet. Leave the main page in place, provide Done, and confirm destructive actions in the sheet. Keep status visible without expanding the list.
+Apply these conventions across Settings and the entire catalog, including pack details and dialogs. Avoid disclosure triangles and right-chevron rows. Keep toggles and pickers in the row. Use an info button for brief help. For history, diagnostics and other tasks that need space, use `SettingsDetailRow` with a labeled trailing button and a native sheet. Leave the main page in place, provide Done, and confirm destructive actions in the sheet. Keep status visible without expanding the list.
 
 ### Verification details
 
@@ -82,13 +92,13 @@ Follow the [parallel development workflow](../ITERATION_WORKFLOW.md#parallel-dev
 ## 1.5.2 priorities
 
 1. **Protect Karabiner mappings.** [PR #1684](https://github.com/malpern-labs/KeyPath/pull/1684) rejects required input modifiers that would disappear or change sides. In a signed guest, Q → A survived import and relaunch while the rejected Fn-E and Right Command-R triggers left E and R unchanged. [PR #1687](https://github.com/malpern-labs/KeyPath/pull/1687) skips incomplete macros and unrepresentable output combinations. [PR #1690](https://github.com/malpern-labs/KeyPath/pull/1690) rejects unsupported nonempty optional modifier lists. Batch 4 limits complex triggers to no mandatory modifiers and an explicit optional list of `["any"]`. Simple substitutions still work. Skip launcher commands that would change the gesture. An all-skipped import must leave a named collection intact. Compare preview, CLI result, saved rules and generated configuration.
-2. **Complete [#747](https://github.com/malpern-labs/KeyPath/issues/747).** On December 12 the macOS 27.3 guest retained permission and Q → A through the public Sparkle update from 1.5.0 to 1.5.1. Revocation and reapproval, logout with Setup open and automatic login after reboot also passed. Same-boot sign-in passed in batch 6 on a separate 27.2.1 guest. The 27.3 upgrade guest did not exercise that transition. The physical Air lid check remains open. Record Option + 2 on the US layout before lid close and after wake, followed by an unmodified 2. Repeat the update check after 1.5.2 ships.
+2. **Complete [#747](https://github.com/malpern-labs/KeyPath/issues/747).** On December 12 the macOS 27.3 guest retained permission and Q → A through the public Sparkle update from 1.5.0 to 1.5.1. Revocation and reapproval, logout with Setup open and automatic login after reboot also passed. Same-boot sign-in passed in batch 6 on a separate 27.2.1 guest. The 27.3 upgrade guest did not exercise that transition. The physical Option–2 check passed on the Air in batch 7. Repeat the update check after 1.5.2 ships.
 3. **Correct public guidance.** Align README, site, onboarding and migration instructions with the signed-in session and Secure Input limits. Distinguish System and QWERTY from alternative keymaps that generate base rules. Avoid double remapping with macOS input sources ([#377](https://github.com/malpern-labs/KeyPath/issues/377)). Verify the exact permission name on each supported OS version. Check links and screenshots.
 4. **Exercise persistence and rollback.** In an isolated store, save a rule, preview an overlapping pack, keep the original binding, interrupt the next save or reload, then relaunch. Compare persisted JSON, generated configuration, pack ownership, visible mappings and observed output. A failed operation must leave the last working state recoverable. Repeat install, uninstall and undo in the signed guest. [#468](https://github.com/malpern-labs/KeyPath/issues/468) is closed. Retain its recovered-owner test as a prerequisite.
 
 ### Remaining batches
 
-- **7 · Release decision.** Verify physical sleep and wake on the Air, review missing evidence and run the final gates below. Keep internal deployment and public distribution separate.
+- **7 · Release decision.** Review missing evidence and run the final gates below. Keep internal deployment and public distribution separate.
 
 ## Where to verify
 
@@ -107,6 +117,12 @@ For each result record the build SHA or public version, artifact hash, OS, input
 **Release decision** — Hold for any broadened trigger, lost configuration, stuck key, duplicate worker, or unrecoverable permission/update failure. Resolve or explicitly disposition missing evidence before publishing. Run full project gates and signed candidate checks on the final commit. Keep release publication separate from implementation.
 
 ## 1.6 discovery
+
+**Planning checkpoint · December 13.** The trigger model, acceptance examples and two failed simulator approaches are documented. Three decisions remain before implementation planning is complete.
+
+1. Prove physical source matching and balanced modifier release, or scope the smallest session worker change that could provide them.
+2. Select the initial supported modifier combinations and turn each case into an independently testable implementation step. Keep unsupported shapes out of the first release.
+3. Rank onboarding improvements and per-keyboard work against observed friction and two-keyboard evidence. Record deferred items and assign separate owners for conversion, runtime and UI once the shared contract is stable.
 
 ### Karabiner-Elements importer · structured triggers end to end
 
