@@ -378,7 +378,7 @@ struct KarabinerImportSheet: View {
             }
             if !result.skippedRules.isEmpty {
                 Spacer(minLength: 0)
-                Button("Skipped Rules…") { showSkippedRules = true }
+                Button("Skipped Rules") { showSkippedRules = true }
                     .settingsAction()
                     .accessibilityIdentifier("karabiner-import-skipped-rules")
                     .accessibilityValue(Text("\(result.skippedRules.count) skipped rules"))

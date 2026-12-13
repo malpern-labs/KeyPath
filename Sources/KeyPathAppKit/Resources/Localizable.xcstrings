@@ -20274,6 +20274,16 @@
         }
       }
     },
+    "KindaVim usually ignores terminal apps. To use vi mode in zsh, add `bindkey -v` to `~/.zshrc` and open a new terminal session. Then turn on “Show vim hints in terminal apps” in the KindaVim pack." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ターミナルアプリは通常、KindaVimの無視リストに含まれています。ターミナルでvimの操作を練習するには、~/.zshrcに`bindkey -v`を追加してzsh内蔵のviモードを有効にし、新しいターミナルセッションを開いてから、KindaVimパックの「ターミナルアプリでvimのヒントを表示」をオンにしてください。"
+          }
+        }
+      }
+    },
     "L · tap / Option · hold" : {
       "localizations" : {
         "ja" : {
@@ -33777,16 +33787,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ターミナルモード"
-          }
-        }
-      }
-    },
-    "Terminal apps are usually in KindaVim's ignore list. To practice vim motions there, add `bindkey -v` to your ~/.zshrc to enable zsh's built-in vi mode, then turn on \"Show vim hints in terminal apps\" above." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ターミナルアプリは通常、KindaVimの無視リストに含まれています。ターミナルでvimの操作を練習するには、~/.zshrcに`bindkey -v`を追加してzsh内蔵のviモードを有効にし、上の「ターミナルアプリでvimのヒントを表示」をオンにしてください。"
           }
         }
       }
