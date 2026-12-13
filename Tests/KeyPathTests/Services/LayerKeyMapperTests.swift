@@ -4,14 +4,6 @@ import KeyPathRulesCore
 @preconcurrency import XCTest
 
 final class LayerKeyMapperTests: XCTestCase {
-    /// Path to the simulator binary (installed app or local build).
-    private lazy var simulatorPath: String? = Self.resolveSimulatorPath()
-
-    /// Check if simulator is available for integration tests
-    private var simulatorAvailable: Bool {
-        simulatorPath != nil
-    }
-
     // The simulator feature flag is injected as a constant at each construction
     // site (`simulatorEnabled: { true }` / `SimulatorService.forTesting`), so this
     // suite no longer reads or mutates the UserDefaults-backed global flag (#896).
@@ -19,7 +11,7 @@ final class LayerKeyMapperTests: XCTestCase {
     // MARK: - Simulator-based Tests
 
     func testSimpleRemap() async throws {
-        let simulatorPath = try requireSimulatorPath()
+        let simulatorPath = try SimulatorFixture.requirePath()
 
         // Config with a simple remap: 1 -> 2
         let config = """
@@ -28,8 +20,7 @@ final class LayerKeyMapperTests: XCTestCase {
         (deflayer base 2)
         """
 
-        let configPath = try createTempConfig(config, name: "test-sim-remap.kbd")
-        defer { try? FileManager.default.removeItem(atPath: configPath) }
+        let configPath = try simulatorConfig(config)
 
         let simulatorService = SimulatorService.forTesting(simulatorPath: simulatorPath)
         let mapper = LayerKeyMapper(simulatorService: simulatorService, simulatorEnabled: { true })
@@ -43,7 +34,7 @@ final class LayerKeyMapperTests: XCTestCase {
     }
 
     func testTapHoldAlias() async throws {
-        let simulatorPath = try requireSimulatorPath()
+        let simulatorPath = try SimulatorFixture.requirePath()
 
         // Config with alias (tap-hold) - simulator needed to resolve this
         // Note: tap-hold with 200ms timeout may not resolve with a quick 50ms tap
@@ -55,8 +46,7 @@ final class LayerKeyMapperTests: XCTestCase {
         (deflayer base @myesc)
         """
 
-        let configPath = try createTempConfig(config, name: "test-sim-alias.kbd")
-        defer { try? FileManager.default.removeItem(atPath: configPath) }
+        let configPath = try simulatorConfig(config)
 
         let simulatorService = SimulatorService.forTesting(simulatorPath: simulatorPath)
         let mapper = LayerKeyMapper(simulatorService: simulatorService, simulatorEnabled: { true })
@@ -72,7 +62,7 @@ final class LayerKeyMapperTests: XCTestCase {
     }
 
     func testMultipleRemaps() async throws {
-        let simulatorPath = try requireSimulatorPath()
+        let simulatorPath = try SimulatorFixture.requirePath()
 
         let config = """
         (defcfg process-unmapped-keys yes)
@@ -80,8 +70,7 @@ final class LayerKeyMapperTests: XCTestCase {
         (deflayer base 2 b)
         """
 
-        let configPath = try createTempConfig(config, name: "test-multi-remap.kbd")
-        defer { try? FileManager.default.removeItem(atPath: configPath) }
+        let configPath = try simulatorConfig(config)
 
         let simulatorService = SimulatorService.forTesting(simulatorPath: simulatorPath)
         let mapper = LayerKeyMapper(simulatorService: simulatorService, simulatorEnabled: { true })
@@ -99,7 +88,7 @@ final class LayerKeyMapperTests: XCTestCase {
     }
 
     func testUnchangedKeyNotRemapped() async throws {
-        let simulatorPath = try requireSimulatorPath()
+        let simulatorPath = try SimulatorFixture.requirePath()
 
         // Config where key maps to itself (a->a)
         let config = """
@@ -108,8 +97,7 @@ final class LayerKeyMapperTests: XCTestCase {
         (deflayer base a c)
         """
 
-        let configPath = try createTempConfig(config, name: "test-same.kbd")
-        defer { try? FileManager.default.removeItem(atPath: configPath) }
+        let configPath = try simulatorConfig(config)
 
         let simulatorService = SimulatorService.forTesting(simulatorPath: simulatorPath)
         let mapper = LayerKeyMapper(simulatorService: simulatorService, simulatorEnabled: { true })
@@ -178,49 +166,5 @@ final class LayerKeyMapperTests: XCTestCase {
             "notification-center"
         )
         XCTAssertNil(mapper.extractSystemActionMapping(from: ["launch:Safari"]))
-    }
-
-    // MARK: - Helpers
-
-    private func createTempConfig(_ content: String, name: String) throws -> String {
-        let tempDir = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
-        let configPath = tempDir.appendingPathComponent(name).path
-        try content.write(toFile: configPath, atomically: true, encoding: .utf8)
-        return configPath
-    }
-
-    private func requireSimulatorPath() throws -> String {
-        if let simulatorPath {
-            return simulatorPath
-        }
-
-        let candidates = Self.simulatorCandidatePaths.joined(separator: ", ")
-        throw XCTSkip("Simulator binary not found. Set KEYPATH_SIMULATOR_PATH or build via Scripts/build-kanata-simulator.sh. Tried: \(candidates)")
-    }
-
-    private static var simulatorCandidatePaths: [String] {
-        let cwd = FileManager.default.currentDirectoryPath
-        return [
-            "/Applications/KeyPath.app/Contents/Library/KeyPath/kanata-simulator",
-            "\(cwd)/dist/KeyPath.app/Contents/Library/KeyPath/kanata-simulator",
-            "\(cwd)/build/kanata-simulator"
-        ]
-    }
-
-    private static func resolveSimulatorPath() -> String? {
-        let fileManager = FileManager.default
-        // KEYPATH_BUNDLED_SIMULATOR_OVERRIDE is what CI exports to point at the
-        // freshly built, engine-pinned simulator; honoring it keeps these tests
-        // off stale binaries in the runner's persistent workspace (#896/#891).
-        for envKey in ["KEYPATH_SIMULATOR_PATH", "KEYPATH_BUNDLED_SIMULATOR_OVERRIDE"] {
-            if let env = ProcessInfo.processInfo.environment[envKey],
-               !env.isEmpty,
-               fileManager.fileExists(atPath: env)
-            {
-                return env
-            }
-        }
-
-        return simulatorCandidatePaths.first { fileManager.fileExists(atPath: $0) }
     }
 }
