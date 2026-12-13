@@ -1,6 +1,6 @@
 # KeyPath release plan
 
-December 12, 2026 · Proposed milestones · Original assessment [e3e37c45c](https://github.com/malpern-labs/KeyPath/commit/e3e37c45c) · Public [1.5.1](https://github.com/malpern-labs/KeyPath/releases/tag/v1.5.1)
+December 13, 2026 · Release milestones · Original assessment [e3e37c45c](https://github.com/malpern-labs/KeyPath/commit/e3e37c45c) · Public [1.5.2](https://github.com/malpern-labs/KeyPath/releases/tag/v1.5.2)
 
 **Goal for 1.5.2** — Preserve ordinary typing and the user's existing shortcuts through import, edits, updates and recovery. Keep the session worker architecture. Use direct upgrades during internal development. Skip legacy migration code while preserving current user-created rules. Defer new engine features.
 
@@ -19,7 +19,15 @@ Update this table in every batch. Link the PRs, record the revision actually tes
 | 6 · [Function guide](https://github.com/malpern-labs/KeyPath/pull/1703), [CI isolation](https://github.com/malpern-labs/KeyPath/pull/1704), [screenshots](https://github.com/malpern-labs/KeyPath/pull/1705) | Merged through `4e6500a9f`. Checked 20 bindings against 1.5.1 and master. Reproduced six broken screenshot references with Jekyll. Five fixed here, one already fixed on master. Offline help stayed byte-identical. | Review the public permission copy before publishing. Physical lid test passed in batch 7. |
 | 7 · Setup and verification | Setup and lab preflight merged. Physical lid check passed on `c40da15c3`. | Public guidance review continues below. |
 | 8 · Window Snapping, import, Help and CI | Four PRs merged. Signed `cdaf4924d` installed on the Air and checked on the Mini. | Finish release checks and versioned Help review. |
-| 9 · [Guides and draft notes](https://github.com/malpern-labs/KeyPath/pull/1719) | Fresh consent, runtime and remap passed on 1.5.2 build 16. | Keep distribution on hold. |
+| 9 · [Guides and draft notes](https://github.com/malpern-labs/KeyPath/pull/1719) | Fresh consent, runtime and remap passed on 1.5.2 build 16. | Completed in batch 10. |
+| 10 · [Release notes](https://github.com/malpern-labs/KeyPath/pull/1721) and [public release](https://github.com/malpern-labs/KeyPath/pull/1722) | Shipped 1.5.2 build 16. Sparkle preserved permission and the saved remap from 1.5.1. | Continue 1.6 discovery. |
+
+### Batch 10 · December 13
+
+- **Release.** The Air built from `62ba75a5` with Xcode 27.2 (27B52). The tag `4363407e` adds the version bump and signed appcast. Both CI runs and review passed before merge at `e1929266`. The installed app passed notarization, signature, stapling and worker checks.
+- **Distribution.** Both GitHub asset hashes matched. The app inside the plain DMG had a valid ticket and matched the installed executable. The Homebrew cask matched the DMG. Verified both live download links and all 107 Help files at revision `91aebf3d4d90`. The public key in 1.5.1 verified the live appcast and ZIP signatures.
+- **Mini.** On macOS 27.3, public 1.5.1 produced Q before mapping and A after mapping and relaunch. Check for Updates installed 1.5.2 build 16. Its executable matched the Air. Q still produced A without reapproval or rewriting the rule. A Parallels transport error interrupted the first relaunch check. The repeat captured A before and after relaunch. A separate 27.2.1 guest passed normal System Settings approval and remapping on 1.5.1.
+- **Lab and timing.** Both guests were destroyed with cleanup result 0. Base verification passed. The lab warned about the shared checkout lag and historical cleanup records. Starting the 27.2.1 guest during publication overlapped 791 seconds of setup with release and CI work. Keep the 27.3 desktop workflow for Sparkle UI checks.
 
 ### Batch 9 · December 13
 
@@ -118,13 +126,9 @@ Follow the [parallel development workflow](../ITERATION_WORKFLOW.md#parallel-dev
 ## 1.5.2 priorities
 
 1. **Protect Karabiner mappings.** [PR #1684](https://github.com/malpern-labs/KeyPath/pull/1684) rejects required input modifiers that would disappear or change sides. In a signed guest, Q → A survived import and relaunch while the rejected Fn-E and Right Command-R triggers left E and R unchanged. [PR #1687](https://github.com/malpern-labs/KeyPath/pull/1687) skips incomplete macros and unrepresentable output combinations. [PR #1690](https://github.com/malpern-labs/KeyPath/pull/1690) rejects unsupported nonempty optional modifier lists. Batch 4 limits complex triggers to no mandatory modifiers and an explicit optional list of `["any"]`. Simple substitutions still work. Skip launcher commands that would change the gesture. An all-skipped import must leave a named collection intact. Compare preview, CLI result, saved rules and generated configuration.
-2. **Complete [#747](https://github.com/malpern-labs/KeyPath/issues/747).** On December 12 the macOS 27.3 guest retained permission and Q → A through the public Sparkle update from 1.5.0 to 1.5.1. Revocation and reapproval, logout with Setup open and automatic login after reboot also passed. Same-boot sign-in passed in batch 6 on a separate 27.2.1 guest. The 27.3 upgrade guest did not exercise that transition. The physical Option–2 check passed on the Air in batch 7. Repeat the update check after 1.5.2 ships.
+2. **Complete [#747](https://github.com/malpern-labs/KeyPath/issues/747).** On December 12 the macOS 27.3 guest retained permission and Q → A through the public Sparkle update from 1.5.0 to 1.5.1. Revocation and reapproval, logout with Setup open and automatic login after reboot also passed. Same-boot sign-in passed in batch 6 on a separate 27.2.1 guest. The 27.3 upgrade guest did not exercise that transition. The physical Option–2 check passed on the Air in batch 7. Batch 10 repeated the public update from 1.5.1 to 1.5.2. The same-boot sign-in result remains specific to the earlier signed build.
 3. **Correct public guidance.** Align README, site, onboarding and migration instructions with the signed-in session and Secure Input limits. Distinguish System and QWERTY from alternative keymaps that generate base rules. Avoid double remapping with macOS input sources ([#377](https://github.com/malpern-labs/KeyPath/issues/377)). Verify the exact permission name on each supported OS version. Check links and screenshots.
 4. **Exercise persistence and rollback.** In an isolated store, save a rule, preview an overlapping pack, keep the original binding, interrupt the next save or reload, then relaunch. Compare persisted JSON, generated configuration, pack ownership, visible mappings and observed output. A failed operation must leave the last working state recoverable. Repeat install, uninstall and undo in the signed guest. [#468](https://github.com/malpern-labs/KeyPath/issues/468) is closed. Retain its recovered-owner test as a prerequisite.
-
-### Remaining batches
-
-- **Public release.** On explicit approval, check the final release tree against the candidate, prepare the versioned changelog and run the release gates. Verify the notarized artifact and the rendered site before publication. Check Sparkle from 1.5.1 after publication.
 
 ## Where to verify
 
@@ -144,7 +148,7 @@ For each result record the build SHA or public version, artifact hash, OS, input
 
 ## 1.6 discovery
 
-**Planning checkpoint · December 13.** The trigger model, acceptance examples and two failed simulator approaches are documented. Four decisions remain before implementation planning is complete.
+**Planning checkpoint · December 13.** The trigger model, acceptance examples and two failed simulator approaches are documented. A follow-up simulator run passed 522 traces across two configurations. Both failed the same overlap case. Hold left Command and A, then tap Q mapped to A. The independent shortcut emitted plain A while Command was still down. Compare with Karabiner and verify live behavior before enabling restricted imports. Four decisions remain before implementation planning is complete.
 
 1. Prove physical source matching and balanced modifier release, or scope the smallest session worker change that could provide them.
 2. Select the initial supported modifier combinations and turn each case into an independently testable implementation step. Keep unsupported shapes out of the first release.
