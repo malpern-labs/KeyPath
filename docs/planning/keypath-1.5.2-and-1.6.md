@@ -21,6 +21,7 @@ Update this table in every batch. Link the PRs, record the revision actually tes
 | 8 · Window Snapping, import, Help and CI | Four PRs merged. Signed `cdaf4924d` installed on the Air and checked on the Mini. | Finish release checks and versioned Help review. |
 | 9 · [Guides and draft notes](https://github.com/malpern-labs/KeyPath/pull/1719) | Fresh consent, runtime and remap passed on 1.5.2 build 16. | Completed in batch 10. |
 | 10 · [Release notes](https://github.com/malpern-labs/KeyPath/pull/1721) and [public release](https://github.com/malpern-labs/KeyPath/pull/1722) | Shipped 1.5.2 build 16. Sparkle preserved permission and the saved remap from 1.5.1. | Continue 1.6 discovery. |
+| 11 · 1.6 modifier matching | Isolated simulator prototype preserved both overlapping shortcuts. See [backend evidence](#backend-evidence). | Keep restricted imports off. Verify repeat, interruption, source identity and worker admission. |
 
 ### Batch 10 · December 13
 
@@ -148,7 +149,7 @@ For each result record the build SHA or public version, artifact hash, OS, input
 
 ## 1.6 discovery
 
-**Planning checkpoint · December 13.** The trigger model, acceptance examples and two failed simulator approaches are documented. A follow-up simulator run passed 522 traces across two configurations. Both failed the same overlap case. Hold left Command and A, then tap Q mapped to A. The independent shortcut emitted plain A while Command was still down. Compare with Karabiner and verify live behavior before enabling restricted imports. Four decisions remain before implementation planning is complete.
+**December 13.** Start with a physical letter, mandatory left Command, no extra modifiers, no conditions and one unmodified letter output. Run generated Home Row Mods examples in parallel. Keep On Press at 150 ms while collecting typing evidence. The following decisions remain open.
 
 1. Prove physical source matching and balanced modifier release, or scope the smallest session worker change that could provide them.
 2. Select the initial supported modifier combinations and turn each case into an independently testable implementation step. Keep unsupported shapes out of the first release.
@@ -166,7 +167,7 @@ A Karabiner rule can mean “only when Command is held, pressing A emits B.” C
 
 #### First experiment and acceptance tests
 
-Start 1.6 discovery during 1.5.2 verification. Keep engine changes off the patch branch. One agent can write reference cases against [Karabiner’s modifier rules](https://karabiner-elements.pqrs.org/docs/json/complex-modifications-manipulator-definition/from/modifiers/) while another compares backend traces. The integration owner checks both before work begins on persistence or editing.
+Compare [Karabiner’s modifier rules](https://karabiner-elements.pqrs.org/docs/json/complex-modifications-manipulator-definition/from/modifiers/) with backend traces before changing persistence or editing.
 
 **Proposed first 1.6 experiment.** Start with a single physical letter, mandatory left Command, absent or empty optional modifiers, no conditions and a single unmodified letter output. This separates suppressing and restoring Command from passing through Shift. Map left Command-A to B and independently map Q to A. These are proposed acceptance tests. Record the physical input and output down/up traces before enabling import.
 
@@ -194,7 +195,12 @@ On December 12 the bundled simulator from `ed9699244` accepted both minimal conf
 - Replacing the A action with `(switch ((input real lmet)) b break () a break)` selected B but left Command down for B.
 - Adding `(defoverridesv2 (lmet a) (b) (lsft rsft lctl rctl lalt ralt rmet) ())` to the original layer released Command for B but also converted the A produced by Q into B.
 
-These are simulator counterexamples to two simple implementations. Next, try matching the physical source before rewriting modifiers. Require balanced down/up events, restored Command for the next key, both release orders and no late activation when an extra modifier is released. If that fails, scope worker support before changing storage. Keep unsupported triggers skipped.
+#### Backend evidence
+
+- **Reference.** Karabiner’s [expected reports](https://github.com/pqrs-org/Karabiner-Elements/blob/9231c440ec04755d0061c352ece58425821b7151/tests/src/post_event_to_virtual_devices/json/test_cases/modifier_key_to_key_1_result.json#L6-L10) restore Shift for Tab while the Space replacement for Shift-F5 remains held. With Q independently mapped to A and all optional modifiers allowed, we expect Command-A on Q while left Command and physical A remain held. Verify this exact prediction in Karabiner.
+- **Reproduction.** The 1.5.2 simulator matched 256 modifier subsets and five ordered traces per configuration, with and without optional Shift. Both overlap probes emitted plain A. The analogous Shift-Tab probe emitted plain Tab. Run `KarabinerModifierSimulationTests` for the focused cases. These handwritten fixtures characterize the engine separately from the converter. Collection tests now use the same simulator selection and isolated configs.
+- **Isolated experiment.** At Kanata `fa28c398`, clear the temporary suppression mask before filtering current keys when an ordinary output newly appears in the layout. Preserve the held replacement. This restored Command before Q emitted A in both configurations, matched the Shift-Tab example and retained all 522 earlier passes. Releasing Command before Q left A plain. Two simultaneous sources targeting B still collapsed into one press. The repeat probe produced no repeat event. No worker or production engine changed.
+- **Next implementation.** Introduce a separate action with a physical source, output and consumed side per press. Preserve existing `unmod` semantics. Restore only held modifiers for independent input, including native passthrough. Check both repeat paths, two sources targeting B, disconnect, reload and stop. The [session bridge](../../Rust/KeyPathKanataHostBridge/src/session_config.rs) currently rejects physical switch conditions and `unmod`. Admit only the proven action shape. Require independent live capture before enabling conversion.
 
 Treat launching an app or URL as an action on the original trigger. Moving it to a single-key launcher grid adds a layer activation gesture. Test a direct Command-Shift-S launch alongside bare S, a different app condition and an unrelated working mapping. Keep arbitrary shell execution out of scope.
 
@@ -253,3 +259,7 @@ Defer speculative modifier presses until mouse trials show a need and transient 
 - Observe a first-time user granting access, creating a remap, discovering a held layer, resolving a conflict and undoing it. Measure time to a working first remap, help requests and wrong turns. Aim for under one minute after permission approval. Prioritize repeated failures.
 - Follow [#1646](https://github.com/malpern-labs/KeyPath/issues/1646) and [ADR-048](https://github.com/malpern-labs/KeyPath/blob/master/docs/adr/adr-048-opt-in-per-keyboard-rules.md) before enabling per-keyboard actions. Use the ESP32 and a second keyboard for overlapping presses, same-key holds and reconnects. Record missed, wrong and ambiguous matches and latency separately. Require safe fallback on ambiguity and investigate every wrong-device action before proceeding.
 - Keep input monitoring opt-in. Revisit engine integration and settings only after reviewing the data. Defer broader Kanata parity and manager consolidation unless a measured user problem calls for them.
+
+## After 1.6 · proposal
+
+Consider opt-in per-keyboard rules for 1.7. First observe whether people need different mappings on two keyboards and can finish a first remap without help. For [#1646](https://github.com/malpern-labs/KeyPath/issues/1646), test Caps Lock as Escape on only one keyboard and reverse the assignment. Use independent ground truth for simultaneous Shift, identical keys, disconnect and reconnect. Record errors, fallbacks, unscored input and latency separately. Block activation on any wrong-device action. If attribution proves reliable, sequence [engine support](https://github.com/malpern-labs/KeyPath/issues/1647) before [Settings](https://github.com/malpern-labs/KeyPath/issues/1648). Otherwise consider [Option label previews](https://github.com/malpern-labs/KeyPath/issues/293) while refining attribution. Keep Input Monitoring optional.

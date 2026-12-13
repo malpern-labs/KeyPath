@@ -148,6 +148,14 @@ jobs:
       - name: Add Homebrew to PATH
         run: echo "/opt/homebrew/bin" >> $GITHUB_PATH
 
+      # Use the same engine revision as the branch under test. CI runners share
+      # a Homebrew prefix, so a machine-wide simulator can be stale or absent.
+      - name: Build the pinned simulator for coverage
+        run: |
+          export PATH="$HOME/.cargo/bin:$PATH"
+          SKIP_CODESIGN=1 ./Scripts/build-kanata-simulator.sh
+          ./build/kanata-simulator --version
+
       - name: Generate full-suite coverage
         timeout-minutes: 30
         env:
@@ -158,7 +166,7 @@ jobs:
           # bridge, the Sparkle layout fix); plain `swift test` fails config and
           # manager tests that pass in ci.yml. Same settings as ci.yml's test lane.
           KEYPATH_TEST_COVERAGE: "1"
-          KEYPATH_BUNDLED_SIMULATOR_OVERRIDE: /opt/homebrew/bin/kanata-simulator
+          KEYPATH_BUNDLED_SIMULATOR_OVERRIDE: ${{ github.workspace }}/build/kanata-simulator
           KEYPATH_ALLOW_TEST_RUNNER_CRASH_SUCCESS: "1"
           KEYPATH_TEST_RESET_MODULE_CACHE: "0"
           KEYPATH_SWIFT_BUILD_JOBS: "4"

@@ -74,9 +74,7 @@ final class LayerKeyMapperCollectionTests: XCTestCase {
 
     func testCollectionIdPropagationThroughSimulation() async throws {
         // This test requires simulator to verify collection IDs propagate through full simulation
-        let simulatorPath = try Self.resolveSimulatorPath() ?? {
-            throw XCTSkip("Simulator not available")
-        }()
+        let simulatorPath = try SimulatorFixture.requirePath()
 
         // Create config with Vim and Window collections
         let config = """
@@ -125,8 +123,7 @@ final class LayerKeyMapperCollectionTests: XCTestCase {
         )
         """
 
-        let configPath = try createTempConfig(config, name: "test-collection-mapping.kbd")
-        defer { try? FileManager.default.removeItem(atPath: configPath) }
+        let configPath = try simulatorConfig(config)
 
         let simulatorService = SimulatorService.forTesting(simulatorPath: simulatorPath)
         let mapper = LayerKeyMapper(simulatorService: simulatorService, simulatorEnabled: { true })
@@ -170,9 +167,7 @@ final class LayerKeyMapperCollectionTests: XCTestCase {
     }
 
     func testEmptyCollectionsArray() async throws {
-        let simulatorPath = try Self.resolveSimulatorPath() ?? {
-            throw XCTSkip("Simulator not available")
-        }()
+        let simulatorPath = try SimulatorFixture.requirePath()
 
         let config = """
         (defcfg process-unmapped-keys yes)
@@ -180,8 +175,7 @@ final class LayerKeyMapperCollectionTests: XCTestCase {
         (deflayer base left down)
         """
 
-        let configPath = try createTempConfig(config, name: "test-empty-collections.kbd")
-        defer { try? FileManager.default.removeItem(atPath: configPath) }
+        let configPath = try simulatorConfig(config)
 
         let simulatorService = SimulatorService.forTesting(simulatorPath: simulatorPath)
         let mapper = LayerKeyMapper(simulatorService: simulatorService, simulatorEnabled: { true })
@@ -201,9 +195,7 @@ final class LayerKeyMapperCollectionTests: XCTestCase {
     }
 
     func testDisabledCollectionsIgnored() async throws {
-        let simulatorPath = try Self.resolveSimulatorPath() ?? {
-            throw XCTSkip("Simulator not available")
-        }()
+        let simulatorPath = try SimulatorFixture.requirePath()
 
         let config = """
         (defcfg process-unmapped-keys yes)
@@ -211,8 +203,7 @@ final class LayerKeyMapperCollectionTests: XCTestCase {
         (deflayer nav left)
         """
 
-        let configPath = try createTempConfig(config, name: "test-disabled-collection.kbd")
-        defer { try? FileManager.default.removeItem(atPath: configPath) }
+        let configPath = try simulatorConfig(config)
 
         let simulatorService = SimulatorService.forTesting(simulatorPath: simulatorPath)
         let mapper = LayerKeyMapper(simulatorService: simulatorService, simulatorEnabled: { true })
@@ -235,9 +226,7 @@ final class LayerKeyMapperCollectionTests: XCTestCase {
     }
 
     func testMultipleCollectionsSameLayer() async throws {
-        let simulatorPath = try Self.resolveSimulatorPath() ?? {
-            throw XCTSkip("Simulator not available")
-        }()
+        let simulatorPath = try SimulatorFixture.requirePath()
 
         let config = """
         (defcfg process-unmapped-keys yes)
@@ -245,8 +234,7 @@ final class LayerKeyMapperCollectionTests: XCTestCase {
         (deflayer nav left quit)
         """
 
-        let configPath = try createTempConfig(config, name: "test-multi-collection.kbd")
-        defer { try? FileManager.default.removeItem(atPath: configPath) }
+        let configPath = try simulatorConfig(config)
 
         let simulatorService = SimulatorService.forTesting(simulatorPath: simulatorPath)
         let mapper = LayerKeyMapper(simulatorService: simulatorService, simulatorEnabled: { true })
@@ -268,38 +256,5 @@ final class LayerKeyMapperCollectionTests: XCTestCase {
         // Q key should belong to Custom
         let qKey = mapping[12]
         XCTAssertEqual(qKey?.collectionId, customCollectionId, "Q key should belong to Custom collection")
-    }
-
-    // MARK: - Helper Methods
-
-    private func createTempConfig(_ content: String, name: String) throws -> String {
-        let tempDir = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
-        let configPath = tempDir.appendingPathComponent(name).path
-        try content.write(toFile: configPath, atomically: true, encoding: .utf8)
-        return configPath
-    }
-
-    private static func resolveSimulatorPath() -> String? {
-        // Check installed app location
-        let installedPath = "/Applications/KeyPath.app/Contents/Resources/kanata_simulator"
-        if FileManager.default.fileExists(atPath: installedPath) {
-            return installedPath
-        }
-
-        // Check local build (from project root)
-        let projectRoot = URL(fileURLWithPath: #file)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let localPath = projectRoot
-            .appendingPathComponent("Resources")
-            .appendingPathComponent("kanata_simulator")
-            .path
-        if FileManager.default.fileExists(atPath: localPath) {
-            return localPath
-        }
-
-        return nil
     }
 }

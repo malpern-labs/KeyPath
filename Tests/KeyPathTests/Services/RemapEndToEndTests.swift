@@ -17,12 +17,10 @@ import KeyPathRulesCore
 /// engine-pinned binary instead of stale leftovers in the persistent workspace
 /// (the failure class previously diagnosed in #891).
 final class RemapEndToEndTests: XCTestCase {
-    private lazy var simulatorPath: String? = Self.resolveSimulatorPath()
-
     // MARK: - End-to-End: RuleCollection → Config → Simulator → Verify
 
     func testRuleCollectionRemapOneToTwo() async throws {
-        let simulatorPath = try requireSimulatorPath()
+        let simulatorPath = try SimulatorFixture.requirePath()
 
         // 1. Create a rule collection with a 1→2 mapping
         let mapping = KeyMapping(input: "1", action: .keystroke(key: "2"))
@@ -37,8 +35,7 @@ final class RemapEndToEndTests: XCTestCase {
         XCTAssertTrue(config.contains("(deflayer"), "Generated config must have deflayer")
 
         // 3. Write config to temp file
-        let configPath = try createTempConfig(config, name: "test-e2e-remap-1-to-2.kbd")
-        defer { try? FileManager.default.removeItem(atPath: configPath) }
+        let configPath = try simulatorConfig(config)
 
         // 4. Run through simulator and get key mapping
         let simulatorService = SimulatorService.forTesting(simulatorPath: simulatorPath)
@@ -59,7 +56,7 @@ final class RemapEndToEndTests: XCTestCase {
     }
 
     func testRuleCollectionRemapRoundTrip() async throws {
-        let simulatorPath = try requireSimulatorPath()
+        let simulatorPath = try SimulatorFixture.requirePath()
 
         // Create multiple remaps and verify all of them
         let mappings = [
@@ -73,8 +70,7 @@ final class RemapEndToEndTests: XCTestCase {
         )
 
         let config = KanataConfiguration.generateFromCollections(collections)
-        let configPath = try createTempConfig(config, name: "test-e2e-multi-remap.kbd")
-        defer { try? FileManager.default.removeItem(atPath: configPath) }
+        let configPath = try simulatorConfig(config)
 
         let simulatorService = SimulatorService.forTesting(simulatorPath: simulatorPath)
         try await preflightSimulator(simulatorService, configPath: configPath, simulatorPath: simulatorPath)
@@ -124,9 +120,8 @@ final class RemapEndToEndTests: XCTestCase {
         )
         XCTAssertTrue(config.contains("kp-held-beh_base_f XX"))
         XCTAssertTrue(config.contains("(input virtual kp-held-beh_base_f)"))
-        let simulatorPath = try requireSimulatorPath()
-        let configPath = try createTempConfig(config, name: "held-layer-\(UUID().uuidString).kbd")
-        defer { try? FileManager.default.removeItem(atPath: configPath) }
+        let simulatorPath = try SimulatorFixture.requirePath()
+        let configPath = try simulatorConfig(config)
         let events = [
             "d:f t:30 u:f t:250",
             "d:f t:250 d:h t:30 u:h t:40 d:j t:30 u:j t:40 d:k t:30 u:k t:40 d:l t:30 u:l t:40 u:f t:250",
@@ -167,57 +162,5 @@ final class RemapEndToEndTests: XCTestCase {
     private func diagnostics(simulatorPath: String, report: SimulationReport?) -> String {
         let failed = report?.failedKeys.map(\.kanataName).joined(separator: ",") ?? "none"
         return "[simulator: \(simulatorPath), failedSimKeys: \(failed)]"
-    }
-
-    private func createTempConfig(_ content: String, name: String) throws -> String {
-        let tempDir = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
-        let configPath = tempDir.appendingPathComponent(name).path
-        try content.write(toFile: configPath, atomically: true, encoding: .utf8)
-        return configPath
-    }
-
-    private func requireSimulatorPath() throws -> String {
-        if let simulatorPath {
-            return simulatorPath
-        }
-        let candidates = Self.simulatorCandidatePaths.joined(separator: ", ")
-        throw XCTSkip(
-            "Simulator binary not found. Set KEYPATH_SIMULATOR_PATH or build via Scripts/build-kanata-simulator.sh. Tried: \(candidates)"
-        )
-    }
-
-    private static var simulatorCandidatePaths: [String] {
-        let cwd = FileManager.default.currentDirectoryPath
-        let sourceFile = URL(fileURLWithPath: #filePath)
-        let projectRoot = sourceFile
-            .deletingLastPathComponent() // Services/
-            .deletingLastPathComponent() // KeyPathTests/
-            .deletingLastPathComponent() // Tests/
-            .deletingLastPathComponent() // KeyPath project root
-            .path
-        return [
-            "/Applications/KeyPath.app/Contents/Library/KeyPath/kanata-simulator",
-            "\(projectRoot)/build/kanata-simulator",
-            "\(cwd)/dist/KeyPath.app/Contents/Library/KeyPath/kanata-simulator",
-            "\(cwd)/build/kanata-simulator"
-        ]
-    }
-
-    private static func resolveSimulatorPath() -> String? {
-        let fileManager = FileManager.default
-        // Explicit env overrides win. KEYPATH_SIMULATOR_PATH is the test-specific
-        // override; KEYPATH_BUNDLED_SIMULATOR_OVERRIDE is what CI exports to point
-        // at the freshly built, engine-pinned simulator. Honoring it here keeps the
-        // test off stale binaries left in the runner's persistent workspace or an
-        // old installed KeyPath.app (#896, same failure class as #891).
-        for envKey in ["KEYPATH_SIMULATOR_PATH", "KEYPATH_BUNDLED_SIMULATOR_OVERRIDE"] {
-            if let env = ProcessInfo.processInfo.environment[envKey],
-               !env.isEmpty,
-               fileManager.fileExists(atPath: env)
-            {
-                return env
-            }
-        }
-        return simulatorCandidatePaths.first { fileManager.fileExists(atPath: $0) }
     }
 }
