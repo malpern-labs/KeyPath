@@ -598,8 +598,12 @@ if [ "$EXIT_CODE" = "0" ]; then
   # use progress as evidence for the crash or nonzero-exit exceptions below.
   # Swift Testing's aggregate "Test run with … passed after" also matches
   # the legacy pass pattern. Exclude it from the displayed case count.
-  RUN_TOTALS=$(count_log_pattern 'Test run with [0-9]+ tests? .*passed after' "$LOG")
-  CASE_PASSES=$((PASS_COUNT - RUN_TOTALS))
+  CASE_PASSES=$(LC_ALL=C awk '
+    /^Test Case .* passed / { count++; next }
+    /^[^[:space:]]+[[:space:]]+Test run with [0-9]+ tests? / { next }
+    /^[^[:space:]]+[[:space:]]+Test .* passed after / { count++ }
+    END { print count + 0 }
+  ' "$LOG")
   XCTEST_PROGRESS=$(grep -acE '^\[[0-9]+/[0-9]+\] Testing [^[:space:]]' "$LOG" 2>/dev/null || true)
   if [ "${XCTEST_PROGRESS:-0}" -gt 0 ]; then
     echo "✅ Swift test succeeded ($XCTEST_PROGRESS parallel XCTest cases listed)"

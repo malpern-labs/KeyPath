@@ -47,10 +47,12 @@ date() { echo 100; }
     def test_mixed_output_keeps_counts_separate(self):
         output = self.run_fixture(
             PROGRESS + '✔ Test "Example" passed after 0.01 seconds.\n'
+            '✔ Suite "PermissionOracle Fast/Test Mode" passed after 0.01 seconds.\n'
+            '􁁛  Test "Alternate glyph" passed after 0.01 seconds.\n'
             '✔ Test run with 1 test in 1 suite passed after 0.01 seconds.\n'
             '✔ Test run with 0 tests in 0 suites passed after 0.01 seconds.\n')
         self.assertIn("2 parallel XCTest cases listed", output)
-        self.assertIn("Explicit pass records: 1", output)
+        self.assertIn("Explicit pass records: 2", output)
 
     def test_serial_pass_records_keep_their_count(self):
         output = self.run_fixture("Test Case '-[Suite testOne]' passed (0.01 seconds).\n")
