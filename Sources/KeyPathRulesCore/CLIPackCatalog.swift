@@ -34,7 +34,7 @@ package struct CLIPackCatalog: Sendable {
 
     package func showPack(nameOrId: String) async throws -> CLIPackDetail? {
         guard let pack = try Self.resolvePack(nameOrId: nameOrId) else { return nil }
-        let record = await installedPackTracker.record(for: pack.id)
+        let record = try await installedPackTracker.detailRecord(for: pack)
         return CLIPackDetail(from: pack, record: record)
     }
 

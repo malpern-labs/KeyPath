@@ -114,6 +114,8 @@ public struct DualRoleBehavior: Codable, Equatable, Sendable {
     public var useOppositeHand: Bool
     public var useOppositeHandRelease: Bool
     public var useReleaseOrder: Bool
+    /// Optional, press-to-press repeat window for opposite-hand actions.
+    public var tapRepressTimeoutMs: UInt16?
     public var requirePriorIdleOverrideMs: Int?
 
     public init(from decoder: Decoder) throws {
@@ -128,6 +130,7 @@ public struct DualRoleBehavior: Codable, Equatable, Sendable {
         useOppositeHand = try container.decodeIfPresent(Bool.self, forKey: .useOppositeHand) ?? false
         useOppositeHandRelease = try container.decodeIfPresent(Bool.self, forKey: .useOppositeHandRelease) ?? false
         useReleaseOrder = try container.decodeIfPresent(Bool.self, forKey: .useReleaseOrder) ?? false
+        tapRepressTimeoutMs = try container.decodeIfPresent(UInt16.self, forKey: .tapRepressTimeoutMs)
         requirePriorIdleOverrideMs = try container.decodeIfPresent(Int.self, forKey: .requirePriorIdleOverrideMs)
     }
 
@@ -135,7 +138,7 @@ public struct DualRoleBehavior: Codable, Equatable, Sendable {
         case tapAction, holdAction, tapTimeout, holdTimeout
         case activateHoldOnOtherKey, quickTap, customTapKeys
         case useOppositeHand, useOppositeHandRelease, useReleaseOrder
-        case requirePriorIdleOverrideMs
+        case tapRepressTimeoutMs, requirePriorIdleOverrideMs
     }
 
     public init(
@@ -149,6 +152,7 @@ public struct DualRoleBehavior: Codable, Equatable, Sendable {
         useOppositeHand: Bool = false,
         useOppositeHandRelease: Bool = false,
         useReleaseOrder: Bool = false,
+        tapRepressTimeoutMs: UInt16? = nil,
         requirePriorIdleOverrideMs: Int? = nil
     ) {
         self.tapAction = tapAction
@@ -161,6 +165,7 @@ public struct DualRoleBehavior: Codable, Equatable, Sendable {
         self.useOppositeHand = useOppositeHand
         self.useOppositeHandRelease = useOppositeHandRelease
         self.useReleaseOrder = useReleaseOrder
+        self.tapRepressTimeoutMs = tapRepressTimeoutMs
         self.requirePriorIdleOverrideMs = requirePriorIdleOverrideMs
     }
 

@@ -35,7 +35,9 @@ package extension KanataConfiguration {
                 quickTap: config.timing.quickTapEnabled,
                 customTapKeys: [],
                 useOppositeHand: config.oppositeHandMode == .press,
-                useOppositeHandRelease: config.oppositeHandMode == .release
+                useOppositeHandRelease: config.oppositeHandMode == .release,
+                tapRepressTimeoutMs: config.oppositeHandMode.isEnabled && config.timing.tapAgainToRepeat
+                    ? TimingConfig.repeatWindowMs : nil
             )
 
             let mapping = KeyMapping(

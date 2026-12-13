@@ -108,7 +108,7 @@ public final class AppLogger: Sendable {
             )
         } catch {
             // Fallback to temporary directory if creation fails
-            print(
+            Self.diagnostic(
                 "Error creating log directory at \(directory): \(error.localizedDescription). Falling back to temporary directory."
             )
             directory = NSTemporaryDirectory()
@@ -163,7 +163,7 @@ public final class AppLogger: Sendable {
                     attributes: nil
                 )
             } catch {
-                print(
+                Self.diagnostic(
                     "Error creating override log directory at \(directory): \(error.localizedDescription)"
                 )
             }
@@ -173,6 +173,10 @@ public final class AppLogger: Sendable {
     /// Returns the current log directory path (useful for tests that override logging destinations)
     public func currentLogDirectory() -> String {
         fileQueue.sync { logDirectory.withLock { $0 } }
+    }
+
+    private static func diagnostic(_ message: String) {
+        try? FileHandle.standardError.write(contentsOf: Data((message + "\n").utf8))
     }
 
     // MARK: - Public Interface
@@ -351,7 +355,7 @@ public final class AppLogger: Sendable {
             }
         } catch {
             // If we can't check file size, assume it's fine
-            Swift.print("Logger: Error checking log file size: \(error)")
+            Self.diagnostic("Logger: Error checking log file size: \(error)")
         }
     }
 
@@ -379,7 +383,7 @@ public final class AppLogger: Sendable {
             try? fileManager.moveItem(atPath: logPath, toPath: "\(logPath).1")
         }
 
-        Swift.print("Logger: Rotated log files (max size \(maxLogSize / 1024 / 1024)MB reached)")
+        Self.diagnostic("Logger: Rotated log files (max size \(maxLogSize / 1024 / 1024)MB reached)")
     }
 
     // MARK: - Utility Methods
@@ -420,7 +424,7 @@ public final class AppLogger: Sendable {
                 }
             }
 
-            Swift.print("Logger: Cleared all log files")
+            Self.diagnostic("Logger: Cleared all log files")
         }
     }
 }

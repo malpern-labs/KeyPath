@@ -35,6 +35,12 @@ struct PackShow: AsyncParsableCommand {
             )
             CLIOutput.writeError(error, context: ctx)
             throw error.code.exitCode
+        } catch let exit as ExitCode {
+            throw exit
+        } catch {
+            let failure = CLIError.validation("Could not read the saved Home Row Mods configuration.", hint: "Check RuleCollections.json and try again.")
+            CLIOutput.writeError(failure, context: ctx)
+            throw failure.code.exitCode
         }
 
         CLIOutput.write(detail, context: ctx) {

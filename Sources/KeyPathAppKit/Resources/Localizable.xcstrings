@@ -25875,6 +25875,16 @@
         }
       }
     },
+    "Press the same key twice within %lld ms. Hold the second press to repeat the letter instead of starting a shortcut." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同じキーを%lldミリ秒以内に2回押します。2回目を長押しすると、ショートカットの代わりに文字が繰り返し入力されます。"
+          }
+        }
+      }
+    },
     "Prefer letters" : {
       "localizations" : {
         "ja" : {
@@ -33318,6 +33328,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "タップアクション"
+          }
+        }
+      }
+    },
+    "Tap again and hold to repeat" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "もう一度押して長押しするとリピート"
           }
         }
       }

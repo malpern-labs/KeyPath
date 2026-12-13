@@ -212,6 +212,21 @@ struct HomeRowTimingSection: View {
                         }
                     }
 
+                    if config.oppositeHandMode.isEnabled {
+                        HStack(spacing: 4) {
+                            Toggle("Tap again and hold to repeat", isOn: Binding(
+                                get: { config.timing.tapAgainToRepeat },
+                                set: { config.timing.tapAgainToRepeat = $0; updateConfig() }
+                            ))
+                            .toggleStyle(.checkbox)
+                            .font(.subheadline)
+                            .accessibilityIdentifier("home-row-mods-tap-again-to-repeat")
+                            InfoTip(
+                                String(localized: "Press the same key twice within \(Int(TimingConfig.repeatWindowMs)) ms. Hold the second press to repeat the letter instead of starting a shortcut.")
+                            )
+                        }
+                    }
+
                     // Fast typing protection
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 4) {

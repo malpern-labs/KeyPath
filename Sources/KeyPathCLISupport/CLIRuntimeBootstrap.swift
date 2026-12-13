@@ -14,10 +14,6 @@ enum CLIRuntimeBootstrap {
         // Set before the first await so a concurrent caller cannot configure twice.
         isConfigured = true
 
-        // The CLI owns stdout/stderr. Keep app-internal logs in the log file so
-        // JSON output remains machine-parseable in debug builds.
-        AppLogger.shared.setConsoleLoggingEnabled(false)
-
         // The session runtime lives in KeyPath.app, out of this process's
         // sight. Ask the running app, the way `keypath doctor` does, so local
         // inspection agrees with it instead of always reading "not running".

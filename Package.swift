@@ -213,7 +213,7 @@ let package = Package(
         // CLI binary entry point
         .executableTarget(
             name: "KeyPathCLIMain",
-            dependencies: ["KeyPathCLI"],
+            dependencies: ["KeyPathCLI", "KeyPathCore"],
             path: "Sources/KeyPathCLIMain",
             swiftSettings: [
                 .swiftLanguageMode(.v6)
