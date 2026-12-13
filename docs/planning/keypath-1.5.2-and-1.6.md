@@ -2,7 +2,7 @@
 
 December 12, 2026 · Proposed milestones · Original assessment [e3e37c45c](https://github.com/malpern-labs/KeyPath/commit/e3e37c45c) · Public [1.5.1](https://github.com/malpern-labs/KeyPath/releases/tag/v1.5.1)
 
-**Goal for 1.5.2** — Preserve ordinary typing and the user's existing shortcuts through import, edits, updates and recovery. Keep the session worker architecture. Defer new engine features.
+**Goal for 1.5.2** — Preserve ordinary typing and the user's existing shortcuts through import, edits, updates and recovery. Keep the session worker architecture. Use direct upgrades during internal development. Skip legacy migration code while preserving current user-created rules. Defer new engine features.
 
 ## Progress · December 13, 2026
 
@@ -17,6 +17,22 @@ Update this table in every batch. Link the PRs, record the revision actually tes
 | 4 · [Import safety](https://github.com/malpern-labs/KeyPath/pull/1696), [semicolon keys](https://github.com/malpern-labs/KeyPath/pull/1697) | Importer `e980729c` passed 56 focused and 5,633 full tests. Kanata rejected all six prefixed source examples and accepted the supported sibling. Tokenizer `7430b7e1` passed 90 focused and 5,640 full tests after a review fix for mixed block and line comments. | Bare virtual keys passed on the deployed build. Held modifiers and physical sleep remain separate. |
 | 5 · [Permission guidance](https://github.com/malpern-labs/KeyPath/pull/1699), [test arguments](https://github.com/malpern-labs/KeyPath/pull/1700), [Gallery Undo](https://github.com/malpern-labs/KeyPath/pull/1701) | Checked 65 local references and 13 window actions. Full gates passed for runner `c93fb296` and Gallery `39a2224b`. Gallery completed all 27 focused parallel cases. On the signed batch 4 build, conflict cancellation and live restore passed. Rapid toggling reproduced a stale Undo banner. | Verified on signed master below. Separately disabled rules are outside pack Undo. Guides still need publication review. |
 | 6 · [Function guide](https://github.com/malpern-labs/KeyPath/pull/1703), [CI isolation](https://github.com/malpern-labs/KeyPath/pull/1704), [screenshots](https://github.com/malpern-labs/KeyPath/pull/1705) | Merged through `4e6500a9f`. Checked 20 bindings against 1.5.1 and master. Reproduced six broken screenshot references with Jekyll. Five fixed here, one already fixed on master. Offline help stayed byte-identical. | Review the public permission copy before publishing. Physical lid test passed in batch 7. |
+
+| 7 · Setup and verification | Setup and lab preflight merged. Physical lid check passed on `c40da15c3`. | Public guidance review continues below. |
+| 8 · Window Snapping, import, Help and CI | Four PRs merged. Signed `cdaf4924d` installed on the Air and checked on the Mini. | Finish release checks and versioned Help review. |
+
+### Batch 8 · December 13
+
+- **Window Snapping.** [#1712](https://github.com/malpern-labs/KeyPath/pull/1712) shipped internally at `a1db2d87a`. In a macOS 27.3 guest the permission banner pushed the bottom of More shortcuts outside the 760 × 640 window. [#1715](https://github.com/malpern-labs/KeyPath/pull/1715) merged as `cb26a595` and moves the button beside the preview in Rules and the gallery. On the Mini’s macOS 27.3 guest `cbx_3191ce3464b3`, Rules showed the warning, the whole button and all eight tiles without scrolling. The popover showed display, Space and undo shortcuts. The switch stayed off. The gallery shares the view and was not separately exercised.
+- **Import safety.** Code review found that Setup and Rules could replace an entire saved app keymap during Karabiner import. [#1716](https://github.com/malpern-labs/KeyPath/pull/1716) merged as `9117bba4` and stages the selected apps before writing any imported collections. Three isolated tests cover preservation, repeated import and rejection of conflicts without partial app writes. Both import screens show errors. Collection and launcher saves are separate transactions. A later failure can leave earlier saves committed.
+- **Test reporting.** Distinguish parallel XCTest progress from pass records. In the WindowSnap run, 13 XCTest entries and 11 Swift Testing cases produced a misleading count of 12. [#1717](https://github.com/malpern-labs/KeyPath/pull/1717) at `ac052e89` excludes aggregate summaries and misleading suite labels from success counts. The 14 isolated checks passed. Earlier batch totals reflect the previous parser and may include summaries.
+- **Offline Help.** [#1714](https://github.com/malpern-labs/KeyPath/pull/1714) merged as `36a4cbcd` and uses exact app versions with no migration. The Mini passed the full suite on `9edba898` and built a 45-guide Help probe. Feed generation checks passed for 1.5.1, 1.5.2 and 1.5.2-beta.1. At the start of this batch, both 1.5 clients accepted the shared `offline-help/1.5` feed. Published revision `3cb6b054` passed all 108 hashes. The build from `144d6066` produced 107 files at `00699c7d`. Each contained 45 articles with working internal links. Eighteen articles and one screenshot differed. An older feed can override new bundled guidance, and publishing the new feed as is would send incompatible instructions to 1.5.1.
+- **Internal deployment.** Installed one Developer ID signed build of `cdaf4924d` on the Air. Signature and configuration checks passed. The version remains 1.5.1. The locked session reported Secure Input with the worker stopped. The UI guest matched executable SHA-256 `846d3e7ac9d38f11603b61e6cdcd189887cf1128cf6383e899a94ca497b598c1`.
+- **Lab.** Fresh guest `cbx_4639ecf4affe` stopped before consent with `launch-handle-unverified`. Both guests were destroyed with cleanup result 0. Base verification passed with no leaked VMs or staging copies. The failed stage took 18 seconds, less than the 25-second launch timeout. Record callback timing, error code and process handle validity in the next lab investigation. Keep uncertain launches ineligible for automatic replay.
+- **Daily guest.** On `cbx_a773d0891ddb`, pre-consent and approval passed on baseline `45f09b163`. Swapping to `cdaf4924d` verified both hashes. The app and a single unprivileged worker kept their PIDs across 15 seconds. Independent virtual keyboard capture recorded Q → Q, then Q → A after applying the rule and Q → A after relaunch. Parallels interrupted the harness during focus verification. The last capture ran separately after rechecking both new PIDs, the lease, console, focus and Secure Input. This verifies remapping after the swap. Fresh consent on the candidate remains open. Cleanup returned 0. The lab reported 15 passes, two warnings (checkout lag and historical cleanup records), no failures and no remaining leases.
+- **Verification.** All four branches passed full snapshot runs. The corrected parser counted 5,647 explicit passes for the layout and runner branches and 5,650 each for import and Help. These counts overlap across branches.
+- **Build scheduling.** The first Air gate timed out after 240 seconds with three builds active. Two performance tests took 68 seconds together under contention and 19–22 seconds with two jobs. Prefer two heavy Air jobs and send independent checks to the Mini. The two Mini jobs reached 4,673 and 4,651 of 4,814 entries before the 300-second cutoff. The runner change allows 480 seconds for self-hosted CI. The final queue test job passed in 317 seconds including setup. The four workers, crash handling, installer checks and 600-second hosted deadline remain unchanged. Actionlint showed the same diagnostics as the base workflow. Merge queue test jobs waited 6m55s for Help, 8m15s for import, 17s for layout and 18s for the runner fix. Keep two PRs feeding the runners and prioritize queue checks before starting more heavy jobs.
+- **Publication hold.** Generate the public Help feed from the version-bumped release tree. Verify that a stale manifest cannot replace bundled content before changing the public pointer. Preserve immutable revisions and 76 site-only assets. Checked all 17 Help PNG references across installation, concepts, Home Row Mods, use cases and Vim navigation against tracked files and PNG signatures. The current installation and privacy guides cover both pane names. Setup uses “Open System Settings” and “Restart KeyPath”. The Window Snapping guide correctly describes a single shared grant. Recheck the rendered release site before publishing. Keep the post-release Sparkle check open.
 
 ### Batch 7 · December 13
 
@@ -98,7 +114,7 @@ Follow the [parallel development workflow](../ITERATION_WORKFLOW.md#parallel-dev
 
 ### Remaining batches
 
-- **7 · Release decision.** Review missing evidence and run the final gates below. Keep internal deployment and public distribution separate.
+- **After batch 8 · Release decision.** Review missing evidence and run the final gates below. Keep internal deployment and public distribution separate.
 
 ## Where to verify
 
@@ -138,7 +154,18 @@ A Karabiner rule can mean “only when Command is held, pressing A emits B.” C
 
 Start 1.6 discovery during 1.5.2 verification. Keep engine changes off the patch branch. One agent can write reference cases against [Karabiner’s modifier rules](https://karabiner-elements.pqrs.org/docs/json/complex-modifications-manipulator-definition/from/modifiers/) while another compares backend traces. The integration owner checks both before work begins on persistence or editing.
 
-Use A → B requiring left Command and allowing either Shift. Independently map Q → A.
+**Proposed first 1.6 experiment.** Start with a single physical letter, mandatory left Command, absent or empty optional modifiers, no conditions and a single unmodified letter output. This separates suppressing and restoring Command from passing through Shift. Map left Command-A to B and independently map Q to A. These are proposed acceptance tests. Record the physical input and output down/up traces before enabling import.
+
+| Input sequence | Required behavior |
+| --- | --- |
+| Hold Shift and left Command, press A, release Shift before A | Keep the original shortcut. Releasing Shift must not activate B. |
+| Press A before left Command | Keep A until release. A fresh A press with Command still held produces B. |
+| Release left Command before A, then tap Q | Balance B down and up. Leave Command released. Q produces plain A. |
+| Hold left Command, tap A twice, then tap Q | Produce B twice, then Command-A. The generated A must not trigger B. |
+
+At import time, try an unrestricted A mapping alongside the exact left Command-A mapping in both orders. Reject overlapping triggers before writing. Accept provably disjoint triggers in either order.
+
+**Next experiment.** Allow either Shift on the left Command-A trigger and retain the independent Q → A mapping.
 
 | Input | Expected result |
 | --- | --- |
@@ -159,13 +186,13 @@ Treat launching an app or URL as an action on the original trigger. Moving it to
 
 ### Home Row Mods roadmap
 
-**Goal.** Let someone start with Copy and Paste, keep typing normally and adjust only what gets in their way. Preserve existing users’ assignments, activation modes and timing. The work below is proposed for 1.6 discovery. No default change has been approved.
+**Goal.** Let someone start with Copy and Paste, keep typing normally and adjust only what gets in their way. Use the current model directly and keep deliberate customizations intact. The work below is proposed for 1.6 discovery. No default change has been approved.
 
 [Pascal Getreuer’s guide](https://getreuer.info/posts/keyboards/hrms-are-hard/index.html) explains why overlapping keystrokes are ambiguous. When typing “for,” someone may press O before releasing F. If F comes up first, they probably meant `fo`. If they finish tapping O while F is still down, they may have meant ⌘O. KeyPath already supports both press and release decisions, fast typing protection, per-finger timing, Caps Word and home row layers.
 
 #### 1.6 · Correct the basics first (P0)
 
-1. **Make the first shortcut work.** Teach J + C for Copy and J + V for Paste on the default US layout. Explain why the opposite hand matters. Remove F + C and A + Tab as default examples. F and C share a hand, and Tab has no hand assignment. Reconcile the pack preview, editor, overlay and [Home Row Mods](../../guides/home-row-mods.md), [Concepts](../../guides/concepts.md), [Use Cases](../../guides/use-cases.md) and [Packs](../../guides/packs.md) guides against the generated bindings. Test every example. Explain the learning curve and possible delay. Remove guarantees of zero misfires.
+1. **Make the first shortcut work.** Teach J + C for Copy and J + V for Paste on the default US layout. Explain why the opposite hand matters. Remove F + C and A + Tab as default examples. F and C share a hand, and Tab has no hand assignment. Reconcile the pack preview, editor, overlay and [Home Row Mods](../../guides/home-row-mods.md), [Concepts](../../guides/concepts.md), [Use Cases](../../guides/use-cases.md) and [Packs](../../guides/packs.md) guides against the generated bindings. Start with generated US bindings for J + C and J + V after a pause in both activation modes. Use F + C and A + Tab as negative controls. Keep On Press at 150 ms pending typing trials. Explain the learning curve and possible delay. Remove guarantees of zero misfires.
 2. **Make timing controls predictable.** Check both ends of the Typing Feel slider against generated output in Off, On Press and On Release. Separate the pause required before a shortcut from the time allowed to finish it. Show only effective values in Hold timing → Details. Switching views must preserve custom values and disabled protection.
 3. **Separate repeat from roll protection.** The bundled Kanata supports `tap-repress-timeout`, but KeyPath currently omits it from both opposite-hand actions. Add opt-in generation and label it “Tap again and hold to repeat.” Test presses inside and outside the repeat window in both modes. Confirm disabled repeat leaves existing output unchanged and that rolling onto a different key still follows the selected hand policy.
 4. **Stop misleading calibration advice.** A same-hand roll or early release can be a correct letter. A timeout can also produce a letter. Show observations in HRM Insights, withhold suggestions when intent is unknown and never recommend a tap offset that the active mode ignores. Verify each suggested change affects the intended key in generated config and replay.
