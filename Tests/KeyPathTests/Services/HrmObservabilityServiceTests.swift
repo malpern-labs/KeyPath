@@ -171,118 +171,27 @@ final class HrmObservabilityServiceTests: XCTestCase {
         XCTAssertFalse(service.supportsHrmTrace)
     }
 
-    func testBuildRecommendationsReleaseBeforeTimeoutSuggestsLowerHoldDelay() {
+    func testFrequentEarlyReleasesAndTimeoutsRemainObservedCounts() {
         let service = HrmObservabilityService.makeTestInstance()
-        service._testSetLatestStats(
-            KanataHrmStatsSnapshot(
-                schemaVersion: 1,
-                decisionsTotal: 40,
-                tapCount: 28,
-                holdCount: 12,
-                reasonCounts: KanataHrmReasonCounts(
-                    releaseBeforeTimeout: 14,
-                    oppositeHand: 10,
-                    timeout: 3,
-                    neutralKey: 4,
-                    unknownHand: 2
-                )
-            )
-        )
-        service._testSetRecentTraceEvents([])
-
-        let recommendations = service._testBuildRecommendations()
-        let reduceHold = recommendations.first { $0.id == "reduce-hold-delay-release-before-decide" }
-
-        XCTAssertNotNil(reduceHold)
-        XCTAssertEqual(reduceHold?.holdDelayDeltaMs, -10)
+        service._testSetLatestStats(.init(decisionsTotal: 40, tapCount: 28, holdCount: 12,
+                                          reasonCounts: .init(releaseBeforeTimeout: 20, oppositeHand: 8, timeout: 12)))
+        XCTAssertEqual(service.topReasons.map(\.reason), [.releaseBeforeTimeout, .timeout, .oppositeHand])
+        XCTAssertEqual(service.topReasons.map(\.count), [20, 12, 8])
     }
 
-    func testBuildRecommendationsTimeoutSuggestsLongerWindows() {
+    func testRollAndTimeoutReasonsDoNotOverrideActualTapAndHoldDecisions() throws {
         let service = HrmObservabilityService.makeTestInstance()
-        service._testSetLatestStats(
-            KanataHrmStatsSnapshot(
-                schemaVersion: 1,
-                decisionsTotal: 30,
-                tapCount: 12,
-                holdCount: 18,
-                reasonCounts: KanataHrmReasonCounts(
-                    releaseBeforeTimeout: 3,
-                    oppositeHand: 8,
-                    timeout: 12,
-                    neutralKey: 1,
-                    unknownHand: 1
-                )
-            )
-        )
-        service._testSetRecentTraceEvents([])
-
-        let recommendations = service._testBuildRecommendations()
-        let increaseHold = recommendations.first { $0.id == "increase-hold-delay-timeout" }
-
-        XCTAssertNotNil(increaseHold)
-        XCTAssertEqual(increaseHold?.holdDelayDeltaMs, 10)
-        XCTAssertEqual(increaseHold?.tapWindowDeltaMs, 5)
-    }
-
-    func testBuildRecommendationsAddsPerKeyOffsetsForClusteredAccidentalReasons() {
-        let service = HrmObservabilityService.makeTestInstance()
-        service._testSetLatestStats(
-            KanataHrmStatsSnapshot(
-                schemaVersion: 1,
-                decisionsTotal: 35,
-                tapCount: 20,
-                holdCount: 15,
-                reasonCounts: KanataHrmReasonCounts(
-                    releaseBeforeTimeout: 8,
-                    sameHandRoll: 10,
-                    oppositeHand: 10,
-                    timeout: 2,
-                    neutralKey: 3,
-                    unknownHand: 2
-                )
-            )
-        )
-        service._testSetRecentTraceEvents(
-            [
-                KanataHrmTraceEvent(schemaVersion: 1, key: "f", decision: .hold, reason: .releaseBeforeTimeout, decideLatencyMs: 30),
-                KanataHrmTraceEvent(schemaVersion: 1, key: "f", decision: .tap, reason: .sameHandRoll, decideLatencyMs: 28),
-                KanataHrmTraceEvent(schemaVersion: 1, key: "f", decision: .tap, reason: .sameHandRoll, decideLatencyMs: 25),
-                KanataHrmTraceEvent(schemaVersion: 1, key: "j", decision: .tap, reason: .unknownHand, decideLatencyMs: 31),
-                KanataHrmTraceEvent(schemaVersion: 1, key: "j", decision: .hold, reason: .releaseBeforeTimeout, decideLatencyMs: 35),
-                KanataHrmTraceEvent(schemaVersion: 1, key: "j", decision: .hold, reason: .sameHandRoll, decideLatencyMs: 29)
-            ]
-        )
-
-        let recommendations = service._testBuildRecommendations()
-        let perKey = recommendations.first { $0.id == "per-key-tap-offset-cluster" }
-
-        XCTAssertNotNil(perKey)
-        XCTAssertEqual(perKey?.tapOffsetDeltaMsByKey["f"], 15)
-        XCTAssertEqual(perKey?.tapOffsetDeltaMsByKey["j"], 15)
-    }
-
-    func testApplyRecommendationsUpdatesTimingConfig() {
-        let service = HrmObservabilityService.makeTestInstance()
-        service._testSetRecommendations(
-            [
-                .init(
-                    id: "test",
-                    title: "test",
-                    details: "test",
-                    holdDelayDeltaMs: 10,
-                    tapWindowDeltaMs: -5,
-                    tapOffsetDeltaMsByKey: ["f": 15],
-                    holdOffsetDeltaMsByKey: ["j": 10]
-                )
-            ]
-        )
-
-        var config = HomeRowModsConfig()
-        service.applyRecommendations(to: &config)
-
-        XCTAssertEqual(config.timing.holdDelay, 160)
-        XCTAssertEqual(config.timing.tapWindow, 195)
-        XCTAssertEqual(config.timing.tapOffsets["f"], 15)
-        XCTAssertEqual(config.timing.holdOffsets["j"], 10)
+        service._testSetRecentTraceEvents([
+            .init(schemaVersion: 1, key: "f", decision: .tap, reason: .sameHandRoll, decideLatencyMs: nil),
+            .init(schemaVersion: 1, key: "f", decision: .tap, reason: .timeout, decideLatencyMs: 160),
+            .init(schemaVersion: 1, key: "f", decision: .hold, reason: .timeout, decideLatencyMs: 200),
+            .init(schemaVersion: 1, key: "j", decision: .tap, reason: .releaseBeforeTimeout, decideLatencyMs: nil)
+        ])
+        let f = try XCTUnwrap(service.perKeyBreakdown.first { $0.key == "f" })
+        XCTAssertEqual(f.tapCount, 2)
+        XCTAssertEqual(f.holdCount, 1)
+        XCTAssertEqual(f.avgLatencyMs, 180)
+        let j = try XCTUnwrap(service.perKeyBreakdown.first { $0.key == "j" })
+        XCTAssertNil(j.avgLatencyMs)
     }
 }
