@@ -15,6 +15,7 @@ struct WizardKarabinerImportPage: View {
 
     @State private var conversionResult: KarabinerConversionResult?
     @State private var isConverting = false
+    @State private var isImporting = false
     @State private var errorMessage: String?
     @State private var selectedCollectionIds: Set<UUID> = []
     @State private var selectedAppKeymapIds: Set<UUID> = []
@@ -74,6 +75,13 @@ struct WizardKarabinerImportPage: View {
 
             Spacer()
 
+            if let error = errorMessage {
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .padding(.horizontal, 32)
+            }
+
             // Action buttons
             HStack(spacing: 12) {
                 Button("Skip") { onSkip() }
@@ -103,6 +111,7 @@ struct WizardKarabinerImportPage: View {
             .padding(.horizontal, 32)
             .padding(.bottom, 24)
         }
+        .disabled(isImporting)
         .onAppear {
             withAnimation(.spring(response: 0.6, dampingFraction: 0.8)) {
                 heroScale = 1.0
@@ -162,12 +171,6 @@ struct WizardKarabinerImportPage: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-            }
-
-            if let error = errorMessage {
-                Text(error)
-                    .font(.caption)
-                    .foregroundStyle(.red)
             }
 
             // Collections
@@ -337,25 +340,28 @@ struct WizardKarabinerImportPage: View {
     }
 
     private func performImport() async {
-        guard let result = conversionResult else { return }
-        var errors: [String] = []
+        guard !isImporting, let result = conversionResult else { return }
+        isImporting = true
+        defer { isImporting = false }
+        errorMessage = nil
 
-        for collection in result.collections where selectedCollectionIds.contains(collection.id) {
-            if await !(kanataManager.addRuleCollection(collection)) {
-                errors.append(String(localized: "Collection '\(collection.name)' was not imported."))
-            }
-        }
-
+        // Resolve app conflicts inside the save transaction before writing other selections.
         let appKeymaps = result.appKeymaps.filter { selectedAppKeymapIds.contains($0.id) }
         if !appKeymaps.isEmpty {
             do {
                 try await kanataManager.underlyingManager.mutateAppKeymaps(store: .shared) { current in
-                    for keymap in appKeymaps {
-                        AppKeymapStore.upsert(keymap, in: &current)
-                    }
+                    try AppKeymapStore.importKarabinerKeymaps(appKeymaps, into: &current)
                 }
             } catch {
-                errors.append(String(localized: "App keymaps: \(error.localizedDescription)"))
+                errorMessage = String(localized: "App keymaps: \(error.localizedDescription)")
+                return
+            }
+        }
+
+        var errors: [String] = []
+        for collection in result.collections where selectedCollectionIds.contains(collection.id) {
+            if await !(kanataManager.addRuleCollection(collection)) {
+                errors.append(String(localized: "Collection '\(collection.name)' was not imported."))
             }
         }
 
