@@ -241,6 +241,8 @@ jobs:
     - name: Run Test Lane - full
       env:
         KP_SIGN_DRY_RUN: "1"
+        # One job at a time per runner. Keep only the test dylib across clean checkouts.
+        KEYPATH_CI_BRIDGE_CACHE: ${{ runner.workspace }}/test-bridge-cache
         KEYPATH_BUNDLED_SIMULATOR_OVERRIDE: ${{ github.workspace }}/build/ci-kanata-cache/kanata-simulator
         # SwiftPM can wrap XCTest post-run SIGABRT as exit 1 on the self-hosted runner;
         # run-tests-safe.sh still fails if it parses any test failures and emits a warning when this path is used.
