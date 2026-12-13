@@ -43,12 +43,9 @@ extension PackDetailView {
                             await kanataManager.underlyingManager.rulesManager.createLayer(name)
                         }
                     },
-                    holdTimingBinding: holdTimingQuickSetting != nil ? sliderBinding(for: "holdTimeout") : nil,
-                    holdTimingValue: quickSettingValues["holdTimeout"] ?? holdTimingDefaultValue,
-                    holdTimingDefault: holdTimingDefaultValue,
+                    showsHoldTiming: holdTimingQuickSetting != nil,
                     holdTimingRange: holdTimingQuickSettingRange,
                     holdTimingStep: holdTimingQuickSettingStep,
-                    onResetHoldTiming: { quickSettingValues["holdTimeout"] = holdTimingDefaultValue },
                     isCollectionEnabled: isInstalled
                 )
             }

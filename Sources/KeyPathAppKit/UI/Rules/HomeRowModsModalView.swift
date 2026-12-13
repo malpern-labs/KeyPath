@@ -211,7 +211,8 @@ struct HomeRowModsModalView: View {
 
     private var homeRowModsAccessibilityValue: String {
         let enabledKeys = localConfig.enabledKeys.sorted().joined(separator: ",")
-        return "mode \(localConfig.holdMode.displayName), layer activation \(localConfig.layerToggleMode.displayName), enabled keys \(enabledKeys), tap window \(localConfig.timing.tapWindow) ms, hold delay \(localConfig.timing.holdDelay) ms, opposite hand \(localConfig.oppositeHandMode.displayName)"
+        let tap = localConfig.oppositeHandMode.usesTapWindow ? "tap window \(localConfig.timing.tapWindow) ms, " : ""
+        return "mode \(localConfig.holdMode.displayName), layer activation \(localConfig.layerToggleMode.displayName), enabled keys \(enabledKeys), \(tap)\(localConfig.oppositeHandMode.decisionWindowLabel) \(localConfig.timing.holdDelay) ms, opposite hand \(localConfig.oppositeHandMode.displayName)"
     }
 
     private var modifierPresetAccessibilityValue: String {

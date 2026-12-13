@@ -71,28 +71,15 @@ Once you've enabled home row mods, you can fine-tune how they feel. Open the rul
 
 ### Typing Feel slider
 
-KeyPath provides a slider to adjust the tap-hold threshold:
+Try Copy after a short pause. Hold J, tap C, then release J. If you get “jc” when you wanted Copy, move the slider toward **Prefer modifiers**. If you trigger shortcuts while typing, try **Prefer letters**.
 
+- **On Press** gives you a window to press C while holding J. The default is 150 ms.
+- **On Release** waits for you to release C while J is still down. Finish the tap within the window. This can delay the result slightly.
+- **Off** lets a held key become a modifier on its own. Moving toward **Prefer modifiers** shortens that delay. In the two opposite-hand modes, it gives your other hand more time instead.
 
-![Screenshot]({{ '/images/help/hrm-typing-feel-slider.png' | relative_url }})
-Screenshot — Typing Feel slider in rule settings:
-```
-  ┌─────────────────────────────────────────────────────┐
-  │  Typing Feel                                        │
-  │                                                     │
-  │  More Letters ────────●──────────── More Modifiers   │
-  │                       ↑                             │
-  │                     200 ms                          │
-  │                                                     │
-  │  Tap timeout:  [ 200 ms ]                           │
-  │  Hold timeout: [ 200 ms ]                           │
-  └─────────────────────────────────────────────────────┘
-```
+With opposite-hand activation, the letter wins when the window expires. For example, if you start C after 140 ms and release it 25 ms later, a 100 ms window gives you “jc” and a 200 ms window gives you Copy. Keep J held until C is up.
 
-- With **Opposite-hand activation** off, slide toward **"More Letters"** for a longer tap window (fewer accidental modifiers), or toward **"More Modifiers"** for quicker modifier activation.
-- With **Opposite-hand activation** on, the same control changes the **Opposite-hand decision window** instead. That is the one timer Kanata uses in this mode: shorter feels more immediate; longer gives you more time before a cross-hand press becomes a modifier.
-
-The rule settings name the active timer so you can tell what you are adjusting: **Hold activation delay** for ordinary tap-hold behavior, or **Opposite-hand decision window** for opposite-hand behavior. Controls that do not affect the selected mode, including Quick tap, stay out of the way.
+Open **Details…** to adjust the timer separately. Switching to raw values and back preserves your settings.
 
 ### Per-finger sensitivity
 
@@ -151,27 +138,9 @@ This uses Kanata's native `tap-hold-opposite-hand` with a global hand definition
 
 ### Stop accidental modifiers during fast typing
 
-When you're typing quickly, the last thing you want is for "fd" to become Ctrl+D. Fast typing protection solves this: keys pressed shortly after your last keystroke produce the letter immediately — no hold detection, no waiting state.
+**Fast typing protection** sets the pause you need *before* starting a shortcut. By default, pressing a home row key within 150 ms of the previous key press types its letter. If Copy works after a pause but fails in the middle of a sentence, try a shorter pause. If ordinary typing triggers shortcuts, try a longer one.
 
-
-![Screenshot]({{ '/images/help/hrm-fast-typing.png' | relative_url }})
-Screenshot — Fast typing protection in rule settings:
-```
-  ┌─────────────────────────────────────────────────────┐
-  │  [x] Fast typing protection                        │
-  │                                                     │
-  │  Strict ──────────●──────────── Forgiving           │
-  │                    ↑                                │
-  │                  150 ms                             │
-  │                                                     │
-  │  Keys pressed within 150ms of your last keystroke   │
-  │  skip hold detection entirely.                      │
-  └─────────────────────────────────────────────────────┘
-```
-
-This is enabled by default at 150ms. Adjust the slider to match your typing speed — faster typists may want a lower value (strict), while slower typists can use a higher value (forgiving).
-
-The same **Fast typing protection** is available for Home Row Layer Toggles. It keeps a key pressed shortly after normal typing as its letter, rather than unexpectedly activating its layer.
+Changing Typing Feel leaves this pause alone. If Home Row Layer Toggles also uses fast typing protection, KeyPath uses the longer of the two pauses.
 
 ### Per-finger timing
 

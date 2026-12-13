@@ -703,7 +703,6 @@ public final class PackInstaller {
                     else {
                         throw InstallError.saveFailed(String(localized: "The pack's timing collection is missing or cannot be edited. Your settings were not changed."))
                     }
-                    config.timing.tapWindow = holdTimeout
                     config.timing.holdDelay = holdTimeout
                     manager.ruleCollections[index].configuration = .homeRowMods(config)
                     hasRuleChanges = true

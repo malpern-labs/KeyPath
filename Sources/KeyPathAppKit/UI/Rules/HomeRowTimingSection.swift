@@ -4,13 +4,7 @@ import SwiftUI
     import AppKit
 #endif
 
-/// Reusable timing section for Home Row Mods — flat, macOS-native layout.
-///
-/// Layout:
-/// - Header: "Timing" + raw values toggle + reset to defaults
-/// - Typing Feel: slider OR raw text fields (mutually exclusive)
-/// - Quick tap checkbox + inline slider when checked
-/// - Per-finger sensitivity checkbox + sliders when checked
+/// The feel slider adjusts decision timing. Fast typing protection sets a separate pause.
 struct HomeRowTimingSection: View {
     @Binding var config: HomeRowModsConfig
     let showsHrmInsights: Bool
@@ -36,11 +30,7 @@ struct HomeRowTimingSection: View {
     }
 
     private var feelSliderPosition: Double? {
-        TypingFeelMapping.sliderPosition(tapWindow: config.timing.tapWindow, holdDelay: config.timing.holdDelay)
-    }
-
-    private var effectiveSliderPosition: Double {
-        feelSliderPosition ?? 0.5
+        TypingFeelMapping.sliderPosition(for: config)
     }
 
     var body: some View {
@@ -52,22 +42,15 @@ struct HomeRowTimingSection: View {
                     .font(.headline)
                     .foregroundStyle(.secondary)
 
+                if feelSliderPosition == nil {
+                    Text("Custom").font(.caption).foregroundStyle(.secondary)
+                }
+
                 Spacer()
 
                 Button {
                     withAnimation(.easeInOut(duration: 0.15)) {
-                        if config.showExpertTiming {
-                            // Turning OFF raw mode — snap values to nearest curve position
-                            let snapped = TypingFeelMapping.snapToCurve(
-                                tapWindow: config.timing.tapWindow,
-                                holdDelay: config.timing.holdDelay
-                            )
-                            config.timing.tapWindow = snapped.tapWindow
-                            config.timing.holdDelay = snapped.holdDelay
-                            config.showExpertTiming = false
-                        } else {
-                            config.showExpertTiming = true
-                        }
+                        config.showExpertTiming.toggle()
                     }
                     updateConfig()
                 } label: {
@@ -122,16 +105,9 @@ struct HomeRowTimingSection: View {
 
                 Slider(
                     value: Binding(
-                        get: { 1.0 - effectiveSliderPosition },
-                        set: { inverted in
-                            let pos = 1.0 - inverted
-                            let values = TypingFeelMapping.timingValues(forSliderPosition: pos)
-                            if usesTimedTapWindow {
-                                config.timing.tapWindow = values.tapWindow
-                            }
-                            config.timing.holdDelay = values.holdDelay
-                            let idleFraction = 1.0 - pos
-                            config.timing.requirePriorIdleMs = max(0, Int(50 + idleFraction * 200))
+                        get: { feelSliderPosition ?? 0.5 },
+                        set: { position in
+                            TypingFeelMapping.applySliderPosition(position, to: &config)
                             debouncedUpdateConfig()
                         }
                     ),
@@ -179,7 +155,7 @@ struct HomeRowTimingSection: View {
                             Text(config.oppositeHandMode.decisionWindowLabel)
                                 .font(.subheadline)
                                 .foregroundColor(.secondary)
-                            InfoTip(String(localized: "How long KeyPath waits before activating the hold action in this mode."))
+                            InfoTip(decisionWindowHelp)
                         }
                         if config.showExpertTiming {
                             HStack(spacing: 16) {
@@ -220,22 +196,18 @@ struct HomeRowTimingSection: View {
                             }
                         } else {
                             HStack(spacing: 8) {
-                                Text("Letters feel snappy").font(.caption2).foregroundStyle(.secondary)
+                                Text("Shorter delay").font(.caption2).foregroundStyle(.secondary)
                                 Slider(value: Binding(
-                                    get: { 1.0 - effectiveSliderPosition },
+                                    get: { Double(config.timing.holdDelay) },
                                     set: {
-                                        let v = TypingFeelMapping.timingValues(forSliderPosition: 1.0 - $0)
-                                        if usesTimedTapWindow {
-                                            config.timing.tapWindow = v.tapWindow
-                                        }
-                                        config.timing.holdDelay = v.holdDelay
+                                        config.timing.holdDelay = Int($0)
                                         debouncedUpdateConfig()
                                     }
-                                ), in: 0 ... 1, step: 0.05)
+                                ), in: 80 ... 350, step: 5)
                                     .accessibilityIdentifier("home-row-mods-hold-duration-advanced")
-                                    .accessibilityLabel("Advanced hold duration")
-                                    .accessibilityValue(timingSliderAccessibilityValue)
-                                Text("Modifiers feel snappy").font(.caption2).foregroundStyle(.secondary)
+                                    .accessibilityLabel(config.oppositeHandMode.decisionWindowLabel)
+                                    .accessibilityValue("\(config.timing.holdDelay) ms")
+                                Text("Longer delay").font(.caption2).foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -252,11 +224,11 @@ struct HomeRowTimingSection: View {
                             .accessibilityIdentifier("home-row-mods-fast-typing-protection-toggle")
                             .accessibilityLabel("Fast typing protection")
                             .accessibilityValue(config.timing.requirePriorIdleMs > 0 ? String(localized: "on") : String(localized: "off"))
-                            InfoTip(String(localized: "How long you must pause after typing before holds are allowed. Prevents accidental modifiers mid-word."))
+                            InfoTip(String(localized: "How long to pause after typing before starting a shortcut."))
                         }
                         if config.timing.requirePriorIdleMs > 0 {
                             HStack(spacing: 8) {
-                                Text("Modifiers work mid-typing").font(.caption2).foregroundStyle(.secondary)
+                                Text("Shorter pause").font(.caption2).foregroundStyle(.secondary)
                                 if config.showExpertTiming {
                                     automationIntegerField(
                                         placeholder: "",
@@ -270,9 +242,9 @@ struct HomeRowTimingSection: View {
                                     )
                                 } else {
                                     Slider(value: Binding(
-                                        get: { 350.0 - Double(max(config.timing.requirePriorIdleMs, 50)) },
-                                        set: { config.timing.requirePriorIdleMs = Int(350.0 - $0); debouncedUpdateConfig() }
-                                    ), in: 50 ... 300, step: 10) { editing in
+                                        get: { Double(config.timing.requirePriorIdleMs) },
+                                        set: { config.timing.requirePriorIdleMs = Int($0); debouncedUpdateConfig() }
+                                    ), in: 1 ... 500, step: 1) { editing in
                                         isEditingIdleWindow = editing
                                     }
                                     .accessibilityIdentifier("home-row-mods-prior-idle-advanced")
@@ -292,7 +264,7 @@ struct HomeRowTimingSection: View {
                                         }
                                     }
                                 }
-                                Text("No misfires while typing").font(.caption2).foregroundStyle(.secondary)
+                                Text("Longer pause").font(.caption2).foregroundStyle(.secondary)
                             }
                             .animation(.easeInOut(duration: 0.15), value: isEditingIdleWindow)
                         } // requirePriorIdleMs > 0
@@ -432,7 +404,7 @@ struct HomeRowTimingSection: View {
     }
 
     private func fingerSliderRow(finger: TypingFeelMapping.FingerGroup) -> some View {
-        let sensitivity = TypingFeelMapping.fingerSensitivity(for: finger, in: config.timing, topRow: isTopRow)
+        let sensitivity = TypingFeelMapping.fingerSensitivity(for: finger, in: config.timing, topRow: isTopRow, usesTapWindow: usesTimedTapWindow)
         let isCustom = sensitivity == nil
         let displayValue = sensitivity ?? 0
         let emoji = Self.fingerEmoji[finger] ?? ""
@@ -448,10 +420,10 @@ struct HomeRowTimingSection: View {
                     value: Binding(
                         get: { displayValue },
                         set: {
-                            TypingFeelMapping.applyFingerSensitivity($0, for: finger, to: &config.timing, topRow: isTopRow)
+                            TypingFeelMapping.applyFingerSensitivity($0, for: finger, to: &config.timing, topRow: isTopRow, usesTapWindow: usesTimedTapWindow)
                         }
                     ),
-                    range: 0 ... 120,
+                    range: 0 ... 80,
                     accessibilityIdentifier: "home-row-mods-finger-\(finger.rawValue)-field",
                     accessibilityLabel: String(localized: "\(finger.displayName) finger sensitivity")
                 )
@@ -460,7 +432,7 @@ struct HomeRowTimingSection: View {
                     value: Binding(
                         get: { Double(displayValue) },
                         set: { newValue in
-                            TypingFeelMapping.applyFingerSensitivity(Int(newValue), for: finger, to: &config.timing, topRow: isTopRow)
+                            TypingFeelMapping.applyFingerSensitivity(Int(newValue), for: finger, to: &config.timing, topRow: isTopRow, usesTapWindow: usesTimedTapWindow)
                             debouncedUpdateConfig()
                         }
                     ),
@@ -638,7 +610,8 @@ struct HomeRowTimingSection: View {
                 liveTraceSection
             }
 
-            if !hrmObservability.recommendations.isEmpty {
+            // Calibration assumes timeout activates a hold. Opposite-hand expiry types a letter.
+            if usesTimedTapWindow, !hrmObservability.recommendations.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Recommendation Preview")
                         .font(.subheadline)
@@ -773,11 +746,19 @@ struct HomeRowTimingSection: View {
         config.oppositeHandMode.usesTapWindow
     }
 
+    private var decisionWindowHelp: String {
+        switch config.oppositeHandMode {
+        case .off: String(localized: "How long to hold a key before it becomes a modifier or activates a layer.")
+        case .press: String(localized: "Press a key with the other hand within this time. Otherwise, KeyPath types the letter.")
+        case .release: String(localized: "Press and release a key with the other hand within this time. Otherwise, KeyPath types the letter.")
+        }
+    }
+
     private var timingSliderAccessibilityValue: String {
         if usesTimedTapWindow {
             return String(localized: "tap window \(config.timing.tapWindow) ms, hold delay \(config.timing.holdDelay) ms")
         }
-        return String(localized: "hold delay \(config.timing.holdDelay) ms")
+        return "\(config.oppositeHandMode.decisionWindowLabel) \(config.timing.holdDelay) ms"
     }
 
     private var hasNonDefaultTiming: Bool {
@@ -785,7 +766,7 @@ struct HomeRowTimingSection: View {
     }
 
     private var hasAnyPerKeyOffsets: Bool {
-        !config.timing.tapOffsets.isEmpty || !config.timing.holdOffsets.isEmpty
+        (usesTimedTapWindow && !config.timing.tapOffsets.isEmpty) || !config.timing.holdOffsets.isEmpty
     }
 
     private var hrmAvailabilityColor: Color {

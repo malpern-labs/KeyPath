@@ -1800,6 +1800,16 @@
         }
       }
     },
+    "%@ · tap / %@ · hold" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · タップ / %2$@ · 長押し"
+          }
+        }
+      }
+    },
     "%@: %lld tap / %lld hold • %lldms avg" : {
       "localizations" : {
         "en" : {
@@ -3516,16 +3526,6 @@
         }
       }
     },
-    "; · tap / Control · hold" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "; · タップ / Control · 長押し"
-          }
-        }
-      }
-    },
     "= Arrow keys" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -3702,16 +3702,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "小さな練習用メニュー"
-          }
-        }
-      }
-    },
-    "A · tap / Control · hold" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A · タップ / Control · 長押し"
           }
         }
       }
@@ -11293,16 +11283,6 @@
         }
       }
     },
-    "D · tap / Shift · hold" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "D · タップ / Shift · 長押し"
-          }
-        }
-      }
-    },
     "D+F → Enter" : {
       "localizations" : {
         "ja" : {
@@ -13620,16 +13600,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "F · タップ / 矢印 · 長押し"
-          }
-        }
-      }
-    },
-    "F · tap / Command · hold" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "F · タップ / Command · 長押し"
           }
         }
       }
@@ -16564,12 +16534,13 @@
         }
       }
     },
-    "How long KeyPath waits before activating the hold action in this mode." : {
+
+    "How long to hold a key before it becomes a modifier or activates a layer." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このモードでKeyPathが長押しアクションを有効にするまで待つ時間。"
+            "value" : "修飾キーまたはレイヤーが有効になるまでキーを長押しする時間です。"
           }
         }
       }
@@ -16601,12 +16572,12 @@
         }
       }
     },
-    "How long you must pause after typing before holds are allowed. Prevents accidental modifiers mid-word." : {
+    "How long to pause after typing before starting a shortcut." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "入力後、長押しが有効になるまでに必要な間隔。単語の入力中に誤って修飾キーが働くのを防ぎます。"
+            "value" : "入力後、ショートカットを開始するまでに必要な間隔です。"
           }
         }
       }
@@ -17966,16 +17937,6 @@
         }
       }
     },
-    "J · tap / Command · hold" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "J · タップ / Command · 長押し"
-          }
-        }
-      }
-    },
     "JIS (JP)" : {
       "localizations" : {
         "ja" : {
@@ -18052,16 +18013,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "行の最後の文字にジャンプします。`0` (行頭) と組み合わせてHome/Endの代わりに使えます。"
-          }
-        }
-      }
-    },
-    "K · tap / Shift · hold" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "K · タップ / Shift · 長押し"
           }
         }
       }
@@ -20284,16 +20235,6 @@
         }
       }
     },
-    "L · tap / Option · hold" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L · タップ / Option · 長押し"
-          }
-        }
-      }
-    },
     "L →" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -21054,12 +20995,12 @@
         }
       }
     },
-    "Letters feel snappy" : {
+    "Shorter delay" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "文字入力がきびきび"
+            "value" : "短い待ち時間"
           }
         }
       }
@@ -22179,12 +22120,12 @@
         }
       }
     },
-    "Modifiers feel snappy" : {
+    "Longer delay" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "修飾キーの反応が速い"
+            "value" : "長い待ち時間"
           }
         }
       }
@@ -22209,12 +22150,12 @@
         }
       }
     },
-    "Modifiers work mid-typing" : {
+    "Shorter pause" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "入力中でも修飾キーが使える"
+            "value" : "短い入力間隔"
           }
         }
       }
@@ -23467,12 +23408,12 @@
         }
       }
     },
-    "No misfires while typing" : {
+    "Longer pause" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "入力中の誤作動なし"
+            "value" : "長い入力間隔"
           }
         }
       }
@@ -25990,6 +25931,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "プリセットの選択"
+          }
+        }
+      }
+    },
+    "Press and release a key with the other hand within this time. Otherwise, KeyPath types the letter." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この時間内に反対の手でキーを押して離します。時間を過ぎると文字が入力されます。"
+          }
+        }
+      }
+    },
+    "Press a key with the other hand within this time. Otherwise, KeyPath types the letter." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この時間内に反対の手でキーを押します。時間を過ぎると文字が入力されます。"
           }
         }
       }
@@ -29284,16 +29245,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "SでSafari、5で書類、1でGitHub..."
-          }
-        }
-      }
-    },
-    "S · tap / Option · hold" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "S · タップ / Option · 長押し"
           }
         }
       }
@@ -39886,16 +39837,7 @@
         }
       }
     },
-    "hold delay %lld ms" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "長押し遅延 %lldミリ秒"
-          }
-        }
-      }
-    },
+
     "hover docs" : {
       "comment" : "Vim command meaning, shown next to its keys",
       "localizations" : {

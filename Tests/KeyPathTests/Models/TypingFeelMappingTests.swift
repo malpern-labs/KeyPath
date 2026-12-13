@@ -150,27 +150,50 @@ final class TypingFeelMappingTests: XCTestCase {
         XCTAssertNil(result, "Inconsistent offsets should return nil")
     }
 
-    // MARK: - Snap to Curve
-
-    func testSnapToCurveReturnsIdenticalForOnCurveValues() {
-        let snapped = TypingFeelMapping.snapToCurve(tapWindow: 200, holdDelay: 150)
-        XCTAssertEqual(snapped.tapWindow, 200, "On-curve values should not change")
-        XCTAssertEqual(snapped.holdDelay, 150, "On-curve values should not change")
+    @MainActor
+    func testFeelEndpointsRenderEffectiveTimeoutsWithoutChangingProtection() throws {
+        let cases: [(OppositeHandMode, String, String)] = [
+            (.off, "tap-hold-press 250 $hold-timeout", "tap-hold-press 150 100"),
+            (.press, "tap-hold-opposite-hand 100", "tap-hold-opposite-hand $hold-timeout"),
+            (.release, "tap-hold-opposite-hand-release 100", "tap-hold-opposite-hand-release $hold-timeout")
+        ]
+        for (mode, letters, modifiers) in cases {
+            for idle in [0, 235] {
+                var config = HomeRowModsConfig(
+                    enabledKeys: ["a"], modifierAssignments: ["a": "lsft"],
+                    timing: TimingConfig(tapWindow: 275, requirePriorIdleMs: idle),
+                    oppositeHandMode: mode
+                )
+                for (position, action) in [(0.0, letters), (1.0, modifiers)] {
+                    TypingFeelMapping.applySliderPosition(position, to: &config)
+                    XCTAssertEqual(TypingFeelMapping.sliderPosition(for: config), position)
+                    XCTAssertEqual(config.timing.requirePriorIdleMs, idle)
+                    if mode != .off { XCTAssertEqual(config.timing.tapWindow, 275) }
+                    let mapping = try XCTUnwrap(KanataConfiguration.generateHomeRowModsMappings(from: config).first)
+                    XCTAssertEqual(KanataBehaviorRenderer.render(mapping), "(\(action) a lsft)")
+                }
+            }
+        }
     }
 
-    func testSnapToCurveSnapsOffCurveValues() {
-        // 175, 120 is off-curve (tap suggests 0.75, hold suggests 0.80 → avg ~0.775 → snaps to 0.80)
-        let snapped = TypingFeelMapping.snapToCurve(tapWindow: 175, holdDelay: 120)
-        // Should produce valid on-curve values
-        let recovered = TypingFeelMapping.sliderPosition(tapWindow: snapped.tapWindow, holdDelay: snapped.holdDelay)
-        XCTAssertNotNil(recovered, "Snapped values must lie on the curve")
+    func testCustomTimingSurvivesProjectionAcrossModes() {
+        let custom = TimingConfig(tapWindow: 289, holdDelay: 175, requirePriorIdleMs: 0)
+        var config = HomeRowModsConfig(timing: custom, oppositeHandMode: .off)
+        XCTAssertNil(TypingFeelMapping.sliderPosition(for: config))
+        for mode in [OppositeHandMode.press, .release] {
+            config.oppositeHandMode = mode
+            XCTAssertEqual(TypingFeelMapping.sliderPosition(for: config), 0.75)
+        }
+        XCTAssertEqual(config.timing, custom)
     }
 
-    func testSnapToCurveHandlesOutOfRange() {
-        let snapped = TypingFeelMapping.snapToCurve(tapWindow: 500, holdDelay: 400)
-        // Should clamp to the "More Letters" end
-        XCTAssertEqual(snapped.tapWindow, 250)
-        XCTAssertEqual(snapped.holdDelay, 200)
+    func testOppositeHandSensitivityPreservesInactiveTapOffsets() {
+        var timing = TimingConfig(tapOffsets: ["f": 15, "j": 25])
+        for offset in [40, 0] {
+            TypingFeelMapping.applyFingerSensitivity(offset, for: .index, to: &timing, usesTapWindow: false)
+            XCTAssertEqual(TypingFeelMapping.fingerSensitivity(for: .index, in: timing, usesTapWindow: false), offset)
+            XCTAssertEqual(timing.tapOffsets, ["f": 15, "j": 25])
+        }
     }
 
     func testMultipleFingersIndependent() {

@@ -47,21 +47,26 @@ public enum TypingFeelMapping {
         return min(max(average, 0), 1)
     }
 
-    /// Snap raw values to the nearest position on the slider curve.
-    /// Used when switching from raw mode back to slider mode.
-    public static func snapToCurve(tapWindow: Int, holdDelay: Int) -> (tapWindow: Int, holdDelay: Int) {
-        if let position = sliderPosition(tapWindow: tapWindow, holdDelay: holdDelay) {
-            return timingValues(forSliderPosition: position)
+    /// Opposite-hand actions render only the hold timeout. A saved tap window
+    /// from Off mode must neither move the thumb nor be overwritten.
+    static func sliderPosition(for config: HomeRowModsConfig) -> Double? {
+        let timing = config.timing
+        if config.oppositeHandMode.usesTapWindow {
+            return sliderPosition(tapWindow: timing.tapWindow, holdDelay: timing.holdDelay)
         }
-        // Values are off-curve — find the closest slider position by averaging
-        let tapSpan = Double(tapWindowRange.max - tapWindowRange.min)
-        let holdSpan = Double(holdDelayRange.max - holdDelayRange.min)
-        let tapPos = tapSpan > 0 ? Double(tapWindowRange.max - tapWindow) / tapSpan : 0.5
-        let holdPos = holdSpan > 0 ? Double(holdDelayRange.max - holdDelay) / holdSpan : 0.5
-        let avgPosition = min(max((tapPos + holdPos) / 2, 0), 1)
-        // Round to nearest step (0.05) to match slider granularity
-        let snapped = (avgPosition * 20).rounded() / 20
-        return timingValues(forSliderPosition: snapped)
+        let range = holdDelayRange
+        guard (range.min ... range.max).contains(timing.holdDelay) else { return nil }
+        return Double(timing.holdDelay - range.min) / Double(range.max - range.min)
+    }
+
+    static func applySliderPosition(_ position: Double, to config: inout HomeRowModsConfig) {
+        // Ordinary timeout activates a hold. Opposite-hand timeout emits
+        // the letter, so a longer window gives the other hand more time.
+        let values = timingValues(forSliderPosition: config.oppositeHandMode.isEnabled ? 1 - position : position)
+        if config.oppositeHandMode.usesTapWindow {
+            config.timing.tapWindow = values.tapWindow
+        }
+        config.timing.holdDelay = values.holdDelay
     }
 
     /// Dynamic helper text for the current slider position.
@@ -123,35 +128,31 @@ public enum TypingFeelMapping {
     /// Read the current sensitivity offset for a finger group.
     /// Returns `nil` if the finger's keys have inconsistent tap vs hold offsets
     /// (i.e., left tap != left hold, or left != right).
-    public static func fingerSensitivity(for finger: FingerGroup, in timing: TimingConfig, topRow: Bool = false) -> Int? {
+    public static func fingerSensitivity(for finger: FingerGroup, in timing: TimingConfig, topRow: Bool = false, usesTapWindow: Bool = true) -> Int? {
         let (left, right) = finger.keys(topRow: topRow)
         let leftTap = timing.tapOffsets[left] ?? 0
         let leftHold = timing.holdOffsets[left] ?? 0
         let rightTap = timing.tapOffsets[right] ?? 0
         let rightHold = timing.holdOffsets[right] ?? 0
 
-        guard leftTap == leftHold, leftTap == rightTap, leftTap == rightHold else {
+        guard leftHold == rightHold, !usesTapWindow || (leftTap == leftHold && rightTap == rightHold) else {
             return nil
         }
-        return leftTap
+        return leftHold
     }
 
     /// Apply a uniform sensitivity offset to both keys in a finger group.
-    /// Sets the same value for tap and hold offsets. Range: 0–80ms.
-    public static func applyFingerSensitivity(_ ms: Int, for finger: FingerGroup, to timing: inout TimingConfig, topRow: Bool = false) {
+    /// Adjusts only the offsets used by the active mode. Range: 0–80ms.
+    public static func applyFingerSensitivity(_ ms: Int, for finger: FingerGroup, to timing: inout TimingConfig, topRow: Bool = false, usesTapWindow: Bool = true) {
         let clamped = min(max(ms, 0), 80)
         let (left, right) = finger.keys(topRow: topRow)
 
-        if clamped == 0 {
-            timing.tapOffsets.removeValue(forKey: left)
-            timing.tapOffsets.removeValue(forKey: right)
-            timing.holdOffsets.removeValue(forKey: left)
-            timing.holdOffsets.removeValue(forKey: right)
-        } else {
-            timing.tapOffsets[left] = clamped
-            timing.tapOffsets[right] = clamped
-            timing.holdOffsets[left] = clamped
-            timing.holdOffsets[right] = clamped
+        for key in [left, right] {
+            let offset = clamped == 0 ? nil : clamped
+            if usesTapWindow {
+                timing.tapOffsets[key] = offset
+            }
+            timing.holdOffsets[key] = offset
         }
     }
 }
