@@ -33,7 +33,7 @@ Update this table in every batch. Link the PRs, record the revision actually tes
 - **Development loop.** Both Mini runners verified the cached bridge in 0.37 seconds. The Air test phase took 281 seconds with four workers versus 140 seconds in the previous batch with default parallelism. Prefer default parallelism on an idle Air. Run one test wrapper per worktree to keep logs separate. Use suite summaries for Swift Testing counts. PR CI printed 828 individual pass lines for 863 passes across bundles.
 - **Insights.** An early release, same-hand roll or timeout can be intentional. Retire the 60-second calibration and its Apply Suggestions action. Keep live events, counts, reasons and manual refresh. Omit an unavailable per-key latency. Retain a measured zero. Timing changes stay under the user's control. A future guided exercise must compare expected actions with observed output.
 - **Linux.** Refreshed the validation checkout and pinned engine. Built the release simulator with locked dependencies. The Mini's installed simulator was older, so a temporary signed copy matched the Air. No Mini app replacement. Across both opposite-hand modes, all 30 fixtures matched on each host, including 264 ordered events, simulated timestamps, duration, final layer and releases. A second press at 199 ms repeated immediately. At 200 ms normal timing applied. The same batch took 459 ms on the Air, 284 ms on the Mini and 42 ms on Linux, excluding builds and transfer. Batch offline sweeps on Linux and repeat parity checks after engine changes. Keep Swift generation, host bridge, live keyboard and macOS text checks on the Macs.
-- **Next release.** Prioritize the [single-menu Mapper design](#after-16--proposal) for 1.7. Keep the keycap pair and put Add Behavior directly below it.
+- **Next release.** Prioritize the [single-menu Mapper design](#after-16--proposal) for 1.7. Keep the pair, expose Add Behavior, reuse the action picker and add [contextual guidance](#17--contextual-guidance).
 
 ### Batch 13 · December 13
 
@@ -302,14 +302,30 @@ Defer speculative modifier presses until mouse trials show a need and transient 
 
 **Two or more behaviors.** Follow the [Field Guide’s macOS proposal](https://malpern.github.io/keypath-field-guide/mapper/#lab). Show a compact native list beneath the pair, one row per assignment including an unchanged tap. Selecting a row updates the same keycaps and output picker in place. Keep both assignments visible when the menu closes. Provide a row action to clear just the hold. Explain pack ownership before changes. Bound list height on small screens, show a count and scroll the rows. Keep timing on request after a hold exists. Verify the layout against a current build before implementation.
 
+### 1.7 · Shared action assignment
+
+**Add Behavior chooses when an action fires.** Hold, Double Tap and other supported triggers reuse the current output keycap, recorder and searchable action picker. Keep the existing tap visible during assignment. Offer common modifiers as shortcuts within that picker. Preserve access to held layers and other valid outputs. Show the resolved modifier side and preserve explicit choices. Switching rows updates the pair in place and targets only that assignment.
+
+Before exposing each combination, check recording or picker selection, saving, generated configuration, actual press and release, scoped clearing, undo and relaunch. Cover keys, chords, modifiers, layers, system actions, apps, URLs, folders, scripts and macros. Record support per trigger, including interactions with existing behaviors. Omit unsupported choices or explain why they are unavailable. Never redirect an unsupported selection to Tap.
+
+### 1.7 · Contextual guidance
+
+After a successful new assignment, offer a dismissible inline **Try It** example tied to the saved key, behavior and scope. For F with a Control hold, practice typing f and moving the cursor with F + P in sample text. Adapt the example for a custom tap. Keep ordinary replacements and the initial view free of prompts. Show conflicts and latency effects before committing. Keep timing help on demand.
+
+Test dismissal, keyboard focus, VoiceOver, reopening, undo and scope changes. Verify that stale tips disappear, dismissed guidance stays quiet and practice remains available on request. Simulated practice must never send external input or run an assigned action. Verify live behavior separately.
+
+See the [Oryx recommendations and principles](oryx-recommendations.md) for evidence and acceptance scenarios. Revisit [overlay recall, pack previews, shared exercises, pack undo and guided adjustments](oryx-recommendations.md#future-experiments) after 1.7. These remain experiments.
+
+### 1.7 · Acceptance checks
+
 | Interaction | Acceptance check |
 | --- | --- |
-| Choose Hold, then Control | Confirm Tap and Hold → Control are both visible beneath the pair. Preserve the existing tap even if it sends Escape. Cancel or Escape before choosing an output leaves the mapping unchanged. |
+| Choose Hold, then Control | Confirm Tap and Hold → Control are both visible beneath the pair. Repeat with Tap → Escape and preserve Escape. Cancel or Escape before choosing an output leaves the mapping unchanged. |
 | Add Double Tap | Keep existing assignments visible together in the list. Only offer combinations the engine can represent. Explain any change to single-tap latency before applying it. |
 | Edit or clear one behavior | Leave its siblings intact. Restore the whole prior mapping with one undo. If a save or reload fails, retain the last working configuration. |
 | Rehearse and reopen | Preview the intended action without launching an app or sending a shortcut. Verify actual output separately. Check the overlay, saved mapping, keyboard focus and VoiceOver labels after reopening. |
 
-Prototype the visible menu, assignment list and scoped removal first. Next validate persistence, undo and rehearsal. Keep swaps and device-specific rules as separate experiments.
+Prototype the visible menu, assignment list and scoped removal first. Next validate persistence, undo, contextual guidance and rehearsal. Keep swaps and device-specific rules as separate experiments.
 
 **Research basis.** The [Field Guide research](https://malpern.github.io/keypath-field-guide/research/) counted six direct replacements and ten layout fixes or swaps in 26 deliberately selected Mac discussions. The other 20 threads were targeted examples. These illustrate tasks. They cannot predict demand among KeyPath users. The [Mapper audit](https://malpern.github.io/keypath-field-guide/mapper/#audit) compares 20 editors. The [tap and hold comparison](https://malpern.github.io/keypath-field-guide/#method) drove four web editors and used source and documentation for KeyPath 1.5.1. Recheck current KeyPath behavior before scheduling implementation.
 
