@@ -3,7 +3,10 @@ import KeyPathCore
 
 package extension KanataConfiguration {
     /// Generate KeyMapping instances from HomeRowModsConfig
-    static func generateHomeRowModsMappings(from config: HomeRowModsConfig) -> [KeyMapping] {
+    static func generateHomeRowModsMappings(
+        from config: HomeRowModsConfig,
+        priorIdleOverrideMs: Int? = nil
+    ) -> [KeyMapping] {
         var mappings: [KeyMapping] = []
 
         for key in config.enabledKeys.sorted() {
@@ -37,7 +40,8 @@ package extension KanataConfiguration {
                 useOppositeHand: config.oppositeHandMode == .press,
                 useOppositeHandRelease: config.oppositeHandMode == .release,
                 tapRepressTimeoutMs: config.oppositeHandMode.isEnabled && config.timing.tapAgainToRepeat
-                    ? TimingConfig.repeatWindowMs : nil
+                    ? TimingConfig.repeatWindowMs : nil,
+                requirePriorIdleOverrideMs: priorIdleOverrideMs
             )
 
             let mapping = KeyMapping(
@@ -52,7 +56,10 @@ package extension KanataConfiguration {
     }
 
     /// Generate KeyMapping instances from HomeRowLayerTogglesConfig
-    static func generateHomeRowLayerTogglesMappings(from config: HomeRowLayerTogglesConfig) -> [KeyMapping] {
+    static func generateHomeRowLayerTogglesMappings(
+        from config: HomeRowLayerTogglesConfig,
+        priorIdleOverrideMs: Int? = nil
+    ) -> [KeyMapping] {
         var mappings: [KeyMapping] = []
 
         for key in config.enabledKeys.sorted() {
@@ -79,7 +86,8 @@ package extension KanataConfiguration {
                 quickTap: config.timing.quickTapEnabled,
                 customTapKeys: [],
                 useOppositeHand: config.oppositeHandMode == .press,
-                useOppositeHandRelease: config.oppositeHandMode == .release
+                useOppositeHandRelease: config.oppositeHandMode == .release,
+                requirePriorIdleOverrideMs: priorIdleOverrideMs
             )
 
             let mapping = KeyMapping(

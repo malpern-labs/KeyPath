@@ -249,7 +249,7 @@ extension KanataConfiguration {
             var metadata = metadataLines(for: collection, indent: "  ", status: "enabled")
 
             // Handle special display styles: generate mappings from config
-            let effectiveMappings = effectiveMappings(for: collection)
+            let effectiveMappings = effectiveMappings(for: collection, globalRequirePriorIdleMs: globalRequirePriorIdleMs)
 
             var regularMappings: [KeyMapping] = []
             let chordCountBefore = chordMappings.count
@@ -543,12 +543,18 @@ extension KanataConfiguration {
         )
     }
 
-    package static func effectiveMappings(for collection: RuleCollection) -> [KeyMapping] {
-        switch collection.configuration {
+    package static func effectiveMappings(for collection: RuleCollection, globalRequirePriorIdleMs: Int = 0) -> [KeyMapping] {
+        /// The longest pause remains the defcfg default. A shorter pause (even
+        /// zero) must stay local to its pack when both home row packs are on.
+        func idleOverride(_ timing: TimingConfig) -> Int? {
+            timing.requirePriorIdleMs < globalRequirePriorIdleMs ? max(0, timing.requirePriorIdleMs) : nil
+        }
+
+        return switch collection.configuration {
         case let .homeRowMods(config):
-            generateHomeRowModsMappings(from: config)
+            generateHomeRowModsMappings(from: config, priorIdleOverrideMs: idleOverride(config.timing))
         case let .homeRowLayerToggles(config):
-            generateHomeRowLayerTogglesMappings(from: config)
+            generateHomeRowLayerTogglesMappings(from: config, priorIdleOverrideMs: idleOverride(config.timing))
         case let .chordGroups(config):
             generateChordGroupsMappings(from: config)
         case .sequences:

@@ -116,9 +116,9 @@ final class HomeRowModsRuntimeTests: XCTestCase {
                 let generated = KanataConfiguration.generateFromCollections([collection])
                 XCTAssertEqual(generated.contains("tap-repress-timeout"), enabled)
                 let config = try simulatorConfig(generated)
-                // Both gaps clear the default 150 ms typing guard. The second
-                // key goes down 185 or 225 ms after the first press.
-                for gap in [165, 205] {
+                // All gaps clear the 150 ms typing guard. The 20 ms tap plus
+                // the gap places the second press on either side of 200 ms.
+                for gap in [165, 179, 180, 181, 205] {
                     let script = "t:300 d:j t:20 u:j t:\(gap) d:j t:400 u:j t:300"
                     let result = try await simulator.simulateRaw(simContent: script, configPath: config)
                     let output = result.events.filter { if case .output = $0 { true } else { false } }
@@ -127,7 +127,7 @@ final class HomeRowModsRuntimeTests: XCTestCase {
                     guard output.count == 4 else { continue }
                     // macOS handles auto-repeat while the second letter stays down.
                     let duration = Int(output[3].timestamp) - Int(output[2].timestamp)
-                    let expected = enabled && gap == 165 ? 400 : 250
+                    let expected = enabled && gap + 20 < 200 ? 400 : 250
                     XCTAssertEqual(duration, expected, accuracy: 2, context)
                 }
             }
@@ -159,6 +159,44 @@ final class HomeRowModsRuntimeTests: XCTestCase {
                     return event.displayDescription
                 }.joined(separator: " ")
                 XCTAssertEqual(output, "↓s ↑s \(expected)", "\(mode), \(roll)")
+            }
+        }
+    }
+
+    func testHomeRowPacksHonorIndependentTypingPauses() async throws {
+        let simulator = try SimulatorService.forTesting(simulatorPath: SimulatorFixture.requirePath())
+        let navigation = RuleCollection(
+            name: "Navigation", summary: "", category: .custom,
+            mappings: [KeyMapping(input: "c", action: .keystroke(key: "v"))],
+            targetLayer: .navigation
+        )
+        for (modsIdle, layersIdle) in [(0, 230), (230, 0), (150, 230), (230, 150), (150, 150)] {
+            var mods = HomeRowModsConfig(enabledKeys: ["j"], timing: TimingConfig(requirePriorIdleMs: modsIdle))
+            mods.timing.tapAgainToRepeat = true
+            let layers = HomeRowLayerTogglesConfig(
+                enabledKeys: ["k"], layerAssignments: ["k": "nav"],
+                timing: TimingConfig(requirePriorIdleMs: layersIdle), oppositeHandMode: .release
+            )
+            let collections = [
+                RuleCollection(name: "Mods", summary: "", category: .custom, mappings: [], configuration: .homeRowMods(mods)),
+                RuleCollection(name: "Layers", summary: "", category: .custom, mappings: [], configuration: .homeRowLayerToggles(layers)),
+                navigation
+            ]
+            let config = try simulatorConfig(KanataConfiguration.generateFromCollections(collections))
+            // After recent typing, J+C should send Command-C and K+C should send
+            // the navigation layer's V only when each pack's own pause is met.
+            // Prior idle runs from the previous key-down, including the 20 ms tap.
+            for gap in [50, 129, 130, 131, 180, 209, 210, 211, 270] {
+                for (key, idle, shortcut) in [("j", modsIdle, "↓rmet ↓c ↑c ↑rmet"), ("k", layersIdle, "↓v ↑v")] {
+                    let script = "t:300 d:s t:20 u:s t:\(gap) d:\(key) t:30 d:c t:25 u:c t:10 u:\(key) t:300"
+                    let result = try await simulator.simulateRaw(simContent: script, configPath: config)
+                    let output = result.events.compactMap { event -> String? in
+                        guard case .output = event else { return nil }
+                        return event.displayDescription
+                    }.joined(separator: " ")
+                    let expected = gap + 20 >= idle ? shortcut : "↓\(key) ↓c ↑c ↑\(key)"
+                    XCTAssertEqual(output, "↓s ↑s \(expected)", "mods \(modsIdle), layers \(layersIdle), gap \(gap), key \(key)")
+                }
             }
         }
     }
