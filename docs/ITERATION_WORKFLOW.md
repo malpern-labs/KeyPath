@@ -60,6 +60,14 @@ the configured outage fallback. CI runs directly on the Mini. The VM lab
 provides separate desktop evidence. The docs-only classifier serves the
 required check names without scheduling the full macOS jobs for docs changes.
 
+Each Mini runner keeps a separate `keypath-rust-tests` directory in its runner
+workspace. Only the Rust test step sets `CARGO_TARGET_DIR`. Both locked Cargo
+test commands still run every time. Check the step log for `Rust test target`
+and Cargo's own compile times. The next job clears products above 4 GiB or
+when the bridge fingerprint changes (including engine, lockfiles, SDK, flags
+and tools). Hosted jobs and failed cache preparation use Cargo's normal
+checkout paths. Release builds and the verified Swift test dylib stay separate.
+
 For a focused parallel XCTest run, use
 `build-slot -- env KEYPATH_TEST_FILTER=MyTests SWIFT_TEST_ARGS=--parallel ./Scripts/run-tests-safe.sh`.
 Check the printed filter and Swift arguments. Both `run-tests-safe.sh` and

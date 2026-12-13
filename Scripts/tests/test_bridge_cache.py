@@ -98,3 +98,57 @@ sys.exit(int(os.environ.get('FAIL_VERIFY', '0')))
     def test_unwritable_cache_is_optional(self):
         self.cache.touch()
         self.assertEqual(self.invoke(), ['build'])
+
+    def rust_target(self, **options):
+        result = subprocess.run(
+            [sys.executable, '-B', 'Scripts/ci/test-bridge-cache.py', '--rust-tests', self.cache],
+            cwd=self.root, env={**self.env, **options}, capture_output=True, check=True,
+            text=True, timeout=8)
+        return result.stdout.strip()
+
+    def test_rust_tests_reuse_only_matching_products(self):
+        self.cache.mkdir()
+        target = self.cache / 'keypath-rust-tests' / 'products'
+        self.assertEqual(self.rust_target(), str(target))
+        marker = target / 'product'
+        marker.touch()
+        self.assertEqual(self.rust_target(), str(target))
+        self.assertTrue(marker.exists())
+        (self.root / 'External/kanata/fixture').write_text('new engine')
+        self.assertEqual(self.rust_target(), str(target))
+        self.assertFalse(marker.exists())
+        marker.touch()
+        self.assertEqual(self.rust_target(TOOL_VERSION='2'), str(target))
+        self.assertFalse(marker.exists())
+        marker.touch()
+        du = self.cache.parent / 'du'
+        du.write_text('#!/bin/bash\necho 4194305\n')
+        du.chmod(0o755)
+        self.assertEqual(self.rust_target(TOOL_VERSION='2'), str(target))
+        self.assertFalse(marker.exists())
+
+    def test_rust_tests_fall_back_on_hosted_or_unsafe_cache(self):
+        self.assertEqual(self.rust_target(RUNNER_ENVIRONMENT='github-hosted'), '')
+        self.assertFalse(self.cache.exists())
+        self.cache.mkdir()
+        (self.cache / 'keypath-rust-tests').symlink_to(self.root)
+        self.assertEqual(self.rust_target(), '')
+        self.assertTrue((self.root / 'External/kanata/fixture').exists())
+
+    def test_rust_tests_leave_unmarked_directories_alone(self):
+        product = self.cache / 'keypath-rust-tests' / 'unrelated'
+        product.parent.mkdir(parents=True)
+        product.touch()
+        self.assertEqual(self.rust_target(), '')
+        self.assertTrue(product.is_file())
+
+    def test_rust_tests_recover_from_interrupted_preparation_and_eviction(self):
+        cache = self.cache / 'keypath-rust-tests'
+        cache.mkdir(parents=True)
+        target = cache / 'products'
+        self.assertEqual(self.rust_target(), str(target))
+        (cache / '.keypath-inputs').write_text('')
+        stale = target / 'stale'
+        stale.touch()
+        self.assertEqual(self.rust_target(), str(target))
+        self.assertFalse(stale.exists())
