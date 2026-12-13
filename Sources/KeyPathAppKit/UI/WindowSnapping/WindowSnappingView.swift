@@ -9,6 +9,7 @@ struct WindowSnappingView: View {
     let activationMode: WindowSnappingActivationMode
     let onConventionChange: (WindowKeyConvention) -> Void
     var onActivationModeChange: ((WindowSnappingActivationMode) -> Void)?
+    @State private var showingShortcuts = false
     @State private var changingActivation = false
     @State private var preview: SnapZone = .left
     @FocusState private var focusedZone: SnapZone?
@@ -103,24 +104,32 @@ struct WindowSnappingView: View {
                             .accessibilityIdentifier("window-snapping-preview-\(zone.rawValue)")
                         }
                     }
-                }
-            }
-            SettingsCard {
-                DisclosureGroup {
-                    VStack(spacing: 12) {
-                        shortcutRow(String(localized: "Previous / next display"), keys: "[  /  ]", icon: "display.2")
-                        Divider()
-                        shortcutRow(String(localized: "Previous / next Space"), keys: convention == .standard ? ",  /  ." : "A  /  S", icon: "square.stack.3d.up")
-                        Divider()
-                        shortcutRow(String(localized: "Undo last move"), keys: "Z", icon: "arrow.uturn.backward")
-                    }.padding(.top, 12)
-                } label: {
-                    Text("More shortcuts").accessibilityIdentifier("window-snapping-more-shortcuts")
+                    Button("More shortcuts") { showingShortcuts = true }
+                        .settingsAction()
+                        .accessibilityIdentifier("window-snapping-more-shortcuts")
+                        .popover(isPresented: $showingShortcuts) {
+                            shortcutReference
+                        }
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                 }
             }
         }
         .onChange(of: focusedZone) { _, zone in if let zone { preview = zone } }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: preview)
+    }
+
+    private var shortcutReference: some View {
+        VStack(alignment: .leading, spacing: SettingsDesign.rowGap) {
+            Text(activationDescription).font(.headline).accessibilityAddTraits(.isHeader)
+            shortcutRow(String(localized: "Previous / next display"), keys: "[  /  ]", icon: "display.2")
+            Divider()
+            shortcutRow(String(localized: "Previous / next Space"), keys: convention == .standard ? ",  /  ." : "A  /  S", icon: "square.stack.3d.up")
+            Divider()
+            shortcutRow(String(localized: "Undo last move"), keys: "Z", icon: "arrow.uturn.backward")
+        }
+        .padding(SettingsDesign.cardInset)
+        .frame(minWidth: 320)
+        .fixedSize()
     }
 
     private func shortcutRow(_ label: String, keys: String, icon: String) -> some View {
