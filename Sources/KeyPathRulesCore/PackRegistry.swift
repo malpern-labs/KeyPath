@@ -145,6 +145,8 @@ public enum PackRegistry {
 
     // MARK: - Pack 2: Home Row Mods
 
+    private static let homeRowDefaults = HomeRowModsConfig()
+
     /// Mirrors the Rules tab's "Home Row Mods" collection: name, summary,
     /// and default seed bindings. When this pack is installed, Pack Detail
     /// delegates to the Home Row Mods UX the Rules tab uses.
@@ -164,34 +166,29 @@ public enum PackRegistry {
                 id: "holdTimeout",
                 label: String(localized: "Hold timing"),
                 kind: .slider(
-                    defaultValue: 180,
+                    defaultValue: homeRowDefaults.timing.holdDelay,
                     min: 120,
                     max: 300,
-                    step: 20,
+                    step: 10,
                     unitSuffix: " ms"
                 )
             )
         ],
-        bindings: [
-            // CAGS left: A=Ctrl, S=Opt, D=Shift, F=Cmd
-            PackBindingTemplate(input: "a", output: "a", holdOutput: "lctl",
-                                title: String(localized: "A · tap / Control · hold")),
-            PackBindingTemplate(input: "s", output: "s", holdOutput: "lalt",
-                                title: String(localized: "S · tap / Option · hold")),
-            PackBindingTemplate(input: "d", output: "d", holdOutput: "lsft",
-                                title: String(localized: "D · tap / Shift · hold")),
-            PackBindingTemplate(input: "f", output: "f", holdOutput: "lmet",
-                                title: String(localized: "F · tap / Command · hold")),
-            // CAGS right mirror: J=Cmd, K=Shift, L=Opt, ;=Ctrl
-            PackBindingTemplate(input: "j", output: "j", holdOutput: "rmet",
-                                title: String(localized: "J · tap / Command · hold")),
-            PackBindingTemplate(input: "k", output: "k", holdOutput: "rsft",
-                                title: String(localized: "K · tap / Shift · hold")),
-            PackBindingTemplate(input: "l", output: "l", holdOutput: "ralt",
-                                title: String(localized: "L · tap / Option · hold")),
-            PackBindingTemplate(input: "scln", output: "scln", holdOutput: "rctl",
-                                title: String(localized: "; · tap / Control · hold"))
-        ],
+        bindings: HomeRowModsConfig.allKeys.compactMap { key in
+            guard let modifier = homeRowDefaults.modifierAssignments[key] else { return nil }
+            let name = switch modifier {
+            case "lsft", "rsft": String(localized: "Shift")
+            case "lctl", "rctl": String(localized: "Control")
+            case "lalt", "ralt": String(localized: "Option")
+            case "lmet", "rmet": String(localized: "Command")
+            default: modifier
+            }
+            let input = key == ";" ? "scln" : key
+            return PackBindingTemplate(
+                input: input, output: input, holdOutput: modifier,
+                title: String(localized: "\(key.uppercased()) · tap / \(name) · hold")
+            )
+        },
         associatedCollectionID: RuleCollectionIdentifier.homeRowMods
     )
 

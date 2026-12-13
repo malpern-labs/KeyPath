@@ -1800,6 +1800,16 @@
         }
       }
     },
+    "%@ · tap / %@ · hold" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · タップ / %2$@ · 長押し"
+          }
+        }
+      }
+    },
     "%@: %lld tap / %lld hold • %lldms avg" : {
       "localizations" : {
         "en" : {
@@ -3516,16 +3526,6 @@
         }
       }
     },
-    "; · tap / Control · hold" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "; · タップ / Control · 長押し"
-          }
-        }
-      }
-    },
     "= Arrow keys" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -3702,16 +3702,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "小さな練習用メニュー"
-          }
-        }
-      }
-    },
-    "A · tap / Control · hold" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A · タップ / Control · 長押し"
           }
         }
       }
@@ -11293,16 +11283,6 @@
         }
       }
     },
-    "D · tap / Shift · hold" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "D · タップ / Shift · 長押し"
-          }
-        }
-      }
-    },
     "D+F → Enter" : {
       "localizations" : {
         "ja" : {
@@ -13620,16 +13600,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "F · タップ / 矢印 · 長押し"
-          }
-        }
-      }
-    },
-    "F · tap / Command · hold" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "F · タップ / Command · 長押し"
           }
         }
       }
@@ -17966,16 +17936,6 @@
         }
       }
     },
-    "J · tap / Command · hold" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "J · タップ / Command · 長押し"
-          }
-        }
-      }
-    },
     "JIS (JP)" : {
       "localizations" : {
         "ja" : {
@@ -18052,16 +18012,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "行の最後の文字にジャンプします。`0` (行頭) と組み合わせてHome/Endの代わりに使えます。"
-          }
-        }
-      }
-    },
-    "K · tap / Shift · hold" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "K · タップ / Shift · 長押し"
           }
         }
       }
@@ -20280,16 +20230,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ターミナルアプリは通常、KindaVimの無視リストに含まれています。ターミナルでvimの操作を練習するには、~/.zshrcに`bindkey -v`を追加してzsh内蔵のviモードを有効にし、新しいターミナルセッションを開いてから、KindaVimパックの「ターミナルアプリでvimのヒントを表示」をオンにしてください。"
-          }
-        }
-      }
-    },
-    "L · tap / Option · hold" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L · タップ / Option · 長押し"
           }
         }
       }
@@ -29284,16 +29224,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "SでSafari、5で書類、1でGitHub..."
-          }
-        }
-      }
-    },
-    "S · tap / Option · hold" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "S · タップ / Option · 長押し"
           }
         }
       }
