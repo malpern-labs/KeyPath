@@ -118,11 +118,12 @@ For each result record the build SHA or public version, artifact hash, OS, input
 
 ## 1.6 discovery
 
-**Planning checkpoint · December 13.** The trigger model, acceptance examples and two failed simulator approaches are documented. Three decisions remain before implementation planning is complete.
+**Planning checkpoint · December 13.** The trigger model, acceptance examples and two failed simulator approaches are documented. Four decisions remain before implementation planning is complete.
 
 1. Prove physical source matching and balanced modifier release, or scope the smallest session worker change that could provide them.
 2. Select the initial supported modifier combinations and turn each case into an independently testable implementation step. Keep unsupported shapes out of the first release.
 3. Rank onboarding improvements and per-keyboard work against observed friction and two-keyboard evidence. Record deferred items and assign separate owners for conversion, runtime and UI once the shared contract is stable.
+4. Decide whether to change the default for new Home Row Mods setups after comparing accidental shortcuts, missed shortcuts and delay in typing trials. The [Home Row Mods roadmap](#home-row-mods-roadmap) covers 1.6 and later work.
 
 ### Karabiner-Elements importer · structured triggers end to end
 
@@ -155,6 +156,56 @@ On December 12 the bundled simulator from `ed9699244` accepted both minimal conf
 These are simulator counterexamples to two simple implementations. Next, try matching the physical source before rewriting modifiers. Require balanced down/up events, restored Command for the next key, both release orders and no late activation when an extra modifier is released. If that fails, scope worker support before changing storage. Keep unsupported triggers skipped.
 
 Treat launching an app or URL as an action on the original trigger. Moving it to a single-key launcher grid adds a layer activation gesture. Test a direct Command-Shift-S launch alongside bare S, a different app condition and an unrelated working mapping. Keep arbitrary shell execution out of scope.
+
+### Home Row Mods roadmap
+
+**Goal.** Let someone start with Copy and Paste, keep typing normally and adjust only what gets in their way. Preserve existing users’ assignments, activation modes and timing. The work below is proposed for 1.6 discovery. No default change has been approved.
+
+[Pascal Getreuer’s guide](https://getreuer.info/posts/keyboards/hrms-are-hard/index.html) explains why overlapping keystrokes are ambiguous. When typing “for,” someone may press O before releasing F. If F comes up first, they probably meant `fo`. If they finish tapping O while F is still down, they may have meant ⌘O. KeyPath already supports both press and release decisions, fast typing protection, per-finger timing, Caps Word and home row layers.
+
+#### 1.6 · Correct the basics first (P0)
+
+1. **Make the first shortcut work.** Teach J + C for Copy and J + V for Paste on the default US layout. Explain why the opposite hand matters. Remove F + C and A + Tab as default examples. F and C share a hand, and Tab has no hand assignment. Reconcile the pack preview, editor, overlay and [Home Row Mods](../../guides/home-row-mods.md), [Concepts](../../guides/concepts.md), [Use Cases](../../guides/use-cases.md) and [Packs](../../guides/packs.md) guides against the generated bindings. Test every example. Explain the learning curve and possible delay. Remove guarantees of zero misfires.
+2. **Make timing controls predictable.** Check both ends of the Typing Feel slider against generated output in Off, On Press and On Release. Separate the pause required before a shortcut from the time allowed to finish it. Show only effective values in Hold timing → Details. Switching views must preserve custom values and disabled protection.
+3. **Separate repeat from roll protection.** The bundled Kanata supports `tap-repress-timeout`, but KeyPath currently omits it from both opposite-hand actions. Add opt-in generation and label it “Tap again and hold to repeat.” Test presses inside and outside the repeat window in both modes. Confirm disabled repeat leaves existing output unchanged and that rolling onto a different key still follows the selected hand policy.
+4. **Stop misleading calibration advice.** A same-hand roll or early release can be a correct letter. A timeout can also produce a letter. Show observations in HRM Insights, withhold suggestions when intent is unknown and never recommend a tap offset that the active mode ignores. Verify each suggested change affects the intended key in generated config and replay.
+
+#### 1.6 · Make setup and tuning easier (P1)
+
+- **Offer three starting points.** On US QWERTY, offer Just Command (F, J), Shortcuts (S, D, F, J, K, L with dedicated Shift) and Full Home Row (all eight). Show the selected layout’s labels. Preserve custom assignments and timing when changing the enabled keys. Check conflicts, undo and relaunch, including Vallack-managed settings.
+- **Compare activation modes.** Keep Responsive (On Press, 150 ms) as the baseline. Test Balanced (On Release, 250 ms) alongside On Release at 150 ms to isolate the effect of the longer window. Keep fast typing protection at 150 ms for all three. In KeyPath’s opposite-hand modes, expiration produces a letter. A longer window gives a shortcut more time to finish and can delay an isolated letter.
+- **Let Shift work during typing.** Compare the current protection with a shorter window and an opt-in Shift exemption. Apply the override to keys assigned Shift, including custom positions. Check mid-word capitals, ordinary rolls and accidental shortcuts. Leave Command, Control, Option and layer protection unchanged. Point people typing acronyms or identifiers to Caps Word.
+- **Guide calibration.** Start with the reported problem (accidental shortcuts, missed shortcuts, capitalization or delay). Ask for a short supplied passage, deliberate shortcuts and mixed-case words such as `iPhone`. Replay those timings locally against candidate settings. Show before/after error counts and delay, offer Try Again, Apply and Undo, and leave settings untouched on cancel or insufficient evidence. Capture only an explicit practice session, prevent real shortcut side effects and discard raw input afterward.
+
+#### Evidence for the default decision
+
+December 13 · The installed 1.5.1 simulator (build 15, `1278105c3`) produced these results with isolated configurations based on the catalog. Times are milliseconds from the first key down after a pause. The two 150 ms columns use different activation modes.
+
+| Input | On Press 150 ms | On Release 150 ms | On Release 250 ms |
+| --- | --- | --- | --- |
+| F↓ O↓ F↑ O↑ at 0, 50, 85, 120 | ⌘O | fo | fo |
+| F↓ O↓ O↑ F↑ at 0, 50, 85, 120 | ⌘O | ⌘O | ⌘O |
+| J↓ C↓ C↑ J↑ at 0, 50, 100, 125 | ⌘C | ⌘C | ⌘C |
+| J↓ C↓ C↑ J↑ at 0, 100, 185, 220 | ⌘C | jc | ⌘C |
+| Hold J alone for 300 ms | j at 150 | j at 150 | j at 250 |
+
+Repeat these cases against generated configurations. Add same-hand rolls, recent typing, repeated letters, multi-modifier shortcuts and releases after interruption to [HRM release QA](../testing/hrm-settings-release-qa.md). Require balanced key-up events and unchanged saved configurations after upgrade.
+
+**Before changing new setups**, run the same exercises with new and experienced users in varied preset order. Record accidental shortcuts per 1,000 typed characters, missed shortcuts per attempt, median and 95th-percentile decision time, and perceived delay. Compare results per person. Keep On Press as the default if fewer accidents come at the cost of more missed shortcuts or unacceptable delay, or if evidence is inconclusive. Simulator results alone cannot settle that tradeoff.
+
+#### Beyond 1.6 · Follow-up experiments (P2)
+
+| User need | Experiment and acceptance check |
+| --- | --- |
+| Switch apps, open Spotlight or navigate fields | Define how Tab, Space, Return and Backspace interact with pending holds. Test ⌘Tab, ⌘Space and ⇧Tab alongside ordinary spaces, edits and line breaks. |
+| Use shortcuts with a mouse | Evaluate Command-click and Shift-click with a physical mouse or trackpad. Check for stray letters, unintended clicks and stuck modifiers. |
+| Keep frequent letters single-purpose | Try bottom-row modifiers and a separate layer of one-shot modifiers. Compare errors and comfort with partial home row setups. |
+| Combine layers and modifiers | Allow each key to hold a modifier or a layer. Verify both activation orders, release order, conflicts and overlay labels alongside existing Vallack layouts. |
+| Play games without decision delay | Explore an app-specific bypass for tap-hold, layer-tap, tap dance and chords. Verify immediate key-down and safe release across focus changes. |
+
+#### Revisit only with evidence
+
+Defer speculative modifier presses until mouse trials show a need and transient Command or Shift cannot leak into other actions. Consider retro tapping only for missed long taps that survive timing adjustments. Treat automatic sentence capitalization as a separate opt-in feature. Add expert controls only for problems guided tuning cannot solve. Establish a measured baseline before considering learned tap prediction or replacing the existing Kanata decision logic.
 
 ### Other discovery
 
