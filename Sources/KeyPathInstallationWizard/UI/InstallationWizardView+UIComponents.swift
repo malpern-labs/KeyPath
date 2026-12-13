@@ -71,7 +71,7 @@ extension InstallationWizardView {
         case .accessibility:
             if let coordinator = kanataManager {
                 WizardAccessibilityPage(
-                    onRefresh: { refreshSystemState() },
+                    onRefresh: refreshAfterAccessibilityGrant,
                     onNavigateToPage: { page in
                         stateMachine.navigateToPage(page)
                     },

@@ -7,7 +7,7 @@ import SwiftUI
 /// Accessibility permission page - dedicated page for Accessibility permissions
 public struct WizardAccessibilityPage: View {
     @Environment(\.wizardHost) private var wizardHost
-    public let onRefresh: () async -> Void
+    public let onRefresh: @MainActor () async -> PermissionOracle.Snapshot?
     public let onNavigateToPage: ((WizardPage) -> Void)?
     public let onDismiss: (() -> Void)?
     public let kanataManager: any RuntimeCoordinating
@@ -20,16 +20,8 @@ public struct WizardAccessibilityPage: View {
 
     @Environment(WizardStateMachine.self) private var stateMachine
 
-    private var systemState: WizardSystemState {
-        stateMachine.wizardState
-    }
-
-    private var allIssues: [WizardIssue] {
-        stateMachine.wizardIssues
-    }
-
     public init(
-        onRefresh: @escaping () async -> Void,
+        onRefresh: @escaping @MainActor () async -> PermissionOracle.Snapshot?,
         onNavigateToPage: ((WizardPage) -> Void)?,
         onDismiss: (() -> Void)?,
         kanataManager: any RuntimeCoordinating
@@ -125,13 +117,18 @@ public struct WizardAccessibilityPage: View {
             while !Task.isCancelled {
                 let snapshot = await SystemStateProvider.shared.refreshPermissionSnapshot()
                 guard !Task.isCancelled else { return }
-                permissionSnapshot = snapshot
-
-                if snapshot.accessibility.isReady, !snapshot.runtimeKeyAccess.status.isBlocking {
-                    await onRefresh()
-                    guard !Task.isCancelled, stateMachine.currentPage == .accessibility else { return }
-                    await navigateToNextStep()
-                    return
+                if Self.shouldInspectAfterPoll(snapshot) {
+                    // The poll is a hint. Only a completed inspection can clear the
+                    // issue that would otherwise redirect Summary straight back here.
+                    let inspected = await onRefresh()
+                    guard !Task.isCancelled else { return }
+                    if stateMachine.currentPage != .accessibility {
+                        if inspected != nil { WizardWindowManager.shared.performFullCleanup() }
+                        return
+                    }
+                    permissionSnapshot = inspected ?? permissionSnapshot ?? snapshot
+                } else {
+                    permissionSnapshot = snapshot
                 }
 
                 guard await WizardSleep.ms(1000) else { return }
@@ -151,9 +148,13 @@ public struct WizardAccessibilityPage: View {
         return appPath.hasPrefix("/Applications/") || appPath.hasPrefix(userApplications + "/")
     }
 
+    static func shouldInspectAfterPoll(_ snapshot: PermissionOracle.Snapshot) -> Bool {
+        snapshot.accessibility.isReady && snapshot.runtimeKeyAccess.status != .denied
+    }
+
     private var runtimeRelaunchGuidance: String? {
         guard let snapshot = permissionSnapshot, snapshot.accessibility.isReady,
-              snapshot.runtimeKeyAccess.status.isBlocking else { return nil }
+              snapshot.runtimeKeyAccess.status == .denied else { return nil }
         return snapshot.blockingIssue
     }
 
@@ -211,14 +212,6 @@ public struct WizardAccessibilityPage: View {
                 }
             }
         }
-    }
-
-    private func navigateToNextStep() async {
-        // Accessibility is the only permission, so System Settings is no longer needed.
-        WizardWindowManager.shared.performFullCleanup()
-        let nextPage = await stateMachine.getNextPage(for: systemState, issues: allIssues)
-        guard !Task.isCancelled, stateMachine.currentPage == .accessibility else { return }
-        stateMachine.navigateToPage(nextPage ?? .summary)
     }
 }
 

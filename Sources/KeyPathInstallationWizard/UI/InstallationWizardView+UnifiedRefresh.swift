@@ -1,10 +1,36 @@
 import AppKit
 import KeyPathCore
+import KeyPathPermissions
 import KeyPathWizardCore
 import SwiftUI
 
 public extension InstallationWizardView {
     // MARK: - Unified State Refresh
+
+    /// A scheduled refresh returns before its result is available. At the permission
+    /// handoff, apply and route the same fresh inspection in one MainActor turn.
+    @MainActor
+    internal func refreshAfterAccessibilityGrant() async -> PermissionOracle.Snapshot? {
+        guard !isForceClosing, stateMachine.currentPage == .accessibility,
+              !asyncOperationManager.isRunning("state_detection") else { return nil }
+
+        let request = stateMachine.inspectionRequestID
+        let version = stateMachine.stateVersion
+        let result = await stateMachine.detectCurrentState(freshness: .fresh)
+        guard !Task.isCancelled, !isForceClosing, stateMachine.currentPage == .accessibility,
+              stateMachine.inspectionRequestID == request, stateMachine.stateVersion == version,
+              result.captureStatus.isComplete, isFresh(result),
+              let permissions = result.permissions else { return nil }
+
+        stateMachine.updateWizardState(from: result)
+        let target = WizardRouter.route(state: result.state, issues: result.issues)
+        if permissions.accessibility.isReady, target != .accessibility {
+            // Coalesce the immediate Summary on-change refresh with this inspection.
+            if target == .summary { lastRefreshAt = Date() }
+            stateMachine.navigateToPage(target, userInitiated: false)
+        }
+        return permissions
+    }
 
     /// Consolidated refresh method that handles all refresh scenarios
     /// - Parameters:
