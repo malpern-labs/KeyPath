@@ -46,6 +46,7 @@ edit and run focused checks in their own worktrees.
 Use [`vm-lab keypath daily`](testing/remote-installer-lab.md#daily-ui-and-remapping)
 for signed swaps and remap checks on a warm guest. Reserve fresh guests for
 onboarding, normal consent, installer, reboot, and release qualification.
+Before `daily --fresh` or `create`, [check the installer commit in the Mini’s tenant repository](testing/remote-installer-lab.md#check-the-source-before-a-fresh-guest).
 The recorded run took 13.69 s to swap and 18.22 s to verify remapping after the
 build and guest were ready. Its full signed build took 4m 45s and fresh guest
 preparation took 9m 32s. A fresh guest and a complete signed build belong on
