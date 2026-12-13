@@ -107,7 +107,7 @@ struct VallackSystemPackContent: View {
                             action: String(localized: "Details…"), identifier: "system-pack-card-navigation-mappings",
                             status: String(localized: "\(navCollection?.mappings.count ?? 0) keys — arrows, clipboard, tabs")
                         ) { navCardContent }
-                        .disabled(navCollection == nil)
+                            .disabled(navCollection == nil)
                     }
                 }
             }

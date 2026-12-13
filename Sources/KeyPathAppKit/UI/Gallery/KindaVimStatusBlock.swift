@@ -69,9 +69,11 @@ struct KindaVimStatusBlock: View {
                 title: String(localized: "Setting up vim mode in Terminal"), icon: "terminal",
                 action: String(localized: "Details…"), identifier: "kindavim-status-terminal-info"
             ) {
-                Text("KindaVim usually ignores terminal apps. To use vi mode in zsh, add `bindkey -v` to `~/.zshrc` and open a new terminal session. Then turn on “Show vim hints in terminal apps” in the KindaVim pack.")
-                    .fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
+                Text(
+                    "KindaVim usually ignores terminal apps. To use vi mode in zsh, add `bindkey -v` to `~/.zshrc` and open a new terminal session. Then turn on “Show vim hints in terminal apps” in the KindaVim pack."
+                )
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
             }
 
             Divider()

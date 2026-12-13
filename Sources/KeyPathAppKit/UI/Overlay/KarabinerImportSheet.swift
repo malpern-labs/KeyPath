@@ -393,7 +393,7 @@ struct KarabinerImportSheet: View {
         .clipShape(.rect(cornerRadius: 8))
     }
 
-    // Keep the review visible and its selections intact while inspecting skipped rules.
+    /// Keep the review visible and its selections intact while inspecting skipped rules.
     private func skippedRulesDetails(_ result: KarabinerConversionResult) -> some View {
         VStack(alignment: .leading, spacing: SettingsDesign.rowGap) {
             Text("\(result.skippedRules.count) skipped rules")
