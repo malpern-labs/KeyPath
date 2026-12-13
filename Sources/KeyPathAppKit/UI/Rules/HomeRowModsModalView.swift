@@ -14,6 +14,7 @@ struct HomeRowModsModalView: View {
 
     @State private var localConfig: HomeRowModsConfig
     @State private var showHelp = false
+    @State private var showExplainer = false
 
     init(config: Binding<HomeRowModsConfig>, onSave: @escaping (HomeRowModsConfig) -> Void, onCancel: @escaping () -> Void, initialSelectedKey: String? = nil) {
         _config = config
@@ -37,6 +38,7 @@ struct HomeRowModsModalView: View {
                 Text("Customize Home Row Mods")
                     .font(.title2)
                     .fontWeight(.semibold)
+                hrmExplainer
                 Spacer()
                 Button { showHelp = true } label: {
                     Image(systemName: "questionmark.circle")
@@ -61,7 +63,6 @@ struct HomeRowModsModalView: View {
 
             ScrollView(.vertical, showsIndicators: true) {
                 VStack(spacing: 24) {
-                    hrmExplainer
                     holdModeSection
                     preferencesSection
                     timingSection
@@ -98,15 +99,23 @@ struct HomeRowModsModalView: View {
     }
 
     private var hrmExplainer: some View {
-        DisclosureGroup("What are home row mods?") {
+        Button {
+            showExplainer = true
+        } label: {
+            Label("What are home row mods?", systemImage: "info.circle")
+                .labelStyle(.iconOnly)
+                .font(.title3)
+        }
+        .buttonStyle(.borderless)
+        .help("What are home row mods?")
+        .accessibilityIdentifier("home-row-mods-explainer-disclosure")
+        .popover(isPresented: $showExplainer) {
             Text("Home row mods turn your home row keys (A S D F / J K L ;) into dual-role keys: tap for the letter, hold for a modifier like Shift or Command.")
                 .font(.callout)
-                .foregroundStyle(.secondary)
-                .padding(.top, 4)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(width: 300, alignment: .leading)
+                .padding(SettingsDesign.cardInset)
         }
-        .font(.subheadline)
-        .padding(.horizontal)
-        .accessibilityIdentifier("home-row-mods-explainer-disclosure")
     }
 
     private var holdModeSection: some View {

@@ -185,7 +185,8 @@ private struct RuleDependentRulesSection: View {
 private struct RuleDependentRuleRow: View {
     let row: RuleDependentDialogRow
     let collapseDetails: Bool
-    @State private var isExpanded = false
+    @State private var showDetails = false
+    @State private var detailsHeight: CGFloat = 280
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -202,16 +203,26 @@ private struct RuleDependentRuleRow: View {
                     .foregroundStyle(.secondary)
 
                 if collapseDetails, !details.isEmpty {
-                    DisclosureGroup(isExpanded: $isExpanded) {
-                        RuleDependentDetailList(details: details)
-                            .padding(.top, 4)
+                    Button {
+                        showDetails = true
                     } label: {
-                        Text("Show \(details.count) details")
-                            .font(.caption)
+                        Label("Show \(details.count) details", systemImage: "info.circle")
+                            .font(.callout)
                     }
-                    .accessibilityIdentifier(
-                        "rule-dependent-details-\(row.id.dependentID.uuidString)"
-                    )
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("rule-dependent-details-\(row.id.dependentID.uuidString)")
+                    .popover(isPresented: $showDetails) {
+                        ScrollView {
+                            RuleDependentDetailList(details: details)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(SettingsDesign.cardInset)
+                                .onGeometryChange(for: CGFloat.self) { min(280, ceil($0.size.height)) } action: {
+                                    detailsHeight = $0
+                                }
+                        }
+                        .scrollBounceBehavior(.basedOnSize)
+                        .frame(width: 340, height: detailsHeight)
+                    }
                 } else {
                     RuleDependentDetailList(details: details)
                 }

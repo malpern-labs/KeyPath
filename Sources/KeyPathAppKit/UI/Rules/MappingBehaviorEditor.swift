@@ -24,7 +24,6 @@ struct MappingBehaviorEditor: View {
     @Binding var behavior: MappingBehavior?
 
     @State private var mode: MappingEditorMode = .simple
-    @State private var showTimingOverrides = false
 
     // Dual-role state (derived from behavior or defaults)
     @State private var tapAction: String = ""
@@ -186,32 +185,24 @@ struct MappingBehaviorEditor: View {
                         .foregroundColor(.secondary)
 
                     if dualRoleTimingVariant.usesHoldActivationDelay {
-                        DisclosureGroup("Separate timing", isExpanded: $showTimingOverrides) {
-                            VStack(alignment: .leading, spacing: 6) {
-                                HStack {
-                                    Text(TimingCopy.holdActivationDelay)
-                                        .font(.caption)
-                                        .foregroundColor(.secondary)
-                                    Spacer()
-                                    Stepper(
-                                        "\(holdTimeout) ms",
-                                        value: $holdTimeout,
-                                        in: 50 ... 500,
-                                        step: 10
-                                    )
-                                    .controlSize(.small)
-                                    .accessibilityIdentifier("mapping-behavior-hold-timeout-stepper")
-                                    .accessibilityLabel(TimingCopy.holdActivationDelay)
-                                    .accessibilityValue("\(holdTimeout) ms")
-                                    .onChange(of: holdTimeout) { _, _ in syncBehaviorFromState() }
-                                }
-                                Text(TimingCopy.holdActivationDelayExplanation)
-                                    .font(.caption2)
-                                    .foregroundColor(.secondary)
-                            }
-                            .padding(.top, 4)
+                        HStack {
+                            Text(TimingCopy.holdActivationDelay)
+                                .foregroundColor(.secondary)
+                            Spacer()
+                            Stepper(
+                                "\(holdTimeout) ms",
+                                value: $holdTimeout,
+                                in: 50 ... 500,
+                                step: 10
+                            )
+                            .accessibilityIdentifier("mapping-behavior-hold-timeout-stepper")
+                            .accessibilityLabel(TimingCopy.holdActivationDelay)
+                            .accessibilityValue("\(holdTimeout) ms")
+                            .onChange(of: holdTimeout) { _, _ in syncBehaviorFromState() }
                         }
-                        .font(.caption)
+                        Text(TimingCopy.holdActivationDelayExplanation)
+                            .font(.caption)
+                            .foregroundColor(.secondary)
                     }
                 }
                 .padding(.vertical, 4)

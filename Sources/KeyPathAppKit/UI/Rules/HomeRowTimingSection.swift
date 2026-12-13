@@ -167,8 +167,12 @@ struct HomeRowTimingSection: View {
 
             // MARK: - Advanced: Independent Sliders
 
-            DisclosureGroup {
-                VStack(alignment: .leading, spacing: 12) {
+            SettingsDetailRow(
+                title: String(localized: "Hold timing"), icon: "timer",
+                action: String(localized: "Details…"), identifier: "home-row-mods-adjust-independently-disclosure",
+                status: String(localized: "\(config.timing.holdDelay) ms")
+            ) {
+                VStack(alignment: .leading, spacing: SettingsDesign.rowGap) {
                     // Hold duration
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 4) {
@@ -294,13 +298,6 @@ struct HomeRowTimingSection: View {
                         } // requirePriorIdleMs > 0
                     }
                 }
-                .padding(.top, 6)
-            } label: {
-                Text("Adjust independently")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("home-row-mods-adjust-independently-disclosure")
-                    .accessibilityLabel("Adjust independently")
             }
 
             // MARK: - Opposite-Hand Activation

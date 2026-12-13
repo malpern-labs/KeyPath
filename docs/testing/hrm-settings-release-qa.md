@@ -47,7 +47,7 @@ retest after a fix. Current status reflects the deeper installed-app pass run on
 | Hold behavior | Switch modifiers -> layers -> modifiers | UI, pack detail, and generated config converge on the final selection | ✅ |
 | Timing | Shared timing slider | Slider changes tap/hold preference and generated timings | ✅ |
 | Timing | Raw values view | Numeric/raw timing values match slider state and remain editable if exposed | ✅ |
-| Timing | Adjust independently disclosure | Per-finger and per-key controls reveal/collapse without losing values | ✅ |
+| Timing | Hold timing → Details… | Edit hold timing, choose Done, reopen Details… and verify the values before saving the outer editor | Pending live check |
 | Timing | Pinky/ring/middle/index offsets | Offset changes affect corresponding keys only | ✅ |
 | Timing | Quick tap checkbox | Enables/disables quick-tap term and generated tap window addition | ✅ |
 | Timing | Fast typing protection | Enables/disables `tap-hold-require-prior-idle` in generated config | ✅ |

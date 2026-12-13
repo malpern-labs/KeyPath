@@ -11,7 +11,6 @@ struct ContextHUDSettingsSection: View {
     @State private var triggerMode = PreferencesService.shared.contextHUDTriggerMode
     @State private var holdDelayPreset = PreferencesService.shared.contextHUDHoldDelayPreset
     @State private var customHoldDelayMs = PreferencesService.shared.contextHUDHoldDelayCustomMs
-    @State private var advancedExpanded = false
 
     var body: some View {
         SettingsSection(title: String(localized: "While a Layer Is Active")) {
@@ -90,61 +89,40 @@ struct ContextHUDSettingsSection: View {
                         }
                     }
 
-                    DisclosureGroup("Advanced", isExpanded: $advancedExpanded) {
-                        VStack(alignment: .leading, spacing: 10) {
-                            HStack {
-                                HStack(spacing: 4) {
-                                    Text(TimingCopy.leaderHoldDelay)
-                                        .font(.subheadline)
-                                        .foregroundColor(.secondary)
-                                    InfoTip(String(localized: TimingCopy.leaderHoldDelayExplanation))
-                                }
-
-                                Spacer()
-
-                                Picker(selection: $holdDelayPreset) {
-                                    ForEach(ContextHUDHoldDelayPreset.allCases, id: \.self) { preset in
-                                        Text(preset.displayName).tag(preset)
-                                    }
-                                } label: {
-                                    Text(TimingCopy.leaderHoldDelay)
-                                }
-                                .pickerStyle(.menu)
-                                .labelsHidden()
-                                .frame(width: 140)
-                                .onChange(of: holdDelayPreset) { _, newValue in
-                                    applyShortcutListInput(holdDelayPreset: newValue)
-                                }
-                                .accessibilityIdentifier("settings-context-hud-hold-delay-preset")
-                                .accessibilityLabel(Text(TimingCopy.leaderHoldDelay))
+                    SettingsControlRow(
+                        title: String(localized: TimingCopy.leaderHoldDelay),
+                        icon: "timer",
+                        help: String(localized: TimingCopy.leaderHoldDelayExplanation)
+                    ) {
+                        Picker(selection: $holdDelayPreset) {
+                            ForEach(ContextHUDHoldDelayPreset.allCases, id: \.self) { preset in
+                                Text(preset.displayName).tag(preset)
                             }
-
-                            if holdDelayPreset == .custom {
-                                HStack {
-                                    Text("Custom (ms)")
-                                        .font(.subheadline)
-                                        .foregroundColor(.secondary)
-
-                                    Spacer()
-
-                                    TextField(
-                                        "Milliseconds",
-                                        value: $customHoldDelayMs,
-                                        format: .number
-                                    )
-                                    .textFieldStyle(.roundedBorder)
-                                    .frame(width: 100)
-                                    .onChange(of: customHoldDelayMs) { _, newValue in
-                                        applyShortcutListInput(customHoldDelayMs: newValue)
-                                    }
-                                    .accessibilityIdentifier("settings-context-hud-hold-delay-custom")
-                                    .accessibilityLabel(Text(TimingCopy.customLeaderHoldDelayAccessibilityLabel))
-                                }
-                            }
+                        } label: {
+                            Text(TimingCopy.leaderHoldDelay)
                         }
-                        .padding(.top, 2)
+                        .pickerStyle(.menu)
+                        .labelsHidden()
+                        .frame(width: 140)
+                        .onChange(of: holdDelayPreset) { _, newValue in
+                            applyShortcutListInput(holdDelayPreset: newValue)
+                        }
+                        .accessibilityIdentifier("settings-context-hud-hold-delay-preset")
+                        .accessibilityLabel(Text(TimingCopy.leaderHoldDelay))
                     }
-                    .accessibilityIdentifier("settings-context-hud-advanced")
+
+                    if holdDelayPreset == .custom {
+                        SettingsControlRow(title: String(localized: "Custom (ms)"), icon: "number") {
+                            TextField("Milliseconds", value: $customHoldDelayMs, format: .number)
+                                .textFieldStyle(.roundedBorder)
+                                .frame(width: 100)
+                                .onChange(of: customHoldDelayMs) { _, newValue in
+                                    applyShortcutListInput(customHoldDelayMs: newValue)
+                                }
+                                .accessibilityIdentifier("settings-context-hud-hold-delay-custom")
+                                .accessibilityLabel(Text(TimingCopy.customLeaderHoldDelayAccessibilityLabel))
+                        }
+                    }
 
                     Divider()
                     LayerIndicatorToggle()
