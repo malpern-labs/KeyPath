@@ -20,6 +20,36 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         -->
         <!-- Releases go here (newest first) -->
         <item>
+            <title>1.5.2</title>
+            <pubDate>Sun, 13 Dec 2026 11:50:50 -0800</pubDate>
+            <link>https://keypath-app.com</link>
+            <sparkle:fullReleaseNotesLink>https://github.com/malpern-labs/KeyPath/releases/tag/v1.5.2</sparkle:fullReleaseNotesLink>
+            <sparkle:phasedRolloutInterval>86400</sparkle:phasedRolloutInterval>
+            <sparkle:version>16</sparkle:version>
+            <sparkle:shortVersionString>1.5.2</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
+            <description><![CDATA[<style>
+    :root { color-scheme: light dark; }
+    body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; font-size: 13px; line-height: 1.6; padding: 8px; }
+    h2 { font-size: 18px; margin: 0 0 8px; }
+    h3 { font-size: 13px; margin: 14px 0 2px; }
+    p { margin: 6px 0; }
+</style>
+
+<h2>KeyPath 1.5.2</h2>
+
+<h3>Karabiner-Elements import</h3>
+<p>Reimporting rules keeps unrelated shortcuts for the same app. KeyPath reports conflicts and skips shortcuts it can’t reproduce faithfully. Review skipped rules if an earlier import triggered on the wrong key.</p>
+
+<h3>Rules and recovery</h3>
+<p>Undo stays in sync when you switch Gallery packs quickly. Backups include your rules and configuration. You can open older configuration-only backups for manual recovery.</p>
+
+<h3>Setup and Help</h3>
+<p>Setup waits for permission checks to finish. In Window Snapping, choose More shortcuts beside the preview to see display, Space and undo shortcuts. Offline Help now matches your app version.</p>
+]]></description>
+            <enclosure url="https://github.com/malpern-labs/KeyPath/releases/download/v1.5.2/KeyPath-1.5.2.zip" length="56873617" type="application/octet-stream" sparkle:edSignature="NECYRY8zer58KZRPCem9EFCrC2e445XLT8Tw18Rgwwz3ahCsBEUMBANWu/gLYWJaNXLcNAWgs8xttY0ckXszBg=="/>
+        </item>
+        <item>
             <title>1.5.1</title>
             <pubDate>Tue, 08 Dec 2026 06:08:22 -0800</pubDate>
             <link>https://keypath-app.com</link>
@@ -200,6 +230,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: uJojnUfauCguIgh89PNbdUmLEzobII6I1hnhoMlH+iQ+Pi4B0ZCl+xzRlbnlAB0jQ3LYq+8bhlao9euClHL9CA==
-length: 13085
+edSignature: n2UW2B1xAADDW69lU0gTRx3kudmI/j16OA6gxUyvgBhN2j48by/mQzMVayIG5SGCXOqSuYv62ejKTeTcBQINAQ==
+length: 15010
 -->
