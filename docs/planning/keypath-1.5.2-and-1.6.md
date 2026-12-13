@@ -21,6 +21,7 @@ Update this table in every batch. Link the PRs, record the revision actually tes
 ### Batch 6 follow-up · Release on hold
 
 - [Function key settings](https://github.com/malpern-labs/KeyPath/pull/1706) and [the evidence update](https://github.com/malpern-labs/KeyPath/pull/1707) merged. The Air received a single signed internal deployment of `c40da15c3`. Signature and configuration checks passed. The worker was running when the Air was unlocked.
+- Guest `cbx_dffe99ed8a03` used archive SHA-256 `8d563b64c8eab1bcdadeb18b57a374471fa52806f998feea66e918c16dcc92dc` and executable SHA-256 `87ff44a4c90a91600ba8a96fc562fa697f15bc81cafe34e923d25376ef0e50ab`.
 - **First-run Setup needs a fix.** The matching macOS 27.2.1 guest completed permission consent but timed out waiting for the worker. Setup repeatedly switched between Accessibility and Summary. A manual relaunch restored one worker and a ready status. The first affected revision is unknown.
 - **Remapping remains unverified on this build.** Only baseline Q was captured before the transport failed and the lease expired. The lab confirmed cleanup succeeded and the base still verifies. Repeat normal consent, automatic worker startup and Q → A before and after relaunch on a fresh guest.
 - **Development loop.** The nine isolated portable checks ran in 1.04 seconds on #1704 and 0.62 seconds on #1706. Keep two CI runners. Check the Mini has the candidate commit before admission and let the Mini finish verification and cleanup independently of the Air’s connection. Measure Rust rebuilds before changing caches.
