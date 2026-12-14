@@ -12,7 +12,7 @@ class SoundManager {
     /// Gate that silences every sound when:
     /// * We're running inside XCTest (pre-existing behavior), OR
     /// * The frontmost app's bundle identifier is on the user's
-    ///   `overlaySuppressedBundleIDs` list (Settings → Experimental).
+    ///   `overlaySuppressedBundleIDs` list (Settings → General → Keyboard Appearance).
     private func shouldSuppress() -> Bool {
         if TestEnvironment.isRunningTests { return true }
         if let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier,

@@ -464,7 +464,7 @@ final class PreferencesService: Sendable {
         static let neovimReferenceTopicsVersion = 2
         /// Figma uses hold-Space for pan/navigate; the overlay's hold-Space
         /// leader interferes. Ship disabled there by default — user can
-        /// add more apps in Settings → Experimental.
+        /// add more apps in Settings → General → Keyboard Appearance.
         static let overlaySuppressedBundleIDs: Set<String> = [
             "com.figma.Desktop",
             "com.figma.agent"

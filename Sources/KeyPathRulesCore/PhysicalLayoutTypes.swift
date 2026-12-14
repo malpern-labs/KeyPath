@@ -9,11 +9,6 @@ package enum LayoutPreferences {
 
     /// Default layout ID when none is set
     package static let defaultLayoutId = "macbook-us"
-
-    /// Key for enabling QMK keyboard search (default: true)
-    package static let qmkSearchEnabledKey = "qmkSearchEnabled"
-    /// Default value for QMK search enabled flag
-    package static let qmkSearchEnabledDefault = true
 }
 
 // MARK: - Layout Categories

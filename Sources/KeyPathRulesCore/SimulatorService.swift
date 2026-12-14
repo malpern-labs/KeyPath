@@ -161,8 +161,7 @@ package actor SimulatorService {
 
 package extension SimulatorService {
     /// Create a service with a custom simulator path (for testing).
-    /// Pins the simulator feature flag ON so tests are hermetic against
-    /// UserDefaults-backed flag state mutated by other test classes (#896).
+    /// Keeps the simulator enabled independently of scoped test overrides.
     static func forTesting(simulatorPath: String) -> SimulatorService {
         SimulatorService(simulatorPath: simulatorPath, simulatorEnabled: { true })
     }

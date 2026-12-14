@@ -1,10 +1,6 @@
 // Watches NSWorkspace for frontmost-app changes and suppresses/restores
 // the live keyboard overlay based on the user's
 // `PreferencesService.overlaySuppressedBundleIDs` list.
-//
-// The ContextHUD already checks the same list inline when deciding whether
-// to show, so it doesn't need a parallel suppressor — this type handles
-// the overlay's longer-lived visibility state.
 
 import AppKit
 import Foundation
@@ -67,6 +63,7 @@ final class OverlayAppSuppressor {
         let suppressed = PreferencesService.shared.overlaySuppressedBundleIDs
         if Self.shouldSuppress(frontBundle: frontBundle, userSuppressed: suppressed) {
             LiveKeyboardOverlayController.shared.suppressForApp()
+            ContextHUDController.shared.suppressForApp()
         } else {
             LiveKeyboardOverlayController.shared.restoreFromAppSuppression()
         }

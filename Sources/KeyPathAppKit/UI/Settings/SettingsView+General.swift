@@ -93,6 +93,13 @@ struct GeneralSettingsTabView: View {
                                 ),
                                 identifier: "settings-overlay-show-only-while-layer-held"
                             )
+                            Divider()
+                            SettingsDetailRow(
+                                title: String(localized: "Hide Overlay in Specific Apps"), icon: "eye.slash",
+                                action: String(localized: "Choose Apps…"), identifier: "settings-overlay-exclusions"
+                            ) {
+                                OverlayExclusionsView()
+                            }
                         }
                     }
                 }
@@ -153,14 +160,12 @@ struct GeneralSettingsTabView: View {
                                     VerboseLoggingToggle()
                                 }
                             }
-                            if FeatureFlags.simulatorAndVirtualKeysEnabled {
-                                Divider()
-                                SettingsDetailRow(
-                                    title: String(localized: "Virtual Keys"), icon: "keyboard.badge.ellipsis",
-                                    action: String(localized: "Inspect…"), identifier: "settings-virtual-keys-disclosure"
-                                ) {
-                                    VirtualKeysInspectorView()
-                                }
+                            Divider()
+                            SettingsDetailRow(
+                                title: String(localized: "Virtual Keys"), icon: "keyboard.badge.ellipsis",
+                                action: String(localized: "Inspect…"), identifier: "settings-virtual-keys-disclosure"
+                            ) {
+                                VirtualKeysInspectorView()
                             }
                             #if DEBUG
                                 Divider()

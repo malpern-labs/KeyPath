@@ -16,43 +16,39 @@ struct ContextHUDSettingsSection: View {
         SettingsSection(title: String(localized: "While a Layer Is Active")) {
             SettingsCard {
                 VStack(alignment: .leading, spacing: SettingsDesign.rowGap) {
-                    // Display Mode (only when Context HUD List is enabled)
-                    if FeatureFlags.contextHUDListEnabled {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("Show")
-                                .font(.subheadline)
-                                .foregroundColor(.secondary)
-
-                            LazyVGrid(
-                                columns: [GridItem(.adaptive(minimum: SettingsDesign.compactOptionWidth), spacing: SettingsDesign.optionGap)],
-                                alignment: .leading,
-                                spacing: SettingsDesign.optionGap
-                            ) {
-                                displayModeCard(
-                                    mode: .overlayOnly,
-                                    icon: "keyboard",
-                                    title: String(localized: "Overlay", comment: "Layer display option: show the keyboard overlay"),
-                                    subtitle: String(localized: "Full keyboard")
-                                )
-                                displayModeCard(
-                                    mode: .hudOnly,
-                                    icon: "list.bullet.rectangle",
-                                    title: String(localized: "List", comment: "Layer display option: show a compact list"),
-                                    subtitle: String(localized: "Compact view")
-                                )
-                                displayModeCard(
-                                    mode: .both,
-                                    icon: "rectangle.on.rectangle",
-                                    title: String(localized: "Both", comment: "Layer display option: overlay and list"),
-                                    subtitle: String(localized: "Overlay + List")
-                                )
-                                displayModeCard(
-                                    mode: .none,
-                                    icon: "eye.slash",
-                                    title: String(localized: "Nothing", comment: "Layer display option: show nothing"),
-                                    subtitle: String(localized: "Stay out of the way")
-                                )
-                            }
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Show")
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                        LazyVGrid(
+                            columns: [GridItem(.adaptive(minimum: SettingsDesign.compactOptionWidth), spacing: SettingsDesign.optionGap)],
+                            alignment: .leading,
+                            spacing: SettingsDesign.optionGap
+                        ) {
+                            displayModeCard(
+                                mode: .overlayOnly,
+                                icon: "keyboard",
+                                title: String(localized: "Overlay", comment: "Layer display option: show the keyboard overlay"),
+                                subtitle: String(localized: "Full keyboard")
+                            )
+                            displayModeCard(
+                                mode: .hudOnly,
+                                icon: "list.bullet.rectangle",
+                                title: String(localized: "List", comment: "Layer display option: show a compact list"),
+                                subtitle: String(localized: "Compact view")
+                            )
+                            displayModeCard(
+                                mode: .both,
+                                icon: "rectangle.on.rectangle",
+                                title: String(localized: "Both", comment: "Layer display option: overlay and list"),
+                                subtitle: String(localized: "Overlay + List")
+                            )
+                            displayModeCard(
+                                mode: .none,
+                                icon: "eye.slash",
+                                title: String(localized: "Nothing", comment: "Layer display option: show nothing"),
+                                subtitle: String(localized: "Stay out of the way")
+                            )
                         }
                     }
 

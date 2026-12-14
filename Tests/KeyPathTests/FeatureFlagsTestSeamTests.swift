@@ -13,20 +13,20 @@ final class FeatureFlagsTestSeamTests: XCTestCase {
 
     func testNestedScopeHasIndependentDefaultsAndRestoresOuterValues() {
         FeatureFlags.$testOverrides.withValue(.init()) {
-            FeatureFlags.setCaptureListenOnlyEnabled(false)
+            FeatureFlags.setSimulatorAndVirtualKeysEnabled(false)
             FeatureFlags.setLearningTipsMode(.alwaysOn)
 
             FeatureFlags.$testOverrides.withValue(.init()) {
-                XCTAssertTrue(FeatureFlags.captureListenOnlyEnabled)
+                XCTAssertTrue(FeatureFlags.simulatorAndVirtualKeysEnabled)
                 XCTAssertEqual(FeatureFlags.learningTipsMode, .off)
                 FeatureFlags.setLearningTipsMode(.untilLearned)
             }
 
-            XCTAssertFalse(FeatureFlags.captureListenOnlyEnabled)
+            XCTAssertFalse(FeatureFlags.simulatorAndVirtualKeysEnabled)
             XCTAssertEqual(FeatureFlags.learningTipsMode, .alwaysOn)
         }
 
-        XCTAssertTrue(FeatureFlags.captureListenOnlyEnabled)
+        XCTAssertTrue(FeatureFlags.simulatorAndVirtualKeysEnabled)
         XCTAssertEqual(FeatureFlags.learningTipsMode, .off)
     }
 

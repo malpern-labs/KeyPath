@@ -79,35 +79,21 @@ public extension FeatureFlags {
         UserDefaults.standard.set(value, forKey: key)
     }
 
-    private static let captureListenOnlyKey = "CAPTURE_LISTEN_ONLY_ENABLED"
     private static let simulatorAndVirtualKeysEnabledKey = "SIMULATOR_AND_VIRTUAL_KEYS_ENABLED"
     private static let keyboardSuppressionDebugEnabledKey = "KEYBOARD_SUPPRESSION_DEBUG_ENABLED"
-    private static let uninstallForTestingKey = "UNINSTALL_FOR_TESTING"
     private static let learningTipsModeKey = "LEARNING_TIPS_MODE"
-    private static let contextHUDListEnabledKey = "CONTEXT_HUD_LIST_ENABLED"
     private static let keyboardStageRendererKey = "KEYBOARD_STAGE_RENDERER"
 
     // MARK: - Active Feature Flags
 
-    /// CGEvent tap listen-only mode (default ON)
-    /// When enabled, KeyPath only listens to key events without modifying them.
-    static var captureListenOnlyEnabled: Bool {
-        boolFlag(forKey: captureListenOnlyKey, default: true)
-    }
-
-    static func setCaptureListenOnlyEnabled(_ enabled: Bool) {
-        setBoolFlag(enabled, forKey: captureListenOnlyKey)
-    }
-
-    /// Enable simulator for layer mapping and virtual key actions (default ON)
-    /// Required for overlay to show correct remapped key labels.
+    /// The simulator is always available outside isolated test scopes.
     static var simulatorAndVirtualKeysEnabled: Bool {
-        // default ON - needed for correct overlay labels
-        boolFlag(forKey: simulatorAndVirtualKeysEnabledKey, default: true)
+        guard case let .bool(value) = testOverrides?.values.withLock({ $0[simulatorAndVirtualKeysEnabledKey] }) else { return true }
+        return value
     }
 
-    static func setSimulatorAndVirtualKeysEnabled(_ enabled: Bool) {
-        setBoolFlag(enabled, forKey: simulatorAndVirtualKeysEnabledKey)
+    package static func setSimulatorAndVirtualKeysEnabled(_ enabled: Bool) {
+        testOverrides?.values.withLock { $0[simulatorAndVirtualKeysEnabledKey] = .bool(enabled) }
     }
 
     /// Verbose logging for keyboard suppression decisions (default OFF).
@@ -117,18 +103,6 @@ public extension FeatureFlags {
 
     static func setKeyboardSuppressionDebugEnabled(_ enabled: Bool) {
         setBoolFlag(enabled, forKey: keyboardSuppressionDebugEnabledKey)
-    }
-
-    /// Reset TCC permissions and preferences on uninstall for fresh install testing (default OFF)
-    /// When enabled, uninstall also clears KeyPath's privacy permission entries
-    /// plus UserDefaults, allowing a true "first launch" experience.
-    static var uninstallForTesting: Bool {
-        // default OFF for production
-        boolFlag(forKey: uninstallForTestingKey, default: false)
-    }
-
-    static func setUninstallForTesting(_ enabled: Bool) {
-        setBoolFlag(enabled, forKey: uninstallForTestingKey)
     }
 
     /// Learning tips display mode
@@ -146,16 +120,6 @@ public extension FeatureFlags {
 
     static func setLearningTipsMode(_ mode: LearningTipsMode) {
         setStringFlag(mode.rawValue, forKey: learningTipsModeKey)
-    }
-
-    /// Context HUD floating list window (default ON)
-    /// When enabled, shows a compact key list alongside or instead of the keyboard overlay.
-    static var contextHUDListEnabled: Bool {
-        boolFlag(forKey: contextHUDListEnabledKey, default: true)
-    }
-
-    static func setContextHUDListEnabled(_ enabled: Bool) {
-        setBoolFlag(enabled, forKey: contextHUDListEnabledKey)
     }
 
     /// First-success keyboard hero renderer.
