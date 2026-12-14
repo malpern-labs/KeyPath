@@ -1,0 +1,43 @@
+# KeyPath 1.7 testing and iteration plan
+
+December 13, 2026 · Source review at [550f25d96](https://github.com/malpern-labs/KeyPath/tree/550f25d96) · [Mapper proposal](mapper-1.7.md)
+
+**First milestone** — Select F, add Hold using the existing recorder or picker, remove just Hold and undo. Prove that the tap survives each edit, regeneration and reopening. Keep a plain key simple. Require the same checks before enabling another behavior or scope. This is a proposed test plan. No 1.7 timing or acceptance results have been collected here.
+
+## Start with the actual save path
+
+- [Conflict and save](https://github.com/malpern-labs/KeyPath/blob/550f25d96/Tests/KeyPathTests/MapperConflictAndSaveTests.swift) and MapperMultiTapTests cover editor state, conflict choices and numbered steps. MapperAutosaveVisibilityTests checks declined saves. MapperViewModelAppSpecificTests exercises the app store and generator.
+- [MapperSaveIntegrationTests](https://github.com/malpern-labs/KeyPath/blob/550f25d96/Tests/KeyPathTests/Integration/MapperSaveIntegrationTests.swift#L38-L49) writes CustomRule directly with reload skipped. A substring such as “b” can occur in “base” even with a broken mapping. Its notification test accepts any sender. Check the exact input, layer, action, modifier side and resulting output. Count writes and reloads through a fixture-owned callback.
+- Reuse the injected coordinator, real bridge and task-local capability override in [MediaKeyCaptureToSaveTests](https://github.com/malpern-labs/KeyPath/blob/550f25d96/Tests/KeyPathTests/UI/MediaKeyCaptureToSaveTests.swift#L16-L74). Invoke MapperViewModel.save through the actual edit path. Inspect stored and generated state, delete only the fixture’s generated file, then bootstrap a fresh manager. Verify runtime adoption separately.
+
+## Minimum acceptance matrix
+
+| Check | Cases | Required evidence |
+| --- | --- | --- |
+| Draft and selection | Plain F, F → Escape, pack-owned F. Open, change rows, cancel, switch layer, key or scope while recording | Zero writes and dispatches. Late callbacks ignored. Pack ownership and original tap unchanged |
+| Hold | Picker and recorder, left and right Control. Remove Hold, undo, reopen | One commit per completed edit. Preserve Escape or restore plain F with no redundant rule. Preserve allowed timing and Shift output or block before writing |
+| Other outputs | Held layer, chord, app, system action, URL, script, macro | Check supported choices separately. Simulate invocations with fakes. Rehearsal never dispatches. Unsupported combinations cannot overwrite Tap |
+| Multiple taps | Double and Triple, boundary times, clear Double with Triple present, Hold plus Double | Keep numbered steps stable. Reject combinations without lossless round trips. Test ordinary typing and timeout boundaries |
+| Scope and failure | Everywhere, app-only replacement, unsupported app addition, write failure, reload refusal, undo | Never broaden scope. Preserve previous bytes after failed write. Distinguish saved but inactive from applied. Keep combined app and keyboard restrictions experimental |
+| Signed app | Overlay and standalone entry, small window, long labels, keyboard focus, VoiceOver, cold quit and relaunch | Plain view stays compact. Table appears for additional behavior. Verify the running worker owns the regenerated profile and observes expected press, repeat and release with no stuck keys |
+
+## Run work in parallel
+
+1. **Air** — Finish the focused implementation, then run the state and save tests together in one warm dedicated worktree. Give every test its own UUID directory, defaults suite, stores, notification center, clock, fake launcher and teardown. Use independent randomized parallel tests. Reuse compiled products only for matching inputs. Run the snapshot lane separately after visual changes.
+2. **Linux** — Concurrently compare sanitized simulator traces for identical fixture bytes and pinned engine revision, including boundary timings. Check portable scripts and summarize logs. AppKit focus, accessibility, macOS event delivery and signing stay on Macs.
+3. **Mini** — Allow normal full CI to run. Assign a single operator to the signed candidate and warm disposable guest. Verify the artifact and guest identity. Check stable worker ownership after reopening. For authorized physical tests require exclusive guest routing, capture focus and all keys released before starting. Record cleanup. Reserve fresh guests for consent, installer and release checks.
+
+Suggested focused command from a dedicated checkout with a verified local test bridge
+
+```sh
+build-slot -- env KEYPATH_TEST_FILTER='Mapper.*Tests|MediaKeyCaptureToSaveTests' \
+  SWIFT_TEST_ARGS='--parallel' ./Scripts/test-lane.sh appkit-ui
+```
+
+[The UI lane](https://github.com/malpern-labs/KeyPath/blob/550f25d96/Scripts/test-lane.sh#L179-L220) includes Mapper.*Tests by default but misses MediaKeyCaptureToSaveTests. The override replaces the default filter. Check expected case names, totals and skips in test_output.appkit-ui.txt. Run the unfiltered UI lane for adjacent UI changes. [PR CI](https://github.com/malpern-labs/KeyPath/blob/550f25d96/.github/workflows/ci.yml#L249-L285) runs the full lane with four test workers, skips event-tap tests and enforces clean summaries. Snapshot opt-in and physical evidence remain separate.
+
+## Measure speed without losing coverage
+
+- Record commit, bridge and toolchain identity, machine, concurrent jobs, slot wait, queue time, cache status, bridge preparation, compile, tests, signed swap, guest readiness and end-to-end elapsed time. Report overlap separately. Compare matched cold and warm runs across several changes, with failures and retries retained.
+- **Observed in batch 21** — The Air logged 94 seconds of build and 7 seconds of testing while selecting the production rejection case in an experimental run. [The runner](https://github.com/malpern-labs/KeyPath/blob/550f25d96/Scripts/run-tests-safe.sh#L464-L538) omits SWIFT_TEST_ARGS from separate prebuild, then passes --skip-build to test. For compile-time flags use KEYPATH_TEST_PREBUILD=0 and check the intended case actually ran. Add a runner regression for conditional compilation and zero matching tests. Ordinary Mapper runs need no experimental flag.
+- [Batch 20 measurements](keypath-1.5.2-and-1.6.md#batch-20--december-13) support verified local bridge reuse. Compare a combined focused run with separate filters on the same revision. Accept a speed change only when case coverage, isolation, warnings, failure visibility and physical checks hold steady.
