@@ -14,20 +14,6 @@ struct ExperimentalSettingsSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: SettingsDesign.sectionGap) {
-            // Quick Features Section
-            SettingsCard {
-                VStack(alignment: .leading, spacing: 16) {
-                    SettingsSectionHeader(title: String(localized: "Quick Features"), icon: "keyboard.badge.ellipsis", color: .blue)
-
-                    globalHotkeyToggle
-                }
-            }
-
-            // Script Execution Section
-            SettingsCard {
-                ScriptExecutionSettingsSection()
-            }
-
             // AI Config Section
             SettingsCard {
                 VStack(alignment: .leading, spacing: 12) {
@@ -75,16 +61,6 @@ struct ExperimentalSettingsSection: View {
                 }
             }
         }
-    }
-
-    // MARK: - Global Hotkey Toggle
-
-    private var globalHotkeyToggle: some View {
-        SettingsToggleRow(
-            title: String(localized: "Global Hotkey"), subtitle: String(localized: "⌥⌘K to show/hide overlay, ⌥⌘L to reset & center"),
-            isOn: Binding(get: { GlobalHotkeyService.shared.isEnabled }, set: { GlobalHotkeyService.shared.isEnabled = $0 }),
-            identifier: "settings-global-hotkey-toggle"
-        )
     }
 
     // MARK: - Feature Flags

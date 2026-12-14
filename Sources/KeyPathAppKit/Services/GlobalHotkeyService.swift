@@ -5,6 +5,7 @@ import KeyPathPermissions
 /// Manages global keyboard shortcuts for KeyPath.
 /// Default: Option+Command+K toggles the keyboard overlay visibility.
 ///          Option+Command+L shows the overlay, recenters it, and restores default size.
+///          Option+Command+D toggles the inspector.
 @MainActor
 final class GlobalHotkeyService {
     static let shared = GlobalHotkeyService()

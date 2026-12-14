@@ -15250,6 +15250,7 @@
       }
     },
     "Global Hotkey" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -15278,6 +15279,9 @@
           }
         }
       }
+    },
+    "Global shortcuts" : {
+
     },
     "Go back" : {
       "localizations" : {
@@ -26877,6 +26881,7 @@
       }
     },
     "Quick Features" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -41924,6 +41929,7 @@
       }
     },
     "⌥⌘K to show/hide overlay, ⌥⌘L to reset & center" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -41932,6 +41938,9 @@
           }
         }
       }
+    },
+    "⌥⌘K toggles the overlay, ⌥⌘L resets and centers it, and ⌥⌘D toggles the inspector." : {
+
     },
     "⌦ Fwd Delete" : {
       "localizations" : {

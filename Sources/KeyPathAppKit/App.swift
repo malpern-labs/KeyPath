@@ -245,9 +245,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Remapping and the menu bar stay active when windows close, even without global shortcuts.
     func applicationShouldTerminateAfterLastWindowClosed(_: NSApplication) -> Bool {
-        AppLogger.shared.log("🔍 [AppDelegate] applicationShouldTerminateAfterLastWindowClosed called")
-        return !GlobalHotkeyService.shared.isEnabled
+        false
     }
 
     func applicationWillHide(_: Notification) {

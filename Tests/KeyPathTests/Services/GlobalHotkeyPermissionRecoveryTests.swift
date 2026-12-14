@@ -20,6 +20,32 @@ final class GlobalHotkeyPermissionRecoveryTests: XCTestCase {
         try await super.tearDown()
     }
 
+    func testGlobalShortcutSwitchStopsBothMonitorsAndStaysOffAfterActivation() {
+        let center = NotificationCenter()
+        var installed = 0
+        var removed = 0
+        let service = GlobalHotkeyService(
+            defaults: defaults,
+            notificationCenter: center, permissionsReady: { true },
+            addGlobalMonitor: { _ in installed += 1; return NSObject() },
+            addLocalMonitor: { _ in installed += 1; return NSObject() },
+            removeMonitor: { _ in removed += 1 }
+        )
+        defer { service.stopMonitoring() }
+
+        service.startMonitoring()
+        XCTAssertEqual(installed, 2)
+        service.isEnabled = false
+        XCTAssertFalse(service.isEnabled)
+        XCTAssertEqual(removed, 2)
+        center.post(name: NSApplication.didBecomeActiveNotification, object: nil)
+        XCTAssertEqual(installed, 2)
+
+        service.isEnabled = true
+        XCTAssertTrue(service.isEnabled)
+        XCTAssertEqual(installed, 4)
+    }
+
     func testInjectedDisabledPreferencePreventsMonitorInstallation() {
         defaults.set(false, forKey: "KeyPath.GlobalHotkey.Enabled")
         let service = GlobalHotkeyService(

@@ -94,6 +94,16 @@ struct GeneralSettingsTabView: View {
                                 identifier: "settings-overlay-show-only-while-layer-held"
                             )
                             Divider()
+                            SettingsToggleRow(
+                                title: String(localized: "Global shortcuts"),
+                                subtitle: String(localized: "⌥⌘K toggles the overlay, ⌥⌘L resets and centers it, and ⌥⌘D toggles the inspector."),
+                                isOn: Binding(
+                                    get: { GlobalHotkeyService.shared.isEnabled },
+                                    set: { GlobalHotkeyService.shared.isEnabled = $0 }
+                                ),
+                                identifier: "settings-global-hotkey-toggle"
+                            )
+                            Divider()
                             SettingsDetailRow(
                                 title: String(localized: "Hide Overlay in Specific Apps"), icon: "eye.slash",
                                 action: String(localized: "Choose Apps…"), identifier: "settings-overlay-exclusions"
