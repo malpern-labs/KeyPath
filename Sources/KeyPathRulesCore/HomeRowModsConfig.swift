@@ -47,6 +47,15 @@ public enum HomeRowShiftPause: String, Codable, Sendable {
 public struct HomeRowModsConfig: Codable, Equatable, Sendable {
     public var shiftPause: HomeRowShiftPause = .standard
 
+    package func hasCustomTiming(comparedTo baseline: HomeRowModsConfig) -> Bool {
+        timing != baseline.timing || shiftPause != baseline.shiftPause
+    }
+
+    package mutating func resetTiming(to baseline: HomeRowModsConfig) {
+        timing = baseline.timing
+        shiftPause = baseline.shiftPause
+    }
+
     public var shorterShiftPauseMs: Int {
         max(1, timing.requirePriorIdleMs / 2)
     }

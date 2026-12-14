@@ -163,6 +163,16 @@ final class HomeRowModsRuntimeTests: XCTestCase {
         }
     }
 
+    func testShiftOnlyChangeEnablesPackResetAndRestoresDefault() {
+        let baseline = HomeRowModsConfig()
+        var mods = baseline
+        mods.shiftPause = .disabled
+        XCTAssertTrue(mods.hasCustomTiming(comparedTo: baseline))
+        mods.resetTiming(to: baseline)
+        XCTAssertFalse(mods.hasCustomTiming(comparedTo: baseline))
+        XCTAssertEqual(mods, baseline)
+    }
+
     func testShiftPauseFollowsAssignment() throws {
         var mods = HomeRowModsConfig(enabledKeys: ["f"], modifierAssignments: ["f": "rsft"], timing: TimingConfig(requirePriorIdleMs: 150))
         mods.shiftPause = .shorter

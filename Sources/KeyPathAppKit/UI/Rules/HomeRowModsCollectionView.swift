@@ -270,7 +270,7 @@ struct HomeRowModsCollectionView: View {
     private var hasCustomizations: Bool {
         let baseline = baselineConfig
         if config.enabledKeys != baseline.enabledKeys { return true }
-        if config.timing != baseline.timing { return true }
+        if config.hasCustomTiming(comparedTo: baseline) { return true }
         if config.oppositeHandMode != baseline.oppositeHandMode { return true }
         if config.modifierAssignments != baseline.modifierAssignments { return true }
         return false
@@ -318,7 +318,7 @@ struct HomeRowModsCollectionView: View {
         config.modifierAssignments = baseline.modifierAssignments
         config.layerAssignments = baseline.layerAssignments
         config.enabledKeys = baseline.enabledKeys
-        config.timing = baseline.timing
+        config.resetTiming(to: baseline)
         config.oppositeHandMode = baseline.oppositeHandMode
         config.holdMode = baseline.holdMode
         updateConfig()
