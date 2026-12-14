@@ -12,8 +12,7 @@ struct KarabinerImportSheet: View {
     @State private var selectedFileURL: URL?
     @State private var pastedJSON: String = ""
 
-    @State private var profiles: [(name: String, index: Int, isSelected: Bool)] = []
-    @State private var selectedProfileIndex: Int?
+    @State private var selection = KarabinerProfileSelection()
 
     @State private var conversionResult: KarabinerConversionResult?
     @State private var selectedCollectionIds: Set<UUID> = []
@@ -78,6 +77,8 @@ struct KarabinerImportSheet: View {
         }
         .disabled(isImporting)
         .frame(width: 560, height: 620)
+        .onAppear { loadProfiles(source: importSource) }
+        .onDisappear { pasteDebounceTask?.cancel() }
         .fileImporter(
             isPresented: $showFilePicker,
             allowedContentTypes: [.json],
@@ -86,6 +87,8 @@ struct KarabinerImportSheet: View {
             switch result {
             case let .success(urls):
                 selectedFileURL = urls.first
+                resetProfiles()
+                loadProfiles(source: .file)
             case let .failure(error):
                 errorMessage = String(localized: "Failed to select file: \(error.localizedDescription)")
             }
@@ -120,9 +123,8 @@ struct KarabinerImportSheet: View {
             .pickerStyle(.segmented)
             .accessibilityIdentifier("karabiner-import-source-picker")
             .onChange(of: importSource) { _, _ in
-                errorMessage = nil
-                profiles = []
-                selectedProfileIndex = nil
+                resetProfiles()
+                loadProfiles(source: importSource)
             }
 
             switch importSource {
@@ -135,12 +137,12 @@ struct KarabinerImportSheet: View {
             }
 
             // Profile selection
-            if !profiles.isEmpty {
+            if !selection.profiles.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Profile")
                         .font(.headline)
-                    Picker("Profile", selection: $selectedProfileIndex) {
-                        ForEach(profiles, id: \.index) { profile in
+                    Picker("Profile", selection: $selection.index) {
+                        ForEach(selection.profiles, id: \.index) { profile in
                             HStack {
                                 Text(profile.name)
                                 if profile.isSelected {
@@ -195,7 +197,6 @@ struct KarabinerImportSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color.green.opacity(0.1))
                 .clipShape(.rect(cornerRadius: 8))
-                .onAppear { loadProfiles(source: .autoDetect) }
             } else {
                 HStack(spacing: 8) {
                     Image(systemName: "xmark.circle.fill")
@@ -232,7 +233,6 @@ struct KarabinerImportSheet: View {
                 .padding(10)
                 .background(Color.secondary.opacity(0.1))
                 .clipShape(.rect(cornerRadius: 8))
-                .onAppear { loadProfiles(source: .file) }
             } else {
                 Button("Choose File") { showFilePicker = true }
                     .buttonStyle(.bordered)
@@ -252,11 +252,11 @@ struct KarabinerImportSheet: View {
                 .clipShape(.rect(cornerRadius: 4))
                 .accessibilityIdentifier("karabiner-import-paste-field")
                 .onChange(of: pastedJSON) { _, newValue in
-                    pasteDebounceTask?.cancel()
+                    resetProfiles()
                     guard !newValue.isEmpty else { return }
                     pasteDebounceTask = Task {
                         try? await Task.sleep(for: .milliseconds(500))
-                        guard !Task.isCancelled else { return }
+                        guard !Task.isCancelled, importSource == .paste, pastedJSON == newValue else { return }
                         loadProfiles(source: .paste)
                     }
                 }
@@ -504,13 +504,16 @@ struct KarabinerImportSheet: View {
 
     // MARK: - Data Loading
 
+    private func resetProfiles() {
+        pasteDebounceTask?.cancel()
+        selection = KarabinerProfileSelection()
+        errorMessage = nil
+    }
+
     private func loadProfiles(source: ImportSource) {
-        guard let data = loadData(source: source) else { return }
+        guard source == importSource, let data = loadData(source: source), !data.isEmpty else { return }
         do {
-            profiles = try converterService.getProfiles(from: data)
-            if selectedProfileIndex == nil {
-                selectedProfileIndex = profiles.first(where: { $0.isSelected })?.index ?? profiles.first?.index
-            }
+            _ = try selection.refresh(data)
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -534,33 +537,24 @@ struct KarabinerImportSheet: View {
     // MARK: - Conversion
 
     private func runConversion() async {
+        pasteDebounceTask?.cancel()
         isLoading = true
         errorMessage = nil
 
         guard let data = loadData(source: importSource) else {
+            resetProfiles()
             errorMessage = String(localized: "Could not load configuration data")
             isLoading = false
             return
         }
 
-        // Load profiles if not yet loaded
-        if profiles.isEmpty {
-            do {
-                profiles = try converterService.getProfiles(from: data)
-                if profiles.count > 1, selectedProfileIndex == nil {
-                    selectedProfileIndex = profiles.first(where: { $0.isSelected })?.index ?? 0
-                    isLoading = false
-                    return // Let user pick profile
-                }
-            } catch {
-                errorMessage = error.localizedDescription
+        do {
+            if try selection.refresh(data) {
+                errorMessage = String(localized: "Review the profile for this configuration, then click Convert again.")
                 isLoading = false
                 return
             }
-        }
-
-        do {
-            let result = try converterService.convert(data: data, profileIndex: selectedProfileIndex)
+            let result = try converterService.convert(data: data, profileIndex: selection.index)
             conversionResult = result
 
             // Select all by default
@@ -617,5 +611,23 @@ struct KarabinerImportSheet: View {
         } else {
             dismiss()
         }
+    }
+}
+
+/// A profile index is meaningful only for the exact input shown in the picker.
+struct KarabinerProfileSelection {
+    private var input: Data?
+    private(set) var profiles: [(name: String, index: Int, isSelected: Bool)] = []
+    var index: Int?
+
+    /// Returns true when conversion must wait for a fresh profile review.
+    mutating func refresh(_ data: Data) throws -> Bool {
+        guard data != input else { return false }
+        let replacingInput = input != nil
+        self = Self()
+        profiles = try KarabinerConverterService().getProfiles(from: data)
+        input = data
+        index = profiles.first(where: { $0.isSelected })?.index ?? profiles.first?.index
+        return replacingInput || profiles.count > 1
     }
 }
