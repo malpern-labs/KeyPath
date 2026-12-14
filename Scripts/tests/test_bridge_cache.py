@@ -4,6 +4,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import textwrap
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -105,6 +106,55 @@ sys.exit(int(os.environ.get('FAIL_VERIFY', '0')))
             cwd=self.root, env={**self.env, **options}, capture_output=True, check=True,
             text=True, timeout=8)
         return result.stdout.strip()
+
+    def test_ci_records_target_state_without_changing_cargo_path(self):
+        metrics = self.root / 'step env'
+        self.env['GITHUB_ENV'] = str(metrics)
+        self.cache.mkdir()
+        target = str(self.cache / 'keypath-rust-tests' / 'products')
+        self.assertEqual(self.rust_target(), target)
+        self.assertEqual(self.rust_target(), target)
+        self.assertEqual(self.rust_target(TOOL_VERSION='2'), target)
+        self.assertEqual(self.rust_target(RUNNER_ENVIRONMENT='github-hosted'), '')
+        self.assertEqual(self.rust_target(GITHUB_ENV=str(self.root)), target)
+        (self.cache / 'keypath-rust-tests' / '.keypath-inputs').unlink()
+        self.assertEqual(self.rust_target(), '')
+        self.assertEqual(metrics.read_text().splitlines(), [
+            f'KEYPATH_RUST_TEST_TARGET={state}'
+            for state in ('cold', 'warm', 'inputs changed', 'disabled', 'fallback')
+        ])
+
+    def test_ci_times_bridge_verification_rebuild_and_failure(self):
+        metrics = self.root / 'step env'
+        self.env['GITHUB_ENV'] = str(metrics)
+        self.invoke()
+        self.invoke()
+        self.invoke(FAIL_VERIFY='1')
+        self.invoke(success=False, FAIL_VERIFY='1', FAIL_BUILD='1')
+        fields = metrics.read_text().splitlines()
+        self.assertEqual(len(fields), 8)
+        self.assertEqual(fields[::2], [
+            f'KEYPATH_TEST_BRIDGE_RESULT={state}'
+            for state in ('rebuilt', 'verified hit', 'rebuilt', 'failed')
+        ])
+        for field in fields[1::2]:
+            self.assertRegex(field, r'^KEYPATH_TEST_BRIDGE_TIME=\d+\.\d{2}s$')
+
+    def test_job_summary_reports_metrics_with_spaces_in_path(self):
+        workflow = (ROOT / '.github/workflows/ci.yml').read_text()
+        step = workflow.split('    - name: Generate Test Summary\n', 1)[1]
+        script = step.split('      run: |\n', 1)[1].split('\n\n  quality-full:', 1)[0]
+        summary = self.root / 'runner temp summary.md'
+        env = dict(self.env, GITHUB_STEP_SUMMARY=str(summary), RUNNER_NAME='runner-fixture',
+                   KEYPATH_TEST_BRIDGE_TIME='0.34s', KEYPATH_TEST_BRIDGE_RESULT='verified hit',
+                   KEYPATH_RUST_TEST_TARGET='warm', KEYPATH_RUST_TEST_TIME='1s')
+        subprocess.run(['bash', '-eu', '-c', textwrap.dedent(script).replace('${{ matrix.lane }}', 'pr')],
+                       cwd=self.root, env=env, check=True, timeout=5)
+        body = summary.read_text()
+        self.assertIn('Runner: `runner-fixture`', body)
+        self.assertIn('Rust test target: `warm` · Rust step: `1s`', body)
+        self.assertIn('Swift test bridge: `verified hit` · Preparation: `0.34s`', body)
+        self.assertIn('SwiftPM scratch: `unknown`', body)
 
     def test_rust_tests_reuse_only_matching_products(self):
         self.cache.mkdir()

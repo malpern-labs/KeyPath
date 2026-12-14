@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 BRIDGE = Path("Rust/KeyPathKanataHostBridge")
 ENGINE = Path("External/kanata")
@@ -15,6 +16,19 @@ BUILDER = Path("Scripts/build-kanata-host-bridge.sh")
 VERIFY = Path("Scripts/verify-kanata-host-bridge.py")
 FIXTURE = Path("Scripts/test-fixtures/configs/host-bridge-passthru.kbd")
 LOCAL = Path("build/ci-test-bridge") / LIB
+
+
+def record_metrics(**fields):
+    # Keep stdout reserved for the Cargo target path. Only report fixed labels
+    # and measured durations, never error text, paths or fingerprint inputs.
+    output = os.environ.get("GITHUB_ENV")
+    if output and os.environ.get("GITHUB_ACTIONS") == "true":
+        try:
+            with open(output, "a", encoding="utf-8") as stream:
+                for name, value in fields.items():
+                    print(f"{name}={value}", file=stream)
+        except OSError as error:
+            print(f"CI metrics unavailable: {error}", file=sys.stderr)
 
 
 def sha(path):
@@ -77,7 +91,7 @@ def prepare(cache):
         key = fingerprint()
         if restore(cache, key):
             print("CI test bridge cache hit (verified)")
-            return
+            return "verified hit"
     except (OSError, subprocess.SubprocessError, UnicodeError) as error:
         print(f"CI test bridge cache unavailable: {error}", file=sys.stderr)
 
@@ -92,6 +106,7 @@ def prepare(cache):
             save(cache, key)
         except OSError as error:
             print(f"CI test bridge cache write skipped: {error}", file=sys.stderr)
+    return "rebuilt"
 
 
 def rust_test_target(workspace):
@@ -101,7 +116,7 @@ def rust_test_target(workspace):
     target = cache / "products"
     stamp = cache / ".keypath-inputs"
     if os.environ.get("RUNNER_ENVIRONMENT") != "self-hosted" or not workspace.is_absolute():
-        return
+        return "disabled"
     try:
         if cache.is_symlink() or target.is_symlink() or stamp.is_symlink():
             raise OSError("unexpected symlink")
@@ -127,13 +142,20 @@ def rust_test_target(workspace):
         target.mkdir(exist_ok=True)
     except (OSError, subprocess.SubprocessError, ValueError, IndexError) as error:
         print(f"Rust test cache unavailable, using checkout: {error}", file=sys.stderr)
-        return
+        return "fallback"
     print(f"Rust test target: {state}", file=sys.stderr)
     print(target)
+    return state
 
 
 if __name__ == "__main__":
     if sys.argv[1] == "--rust-tests":
-        rust_test_target(Path(sys.argv[2]))
+        record_metrics(KEYPATH_RUST_TEST_TARGET=rust_test_target(Path(sys.argv[2])))
     else:
-        prepare(Path(sys.argv[1]))
+        started = time.monotonic()
+        result = "failed"
+        try:
+            result = prepare(Path(sys.argv[1]))
+        finally:
+            record_metrics(KEYPATH_TEST_BRIDGE_RESULT=result,
+                           KEYPATH_TEST_BRIDGE_TIME=f"{time.monotonic() - started:.2f}s")
