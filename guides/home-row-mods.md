@@ -138,6 +138,8 @@ This uses Kanata's native `tap-hold-opposite-hand` with a global hand definition
 
 ### Stop accidental modifiers during fast typing
 
+If you miss the capital P in **iPhone**, try **Half** in **Shift pause**. A 150 ms pause becomes 75 ms for keys assigned Shift, including custom positions. **No pause** lets you use Shift immediately. If ordinary words start picking up capitals, return to **Same as other modifiers**. Other modifiers and layers keep their own timing. For acronyms and identifiers, try Caps Word.
+
 **Fast typing protection** sets the pause you need *before* starting a shortcut. By default, pressing a home row key within 150 ms of the previous key press types its letter. If Copy works after a pause but fails in the middle of a sentence, try a shorter pause. If ordinary typing triggers shortcuts, try a longer one.
 
 Changing Typing Feel leaves this pause alone. Home Row Mods and Home Row Layer Toggles each use their own pause. You can turn off fast typing protection in one without changing the other.

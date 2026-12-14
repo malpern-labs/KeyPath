@@ -41,7 +41,7 @@ package extension KanataConfiguration {
                 useOppositeHandRelease: config.oppositeHandMode == .release,
                 tapRepressTimeoutMs: config.oppositeHandMode.isEnabled && config.timing.tapAgainToRepeat
                     ? TimingConfig.repeatWindowMs : nil,
-                requirePriorIdleOverrideMs: priorIdleOverrideMs
+                requirePriorIdleOverrideMs: config.priorIdleOverride(for: key, fallback: priorIdleOverrideMs)
             )
 
             let mapping = KeyMapping(
