@@ -193,6 +193,61 @@ final class HomeRowModsRuntimeTests: XCTestCase {
         }
     }
 
+    func testShiftOnlyChangeEnablesPackResetAndRestoresDefault() {
+        let baseline = HomeRowModsConfig()
+        var mods = baseline
+        mods.shiftPause = .disabled
+        XCTAssertTrue(mods.hasCustomTiming(comparedTo: baseline))
+        mods.resetTiming(to: baseline)
+        XCTAssertFalse(mods.hasCustomTiming(comparedTo: baseline))
+        XCTAssertEqual(mods, baseline)
+    }
+
+    func testShiftPauseFollowsAssignment() throws {
+        var mods = HomeRowModsConfig(enabledKeys: ["f"], modifierAssignments: ["f": "rsft"], timing: TimingConfig(requirePriorIdleMs: 150))
+        mods.shiftPause = .shorter
+        let decoded = try JSONDecoder().decode(HomeRowModsConfig.self, from: JSONEncoder().encode(mods))
+        XCTAssertEqual(decoded.priorIdleOverride(for: "f", fallback: 150), 75)
+        mods.holdMode = .layers
+        XCTAssertEqual(mods.priorIdleOverride(for: "f", fallback: 150), 150)
+        mods.holdMode = .modifiers
+        mods.timing.requirePriorIdleMs = 1
+        XCTAssertEqual(mods.priorIdleOverride(for: "f", fallback: nil), 1)
+        mods.timing.requirePriorIdleMs = 0
+        XCTAssertNil(mods.priorIdleOverride(for: "f", fallback: nil))
+    }
+
+    func testShiftPauseDuringTyping() async throws {
+        let simulator = try SimulatorService.forTesting(simulatorPath: SimulatorFixture.requirePath())
+        for (mode, delay) in [(OppositeHandMode.press, 150), (.release, 150), (.release, 250)] {
+            for (pause, idle) in [(HomeRowShiftPause.standard, 150), (.shorter, 75), (.disabled, 0)] {
+                var mods = HomeRowModsConfig(enabledKeys: ["a", "j"], timing: TimingConfig(requirePriorIdleMs: 150))
+                mods.shiftPause = pause
+                mods.oppositeHandMode = mode
+                mods.timing.holdDelay = delay
+                let collection = RuleCollection(name: "Mods", summary: "", category: .custom, mappings: [], configuration: .homeRowMods(mods))
+                let config = try simulatorConfig(KanataConfiguration.generateFromCollections([collection]))
+                for gap in [30, 80, 150] {
+                    for (key, other, modifier, threshold) in [("a", "p", "lsft", idle), ("j", "c", "rmet", 150)] {
+                        for roll in [false, true] {
+                            let up = roll ? "u:\(key) t:10 u:\(other)" : "u:\(other) t:10 u:\(key)"
+                            let script = "t:300 d:i t:20 u:i t:\(gap) d:\(key) t:30 d:\(other) t:25 \(up) t:300"
+                            let result = try await simulator.simulateRaw(simContent: script, configPath: config)
+                            let output = result.events.compactMap { event -> String? in
+                                guard case .output = event else { return nil }
+                                return event.displayDescription
+                            }.joined(separator: " ")
+                            let held = gap + 20 >= threshold && (!roll || mode == .press)
+                            let first = held ? modifier : key
+                            let releases = roll ? "↑\(first) ↑\(other)" : "↑\(other) ↑\(first)"
+                            XCTAssertEqual(output, "↓i ↑i ↓\(first) ↓\(other) \(releases)", "\(mode) \(pause) \(script)")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     func testHomeRowPacksHonorIndependentTypingPauses() async throws {
         let simulator = try SimulatorService.forTesting(simulatorPath: SimulatorFixture.requirePath())
         let navigation = RuleCollection(

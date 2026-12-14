@@ -39,8 +39,41 @@ public enum TimingMode: String, Codable, Sendable {
     case precision // Per-finger sensitivity visible
 }
 
+public enum HomeRowShiftPause: String, Codable, Sendable {
+    case standard, shorter, disabled
+}
+
 /// Configuration for Home Row Mods collection
 public struct HomeRowModsConfig: Codable, Equatable, Sendable {
+    public var shiftPause: HomeRowShiftPause = .standard
+
+    package func hasCustomTiming(comparedTo baseline: HomeRowModsConfig) -> Bool {
+        timing != baseline.timing || shiftPause != baseline.shiftPause
+    }
+
+    package mutating func resetTiming(to baseline: HomeRowModsConfig) {
+        timing = baseline.timing
+        shiftPause = baseline.shiftPause
+    }
+
+    public var shorterShiftPauseMs: Int {
+        max(1, timing.requirePriorIdleMs / 2)
+    }
+
+    public func isShiftKey(_ key: String) -> Bool {
+        holdMode == .modifiers && enabledKeys.contains(key)
+            && (modifierAssignments[key] == "lsft" || modifierAssignments[key] == "rsft")
+    }
+
+    package func priorIdleOverride(for key: String, fallback: Int?) -> Int? {
+        guard timing.requirePriorIdleMs > 0, isShiftKey(key) else { return fallback }
+        switch shiftPause {
+        case .standard: return fallback
+        case .shorter: return shorterShiftPauseMs
+        case .disabled: return 0
+        }
+    }
+
     /// Which keys are enabled for home row mods
     public var enabledKeys: Set<String>
 
@@ -183,6 +216,7 @@ public struct HomeRowModsConfig: Codable, Equatable, Sendable {
     public static let allKeys = leftHandKeys + rightHandKeys
 
     private enum CodingKeys: String, CodingKey {
+        case shiftPause
         case enabledKeys
         case modifierAssignments
         case layerAssignments
@@ -201,6 +235,7 @@ public struct HomeRowModsConfig: Codable, Equatable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        shiftPause = try container.decodeIfPresent(HomeRowShiftPause.self, forKey: .shiftPause) ?? .standard
         enabledKeys = try container.decodeIfPresent(Set<String>.self, forKey: .enabledKeys) ?? Set(Self.allKeys)
         modifierAssignments = try container.decodeIfPresent([String: String].self, forKey: .modifierAssignments) ?? Self.cagsMacDefault
         var decoded = try container.decodeIfPresent([String: String].self, forKey: .layerAssignments) ?? Self.defaultLayerAssignments
@@ -234,6 +269,7 @@ public struct HomeRowModsConfig: Codable, Equatable, Sendable {
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
+        if shiftPause != .standard { try container.encode(shiftPause, forKey: .shiftPause) }
         try container.encode(enabledKeys, forKey: .enabledKeys)
         try container.encode(modifierAssignments, forKey: .modifierAssignments)
         try container.encode(layerAssignments, forKey: .layerAssignments)

@@ -82,6 +82,7 @@ struct HomeRowTimingSection: View {
                 if hasNonDefaultTiming {
                     Button {
                         config.timing = .default
+                        config.shiftPause = .standard
                         config.showExpertTiming = false
                         showPerFinger = false
                         updateConfig()
@@ -282,6 +283,21 @@ struct HomeRowTimingSection: View {
                                 Text("Longer pause").font(.caption2).foregroundStyle(.secondary)
                             }
                             .animation(.easeInOut(duration: 0.15), value: isEditingIdleWindow)
+                            if config.enabledKeys.contains(where: config.isShiftKey) {
+                                Picker("Shift pause", selection: Binding(
+                                    get: { config.shiftPause },
+                                    set: { config.shiftPause = $0
+                                        updateConfig()
+                                    }
+                                )) {
+                                    Text("Same as other modifiers").tag(HomeRowShiftPause.standard)
+                                    Text("Half (\(config.shorterShiftPauseMs) ms)").tag(HomeRowShiftPause.shorter)
+                                    Text("No pause").tag(HomeRowShiftPause.disabled)
+                                }
+                                .pickerStyle(.menu)
+                                .accessibilityIdentifier("home-row-mods-shift-pause")
+                                .help("Shorten the pause for mid-word capitals. A shorter pause can cause accidental capitals.")
+                            }
                         } // requirePriorIdleMs > 0
                     }
                 }
@@ -728,7 +744,7 @@ struct HomeRowTimingSection: View {
     }
 
     private var hasNonDefaultTiming: Bool {
-        config.timing != .default || config.showExpertTiming
+        config.timing != .default || config.shiftPause != .standard || config.showExpertTiming
     }
 
     private var hasAnyPerKeyOffsets: Bool {

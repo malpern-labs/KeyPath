@@ -15434,6 +15434,9 @@
         }
       }
     },
+    "Half (%lld ms)" : {
+
+    },
     "HJKL layout" : {
       "localizations" : {
         "ja" : {
@@ -21114,6 +21117,9 @@
     "Missed shortcuts" : {
 
     },
+    "No pause" : {
+
+    },
     "On Press decides when the other key goes down. On Release waits for it to come up. The timing window applies to all home row modifiers." : {
 
     },
@@ -21136,6 +21142,15 @@
 
     },
     "Remapping is paused. Press Escape to stop." : {
+
+    },
+    "Same as other modifiers" : {
+
+    },
+    "Shift pause" : {
+
+    },
+    "Shorten the pause for mid-word capitals. A shorter pause can cause accidental capitals." : {
 
     },
     "Shorter delay" : {
