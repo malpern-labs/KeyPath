@@ -85,6 +85,16 @@ when both are busy. On December 12, 2026, the two merge-queue Swift jobs for
 #1696 and #1697 overlapped by 2m 41s and both passed. Keep the lab under
 one owner and start guest preparation alongside independent work.
 
+On the 24 GB Air, schedule one full suite at a time. In the December 13
+Home Row Mods batch, overlapping full runs hit the 240-second test watchdog.
+One conversion benchmark took 37.4 seconds against a recent median of 12.3.
+Keep the other agents on implementation, review, Linux replay or the Mini lab.
+If an overlapping run times out while tests are advancing, check the log for
+failures and retry the same suite on the warm worktree with
+`build-slot -- env TIMEOUT_SECONDS=600 ./Scripts/test-full.sh`.
+Keep the checkout unchanged through the entire build and test run. Stage
+review fixes separately, then rerun on the final revision.
+
 ## Portable checks on Linux
 
 The Linux box has a canonical checkout at
