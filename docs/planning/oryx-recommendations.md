@@ -21,12 +21,12 @@ The [Field Guide study](https://malpern.github.io/keypath-field-guide/#method) f
 
 ### One way to assign an output
 
-Add Behavior chooses **when**. The output keycap, recording and searchable picker choose **what**. The picker stays in the same place when the selected assignment changes. A modifier shortcut is a convenience inside that picker. A dedicated four-button Hold editor would hide other valid outputs.
+Add Behavior chooses **when**. The output keycap, recording and searchable picker choose **what**. The picker stays in the same place when the selected assignment changes. Insert and select the draft row immediately. Focus the right keycap in the original pair. Show the full supported picker on request and omit separate suggestions. Cancel removes only the draft.
 
 | User task | Expected experience | Evidence required |
 | --- | --- | --- |
 | Replace Caps Lock with Escape | Record Escape directly. No extra step, table or tip. | Compare with the current app, including selection without pressing a broken key. |
-| Add Control to F on hold | Keep Tap → F visible. Choose Control from the picker. Show both rows after saving. | Reopen and predict both outputs. Check press and release, then type F alone. |
+| Add Control to F on hold | Keep Tap → F visible. Show both rows immediately. Record Control with the right keycap or use its picker. | Reopen and predict both outputs. Check press and release, then type F alone. |
 | Hold Space for navigation | Select a layer through the same picker. Identify what changes while held. | Check that releasing Space leaves the layer and tapping still types a space. |
 | Double-tap A for Escape | Offer the action only for supported combinations. Explain any delay before committing. | Verify single and double taps near the timing boundary and after relaunch. |
 | Replace a pack-owned hold | Name the old action, owner and affected assignments before applying. | Cancel without changes. Undo restores both the old behavior and ownership. |
