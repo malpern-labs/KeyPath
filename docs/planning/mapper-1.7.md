@@ -4,6 +4,8 @@ December 13, 2026 · Implementation proposal based on [KeyPath at 56e841c50](htt
 
 **Ship the smallest complete interaction first.** Select F, choose **Add Behavior → Hold**, then record or find Control in the existing output keycap. The new Hold row is selected immediately. Tap remains visible, including an unchanged F or a previously assigned Escape. Removing Hold preserves Tap. Undo restores both. The same two keycaps edit every supported row.
 
+See the [settings roadmap](settings-roadmap.md) for shortcut editing, contextual tips and the conditions for retiring the separate capture experiment.
+
 ## What actually changes
 
 [OverlayMapperSection](https://github.com/malpern-labs/KeyPath/blob/56e841c50/Sources/KeyPathAppKit/UI/Overlay/OverlayMapperSection.swift#L122-L365) already has the pair, recording and output picker. Its input popover combines behavior selection, app scope and an availability-gated keyboard section. **Everywhere already exists.** Move behavior creation outside the popover and use its existing scope choices in a compact scope-only control. Keep the keyboard overlay, layer selector, keycaps, arrow, reset, status line, app indicators and pack ownership.

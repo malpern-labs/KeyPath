@@ -32,6 +32,14 @@ Update this table in every batch. Link the PRs, record the revision actually tes
 | 19 · Exact left Command import | Signed experimental worker passed 4/4 checks in a disposable guest. | Verify generated profiles, interruption and modifier overlap before enabling any import. |
 | 20 · Generated profiles and expanded physical checks | Two offline processes regenerated identical configuration. Experimental bridge passed 283/283 replays. | 10/10 distinct guest cases verified on the locked profile. Successful app import and relaunch remain open. |
 | 21 · Import through cold launch | Air passed the isolated converter, save and fresh bootstrap test on experimental `ce841dbf9`. | Signed guest import, save and normal cold regeneration passed. ESP32 passed 10/10 after relaunch. Production admission remains off. |
+| 22 · Settings and importer | [Settings roadmap](settings-roadmap.md) allocates work across 1.6 and 1.7. | In progress. Production modifier admission remains off. |
+
+### Batch 22 · December 13
+
+- **Settings.** Consolidate Caps Lock and Caps Word in Rules, surface existing release controls and remove obsolete flags.
+- **Importer.** Profile selection at `4e7d89a2` passed 27 parallel XCTest cases and five Swift Testing cases. Verify the real import sheet separately from the shipped converter.
+- **Development loop.** The reviewer caught a delayed HUD after app switching and debug-only revocation controls. Track both in this batch.
+- **Closeout.** [Lab #50](https://github.com/malpern/vm-lab/pull/50) installed at `8ae9f0e`. All 29 installed checks passed including incomplete USB identity rejection. [Runner #1749](https://github.com/malpern-labs/KeyPath/pull/1749) merged at `8efe52267`. The original flagged test passed in 7 s with prebuild enabled. Both full local runs recorded 5,690 passes, taking 410 s and 206 s. PR and queue checks passed.
 
 ### Batch 21 · December 13
 
