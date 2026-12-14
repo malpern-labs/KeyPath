@@ -20,6 +20,32 @@ final class ScriptApprovalLifecycleTests: XCTestCase {
         }
     }
 
+    func testForgetWhileDisabledRequiresFreshConsent() async throws {
+        try await withFixture { dispatcher, security, path, executed in
+            let action = try XCTUnwrap(KeyPathActionURI(string: "script:" + path))
+            var always: (() -> Void)?
+            dispatcher.onScriptConfirmationNeeded = { always = $0.alwaysAllow }
+            _ = dispatcher.dispatch(action)
+            try XCTUnwrap(always)()
+            await dispatcher.scriptTask?.value
+            XCTAssertEqual(security.approvedScriptCount, 1)
+            security.isScriptExecutionEnabled = false
+            XCTAssertTrue(security.forgetApprovedScripts())
+            XCTAssertFalse(security.isScriptExecutionEnabled)
+            XCTAssertEqual(security.approvedScriptCount, 0)
+            security.isScriptExecutionEnabled = true
+            var prompted = false
+            dispatcher.onScriptConfirmationNeeded = {
+                prompted = true
+                $0.cancel()
+            }
+            _ = dispatcher.dispatch(action)
+            await dispatcher.scriptTask?.value
+            XCTAssertTrue(prompted)
+            XCTAssertEqual(executed.paths, [path])
+        }
+    }
+
     func testDeletedScriptCannotUsePendingConfirmation() async throws {
         try await withFixture { dispatcher, _, path, executed in
             var confirm: (() -> Void)?

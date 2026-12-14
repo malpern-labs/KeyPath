@@ -14876,6 +14876,9 @@
         }
       }
     },
+    "Forget Approved Scripts" : {
+
+    },
     "Forget Approved Scripts (%lld)" : {
       "localizations" : {
         "ja" : {
@@ -19153,6 +19156,12 @@
     "KeyPath couldn’t confirm remapping is running. Release all keys, then open Status and start remapping if it’s off." : {
 
     },
+    "KeyPath couldn’t remove approvals from the Keychain. They still apply." : {
+
+    },
+    "KeyPath couldn’t revoke access for links. Try again." : {
+
+    },
     "KeyPath couldn’t verify the comparison or settings. Check Home Row Mods before trying again." : {
 
     },
@@ -19782,6 +19791,9 @@
           }
         }
       }
+    },
+    "KeyPath will ask again before running a script." : {
+
     },
     "KeyPath will now start the keyboard remapping service." : {
       "extractionState" : "stale",
@@ -21168,6 +21180,9 @@
 
     },
     "Same as other modifiers" : {
+
+    },
+    "Scripts & Links" : {
 
     },
     "Shift pause" : {
