@@ -33,6 +33,36 @@ The HRM smoke script intentionally uses the installed CLI, backs up
 through the app path under test, asserts generated Kanata output, and restores
 the original config in an exit trap.
 
+## Physical repeat and shortcut checks
+
+Use one owned [daily guest](remote-installer-lab.md#daily-ui-and-remapping)
+and verify the signed build hashes, runtime, and virtual remap first. Record
+the input source and generated configuration. Require exclusive ESP32
+routing into this guest, secure input off, and a focused native text view.
+Check the lease, device and focus before each trial. Stop on any ambiguity.
+Keep fixture traces and independent AppKit observations together per trial.
+
+Use On Press, 160 ms hold timing and a zero typing pause to isolate the
+repeat setting. Keep the same app and macOS repeat preferences throughout.
+Disable the accent menu only in the capture app. Space trials far enough
+apart to release every key and observe at least 600 ms of quiet.
+
+| Trial | Expected observation |
+| --- | --- |
+| Hold X for 1,350 ms | Establish native repeat delay and cadence. Without enough repeat events to measure an interval, leave cadence unverified. |
+| Hold J for 1,350 ms | The letter starts after the hold decision. Native repeat follows. |
+| Tap J for 35 ms, press again 120 ms after the first down and hold for 1,350 ms | With Tap again and hold to repeat off, expect the usual decision delay. With it on, expect the second down immediately. Compare the duration of the second output press as well as text. |
+| Roll J into I, releasing J first | Expect lowercase `ji`, no Command, both keys released. |
+| Hold A with I, release I then A, type I alone | Expect Shift-I then plain I, producing `Ii`. |
+| Hold J with C, release C then J, type C alone | Capture Command-C locally, then plain C. Check the chord independently of any clipboard action. |
+
+Compare key codes, flags, repeat bits, resulting text and monotonic timestamps.
+Record first-repeat delay, median interval and largest gap through release.
+Compare the second down and first repeat against the preceding tap release. Deferred output can shorten the interval from output down to first repeat.
+Check the last fixture report is all up and match guest downs to ups. A
+fixture receipt alone cannot prove what reached the app. Verify return to
+host before closing the guest, then confirm cleanup and base integrity.
+
 ## Manual Computer Use Matrix
 
 Legend: ✅ passed, ❌ failed with issue, 🚧 blocked, future, not exposed, or needs
@@ -91,6 +121,6 @@ During the public-release manual pass, capture the last few minutes of logs:
 log show --last 10m --style compact --predicate 'process == "KeyPath" OR process == "keypath-cli" OR process == "kanata" OR subsystem CONTAINS "keypath"'
 ```
 
-Treat errors or repeated warnings from HRM config generation, privileged helper
-routing, Kanata reload, overlay label resolution, or accessibility interactions
+Treat errors or repeated warnings from HRM config generation, session worker
+startup, Kanata reload, overlay label resolution, or accessibility interactions
 as release-blocking until classified.

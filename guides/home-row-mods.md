@@ -142,6 +142,10 @@ This uses Kanata's native `tap-hold-opposite-hand` with a global hand definition
 
 Changing Typing Feel leaves this pause alone. Home Row Mods and Home Row Layer Toggles each use their own pause. You can turn off fast typing protection in one without changing the other.
 
+### Repeat a letter
+
+With opposite-hand activation, turn on **Tap again and hold to repeat** if you want the second letter to appear immediately. Tap **J**, then quickly press **J** again and keep it down. Start the second press less than 200 ms after the first press. macOS still controls the repeat rate, and some apps show an accent menu when you hold a letter.
+
 ### Per-finger timing
 
 Different fingers move at different speeds. KeyPath lets you give slower fingers (pinkies) more time before the hold activates, while keeping faster fingers (index) responsive. This eliminates most accidental modifier activations.
