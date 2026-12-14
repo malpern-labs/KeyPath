@@ -19106,7 +19106,7 @@
         }
       }
     },
-    "KeyPath couldn’t confirm remapping is running. Check Status before continuing." : {
+    "KeyPath couldn’t confirm remapping is running. Release all keys, then open Status and start remapping if it’s off." : {
 
     },
     "KeyPath couldn’t verify the comparison or settings. Check Home Row Mods before trying again." : {
@@ -21105,7 +21105,7 @@
     "Pausing remapping…" : {
 
     },
-    "Practice stopped. Check that remapping is running, release all keys and keep this window active." : {
+    "Practice stopped. Check that remapping is running, use US QWERTY with Caps Lock off and keep this window active." : {
 
     },
     "Release all keys and repeat this exercise." : {

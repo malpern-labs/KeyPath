@@ -56,15 +56,23 @@ final class HomeRowPractice {
         let expected = session.generation() &+ 1
         let success = await session.pause()
         guard session.generation() == expected else { phase = .interrupted; return }
-        guard session.stopped() else { phase = .failed; return }
         token = expected
+        guard session.stopped() else {
+            cancelled = true
+            finish()
+            return
+        }
         phase = .typing
         if cancelled || !success || !session.keysUp() { cancel() }
     }
 
-    func receive(_ key: String, down: Bool, time: TimeInterval) {
+    func receive(_ key: String, down: Bool, time: TimeInterval, repeating: Bool = false) {
         guard phase == .typing else { return }
         guard token == session.generation(), session.stopped() else { cancel(); return }
+        if repeating {
+            if !down || !current.held.contains(key) { cancel() }
+            return
+        }
         if retry {
             guard down else { return }
             retry = false
@@ -81,7 +89,8 @@ final class HomeRowPractice {
     }
 
     func discard() {
-        trials.removeAll(); current = HomeRowTrial(.jet)
+        trials.removeAll()
+        current = HomeRowTrial(.jet)
     }
 
     func cancel() {
@@ -101,7 +110,7 @@ final class HomeRowPractice {
         restoration = Task { @MainActor in
             let clock = ContinuousClock()
             let deadline = clock.now.advanced(by: .seconds(5))
-            while !session.keysUp(), clock.now < deadline {
+            while session.generation() == token, !session.stopped() || !session.keysUp(), clock.now < deadline {
                 try? await clock.sleep(for: .milliseconds(40))
             }
             guard session.generation() == token else { phase = .interrupted; return }
@@ -177,10 +186,10 @@ struct PracticeField: NSViewRepresentable {
         private func record(_ event: NSEvent, down: Bool) {
             guard NSApp.isActive, window?.isKeyWindow == true, window?.firstResponder === self,
                   event.modifierFlags.intersection([.control, .shift, .option, .command, .capsLock]).isEmpty,
-                  event.keyCode != 53, !event.isARepeat else { practice.cancel(); return }
+                  event.keyCode != 53 else { practice.cancel(); return }
             let key = practice.current.exercise.keys.first { LogicalKeymap.keyCode(forQwertyLabel: $0) == event.keyCode }
             if down, let key, event.charactersIgnoringModifiers != key { practice.cancel(); return }
-            practice.receive(key ?? "", down: down, time: event.timestamp)
+            practice.receive(key ?? "", down: down, time: event.timestamp, repeating: down && event.isARepeat)
         }
     }
 }

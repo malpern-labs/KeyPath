@@ -73,8 +73,8 @@ extension RuntimeCoordinator {
     }
 
     @discardableResult
-    func updateHomeRowModsConfig(collectionId: UUID, config: HomeRowModsConfig) async -> Bool {
-        let result = await ruleCollectionsManager.updateHomeRowModsConfig(id: collectionId, config: config)
+    func updateHomeRowModsConfig(collectionId: UUID, config: HomeRowModsConfig, expected: HomeRowModsConfig? = nil) async -> Bool {
+        let result = await ruleCollectionsManager.updateHomeRowModsConfig(id: collectionId, config: config, expected: expected)
         refreshRuleMappings()
         return result
     }

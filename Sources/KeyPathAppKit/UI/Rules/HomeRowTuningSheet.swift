@@ -7,7 +7,7 @@ struct HomeRowTuningButton: View {
     @AppStorage(KeymapPreferences.keymapIdKey) private var layout = LogicalKeymap.defaultId
     @State private var showing = false
     let config: HomeRowModsConfig
-    let save: (HomeRowModsConfig) async -> Void
+    let save: (HomeRowModsConfig, HomeRowModsConfig) async -> Void
 
     var body: some View {
         Button("Tune Typing…") { showing = true }
@@ -17,7 +17,7 @@ struct HomeRowTuningButton: View {
             .sheet(isPresented: $showing) {
                 HomeRowTuningSheet(original: config, session: .live(manager.underlyingManager.serviceLifecycleCoordinator)) { expected, next in
                     guard layout == LogicalKeymap.defaultId, installed == expected else { return false }
-                    await save(next)
+                    await save(expected, next)
                     return installed == next
                 }
             }
@@ -69,8 +69,8 @@ private struct HomeRowTuningSheet: View {
             case .pausing: ProgressView("Pausing remapping…")
             case .typing: exercise
             case .restoring: ProgressView("Release all keys to resume remapping…")
-            case .failed: Text("KeyPath couldn’t confirm remapping is running. Check Status before continuing.")
-            case .interrupted: Text("Practice stopped. Check that remapping is running, release all keys and keep this window active.")
+            case .failed: Text("KeyPath couldn’t confirm remapping is running. Release all keys, then open Status and start remapping if it’s off.")
+            case .interrupted: Text("Practice stopped. Check that remapping is running, use US QWERTY with Caps Lock off and keep this window active.")
             case .complete:
                 if failed {
                     Text("KeyPath couldn’t verify the comparison or settings. Check Home Row Mods before trying again.")

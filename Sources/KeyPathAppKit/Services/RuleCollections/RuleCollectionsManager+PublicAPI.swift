@@ -612,9 +612,14 @@ extension RuleCollectionsManager {
     /// Update home row mods configuration
     /// - Returns: `true` if the collection was newly enabled (was disabled before this call)
     @discardableResult
-    func updateHomeRowModsConfig(id: UUID, config: HomeRowModsConfig) async -> Bool {
+    func updateHomeRowModsConfig(id: UUID, config: HomeRowModsConfig, expected: HomeRowModsConfig? = nil) async -> Bool {
         await withRuleMutation(failure: false) { [self] permit in
             guard await recoverAndSnapshotRuleState(mutationPermit: permit) != nil else { return false }
+            // Practice and Undo may have waited behind another settings edit.
+            if let expected {
+                guard let live = ruleCollections.first(where: { $0.id == id }), live.isEnabled,
+                      live.configuration.homeRowModsConfig == expected else { return false }
+            }
             guard var candidate = ruleCollections.first(where: { $0.id == id })
                 ?? RuleCollectionCatalog().defaultCollections().first(where: { $0.id == id })
             else {

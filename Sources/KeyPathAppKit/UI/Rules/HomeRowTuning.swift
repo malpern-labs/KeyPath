@@ -35,7 +35,7 @@ enum HomeRowExercise: CaseIterable, Sendable {
 
 struct HomeRowTrial: Sendable {
     let exercise: HomeRowExercise
-    private var held = Set<String>()
+    private(set) var held = Set<String>()
     private var start: TimeInterval?
     private var previous: TimeInterval?
     private var last = 0

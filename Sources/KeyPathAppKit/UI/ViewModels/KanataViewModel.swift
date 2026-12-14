@@ -288,8 +288,8 @@ class KanataViewModel {
     }
 
     @discardableResult
-    func updateHomeRowModsConfig(collectionId: UUID, config: HomeRowModsConfig) async -> HomeRowModsConfig {
-        let wasNewlyEnabled = await manager.updateHomeRowModsConfig(collectionId: collectionId, config: config)
+    func updateHomeRowModsConfig(collectionId: UUID, config: HomeRowModsConfig, expected: HomeRowModsConfig? = nil) async -> HomeRowModsConfig {
+        let wasNewlyEnabled = await manager.updateHomeRowModsConfig(collectionId: collectionId, config: config, expected: expected)
         let persistedConfig = Self.persistedHomeRowModsConfig(
             collectionId: collectionId,
             collections: ruleCollections

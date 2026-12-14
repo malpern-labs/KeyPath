@@ -90,6 +90,21 @@ final class HomeRowTuningTests: XCTestCase {
         XCTAssertEqual(worker.resumes, 1)
     }
 
+    func testRepeatOfHeldKeyDoesNotRecordAnotherPress() async {
+        let worker = Worker()
+        let practice = HomeRowPractice(session: worker.session)
+        await practice.start()
+        practice.receive("j", down: true, time: 0)
+        practice.receive("j", down: true, time: 0.44, repeating: true)
+        XCTAssertEqual(practice.phase, .typing)
+        XCTAssertEqual(practice.current.count, 1)
+        XCTAssertFalse(practice.retry)
+        practice.receive("e", down: true, time: 0.45, repeating: true)
+        await practice.restoration?.value
+        XCTAssertEqual(practice.phase, .interrupted)
+        XCTAssertEqual(worker.resumes, 1)
+    }
+
     func testTrialRejectsInvalidTimingAndUnbalancedInput() {
         var trial = HomeRowTrial(.jet)
         XCTAssertFalse(trial.accept("j", down: true, time: .nan))
