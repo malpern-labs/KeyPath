@@ -12,6 +12,27 @@ if (( $# )); then
   exit 64
 fi
 
+# With --skip-build, compile-time options must reach the earlier --build-tests.
+# Split on whitespace only, without expanding test filters as file globs.
+EXTRA_TEST_ARGS=()
+PREBUILD_SWIFT_ARGS=()
+if [[ -n "${SWIFT_TEST_ARGS:-}" ]]; then
+  read -r -a EXTRA_TEST_ARGS <<< "${SWIFT_TEST_ARGS//$'\n'/ }"
+  for ((i = 0; i < ${#EXTRA_TEST_ARGS[@]}; i++)); do
+    case "${EXTRA_TEST_ARGS[i]}" in
+      --) break ;;
+      -Xswiftc)
+        if (( i + 1 >= ${#EXTRA_TEST_ARGS[@]} )) || [[ "${EXTRA_TEST_ARGS[i+1]}" == -Xswiftc ]]; then
+          echo "SWIFT_TEST_ARGS requires a compiler argument after -Xswiftc" >&2
+          exit 64
+        fi
+        PREBUILD_SWIFT_ARGS+=(-Xswiftc "${EXTRA_TEST_ARGS[i+1]}")
+        i=$((i + 1))
+        ;;
+    esac
+  done
+fi
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd -P)"
 source "$SCRIPT_DIR/lib/xcode.sh"
@@ -40,7 +61,6 @@ TEST_DISABLE_XCTEST="${KEYPATH_TEST_DISABLE_XCTEST:-0}"
 TEST_RESET_MODULE_CACHE="${KEYPATH_TEST_RESET_MODULE_CACHE:-0}"
 LOG="${KEYPATH_TEST_LOG:-$PROJECT_DIR/test_output.safe.txt}"
 BUILD_LOG="${KEYPATH_TEST_BUILD_LOG:-$LOG.build}"
-EXTRA_SWIFT_TEST_ARGS="${SWIFT_TEST_ARGS:-}"
 # Instrument both the build and the test run; coverage needs both.
 TEST_COVERAGE="${KEYPATH_TEST_COVERAGE:-0}"
 SWIFT_BUILD_JOBS="${KEYPATH_SWIFT_BUILD_JOBS:-}"
@@ -461,9 +481,7 @@ fi
 if [ "$TEST_DISABLE_XCTEST" = "1" ]; then
   SWIFT_TEST_COMMAND_ARGS+=(--disable-xctest)
 fi
-if [ -n "$EXTRA_SWIFT_TEST_ARGS" ]; then
-  # shellcheck disable=SC2206
-  EXTRA_TEST_ARGS=($EXTRA_SWIFT_TEST_ARGS)
+if [ "${#EXTRA_TEST_ARGS[@]}" -gt 0 ]; then
   SWIFT_TEST_COMMAND_ARGS+=("${EXTRA_TEST_ARGS[@]}")
 fi
 if [ "${#SWIFT_TEST_COMMAND_ARGS[@]}" -gt 0 ]; then
@@ -491,6 +509,9 @@ else
   fi
   if [ -n "$SWIFT_BUILD_JOBS" ]; then
     SWIFT_BUILD_COMMAND+=(--jobs "$SWIFT_BUILD_JOBS")
+  fi
+  if [ "${#PREBUILD_SWIFT_ARGS[@]}" -gt 0 ]; then
+    SWIFT_BUILD_COMMAND+=("${PREBUILD_SWIFT_ARGS[@]}")
   fi
   "${SWIFT_BUILD_COMMAND[@]}" 2>&1 | tee "$BUILD_LOG"
   BUILD_EXIT_CODE="${PIPESTATUS[0]}"
