@@ -221,6 +221,7 @@ jobs:
       # command policy must run on every PR, not only build.
       run: |
         set -o pipefail
+        rust_start=$SECONDS
         # Scope Cargo's shared target to these two sequential test commands.
         # Keep CARGO_TARGET_DIR out of release builds and the Swift bridge fingerprint.
         target=$(python3 -B Scripts/ci/test-bridge-cache.py --rust-tests "${GITHUB_WORKSPACE%/*}")
@@ -231,6 +232,7 @@ jobs:
         (cd External/kanata && cargo test --locked --lib control_tests 2>&1 | tee "$RUNNER_TEMP/control-tests.log" | tail -20)
         # A renamed module must not turn this into a pass over zero tests.
         grep -Eq 'test result: ok\. [1-9][0-9]* passed' "$RUNNER_TEMP/control-tests.log"
+        echo "KEYPATH_RUST_TEST_TIME=$((SECONDS - rust_start))s" >> "$GITHUB_ENV"
 
     - name: Prepare persistent SwiftPM scratch
       # Persistent per runner on the mini: runner.workspace (_work/KeyPath)
@@ -332,39 +334,43 @@ jobs:
     - name: Generate Test Summary
       if: always()
       run: |
-        echo "## Test Results" >> $GITHUB_STEP_SUMMARY
+        exec >> "$GITHUB_STEP_SUMMARY"
+        echo "## Test Results"
 
         if [ "${TEST_STATUS:-unknown}" = "failed" ]; then
-          echo "**Tests Failed** - Check the test-results-${{ matrix.lane }} artifact for details." >> $GITHUB_STEP_SUMMARY
+          echo "**Tests Failed** - Check the test-results-${{ matrix.lane }} artifact for details."
         elif [ "${TEST_STATUS:-unknown}" = "passed" ]; then
-          echo "**All Tests Passed**" >> $GITHUB_STEP_SUMMARY
+          echo "**All Tests Passed**"
         else
-          echo "**Test Status Unknown** (${TEST_STATUS:-unknown})" >> $GITHUB_STEP_SUMMARY
+          echo "**Test Status Unknown** (${TEST_STATUS:-unknown})"
         fi
 
-        echo "" >> $GITHUB_STEP_SUMMARY
-        echo "### Fast Smoke Lane" >> $GITHUB_STEP_SUMMARY
+        echo ""
+        echo "### Fast Smoke Lane"
         if [ "${SMOKE_STATUS:-unknown}" = "failed" ]; then
-          echo "- \`smoke\`: failed" >> $GITHUB_STEP_SUMMARY
+          echo "- \`smoke\`: failed"
         elif [ "${SMOKE_STATUS:-unknown}" = "passed" ]; then
-          echo "- \`smoke\`: passed" >> $GITHUB_STEP_SUMMARY
+          echo "- \`smoke\`: passed"
         else
-          echo "- \`smoke\`: status unknown" >> $GITHUB_STEP_SUMMARY
+          echo "- \`smoke\`: status unknown"
         fi
-        echo "" >> $GITHUB_STEP_SUMMARY
-        echo "### Installer Reliability Matrix" >> $GITHUB_STEP_SUMMARY
+        echo ""
+        echo "### Installer Reliability Matrix"
         if [ -f "test-results/installer-reliability/latest/matrix-summary.md" ]; then
-          cat test-results/installer-reliability/latest/matrix-summary.md >> $GITHUB_STEP_SUMMARY
+          cat test-results/installer-reliability/latest/matrix-summary.md
         else
-          echo "- Installer matrix summary not found." >> $GITHUB_STEP_SUMMARY
+          echo "- Installer matrix summary not found."
         fi
-        echo "" >> $GITHUB_STEP_SUMMARY
-        echo "### Kanata Artifacts" >> $GITHUB_STEP_SUMMARY
-        echo "- Cache status: \`${KANATA_CACHE_STATUS:-unknown}\`" >> $GITHUB_STEP_SUMMARY
-        echo "- SwiftPM scratch: \`${SWIFTPM_SCRATCH_STATE:-unknown}\`" >> $GITHUB_STEP_SUMMARY
-        echo "" >> $GITHUB_STEP_SUMMARY
-        echo "### Coverage" >> $GITHUB_STEP_SUMMARY
-        echo "- Narrow coverage enforcement moved to the scheduled/manual \`KeyPath Coverage\` workflow." >> $GITHUB_STEP_SUMMARY
+        echo ""
+        echo "### Kanata Artifacts"
+        echo "- Runner: \`${RUNNER_NAME:-unknown}\`"
+        echo "- Rust test target: \`${KEYPATH_RUST_TEST_TARGET:-unknown}\` · Rust step: \`${KEYPATH_RUST_TEST_TIME:-incomplete}\`"
+        echo "- Swift test bridge: \`${KEYPATH_TEST_BRIDGE_RESULT:-unmeasured}\` · Preparation: \`${KEYPATH_TEST_BRIDGE_TIME:-unmeasured}\`"
+        echo "- Cache status: \`${KANATA_CACHE_STATUS:-unknown}\`"
+        echo "- SwiftPM scratch: \`${SWIFTPM_SCRATCH_STATE:-unknown}\`"
+        echo ""
+        echo "### Coverage"
+        echo "- Narrow coverage enforcement moved to the scheduled/manual \`KeyPath Coverage\` workflow."
 
   quality-full:
     needs: classify-docs-only
