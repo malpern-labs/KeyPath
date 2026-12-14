@@ -31,6 +31,11 @@ extension PackDetailView {
             // so we embed the same view the Rules tab uses. All layer-
             // aware callbacks delegate into the same `kanataManager`
             // methods Rules uses so hold-to-layer bindings work here too.
+            if isInstalled, managingPackID == nil {
+                HomeRowTuningButton(config: homeRowModsConfig) { next in
+                    await applyHomeRowEdit(next, collectionID: collectionID)
+                }
+            }
             embeddedEditor {
                 HomeRowModsCollectionView(
                     config: $homeRowModsConfig,
