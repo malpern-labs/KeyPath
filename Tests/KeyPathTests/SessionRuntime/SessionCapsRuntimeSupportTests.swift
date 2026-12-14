@@ -79,7 +79,7 @@ final class SessionCapsRuntimeSupportTests: XCTestCase {
         guard case let .invalid(parserReason) = malformed.result,
               case let .invalid(staleReason) = malformedWithStaleConsent.result else { return XCTFail("Malformed syntax must remain invalid") }
         XCTAssertEqual(staleReason, parserReason, "Stale consent must not replace the actual parser diagnosis")
-        XCTAssertFalse(staleReason.contains("Settings > General"))
+        XCTAssertFalse(staleReason.contains("Settings → Status → Caps Lock remapping"))
     }
 
     func testFirstTourRuleCanReachAutomaticSetupWithoutAnExistingSelection() throws {

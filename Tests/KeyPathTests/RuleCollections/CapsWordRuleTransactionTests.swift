@@ -58,15 +58,68 @@ final class CapsWordRuleTransactionTests: KeyPathTestCase {
         XCTAssertFalse(try collection(id).isEnabled)
         XCTAssertTrue(try savedConfig().contains(CapsWordOptions.physicalShiftVirtualKey))
 
+        let originalTap = try collection(id).configuration.tapHoldPickerConfig?.selectedTapOutput
+        let shiftsOnly = CapsWordTriggers(manager.ruleCollections)
+        XCTAssertTrue(shiftsOnly.active)
+        XCTAssertTrue(shiftsOnly.bothShifts)
+        XCTAssertFalse(shiftsOnly.capsLockTap)
+
         let tapSaved = await manager.editCapsWord(.capsLockTap(true))
         XCTAssertTrue(tapSaved)
         XCTAssertTrue(try collection(id).isEnabled)
         XCTAssertEqual(try collection(id).configuration.tapHoldPickerConfig?.selectedTapOutput, CapsWordOptions.tapOutput)
 
+        XCTAssertTrue(CapsWordTriggers(manager.ruleCollections).capsLockTap)
+        XCTAssertTrue(CapsWordTriggers(manager.ruleCollections).bothShifts)
+        let pack = PackRegistry.capsLockToEscape
+        let inferred = try await PackInstaller.testInstaller().reconcileInstallRecord(for: pack, manager: manager, installedPackTracker: tracker)
+        XCTAssertNotNil(inferred)
         let tapCleared = await manager.editCapsWord(.capsLockTap(false))
         XCTAssertTrue(tapCleared)
+        let stillInstalled = await tracker.isInstalled(packID: pack.id)
+        XCTAssertFalse(stillInstalled)
+        XCTAssertEqual(try collection(id).configuration.tapHoldPickerConfig?.selectedTapOutput, originalTap)
         XCTAssertFalse(try collection(id).isEnabled)
         XCTAssertTrue(try savedConfig().contains(CapsWordOptions.physicalShiftVirtualKey))
+    }
+
+    func testClearingCapsWordRestoresAnExistingTapChosenInThePicker() async throws {
+        let id = RuleCollectionIdentifier.capsLockRemap
+        await manager.updateCollectionTapOutput(id: id, tapOutput: "del")
+        XCTAssertEqual(try collection(id).configuration.tapHoldPickerConfig?.selectedTapOutput, "del")
+        await manager.updateCollectionTapOutput(id: id, tapOutput: CapsWordOptions.tapOutput)
+        XCTAssertTrue(CapsWordTriggers(manager.ruleCollections).capsLockTap)
+        let restored = await manager.editCapsWord(.capsLockTap(false))
+        XCTAssertTrue(restored)
+        XCTAssertTrue(try collection(id).isEnabled)
+        XCTAssertEqual(try collection(id).configuration.tapHoldPickerConfig?.selectedTapOutput, "del")
+    }
+
+    func testChangingHoldKeepsRemapEnabledAfterTemporaryCapsWordTap() async throws {
+        let id = RuleCollectionIdentifier.capsLockRemap
+        let enabled = await manager.editCapsWord(.capsLockTap(true))
+        XCTAssertTrue(enabled)
+        await manager.updateCollectionHoldOutput(id: id, holdOutput: "lctl")
+        let restored = await manager.editCapsWord(.capsLockTap(false))
+        XCTAssertTrue(restored)
+        let rule = try collection(id)
+        XCTAssertTrue(rule.isEnabled)
+        XCTAssertEqual(rule.configuration.tapHoldPickerConfig?.selectedHoldOutput, "lctl")
+        XCTAssertFalse(CapsWordTriggers(manager.ruleCollections).capsLockTap)
+    }
+
+    func testExplicitRemapInstallSupersedesTemporaryPickerEnablement() async throws {
+        let id = RuleCollectionIdentifier.capsLockRemap
+        await manager.updateCollectionTapOutput(id: id, tapOutput: CapsWordOptions.tapOutput)
+        XCTAssertTrue(CapsWordTriggers(manager.ruleCollections).capsLockTap)
+        let pack = PackRegistry.capsLockToEscape
+        _ = try await PackInstaller.testInstaller().install(pack, manager: manager, installedPackTracker: tracker)
+        let restored = await manager.editCapsWord(.capsLockTap(false))
+        XCTAssertTrue(restored)
+        XCTAssertTrue(try collection(id).isEnabled)
+        XCTAssertFalse(CapsWordTriggers(manager.ruleCollections).capsLockTap)
+        let installed = await tracker.isInstalled(packID: pack.id)
+        XCTAssertTrue(installed)
     }
 
     func testBothShiftAssignmentRequiresConsentAndReplacesBackupAtomically() async throws {

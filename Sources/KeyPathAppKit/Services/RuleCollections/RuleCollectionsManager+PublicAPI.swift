@@ -232,6 +232,16 @@ extension RuleCollectionsManager {
                 if let mappingsOverride {
                     candidate.mappings = mappingsOverride
                 }
+                // A deliberate install supersedes the temporary enablement from
+                // Caps Word. Merely opening the pack only reconciles its record.
+                if isEnabled, id == RuleCollectionIdentifier.capsLockRemap,
+                   packRecord?.record?.packID == PackRegistry.capsLockToEscape.id,
+                   var options = candidate.configuration.tapHoldPickerConfig?.capsWord,
+                   options.tapRestoration?.wasEnabled == false
+                {
+                    options.tapRestoration?.wasEnabled = true
+                    candidate.configuration.updateCapsWordOptions(options)
+                }
 
                 if !isEnabled {
                     guard await confirmedDisableOfProvider(
@@ -574,6 +584,11 @@ extension RuleCollectionsManager {
 
     /// Update a tap-hold picker collection's tap output
     func updateCollectionTapOutput(id: UUID, tapOutput: String) async {
+        if id == RuleCollectionIdentifier.capsLockRemap, tapOutput == CapsWordOptions.tapOutput {
+            // The picker and Caps Word sheet must remember the same prior tap.
+            _ = await editCapsWord(.capsLockTap(true))
+            return
+        }
         _ = await updateCollectionSettings(id: id) { rule in
             rule.configuration.updateSelectedTapOutput(tapOutput)
         }

@@ -64,7 +64,7 @@ final class SessionFailureRecoveryMessageTests: XCTestCase {
     func testCapsKeyboardDisconnectAsksToChooseAgain() {
         let message = ServiceLifecycleCoordinator.sessionFailureRecoveryMessage(SessionCapsRuntimeSupport.keyboardDisconnectedReason)
         XCTAssertTrue(message.contains("disconnected"))
-        XCTAssertTrue(message.contains("Settings > General"))
+        XCTAssertTrue(message.contains("Settings → Status → Caps Lock remapping"))
         XCTAssertFalse(message.contains("quit and reopen"))
     }
 
@@ -72,7 +72,7 @@ final class SessionFailureRecoveryMessageTests: XCTestCase {
         let named = try XCTUnwrap(ServiceLifecycleCoordinator.capsPausedMessage(disconnected: "cl80", setupOff: false))
         XCTAssertTrue(named.hasPrefix("cl80 was disconnected."))
         XCTAssertTrue(named.contains("other rules keep working"))
-        XCTAssertTrue(named.contains("Settings > General"))
+        XCTAssertTrue(named.contains("Settings → Status → Caps Lock remapping"))
         let unchosen = try XCTUnwrap(ServiceLifecycleCoordinator.capsPausedMessage(disconnected: nil, setupOff: false))
         XCTAssertFalse(unchosen.contains("disconnected"))
         XCTAssertTrue(unchosen.contains("Caps Lock rules are paused"))

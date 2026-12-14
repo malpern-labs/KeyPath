@@ -106,6 +106,8 @@ struct ExpandableCollectionRow: View {
     @State private var isHovered = false
     @State private var hasInitialized = false
     @State private var localEnabled: Bool? // Optimistic local state for instant toggle feedback
+    @State private var showingCapsKeyboards = false
+    @State private var showingCapsWord = false
     @State private var savingHomeRowSetup = false
     @State private var localHomeRowModsConfig: HomeRowModsConfig?
     @State private var localHomeRowLayerConfig: HomeRowLayerTogglesConfig?
@@ -172,6 +174,8 @@ struct ExpandableCollectionRow: View {
             headerButtonView
             expandedContentView
         }
+        .sheet(isPresented: $showingCapsKeyboards) { SessionCapsKeyboardSheet() }
+        .sheet(isPresented: $showingCapsWord) { CapsWordSettingsSection() }
         .clipped()
         .background(
             RoundedRectangle(cornerRadius: 10)
@@ -442,6 +446,8 @@ struct ExpandableCollectionRow: View {
                     // Tap-hold picker for dual-role keys
                     TapHoldPickerContent(
                         config: coll.configuration.tapHoldPickerConfig,
+                        openKeyboardOptions: coll.id == RuleCollectionIdentifier.capsLockRemap ? { showingCapsKeyboards = true } : nil,
+                        openCapsWord: coll.id == RuleCollectionIdentifier.capsLockRemap ? { showingCapsWord = true } : nil,
                         onSelectTapOutput: { tap in
                             onSelectTapOutput?(tap)
                         },

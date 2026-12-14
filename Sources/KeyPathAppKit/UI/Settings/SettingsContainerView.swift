@@ -35,6 +35,7 @@ enum SettingsTab: Hashable, CaseIterable {
 
 struct SettingsContainerView: View {
     @Environment(KanataViewModel.self) var kanataManager
+    @State private var showingCapsWord = false
     @State private var selection: SettingsTab = .status
 
     var body: some View {
@@ -137,6 +138,12 @@ struct SettingsContainerView: View {
             selection = .general
             SettingsNavigationCoordinator.shared.clearIfMatches(.openSettingsLogs)
         }
+        .sheet(isPresented: $showingCapsWord) { CapsWordSettingsSection() }
+        .onReceive(NotificationCenter.default.publisher(for: .openCapsWord)) { _ in
+            selection = .rules
+            showingCapsWord = true
+            SettingsNavigationCoordinator.shared.clearIfMatches(.openCapsWord)
+        }
         .onReceive(NotificationCenter.default.publisher(for: .openSettingsRules)) { notification in
             selection = .rules
             SettingsNavigationCoordinator.shared.clearIfMatches(.openSettingsRules)
@@ -178,6 +185,9 @@ struct SettingsContainerView: View {
         switch request.notification {
         case .openSettingsGeneral, .openSettingsLogs:
             selection = .general
+        case .openCapsWord:
+            selection = .rules
+            showingCapsWord = true
         case .openSettingsRules:
             selection = .rules
             AppLogger.shared.log("🎯 [Settings] Applied pending Rules navigation target=\(request.userInfo?[SettingsNavigationUserInfo.ruleCollectionTarget] as? String ?? "none")")

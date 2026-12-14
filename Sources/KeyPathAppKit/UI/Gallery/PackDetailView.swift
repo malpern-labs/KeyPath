@@ -39,6 +39,9 @@ struct PackDetailView: View {
     @State var quickSettingValues: [String: Int] = [:]
     @State var showKeystrokeHistoryConsent = false
 
+    @State var showingCapsKeyboards = false
+    @State var showingCapsWord = false
+
     /// Live tap/hold selection mirrored from the embedded picker. Drives
     /// the blue "Tap: X · Hold: Y" status line so it updates the moment
     /// the user clicks a preset, without waiting for Phase 3's write-
@@ -128,6 +131,8 @@ struct PackDetailView: View {
                 withAnimation(.easeOut(duration: 0.3)) { undoBanner.dismiss(id: id) }
             } catch { /* The view closed or another change replaced the banner. */ }
         }
+        .sheet(isPresented: $showingCapsKeyboards) { SessionCapsKeyboardSheet() }
+        .sheet(isPresented: $showingCapsWord) { CapsWordSettingsSection() }
         .sheet(isPresented: $showingHomeRowModsHelp) {
             MarkdownHelpSheet(resource: "home-row-mods", title: String(localized: "Home Row Mods"))
         }

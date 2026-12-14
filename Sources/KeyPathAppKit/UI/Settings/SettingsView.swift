@@ -18,6 +18,7 @@ struct StatusSettingsTabView: View {
     @State var wizardSystemState: WizardSystemState = .initializing
     @State var wizardIssues: [WizardIssue] = []
     @State var duplicateAppCopies: [String] = []
+    @State private var showingCapsKeyboards = false
     @State private var capsManaged = false
     @State private var lastDuplicateScan: Date?
     @State private var launchAtLogin = LaunchAtLoginController.shared
@@ -45,6 +46,8 @@ struct StatusSettingsTabView: View {
     private var activeRulesCount: Int {
         kanataManager.ruleCollections.filter(\.isEnabled).count
             + kanataManager.customRules.filter(\.isEnabled).count
+            // A Caps Lock tap is already counted by Caps Lock Remap.
+            + (CapsWordTriggers(kanataManager.ruleCollections).bothShifts ? 1 : 0)
     }
 
     private var isSystemHealthy: Bool {
@@ -63,10 +66,10 @@ struct StatusSettingsTabView: View {
     }
 
     /// The wizard repairs installation and permissions. A paused Caps Lock
-    /// rule is fixed in Settings > General instead.
+    /// rule needs keyboard selection instead.
     private func fixSystemIssues() {
         if capsPausedIsOnlyIssue {
-            NotificationCenter.default.post(name: .openSettingsGeneral, object: nil)
+            showingCapsKeyboards = true
         } else {
             openRepairWizard(at: .summary)
         }
@@ -211,7 +214,13 @@ struct StatusSettingsTabView: View {
                                     onTap: row.targetPage.map { page in
                                         { openRepairWizard(at: page) }
                                     } ?? row.settingsDestination.map { destination in
-                                        { NotificationCenter.default.post(name: destination, object: nil) }
+                                        {
+                                            if destination == .openCapsKeyboards {
+                                                showingCapsKeyboards = true
+                                            } else {
+                                                NotificationCenter.default.post(name: destination, object: nil)
+                                            }
+                                        }
                                     }
                                 )
                             }
@@ -242,6 +251,9 @@ struct StatusSettingsTabView: View {
             Text(
                 "KeyPath needs system permissions to remap your keyboard. The installation wizard will guide you through granting the necessary permissions."
             )
+        }
+        .sheet(isPresented: $showingCapsKeyboards, onDismiss: { Task { await refreshStatus() } }) {
+            SessionCapsKeyboardSheet()
         }
         .task {
             await refreshStatus()

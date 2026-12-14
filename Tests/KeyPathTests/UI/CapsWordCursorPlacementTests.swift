@@ -6,6 +6,13 @@ struct CapsWordCursorPlacementTests {
     private let screen = CGRect(x: 0, y: 20, width: 800, height: 560)
     private let badge = CGSize(width: 90, height: 23)
 
+    @Test func readsCaretsOnlyFromAnotherApplication() {
+        #expect(CapsWordCursorIndicator.caretTarget(frontmost: nil, own: 42) == nil)
+        #expect(CapsWordCursorIndicator.caretTarget(frontmost: 42, own: 42) == nil)
+        #expect(CapsWordCursorIndicator.caretTarget(frontmost: 0, own: 42) == nil)
+        #expect(CapsWordCursorIndicator.caretTarget(frontmost: 71, own: 42) == 71)
+    }
+
     @Test func placesBadgeBelowTheCaret() {
         let frame = CapsWordCursorPlacement.frame(
             at: CGRect(x: 120, y: 70, width: 0, height: 18), badge: badge,

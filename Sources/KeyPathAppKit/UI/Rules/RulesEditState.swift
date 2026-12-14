@@ -6,9 +6,27 @@ import KeyPathRulesCore
 enum CategorizedItem: Identifiable {
     case header(RuleCollectionCategory)
     case collection(RuleCollection)
+    case capsWord
+
+    /// Caps Word stores its settings with Caps Lock Remap, but can run on
+    /// both Shift keys even when that collection is off or filtered out.
+    static func catalog(_ collections: [RuleCollection], includeCapsWord: Bool) -> [Self] {
+        var grouped = Dictionary(grouping: collections, by: \.category)
+        if includeCapsWord, grouped[.productivity] == nil { grouped[.productivity] = [] }
+        var items: [Self] = []
+        for category in grouped.keys.sorted(by: { $0.sortOrder < $1.sortOrder }) {
+            items.append(.header(category))
+            for collection in grouped[category] ?? [] {
+                items.append(.collection(collection))
+            }
+            if includeCapsWord, category == .productivity { items.append(.capsWord) }
+        }
+        return items
+    }
 
     var id: String {
         switch self {
+        case .capsWord: "caps-word"
         case let .header(category): "header-\(category.rawValue)"
         case let .collection(collection): "collection-\(collection.id.uuidString)"
         }

@@ -2,7 +2,7 @@
 import KeyPathWizardCore
 import XCTest
 
-/// "Fix it" opens Settings > General only when paused Caps Lock rules are the
+/// "Fix it" opens Keyboard Options only when paused Caps Lock rules are the
 /// sole problem; anything the wizard can act on still opens the wizard.
 @MainActor
 final class StatusFixItRoutingTests: XCTestCase {
@@ -16,7 +16,7 @@ final class StatusFixItRoutingTests: XCTestCase {
         )
     }
 
-    func testPausedCapsAloneOpensGeneral() {
+    func testPausedCapsAloneOpensKeyboardOptions() {
         XCTAssertTrue(route())
         XCTAssertTrue(route(wizardSeverities: [.info]))
     }

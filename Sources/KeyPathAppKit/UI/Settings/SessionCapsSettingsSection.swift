@@ -27,6 +27,16 @@ struct SessionCapsChoiceQueue<Device: Equatable> {
     }
 }
 
+struct SessionCapsKeyboardSheet: View {
+    @State private var busy = false
+
+    var body: some View {
+        SettingsDetailSheet(title: String(localized: "Caps Lock Keyboard Options"), identifier: "caps-lock-keyboards", isBusy: busy) {
+            SessionCapsSettingsSection(busy: $busy)
+        }
+    }
+}
+
 struct SessionCapsSettingsSection: View {
     @Environment(KanataViewModel.self) private var runtime
     @State private var keyboards: [SessionCapsHIDUtilTransport.Keyboard] = []
@@ -51,7 +61,7 @@ struct SessionCapsSettingsSection: View {
     @State private var automaticDisabled = UserDefaults.standard.bool(forKey: SessionCapsRuntimeSupport.automaticSetupDisabledKey)
     @State private var selectedOnly = SessionCapsRuntimeSupport.selectedKeyboardOnly()
     @State private var choosingOneKeyboard = false
-    @State private var busy = false
+    @Binding var busy: Bool
     @State private var message: String?
     /// The saved keyboard when it is no longer connected as that instance.
     @State private var disconnected: String?
@@ -266,8 +276,8 @@ struct SessionCapsSettingsSection: View {
                 return String(localized: "Caps Lock active on \(covered) of \(participating) selected keyboards")
             }
             return participating == keyboards.count
-                ? String(localized: "On \u{00B7} all compatible keyboards \u{00B7} Uses \(reservedKey) behind the scenes")
-                : String(localized: "On \u{00B7} \(participating) selected keyboards \u{00B7} Uses \(reservedKey) behind the scenes")
+                ? String(localized: "On \u{00B7} all compatible keyboards")
+                : String(localized: "On \u{00B7} \(participating) selected keyboards")
         }
         guard let device else {
             if let disconnected {
@@ -278,9 +288,7 @@ struct SessionCapsSettingsSection: View {
         }
         let name = keyboards.first(where: { $0.device == device })?.name
             ?? (device.appleBuiltIn == true ? String(localized: "Built-in keyboard") : String(localized: "Your keyboard"))
-        return saved == nil
-            ? String(localized: "On \u{00B7} \(name)")
-            : String(localized: "On \u{00B7} \(name) \u{00B7} Uses \(reservedKey) behind the scenes")
+        return String(localized: "On \u{00B7} \(name)")
     }
 
     private var statusIsWarning: Bool {
@@ -319,6 +327,7 @@ struct SessionCapsSettingsSection: View {
     /// Off: clear the saved keyboard and stop automatic setup (the former Disable).
     @MainActor
     private func setEnabled(_ enabled: Bool) async {
+        guard !busy else { return }
         message = nil
         if !selectedOnly {
             busy = true

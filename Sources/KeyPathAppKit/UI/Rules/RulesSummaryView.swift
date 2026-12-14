@@ -148,21 +148,15 @@ struct RulesTabView: View {
     }
 
     private var hasSearchResults: Bool {
-        !filteredCollections.isEmpty || !filteredCustomRules.isEmpty || !filteredAppKeymaps.isEmpty
+        showsCapsWord || !filteredCollections.isEmpty || !filteredCustomRules.isEmpty || !filteredAppKeymaps.isEmpty
     }
 
-    /// Flat list of items: category headers interleaved with collections
+    private var showsCapsWord: Bool {
+        CapsWordCatalogRow.matches(trimmedSearchQuery)
+    }
+
     private var categorizedItems: [CategorizedItem] {
-        let grouped = Dictionary(grouping: filteredCollections, by: \.category)
-        var items: [CategorizedItem] = []
-        for category in grouped.keys.sorted(by: { $0.sortOrder < $1.sortOrder }) {
-            guard let collections = grouped[category] else { continue }
-            items.append(.header(category))
-            for collection in collections {
-                items.append(.collection(collection))
-            }
-        }
-        return items
+        CategorizedItem.catalog(filteredCollections, includeCapsWord: showsCapsWord)
     }
 
     private var recommendationCollections: [(collection: RuleCollection, reason: String)] {
@@ -404,6 +398,10 @@ struct RulesTabView: View {
                                 .padding(.horizontal, 8)
                                 .padding(.top, 16)
                                 .padding(.bottom, 2)
+
+                            case .capsWord:
+                                CapsWordCatalogRow()
+                                    .padding(.vertical, 4)
 
                             case let .collection(collection):
                                 collectionRow(

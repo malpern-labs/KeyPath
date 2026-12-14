@@ -271,6 +271,10 @@ public enum RuleCollectionConfiguration: Codable, Equatable, Sendable {
     public mutating func updateSelectedHoldOutput(_ output: String) {
         if case let .tapHoldPicker(config) = self {
             var updated = config
+            // A deliberate hold edit should survive removal of a temporary Caps Word tap.
+            if updated.selectedHoldOutput != output {
+                updated.capsWord?.tapRestoration?.wasEnabled = true
+            }
             updated.selectedHoldOutput = output
             self = .tapHoldPicker(updated)
         }

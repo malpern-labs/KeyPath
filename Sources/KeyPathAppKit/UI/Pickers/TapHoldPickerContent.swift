@@ -22,6 +22,8 @@ struct TapHoldPickerContent: View {
     let onSelectTapOutput: (String) -> Void
     let onSelectHoldOutput: (String) -> Void
 
+    let openKeyboardOptions: (() -> Void)?
+    let openCapsWord: (() -> Void)?
     @State private var selectedTap: String
     @State private var selectedHold: String
     @State private var showingCustomTapPopover = false
@@ -32,12 +34,16 @@ struct TapHoldPickerContent: View {
     init(
         config: TapHoldPickerConfig?,
         isEditable: Bool = true,
+        openKeyboardOptions: (() -> Void)? = nil,
+        openCapsWord: (() -> Void)? = nil,
         isCollectionEnabled: Bool = true,
         onSelectTapOutput: @escaping (String) -> Void = { _ in },
         onSelectHoldOutput: @escaping (String) -> Void = { _ in }
     ) {
         self.config = config
         self.isEditable = isEditable
+        self.openKeyboardOptions = openKeyboardOptions
+        self.openCapsWord = openCapsWord
         self.isCollectionEnabled = isCollectionEnabled
         self.onSelectTapOutput = onSelectTapOutput
         self.onSelectHoldOutput = onSelectHoldOutput
@@ -107,8 +113,7 @@ struct TapHoldPickerContent: View {
     }
 
     private var capsWordUsesBothShifts: Bool {
-        runtime.ruleCollections.first { $0.id == RuleCollectionIdentifier.capsLockRemap }?
-            .configuration.tapHoldPickerConfig?.capsWord?.bothShiftTrigger == true
+        CapsWordTriggers(runtime.ruleCollections).bothShifts
     }
 
     var body: some View {
@@ -260,17 +265,19 @@ struct TapHoldPickerContent: View {
             }
             .opacity(isCollectionEnabled ? 1 : 0.55)
 
-            if tapOptions.contains(where: { $0.output == CapsWordOptions.tapOutput }) {
+            if let openKeyboardOptions, let openCapsWord {
                 Divider()
                     .padding(.vertical, 14)
 
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Caps Word")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.secondary)
-                    CapsWordSettingsSection(showsCapsLockTap: false)
-                        .disabled(!isEditable)
+                HStack {
+                    Button("Keyboard Options…", action: openKeyboardOptions)
+                        .settingsAction()
+                        .accessibilityIdentifier("caps-lock-keyboard-options")
+                    Button("Caps Word…", action: openCapsWord)
+                        .settingsAction()
+                        .accessibilityIdentifier("caps-lock-word-options")
                 }
+                .disabled(!isEditable)
             }
 
             // The Backup Caps Lock shortcut is already taken when both Shifts trigger Caps Word.

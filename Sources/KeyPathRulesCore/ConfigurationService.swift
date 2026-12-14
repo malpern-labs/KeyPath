@@ -459,7 +459,7 @@ public final class ConfigurationService {
                .configuration.tapHoldPickerConfig?.capsWord?.bothShiftTrigger == true
             {
                 throw KeyPathError.configuration(.validationFailed(errors: [
-                    String(localized: "Both Shift keys already trigger Caps Word. Turn off Both Shift keys in Settings → General → Caps Word before enabling Backup Caps Lock.")
+                    String(localized: "Both Shift keys already trigger Caps Word. Turn off Both Shift keys in Settings → Rules → Caps Word before enabling Backup Caps Lock.")
                 ]))
             }
             let newConfig = try await preparedConfiguration(
