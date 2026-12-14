@@ -1,4 +1,4 @@
-"""Reuse one verified test dylib on each self-hosted runner, outside the checkout."""
+"""Reuse the verified test dylib and Cargo test products separately on each Mini runner."""
 import hashlib
 import json
 import os
@@ -94,5 +94,46 @@ def prepare(cache):
             print(f"CI test bridge cache write skipped: {error}", file=sys.stderr)
 
 
+def rust_test_target(workspace):
+    # The runner executes one job at a time. Only manage this dedicated sibling
+    # of the checkout, never a caller's Cargo target or the Swift bridge cache.
+    cache = workspace / "keypath-rust-tests"
+    target = cache / "products"
+    stamp = cache / ".keypath-inputs"
+    if os.environ.get("RUNNER_ENVIRONMENT") != "self-hosted" or not workspace.is_absolute():
+        return
+    try:
+        if cache.is_symlink() or target.is_symlink() or stamp.is_symlink():
+            raise OSError("unexpected symlink")
+        key = fingerprint()
+        state = "cold"
+        cache.mkdir(exist_ok=True)
+        if not stamp.is_file() and any(cache.iterdir()):
+            raise OSError("unmarked directory")
+        if target.is_dir():
+            if stamp.read_text() != key:
+                state = "inputs changed"
+            elif int(subprocess.check_output(["du", "-sk", target], timeout=15).split()[0]) > 4 * 1024**2:
+                state = "over 4 GiB"
+            else:
+                state = "warm"
+            if state != "warm":
+                # A cancellation during removal must leave a stale marker,
+                # even if the next build switches back to the previous inputs.
+                stamp.write_text("")
+                shutil.rmtree(target)
+        if state != "warm":
+            stamp.write_text(key)
+        target.mkdir(exist_ok=True)
+    except (OSError, subprocess.SubprocessError, ValueError, IndexError) as error:
+        print(f"Rust test cache unavailable, using checkout: {error}", file=sys.stderr)
+        return
+    print(f"Rust test target: {state}", file=sys.stderr)
+    print(target)
+
+
 if __name__ == "__main__":
-    prepare(Path(sys.argv[1]))
+    if sys.argv[1] == "--rust-tests":
+        rust_test_target(Path(sys.argv[2]))
+    else:
+        prepare(Path(sys.argv[1]))

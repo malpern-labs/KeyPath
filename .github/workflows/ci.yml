@@ -221,6 +221,12 @@ jobs:
       # command policy must run on every PR, not only build.
       run: |
         set -o pipefail
+        # Scope Cargo's shared target to these two sequential test commands.
+        # Keep CARGO_TARGET_DIR out of release builds and the Swift bridge fingerprint.
+        target=$(python3 -B Scripts/ci/test-bridge-cache.py --rust-tests "${GITHUB_WORKSPACE%/*}")
+        if [[ -n "$target" ]]; then
+          export CARGO_TARGET_DIR="$target"
+        fi
         (cd Rust/KeyPathKanataHostBridge && cargo test --locked --features passthru-output-spike 2>&1 | tail -40)
         (cd External/kanata && cargo test --locked --lib control_tests 2>&1 | tee "$RUNNER_TEMP/control-tests.log" | tail -20)
         # A renamed module must not turn this into a pass over zero tests.
