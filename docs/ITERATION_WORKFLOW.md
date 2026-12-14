@@ -62,8 +62,12 @@ required check names without scheduling the full macOS jobs for docs changes.
 
 Each Mini runner keeps a separate `keypath-rust-tests` directory in its runner
 workspace. Only the Rust test step sets `CARGO_TARGET_DIR`. Both locked Cargo
-test commands still run every time. Check the step log for `Rust test target`
-and Cargo's own compile times. The next job clears products above 4 GiB or
+test commands still run every time. Compare runs on the same runner in the
+**Kanata Artifacts** job summary. Rust step time includes target setup and both
+test commands. A warm target means matching inputs, and Cargo may still
+compile missing products. Check its step log for compilation details. Swift
+test bridge preparation is measured separately on the Mini and includes
+verification or a rebuild. The next job clears products above 4 GiB or
 when the bridge fingerprint changes (including engine, lockfiles, SDK, flags
 and tools). Hosted jobs and failed cache preparation use Cargo's normal
 checkout paths. Release builds and the verified Swift test dylib stay separate.
