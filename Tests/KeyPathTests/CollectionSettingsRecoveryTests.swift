@@ -16,7 +16,9 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
         let collections = RuleCollectionStore.testStore(at: directory.appendingPathComponent("RuleCollections.json"))
         let rules = CustomRulesStore.testStore(at: directory.appendingPathComponent("CustomRules.json"))
         let service = ConfigurationService.sessionTestService(configDirectory: directory.path, ruleCollectionStore: collections, customRulesStore: rules)
-        manager = RuleCollectionsManager(ruleCollectionStore: collections, customRulesStore: rules, configurationService: service)
+        let tracker = InstalledPackTracker(fileURL: directory.appendingPathComponent("installed-packs.json"))
+        manager = RuleCollectionsManager(ruleCollectionStore: collections, customRulesStore: rules, configurationService: service,
+                                         installedPackTracker: tracker, notificationCenter: NotificationCenter())
         manager.preferencesService.stageShortcutListGenerationInput(
             ShortcutListGenerationInput(triggerMode: .holdToShow, holdDelayPreset: .long, customHoldDelayMs: 200)
         )
@@ -156,6 +158,63 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
         XCTAssertFalse(enabled, "Read the restored disabled collection, not catalog fallback")
         XCTAssertEqual(reloads, 2, "One recovery and one edit")
         XCTAssertFalse(try XCTUnwrap(manager.ruleCollections.first { $0.id == RuleCollectionIdentifier.autoShiftSymbols }).isEnabled)
+    }
+
+    func testSelectKeysBeforeInstallAndRestoreAfterReopening() async throws {
+        let id = RuleCollectionIdentifier.homeRowMods
+        let original = try XCTUnwrap(manager.ruleCollections.first { $0.id == id }?.configuration.homeRowModsConfig)
+        let pair = HomeRowSetup.command.applying(to: original)
+        var reloads = 0
+        manager.onRulesChanged = { reloads += 1; return Self.reload(.applied) }
+        let prepared = await manager.changeHomeRowKeys(from: original, to: pair, enabled: false)
+        XCTAssertEqual(prepared, .saved)
+        XCTAssertEqual(reloads, 0)
+        let store = RuleCollectionStore.testStore(at: directory.appendingPathComponent("RuleCollections.json"))
+        let saved = await store.loadCollections()
+        let disabled = try XCTUnwrap(saved.first { $0.id == id })
+        XCTAssertFalse(disabled.isEnabled)
+        XCTAssertEqual(disabled.configuration.homeRowModsConfig, pair)
+
+        _ = try await PackInstaller().install(PackRegistry.homeRowMods, manager: manager,
+                                              installedPackTracker: manager.installedPackTracker, admission: .checked)
+        let installed = await store.loadCollections()
+        XCTAssertEqual(installed.first { $0.id == id && $0.isEnabled }?.configuration.homeRowModsConfig, pair)
+        let racingInstall = await manager.changeHomeRowKeys(from: pair, to: original, enabled: false)
+        XCTAssertEqual(racingInstall, .unavailable)
+        let expanded = await manager.changeHomeRowKeys(from: pair, to: original, enabled: true)
+        XCTAssertEqual(expanded, .saved)
+        let stale = await manager.changeHomeRowKeys(from: pair, to: HomeRowSetup.shortcuts.applying(to: original), enabled: true)
+        XCTAssertEqual(stale, .unavailable)
+        let restored = await manager.changeHomeRowKeys(from: original, to: pair, enabled: true)
+        XCTAssertEqual(restored, .saved)
+        let reopened = await store.loadCollections()
+        XCTAssertEqual(reopened.first { $0.id == id && $0.isEnabled }?.configuration.homeRowModsConfig, pair)
+    }
+
+    func testSetupRejectsConflictAndManagedOrUnreadableOwnership() async throws {
+        let id = RuleCollectionIdentifier.homeRowMods
+        let index = try XCTUnwrap(manager.ruleCollections.firstIndex { $0.id == id })
+        let original = HomeRowModsConfig()
+        let pair = HomeRowSetup.command.applying(to: original)
+        manager.ruleCollections[index].configuration = .homeRowMods(pair)
+        manager.ruleCollections[index].isEnabled = true
+        manager.customRules = [manager.makeCustomRule(input: "a", output: "b")]
+        try await persistFixture()
+        let before = try files()
+        var reloads = 0
+        manager.onRulesChanged = { reloads += 1; return Self.reload(.applied) }
+        let blocked = await manager.changeHomeRowKeys(from: pair, to: original, enabled: true)
+        guard case .conflict = blocked else { return XCTFail("Expected A conflict, got \(blocked)") }
+        let six = HomeRowSetup.shortcuts.applying(to: pair)
+        let pack = PackRegistry.vallackSystem
+        try await manager.installedPackTracker.upsert(.init(packID: pack.id, version: pack.version))
+        let managed = await manager.changeHomeRowKeys(from: pair, to: six, enabled: true)
+        XCTAssertEqual(managed, .unavailable)
+        try Data("invalid".utf8).write(to: directory.appendingPathComponent("installed-packs.json"))
+        let unreadable = await manager.changeHomeRowKeys(from: pair, to: six, enabled: true)
+        XCTAssertEqual(unreadable, .unavailable)
+        XCTAssertEqual(try files(), before)
+        XCTAssertEqual(reloads, 0)
     }
 
     func testTuningRejectsStaleOrDisabledHomeRowMods() async throws {

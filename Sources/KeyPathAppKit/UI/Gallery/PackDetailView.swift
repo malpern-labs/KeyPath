@@ -52,6 +52,7 @@ struct PackDetailView: View {
     /// config shape Rules uses so we can drop `HomeRowModsCollectionView`
     /// in unchanged. Edits here are local for now — wiring them through
     /// to a persisted collection config is follow-up work.
+    @State var savingHomeRowSetup = false
     @State var homeRowModsConfig: HomeRowModsConfig = .init()
 
     /// Local state for the embedded Auto Shift Symbols editor.
@@ -308,7 +309,8 @@ struct PackDetailView: View {
                 .toggleStyle(.switch)
                 .tint(.accentColor)
                 .scaleEffect(0.91, anchor: .trailing)
-                .disabled(isWorking || managingPackName != nil || (!isInstalled && pack.associatedCollectionID.flatMap { RuleCollectionCatalog.driverlessUnavailableReason(for: $0) } != nil))
+                .disabled(isWorking || savingHomeRowSetup || managingPackName != nil ||
+                    (!isInstalled && pack.associatedCollectionID.flatMap { RuleCollectionCatalog.driverlessUnavailableReason(for: $0) } != nil))
                 .overlay {
                     if managingPackName != nil {
                         Color.clear
