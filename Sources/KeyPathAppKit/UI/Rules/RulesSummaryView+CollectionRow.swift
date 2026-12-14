@@ -106,6 +106,7 @@ struct ExpandableCollectionRow: View {
     @State private var isHovered = false
     @State private var hasInitialized = false
     @State private var localEnabled: Bool? // Optimistic local state for instant toggle feedback
+    @State private var savingHomeRowSetup = false
     @State private var localHomeRowModsConfig: HomeRowModsConfig?
     @State private var localHomeRowLayerConfig: HomeRowLayerTogglesConfig?
 
@@ -366,7 +367,7 @@ struct ExpandableCollectionRow: View {
                 .labelsHidden()
                 .toggleStyle(.switch)
                 .tint(.blue)
-                .disabled(unavailableReason != nil && !effectiveEnabled)
+                .disabled(savingHomeRowSetup || (unavailableReason != nil && !effectiveEnabled))
                 .help(unavailableReason ?? "")
                 .accessibilityIdentifier("rules-summary-toggle-\(collectionId)")
                 .accessibilityLabel("Toggle \(name)")
@@ -469,7 +470,9 @@ struct ExpandableCollectionRow: View {
                         },
                         onEnsureLayersExist: { layerNames in
                             await onEnsureHomeRowLayersExist?(layerNames)
-                        }
+                        },
+                        setupEnabledState: managingPackName == nil ? collection?.isEnabled : nil,
+                        savingSetup: $savingHomeRowSetup
                     )
                     .padding(.top, 8)
                     .padding(.bottom, 12)

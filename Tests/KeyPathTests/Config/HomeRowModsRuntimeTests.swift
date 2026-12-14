@@ -9,6 +9,36 @@ final class HomeRowModsRuntimeTests: XCTestCase {
         })
     }
 
+    func testStartingSetsMatchPhysicalMappingsAndLayoutLabels() {
+        XCTAssertEqual(HomeRowSetup.command.labels(in: .qwertyUS), "F J")
+        XCTAssertEqual(HomeRowSetup.shortcuts.labels(in: .qwertyUS), "S D F J K L")
+        XCTAssertEqual(HomeRowSetup.full.labels(in: .qwertyUS), "A S D F J K L ;")
+        XCTAssertEqual(HomeRowSetup.command.labels(in: .colemak), "T N")
+        XCTAssertEqual(HomeRowSetup.shortcuts.labels(in: .colemak), "R S T N E I")
+        for setup in HomeRowSetup.allCases {
+            let config = setup.applying(to: HomeRowModsConfig())
+            let mappings = KanataConfiguration.generateHomeRowModsMappings(from: config)
+            XCTAssertEqual(Set(mappings.map(\.input)), Set(setup.keys.map { KanataKeyConverter.convertToKanataKey($0) }))
+        }
+    }
+
+    func testStartingSetsRetainOverridesAndOnlyFillMissingAssignmentsWhenNeeded() {
+        var custom = HomeRowModsConfig(modifierAssignments: HomeRowModsConfig.gacsWindows)
+        custom.timing.holdOffsets = ["a": 40, "k": 10]
+        custom.timing.tapAgainToRepeat = true
+        custom.timing.requirePriorIdleMs = 0
+        custom.oppositeHandMode = .release
+        custom.layerAssignments["s"] = "symbols"
+        let pair = HomeRowSetup.command.applying(to: custom)
+        XCTAssertNotEqual(HomeRowSetup.command.title(for: pair), HomeRowSetup.command.title(for: HomeRowModsConfig()))
+        XCTAssertEqual(HomeRowSetup.full.applying(to: HomeRowSetup.shortcuts.applying(to: pair)), custom)
+        var sparse = pair
+        sparse.modifierAssignments["k"] = nil
+        XCTAssertEqual(HomeRowSetup.shortcuts.applying(to: sparse).modifierAssignments["k"], "ralt")
+        XCTAssertFalse(HomeRowSetup.supports(.vallackDefault))
+        XCTAssertFalse(HomeRowSetup.supports(HomeRowModsConfig(holdMode: .layers)))
+    }
+
     func testPreviewMatchesGeneratedDefaultBindings() throws {
         let config = try XCTUnwrap(catalogCollection().configuration.homeRowModsConfig)
         let mappings = KanataConfiguration.generateHomeRowModsMappings(from: config)

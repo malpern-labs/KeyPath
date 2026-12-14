@@ -37,6 +37,7 @@ extension PackDetailView {
                     homeRowModsConfig = persisted
                     quickSettingValues["holdTimeout"] = persisted.timing.holdDelay
                 }
+                .disabled(savingHomeRowSetup)
             }
             embeddedEditor {
                 HomeRowModsCollectionView(
@@ -53,7 +54,9 @@ extension PackDetailView {
                     showsHoldTiming: holdTimingQuickSetting != nil,
                     holdTimingRange: holdTimingQuickSettingRange,
                     holdTimingStep: holdTimingQuickSettingStep,
-                    isCollectionEnabled: isInstalled
+                    isCollectionEnabled: isInstalled,
+                    setupEnabledState: managingPackID == nil && !isWorking ? liveCollection(for: collectionID)?.isEnabled : nil,
+                    savingSetup: $savingHomeRowSetup
                 )
             }
         } else if let singleKeyCollection = associatedSingleKeyCollection {

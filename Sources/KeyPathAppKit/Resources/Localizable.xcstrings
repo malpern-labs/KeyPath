@@ -4172,6 +4172,9 @@
         }
       }
     },
+    "Active home row keys" : {
+
+    },
     "Active now: %@" : {
       "localizations" : {
         "ja" : {
@@ -7834,6 +7837,9 @@
         }
       }
     },
+    "Check your current Home Row Mods settings and try again." : {
+
+    },
     "Check your internet connection" : {
       "localizations" : {
         "ja" : {
@@ -8202,6 +8208,9 @@
           }
         }
       }
+    },
+    "Choose active keys without changing your modifiers or timing." : {
+
     },
     "Choose an App" : {
       "comment" : "Title of the onboarding running-app picker.",
@@ -10665,6 +10674,9 @@
           }
         }
       }
+    },
+    "Couldn’t change home row keys" : {
+
     },
     "Couldn’t import %@" : {
       "localizations" : {
@@ -14949,6 +14961,9 @@
         }
       }
     },
+    "Full Home Row" : {
+
+    },
     "Full Vim Modes" : {
       "localizations" : {
         "ja" : {
@@ -17458,6 +17473,9 @@
         }
       }
     },
+    "Index Fingers" : {
+
+    },
     "Index-Finger Layer Toggles" : {
       "localizations" : {
         "ja" : {
@@ -18092,6 +18110,9 @@
           }
         }
       }
+    },
+    "Just Command" : {
+
     },
     "K+L → Down" : {
       "localizations" : {
@@ -31922,6 +31943,9 @@
           }
         }
       }
+    },
+    "Some of these keys are already used by %@. Change that rule first." : {
+
     },
     "Some rules would lose behavior they need" : {
       "localizations" : {

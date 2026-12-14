@@ -172,6 +172,11 @@ public actor InstalledPackTracker {
         packManagingCollection(collectionID, in: readSnapshot())
     }
 
+    /// A stale ownership snapshot is insufficient when changing managed settings.
+    package func ownerForMutation(_ collectionID: UUID) throws -> String? {
+        try packManagingCollection(collectionID, in: readRecords())?.packID
+    }
+
     func detailRecord(for pack: Pack) async throws -> InstalledPackRecord? {
         let records = readSnapshot()
         guard var record = records[pack.id] else { return nil }

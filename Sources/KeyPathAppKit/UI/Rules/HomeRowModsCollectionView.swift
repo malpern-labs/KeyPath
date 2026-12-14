@@ -15,8 +15,10 @@ struct HomeRowModsCollectionView: View {
     var holdTimingRange: ClosedRange<Double> = 120 ... 300
     var holdTimingStep: Double = 20
     var isCollectionEnabled: Bool = true
+    var setupEnabledState: Bool?
 
     @AppStorage(KeymapPreferences.keymapIdKey) private var selectedKeymapId: String = LogicalKeymap.defaultId
+    @Binding var savingSetup: Bool
     @State var showingCustomizeWindow = false
     @State var selectedKey: String?
     @State var showingNewLayerSheet = false
@@ -85,6 +87,9 @@ struct HomeRowModsCollectionView: View {
             }
 
             HStack {
+                if let setupEnabledState, HomeRowSetup.supports(config) {
+                    HomeRowSetupMenu(config: $config, enabled: setupEnabledState, layout: activeKeymap, saving: $savingSetup)
+                }
                 Spacer()
 
                 if hasCustomizations {
@@ -113,6 +118,7 @@ struct HomeRowModsCollectionView: View {
             }
             .padding(.horizontal, 10)
         }
+        .disabled(savingSetup)
         .animation(.easeInOut(duration: 0.2), value: selectedKey)
         .onAppear {
             normalizeLegacyLayerModeIfNeeded()
@@ -187,12 +193,7 @@ struct HomeRowModsCollectionView: View {
     }
 
     func displayLabel(forCanonicalKey key: String) -> String {
-        guard let keyCode = LogicalKeymap.keyCode(forQwertyLabel: key),
-              let label = activeKeymap.label(for: keyCode, includeExtraKeys: false)
-        else {
-            return key.uppercased()
-        }
-        return label.uppercased()
+        activeKeymap.homeRowLabel(for: key)
     }
 
     private var keyMappingInstructionText: String {
