@@ -144,6 +144,13 @@ struct GeneralSettingsTabView: View {
                     SettingsCard {
                         VStack(alignment: .leading, spacing: SettingsDesign.rowGap) {
                             SettingsDetailRow(
+                                title: String(localized: "Scripts & Links"), icon: "terminal",
+                                action: String(localized: "Details…"), identifier: "settings-scripts-links"
+                            ) {
+                                ScriptExecutionSettingsSection()
+                            }
+                            Divider()
+                            SettingsDetailRow(
                                 title: String(localized: "Logs & Diagnostics"), icon: "waveform.path.ecg",
                                 action: String(localized: "Details…"), identifier: "settings-logs-disclosure"
                             ) {

@@ -8,6 +8,7 @@ struct ScriptExecutionSettingsSection: View {
     @Bindable private var securityService = ScriptSecurityService.shared
     @State private var showingExecutionLog = false
     @State private var showingEnableConfirmation = false
+    @State private var feedback: String?
     @State private var linksPressVirtualKeys = false
 
     var body: some View {
@@ -32,23 +33,29 @@ struct ScriptExecutionSettingsSection: View {
                 )
             }
 
-            if securityService.isScriptExecutionEnabled {
+            Group {
                 HStack {
                     Text("Each script asks before its first run. \"Always Allow\" remembers it until the script changes.")
                         .font(.caption)
                         .foregroundColor(.secondary)
                     Spacer()
-                    Button(String(localized: "Forget Approved Scripts (\(securityService.approvedScriptCount))")) {
-                        if !securityService.forgetApprovedScripts() {
+                    Button("Forget Approved Scripts") {
+                        if securityService.forgetApprovedScripts() {
+                            feedback = String(localized: "KeyPath will ask again before running a script.")
+                        } else {
+                            feedback = nil
                             UserNotificationService.shared.notifyActionError(
                                 String(localized: "KeyPath couldn't remove the approved scripts from the Keychain. They still apply.")
                             )
                         }
                     }
-                    .disabled(securityService.approvedScriptCount == 0)
                     .accessibilityIdentifier("settings-script-forget-approvals-button")
                 }
                 .padding(.leading, 24)
+
+                if let feedback {
+                    Text(feedback).font(.caption).foregroundStyle(.secondary)
+                }
 
                 // Execution log button
                 HStack {
@@ -74,6 +81,10 @@ struct ScriptExecutionSettingsSection: View {
                     Button(String(localized: "Ask Again")) {
                         if KeychainLinkGrantStore.shared.setAllowsVirtualKeys(false) {
                             linksPressVirtualKeys = false
+                        } else {
+                            UserNotificationService.shared.notifyActionError(
+                                String(localized: "KeyPath couldn’t revoke access for links. Try again.")
+                            )
                         }
                     }
                     .accessibilityIdentifier("settings-links-virtual-keys-ask-again-button")
@@ -84,11 +95,10 @@ struct ScriptExecutionSettingsSection: View {
             ScriptExecutionLogView()
         }
         .onAppear {
-            if securityService.isScriptExecutionEnabled { securityService.refreshApprovedScriptCount() }
             linksPressVirtualKeys = KeychainLinkGrantStore.shared.allowsVirtualKeys
         }
-        .onChange(of: securityService.isScriptExecutionEnabled) { _, enabled in
-            if enabled { securityService.refreshApprovedScriptCount() }
+        .onChange(of: securityService.isScriptExecutionEnabled) { _, _ in
+            feedback = nil
         }
     }
 }
