@@ -245,9 +245,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Remapping and the menu bar stay active when windows close, even without global shortcuts.
     func applicationShouldTerminateAfterLastWindowClosed(_: NSApplication) -> Bool {
-        AppLogger.shared.log("🔍 [AppDelegate] applicationShouldTerminateAfterLastWindowClosed called")
-        return !GlobalHotkeyService.shared.isEnabled
+        false
     }
 
     func applicationWillHide(_: Notification) {
@@ -753,7 +753,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         _ = ContextHUDController.shared
 
         // Watch frontmost-app changes and auto-hide the overlay for apps
-        // the user has listed in Settings → Experimental (default: Figma).
+        // the user has listed in Settings → General → Keyboard Appearance (default: Figma).
         OverlayAppSuppressor.shared.start()
 
         // Mirror KindaVim pack state into the KindaVim mode monitor —

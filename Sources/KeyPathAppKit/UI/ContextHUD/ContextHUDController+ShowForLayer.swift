@@ -7,10 +7,8 @@ import SwiftUI
 
 extension ContextHUDController {
     func showForLayer(_ layerName: String) {
-        if let frontBundle = NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
-           preferences.overlaySuppressedBundleIDs.contains(frontBundle)
-        {
-            dismiss()
+        if isSuppressedForApp {
+            suppressForApp()
             return
         }
         dismissTask?.cancel()
@@ -29,7 +27,7 @@ extension ContextHUDController {
                 let layout = PhysicalLayout.find(id: layoutId) ?? .macBookUS
 
                 let normalizedLayerName = layerName.lowercased()
-                let frontmostBundleIdentifier = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+                let frontmostBundleIdentifier = frontmostBundleID()
                 let isApprovedNeovimTerminal = NeovimTerminalScope.isApprovedTerminal(
                     bundleIdentifier: frontmostBundleIdentifier
                 )

@@ -897,7 +897,7 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
     /// Only shows up to 4 times total across app restarts.
     private func showOverlayHiddenHint() {
         let prefs = PreferencesService.shared
-        guard prefs.overlayHiddenHintShowCount < 4 else { return }
+        guard GlobalHotkeyService.shared.isEnabled, prefs.overlayHiddenHintShowCount < 4 else { return }
 
         prefs.overlayHiddenHintShowCount += 1
 

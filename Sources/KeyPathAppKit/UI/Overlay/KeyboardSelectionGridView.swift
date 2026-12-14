@@ -11,9 +11,6 @@ struct KeyboardSelectionGridView: View {
     @State private var showImportSheet = false
     @State private var refreshTrigger = UUID() // Trigger refresh when custom layouts change
 
-    /// Whether QMK keyboard search is enabled (on by default)
-    @AppStorage(LayoutPreferences.qmkSearchEnabledKey) private var qmkSearchEnabled = LayoutPreferences.qmkSearchEnabledDefault
-
     /// Track whether initial scroll has happened to prevent repeated scrolling
     @State private var hasScrolledToInitialSelection = false
 
@@ -68,13 +65,10 @@ struct KeyboardSelectionGridView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Search bar at the top (only when QMK search is enabled in settings)
-            if qmkSearchEnabled {
-                searchBar
-            }
+            searchBar
 
             // Content: search results or layout grid
-            if qmkSearchEnabled, !searchText.isEmpty {
+            if !searchText.isEmpty {
                 searchResultsView
                     .id(refreshTrigger) // Only refresh search results
             } else {

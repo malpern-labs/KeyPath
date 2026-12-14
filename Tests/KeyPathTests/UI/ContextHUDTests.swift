@@ -553,7 +553,7 @@ private struct ContextHUDPreferenceFixture {
     init() throws {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         self.defaults = defaults
-        preferences = PreferencesService(leaderDefaults: defaults, defaults: defaults)
+        preferences = PreferencesService(leaderDefaults: defaults, defaults: defaults, notificationCenter: NotificationCenter())
     }
 
     func remove() {
@@ -578,6 +578,49 @@ final class ContextHUDControllerTests: XCTestCase {
         preferenceFixture?.remove()
         preferenceFixture = nil
         try await super.tearDown()
+    }
+
+    func testExcludingActiveAppInvalidatesPendingHUDAndDismissesCheatSheet() {
+        let app = "test.\(UUID().uuidString)"
+        controller.frontmostBundleID = { app }
+        let preferences = preferenceFixture.preferences
+        XCTAssertFalse(controller.isSuppressedForApp)
+        let pending = Task<Void, Never> {}
+        controller.layerMapTask = pending
+        controller.cheatSheetVisible = true
+        let generation = controller.presentationGeneration
+
+        preferences.overlaySuppressedBundleIDs.insert(app)
+        controller.showForLayer("nav")
+
+        XCTAssertTrue(pending.isCancelled)
+        XCTAssertNil(controller.layerMapTask)
+        XCTAssertNotEqual(controller.presentationGeneration, generation)
+        XCTAssertFalse(controller.cheatSheetVisible)
+        controller.showKindaVimCheatSheet()
+        XCTAssertFalse(controller.cheatSheetVisible)
+        XCTAssertNil(controller.window)
+    }
+
+    func testExclusionsPersistAndFollowFrontmostApp() {
+        let app = "test.\(UUID().uuidString)"
+        let preferences = preferenceFixture.preferences
+        let defaults = preferenceFixture.defaults
+        func reloaded() -> PreferencesService {
+            PreferencesService(leaderDefaults: defaults, defaults: defaults, notificationCenter: NotificationCenter())
+        }
+
+        preferences.overlaySuppressedBundleIDs.insert(app)
+        XCTAssertTrue(reloaded().overlaySuppressedBundleIDs.contains(app))
+        controller.frontmostBundleID = { app }
+        XCTAssertTrue(controller.isSuppressedForApp)
+        controller.frontmostBundleID = { nil }
+        XCTAssertFalse(controller.isSuppressedForApp)
+
+        preferences.overlaySuppressedBundleIDs.remove(app)
+        controller.frontmostBundleID = { app }
+        XCTAssertFalse(controller.isSuppressedForApp)
+        XCTAssertFalse(reloaded().overlaySuppressedBundleIDs.contains(app))
     }
 
     // MARK: - Display Mode Gating

@@ -21,6 +21,9 @@ final class ContextHUDController {
     var kindaVimPackInstalled = false
 
     var dismissTask: Task<Void, Never>?
+    // Invalidate queued presentation and animation callbacks on each show or dismissal.
+    var presentationGeneration: UInt64 = 0
+    var frontmostBundleID: () -> String? = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
     var layerMapTask: Task<Void, Never>?
     private var layerObserver: NotificationCenter.ObservationToken?
     private var keyInputObserver: NotificationCenter.ObservationToken?
@@ -61,6 +64,7 @@ final class ContextHUDController {
     /// Test-only initializer that skips notification observers
     init(testMode: Bool, preferences: PreferencesService) {
         self.preferences = preferences
+        if testMode { frontmostBundleID = { nil } }
         if !testMode {
             setupNotificationObservers()
         }
@@ -133,9 +137,6 @@ final class ContextHUDController {
         let normalized = layerName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let triggerMode = preferences.contextHUDTriggerMode
         AppLogger.shared.debug("🎯 [ContextHUD] handleLayerChange: '\(layerName)' normalized='\(normalized)' source=\(source?.rawValue ?? "nil") prev='\(previousLayer)'")
-
-        // Context HUD list is an experimental feature - skip when disabled
-        guard FeatureFlags.contextHUDListEnabled else { return }
 
         // Check display mode preference
         let displayMode = preferences.contextHUDDisplayMode
@@ -216,7 +217,6 @@ final class ContextHUDController {
                 previousLayer = "base"
                 previousLayerSource = nil
             }
-            layerMapTask?.cancel()
             dismiss()
         }
     }

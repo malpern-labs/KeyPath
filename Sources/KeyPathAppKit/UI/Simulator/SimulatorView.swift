@@ -14,14 +14,6 @@ struct SimulatorView: View {
     }
 
     var body: some View {
-        if !FeatureFlags.simulatorAndVirtualKeysEnabled {
-            disabledView
-        } else {
-            simulatorContent
-        }
-    }
-
-    private var simulatorContent: some View {
         VStack(spacing: 0) {
             // Keyboard section (top) - fills available space
             keyboardSection
@@ -148,21 +140,6 @@ struct SimulatorView: View {
                 .font(.caption)
                 .foregroundColor(.secondary)
         }
-    }
-
-    private var disabledView: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "keyboard.slash")
-                .font(.largeTitle)
-                .foregroundColor(.secondary)
-            Text("Simulator Disabled")
-                .font(.title3.weight(.semibold))
-            Text("Enable the simulator feature flag to use the virtual keyboard simulator.")
-                .font(.callout)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

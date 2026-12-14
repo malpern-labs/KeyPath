@@ -10,8 +10,7 @@ import KeyPathRulesCore
 /// Hermeticity (#896): the simulator feature flag is injected as a constant
 /// (`simulatorEnabled: { true }` via `SimulatorService.forTesting` and the
 /// `LayerKeyMapper` initializer), so this suite never depends on the
-/// UserDefaults-backed `FeatureFlags.simulatorAndVirtualKeysEnabled` that other
-/// test classes mutate. The simulator binary is resolved with CI's
+/// task-local simulator override. The simulator binary is resolved with CI's
 /// `KEYPATH_BUNDLED_SIMULATOR_OVERRIDE` taking precedence over local candidate
 /// paths, so on the self-hosted runner the tests exercise the freshly built,
 /// engine-pinned binary instead of stale leftovers in the persistent workspace

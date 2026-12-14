@@ -6,6 +6,21 @@ import SwiftUI
 // MARK: - Window Management, Launcher KeyMap & Cheat Sheet
 
 extension ContextHUDController {
+    var isSuppressedForApp: Bool {
+        OverlayAppSuppressor.shouldSuppress(
+            frontBundle: frontmostBundleID(),
+            userSuppressed: preferences.overlaySuppressedBundleIDs
+        )
+    }
+
+    func suppressForApp() {
+        if cheatSheetVisible {
+            dismissCheatSheet()
+        } else {
+            dismiss()
+        }
+    }
+
     func showWindow() {
         if window == nil {
             createWindow()
@@ -21,8 +36,14 @@ extension ContextHUDController {
 
         window.contentView?.alphaValue = 0
 
+        presentationGeneration &+= 1
+        let generation = presentationGeneration
         DispatchQueue.main.async { [weak self] in
-            guard let self, let window = self.window else { return }
+            guard let self, presentationGeneration == generation, let window = self.window else { return }
+            guard !isSuppressedForApp else {
+                suppressForApp()
+                return
+            }
 
             if let hostingView {
                 hostingView.invalidateIntrinsicContentSize()
@@ -57,6 +78,10 @@ extension ContextHUDController {
     }
 
     func dismiss() {
+        presentationGeneration &+= 1
+        let generation = presentationGeneration
+        layerMapTask?.cancel()
+        layerMapTask = nil
         dismissTask?.cancel()
         dismissTask = nil
 
@@ -73,8 +98,9 @@ extension ContextHUDController {
                 context.timingFunction = CAMediaTimingFunction(name: .easeIn)
                 contentView.animator().alphaValue = 0
                 contentView.layer?.transform = CATransform3DMakeScale(0.95, 0.95, 1.0)
-            } completionHandler: {
+            } completionHandler: { [weak self] in
                 Task { @MainActor in
+                    guard self?.presentationGeneration == generation else { return }
                     window.orderOut(nil)
                     contentView.alphaValue = 1.0
                     contentView.layer?.transform = CATransform3DIdentity
@@ -195,6 +221,7 @@ extension ContextHUDController {
     }
 
     func showKindaVimCheatSheet() {
+        guard !isSuppressedForApp else { return }
         cheatSheetVisible = true
 
         if !hasStartedKindaVimStateMonitoring {

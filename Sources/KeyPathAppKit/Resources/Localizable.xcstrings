@@ -4297,7 +4297,11 @@
         }
       }
     },
+    "Add Apps…" : {
+
+    },
     "Add App…" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -5789,6 +5793,9 @@
         }
       }
     },
+    "Apps with hidden overlay" : {
+
+    },
     "Are you sure you want to delete \"%@\"? This action cannot be undone." : {
       "localizations" : {
         "ja" : {
@@ -6871,6 +6878,7 @@
 
     },
     "CGEvent tap only listens (no modification)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -8002,6 +8010,9 @@
         }
       }
     },
+    "Choose Apps…" : {
+
+    },
     "Choose Config File" : {
       "localizations" : {
         "ja" : {
@@ -8230,6 +8241,7 @@
       }
     },
     "Choose an app" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -10111,6 +10123,7 @@
       }
     },
     "Context HUD List" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -13036,6 +13049,7 @@
       }
     },
     "Enable QMK keyboard search" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -13076,6 +13090,7 @@
       }
     },
     "Enable overlay labels via simulator" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -13086,6 +13101,7 @@
       }
     },
     "Enable the simulator feature flag to use the virtual keyboard simulator." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -15234,6 +15250,7 @@
       }
     },
     "Global Hotkey" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -15262,6 +15279,9 @@
           }
         }
       }
+    },
+    "Global shortcuts" : {
+
     },
     "Go back" : {
       "localizations" : {
@@ -19551,6 +19571,9 @@
         }
       }
     },
+    "KeyPath hides the keyboard overlay and layer list and mutes its sounds while these apps are active. Your mappings still work." : {
+
+    },
     "KeyPath is Off" : {
       "localizations" : {
         "ja" : {
@@ -21237,6 +21260,7 @@
       }
     },
     "Listen-Only Event Tap" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -23190,6 +23214,7 @@
       }
     },
     "No apps configured." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -26802,6 +26827,7 @@
       }
     },
     "QMK Keyboard Search" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -26855,6 +26881,7 @@
       }
     },
     "Quick Features" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -27781,6 +27808,9 @@
         }
       }
     },
+    "Remove App" : {
+
+    },
     "Remove Image" : {
       "localizations" : {
         "ja" : {
@@ -28247,6 +28277,7 @@
       }
     },
     "Reset TCC permissions & prefs on uninstall" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -30028,6 +30059,7 @@
       }
     },
     "Search and import layouts from the QMK keyboard database" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -31397,6 +31429,7 @@
       }
     },
     "Show compact key list window on layer activation" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -31668,6 +31701,7 @@
       }
     },
     "Simulator + Virtual Keys" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -31678,6 +31712,7 @@
       }
     },
     "Simulator Disabled" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -34487,6 +34522,7 @@
       }
     },
     "The live keyboard overlay and hint panel auto-hide while these apps are frontmost. They restore when you switch away." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -36777,6 +36813,7 @@
       }
     },
     "Uninstall for Testing" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -41892,6 +41929,7 @@
       }
     },
     "⌥⌘K to show/hide overlay, ⌥⌘L to reset & center" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -41900,6 +41938,9 @@
           }
         }
       }
+    },
+    "⌥⌘K toggles the overlay, ⌥⌘L resets and centers it, and ⌥⌘D toggles the inspector." : {
+
     },
     "⌦ Fwd Delete" : {
       "localizations" : {
