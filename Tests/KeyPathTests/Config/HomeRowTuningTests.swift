@@ -80,7 +80,9 @@ final class HomeRowTuningTests: XCTestCase {
         await practice.start()
         practice.receive("j", down: true, time: 1)
         practice.receive("z", down: true, time: 1.01)
-        practice.receive("j", down: false, time: 1.02)
+        practice.receive("j", down: true, time: 1.02, repeating: true)
+        XCTAssertEqual(practice.phase, .typing)
+        practice.receive("j", down: false, time: 1.03)
         XCTAssertTrue(practice.retry)
         XCTAssertEqual(practice.current.count, 0)
         XCTAssertFalse(practice.current.script.contains("z"))
@@ -114,6 +116,15 @@ final class HomeRowTuningTests: XCTestCase {
         XCTAssertFalse(trial.accept("j", down: false, time: 0.9))
         XCTAssertFalse(trial.accept("j", down: false, time: 6))
         XCTAssertFalse(trial.complete)
+    }
+
+    func testCapitalMustEndBeforeTheNextLetter() {
+        var trial = HomeRowTrial(.mixed)
+        XCTAssertTrue(trial.accept("i", down: true, time: 0))
+        XCTAssertTrue(trial.accept("i", down: false, time: 0.1))
+        XCTAssertTrue(trial.accept("a", down: true, time: 0.3))
+        XCTAssertTrue(trial.accept("p", down: true, time: 0.35))
+        XCTAssertFalse(trial.accept("h", down: true, time: 0.4))
     }
 
     func testSeparateTapsCannotCompleteCopyTrial() {

@@ -69,6 +69,7 @@ final class HomeRowPractice {
     func receive(_ key: String, down: Bool, time: TimeInterval, repeating: Bool = false) {
         guard phase == .typing else { return }
         guard token == session.generation(), session.stopped() else { cancel(); return }
+        if retry, repeating { return }
         if repeating {
             if !down || !current.held.contains(key) { cancel() }
             return

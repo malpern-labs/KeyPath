@@ -54,6 +54,7 @@ struct HomeRowTrial: Sendable {
         let elapsed = (time - (start ?? time)) * 1000
         guard time >= (previous ?? time), elapsed <= 4000 else { return false }
         if down {
+            if exercise == .mixed, key == "h", held.contains("a") { return false }
             if exercise.isChord, count == exercise.chordIndex + 1, !held.contains(exercise.keys[exercise.chordIndex]) { return false }
             guard count < exercise.keys.count, exercise.keys[count] == key,
                   held.insert(key).inserted else { return false }
