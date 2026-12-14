@@ -10,7 +10,7 @@ PROGRESS = "[1/2] Testing Tests.Suite/testOne\n[2/2] Testing Tests.Suite/testTwo
 
 
 class RunnerSummary(unittest.TestCase):
-    def run_fixture(self, log, code=0):
+    def run_fixture(self, log, code=0, *, prebuild=False, args="", calls=None):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             scripts = root / "Scripts"
@@ -18,10 +18,16 @@ class RunnerSummary(unittest.TestCase):
             lib.mkdir(parents=True)
             shutil.copy(RUNNER, scripts)
             (root / "fixture.log").write_text(log)
+            (root / "Suite.x").touch()  # Suite.* must stay a literal SwiftPM filter.
             # Stub the sourced helpers, including every toolchain and process lookup.
             (lib / "xcode.sh").write_text("""
 keypath_use_selected_xcode() { :; }
-swift() { cat fixture.log; return "$FIXTURE_EXIT"; }
+swift() {
+  printf '%s\\n' "$@" > "$1.args"
+  if [ "$1" = build ]; then return 0; fi
+  cat fixture.log
+  return "$FIXTURE_EXIT"
+}
 pgrep() { return 1; }
 kill() { return 1; }
 date() { echo 100; }
@@ -33,11 +39,44 @@ date() { echo 100; }
                 ["bash", "Scripts/run-tests-safe.sh"], cwd=root, text=True,
                 capture_output=True, timeout=10, env={
                     "PATH": "/usr/bin:/bin", "HOME": directory, "TEST_HOME": directory,
-                    "KEYPATH_TEST_PREBUILD": "0", "KEYPATH_ALLOW_NONZERO_TEST_SUCCESS": "1",
+                    "KEYPATH_TEST_PREBUILD": "1" if prebuild else "0", "SWIFT_TEST_ARGS": args, "KEYPATH_ALLOW_NONZERO_TEST_SUCCESS": "1",
                     "FIXTURE_EXIT": str(code),
                 })
             self.assertEqual(result.returncode, code, result.stdout + result.stderr)
-            return result.stdout
+            if calls is not None:
+                for phase in ("build", "test"):
+                    path = root / f"{phase}.args"
+                    if path.exists():
+                        calls[phase] = path.read_text().splitlines()
+            return result.stdout + result.stderr
+
+    def test_prebuild_receives_only_compiler_pairs(self):
+        calls = {}
+        args = "--parallel -Xswiftc -D --filter Suite.* -Xswiftc FIXTURE --skip Other"
+        self.run_fixture(PROGRESS, prebuild=True, args=args, calls=calls)
+        build, test = calls["build"], calls["test"]
+        self.assertIn("--build-tests", build)
+        self.assertEqual(build[-4:], ["-Xswiftc", "-D", "-Xswiftc", "FIXTURE"])
+        self.assertEqual(build.count("-Xswiftc"), 2)
+        for flag in ("--parallel", "--filter", "--skip", "--skip-build"):
+            self.assertNotIn(flag, build)
+        self.assertIn("--skip-build", test)
+        self.assertEqual(test[-len(args.split()):], args.split())
+
+    def test_single_phase_keeps_compiler_arguments(self):
+        calls = {}
+        self.run_fixture(PROGRESS, args="--parallel -Xswiftc -DFIXTURE", calls=calls)
+        self.assertNotIn("build", calls)
+        self.assertNotIn("--skip-build", calls["test"])
+        self.assertEqual(calls["test"][-3:], ["--parallel", "-Xswiftc", "-DFIXTURE"])
+
+    def test_dangling_compiler_argument_rejected_before_swift(self):
+        for args in ("--parallel -Xswiftc", "-Xswiftc -DFIRST -Xswiftc", "-Xswiftc -Xswiftc -DSECOND"):
+            with self.subTest(args=args):
+                calls = {}
+                output = self.run_fixture("", code=64, prebuild=True, args=args, calls=calls)
+                self.assertIn("compiler argument after -Xswiftc", output)
+                self.assertEqual(calls, {})
 
     def test_parallel_progress_is_not_a_pass_count(self):
         output = self.run_fixture(PROGRESS)

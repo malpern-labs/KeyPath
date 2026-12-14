@@ -85,6 +85,11 @@ release and Rust test builds never consume this shared test library.
 
 For a focused parallel XCTest run, use
 `build-slot -- env KEYPATH_TEST_FILTER=MyTests SWIFT_TEST_ARGS=--parallel ./Scripts/run-tests-safe.sh`.
+Use whitespace-separated flags. Each `-Xswiftc ARG` pair in `SWIFT_TEST_ARGS`
+also goes to the separate test build so compile-time conditions apply before
+`swift test --skip-build`. Filters and parallelism stay on the test command.
+For other build options in `SWIFT_TEST_ARGS`, such as `--sanitize` or `-Xcc`,
+set `KEYPATH_TEST_PREBUILD=0` to compile and test in one invocation.
 Check the printed filter and Swift arguments. Both `run-tests-safe.sh` and
 `test-full.sh` reject positional arguments before starting a build.
 
