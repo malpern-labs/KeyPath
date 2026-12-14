@@ -1,9 +1,12 @@
-"""Reuse the verified test dylib and Cargo test products separately on each Mini runner."""
+"""Reuse a verified test dylib locally or per runner. Cargo products stay runner-only."""
+from contextlib import ExitStack
+import fcntl
 import hashlib
 import json
 import os
 from pathlib import Path
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -41,10 +44,13 @@ def tool_identity(command):
     return subprocess.check_output(command.split(), stderr=stderr, timeout=15).decode()
 
 
+SCRIPTS = (BUILDER, VERIFY, FIXTURE, Path("Scripts/ci/test-bridge-cache.py"),
+           Path("Scripts/lib/test-bridge.sh"), Path("Scripts/lib/submodules.sh"),
+           Path("Scripts/lib/xcode.sh"))
+
+
 def fingerprint():
-    inputs = [BUILDER, VERIFY, FIXTURE, Path("Scripts/ci/test-bridge-cache.py"),
-              Path("Scripts/lib/test-bridge.sh"), Path("Scripts/lib/submodules.sh"),
-              Path("Scripts/lib/xcode.sh")]
+    inputs = list(SCRIPTS)
     for directory in (BRIDGE, ENGINE, Path("Rust/.cargo"), Path(".cargo")):
         if directory.is_dir():
             files = subprocess.check_output(
@@ -84,18 +90,85 @@ def save(cache, key):
         (stage / "manifest").replace(cache / "manifest")
 
 
-def prepare(cache):
+def local_key():
+    # Cargo config can redirect the target or patch dependencies outside the checkout.
+    root = Path.cwd()
+    configs = [Path.home() / ".cargo", BRIDGE / ".cargo", BRIDGE.parent / ".cargo",
+               *(p / ".cargo" for p in (root, *root.parents))]
+    if any(k.startswith(("CARGO_", "RUSTC", "RUSTFLAGS")) for k in os.environ):
+        raise OSError("Cargo or Rust environment override")
+    if any((d / name).exists() for d in configs for name in ("config", "config.toml")):
+        raise OSError("Cargo configuration")
+    if not (ENGINE / "Cargo.toml").is_file() or not (ENGINE / ".git").exists():
+        raise OSError("missing Kanata checkout")
+    if tool_identity("git rev-parse HEAD:External/kanata") != tool_identity("git -C External/kanata rev-parse HEAD"):
+        raise OSError("Kanata pin mismatch")
+    # Swift-only edits are safe. Include staged, untracked and ignored Rust inputs.
+    for cwd, paths in ((root, [*SCRIPTS, BRIDGE, f":(exclude){BRIDGE}/target"]),
+                       (ENGINE, [".", ":(exclude)target"])):
+        if subprocess.check_output(["git", "status", "--porcelain", "--ignored",
+                                    "--untracked-files=normal", "--", *paths], cwd=cwd, timeout=15):
+            raise OSError("modified build inputs")
+    return fingerprint()
+
+
+def lock_cache(fd, timeout=180):
+    # The Swift runner deadline starts later. A wedged builder must not tie
+    # up every build-slot indefinitely.
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return
+        except BlockingIOError:
+            if time.monotonic() >= deadline:
+                raise TimeoutError("timed out waiting for local test bridge")
+            time.sleep(0.25)
+
+
+def prepare_local():
+    # One private slot per account. Serialize cold misses across sibling worktrees.
     LOCAL.parent.mkdir(parents=True, exist_ok=True)
-    key = None
+    cache = Path.home() / ".cache" / "keypath-test-bridge-v1"
+    with ExitStack() as stack:
+        try:
+            key = local_key()
+            cache.mkdir(mode=0o700, parents=True, exist_ok=True)
+            info = cache.lstat()
+            if cache.is_symlink() or info.st_uid != os.getuid() or info.st_mode & 0o077:
+                raise OSError("unsafe cache directory")
+            fd = os.open(cache / "lock", os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+            stack.callback(os.close, fd)
+            lock_cache(fd)
+            for name in (LIB, "manifest"):
+                entry = cache / name
+                if os.path.lexists(entry) and not stat.S_ISREG(entry.lstat().st_mode):
+                    raise OSError("unexpected file in cache")
+            if key != local_key():
+                key = None
+        except (OSError, subprocess.SubprocessError, UnicodeError) as error:
+            print(f"Local test bridge cache unavailable: {error}", file=sys.stderr)
+            key = None
+        if key:
+            return prepare(cache, key)
+    print("Local test bridge cache bypassed", flush=True)
+    subprocess.run([BUILDER], check=True)
+    shutil.copyfile(Path("build/kanata-host-bridge") / LIB, LOCAL)
+    return "bypassed"
+
+
+def prepare(cache, local_key_at_start=None):
+    LOCAL.parent.mkdir(parents=True, exist_ok=True)
+    key = local_key_at_start
     try:
-        key = fingerprint()
+        key = key or fingerprint()
         if restore(cache, key):
-            print("CI test bridge cache hit (verified)")
+            print("Test bridge cache hit (verified)")
             return "verified hit"
     except (OSError, subprocess.SubprocessError, UnicodeError) as error:
-        print(f"CI test bridge cache unavailable: {error}", file=sys.stderr)
+        print(f"Test bridge cache unavailable: {error}", file=sys.stderr)
 
-    print("CI test bridge cache miss, rebuilding", flush=True)
+    print("Test bridge cache miss, rebuilding", flush=True)
     built = Path("build/kanata-host-bridge")
     # Force the normal builder's compile and passthrough check even on a reused checkout.
     (built / "host-bridge-cache.info").unlink(missing_ok=True)
@@ -103,9 +176,10 @@ def prepare(cache):
     shutil.copyfile(built / LIB, LOCAL)
     if key:
         try:
-            save(cache, key)
-        except OSError as error:
-            print(f"CI test bridge cache write skipped: {error}", file=sys.stderr)
+            if not local_key_at_start or key == local_key():
+                save(cache, key)
+        except (OSError, subprocess.SubprocessError, UnicodeError) as error:
+            print(f"Test bridge cache write skipped: {error}", file=sys.stderr)
     return "rebuilt"
 
 
@@ -155,7 +229,11 @@ if __name__ == "__main__":
         started = time.monotonic()
         result = "failed"
         try:
-            result = prepare(Path(sys.argv[1]))
+            if sys.argv[1] == "--local":
+                result = prepare_local()
+                print(f"Local test bridge: {result} in {time.monotonic() - started:.2f}s")
+            else:
+                result = prepare(Path(sys.argv[1]))
         finally:
             record_metrics(KEYPATH_TEST_BRIDGE_RESULT=result,
                            KEYPATH_TEST_BRIDGE_TIME=f"{time.monotonic() - started:.2f}s")
