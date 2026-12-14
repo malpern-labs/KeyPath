@@ -43,10 +43,7 @@ struct ScriptExecutionSettingsSection: View {
                         if securityService.forgetApprovedScripts() {
                             feedback = String(localized: "KeyPath will ask again before running a script.")
                         } else {
-                            feedback = nil
-                            UserNotificationService.shared.notifyActionError(
-                                String(localized: "KeyPath couldn't remove the approved scripts from the Keychain. They still apply.")
-                            )
+                            feedback = String(localized: "KeyPath couldn’t remove approvals from the Keychain. They still apply.")
                         }
                     }
                     .accessibilityIdentifier("settings-script-forget-approvals-button")
@@ -80,11 +77,10 @@ struct ScriptExecutionSettingsSection: View {
                     Spacer()
                     Button(String(localized: "Ask Again")) {
                         if KeychainLinkGrantStore.shared.setAllowsVirtualKeys(false) {
+                            feedback = nil
                             linksPressVirtualKeys = false
                         } else {
-                            UserNotificationService.shared.notifyActionError(
-                                String(localized: "KeyPath couldn’t revoke access for links. Try again.")
-                            )
+                            feedback = String(localized: "KeyPath couldn’t revoke access for links. Try again.")
                         }
                     }
                     .accessibilityIdentifier("settings-links-virtual-keys-ask-again-button")
