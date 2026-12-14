@@ -1460,6 +1460,16 @@
         }
       }
     },
+    "%@ · %lld ms" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld ms"
+          }
+        }
+      }
+    },
     "%@ · Taps %lld · Holds %lld" : {
       "localizations" : {
         "ja" : {
@@ -3726,6 +3736,9 @@
         }
       }
     },
+    "Accidental shortcuts" : {
+
+    },
     "AI Config Generation" : {
       "localizations" : {
         "ja" : {
@@ -5616,6 +5629,9 @@
         }
       }
     },
+    "Applied" : {
+
+    },
     "Applied and running." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -5646,6 +5662,9 @@
           }
         }
       }
+    },
+    "Apply" : {
+
     },
     "Apply Catalog Update" : {
       "extractionState" : "stale",
@@ -6299,6 +6318,9 @@
         }
       }
     },
+    "Before" : {
+
+    },
     "Behavior" : {
       "localizations" : {
         "ja" : {
@@ -6831,6 +6853,19 @@
           }
         }
       }
+    },
+    "Capital errors %lld/4 · Average delay %lld ms" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Capital errors %1$lld/4 · Average delay %2$lld ms"
+          }
+        }
+      }
+    },
+    "Capital letters" : {
+
     },
     "CGEvent tap only listens (no modification)" : {
       "localizations" : {
@@ -9455,6 +9490,9 @@
         }
       }
     },
+    "Comparing timing settings…" : {
+
+    },
     "Complements window snapping with Mission Control and desktop switching." : {
       "localizations" : {
         "ja" : {
@@ -11312,6 +11350,12 @@
           }
         }
       }
+    },
+    "Delay measures the first output for jet and air. Results are estimates for this practice session." : {
+
+    },
+    "Delayed letters" : {
+
     },
     "DND" : {
       "comment" : "Short media key label: F6 toggles Do Not Disturb",
@@ -13440,6 +13484,9 @@
         }
       }
     },
+    "Exercise %lld of 10" : {
+
+    },
     "Existing" : {
       "comment" : "Conflict card: the mapping that is already there",
       "localizations" : {
@@ -15397,6 +15444,15 @@
           }
         }
       }
+    },
+    "Hold A and press I, then release both." : {
+
+    },
+    "Hold J and press C, then release both." : {
+
+    },
+    "Home row practice area" : {
+
     },
     "HRM Insights" : {
       "localizations" : {
@@ -19050,6 +19106,12 @@
         }
       }
     },
+    "KeyPath couldn’t confirm remapping is running. Release all keys, then open Status and start remapping if it’s off." : {
+
+    },
+    "KeyPath couldn’t verify the comparison or settings. Check Home Row Mods before trying again." : {
+
+    },
     "KeyPath Help" : {
       "localizations" : {
         "ja" : {
@@ -19136,6 +19198,9 @@
           }
         }
       }
+    },
+    "KeyPath pauses all remapping for ten short exercises. Use a US QWERTY keyboard with Caps Lock off. Practice timings stay on this Mac." : {
+
     },
     "KeyPath Ready" : {
       "localizations" : {
@@ -21024,6 +21089,33 @@
           }
         }
       }
+    },
+    "Missed shortcuts" : {
+
+    },
+    "On Press decides when the other key goes down. On Release waits for it to come up. The timing window applies to all home row modifiers." : {
+
+    },
+    "Only Home Row Mods is simulated. Other rules are excluded." : {
+
+    },
+    "Overall balance" : {
+
+    },
+    "Pausing remapping…" : {
+
+    },
+    "Practice stopped. Check that remapping is running, use US QWERTY with Caps Lock off and keep this window active." : {
+
+    },
+    "Release all keys and repeat this exercise." : {
+
+    },
+    "Release all keys to resume remapping…" : {
+
+    },
+    "Remapping is paused. Press Escape to stop." : {
+
     },
     "Shorter delay" : {
       "localizations" : {
@@ -32091,6 +32183,9 @@
         }
       }
     },
+    "Start Practice" : {
+
+    },
     "Start Remapping Engine" : {
       "localizations" : {
         "ja" : {
@@ -32507,6 +32602,9 @@
         }
       }
     },
+    "Stop Practice" : {
+
+    },
     "Stopping Kanata Engine..." : {
       "localizations" : {
         "ja" : {
@@ -32573,6 +32671,9 @@
           }
         }
       }
+    },
+    "Suggested" : {
+
     },
     "Suggested keyboard" : {
       "localizations" : {
@@ -33197,6 +33298,9 @@
           }
         }
       }
+    },
+    "These exercises didn’t show a clear improvement. Keep your current settings." : {
+
     },
     "THIRD WIN" : {
       "comment" : "Eyebrow above the Quick Launcher onboarding lesson.",
@@ -36028,6 +36132,12 @@
         }
       }
     },
+    "Tune Home Row Mods" : {
+
+    },
+    "Tune Typing…" : {
+
+    },
     "Turn Off %@" : {
       "localizations" : {
         "ja" : {
@@ -36304,6 +36414,15 @@
           }
         }
       }
+    },
+    "Type air at your normal speed." : {
+
+    },
+    "Type iPhone. Hold A for the capital P, then release A before h." : {
+
+    },
+    "Type jet at your normal speed." : {
+
     },
     "Type shifted symbols without pressing Shift — just hold the key" : {
       "localizations" : {
@@ -37115,6 +37234,9 @@
           }
         }
       }
+    },
+    "Use QWERTY with A as Shift, J as Command, opposite-hand detection and shared timing." : {
+
     },
     "Use Recommended" : {
       "localizations" : {
@@ -38036,6 +38158,9 @@
         }
       }
     },
+    "What would you like to improve?" : {
+
+    },
     "What You Can Build" : {
       "localizations" : {
         "ja" : {
@@ -38396,6 +38521,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "セットアップアシスタントの設定が完了していません"
+          }
+        }
+      }
+    },
+    "Word errors %lld/4 · Missed shortcuts %lld/2" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Word errors %1$lld/4 · Missed shortcuts %2$lld/2"
           }
         }
       }

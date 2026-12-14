@@ -27,6 +27,15 @@ Update this table in every batch. Link the PRs, record the revision actually tes
 | 14 · [HRM Insights](https://github.com/malpern-labs/KeyPath/pull/1730) and Linux | Three-host simulation passed at `28c7623d` with Kanata `fa28c398`. Merged and deployed `9c9851b49` internally. Verified the unavailable state and repeat preference in the guest. | Test connected telemetry, native repeat cadence and intentional shortcuts. |
 | 15 · Independent home row pauses | Merged [#1736](https://github.com/malpern-labs/KeyPath/pull/1736) and deployed `6f3dd7f4b` internally. Verified the installed revision, Developer ID signature and running session worker on the Air. | Check physical repeat, release and intentional shortcuts on macOS. |
 | 16 · Physical Home Row Mods and CI | Signed `6f3dd7f4b` passed seven ESP32 event and text checks in the Mini lab. [Rust cache](https://github.com/malpern-labs/KeyPath/pull/1738) reduced the warm test step to one second. | Verify connected Insights, overlay and broader typing trials. |
+| 17 · Guided Home Row Mods practice | Implemented a US QWERTY trial in the installed pack. All 27 focused checks passed. | Verify stop, focus, restore, comparison, Apply and Undo in the Mini guest. |
+
+### Batch 17 · December 13
+
+- **Guided practice.** Two rounds each of jet, air, J+C, A+I and iPhone exercise rolls, deliberate shortcuts and capitals. Capture only prompt timings in a focused sheet while remapping is paused. Stop on focus loss or timeout. Resume only the session the sheet paused. Compare shared timing settings with the pack alone and count errors by exercise type. Require improvement for the selected goal without increasing any error count. Leave layout variants, custom hold offsets and managed packs out of the first trial.
+- **Importer.** An isolated model matched 36 Karabiner traces, including two inputs holding B until both release. It passed 512 modifier masks, 12 repeat sequences and 204 simulated interruptions. The installed bridge still rejects these mappings. Keep conversion disabled pending worker integration, repeat routing and physical interruption checks.
+- **Development loop.** [CI timing measurements](https://github.com/malpern-labs/KeyPath/pull/1740) merged as `156635e25`. On keypath-mini-2 the [PR](https://github.com/malpern-labs/KeyPath/actions/runs/49186304967) took 4m37s with a 36s Rust step and 36.47s bridge rebuild. The [queue](https://github.com/malpern-labs/KeyPath/actions/runs/49186943133) took 3m30s with a 1s warm step and 0.21s verified bridge hit. One pair measures the existing cache benefit.
+- **Checks.** The first candidate passed 5,692 checks. Follow-up changes ignore repeats of held keys, wait for cleanup, and verify the installed configuration inside the mutation gate before Apply or Undo. Daily guest `cbx_cfeeb10c6488` failed the observer launch before consent. Cleanup returned zero and the pinned base verified. Track standard desktop override evidence separately.
+- **1.7.** Retain the existing Mapper pair and scope controls. Add Behavior selects the new row for editing in that same pair. Show the table only for multiple behaviors.
 
 ### Batch 16 · December 13
 

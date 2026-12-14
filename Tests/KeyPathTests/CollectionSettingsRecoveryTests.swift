@@ -158,6 +158,28 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
         XCTAssertFalse(try XCTUnwrap(manager.ruleCollections.first { $0.id == RuleCollectionIdentifier.autoShiftSymbols }).isEnabled)
     }
 
+    func testTuningRejectsStaleOrDisabledHomeRowMods() async throws {
+        let id = RuleCollectionIdentifier.homeRowMods
+        let index = try XCTUnwrap(manager.ruleCollections.firstIndex { $0.id == id })
+        let original = HomeRowModsConfig()
+        var next = original
+        next.oppositeHandMode = .release
+        var reloads = 0
+        manager.onRulesChanged = { reloads += 1; return Self.reload(.applied) }
+        for enabled in [false, true] {
+            var current = original
+            if enabled { current.timing.holdDelay = 240 }
+            manager.ruleCollections[index].isEnabled = enabled
+            manager.ruleCollections[index].configuration = .homeRowMods(current)
+            try await persistFixture()
+            _ = await manager.updateHomeRowModsConfig(id: id, config: next, expected: original)
+            let live = try XCTUnwrap(manager.ruleCollections.first { $0.id == id })
+            XCTAssertEqual(live.isEnabled, enabled)
+            XCTAssertEqual(live.configuration.homeRowModsConfig, current)
+            XCTAssertEqual(reloads, 0)
+        }
+    }
+
     func testPrerequisiteSaveRecoversOnceBeforeReadingEnabledState() async throws {
         let id = RuleCollectionIdentifier.homeRowMods
         let index = try XCTUnwrap(manager.ruleCollections.firstIndex { $0.id == id })
