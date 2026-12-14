@@ -1,4 +1,5 @@
 """Drive the CI entry point with a private checkout, runner cache and toolchain."""
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import shutil
 import subprocess
@@ -24,7 +25,14 @@ class BridgeCacheTests(unittest.TestCase):
         for name in ('rustc', 'cargo', 'xcrun', 'git'):
             tool = base / name
             tool.write_text("""#!/bin/bash
-if [[ "$3" == ls-files ]]; then
+if [[ "$1" == status ]]; then
+    echo -n "$DIRTY"
+    if [[ -f dirty ]]; then echo changed; fi
+elif [[ "$1" == rev-parse ]]; then
+    echo pin
+elif [[ "$3" == rev-parse ]]; then
+    echo "${ENGINE_PIN:-pin}"
+elif [[ "$3" == ls-files ]]; then
     printf '%s\\0' fixture
 else
     echo "$@ ${TOOL_VERSION:-1}"
@@ -42,6 +50,7 @@ fi
         builder = self.root / 'Scripts/build-kanata-host-bridge.sh'
         builder.write_text(f"""#!/bin/bash
 echo build >> calls
+if [[ -n "$MUTATE" ]]; then touch dirty; fi
 [[ -z "$FAIL_BUILD" ]] || exit 17
 mkdir -p build/kanata-host-bridge
 echo verified > build/kanata-host-bridge/{LIB}
@@ -95,6 +104,77 @@ sys.exit(int(os.environ.get('FAIL_VERIFY', '0')))
         self.assertEqual(self.invoke(KEYPATH_SESSION_TEST_BRIDGE_PATH='Scripts/lib/xcode.sh'),
                          ['build', 'build'])
         self.assertFalse(self.cache.exists())
+
+    def local_setup(self):
+        for name in ("GITHUB_ACTIONS", "RUNNER_ENVIRONMENT", "KEYPATH_CI_BRIDGE_CACHE"):
+            del self.env[name]
+        (self.root / "Scripts/lib/submodules.sh").write_text(
+            'keypath_ensure_kanata_submodule() { touch External/kanata/{.git,Cargo.toml}; }\n')
+        return Path(self.env["HOME"]) / ".cache/keypath-test-bridge-v1"
+
+    def test_local_worktrees_serialize_cold_build_and_verify_separate_copies(self):
+        cache = self.local_setup()
+        second = self.root.with_name("second checkout")
+        shutil.copytree(self.root, second)
+
+        def prepare(root):
+            subprocess.run(["bash", "-c", 'source Scripts/lib/test-bridge.sh && '
+                            'keypath_prepare_test_bridge "$PWD" && test -f "$KEYPATH_SESSION_TEST_BRIDGE_PATH"'],
+                           cwd=root, env=self.env, capture_output=True, check=True, timeout=15)
+            return (root / "calls").read_text().strip()
+
+        with ThreadPoolExecutor(2) as pool:
+            self.assertCountEqual(pool.map(prepare, (self.root, second)), ["build", "verify"])
+        for root in (self.root, second):
+            self.assertFalse((cache / LIB).samefile(root / "build/ci-test-bridge" / LIB))
+        (cache / LIB).write_text("bad")
+        self.assertEqual(self.invoke()[-1], "build")
+        self.invoke(success=False, FAIL_VERIFY="1", FAIL_BUILD="1")
+        self.assertEqual((self.root / "calls").read_text().splitlines()[-2:], ["verify", "build"])
+
+    def test_local_bypass_does_not_replace_verified_default(self):
+        cache = self.local_setup()
+        self.invoke()
+        manifest = (cache / "manifest").read_bytes()
+        for options in (dict(DIRTY="yes"), dict(ENGINE_PIN="other"), dict(CARGO_TARGET_DIR="custom"),
+                        dict(CARGO_BUILD_TARGET_DIR="custom"),
+                        dict(KEYPATH_KANATA_HOST_BRIDGE_FEATURES="trial"), dict(CI="true"),
+                        dict(KEYPATH_LOCAL_BRIDGE_CACHE="0"), dict(RUSTFLAGS="-Copt-level=1")):
+            self.assertEqual(self.invoke(**options)[-1], "build")
+        self.assertEqual((cache / "manifest").read_bytes(), manifest)
+        self.assertEqual(self.invoke()[-1], "verify")
+        config = self.root.parent / ".cargo/config.toml"
+        config.parent.mkdir()
+        config.touch()
+        self.assertEqual(self.invoke()[-1], "build")
+
+    def test_local_changed_during_build_does_not_publish(self):
+        cache = self.local_setup()
+        self.assertEqual(self.invoke(MUTATE="1"), ["build"])
+        self.assertFalse((cache / "manifest").exists())
+
+    def test_local_wait_for_stalled_builder_is_bounded(self):
+        self.local_setup()
+        script = """
+import fcntl, runpy
+lock = runpy.run_path('Scripts/ci/test-bridge-cache.py')['lock_cache']
+with open('lock', 'w') as holder, open('lock', 'w') as waiter:
+    fcntl.flock(holder, fcntl.LOCK_EX)
+    try:
+        lock(waiter.fileno(), timeout=0)
+    except TimeoutError:
+        pass
+    else:
+        raise AssertionError('contended lock should time out')
+"""
+        subprocess.run([sys.executable, "-B", "-c", script], cwd=self.root, env=self.env, check=True, timeout=5)
+
+    def test_local_cache_refuses_symlink(self):
+        cache = self.local_setup()
+        cache.parent.mkdir()
+        cache.symlink_to(self.root)
+        self.assertEqual(self.invoke(), ["build"])
+        self.assertFalse((self.root / "manifest").exists())
 
     def test_unwritable_cache_is_optional(self):
         self.cache.touch()

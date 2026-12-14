@@ -72,6 +72,17 @@ when the bridge fingerprint changes (including engine, lockfiles, SDK, flags
 and tools). Hosted jobs and failed cache preparation use Cargo's normal
 checkout paths. Release builds and the verified Swift test dylib stay separate.
 
+Local safe test runs share one verified test dylib per account in
+`~/.cache/keypath-test-bridge-v1`. The first checkout builds under a lock.
+After three minutes of contention a waiter falls back to its own builder.
+Other worktrees verify their own copy by digest, load and passthrough before
+use. Swift edits can reuse it. Dirty bridge inputs, a different Kanata pin
+in the checkout, custom bridge features, Cargo overrides or configuration
+use the checkout builder. Set `KEYPATH_LOCAL_BRIDGE_CACHE=0` to bypass
+sharing. An explicit `KEYPATH_SESSION_TEST_BRIDGE_PATH` still wins.
+The printed local bridge duration precedes the Swift runner timer. App,
+release and Rust test builds never consume this shared test library.
+
 For a focused parallel XCTest run, use
 `build-slot -- env KEYPATH_TEST_FILTER=MyTests SWIFT_TEST_ARGS=--parallel ./Scripts/run-tests-safe.sh`.
 Check the printed filter and Swift arguments. Both `run-tests-safe.sh` and
