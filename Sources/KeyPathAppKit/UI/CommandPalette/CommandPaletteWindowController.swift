@@ -261,7 +261,16 @@ final class CommandPaletteWindowController {
     // MARK: - Packs
 
     private func packItems() -> [CommandPaletteItem] {
-        PackRegistry.starterKit.map { pack in
+        [CommandPaletteItem(
+            id: "rules-caps-word",
+            title: String(localized: "Caps Word"),
+            subtitle: String(localized: "Capitalize one word with Caps Lock or both Shift keys."),
+            icon: "textformat.size.larger",
+            shortcut: nil,
+            group: String(localized: "Packs")
+        ) {
+            DispatchQueue.main.async { openPreferencesTab(.openCapsWord) }
+        }] + PackRegistry.starterKit.map { pack in
             CommandPaletteItem(
                 id: "pack-\(pack.id)",
                 title: pack.name,

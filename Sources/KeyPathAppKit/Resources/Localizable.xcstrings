@@ -1383,6 +1383,7 @@
       }
     },
     "%@ was disconnected. Caps Lock rules are paused; your other rules keep working. Choose a keyboard in Settings > General to turn them back on." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -1391,6 +1392,9 @@
           }
         }
       }
+    },
+    "%@ was disconnected. Caps Lock rules are paused; your other rules keep working. Choose a keyboard in Settings → Status → Caps Lock remapping to turn them back on." : {
+
     },
     "%@ was disconnected. Caps Lock rules now apply to %@." : {
       "localizations" : {
@@ -6453,7 +6457,7 @@
     "Both Shift keys" : {
 
     },
-    "Both Shift keys already trigger Caps Word. Turn off Both Shift keys in Settings → General → Caps Word before enabling Backup Caps Lock." : {
+    "Both Shift keys already trigger Caps Word. Turn off Both Shift keys in Settings → Rules → Caps Word before enabling Backup Caps Lock." : {
 
     },
     "Both Shift keys still trigger Caps Word." : {
@@ -6877,6 +6881,46 @@
     "Capital letters" : {
 
     },
+    "Capitalize one word with Caps Lock or both Shift keys." : {
+
+    },
+    "Capitalize one word. Choose either shortcut or use both." : {
+
+    },
+    "Caps Lock Keyboard Options" : {
+
+    },
+    "Caps Lock rules are paused; your other rules keep working. Choose a keyboard in Settings → Status → Caps Lock remapping to turn them back on." : {
+
+    },
+    "Caps Lock rules could not be verified on %lld connected keyboards. Check Settings → Status → Caps Lock remapping. Your other rules keep working." : {
+
+    },
+    "Caps Lock rules could not be verified on 1 connected keyboard. Check Settings → Status → Caps Lock remapping. Your other rules keep working." : {
+
+    },
+    "Caps Lock rules could not start on a connected keyboard. Your other rules keep working. Check keyboard details in Settings → Status → Caps Lock remapping." : {
+
+    },
+    "Caps Lock rules work on %lld of %lld selected keyboards. Check keyboard details in Settings → Status → Caps Lock remapping. Your other rules keep working." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Caps Lock rules work on %1$lld of %2$lld selected keyboards. Check keyboard details in Settings → Status → Caps Lock remapping. Your other rules keep working."
+          }
+        }
+      }
+    },
+    "Caps Lock tap or both Shift keys" : {
+
+    },
+    "Caps Word options" : {
+
+    },
+    "Caps Word…" : {
+
+    },
     "CGEvent tap only listens (no modification)" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -7255,6 +7299,7 @@
       }
     },
     "Caps Lock rules are paused; your other rules keep working. Choose a keyboard in Settings > General to turn them back on." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -7275,6 +7320,7 @@
       }
     },
     "Caps Lock rules could not be verified on %lld connected keyboards. Check Settings > General. Your other rules keep working." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -7285,6 +7331,7 @@
       }
     },
     "Caps Lock rules could not be verified on 1 connected keyboard. Check Settings > General. Your other rules keep working." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -7295,6 +7342,7 @@
       }
     },
     "Caps Lock rules could not start on a connected keyboard. Your other rules keep working. Check keyboard details in Settings > General." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -7315,6 +7363,7 @@
       }
     },
     "Caps Lock rules work on %lld of %lld selected keyboards. Check keyboard details in Settings > General. Your other rules keep working." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -16651,7 +16700,6 @@
         }
       }
     },
-
     "How long to hold a key before it becomes a modifier or activates a layer." : {
       "localizations" : {
         "ja" : {
@@ -19097,6 +19145,9 @@
         }
       }
     },
+    "Keyboard Options…" : {
+
+    },
     "KeyPath" : {
       "localizations" : {
         "en" : {
@@ -19152,6 +19203,9 @@
           }
         }
       }
+    },
+    "KeyPath cannot check newly connected keyboards for Caps Lock rules right now. Existing keyboard rules keep working; check Settings → Status → Caps Lock remapping." : {
+
     },
     "KeyPath couldn’t confirm remapping is running. Release all keys, then open Status and start remapping if it’s off." : {
 
@@ -19396,6 +19450,7 @@
       }
     },
     "KeyPath cannot check newly connected keyboards for Caps Lock rules right now. Existing keyboard rules keep working; check Settings > General." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -21158,7 +21213,16 @@
     "On Press decides when the other key goes down. On Release waits for it to come up. The timing window applies to all home row modifiers." : {
 
     },
+    "On · %lld selected keyboards" : {
+
+    },
+    "On · all compatible keyboards" : {
+
+    },
     "Only Home Row Mods is simulated. Other rules are excluded." : {
+
+    },
+    "Options…" : {
 
     },
     "Overall balance" : {
@@ -24198,6 +24262,7 @@
       }
     },
     "On · %@ · Uses %@ behind the scenes" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -24214,6 +24279,7 @@
       }
     },
     "On · %lld selected keyboards · Uses %@ behind the scenes" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -24230,6 +24296,7 @@
       }
     },
     "On · all compatible keyboards · Uses %@ behind the scenes" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -33391,6 +33458,9 @@
         }
       }
     },
+    "The keyboard chosen for Caps Lock was disconnected. Choose a keyboard again in Settings → Status → Caps Lock remapping." : {
+
+    },
     "These exercises didn’t show a clear improvement. Keep your current settings." : {
 
     },
@@ -34489,6 +34559,7 @@
       }
     },
     "The keyboard chosen for Caps Lock was disconnected. Choose a keyboard again in Settings > General." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -40156,7 +40227,6 @@
         }
       }
     },
-
     "hover docs" : {
       "comment" : "Vim command meaning, shown next to its keys",
       "localizations" : {

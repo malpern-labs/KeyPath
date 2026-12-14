@@ -41,6 +41,6 @@ final class SettingsStatusSummaryRowsTests: XCTestCase {
         let multiple = SettingsStatusSummaryRows.rows(runtimeRunning: true, capsManaged: true, launchAtLogin: .enabled, appCopies: 3)
         XCTAssertEqual(row("app-copies", in: multiple)?.status, .warning)
         XCTAssertEqual(row("app-copies", in: multiple)?.settingsDestination, .openSettingsAdvanced)
-        XCTAssertEqual(row("caps-lock", in: multiple)?.settingsDestination, .openSettingsGeneral)
+        XCTAssertEqual(row("caps-lock", in: multiple)?.settingsDestination, .openCapsKeyboards)
     }
 }

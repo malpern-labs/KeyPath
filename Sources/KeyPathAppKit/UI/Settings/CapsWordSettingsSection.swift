@@ -1,9 +1,77 @@
 import KeyPathRulesCore
 import SwiftUI
 
-struct CapsWordSettingsSection: View {
-    var showsCapsLockTap = true
+struct CapsWordTriggers {
+    let options: CapsWordOptions
+    let capsLockTap: Bool
+    let backupCapsLock: Bool
 
+    init(_ collections: [RuleCollection]) {
+        let remap = collections.first { $0.id == RuleCollectionIdentifier.capsLockRemap }
+        let picker = remap?.configuration.tapHoldPickerConfig
+        options = picker?.capsWord ?? CapsWordOptions()
+        capsLockTap = remap?.isEnabled == true && picker?.selectedTapOutput == CapsWordOptions.tapOutput
+        backupCapsLock = collections.contains { $0.id == RuleCollectionIdentifier.backupCapsLock && $0.isEnabled }
+    }
+
+    var bothShifts: Bool {
+        options.bothShiftTrigger && !backupCapsLock
+    }
+
+    var active: Bool {
+        capsLockTap || bothShifts
+    }
+
+    var summary: String {
+        switch (capsLockTap, bothShifts) {
+        case (true, true): String(localized: "Caps Lock tap or both Shift keys")
+        case (true, false): String(localized: "Caps Lock tap")
+        case (false, true): String(localized: "Both Shift keys")
+        case (false, false): String(localized: "Capitalize one word with Caps Lock or both Shift keys.")
+        }
+    }
+}
+
+struct CapsWordCatalogRow: View {
+    @Environment(KanataViewModel.self) private var runtime
+
+    static func matches(_ query: String) -> Bool {
+        query.isEmpty || [
+            String(localized: "Caps Word"), String(localized: "Both Shift keys"),
+            String(localized: "Capitalize one word with Caps Lock or both Shift keys."),
+            "caps-word capsword"
+        ].contains { $0.localizedCaseInsensitiveContains(query) }
+    }
+
+    var body: some View {
+        let triggers = CapsWordTriggers(runtime.ruleCollections)
+        HStack(spacing: SettingsDesign.rowGap) {
+            Button {
+                NotificationCenter.default.post(name: .openCapsWord, object: nil)
+            } label: {
+                HStack(alignment: .top, spacing: SettingsDesign.rowGap) {
+                    Image(systemName: "textformat.size.larger").frame(width: 24)
+                    VStack(alignment: .leading, spacing: SettingsDesign.labelGap) {
+                        Text("Caps Word").font(.body.weight(.medium))
+                        Text(triggers.summary).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("rules-caps-word")
+            .accessibilityValue(triggers.active ? "on" : "off")
+            Button("Options…") { NotificationCenter.default.post(name: .openCapsWord, object: nil) }
+                .settingsAction()
+                .accessibilityLabel("Caps Word options")
+                .accessibilityIdentifier("rules-caps-word-options")
+        }
+        .padding(8)
+    }
+}
+
+struct CapsWordSettingsSection: View {
     @Environment(KanataViewModel.self) private var runtime
     @AppStorage(CapsWordCursorIndicator.preferenceKey) private var showCursorIndicator = false
     @State private var replacingBackupCapsLock = false
@@ -12,21 +80,12 @@ struct CapsWordSettingsSection: View {
     @State private var timeout: Double?
     @State private var draggingTimeout = false
 
-    private var capsLockRemap: RuleCollection? {
-        runtime.ruleCollections.first { $0.id == RuleCollectionIdentifier.capsLockRemap }
+    private var triggers: CapsWordTriggers {
+        CapsWordTriggers(runtime.ruleCollections)
     }
 
     private var options: CapsWordOptions {
-        capsLockRemap?.configuration.tapHoldPickerConfig?.capsWord ?? CapsWordOptions()
-    }
-
-    private var capsLockTap: Bool {
-        capsLockRemap?.isEnabled == true
-            && capsLockRemap?.configuration.tapHoldPickerConfig?.selectedTapOutput == CapsWordOptions.tapOutput
-    }
-
-    private var backupCapsLock: Bool {
-        runtime.ruleCollections.contains { $0.id == RuleCollectionIdentifier.backupCapsLock && $0.isEnabled }
+        triggers.options
     }
 
     private var timeoutSeconds: Double {
@@ -34,15 +93,21 @@ struct CapsWordSettingsSection: View {
     }
 
     var body: some View {
+        SettingsDetailSheet(title: String(localized: "Caps Word"), identifier: "settings-caps-word", isBusy: saving) {
+            controls
+        }
+    }
+
+    private var controls: some View {
         VStack(alignment: .leading, spacing: SettingsDesign.rowGap) {
-            if showsCapsLockTap {
-                Toggle("Caps Lock tap", isOn: Binding(get: { capsLockTap }, set: { apply(.capsLockTap($0)) }))
-                    .accessibilityIdentifier("settings-caps-word-caps-lock-tap")
-            }
+            Text("Capitalize one word. Choose either shortcut or use both.")
+                .foregroundStyle(.secondary)
+            Toggle("Caps Lock tap", isOn: Binding(get: { triggers.capsLockTap }, set: { apply(.capsLockTap($0)) }))
+                .accessibilityIdentifier("settings-caps-word-caps-lock-tap")
             Toggle(isOn: Binding(
-                get: { options.bothShiftTrigger && !backupCapsLock },
+                get: { triggers.bothShifts },
                 set: { enabled in
-                    if enabled, backupCapsLock {
+                    if enabled, triggers.backupCapsLock {
                         replacingBackupCapsLock = true
                     } else {
                         apply(.bothShiftKeys(enabled, replaceBackup: false))
@@ -51,7 +116,7 @@ struct CapsWordSettingsSection: View {
             )) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Both Shift keys")
-                    if backupCapsLock {
+                    if triggers.backupCapsLock {
                         Text("Currently used by Backup Caps Lock.")
                             .font(.caption)
                             .foregroundStyle(.secondary)

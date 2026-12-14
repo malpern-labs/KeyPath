@@ -31,7 +31,12 @@ extension RuleCollectionsManager {
                 } else {
                     let fallbackTap = config.tapOptions.first { $0.output != CapsWordOptions.tapOutput }?.output
                     config.selectedTapOutput = options.tapRestoration.map(\.output) ?? fallbackTap
-                    if options.tapRestoration?.wasEnabled == false { collection.isEnabled = false }
+                    if options.tapRestoration?.wasEnabled == false {
+                        collection.isEnabled = false
+                        // Opening the pack while Caps Word was on may have
+                        // reconciled an install record for this temporary remap.
+                        packRecord = .init(tracker: installedPackTracker, removing: PackRegistry.capsLockToEscape.id)
+                    }
                     options.tapRestoration = nil
                 }
                 config.capsWord = options
@@ -40,6 +45,7 @@ extension RuleCollectionsManager {
                     isEnabled: enabled || collection.isEnabled,
                     bypassOwnershipCheck: true,
                     configurationOverride: .tapHoldPicker(config),
+                    packRecord: packRecord,
                     mutationPermit: permit
                 ).success
             case let .bothShiftKeys(enabled, replaceBackup):

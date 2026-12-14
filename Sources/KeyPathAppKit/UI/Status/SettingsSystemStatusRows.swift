@@ -31,7 +31,7 @@ enum SettingsStatusSummaryRows {
             SettingsSystemStatusRowModel(
                 id: "caps-lock", title: String(localized: "Caps Lock remapping"), icon: "capslock",
                 status: runtimeRunning && capsManaged ? .completed : .notStarted,
-                targetPage: nil, message: nil, settingsDestination: .openSettingsGeneral
+                targetPage: nil, message: nil, settingsDestination: .openCapsKeyboards
             ),
             SettingsSystemStatusRowModel(
                 id: "launch-at-login", title: String(localized: "Launch at login"), icon: "power",

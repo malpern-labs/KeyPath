@@ -84,6 +84,8 @@ extension PackDetailView {
                 TapHoldPickerContent(
                     config: pickerConfig,
                     isEditable: true,
+                    openKeyboardOptions: pack.associatedCollectionID == RuleCollectionIdentifier.capsLockRemap ? { showingCapsKeyboards = true } : nil,
+                    openCapsWord: pack.associatedCollectionID == RuleCollectionIdentifier.capsLockRemap ? { showingCapsWord = true } : nil,
                     isCollectionEnabled: isInstalled,
                     onSelectTapOutput: { output in
                         AppLogger.shared.log("📦 [BindingRows] onSelectTapOutput fired: \(output)")

@@ -149,14 +149,6 @@ struct GeneralSettingsTabView: View {
                     }
                 }
 
-                SettingsSection(title: String(localized: "Caps Lock")) {
-                    SettingsCard { SessionCapsSettingsSection() }
-                }
-
-                SettingsSection(title: String(localized: "Caps Word")) {
-                    SettingsCard { CapsWordSettingsSection() }
-                }
-
                 SettingsSection(title: String(localized: "Advanced")) {
                     SettingsCard {
                         VStack(alignment: .leading, spacing: SettingsDesign.rowGap) {

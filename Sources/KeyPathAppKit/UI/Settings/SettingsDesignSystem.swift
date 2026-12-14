@@ -78,7 +78,6 @@ struct SettingsDetailRow<Content: View>: View {
     var toasts: WizardToastManager?
     @ViewBuilder let content: () -> Content
     @State private var isPresented = false
-    @State private var contentHeight: CGFloat = 420
 
     var body: some View {
         SettingsControlRow(title: title, icon: icon) {
@@ -91,33 +90,47 @@ struct SettingsDetailRow<Content: View>: View {
                 .accessibilityIdentifier(identifier)
         }
         .sheet(isPresented: $isPresented) {
-            VStack(alignment: .leading, spacing: SettingsDesign.cardInset) {
-                Text(title).font(.headline).accessibilityAddTraits(.isHeader)
-                ScrollView {
-                    content()
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .onGeometryChange(for: CGFloat.self) { min(420, ceil($0.size.height)) } action: {
-                            contentHeight = $0
-                        }
-                }
-                .scrollBounceBehavior(.basedOnSize)
-                .frame(height: contentHeight)
-                HStack {
-                    Spacer()
-                    if isBusy { ProgressView().controlSize(.small) }
-                    Button("Done") { isPresented = false }
-                        .keyboardShortcut(.defaultAction)
-                        .disabled(isBusy)
-                        .accessibilityIdentifier(identifier + "-done")
-                }
+            SettingsDetailSheet(title: title, identifier: identifier, isBusy: isBusy, toasts: toasts, content: content)
+        }
+    }
+}
+
+struct SettingsDetailSheet<Content: View>: View {
+    @Environment(\.dismiss) private var dismiss
+    let title: String
+    let identifier: String
+    var isBusy = false
+    var toasts: WizardToastManager?
+    @ViewBuilder let content: () -> Content
+    @State private var contentHeight: CGFloat = 420
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: SettingsDesign.cardInset) {
+            Text(title).font(.headline).accessibilityAddTraits(.isHeader)
+            ScrollView {
+                content()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .onGeometryChange(for: CGFloat.self) { min(420, ceil($0.size.height)) } action: {
+                        contentHeight = $0
+                    }
             }
-            .padding(SettingsDesign.pageInset)
-            .frame(width: 560)
-            .interactiveDismissDisabled(isBusy)
-            .overlay {
-                if let toasts {
-                    Color.clear.allowsHitTesting(false).withToasts(toasts)
-                }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(height: contentHeight)
+            HStack {
+                Spacer()
+                if isBusy { ProgressView().controlSize(.small) }
+                Button("Done") { dismiss() }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(isBusy)
+                    .accessibilityIdentifier(identifier + "-done")
+            }
+        }
+        .padding(SettingsDesign.pageInset)
+        .frame(width: 560)
+        .interactiveDismissDisabled(isBusy)
+        .overlay {
+            if let toasts {
+                Color.clear.allowsHitTesting(false).withToasts(toasts)
             }
         }
     }

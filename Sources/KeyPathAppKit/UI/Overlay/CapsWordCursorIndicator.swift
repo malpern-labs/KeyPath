@@ -62,8 +62,17 @@ final class CapsWordCursorIndicator {
         }
     }
 
+    /// Same-process AX queries can synchronously invoke our MainActor UI
+    /// callbacks on the background queue used for other applications.
+    nonisolated static func caretTarget(frontmost: pid_t?, own: pid_t) -> pid_t? {
+        guard let frontmost, frontmost > 0, frontmost != own else { return nil }
+        return frontmost
+    }
+
     private func refreshPosition() async {
-        guard !IsSecureEventInputEnabled(), let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier else {
+        guard !IsSecureEventInputEnabled(),
+              let pid = Self.caretTarget(frontmost: NSWorkspace.shared.frontmostApplication?.processIdentifier, own: getpid())
+        else {
             panel?.orderOut(nil)
             return
         }

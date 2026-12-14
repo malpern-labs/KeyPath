@@ -12,7 +12,7 @@ KeyPath applies the same rule to every compatible connected keyboard by default.
 There is no keyboard to choose before the rule works. A keyboard connected later
 is set up automatically once all keys are released.
 
-The switch beside **Settings → General → Caps Lock rules** turns Caps Lock
+Open **Settings → Rules**, click **Caps Lock Remap**, then choose **Keyboard Options** in the pack window. The **Caps Lock rules** switch turns Caps Lock
 rules on or off for every keyboard. To limit them to a single keyboard, choose
 **Use on one keyboard only…** below the keyboard list and pick it from the menu.
 **Use on All Keyboards** returns to the default. A one-keyboard choice lasts
@@ -21,7 +21,7 @@ keyboard again.
 
 ```text
 Caps Lock rules                                       [ on ]
-On · all compatible keyboards · Uses F18 behind the scenes
+On · all compatible keyboards
    Use on
    [x] cl80
    [x] Built-in keyboard
@@ -30,7 +30,7 @@ On · all compatible keyboards · Uses F18 behind the scenes
 
 ## Make an exception for one keyboard
 
-Open **Settings → General → Caps Lock rules**. When more than one keyboard is
+Open **Settings → Status → Caps Lock remapping**. This opens the same keyboard options, even for custom rules. When more than one keyboard is
 connected, each one has a checkbox. Clear a keyboard's checkbox to leave its
 Caps Lock key alone. A keyboard you cleared keeps its checkbox even when it
 is the only one connected, so you can always turn it back on.
@@ -87,7 +87,7 @@ KeyPath normally starts setting up a keyboard as soon as you plug it in, and
 otherwise within a couple of seconds. It waits until no keys are held, and a Caps Lock
 press in the first moment can still arrive before macOS finishes presenting the
 device. If Caps Lock behaves normally then, release all keys and try again. If it
-still doesn't, **Settings → General** lists the keyboards that aren't covered.
+still doesn't, **Settings → Status → Caps Lock remapping** lists the keyboards that aren't covered.
 
 Protected password fields and Secure Input still
 prevent dynamic remapping.

@@ -27,7 +27,7 @@ extension StatusSettingsTabView {
 
     /// Everything else is healthy and only Caps Lock rules are paused. The
     /// setup wizard knows nothing about Caps Lock, so "Fix it" must open
-    /// Settings > General, where the Caps Lock controls live.
+    /// the same keyboard options as Caps Lock Remap.
     var capsPausedIsOnlyIssue: Bool {
         Self.capsPausedIsOnlyIssue(
             capsPaused: kanataManager.capsPausedMessage != nil,

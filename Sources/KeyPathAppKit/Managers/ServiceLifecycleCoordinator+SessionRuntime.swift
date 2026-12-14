@@ -196,7 +196,10 @@ extension ServiceLifecycleCoordinator {
                                     disconnected: SessionCapsSelectionStore.shared.savedName ?? String(localized: "The keyboard chosen for Caps Lock"),
                                     setupOff: false
                                 )
-                                : String(localized: "Caps Lock rules could not start on a connected keyboard. Your other rules keep working. Check keyboard details in Settings > General.")
+                                :
+                                String(
+                                    localized: "Caps Lock rules could not start on a connected keyboard. Your other rules keep working. Check keyboard details in Settings → Status → Caps Lock remapping."
+                                )
                         }
                         if !SessionCapsRuntimeSupport.selectedKeyboardOnly(),
                            let coverage = report.capsCoverage,
@@ -730,7 +733,7 @@ extension ServiceLifecycleCoordinator {
         case "managed-caps-activation-refused: intermediateCollision":
             return String(localized: "Another app started using KeyPath\u{2019}s Caps Lock key. Quit and reopen KeyPath so it can choose another key.")
         case SessionCapsRuntimeSupport.keyboardDisconnectedReason:
-            return String(localized: "The keyboard chosen for Caps Lock was disconnected. Choose a keyboard again in Settings > General.")
+            return String(localized: "The keyboard chosen for Caps Lock was disconnected. Choose a keyboard again in Settings → Status → Caps Lock remapping.")
         case SessionCapsRuntimeSupport.ownershipLostReason:
             return String(
                 localized: "KeyPath could no longer verify its Caps Lock mapping on the chosen keyboard, so it stopped and restored it. If another app changed Caps Lock, or a second identical keyboard is connected, fix that, then quit and reopen KeyPath."
@@ -1005,17 +1008,19 @@ extension ServiceLifecycleCoordinator {
 
     nonisolated static func capsCoverageWarning(_ coverage: SessionRuntimeReport.CapsCoverage) -> String? {
         if coverage.inventoryUnavailable == true {
-            return String(localized: "KeyPath cannot check newly connected keyboards for Caps Lock rules right now. Existing keyboard rules keep working; check Settings > General.")
+            return String(
+                localized: "KeyPath cannot check newly connected keyboards for Caps Lock rules right now. Existing keyboard rules keep working; check Settings → Status → Caps Lock remapping."
+            )
         }
         if coverage.covered < coverage.eligible {
             return String(
-                localized: "Caps Lock rules work on \(coverage.covered) of \(coverage.eligible) selected keyboards. Check keyboard details in Settings > General. Your other rules keep working."
+                localized: "Caps Lock rules work on \(coverage.covered) of \(coverage.eligible) selected keyboards. Check keyboard details in Settings → Status → Caps Lock remapping. Your other rules keep working."
             )
         }
         if coverage.withheld > 0 {
             return coverage.withheld == 1
-                ? String(localized: "Caps Lock rules could not be verified on 1 connected keyboard. Check Settings > General. Your other rules keep working.")
-                : String(localized: "Caps Lock rules could not be verified on \(coverage.withheld) connected keyboards. Check Settings > General. Your other rules keep working.")
+                ? String(localized: "Caps Lock rules could not be verified on 1 connected keyboard. Check Settings → Status → Caps Lock remapping. Your other rules keep working.")
+                : String(localized: "Caps Lock rules could not be verified on \(coverage.withheld) connected keyboards. Check Settings → Status → Caps Lock remapping. Your other rules keep working.")
         }
         return nil
     }
@@ -1066,9 +1071,11 @@ extension ServiceLifecycleCoordinator {
     static func capsPausedMessage(disconnected: String?, setupOff: Bool) -> String? {
         guard !setupOff else { return nil }
         guard let disconnected else {
-            return String(localized: "Caps Lock rules are paused; your other rules keep working. Choose a keyboard in Settings > General to turn them back on.")
+            return String(localized: "Caps Lock rules are paused; your other rules keep working. Choose a keyboard in Settings → Status → Caps Lock remapping to turn them back on.")
         }
-        return String(localized: "\(disconnected) was disconnected. Caps Lock rules are paused; your other rules keep working. Choose a keyboard in Settings > General to turn them back on.")
+        return String(
+            localized: "\(disconnected) was disconnected. Caps Lock rules are paused; your other rules keep working. Choose a keyboard in Settings → Status → Caps Lock remapping to turn them back on."
+        )
     }
 
     /// The worker's last report, current or not, for incident diagnostics.

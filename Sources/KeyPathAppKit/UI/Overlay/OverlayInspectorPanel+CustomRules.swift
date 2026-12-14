@@ -106,6 +106,24 @@ extension OverlayInspectorPanel {
 
     // MARK: - Active Rules Footer
 
+    private func activeRuleButton(_ name: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(name)
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background(
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .fill(Color.primary.opacity(0.06))
+                )
+        }
+        .buttonStyle(.plain)
+        .onHover { inside in
+            if inside { NSCursor.pointingHand.push() } else { NSCursor.pop() }
+        }
+    }
+
     private var enabledUserPacks: [Pack] {
         guard let vm = kanataViewModel else { return [] }
         let enabledIDs = Set(vm.ruleCollections.filter(\.isEnabled).map(\.id))
@@ -122,10 +140,12 @@ extension OverlayInspectorPanel {
     @ViewBuilder
     private var activeRulesFooter: some View {
         let packs = enabledUserPacks
-        let remaining = PackRegistry.starterKit.count - packs.count
+        let capsWordActive = CapsWordTriggers(kanataViewModel?.ruleCollections ?? []).active
+        let activeCount = packs.count + (capsWordActive ? 1 : 0)
+        let remaining = PackRegistry.starterKit.count + 1 - activeCount
 
         VStack(alignment: .leading, spacing: 6) {
-            if !packs.isEmpty {
+            if activeCount > 0 {
                 Text("Active Rules")
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(.secondary)
@@ -133,31 +153,22 @@ extension OverlayInspectorPanel {
                     .tracking(0.5)
 
                 FlowLayout(spacing: 4) {
+                    if capsWordActive {
+                        activeRuleButton(String(localized: "Caps Word")) { openPreferencesTab(.openCapsWord) }
+                            .accessibilityIdentifier("overlay-active-caps-word")
+                    }
                     ForEach(packs) { pack in
-                        Button {
+                        activeRuleButton(pack.name) {
                             if let vm = kanataViewModel {
                                 PackDetailWindowController.shared.showWindow(pack: pack, kanataManager: vm, fromOverlay: true)
                             }
-                        } label: {
-                            Text(pack.name)
-                                .font(.system(size: 10))
-                                .foregroundStyle(.secondary)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                        .fill(Color.primary.opacity(0.06))
-                                )
                         }
-                        .buttonStyle(.plain)
-                        .onHover { inside in
-                            if inside { NSCursor.pointingHand.push() } else { NSCursor.pop() }
-                        }
+                        .accessibilityIdentifier("overlay-active-" + pack.id)
                     }
                 }
             }
 
-            if packs.count < 6, remaining > 0 {
+            if activeCount < 6, remaining > 0 {
                 Spacer()
                     .frame(height: 8)
 
