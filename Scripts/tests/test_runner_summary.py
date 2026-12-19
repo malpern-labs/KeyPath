@@ -10,13 +10,15 @@ PROGRESS = "[1/2] Testing Tests.Suite/testOne\n[2/2] Testing Tests.Suite/testTwo
 
 
 class RunnerSummary(unittest.TestCase):
-    def run_fixture(self, log, code=0, *, prebuild=False, args="", calls=None):
+    def run_fixture(self, log, code=0, *, prebuild=False, args="", calls=None, runner="run-tests-safe.sh", **settings):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             scripts = root / "Scripts"
             lib = scripts / "lib"
             lib.mkdir(parents=True)
             shutil.copy(RUNNER, scripts)
+            if runner != RUNNER.name:
+                shutil.copy(RUNNER.with_name(runner), scripts)
             (root / "fixture.log").write_text(log)
             (root / "Suite.x").touch()  # Suite.* must stay a literal SwiftPM filter.
             # Stub the sourced helpers, including every toolchain and process lookup.
@@ -36,11 +38,11 @@ date() { echo 100; }
             (lib / "build-cache.sh").write_text("keypath_prepare_build_cache() { :; }\n")
             (lib / "test-deadline.sh").write_text("keypath_wait_for_test_deadline() { return 1; }\n")
             result = subprocess.run(
-                ["bash", "Scripts/run-tests-safe.sh"], cwd=root, text=True,
+                ["bash", f"Scripts/{runner}"], cwd=root, text=True,
                 capture_output=True, timeout=10, env={
                     "PATH": "/usr/bin:/bin", "HOME": directory, "TEST_HOME": directory,
                     "KEYPATH_TEST_PREBUILD": "1" if prebuild else "0", "SWIFT_TEST_ARGS": args, "KEYPATH_ALLOW_NONZERO_TEST_SUCCESS": "1",
-                    "FIXTURE_EXIT": str(code),
+                    "FIXTURE_EXIT": str(code), **settings,
                 })
             self.assertEqual(result.returncode, code, result.stdout + result.stderr)
             if calls is not None:
@@ -49,6 +51,36 @@ date() { echo 100; }
                     if path.exists():
                         calls[phase] = path.read_text().splitlines()
             return result.stdout + result.stderr
+
+    def test_shared_local_full_defaults(self):
+        for runner in ("run-tests-safe.sh", "test-full.sh", "test-lane.sh"):
+            with self.subTest(runner=runner):
+                calls = {}
+                output = self.run_fixture(PROGRESS, runner=runner, calls=calls)
+                self.assertIn("Timeout: 1200s", output)
+                self.assertEqual(calls["test"][-3:], ["--parallel", "--num-workers", "4"])
+
+    def test_focused_and_ci_keep_short_default(self):
+        for settings in (dict(KEYPATH_TEST_FILTER="Suite"), dict(TEST_FILTER="Suite"),
+                         dict(args="--filter=Suite"), dict(args="--skip Suite"),
+                         dict(KEYPATH_TEST_LANE="unit"), dict(CI="true")):
+            with self.subTest(settings=settings):
+                calls = {}
+                output = self.run_fixture(PROGRESS, calls=calls, **settings)
+                self.assertIn("Timeout: 240s", output)
+                self.assertNotIn("--parallel", calls["test"])
+
+    def test_full_preserves_explicit_runner_settings(self):
+        calls = {}
+        output = self.run_fixture(PROGRESS, args="--no-parallel", TIMEOUT_SECONDS="730", calls=calls)
+        self.assertIn("Timeout: 730s", output)
+        self.assertIn("--no-parallel", calls["test"])
+        self.assertNotIn("--parallel", calls["test"])
+
+    def test_recording_keeps_serial_execution(self):
+        calls = {}
+        self.run_fixture(PROGRESS, calls=calls, SNAPSHOT_RECORD="1")
+        self.assertNotIn("--parallel", calls["test"])
 
     def test_prebuild_receives_only_compiler_pairs(self):
         calls = {}
