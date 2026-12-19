@@ -8,10 +8,12 @@ KeyPath depends on two upstream projects — **QMK** (keyboard firmware ecosyste
 
 ### What We Ship
 
+The `423a43e` integration uses upstream's Windows gamepad fix (#2261), simulator JSON (#2262), and macOS VID/PID listing (#2263). See [the fork inventory](https://github.com/malpern/kanata/blob/423a43e/docs/keypath-fork-status.md) for the remaining patches. Update the bridge lockfile with the submodule and rebuild the worker, simulator and bridge together.
+
 | Component | Source | Version | Build |
 |-----------|--------|---------|-------|
-| `kanata` binary | Git submodule `External/kanata` (fork: `keypath/bundled` branch) | v1.12.0 + KeyPath patches | Rust `cargo build --release` with feature `tcp_server`; `cmd` is intentionally excluded |
-| `kanata-sim` | Same submodule | Same | `cargo build --release --package kanata-sim` |
+| `kanata` binary | Git submodule `External/kanata` (fork: `keypath/bundled` branch) | v1.13.0 (upstream `22ddbd0`) + KeyPath patches | Rust `cargo build --release` with feature `tcp_server`; `cmd` is intentionally excluded |
+| `kanata-simulator` | Same submodule | Same | `cargo build --release --package kanata-sim` |
 | Host bridge | `Rust/KeyPathKanataHostBridge/` | Local | Rust static/dynamic lib via C ABI |
 
 ### Dependencies & Risk
