@@ -55,6 +55,8 @@ class SchedulingTests(unittest.TestCase):
         run = dict(dispatch=dict(host="mini", elapsed=1), finished=dict(exit=0, elapsed=100, slotWait=0),
                    sample=dict(readings=dict(air=hot)))
         self.assertEqual(evaluate.grades(run)["issueGrade"], "A")
+        run["sample"]["readings"]["air"] = {"unavailable": "reserved"}
+        self.assertEqual(evaluate.grades(run)["issueGrade"], "A")
         run["sample"]["readings"]["air"] = {"unavailable": "TimeoutExpired"}
         self.assertEqual(evaluate.grades(run)["issueGrade"], "B")
 

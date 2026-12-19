@@ -30,7 +30,7 @@ def grades(run):
         issue, reason = "D", "verification failed"
     elif share is None:
         issue, reason = "B", "missing or inconsistent timing"
-    elif any("unavailable" in sample and sample["unavailable"] != "high-load"
+    elif any("unavailable" in sample and sample["unavailable"] not in ("high-load", "reserved")
              for sample in run.get("sample", {}).get("readings", {}).values()):
         issue, reason = "B", "host probe failed"
     elif end.get("resamples") or share > .15:
