@@ -126,8 +126,10 @@ vm-lab --version
 vm-lab keypath daily
 vm-lab keypath daily --ready-only --installer /absolute/KeyPath.zip \
   --source-identity /absolute/source.json
-bash /Users/malpern/local-code/vm-lab-prepared/rig/check-virtual-remap.sh <lease>
+MACOSX_DEPLOYMENT_TARGET=27.0 bash /Users/malpern/local-code/vm-lab-prepared/rig/check-virtual-remap.sh <lease>
 ```
+
+For a macOS 27 guest, the deployment target above keeps the temporary capture helper compatible when Xcode on the Mini defaults to a newer minor release. Without it, a 27.2.1 guest refused to open the 27.3 helper with error `-10825`. For a macOS 26 guest, target 26.0 instead.
 
 Check the daily replacement `build.json` receipt for `verified: true` and
 matching ZIP/executable hashes. Admission's original commit alone does not
