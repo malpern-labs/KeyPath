@@ -10,6 +10,11 @@ import sys
 import time
 import uuid
 
+if __package__:
+    from .evaluate import grades
+else:
+    from evaluate import grades
+
 WORKER = Path(__file__).with_name("worker.py")
 HOSTS = {"air": None, "mini": "malpern@mini", "linux": "linux"}
 
@@ -62,9 +67,12 @@ def dispatch(job, args, sha, ref, ledger, batch, observe=probe, launch=sp.Popen)
     run = uuid.uuid4().hex
     host, rc, waits, slot = None, 75, 0, None
 
+    stages = {}
+
     def event(stage, **extra):
-        append(ledger, batch=batch, job=job, sha=sha, run=run, host=host,
-               elapsed=round(time.monotonic()-started, 3), stage=stage, **extra)
+        stages[stage] = dict(batch=batch, job=job, sha=sha, run=run, host=host,
+                             elapsed=round(time.monotonic()-started, 3), stage=stage, **extra)
+        append(ledger, **stages[stage])
 
     event("requested", implemented=args.implemented, filter=args.filter)
     try:
@@ -100,6 +108,8 @@ def dispatch(job, args, sha, ref, ledger, batch, observe=probe, launch=sp.Popen)
         return rc
     finally:
         event("finished", exit=rc, resamples=waits, slotWait=slot)
+        print(json.dumps(dict(job=job, run=run, host=host, exit=rc, **grades(stages))),
+              file=sys.stderr, flush=True)
 
 
 def main():

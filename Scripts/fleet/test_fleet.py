@@ -38,6 +38,24 @@ class SchedulingTests(unittest.TestCase):
             self.assertEqual(report["failures"], 2)
             self.assertEqual(report["timings"][1]["slot"], 2)
 
+    def test_lane_wait_and_issues_are_independent(self):
+        for seconds, grade in [(5, "A"), (15, "B"), (30, "C"), (50, "D"), (51, "F")]:
+            with self.subTest(wait=seconds):
+                result = evaluate.grades(dict(dispatch=dict(host="mini", elapsed=1),
+                                              finished=dict(exit=1, elapsed=100, slotWait=seconds-1)))
+                self.assertEqual((result["resourceGrade"], result["issueGrade"]), (grade, "D"))
+                self.assertEqual(result["waitPercent"], seconds)
+
+    def test_missing_evidence_and_admission(self):
+        for end, issue in [({}, "N/A"), (dict(exit=75), "D"), (dict(exit=0, elapsed=10), "B"),
+                           (dict(exit=0, elapsed=10, slotWait=12), "B")]:
+            result = evaluate.grades(dict(dispatch=dict(host="air", elapsed=1), finished=end))
+            self.assertEqual((result["resourceGrade"], result["issueGrade"]), ("N/A", issue))
+        run = dict(dispatch=dict(host="linux", elapsed=.1), finished=dict(exit=0, elapsed=20))
+        self.assertEqual(evaluate.grades(run)["issueGrade"], "A")
+        run["finished"]["resamples"] = 1
+        self.assertEqual(evaluate.grades(run)["issueGrade"], "B")
+
     def test_pressure_and_queue(self):
         ok = dict(load=.2, idle=75, memoryFree=50, pressure=1, slots=3, busy=0, queuedEstimate=0)
         for key, value in dict(load=6, idle=5, memoryFree=10, pressure=2, busy=3, queuedEstimate=2).items():

@@ -48,6 +48,11 @@ Linux checks. See [scheduling and fixture reservations](docs/ITERATION_WORKFLOW.
 Keep local incremental tests under build-slot. Use the shared controller
 reservation for physical harnesses and preserve every per-input safety check.
 
+When running a parallel development batch, keep an independent evaluator.
+After each run report **resource use** and **issue severity** as separate
+letter grades with evidence, impact, corrective action and any coverage gaps.
+Use the [grading rubric](docs/ITERATION_WORKFLOW.md#evaluating-a-run).
+
 ### 1. Inner Loop: local development
 Use for Swift/UI changes while iterating:
 ```bash
