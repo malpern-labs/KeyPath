@@ -58,7 +58,7 @@ if [[ -z "$HOST_BRIDGE_MODE" ]]; then
 fi
 
 # KeepAlive LaunchAgent that runs the headless KeyPath instance. We unload it for
-# the build+sign window so launchd can't respawn KeyPath onto a bundle whose
+# the copy+sign window so launchd can't respawn KeyPath onto a bundle whose
 # signature is mid-rewrite — that race produces a crash report with
 # SIGKILL (Code Signature Invalid) / Taskgated Invalid Signature.
 AGENT_LABEL="com.keypath.agent"
@@ -83,8 +83,6 @@ cd "$PROJECT_DIR"
 
 # Ensure .build directory exists for stats
 mkdir -p "$PROJECT_DIR/.build" "$MODULE_CACHE" "$BUILD_LOG_DIR"
-keypath_prepare_build_cache "$PROJECT_DIR" "$PROJECT_DIR/.build"
-mkdir -p "$MODULE_CACHE" "$BUILD_LOG_DIR"
 
 # --- Instrumentation Functions ---
 
@@ -158,12 +156,10 @@ print_build_failure_diagnostics() {
     tail -120 "$log_file" || true
 }
 
-prune_old_build_logs
-
 # --- Lock Management ---
 
 acquire_lock() {
-    # Try to create lock file atomically
+    # The shared deploy lock serializes local PID checks and writes.
     # If lock exists and process is still running, skip this build
     if [[ -f "$LOCK_FILE" ]]; then
         local lock_pid=$(cat "$LOCK_FILE" 2>/dev/null || echo "")
@@ -184,7 +180,9 @@ acquire_lock() {
 }
 
 release_lock() {
-    rm -f "$LOCK_FILE"
+    if [[ -f "$LOCK_FILE" && "$(cat "$LOCK_FILE" 2>/dev/null)" == "$$" ]]; then
+        rm -f "$LOCK_FILE"
+    fi
 }
 
 # Re-load the KeepAlive agent we unloaded for the signing window. Idempotent:
@@ -203,8 +201,8 @@ cleanup() {
     local exit_code=$?
     # Always restore the agent, even on failure, so KeyPath is never left disabled.
     reload_agent
-    keypath_release_deploy_lock
     release_lock
+    keypath_release_deploy_lock
 
     if [[ $exit_code -ne 0 ]] && [[ $exit_code -ne 130 ]]; then
         # Non-zero exit that isn't SIGINT
@@ -212,19 +210,16 @@ cleanup() {
     fi
 }
 
-# Set up cleanup trap
-trap cleanup EXIT
-
 # --- Main Build Logic ---
-
-# Try to acquire lock
-if ! acquire_lock; then
-    exit 0  # Exit cleanly - not an error, just skipped
-fi
 
 if ! keypath_acquire_deploy_lock "quick-deploy ($PROJECT_DIR)" "${KEYPATH_QUICK_DEPLOY_LOCK_TIMEOUT_SECONDS:-0}"; then
     log_build_event "SKIPPED_DEPLOY_LOCK"
     exit 0
+fi
+
+trap cleanup EXIT
+if ! acquire_lock; then
+    exit 0  # Exit cleanly - not an error, just skipped
 fi
 
 BUILD_START_MS=$(get_time_ms)
@@ -256,50 +251,9 @@ if [[ -f "$SWIFTPM_LOCK" ]] && lsof "$SWIFTPM_LOCK" 2>/dev/null | grep -q swift;
     exit 0
 fi
 
-# Unload the KeepAlive LaunchAgent first. Without this, the up-front kill below is
-# futile: launchd respawns KeyPath within ThrottleInterval, and the respawned
-# process is alive during the in-place re-sign — producing a crash report with
-# SIGKILL (Code Signature Invalid) / Taskgated Invalid Signature. The agent is
-# restored in cleanup() (runs on every exit path), so a failed deploy never leaves
-# KeyPath disabled.
-if launchctl print "${AGENT_DOMAIN}/${AGENT_LABEL}" >/dev/null 2>&1; then
-    AGENT_WAS_LOADED=1
-    echo "⏸️  Unloading ${AGENT_LABEL} so launchd won't respawn KeyPath during signing..."
-    launchctl bootout "${AGENT_DOMAIN}/${AGENT_LABEL}" 2>/dev/null || true
-    for _ in {1..40}; do
-        launchctl print "${AGENT_DOMAIN}/${AGENT_LABEL}" >/dev/null 2>&1 || break
-        sleep 0.05
-    done
-fi
-
-# Stop the currently running app before mutating the bundle on disk.
-#
-# Replacing binaries and re-signing a live .app can invalidate pages that the old
-# process still has mapped, which shows up as a crash report with:
-#   SIGKILL (Code Signature Invalid)
-#   namespace CODESIGNING / Invalid Page
-#
-# We intentionally stop the app up front, then rebuild/copy/sign, then relaunch.
-if pgrep -x "$APP_NAME" > /dev/null; then
-    WAS_RUNNING=1
-    echo "🛑 Stopping running $APP_NAME before deploy..."
-    pkill -x "$APP_NAME" 2>/dev/null || true
-    # Wait up to 6s for graceful shutdown
-    for _ in {1..120}; do
-        if ! pgrep -x "$APP_NAME" >/dev/null; then
-            break
-        fi
-        sleep 0.05
-    done
-    # Force-kill if still alive — proceeding with the process running causes
-    # SIGKILL (Code Signature Invalid) when the replaced binary invalidates
-    # mapped pages in the old process.
-    if pgrep -x "$APP_NAME" >/dev/null; then
-        echo "⚠️  $APP_NAME did not exit in time, sending SIGKILL..."
-        pkill -9 -x "$APP_NAME" 2>/dev/null || true
-        sleep 0.2
-    fi
-fi
+keypath_prepare_build_cache "$PROJECT_DIR" "$PROJECT_DIR/.build"
+mkdir -p "$MODULE_CACHE" "$BUILD_LOG_DIR"
+prune_old_build_logs
 
 # Build debug (incremental). The default app scope keeps UI loops away from
 # companion products that are irrelevant for visual iteration.
@@ -365,6 +319,64 @@ else
     echo "ℹ️  Keeping the installed keypath-cli; set KEYPATH_QUICK_DEPLOY_BUILD_SCOPE=full to refresh it."
 fi
 
+# Rebuild the Rust host bridge only for full deploys or explicit opt-in. UI-only
+# changes do not need to pay this cost on every cycle.
+if [[ "$HOST_BRIDGE_MODE" == "1" ]]; then
+    ./Scripts/build-kanata-host-bridge.sh >/dev/null
+else
+    echo "ℹ️  Skipping host bridge rebuild; set KEYPATH_QUICK_DEPLOY_HOST_BRIDGE=1 to refresh it."
+fi
+
+KANATA_HOST_BRIDGE_SRC="$PROJECT_DIR/build/kanata-host-bridge/libkeypath_kanata_host_bridge.dylib"
+if [[ "$HOST_BRIDGE_MODE" == "1" && ! -f "$KANATA_HOST_BRIDGE_SRC" ]]; then
+    echo "❌ Build failed - host bridge not found"
+    log_build_event "FAILED_NO_HOST_BRIDGE"
+    exit 1
+fi
+
+# Unload the KeepAlive LaunchAgent first. Without this, the kill below is
+# futile: launchd respawns KeyPath within ThrottleInterval, and the respawned
+# process is alive during the in-place re-sign — producing a crash report with
+# SIGKILL (Code Signature Invalid) / Taskgated Invalid Signature. The agent is
+# restored in cleanup() (runs on every exit path), so a failed deploy never leaves
+# KeyPath disabled.
+if launchctl print "${AGENT_DOMAIN}/${AGENT_LABEL}" >/dev/null 2>&1; then
+    AGENT_WAS_LOADED=1
+    echo "⏸️  Unloading ${AGENT_LABEL} so launchd won't respawn KeyPath during signing..."
+    launchctl bootout "${AGENT_DOMAIN}/${AGENT_LABEL}" 2>/dev/null || true
+    for _ in {1..40}; do
+        launchctl print "${AGENT_DOMAIN}/${AGENT_LABEL}" >/dev/null 2>&1 || break
+        sleep 0.05
+    done
+fi
+
+# Stop the currently running app before mutating the bundle on disk.
+#
+# Replacing binaries and re-signing a live .app can invalidate pages that the old
+# process still has mapped, which shows up as a crash report with:
+#   SIGKILL (Code Signature Invalid)
+#   namespace CODESIGNING / Invalid Page
+if pgrep -x "$APP_NAME" > /dev/null; then
+    WAS_RUNNING=1
+    echo "🛑 Stopping running $APP_NAME before deploy..."
+    pkill -x "$APP_NAME" 2>/dev/null || true
+    # Wait up to 6s for graceful shutdown
+    for _ in {1..120}; do
+        if ! pgrep -x "$APP_NAME" >/dev/null; then
+            break
+        fi
+        sleep 0.05
+    done
+    # Force-kill if still alive — proceeding with the process running causes
+    # SIGKILL (Code Signature Invalid) when the replaced binary invalidates
+    # mapped pages in the old process.
+    if pgrep -x "$APP_NAME" >/dev/null; then
+        echo "⚠️  $APP_NAME did not exit in time, sending SIGKILL..."
+        pkill -9 -x "$APP_NAME" 2>/dev/null || true
+        sleep 0.2
+    fi
+fi
+
 # Copy binary to app bundle
 echo "📦 Deploying..."
 cp "$DEBUG_BIN" "$MACOS_DIR/$APP_NAME"
@@ -423,17 +435,8 @@ _MAIN_BUILD=$(defaults read "$PROJECT_DIR/Sources/KeyPathApp/Info" CFBundleVersi
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $_MAIN_VER" "$KANATA_ENGINE_CONTENTS/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $_MAIN_BUILD" "$KANATA_ENGINE_CONTENTS/Info.plist"
 
-# Rebuild the Rust host bridge only for full deploys or explicit opt-in. UI-only
-# changes do not need to pay this cost on every cycle.
-if [[ "$HOST_BRIDGE_MODE" == "1" ]]; then
-    ./Scripts/build-kanata-host-bridge.sh >/dev/null
-else
-    echo "ℹ️  Skipping host bridge rebuild; set KEYPATH_QUICK_DEPLOY_HOST_BRIDGE=1 to refresh it."
-fi
-
-KANATA_HOST_BRIDGE_SRC="$PROJECT_DIR/build/kanata-host-bridge/libkeypath_kanata_host_bridge.dylib"
 KANATA_HOST_BRIDGE_DST="$APP_BUNDLE/Contents/Library/KeyPath/libkeypath_kanata_host_bridge.dylib"
-if [[ "$HOST_BRIDGE_MODE" == "1" && -f "$KANATA_HOST_BRIDGE_SRC" ]]; then
+if [[ "$HOST_BRIDGE_MODE" == "1" ]]; then
     mkdir -p "$(dirname "$KANATA_HOST_BRIDGE_DST")"
     cp "$KANATA_HOST_BRIDGE_SRC" "$KANATA_HOST_BRIDGE_DST"
 fi
