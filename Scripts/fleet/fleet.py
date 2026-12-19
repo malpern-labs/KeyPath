@@ -53,7 +53,11 @@ def append(path, **fields):
         f.write(json.dumps(dict(fields, at=time.time())) + "\n")
 
 
-def dispatch(job, args, sha, ref, ledger, batch):
+def combined(codes):
+    return next((code for code in codes if code not in (0, 75)), max(codes))
+
+
+def dispatch(job, args, sha, ref, ledger, batch, observe=probe, launch=sp.Popen):
     started = time.monotonic()
     run = uuid.uuid4().hex
     host, rc, waits, slot = None, 75, 0, None
@@ -67,7 +71,7 @@ def dispatch(job, args, sha, ref, ledger, batch):
         names = ["linux"] if job == "portable" else ["mini", "air"]
         while True:
             with ThreadPoolExecutor() as pool:
-                readings = dict(zip(names, pool.map(probe, names)))
+                readings = dict(zip(names, pool.map(observe, names)))
             host = choose(job, readings)
             event("sample", readings=readings)
             if host:
@@ -81,7 +85,7 @@ def dispatch(job, args, sha, ref, ledger, batch):
         event("dispatch")
         print(job, host, sha, flush=True)
         rc = 1
-        with WORKER.open() as source, sp.Popen(command(host, job, sha, ref, args.filter),
+        with WORKER.open() as source, launch(command(host, job, sha, ref, args.filter),
                                                stdin=source, stdout=sp.PIPE, text=True,
                                                errors="replace") as child:
             for line in child.stdout:
@@ -89,6 +93,8 @@ def dispatch(job, args, sha, ref, ledger, batch):
                     slot = float(line.split("=")[1])
                 print(line, end="", flush=True)
             rc = child.wait()
+            if rc == 75:
+                rc = 1  # Only the scheduler may signal admission failure.
             if rc < 0:
                 rc = 128 - rc
         return rc
@@ -120,7 +126,7 @@ def main():
     batch = uuid.uuid4().hex
     with ThreadPoolExecutor() as pool:
         results = [pool.submit(dispatch, job, args, sha, ref, ledger, batch) for job in jobs]
-        return max(f.result() for f in results)
+        return combined([f.result() for f in results])
 
 
 if __name__ == "__main__":

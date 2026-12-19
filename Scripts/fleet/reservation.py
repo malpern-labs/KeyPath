@@ -49,14 +49,15 @@ def guest_route(lab, lease, controller, wait=0):
         provider = lab.Provider(lease)
         held = HeldRoute(controller)
         lab.route(provider, held, "verify-host")
-        lab.route(provider, held, "attach")
         try:
-            yield controller
-        finally:
+            # vm-lab owns rollback for partial attachment. Never repeat a mutation.
+            lab.route(provider, held, "attach")
             try:
-                lab.route(provider, held, "detach")
+                yield controller
             finally:
-                lab.route(provider, held, "verify-host")
+                lab.route(provider, held, "detach")
+        finally:
+            lab.route(provider, held, "verify-host")
 
 
 def installed_lab():

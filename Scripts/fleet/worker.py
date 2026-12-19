@@ -13,22 +13,33 @@ def output(*cmd):
     return sp.check_output(cmd, text=True, timeout=15).strip()
 
 
+def occupancy(status, processes):
+    slots = int(status.split()[1])
+    rows = [line for line in status.splitlines() if re.match(r"^  slot [0-9]+: ", line)]
+    if len(rows) != slots or slots <= 0:
+        raise ValueError("unexpected build-slot output")
+    busy = sum(not re.fullmatch(r"  slot [0-9]+: free", row) for row in rows)
+    wrappers = sum(bool(re.match(r"^(?:\S*(?:[Pp]ython[\d.]*|bash|zsh) +)?(?:\S*/)?build-slot (?!status|report)", line))
+                   for line in processes.splitlines())
+    return slots, busy, max(0, wrappers - busy)
+
+
+def passed(line):
+    return bool(re.match(r"✅ (Swift test succeeded|All tests passed) \([1-9]", line))
+
+
 def pressure():
     cores = os.cpu_count() or 1
     load = round(os.getloadavg()[0] / cores, 2)
     if sys.platform == "darwin":
         status = output("build-slot", "status")
-        slots = int(status.split()[1])
-        busy = slots - status.count(": free\n") - int(status.endswith(": free"))
         level = int(output("sysctl", "-n", "kern.memorystatus_vm_pressure_level"))
         free = int(re.search(r"free percentage: (\d+)%", output("memory_pressure", "-Q"))[1])
         idle = float(re.search(r"([\d.]+)% idle", output("top", "-l", "1", "-n", "0"))[1])
         # Wrapper processes include holders. Count only wrappers, never their children.
         processes = output("ps", "-U", str(os.getuid()),
                            "-o", "command=")
-        wrappers = sum(bool(re.match(r"^(?:\S*[Pp]ython[\d.]* +)?\S*/build-slot (?!status|report)", line))
-                       for line in processes.splitlines())
-        queued = max(0, wrappers - busy)
+        slots, busy, queued = occupancy(status, processes)
     else:
         mem = dict(re.findall(r"^(MemTotal|MemAvailable):\s+(\d+)", Path("/proc/meminfo").read_text(), re.M))
         free = 100 * int(mem["MemAvailable"]) // int(mem["MemTotal"])
@@ -78,7 +89,7 @@ def run(job, sha, ref, pattern):
             evidence = False
             for line in child.stdout:
                 print(line, end="", flush=True)
-                evidence |= bool(re.match(r"✅ (Swift test succeeded|All tests passed) \([1-9]", line))
+                evidence |= passed(line)
             return child.wait() or (0 if evidence else 1)
     finally:
         # Only our UUID path. Refuse to discard any untracked or edited source.
