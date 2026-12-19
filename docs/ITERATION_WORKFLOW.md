@@ -175,3 +175,29 @@ required PR checks as the merge gate.
 Deleting a launcher mapping directly saved RuleCollections.json while leaving keypath.kbd unchanged. The next tour save was correctly rejected by the reproducibility guard. `LauncherStoreTransactionTests.testDeleteCommitsGeneratedConfigAndAllowsNextTourSave` failed both assertions before the fix. The store and launcher customization now use the canonical transaction. Queued edits merge into the latest configuration; a rejected write keeps the previous visible mappings and reports an error.
 
 Regression coverage also checks queued delete/add operations and byte-for-byte preservation of an unreproducible config and its JSON. The preview model has no configuration manager, installer, or onboarding-gate dependency; it supplies presentation-only action callbacks to the production dialog.
+
+### Evaluating a run
+
+Each fleet dispatch prints a JSON summary on stderr. The historical report
+includes the same grades in each timing entry, including earlier failed attempts.
+The resource grade measures scheduling plus slot wait as a share of elapsed time.
+A is up to 5%, B up to 15%, C up to 30%, D up to 50%, F above 50%.
+Linux has no Mac slot. Missing results or invalid timings get N/A. These grades
+measure dispatch overhead only. They cannot show whether a delay was avoidable.
+
+For the independent batch review, examine Air and Mini build-slot logs, CPU,
+memory pressure, other projects, Mini CI queues, Linux eligibility, and guest
+and hardware reservations. Apply the same bands to **avoidable delay on the
+critical path** divided by batch elapsed time. Include redundant builds,
+timeouts and retries when preventable. Count overlapping intervals once.
+Require evidence of a ready task and a viable alternative before assigning
+lost time to idle capacity. Report N/A when timing or eligibility is unknown.
+Call out contention imposed on other projects separately.
+
+Grade the worst issue observed even after recovery. A means no issue observed,
+B a recoverable warning, C an interrupted check or required rerun, D an
+unresolved required gate or product defect, F an unsafe action, data loss or
+false pass. State the outcome after mitigation. Automated dispatch grades cover
+only scheduler evidence. They mark a failed or refused run D, missing completion
+N/A, and a successful run with admission retries, a failed host probe, missing timing or over 15%
+wait B. The independent evaluator covers product, CI, lab and direct builds.

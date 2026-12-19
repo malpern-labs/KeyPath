@@ -30,13 +30,53 @@ class SchedulingTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             ledger = Path(directory) / "events"
             args = SimpleNamespace(wait=0, implemented=1, filter="")
+            from contextlib import redirect_stderr
+            from io import StringIO
             for sample, expected in [({"unavailable": True}, 75),
                                      (dict(pressure=1, memoryFree=80, load=.1), 137)]:
-                self.assertEqual(fleet.dispatch("portable", args, "a"*40, "branch", ledger,
-                                                "batch", lambda _: sample, launch), expected)
+                diagnostics = StringIO()
+                with redirect_stderr(diagnostics):
+                    self.assertEqual(fleet.dispatch("portable", args, "a"*40, "branch", ledger,
+                                                    "batch", lambda _: sample, launch), expected)
+                self.assertEqual(json.loads(diagnostics.getvalue().splitlines()[-1])["issueGrade"], "D")
             report, = evaluate.report(map(json.loads, ledger.read_text().splitlines()))
             self.assertEqual(report["failures"], 2)
             self.assertEqual(report["timings"][1]["slot"], 2)
+
+    def test_saturated_mac_skips_process_inventory(self):
+        from unittest.mock import patch
+        with patch.object(worker, "sys", platform="darwin"), patch.object(worker, "os") as system, \
+                patch.object(worker, "output") as output:
+            system.cpu_count.return_value = 10
+            system.getloadavg.return_value = (15, 0, 0)
+            hot = worker.pressure()
+            output.assert_not_called()
+        self.assertIsNone(fleet.choose("full", {"air": hot}))
+        run = dict(dispatch=dict(host="mini", elapsed=1), finished=dict(exit=0, elapsed=100, slotWait=0),
+                   sample=dict(readings=dict(air=hot)))
+        self.assertEqual(evaluate.grades(run)["issueGrade"], "A")
+        run["sample"]["readings"]["air"] = {"unavailable": "reserved"}
+        self.assertEqual(evaluate.grades(run)["issueGrade"], "A")
+        run["sample"]["readings"]["air"] = {"unavailable": "TimeoutExpired"}
+        self.assertEqual(evaluate.grades(run)["issueGrade"], "B")
+
+    def test_lane_wait_and_issues_are_independent(self):
+        for seconds, grade in [(5, "A"), (15, "B"), (30, "C"), (50, "D"), (51, "F")]:
+            with self.subTest(wait=seconds):
+                result = evaluate.grades(dict(dispatch=dict(host="mini", elapsed=1),
+                                              finished=dict(exit=1, elapsed=100, slotWait=seconds-1)))
+                self.assertEqual((result["resourceGrade"], result["issueGrade"]), (grade, "D"))
+                self.assertEqual(result["waitPercent"], seconds)
+
+    def test_missing_evidence_and_admission(self):
+        for end, issue in [({}, "N/A"), (dict(exit=75), "D"), (dict(exit=0, elapsed=10), "B"),
+                           (dict(exit=0, elapsed=10, slotWait=12), "B")]:
+            result = evaluate.grades(dict(dispatch=dict(host="air", elapsed=1), finished=end))
+            self.assertEqual((result["resourceGrade"], result["issueGrade"]), ("N/A", issue))
+        run = dict(dispatch=dict(host="linux", elapsed=.1), finished=dict(exit=0, elapsed=20))
+        self.assertEqual(evaluate.grades(run)["issueGrade"], "A")
+        run["finished"]["resamples"] = 1
+        self.assertEqual(evaluate.grades(run)["issueGrade"], "B")
 
     def test_pressure_and_queue(self):
         ok = dict(load=.2, idle=75, memoryFree=50, pressure=1, slots=3, busy=0, queuedEstimate=0)
