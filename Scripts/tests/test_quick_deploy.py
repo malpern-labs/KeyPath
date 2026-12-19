@@ -26,6 +26,17 @@ class QuickDeployTests(unittest.TestCase):
         (lib / 'signing.sh').write_text('kp_dev_signing_identity() { echo "$1"; }\n')
         (lib / 'build-cache.sh').write_text('keypath_prepare_build_cache() { touch prepared; }\n')
 
+        for name in ('kanata', 'kanata-simulator'):
+            self.stub(f'Scripts/build-{name}.sh', f'''
+echo {name} >> calls
+[[ "$FAIL" != {name} ]] || exit 1
+[[ "$FAIL" != missing-{name} ]] || exit 0
+output=build/{name}
+if [[ "$output" == build/kanata ]]; then output+=-universal; fi
+echo new > "$output"
+chmod +x "$output"
+''')
+
         # Never run the install portion, even if a test unexpectedly succeeds.
         source, marker, _ = (SCRIPTS / 'quick-deploy.sh').read_text().partition('# Copy binary to app bundle')
         self.assertTrue(marker)
@@ -53,12 +64,13 @@ touch build/kanata-host-bridge/libkeypath_kanata_host_bridge.dylib
         path.write_text('#!/bin/bash\n' + body + '\n')
         path.chmod(0o755)
 
-    def invoke(self, fail='swift', status=1):
+    def invoke(self, fail='swift', status=1, scope='full'):
         result = subprocess.run(
             ['/bin/bash', 'Scripts/quick-deploy.sh'], cwd=self.root, timeout=10,
             env=dict(PATH=f'{self.root}:/usr/bin:/bin', HOME=str(self.root),
                      KEYPATH_DEPLOY_LOCK_DIR=str(self.shared), FAIL=fail,
-                     KEYPATH_QUICK_DEPLOY_BUILD_SCOPE='full'),
+                     KEYPATH_QUICK_DEPLOY_BUILD_SCOPE=scope,
+                     KEYPATH_QUICK_DEPLOY_HOST_BRIDGE='0'),
             capture_output=True, text=True)
         self.assertEqual(result.returncode, status, result.stdout + result.stderr)
         self.assertFalse((self.root / 'touched-app').exists())
@@ -85,9 +97,42 @@ touch build/kanata-host-bridge/libkeypath_kanata_host_bridge.dylib
         (self.root / 'running').touch()
         self.invoke(fail='', status=91)  # Fixture stops immediately before copying.
         self.assertEqual((self.root / 'calls').read_text().splitlines(),
-                         ['bridge', 'launchctl', 'stop'])
+                         ['bridge', 'kanata', 'kanata-simulator', 'launchctl', 'stop'])
         self.assertFalse(self.lock.exists())
         self.assertFalse(self.shared.exists())
+
+    def test_engine_failure_leaves_app_running(self):
+        self.invoke(fail='kanata')
+
+    def test_simulator_failure_leaves_app_running(self):
+        self.invoke(fail='kanata-simulator')
+
+    def test_missing_simulator_leaves_app_running(self):
+        self.assertIn('FAILED_KANATA_ARTIFACT', self.invoke(fail='missing-kanata-simulator'))
+
+    def test_app_scope_skips_all_rust_builds(self):
+        self.stub('launchctl', 'exit 1')
+        self.stub('pgrep', 'exit 1')
+        self.invoke(fail='', status=91, scope='app')
+        self.assertFalse((self.root / 'calls').exists())
+
+    def test_only_full_replaces_existing_engine_and_simulator(self):
+        source = (SCRIPTS / 'quick-deploy.sh').read_text()
+        copy = source.split('# Install full-scope companions', 1)[1].split('\n', 1)[1]
+        copy = copy.split('# Remove legacy symlink', 1)[0]
+        engine = self.root / 'Kanata Engine.app'
+        engine.mkdir()
+        for scope, expected in [('app', 'old'), ('full', 'new')]:
+            for name in ('new-engine', 'new-sim'):
+                (self.root / name).write_text('new')
+            installed = [engine / 'kanata', self.root / 'simulator']
+            for path in installed:
+                path.write_text('old')
+            subprocess.run(['/bin/bash', '-euc', copy], check=True, cwd=self.root,
+                           env=dict(PATH='/usr/bin:/bin', HOME=str(self.root), BUILD_SCOPE=scope,
+                                    KANATA_UNIVERSAL='new-engine', SIMULATOR_SRC='new-sim',
+                                    KANATA_ENGINE_MACOS=str(engine), SIMULATOR_DST='simulator'))
+            self.assertEqual([p.read_text() for p in installed], [expected, expected])
 
     def test_skipped_build_preserves_live_owner(self):
         owner = str(os.getpid())

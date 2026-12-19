@@ -61,7 +61,10 @@ edit and run focused checks in their own worktrees.
 3. Run the narrow relevant tests. For tour layout, include scene geometry, the production hero layout, and composed-screen snapshots. Do not repeat broad tests without a new reason.
 4. From the Air, use `Scripts/ui-deploy.sh` for a UI-only change and
    `Scripts/quick-deploy.sh` for a normal local app deployment. Quick deploy leaves the
-   installed app running while Swift and any requested Rust bridge compile.
+   installed app running while Swift and the requested Rust products compile.
+   The default app scope keeps the installed companions. For local engine
+   iteration, `KEYPATH_QUICK_DEPLOY_BUILD_SCOPE=full` refreshes the CLI,
+   engine, simulator and bridge together, overriding the bridge-only switch.
    It stops the app only after checking the build outputs. If you are
    building a signed bundle on the Mini for the Air, use
    `Scripts/air-iterate.sh`. Add `--no-build` to transfer a matching signed
