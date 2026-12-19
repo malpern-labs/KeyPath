@@ -1,25 +1,30 @@
 import SwiftUI
 
-/// Shows "What's New" after an app update
-///
-/// Checks UserDefaults for the last-seen version and shows this view
-/// when the app version has changed (indicating an update).
+/// Presents the notes selected for this release.
 struct WhatsNewView: View {
     @Environment(\.dismiss) private var dismiss
 
-    private let version: String
-    private let features: [Feature]
+    let release: Release
+
+    struct Release: Identifiable {
+        let version: String
+        let features: [Feature]
+        var id: String {
+            version
+        }
+
+        init?(version: String) {
+            self.version = version
+            features = WhatsNewView.featuresForVersion(version)
+            guard !features.isEmpty else { return nil }
+        }
+    }
 
     struct Feature: Identifiable {
         let id = UUID()
         let icon: String
         let title: String
         let description: String
-    }
-
-    init() {
-        version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
-        features = Self.featuresForVersion(version)
     }
 
     var body: some View {
@@ -35,7 +40,7 @@ struct WhatsNewView: View {
                     .font(.title2)
                     .fontWeight(.semibold)
 
-                Text("Version \(version)")
+                Text("Version \(release.version)")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -45,7 +50,7 @@ struct WhatsNewView: View {
             // Features list
             ScrollView {
                 VStack(spacing: 16) {
-                    ForEach(features) { feature in
+                    ForEach(release.features) { feature in
                         FeatureRow(feature: feature)
                     }
                 }
@@ -73,10 +78,8 @@ struct WhatsNewView: View {
         .background(.ultraThinMaterial)
     }
 
-    private static func featuresForVersion(_ version: String) -> [Feature] {
-        // Return features based on version
-        // For now, return beta1 features; expand this for future versions
-        if version.contains("beta1") || version == "1.0.0-beta1" {
+    private nonisolated static func featuresForVersion(_ version: String) -> [Feature] {
+        if version == "1.0.0-beta1" {
             return [
                 Feature(
                     icon: "arrow.triangle.2.circlepath",
@@ -101,14 +104,7 @@ struct WhatsNewView: View {
             ]
         }
 
-        // Default/unknown version
-        return [
-            Feature(
-                icon: "star.fill",
-                title: String(localized: "Bug Fixes & Improvements"),
-                description: String(localized: "This update includes various bug fixes and performance improvements.")
-            )
-        ]
+        return []
     }
 }
 
@@ -141,31 +137,33 @@ private struct FeatureRow: View {
 
 // MARK: - Version Tracking
 
+@MainActor
 enum WhatsNewTracker {
     private static let lastSeenVersionKey = "KeyPath.lastSeenVersion"
 
-    /// Returns true if What's New should be shown (version changed since last launch)
-    static func shouldShowWhatsNew() -> Bool {
-        let currentVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
-        let lastSeenVersion = UserDefaults.standard.string(forKey: lastSeenVersionKey)
+    static func pendingRelease(
+        currentVersion: String? = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
+        defaults: UserDefaults = .standard
+    ) -> WhatsNewView.Release? {
+        guard let currentVersion, !currentVersion.isEmpty else { return nil }
+        let lastSeen = defaults.string(forKey: lastSeenVersionKey)
+        guard lastSeen != currentVersion else { return nil }
 
-        // First launch ever - don't show What's New, just record version
-        guard let lastSeen = lastSeenVersion else {
-            markAsSeen()
-            return false
+        // Record first launches and quiet updates without interrupting the splash.
+        guard lastSeen != nil, let release = WhatsNewView.Release(version: currentVersion) else {
+            markAsSeen(currentVersion, defaults: defaults)
+            return nil
         }
-
-        // Version changed - show What's New
-        return lastSeen != currentVersion
+        return release
     }
 
-    /// Mark current version as seen (call after showing What's New or on first launch)
-    static func markAsSeen() {
-        let currentVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
-        UserDefaults.standard.set(currentVersion, forKey: lastSeenVersionKey)
+    static func markAsSeen(_ version: String, defaults: UserDefaults = .standard) {
+        defaults.set(version, forKey: lastSeenVersionKey)
     }
 }
 
 #Preview {
-    WhatsNewView()
+    if let release = WhatsNewView.Release(version: "1.0.0-beta1") {
+        WhatsNewView(release: release)
+    }
 }

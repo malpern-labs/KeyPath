@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct RootView: View {
-    @State private var showingWhatsNew = false
+    @State private var pendingRelease: WhatsNewView.Release?
     // Keep lightweight “modal” affordances for menu actions even though the main window is now a splash.
     @State private var showingEmergencyStopDialog = false
     @State private var showingUninstallDialog = false
@@ -13,10 +13,10 @@ struct RootView: View {
         @Bindable var kanataVM = kanataVM
 
         SplashView()
-            .sheet(isPresented: $showingWhatsNew) {
-                WhatsNewView()
+            .sheet(item: $pendingRelease) { release in
+                WhatsNewView(release: release)
                     .onDisappear {
-                        WhatsNewTracker.markAsSeen()
+                        WhatsNewTracker.markAsSeen(release.version)
                     }
             }
             .sheet(isPresented: $showingEmergencyStopDialog) {
@@ -68,9 +68,7 @@ struct RootView: View {
                 showingSimpleModsDialog = true
             }
             .task {
-                if WhatsNewTracker.shouldShowWhatsNew() {
-                    showingWhatsNew = true
-                }
+                pendingRelease = WhatsNewTracker.pendingRelease()
             }
     }
 }
