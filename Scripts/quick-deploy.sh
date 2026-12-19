@@ -48,13 +48,12 @@ if [[ "$BUILD_SCOPE" != "app" && "$BUILD_SCOPE" != "full" ]]; then
     echo "❌ KEYPATH_QUICK_DEPLOY_BUILD_SCOPE must be 'app' or 'full' (got '$BUILD_SCOPE')" >&2
     exit 1
 fi
-HOST_BRIDGE_MODE="${KEYPATH_QUICK_DEPLOY_HOST_BRIDGE:-}"
-if [[ -z "$HOST_BRIDGE_MODE" ]]; then
-    if [[ "$BUILD_SCOPE" == "full" ]]; then
-        HOST_BRIDGE_MODE=1
-    else
-        HOST_BRIDGE_MODE=0
-    fi
+HOST_BRIDGE_MODE="${KEYPATH_QUICK_DEPLOY_HOST_BRIDGE:-0}"
+# Full deploys always ship one matching set of Rust artifacts.
+if [[ "$BUILD_SCOPE" == "full" ]]; then
+    HOST_BRIDGE_MODE=1
+    # All three build scripts copy artifacts from their own target directories.
+    unset CARGO_TARGET_DIR
 fi
 
 # KeepAlive LaunchAgent that runs the headless KeyPath instance. We unload it for
@@ -334,6 +333,22 @@ if [[ "$HOST_BRIDGE_MODE" == "1" && ! -f "$KANATA_HOST_BRIDGE_SRC" ]]; then
     exit 1
 fi
 
+KANATA_UNIVERSAL="$PROJECT_DIR/build/kanata-universal"
+SIMULATOR_SRC="$PROJECT_DIR/build/kanata-simulator"
+SIMULATOR_DST="$APP_BUNDLE/Contents/Library/KeyPath/kanata-simulator"
+if [[ "$BUILD_SCOPE" == "full" ]]; then
+    # Use the normal source caches. Sign the packaged copies below.
+    SKIP_CODESIGN=1 ./Scripts/build-kanata.sh
+    SKIP_CODESIGN=1 ./Scripts/build-kanata-simulator.sh
+    for artifact in "$KANATA_UNIVERSAL" "$SIMULATOR_SRC"; do
+        if [[ ! -x "$artifact" || ! -f "$artifact" || ! -s "$artifact" ]]; then
+            echo "Missing or invalid build output: $artifact" >&2
+            log_build_event "FAILED_KANATA_ARTIFACT"
+            exit 1
+        fi
+    done
+fi
+
 # Unload the KeepAlive LaunchAgent first. Without this, the kill below is
 # futile: launchd respawns KeyPath within ThrottleInterval, and the respawned
 # process is alive during the in-place re-sign — producing a crash report with
@@ -399,12 +414,12 @@ KANATA_ENGINE_CONTENTS="$KANATA_ENGINE_APP/Contents"
 KANATA_ENGINE_MACOS="$KANATA_ENGINE_CONTENTS/MacOS"
 mkdir -p "$KANATA_ENGINE_MACOS"
 
-# Ensure the kanata binary is present inside "Kanata Engine.app".
-# Copy from the pre-built artifact if available.
-KANATA_UNIVERSAL="$PROJECT_DIR/build/kanata-universal"
-if [[ ! -f "$KANATA_ENGINE_MACOS/kanata" && -f "$KANATA_UNIVERSAL" ]]; then
-    cp "$KANATA_UNIVERSAL" "$KANATA_ENGINE_MACOS/kanata"
-    chmod 755 "$KANATA_ENGINE_MACOS/kanata"
+# Install full-scope companions even when an older copy already exists.
+if [[ "$BUILD_SCOPE" == "full" ]]; then
+    install -m 755 "$KANATA_UNIVERSAL" "$KANATA_ENGINE_MACOS/kanata"
+    install -m 755 "$SIMULATOR_SRC" "$SIMULATOR_DST"
+elif [[ ! -f "$KANATA_ENGINE_MACOS/kanata" && -f "$KANATA_UNIVERSAL" ]]; then
+    install -m 755 "$KANATA_UNIVERSAL" "$KANATA_ENGINE_MACOS/kanata"
 fi
 
 # Remove legacy symlink if present
@@ -535,6 +550,13 @@ resign_nested_identifiers() {
             --sign "$sign_id" \
             "$CLI_EXEC" || echo "⚠️  Failed to re-sign keypath-cli with com.keypath.KeyPath.CLI identifier"
     fi
+    if [[ "$BUILD_SCOPE" == "full" ]]; then
+        codesign --force "${runtime_flags[@]}" "${LOCAL_CODESIGN_FLAGS[@]}" --sign "$sign_id" "$KANATA_ENGINE_APP"
+        codesign --force "${runtime_flags[@]}" "${LOCAL_CODESIGN_FLAGS[@]}" --sign "$sign_id" \
+            --identifier com.keypath.kanata-simulator "$SIMULATOR_DST"
+        codesign --force "${runtime_flags[@]}" "${LOCAL_CODESIGN_FLAGS[@]}" --sign "$sign_id" \
+            --identifier com.keypath.kanata-host-bridge "$KANATA_HOST_BRIDGE_DST"
+    fi
     codesign --force "${runtime_flags[@]}" "${LOCAL_CODESIGN_FLAGS[@]}" --sign "$sign_id" --entitlements "$ENTITLEMENTS" "$APP_BUNDLE"
 }
 
@@ -569,6 +591,15 @@ if ! codesign --verify --strict "$APP_BUNDLE" 2>/dev/null; then
     echo "   Try a full build: ./build.sh"
     log_build_event "SIGN_VERIFY_FAILED"
     exit 1
+fi
+
+if [[ "$BUILD_SCOPE" == "full" ]]; then
+    for artifact in "$KANATA_ENGINE_APP" "$SIMULATOR_DST" "$KANATA_HOST_BRIDGE_DST" "$CLI_EXEC"; do
+        codesign --verify --strict "$artifact"
+    done
+    if [[ "$SIGNING_IDENTITY" == "Developer ID Application:"* ]]; then
+        "$SCRIPT_DIR/verify-identity-contract.sh" --app "$APP_BUNDLE"
+    fi
 fi
 
 # Restart the app only if it was running when deploy began.
