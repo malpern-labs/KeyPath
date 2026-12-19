@@ -41,7 +41,6 @@ source "$SCRIPT_DIR/lib/test-deadline.sh"
 keypath_use_selected_xcode
 source "$SCRIPT_DIR/lib/test-bridge.sh"
 keypath_prepare_test_bridge "$PROJECT_DIR"
-TIMEOUT_SECONDS=${TIMEOUT_SECONDS:-240}
 ALLOW_RUNNER_CRASH_SUCCESS=${KEYPATH_ALLOW_TEST_RUNNER_CRASH_SUCCESS:-0}
 ALLOW_NONZERO_TEST_SUCCESS=${KEYPATH_ALLOW_NONZERO_TEST_SUCCESS:-0}
 RUNNER_START_SECONDS="$(date +%s)"
@@ -58,6 +57,17 @@ TEST_FILTER="${KEYPATH_TEST_FILTER:-${TEST_FILTER:-}}"
 TEST_SKIP="${KEYPATH_TEST_SKIP:-${TEST_SKIP:-}}"
 TEST_PREBUILD="${KEYPATH_TEST_PREBUILD:-1}"
 TEST_DISABLE_XCTEST="${KEYPATH_TEST_DISABLE_XCTEST:-0}"
+# Full local suites can spend more than four minutes in XCTest alone.
+# Match the fleet gate. Keep focused checks short and let CI own its settings.
+if [[ "$TEST_LANE" == full && -z "$TEST_FILTER$TEST_SKIP" &&
+      -z "${CI:-}${GITHUB_ACTIONS:-}${RUNNER_ENVIRONMENT:-}${CI_ENVIRONMENT:-}" &&
+      ! "${SWIFT_TEST_ARGS:-}" =~ (^|[[:space:]])(--filter|--skip|-s)(=|[[:space:]]|$) ]]; then
+  TIMEOUT_SECONDS=${TIMEOUT_SECONDS:-1200}
+  if [[ ${#EXTRA_TEST_ARGS[@]} -eq 0 && "$TEST_DISABLE_XCTEST" != 1 && "${SNAPSHOT_RECORD:-0}" != 1 ]]; then
+    EXTRA_TEST_ARGS=(--parallel --num-workers 4)
+  fi
+fi
+TIMEOUT_SECONDS=${TIMEOUT_SECONDS:-240}
 TEST_RESET_MODULE_CACHE="${KEYPATH_TEST_RESET_MODULE_CACHE:-0}"
 LOG="${KEYPATH_TEST_LOG:-$PROJECT_DIR/test_output.safe.txt}"
 BUILD_LOG="${KEYPATH_TEST_BUILD_LOG:-$LOG.build}"

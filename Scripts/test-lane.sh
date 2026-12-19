@@ -66,7 +66,10 @@ run_safe_lane() {
   export KEYPATH_TEST_FILTER="${KEYPATH_TEST_FILTER:-$default_filter}"
   export KEYPATH_TEST_LOG="${KEYPATH_TEST_LOG:-$default_log}"
   export KEYPATH_TEST_RESET_MODULE_CACHE="${KEYPATH_TEST_RESET_MODULE_CACHE:-$default_reset_module_cache}"
-  export TIMEOUT_SECONDS="${TIMEOUT_SECONDS:-$default_timeout}"
+  # The safe runner owns the local full default and detects focused overrides.
+  if [[ "$lane" != full || -n "${CI:-}${GITHUB_ACTIONS:-}${RUNNER_ENVIRONMENT:-}${CI_ENVIRONMENT:-}" ]]; then
+    export TIMEOUT_SECONDS="${TIMEOUT_SECONDS:-$default_timeout}"
+  fi
 
   if [ -z "$KEYPATH_TEST_FILTER" ]; then
     unset KEYPATH_TEST_FILTER
