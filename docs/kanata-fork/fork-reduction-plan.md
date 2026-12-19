@@ -8,7 +8,7 @@ upstreamed or dropped, and which must stay local.
 See also `External/kanata/docs/keypath-fork-status.md` for the branch model
 and full inventory.
 
-## Current fork commits (as of 2026-05-15)
+## Historical fork commits (2026-05-15)
 
 15 commits on `keypath/bundled` on top of `upstream/main`.
 

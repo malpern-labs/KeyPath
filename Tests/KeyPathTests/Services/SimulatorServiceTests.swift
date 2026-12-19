@@ -3,6 +3,25 @@ import KeyPathRulesCore
 @preconcurrency import XCTest
 
 final class SimulatorServiceTests: XCTestCase {
+    func testSimulatorKeypadNamesAcrossLayerChange() async throws {
+        let simulator = try SimulatorService.forTesting(simulatorPath: SimulatorFixture.requirePath())
+        let config = try simulatorConfig("""
+        (defsrc a b c)
+        (deflayer base (layer-while-held nav) b c)
+        (deflayer nav _ kprt NumpadEqual)
+        """)
+        let result = try await simulator.simulateRaw(
+            simContent: "d:a t:20 d:b t:20 u:b t:20 d:c t:20 u:c t:20 u:a t:20",
+            configPath: config
+        )
+        let outputs = result.events.compactMap { event -> String? in
+            guard case let .output(_, action, key) = event else { return nil }
+            return action.symbol + KeyPress(baseKey: key, modifiers: [], keyCode: 0).displayString
+        }
+        XCTAssertEqual(outputs, ["↓⌤", "↑⌤", "↓KP=", "↑KP="])
+        XCTAssertEqual(result.finalLayer, "base")
+    }
+
     // MARK: - JSON Parsing Tests
 
     func testParseSimulationResult() throws {

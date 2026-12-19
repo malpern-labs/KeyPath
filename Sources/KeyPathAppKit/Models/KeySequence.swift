@@ -143,8 +143,10 @@ public struct KeyPress: Codable, Equatable, Sendable {
         // Numpad
         case "clear":
             "⌧"
-        case "kpenter":
+        case "kpenter", "kprt":
             "⌤"
+        case "numpadequal":
+            "KP="
         case let kp where kp.hasPrefix("kp"):
             "KP" + kp.dropFirst(2)
         // Unknown keys (key123 format)
