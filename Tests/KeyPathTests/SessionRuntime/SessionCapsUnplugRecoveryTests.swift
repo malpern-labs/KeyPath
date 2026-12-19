@@ -276,6 +276,16 @@ final class SessionCapsUnplugRecoveryTests: XCTestCase {
 
     // MARK: Stuck-key snapshot
 
+    func testEnabledTapAndAggregateCountsDoNotVerifyKeyboardDelivery() {
+        for count: UInt64 in [0, 7] {
+            let report = SessionRuntimeReport(nonce: UUID().uuidString, pid: 4242, uid: 501, state: .running, accessibility: true,
+                                              effectiveInputAccess: true, tapActive: true, inputCount: count, outputCount: count)
+            let lines = StuckKeyRecoveryService.runtimeEvidenceLines((report, true))
+            XCTAssertTrue(lines.contains("tap_active: true"))
+            XCTAssertTrue(lines.contains("per_keyboard_delivery: unknown (session counters are aggregate)"))
+        }
+    }
+
     func testSnapshotAttachesTheSessionWorkerReport() {
         let report = SessionRuntimeReport(nonce: "n", pid: 4242, uid: 501, state: .failed, accessibility: true,
                                           effectiveInputAccess: true, tapActive: false, inputCount: 7, outputCount: 5, failure: "output-queue-overrun",

@@ -121,22 +121,12 @@ final class ServiceLifecycleCoordinator {
         return sessionRecoveryRefusal
     }
 
-    /// Intentional-transition gate (#625). While we are deliberately stopping kanata,
-    /// the dying process may emit one last `InputGrab active=false` on its still-open
-    /// socket — that is benign and must NOT trigger auto-recovery. Depth-counted so an
-    /// overlapping stop composes correctly; a short trailing grace swallows the late
-    /// last-gasp event after the stop call returns.
-    ///
-    /// Deliberately scoped to the STOP phase only, and the trailing grace is cleared at
-    /// the top of `startKanata`: the start phase of a restart stays un-gated so a genuine
-    /// post-start grab failure (the #625 race) from the freshly started kanata is still
-    /// caught and recovered, rather than masked as a benign transition.
+    /// Nested stops and their trailing grace suppress transient reload failures.
     private var intentionalStopDepth = 0
     private var stopGraceUntil: Date?
     private let intentionalStopGrace: TimeInterval = 2.0
 
-    /// True while an intentional kanata stop is in progress (or within the short grace
-    /// window after one). Read by RuntimeCoordinator before acting on a grab failure.
+    /// True during an intentional stop or its trailing grace period.
     var isIntentionalTransitionInProgress: Bool {
         if intentionalStopDepth > 0 { return true }
         if let until = stopGraceUntil, Date() < until { return true }

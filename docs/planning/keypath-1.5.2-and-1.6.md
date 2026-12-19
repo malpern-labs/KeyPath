@@ -37,12 +37,19 @@ Update this table in every batch. Link the PRs, record the revision actually tes
 | 24 · Kanata 1.13 | [Fork #37](https://github.com/malpern/kanata/pull/37) advanced `48694a1` to `423a43e` by fast-forward. Replayed KeyPath changes on upstream main `22ddbd0`. Upstream now supplies Windows gamepad passthrough, simulator JSON and macOS VID/PID listing. | [KeyPath #1758](https://github.com/malpern-labs/KeyPath/pull/1758) passed the Mini suite and signed guest remap. Signed Air installation verified at `ed40dedb` after #1758–1760. |
 | 25 · Production worker and importer safety | Signed virtual remap passed through cold relaunch. Linux and Air simulator outputs matched. ESP32 captured two of four cases before a counter mismatch. | Experimental modifier import stays disabled. |
 | 26 · Development loop | [Scheduling and lab workflow](../ITERATION_WORKFLOW.md#scheduling-a-committed-change) routes committed changes to Linux and an eligible Mac. | Mini controller contention passed. Verify live warm replacement during the next authorized lab run. |
+| 27 · Retired runtime cleanup | Remove obsolete grab reporting and bridge sink exports. Keep standalone Kanata recovery and session supervision. | Verify Swift, Rust, packaged exports and guest remap. |
+
+### Batch 27 · December 19 · Session health and bridge cleanup
+
+- The pinned bridge starts the processing loop directly. The native grab cache is never populated. Remove its clients and keep [session health evidence](../adr/adr-046-session-engine-control-channel.md) distinct from per-keyboard delivery.
+- Fork `07380743` restores the upstream ten-second wait. Keep the native managed-repeat safeguards, shared event ordering and transitive driver pin. The macOS standalone build and Rust checks passed, including 50 bridge tests on the new pin.
+- Mini base verification failed after metadata drift. Requalify through the lab before using the prepared guest. Do not change its trusted fingerprint in place.
 
 ### Batch 26 · December 19 · Development loop
 
 - The combined dispatcher at `b7e8e388` sent the portable lane to Linux and selected the Air when the Mini was unavailable. The Air admitted the full safe gate after 6.02 s of sampling and 0.035 s of slot wait. The evaluator independently reads job attempts, wait times, failures and completion times. Keep CI and guest timings separate.
 - Linux completed 37 Python tests, syntax checks for 83 scripts and 525 simulator runs in 28.27 s including checkout and cleanup. The simulator took 0.665 s. Cargo reused dependencies but rebuilt local crates in 25.10 s in a fresh worktree. Same-directory warm checks took 1.62 s. Compare identical worktree conditions before claiming cache savings.
-- The archived signed build from batch 25 passed offline integrity checks. Warm handoff used fakes. Both Mini runners recovered after a reboot. The Mini verified the signed ZIP, refused a second controller while reserved and allowed reacquisition after release. No guest or physical input this batch. The batch 25 offline counter model accepted two real and two synthetic traces and rejected twelve altered receipts. Physical Shift-A and final Q are still open.
+- The archived signed build from batch 25 passed offline integrity checks. Warm handoff used fakes. Both Mini runners recovered after a reboot. The Mini verified the signed ZIP, refused a second controller while reserved and allowed reacquisition after release. A daily guest failed base selection before installation and was closed with cleanup verified. No physical input was sent. The batch 25 offline counter model accepted two real and two synthetic traces and rejected twelve altered receipts. Physical Shift-A and final Q are still open.
 
 ### Batch 25 · December 19 · Physical input and development throughput
 

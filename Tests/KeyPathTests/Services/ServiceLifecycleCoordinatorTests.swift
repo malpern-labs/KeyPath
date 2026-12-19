@@ -575,15 +575,11 @@ final class ServiceLifecycleCoordinatorTests: KeyPathTestCase {
     // MARK: - Intentional-transition gate (#625)
 
     func testNotInIntentionalTransitionWhenIdle() {
-        // A fresh coordinator that hasn't stopped anything is not transitioning, so a
-        // grab failure observed now is genuine and eligible for recovery.
         XCTAssertFalse(coordinator.isIntentionalTransitionInProgress)
     }
 
     func testIntentionalTransitionFlagSetDuringStop() async {
-        // The flag must be closed *while the stop runs*, so a benign `active=false`
-        // from the dying kanata is suppressed. We observe it from the onStateChanged
-        // callback, which fires inside stopKanata before its `defer` opens the grace.
+        // Observe the gate inside stopKanata before the trailing grace begins.
         var seenDuringStop: Bool?
         coordinator.onStateChanged = { [unowned self] in
             if seenDuringStop == nil {
@@ -598,8 +594,6 @@ final class ServiceLifecycleCoordinatorTests: KeyPathTestCase {
     }
 
     func testIntentionalTransitionGraceHoldsBrieflyAfterStop() async {
-        // Immediately after stop returns, the short trailing grace keeps the gate closed
-        // so a late last-gasp `active=false` from the just-killed kanata is still suppressed.
         _ = await coordinator.stopKanata(reason: "test")
         XCTAssertTrue(
             coordinator.isIntentionalTransitionInProgress,
@@ -608,9 +602,7 @@ final class ServiceLifecycleCoordinatorTests: KeyPathTestCase {
     }
 
     func testStartClearsLingeringStopGrace() async {
-        // The stop-grace exists only to swallow the OLD process's last gasp. Once a new
-        // start begins (e.g. the start phase of a restart), the grace must end so a
-        // genuine `active=false` from the freshly started kanata is NOT masked as benign.
+        // Transport failures from a new worker must remain visible.
         _ = await coordinator.stopKanata(reason: "stop for restart")
         XCTAssertTrue(coordinator.isIntentionalTransitionInProgress, "Grace armed after stop")
 
@@ -618,7 +610,7 @@ final class ServiceLifecycleCoordinatorTests: KeyPathTestCase {
 
         XCTAssertFalse(
             coordinator.isIntentionalTransitionInProgress,
-            "Starting a new kanata must clear the stale stop-grace so post-start grab failures are caught"
+            "Starting a new kanata must clear the stale stop-grace so post-start reload failures are caught"
         )
     }
 

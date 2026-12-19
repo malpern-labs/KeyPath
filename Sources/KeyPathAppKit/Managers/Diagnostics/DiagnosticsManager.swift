@@ -40,12 +40,4 @@ final class DiagnosticsManager {
         let processStatus = await processStatusProvider()
         return await healthMonitor.checkServiceHealth(processStatus: processStatus)
     }
-
-    func recordGrabFailureAndDecideRecovery() async -> GrabRecoveryDecision {
-        await healthMonitor.recordGrabFailureAndDecideRecovery()
-    }
-
-    func recordGrabSuccess() async {
-        await healthMonitor.recordGrabSuccess()
-    }
 }

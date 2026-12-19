@@ -30,6 +30,12 @@ def main() -> int:
         print(f"failed to load bridge dylib: {exc}", file=sys.stderr)
         return 1
 
+    for suffix in ("initialize_output_sink", "output_ready", "wait_until_output_ready", "emit_key"):
+        symbol = "keypath_kanata_bridge_" + suffix
+        if hasattr(bridge, symbol):
+            print(f"retired bridge export: {symbol}", file=sys.stderr)
+            return 1
+
     bridge.keypath_kanata_bridge_version.restype = ctypes.c_char_p
     bridge.keypath_kanata_bridge_default_cfg_count.restype = ctypes.c_size_t
     bridge.keypath_kanata_bridge_validate_config.argtypes = [

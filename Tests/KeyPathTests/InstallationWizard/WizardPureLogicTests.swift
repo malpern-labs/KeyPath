@@ -90,7 +90,7 @@ final class WizardPureLogicTests: XCTestCase {
                                    kanataTCPResponding: false,
                                    kanataRunning: false,
                                    kanataInputCaptureReady: false,
-                                   kanataInputCaptureIssue: "kanata-failed-to-grab-keyboard")
+                                   kanataInputCaptureIssue: "tap-disabled-observed")
         )
 
         XCTAssertEqual(context.installerStateMatrixRow, .sessionRuntimeStopped)
@@ -162,7 +162,7 @@ final class WizardPureLogicTests: XCTestCase {
                                                       kanataTCPResponding: false,
                                                       kanataRunning: false,
                                                       kanataInputCaptureReady: false,
-                                                      kanataInputCaptureIssue: "kanata-failed-to-grab-keyboard")
+                                                      kanataInputCaptureIssue: "tap-disabled-observed")
         let fixtures = [
             DecisionFixture(
                 name: "healthy repair",

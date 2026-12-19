@@ -15,7 +15,7 @@ struct SystemContextBuilder {
     var kanataRunning: Bool?
     var kanataInputCaptureReady: Bool = true
     /// The input-capture failure reason surfaced when not ready (#624 attribution).
-    /// Defaults to the built-in-keyboard permission reason; set to a grab-failure
+    /// Defaults to the built-in-keyboard permission reason; set to a tap failure
     /// reason, or explicitly nil, to exercise the other branches.
     var kanataInputCaptureIssue: String? = "kanata-cannot-open-built-in-keyboard"
     var componentsInstalled: Bool = false

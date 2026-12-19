@@ -21,10 +21,6 @@ bool keypath_kanata_bridge_passthru_modifier_sequence_is_idle(void *runtime);
 bool keypath_kanata_bridge_passthru_physical_shift_trigger(void *runtime);
 int keypath_kanata_bridge_passthru_identity_modifier_owners(void *runtime, unsigned int usage);
 void *keypath_kanata_bridge_create_runtime(const char *config_path, char *error_buffer, size_t error_buffer_len);
-bool keypath_kanata_bridge_initialize_output_sink(char *error_buffer, size_t error_buffer_len);
-bool keypath_kanata_bridge_output_ready(void);
-bool keypath_kanata_bridge_wait_until_output_ready(unsigned long long timeout_millis);
-bool keypath_kanata_bridge_emit_key(unsigned int usage_page, unsigned int usage, bool is_key_down, char *error_buffer, size_t error_buffer_len);
 size_t keypath_kanata_bridge_runtime_layer_count(const void *runtime);
 void keypath_kanata_bridge_destroy_runtime(void *runtime);
 /// control_fd: a bound, listening Unix-domain socket the bridge takes ownership of, or -1.
