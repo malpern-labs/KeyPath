@@ -259,122 +259,138 @@ private struct LauncherMappingRow: View {
         mapping.userDescription ?? mapping.action.displayName
     }
 
+    private var deleteButton: some View {
+        Button {
+            // Get screen coordinates for the poof animation
+            if let onPoofAt, let window = NSApp.keyWindow {
+                // Convert the row's center to screen coordinates
+                let windowFrame = window.frame
+                let rowCenter = CGPoint(
+                    x: deleteButtonFrame.midX,
+                    y: deleteButtonFrame.midY
+                )
+                // Convert from SwiftUI coordinates (origin top-left) to screen (origin bottom-left)
+                let screenPoint = NSPoint(
+                    x: windowFrame.origin.x + rowCenter.x,
+                    y: windowFrame.origin.y + windowFrame.height - rowCenter.y
+                )
+                onPoofAt(screenPoint)
+            } else {
+                onDelete?()
+            }
+        } label: {
+            Image(systemName: "trash")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("overlay-launcher-delete-\(mapping.key)")
+        .help("Delete")
+        .accessibilityLabel(Text("Delete \(displayName)"))
+        .background(
+            GeometryReader { geo in
+                Color.clear.preference(
+                    key: FramePreferenceKey.self,
+                    value: geo.frame(in: .global)
+                )
+            }
+        )
+        .onPreferenceChange(FramePreferenceKey.self) { frame in
+            deleteButtonFrame = frame
+        }
+    }
+
     private var rowOpacity: Double {
         let baseOpacity = isEnabled ? 1.0 : 0.5
         return baseOpacity * Double(1 - fadeAmount * 0.5)
     }
 
+    private var launcherIcon: some View {
+        // Icon or Checkbox (checkbox replaces icon on hover)
+        Group {
+            if isHovering {
+                // Checkbox toggle on hover (replaces icon)
+                Toggle("", isOn: $isEnabled)
+                    .toggleStyle(.checkbox)
+                    .labelsHidden()
+                    .controlSize(.small)
+                    .frame(width: 16, height: 16)
+                    .accessibilityIdentifier("overlay-launcher-toggle-\(mapping.key)")
+                    .accessibilityLabel("Toggle \(displayName)")
+            } else if let icon {
+                Image(nsImage: icon)
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: 16, height: 16)
+                    .clipShape(RoundedRectangle(cornerRadius: 3))
+                    .saturation(Double(1 - fadeAmount)) // Monochromatic when faded
+            } else {
+                Image(systemName: fallbackIcon)
+                    .font(.footnote)
+                    .frame(width: 16, height: 16)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var keyBadge: some View {
+        // Key badge (far right) - dimmed when disabled
+        Text(displayKey.uppercased())
+            .font(.caption2.monospaced().weight(.bold))
+            .foregroundStyle(.white)
+            .frame(width: 18, height: 18)
+            .background(
+                RoundedRectangle(cornerRadius: 3)
+                    .fill(isEnabled ? Color.accentColor : Color.gray)
+            )
+    }
+
+    private var rowContent: some View {
+        HStack(spacing: 8) {
+            launcherIcon
+
+            // Name - strikethrough when disabled
+            Text(displayName)
+                .font(.caption)
+                .foregroundStyle(isEnabled ? .primary : .secondary)
+                .strikethrough(!isEnabled, color: .secondary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+
+            Spacer(minLength: 0)
+
+            // Delete button on hover (before key badge)
+            if isHovering, onPoofAt != nil || onDelete != nil {
+                deleteButton
+            }
+
+            keyBadge
+        }
+        .opacity(rowOpacity)
+        .padding(.horizontal, 6)
+        .padding(.vertical, 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .background(
+            RoundedRectangle(cornerRadius: 4)
+                .fill(isHovering ? Color.white.opacity(0.06) : Color.clear)
+        )
+    }
+
     var body: some View {
         Button(action: { onTap() }) {
-            HStack(spacing: 8) {
-                // Icon or Checkbox (checkbox replaces icon on hover)
-                Group {
-                    if isHovering {
-                        // Checkbox toggle on hover (replaces icon)
-                        Toggle("", isOn: $isEnabled)
-                            .toggleStyle(.checkbox)
-                            .labelsHidden()
-                            .controlSize(.small)
-                            .frame(width: 16, height: 16)
-                            .accessibilityIdentifier("overlay-launcher-toggle-\(mapping.key)")
-                            .accessibilityLabel("Toggle \(displayName)")
-                    } else if let icon {
-                        Image(nsImage: icon)
-                            .resizable()
-                            .aspectRatio(contentMode: .fit)
-                            .frame(width: 16, height: 16)
-                            .clipShape(RoundedRectangle(cornerRadius: 3))
-                            .saturation(Double(1 - fadeAmount)) // Monochromatic when faded
-                    } else {
-                        Image(systemName: fallbackIcon)
-                            .font(.footnote)
-                            .frame(width: 16, height: 16)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
-                // Name - strikethrough when disabled
-                Text(displayName)
-                    .font(.caption)
-                    .foregroundStyle(isEnabled ? .primary : .secondary)
-                    .strikethrough(!isEnabled, color: .secondary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-
-                Spacer(minLength: 0)
-
-                // Delete button on hover (before key badge)
-                if isHovering, onPoofAt != nil || onDelete != nil {
-                    Button {
-                        // Get screen coordinates for the poof animation
-                        if let onPoofAt, let window = NSApp.keyWindow {
-                            // Convert the row's center to screen coordinates
-                            let windowFrame = window.frame
-                            let rowCenter = CGPoint(
-                                x: deleteButtonFrame.midX,
-                                y: deleteButtonFrame.midY
-                            )
-                            // Convert from SwiftUI coordinates (origin top-left) to screen (origin bottom-left)
-                            let screenPoint = NSPoint(
-                                x: windowFrame.origin.x + rowCenter.x,
-                                y: windowFrame.origin.y + windowFrame.height - rowCenter.y
-                            )
-                            onPoofAt(screenPoint)
-                        } else {
-                            onDelete?()
-                        }
-                    } label: {
-                        Image(systemName: "trash")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("overlay-launcher-delete-\(mapping.key)")
-                    .help("Delete")
-                    .accessibilityLabel("Delete \(displayName)")
-                    .background(
-                        GeometryReader { geo in
-                            Color.clear.preference(
-                                key: FramePreferenceKey.self,
-                                value: geo.frame(in: .global)
-                            )
-                        }
-                    )
-                    .onPreferenceChange(FramePreferenceKey.self) { frame in
-                        deleteButtonFrame = frame
-                    }
-                }
-
-                // Key badge (far right) - dimmed when disabled
-                Text(displayKey.uppercased())
-                    .font(.caption2.monospaced().weight(.bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 18, height: 18)
-                    .background(
-                        RoundedRectangle(cornerRadius: 3)
-                            .fill(isEnabled ? Color.accentColor : Color.gray)
-                    )
-            }
-            .opacity(rowOpacity)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 4)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-            .background(
-                RoundedRectangle(cornerRadius: 4)
-                    .fill(isHovering ? Color.white.opacity(0.06) : Color.clear)
-            )
+            rowContent
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("overlay-launcher-row-\(mapping.key)")
-        .accessibilityLabel("\(displayName), key \(displayKey)")
-        .accessibilityValue(isEnabled ? "enabled" : "disabled")
+        .accessibilityLabel(Text("\(displayName), key \(displayKey)"))
+        .accessibilityValue(isEnabled ? Text("enabled") : Text("disabled"))
         .accessibilityHint("Use the Edit, Enable, Disable, or Delete accessibility actions to manage this launcher.")
-        .accessibilityAction(named: "Edit") { onTap() }
-        .accessibilityAction(named: isEnabled ? "Disable" : "Enable") {
+        .accessibilityAction(named: Text("Edit")) { onTap() }
+        .accessibilityAction(named: isEnabled ? Text("Disable") : Text("Enable")) {
             isEnabled.toggle()
         }
-        .accessibilityAction(named: "Delete") { onDelete?() }
+        .accessibilityAction(named: Text("Delete")) { onDelete?() }
         .onHover { hovering in
             isHovering = hovering
             // Notify parent for keyboard highlighting
