@@ -42,6 +42,12 @@ release path for ordinary UI/code iteration.
 - Use Linux for portable checks and log analysis. The verified checkout and
   commands are in the [development workflow](docs/ITERATION_WORKFLOW.md).
 
+For trusted, clean, pushed task branches on the Air, use
+`python3 -B Scripts/fleet/fleet.py verify` for the full safe gate and concurrent
+Linux checks. See [scheduling and fixture reservations](docs/ITERATION_WORKFLOW.md#scheduling-a-committed-change).
+Keep local incremental tests under build-slot. Use the shared controller
+reservation for physical harnesses and preserve every per-input safety check.
+
 ### 1. Inner Loop: local development
 Use for Swift/UI changes while iterating:
 ```bash

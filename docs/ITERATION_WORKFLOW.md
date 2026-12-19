@@ -6,6 +6,37 @@
 | Mini | Required macOS CI, signed builds when the Air is busy, and desktop QA in the VM lab. |
 | Linux | Documentation, shell and Python checks, and analysis of sanitized test logs. Use Apple hardware for Xcode, SwiftUI/AppKit, Metal, signing, and live remap verification. |
 
+## Scheduling a committed change
+
+From the Air, commit and push your trusted task branch, then run the following in its clean worktree.
+
+```sh
+python3 -B Scripts/fleet/fleet.py status
+python3 -B Scripts/fleet/fleet.py verify --wait 180
+python3 -B Scripts/fleet/evaluate.py
+```
+
+`verify` runs the Linux portable checks and full safe Mac test gate concurrently. Both must succeed. Use `portable`, `full` or `focused --filter MyTests` for a single job. Keep uncommitted iterations local under build-slot. The scheduler uses fresh detached worktrees, so an incremental local check is often faster for small edits. Only use trusted source branches. Each destination fetches from its own origin and checks the requested commit. Authenticate SSH and Git on each machine first. No credentials or uncommitted changes are copied.
+
+The Air and Mini report system load per CPU, idle CPU, memory pressure, free memory, active build slots and an estimate of additional build-slot processes from the same account across projects. CI under clawd contributes to system load but has separate slots. Hosts with pressure, under 20% free memory, load of 1.5 or higher per core, under 15% idle CPU, queued wrappers or no spare slots sit out the next scheduling decision. The Mini is preferred for full runs at similar load. Slot acquisition still happens on the chosen Mac. Linux uses normalized load and available memory. These thresholds are starting points. Exit 75 means admission was unavailable when the wait expired. Inspect a failed or disconnected job before rerunning it. No automatic retry occurs after dispatch.
+
+The Linux lane checks generated keyboard data, portable Python and shell tests, Bash syntax, the pinned Rust simulator, keypad events and modifier matrices. The two overlap traces are diagnostic. Compare timeline hashes across matching revisions. The per-pin Cargo target reuses dependencies, though new worktree paths can recompile local crates. Keep a signed Mac comparison for engine changes.
+
+The independent evaluator reads `~/.local/state/keypath-fleet/runs.jsonl` on the Air. It reports commit-to-first-success and request-to-first-success per SHA, lane and filter. Commit time approximates implementation completion. Repeated requests count as retries. Scheduling includes probes, slot wait excludes checkout, total includes setup and cleanup. Missing completion records stay incomplete. The report covers dispatched local development jobs and excludes CI, lab and review. Use the separate lab stage timings for guest work.
+
+### Reusing a signed archive and reserving the ESP32
+
+On the Mini, use a trusted clean source receipt from the build, the original Developer ID ZIP and the daily session you own. Reuse applies to development only. Use the normal fresh-guest procedure for consent, installer and release work.
+
+```sh
+python3 -B Scripts/fleet/lab.py --commit "$sha" --installer "$archive" \
+  --source-identity "$receipt" --session "$session" --expect-lease "$lease"
+```
+
+Use `--check-only` without session and lease for offline verification. The helper checks archive and executable hashes, signature, team and embedded revision. It accepts only a verified replacement receipt bound to the lease. A bare baseline receipt is insufficient even for the same ZIP. Never retry an uncertain swap blindly. Close your guest with `vm-lab --host malpern@localhost keypath daily --close --expect-lease "$lease"` after the batch.
+
+Run `python3 -B Scripts/fleet/reservation.py` on the Mini for availability. This check releases the lock immediately. For an approved physical harness, wrap its existing guarded test body with `with guest_route(installed_lab(), lease, controller, wait=30):` from `Scripts.fleet.reservation`. Supply the actual transport for that lease. This acquires vm-lab's controller lock shared with Try Omarchy before checking host ownership and attaching. The same lock spans the test, detach and host verification. Do not acquire another lock inside the body. Only lock contention before admission is retried. The caller must still validate approval, lease, worker, exclusive routing, capture focus, secure input and all keys released before each sequence. Stop on uncertainty and inspect the route before cleanup. No command here sends keys.
+
 ## Parallel development
 
 Start with one lead and up to two other agents. Use fewer when work depends on a shared decision. Follow [AGENTS.md](../AGENTS.md) for repository gates and [PR invariants](process/agent-pr-invariants.md) for integration.
