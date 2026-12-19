@@ -38,6 +38,15 @@ Update this table in every batch. Link the PRs, record the revision actually tes
 | 25 · Production worker and importer safety | Signed virtual remap passed through cold relaunch. Linux and Air simulator outputs matched. ESP32 captured two of four cases before a counter mismatch. | Experimental modifier import stays disabled. |
 | 26 · Development loop | [Scheduling and lab workflow](../ITERATION_WORKFLOW.md#scheduling-a-committed-change) routes committed changes to Linux and an eligible Mac. | Mini controller contention passed. Warm replacement verified in batch 27. |
 | 27 · Retired runtime cleanup | [#1764](https://github.com/malpern-labs/KeyPath/pull/1764) merged and deployed on the Air. | Signed candidate passed virtual remapping through relaunch on macOS 27.3. |
+| 28 · Physical remapping and importer | Verify the signed batch 27 build with independent guest and worker observations. | The isolated Kanata 1.13 experiment passed save and cold bootstrap. Production admission remains off. |
+
+### Batch 28 · December 19 · Physical verification and deployment
+
+- Separate mapped input from native passthrough. With only Q mapped, expect two worker inputs and outputs per Q press and release, including Shift-Q. Shift-A should bypass the worker. Verify the entire guest sequence, flags and release state independently.
+- The evaluator found 8 waits across 134 Air jobs in four hours, totaling 902 seconds, and none across 53 Mini jobs. Neither Mac recorded a wait in the last hour. Route portable checks to Linux and reserve the Mini’s guest for interactive checks.
+- [Lab diagnostics #54](https://github.com/malpern/vm-lab/pull/54) passed 77 tests and CI. Failed calibration reads now record the error class, timing and retry decision without capturing guest text or replaying input.
+- Local importer trial on KeyPath `8cec1b66` and Kanata `07380743` passed 287 offline replays and 49 Rust checks. Both the offline and restricted guest bridges passed the same 20 Swift checks, including cold regeneration. Across 28 fixtures the production bridge accepted only the plain control. The restricted bridge also accepted the exact generated trial. Physical pre-held startup, wake, device loss and suppressed modifier flags still need a separate signed trial.
+- Linux finished portable validation in 29 s, including 525 simulator traces in 0.68 s. Rust compilation accounted for 25 s.
 
 ### Batch 27 · December 19 · Session health and bridge cleanup
 
