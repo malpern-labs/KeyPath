@@ -4,6 +4,10 @@ December 13, 2026 · Source review at [550f25d96](https://github.com/malpern-lab
 
 **First milestone** — Select F, add Hold using the existing recorder or picker, remove just Hold and undo. Prove that the tap survives each edit, regeneration and reopening. Keep a plain key simple. Require the same checks before enabling another behavior or scope. This is a proposed test plan. No 1.7 timing or acceptance results have been collected here.
 
+## Signed baseline · December 19
+
+On macOS 27.3, File → Mapper in the signed c02df6c4 candidate showed the keyboard next to A → A, with Tap under the input and Keystroke under the output. The Home Row Mods row sat below. The VM frame captured the panel even though the automation window list omitted it. This establishes appearance only. Repeat with F selected and measure the first milestone above before judging the proposed interaction. Capture the whole guest frame when the panel is missing from window enumeration.
+
 ## Start with the actual save path
 
 - [Conflict and save](https://github.com/malpern-labs/KeyPath/blob/550f25d96/Tests/KeyPathTests/MapperConflictAndSaveTests.swift) and MapperMultiTapTests cover editor state, conflict choices and numbered steps. MapperAutosaveVisibilityTests checks declined saves. MapperViewModelAppSpecificTests exercises the app store and generator.
