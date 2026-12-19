@@ -31,7 +31,7 @@ enum RulesRecommendationEngine {
         )
         maybeAdd(
             RuleCollectionIdentifier.capsLockRemap,
-            reason: String(localized: "Most popular: turn Caps Lock into Escape + Hyper for instant shortcuts.")
+            reason: String(localized: "Choose what Caps Lock does when you tap or hold it.")
         )
         maybeAdd(
             RuleCollectionIdentifier.windowSnapping,
