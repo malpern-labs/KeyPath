@@ -166,7 +166,7 @@ public enum ServiceStatusEvaluator {
                 }
             }
             // Any error/critical daemon issue is a true service failure (e.g. the
-            // #624 grab failure: kanata running but not capturing input) — the
+            // session worker reporting a disabled tap) — the
             // service must not render "running" green over it. The severity filter
             // above keeps warning-level daemon issues (e.g. status-check timeout)
             // from blocking.

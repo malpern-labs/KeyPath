@@ -3,8 +3,8 @@ import KeyPathCore
 
 /// Detects stuck keys (infinite autorepeat after kanata dies) and captures diagnostics.
 ///
-/// When kanata crashes or hangs while a key is held, vhiddaemon never receives the key-up
-/// event, causing macOS to generate infinite autorepeat. This service monitors for that
+/// If the session worker exits before posting a key-up, macOS can keep repeating
+/// the held key. This service monitors for that
 /// condition via AutorepeatMismatch correlations, writes an incident snapshot, and surfaces
 /// the incident for a user-initiated repair. It must not restart Kanata from this background
 /// monitor.
@@ -210,6 +210,8 @@ final class StuckKeyRecoveryService {
         lines.append("report_timestamp: \(ISO8601DateFormatter().string(from: report.timestamp))")
         lines.append("failure: \(report.failure ?? "none")")
         lines.append("retirement_reason: \(report.retirementReason ?? "none")")
+        // The worker counts successful engine submissions, including synthetic inputs.
+        lines.append("per_keyboard_delivery: unknown (session counters are aggregate)")
         lines.append("tap_active: \(report.tapActive)")
         lines.append("accessibility: \(report.accessibility) input_access: \(report.effectiveInputAccess)")
         lines.append("input_count: \(report.inputCount) output_count: \(report.outputCount)")

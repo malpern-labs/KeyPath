@@ -5,6 +5,20 @@
 **Supersedes:** [ADR-013](adr-013-tcp-without-auth.md)
 **Tracking:** [#1354](https://github.com/malpern-labs/KeyPath/issues/1354) (closed by #1413)
 
+## Session health and input evidence (1.6)
+
+The worker owns the Core Graphics tap and posts output. The host bridge injects
+events into Kanata's processing loop. It never starts the native device loop
+that could populate the old grab-status cache. The session protocol therefore
+omits grab queries and broadcasts. Tap disablement, Secure Input, permission
+loss and stale heartbeats belong to worker supervision. Silence alone cannot
+distinguish an idle keyboard from one delivering no events. Aggregate counters
+measure engine activity. Verify a particular keyboard with a controlled input
+and its expected output.
+
+The bridge exports no DriverKit sink API. Kanata still depends on the macOS
+crate for standalone support. This build dependency requires no driver install.
+
 ## Context
 
 ADR-013 accepted an unauthenticated JSON control port on `127.0.0.1:37001`. The
@@ -40,7 +54,6 @@ Commands the server accepts (`tcp_protocol/src/lib.rs`, `ClientMessage`):
 | `Hello` | Version and capability list | Yes |
 | `RequestLayerNames`, `RequestFakeKeyNames`, `RequestCurrentLayerName` | Read layer and virtual-key names | Yes |
 | `RequestCurrentLayerInfo` | Returns the current layer's **config text** | Yes (overlay/inspector) |
-| `RequestInputGrab` | Read whether input is seized, and which devices | Yes |
 | `ChangeLayer { new }` | Switch the active layer | Yes |
 | `ActOnFakeKey { name, action }` | Press, release, tap or toggle any virtual key defined in the loaded config. A virtual key runs whatever the config binds to it: key output, macros, layer changes, `push-msg` | Yes (`keypath://fakekey`, inspector) |
 | `SetMouse { x, y }` | Move the pointer to absolute coordinates | No |
@@ -58,7 +71,7 @@ Events broadcast to **every** connected client (`Kanata::start_notification_loop
   with timestamps this is a keystroke log of everything typed outside
   Secure Input contexts.
 - `LayerChange`, `HoldActivated`, `TapActivated`, `ChordResolved`,
-  `TapDanceResolved`, `InputGrab`, and `MessagePush`, which carries the
+  `TapDanceResolved`, and `MessagePush`, which carries the
   `keypath://…` action URIs the config emits.
 
 `cmd` is compiled out (`Scripts/build-kanata.sh`, #879), so a config cannot run
@@ -68,7 +81,7 @@ shell commands inside the engine.
 
 | Client | What it sends or reads |
 |---|---|
-| `KanataEventListener` (app) | Persistent connection. Reads `KeyInput`, layer and tap-hold events, `InputGrab`. Dispatches every `MessagePush` that parses as a `keypath://` URI to `RuleCollectionsManager.handleActionURI`, which calls `ActionDispatcher.shared.dispatch` |
+| `KanataEventListener` (app) | Persistent connection. Reads `KeyInput`, layer, Caps Word and tap-hold events. Dispatches every `MessagePush` that parses as a `keypath://` URI to `RuleCollectionsManager.handleActionURI`, which calls `ActionDispatcher.shared.dispatch` |
 | `KanataTCPClient` via `ConfigReloadCoordinator`, `ConfigHotReloadService`, `ReloadSafetyMonitor` | `Hello`, `Reload { wait }` |
 | `ActionDispatcher` (`keypath://fakekey/…`, `keypath://layer/…`) | `ActOnFakeKey`, `ChangeLayer` |
 | `VirtualKeysInspectorView`, `RuleCollectionsManager`, `AppContextService`, `HrmObservabilityService` | Virtual-key names, `ActOnFakeKey`, layer state |

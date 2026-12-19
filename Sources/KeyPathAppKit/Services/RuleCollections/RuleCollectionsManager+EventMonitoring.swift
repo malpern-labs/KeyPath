@@ -83,11 +83,6 @@ extension RuleCollectionsManager {
                         NotificationCenter.default.post(KanataCapabilitiesUpdate(capabilities: capabilities))
                     }
                 },
-                onGrabStatus: { active, reason in
-                    await MainActor.run {
-                        NotificationCenter.default.post(KanataGrabStatus(active: active, reason: reason))
-                    }
-                },
                 onCapsWordChanged: { active in
                     await MainActor.run {
                         NotificationCenter.default.post(KanataCapsWordChange(active: active))

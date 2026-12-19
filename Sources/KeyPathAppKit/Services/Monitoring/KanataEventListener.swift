@@ -378,7 +378,6 @@ actor KanataEventListener {
     private var tapDanceResolvedHandler: (@Sendable (KanataTapDanceResolution) async -> Void)?
     private var hrmTraceHandler: (@Sendable (KanataHrmTraceEvent) async -> Void)?
     private var capabilitiesUpdatedHandler: (@Sendable ([String]) async -> Void)?
-    private var grabStatusHandler: (@Sendable (_ active: Bool, _ reason: String?) async -> Void)?
     private var capsWordChangedHandler: (@Sendable (Bool) async -> Void)?
     /// Capabilities advertised by Kanata in HelloOk (normalized to dash-case, e.g. "hold-activated").
     private var capabilities: Set<String> = []
@@ -404,7 +403,6 @@ actor KanataEventListener {
     ///   - onTapDanceResolved: Called when a tap-dance resolves to an action
     ///   - onHrmTrace: Called when an HRM trace decision event is received
     ///   - onCapabilitiesUpdated: Called when HelloOk capabilities are received
-    ///   - onGrabStatus: Called when an authoritative `InputGrab` status is received (#625)
     ///   - onCapsWordChanged: Called when Caps Word turns on or off (#1658)
     func start(
         endpoint: KanataEngineEndpoint = .session,
@@ -419,7 +417,6 @@ actor KanataEventListener {
         onTapDanceResolved: (@Sendable (KanataTapDanceResolution) async -> Void)? = nil,
         onHrmTrace: (@Sendable (KanataHrmTraceEvent) async -> Void)? = nil,
         onCapabilitiesUpdated: (@Sendable ([String]) async -> Void)? = nil,
-        onGrabStatus: (@Sendable (_ active: Bool, _ reason: String?) async -> Void)? = nil,
         onCapsWordChanged: (@Sendable (Bool) async -> Void)? = nil
     ) async {
         if self.endpoint == endpoint, listenTask != nil { return }
@@ -437,7 +434,6 @@ actor KanataEventListener {
         tapDanceResolvedHandler = onTapDanceResolved
         hrmTraceHandler = onHrmTrace
         capabilitiesUpdatedHandler = onCapabilitiesUpdated
-        grabStatusHandler = onGrabStatus
         capsWordChangedHandler = onCapsWordChanged
         AppLogger.shared.log("🌐 [EventListener] Starting event listener on \(endpoint)")
         listenTask = Task(priority: .background) { [weak self] in
@@ -464,7 +460,6 @@ actor KanataEventListener {
         tapDanceResolvedHandler = nil
         hrmTraceHandler = nil
         capabilitiesUpdatedHandler = nil
-        grabStatusHandler = nil
         capsWordChangedHandler = nil
         capabilities.removeAll()
         isHrmTraceSubscribed = false
@@ -763,7 +758,6 @@ actor KanataEventListener {
             await subscribeToEventsIfSupported()
             await requestCapsWordIfSupported()
             await subscribeToHrmTraceIfSupported()
-            await requestInputGrabIfSupported()
             return
         }
 
@@ -785,24 +779,6 @@ actor KanataEventListener {
                 isAwaitingCapsWordState = false
                 await capsWordChangedHandler?(active)
             }
-            return
-        }
-
-        // Handle InputGrab events (authoritative keyboard-grab status from the
-        // bundled kanata fork, #630).
-        // Format: {"InputGrab":{"active":true,"devices":["..."]}}
-        //         {"InputGrab":{"active":false,"devices":[],"reason":"..."}}
-        // Ground truth from kanata's OS grab layer — immune to the VNC/"no keys
-        // seen" ambiguity.
-        if let inputGrab = json["InputGrab"] as? [String: Any],
-           let status = Self.parseInputGrab(from: inputGrab, observedAt: Date())
-        {
-            AppLogger.shared.log(
-                "🎛️ [EventListener] InputGrab active=\(status.active) devices=\(status.devices.count) reason=\(status.reason ?? "none")"
-            )
-            // Notify the recovery path (#625): active=false is an authoritative
-            // grab failure (up but not remapping); active=true clears it.
-            await grabStatusHandler?(status.active, status.reason)
             return
         }
 
@@ -985,7 +961,7 @@ actor KanataEventListener {
     /// Kanata sends a client only the events it subscribed to; by default that excludes
     /// key input and tap-hold, chord and tap-dance resolution.
     static let subscribedEvents = [
-        "LayerChange", "MessagePush", "ConfigFileReload", "InputGrab",
+        "LayerChange", "MessagePush", "ConfigFileReload",
         "HoldActivated", "TapActivated", "KeyInput", "ChordResolved", "TapDanceResolved",
     ]
 
@@ -1010,19 +986,6 @@ actor KanataEventListener {
         } catch {
             if self.activeConnection === activeConnection { isAwaitingCapsWordState = false }
             AppLogger.shared.debug("🌐 [EventListener] RequestCapsWord failed: \(error.localizedDescription)")
-        }
-    }
-
-    /// Ask kanata for current grab status after HelloOk; gated on the `input-grab` capability so older kanata is never sent the unknown message (it would disconnect).
-    private func requestInputGrabIfSupported() async {
-        guard capabilities.contains("input-grab") else { return }
-        guard let activeConnection else { return }
-        do {
-            try await send(jsonObject: ["RequestInputGrab": [:] as [String: String]], over: activeConnection)
-            AppLogger.shared.debug("🌐 [EventListener] Requested current InputGrab status")
-        } catch {
-            // Failing this query must not break layer/key event listening.
-            AppLogger.shared.debug("🌐 [EventListener] RequestInputGrab failed: \(error.localizedDescription)")
         }
     }
 
@@ -1054,20 +1017,6 @@ actor KanataEventListener {
             set.insert(normalized)
         }
         return set.sorted()
-    }
-
-    /// Parse the body of an `InputGrab` TCP message (#630).
-    /// Expects `{"active": Bool, "devices": [String], "reason": String?}`.
-    /// Returns nil when `active` is missing/malformed (defensive against an
-    /// older or unexpected schema). `devices` defaults to empty.
-    static func parseInputGrab(from body: [String: Any], observedAt: Date) -> KanataInputGrabStatus? {
-        guard let active = body["active"] as? Bool else { return nil }
-        return KanataInputGrabStatus(
-            active: active,
-            devices: (body["devices"] as? [String]) ?? [],
-            reason: body["reason"] as? String,
-            observedAt: observedAt
-        )
     }
 
     static func extractMessagePushMessages(from push: [String: Any]) -> [String]? {

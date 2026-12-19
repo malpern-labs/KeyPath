@@ -46,13 +46,6 @@ struct KanataCapabilitiesUpdate: NotificationCenter.MainActorMessage {
     let capabilities: [String]
 }
 
-struct KanataGrabStatus: NotificationCenter.MainActorMessage {
-    typealias Subject = NSObject
-
-    let active: Bool
-    let reason: String?
-}
-
 /// Caps Word turned on or off in the engine (#1658).
 struct KanataCapsWordChange: NotificationCenter.MainActorMessage {
     typealias Subject = NSObject

@@ -173,12 +173,6 @@ pub extern "C" fn keypath_kanata_bridge_validate_session_config_with_managed_cap
     }
 }
 
-#[cfg(target_os = "macos")]
-unsafe extern "C" {
-    #[link_name = "\u{1}__Z9init_sinkv"]
-    fn keypath_driverkit_init_sink() -> i32;
-}
-
 #[cfg(feature = "passthru-output-spike")]
 struct PassthruRuntime {
     runtime: Arc<parking_lot::Mutex<kanata_state_machine::Kanata>>,
@@ -804,110 +798,6 @@ pub extern "C" fn keypath_kanata_bridge_passthru_send_input(
         "passthru output spike feature is not enabled in this bridge build",
     );
     false
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn keypath_kanata_bridge_emit_key(
-    usage_page: u32,
-    usage: u32,
-    is_key_down: bool,
-    error_buffer: *mut c_char,
-    error_buffer_len: usize,
-) -> bool {
-    let mut event = karabiner_driverkit::DKEvent {
-        value: if is_key_down { 1 } else { 0 },
-        page: usage_page,
-        code: usage,
-        device_hash: 0,
-    };
-
-    match karabiner_driverkit::send_key(&mut event) {
-        0 => {
-            write_error(error_buffer, error_buffer_len, "");
-            true
-        }
-        1 => {
-            write_error(
-                error_buffer,
-                error_buffer_len,
-                &format!("unrecognized usage page/code: page={usage_page} usage={usage}"),
-            );
-            false
-        }
-        2 => {
-            write_error(
-                error_buffer,
-                error_buffer_len,
-                "DriverKit virtual keyboard not ready (sink disconnected)",
-            );
-            false
-        }
-        code => {
-            write_error(
-                error_buffer,
-                error_buffer_len,
-                &format!("unexpected karabiner-driverkit send_key result: {code}"),
-            );
-            false
-        }
-    }
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn keypath_kanata_bridge_initialize_output_sink(
-    error_buffer: *mut c_char,
-    error_buffer_len: usize,
-) -> bool {
-    #[cfg(target_os = "macos")]
-    unsafe {
-        match keypath_driverkit_init_sink() {
-            0 => {
-                write_error(error_buffer, error_buffer_len, "");
-                true
-            }
-            code => {
-                write_error(
-                    error_buffer,
-                    error_buffer_len,
-                    &format!("DriverKit sink initialization failed with code {code}"),
-                );
-                false
-            }
-        }
-    }
-
-    #[cfg(not(target_os = "macos"))]
-    {
-        write_error(
-            error_buffer,
-            error_buffer_len,
-            "output sink initialization is only supported on macOS",
-        );
-        false
-    }
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn keypath_kanata_bridge_output_ready() -> bool {
-    karabiner_driverkit::is_sink_ready()
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn keypath_kanata_bridge_wait_until_output_ready(timeout_millis: u64) -> bool {
-    let start = std::time::Instant::now();
-    let timeout = std::time::Duration::from_millis(timeout_millis);
-
-    loop {
-        if keypath_kanata_bridge_output_ready() {
-            return true;
-        }
-
-        if start.elapsed() >= timeout {
-            return false;
-        }
-
-        std::thread::sleep(std::time::Duration::from_millis(100));
-    }
 }
 
 fn parse_config_path(

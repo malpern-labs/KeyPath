@@ -52,7 +52,7 @@ final class KanataCapsWordListenerTests: XCTestCase {
         changeBeforeReply: Bool = false
     ) async throws {
         let server = try CapsWordTestEngine(
-            capabilities: capabilities + ["input-grab"], reconnect: reconnect, changeBeforeReply: changeBeforeReply
+            capabilities: capabilities, reconnect: reconnect, changeBeforeReply: changeBeforeReply
         )
         defer { server.stop() }
         let ready = expectation(description: "test engine bound to loopback")
@@ -73,9 +73,12 @@ final class KanataCapsWordListenerTests: XCTestCase {
         XCTAssertEqual(states.withLock { $0 }, expectedStates)
         await listener.stop()
 
-        let events = KanataEventListener.subscribedEvents + (subscribesToCapsWord ? ["CapsWordChanged"] : [])
+        let events = [
+            "LayerChange", "MessagePush", "ConfigFileReload",
+            "HoldActivated", "TapActivated", "KeyInput", "ChordResolved", "TapDanceResolved",
+        ] + (subscribesToCapsWord ? ["CapsWordChanged"] : [])
         let expected = ["Subscribe:\(events.joined(separator: ","))"]
-            + (requestsCapsWord ? ["RequestCapsWord"] : []) + ["RequestInputGrab"]
+            + (requestsCapsWord ? ["RequestCapsWord"] : [])
         XCTAssertEqual(server.handshakes, reconnect ? [expected, expected] : [expected])
     }
 }
@@ -152,7 +155,8 @@ private final class CapsWordTestEngine: Sendable {
                             send(#"{"CapsWordChanged":{"active":false}}"#, to: connection)
                         }
                         send(#"{"CapsWordState":{"active":true}}"#, to: connection)
-                    } else if name == "RequestInputGrab" {
+                    }
+                    if name == (supportsRequest ? "RequestCapsWord" : "Subscribe") {
                         if reconnect, index == 0 {
                             send(#"{"LayerChange":{"new":"first connection"}}"#, to: connection, close: true)
                             return

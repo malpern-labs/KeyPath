@@ -85,14 +85,6 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
     /// Delivers transient warnings to the app's presentation layer.
     @ObservationIgnored var onWarning: ((String) -> Void)?
 
-    /// Legacy single-flight guard for grab-failure recovery (#625).
-    /// W3 keeps grab-failure detection passive, but the guard remains until the
-    /// deletion pass removes the old recovery state machine.
-    private var isRecoveringGrab = false
-    /// True while `lastError` holds the grab-failure message (#625), so a
-    /// later authoritative grab success can clear exactly that error without
-    /// stomping an unrelated error someone else set in the meantime.
-    private var grabGiveUpErrorActive = false
     private var warningExpiryTask: Task<Void, Never>?
     var keyMappings: [KeyMapping] = []
     var currentLayerName: String = RuleCollectionLayer.base.displayName
@@ -165,7 +157,6 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
     let configReloadCoordinator: ConfigReloadCoordinator
 
     var isInitializing = false
-    @ObservationIgnored private var grabStatusObserver: NotificationCenter.ObservationToken?
     let isHeadlessMode: Bool
 
     // MARK: - Process Synchronization (Phase 1)
@@ -439,16 +430,6 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
             // RuleCollectionsManager instance. Smoke tests that launch the real
             // app inside a CI job still exercise normal rule bootstrap.
             AppLogger.shared.log("🧪 [RuntimeCoordinator] One-shot probe mode or test host - skipping bootstrap and event monitoring")
-        }
-
-        if !isOneShotProbeMode {
-            // Authoritative kanata grab status (#625): a grab failure means kanata
-            // is up but not remapping. Drive bounded auto-recovery off this signal.
-            grabStatusObserver = NotificationCenter.default.addObserver(for: KanataGrabStatus.self) { [weak self] status in
-                Task { @MainActor [weak self] in
-                    await self?.handleGrabStatusChanged(active: status.active, reason: status.reason)
-                }
-            }
         }
 
         AppLogger.shared.log("🏗️ [RuntimeCoordinator] init() completed")
@@ -923,95 +904,6 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
         AppLogger.shared.log(
             "🔍 [Init] System Context: installed=\(context.components.kanataBinaryInstalled), permissions=\(context.permissions.isSystemReady)"
         )
-    }
-
-    // MARK: - Recovery Operations (delegates to RecoveryCoordinator)
-
-    /// Pre-guard gate for a grab-status event (#625). Pure function so the
-    /// suppression rules are unit-testable without touching the real recovery action.
-    enum GrabRecoveryGate: Equatable, Sendable {
-        /// `active == true` — authoritative healthy grab; reset the recovery budget.
-        case recordSuccess
-        /// Benign `active=false` during an intentional stop — do nothing.
-        case suppressedDuringTransition
-        /// A recovery is already in flight — do nothing (single-flight).
-        case suppressedRecoveryInFlight
-        /// Genuine grab failure — consult the bounded guard and maybe recover.
-        case evaluate
-    }
-
-    nonisolated static func decideGrabRecoveryGate(
-        active: Bool,
-        isIntentionalTransition: Bool,
-        isRecovering: Bool
-    ) -> GrabRecoveryGate {
-        if active {
-            return .recordSuccess
-        }
-        if isIntentionalTransition {
-            return .suppressedDuringTransition
-        }
-        if isRecovering {
-            return .suppressedRecoveryInFlight
-        }
-        return .evaluate
-    }
-
-    /// React to an authoritative kanata `InputGrab` status (#625).
-    ///
-    /// `active == false` means kanata is up (process + TCP) but failed to seize the
-    /// keyboard — remapping is silently dead. W3 keeps this passive: record/surface
-    /// the degraded state, but do not mutate services from this background signal.
-    /// `active == true` clears the failure budget.
-    func handleGrabStatusChanged(active: Bool, reason: String?) async {
-        switch Self.decideGrabRecoveryGate(
-            active: active,
-            isIntentionalTransition: serviceLifecycleCoordinator.isIntentionalTransitionInProgress,
-            isRecovering: isRecoveringGrab
-        ) {
-        case .recordSuccess:
-            // Authoritative healthy grab → reset the episode budget so a future
-            // failure gets a fresh set of attempts.
-            await diagnosticsManager.recordGrabSuccess()
-            // If we'd previously given up and surfaced a persistent error, the grab
-            // is working again now — clear that stale message so the UI recovers.
-            if grabGiveUpErrorActive {
-                grabGiveUpErrorActive = false
-                lastError = nil
-            }
-
-        case .suppressedDuringTransition:
-            AppLogger.shared.log(
-                "🎛️ [RuntimeCoordinator] Grab inactive during an intentional transition — suppressing recovery (reason: \(reason ?? "none"))"
-            )
-
-        case .suppressedRecoveryInFlight:
-            AppLogger.shared.log("🎛️ [RuntimeCoordinator] Grab recovery already in flight — ignoring")
-
-        case .evaluate:
-            // Note (#625): kanata only emits InputGrab on a transition or in reply to
-            // RequestInputGrab at connect — it does not re-emit a steady failure. The
-            // post-restart grab status from a freshly started kanata is no longer masked
-            // by the stop-grace (startKanata clears it), so a restart that lands degraded
-            // does reach here. The one residual window is single-flight: a failure event
-            // arriving while a recovery is still in flight is suppressed; in practice the
-            // new kanata's InputGrab arrives after the recovery call returns, so the
-            // bounded loop re-fires and advances toward give-up.
-            switch await diagnosticsManager.recordGrabFailureAndDecideRecovery() {
-            case let .recover(attempt):
-                AppLogger.shared.info(
-                    "🚨 [RuntimeCoordinator] kanata failed to grab the keyboard (reason: \(reason ?? "unknown")) — surfacing degraded state (observation \(attempt))"
-                )
-                lastError = String(localized: "Keyboard remapping is not active: kanata could not capture the keyboard. Try quitting other keyboard tools, then restart KeyPath.")
-                grabGiveUpErrorActive = true
-            case let .giveUp(attempts):
-                AppLogger.shared.error(
-                    "❌ [RuntimeCoordinator] kanata still not grabbing the keyboard after \(attempts) observations — manual intervention / reboot may be needed"
-                )
-                lastError = String(localized: "Keyboard remapping is not active: kanata could not capture the keyboard after repeated checks. Try quitting other keyboard tools, then restart KeyPath.")
-                grabGiveUpErrorActive = true
-            }
-        }
     }
 
     func attemptKeyboardRecovery() async {

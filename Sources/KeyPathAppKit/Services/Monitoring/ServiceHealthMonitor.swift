@@ -29,17 +29,6 @@ struct ServiceHealthStatus: Sendable {
     }
 }
 
-// MARK: - Grab Recovery Decision
-
-/// Outcome of a kanata input-grab-failure event: attempt a bounded recovery, or give
-/// up after exhausting attempts (so a deterministic crash doesn't restart forever).
-enum GrabRecoveryDecision: Equatable, Sendable {
-    /// Attempt recovery now; `attempt` is the 1-based attempt number in this episode.
-    case recover(attempt: Int)
-    /// Recovery budget exhausted — surface a persistent error instead of restarting again.
-    case giveUp(attempts: Int)
-}
-
 // MARK: - Process Status Type
 
 /// Simple process status for health monitoring
@@ -50,8 +39,7 @@ struct ProcessHealthStatus: Sendable {
 
 // MARK: - Implementation
 
-/// Checks that the engine is running and answering, and bounds recovery from
-/// input-grab failures.
+/// Checks that the engine is running and answering. Device delivery requires separate evidence.
 @MainActor
 final class ServiceHealthMonitor {
     // MARK: - Configuration Constants
@@ -60,14 +48,6 @@ final class ServiceHealthMonitor {
     private let tcpRetryDelay: TimeInterval = 0.5 // Delay between TCP retry attempts
 
     // MARK: - State Tracking
-
-    // Grab-failure recovery guard (#625): bound auto-restarts so a deterministic kanata
-    // crash (e.g. #631) doesn't restart forever. Attempts reset on grab-success or after
-    // a quiet window (a fresh failure episode gets a fresh budget).
-    private let maxGrabRecoveryAttempts = 3
-    private let grabRecoveryEpisodeWindow: TimeInterval = 300 // 5 min
-    private var grabRecoveryAttempts = 0
-    private var lastGrabRecoveryAt: Date?
 
     /// FIX #2: Shared TCP client for health checks to avoid creating new connections repeatedly
     private var healthCheckClient: KanataTCPClient?
@@ -173,39 +153,5 @@ final class ServiceHealthMonitor {
         }
 
         return isHealthy
-    }
-
-    func recordGrabFailureAndDecideRecovery() async -> GrabRecoveryDecision {
-        decideGrabRecovery(now: Date())
-    }
-
-    /// Testable core of the grab-recovery guard (injectable clock).
-    func decideGrabRecovery(now: Date) -> GrabRecoveryDecision {
-        // Start a fresh episode (fresh budget) if enough quiet time passed since the
-        // last recovery attempt — a failure long after a previous burst isn't the same
-        // crash loop.
-        if let last = lastGrabRecoveryAt, now.timeIntervalSince(last) > grabRecoveryEpisodeWindow {
-            grabRecoveryAttempts = 0
-        }
-        guard grabRecoveryAttempts < maxGrabRecoveryAttempts else {
-            AppLogger.shared.errorUnlessQuietTest(
-                "[HealthMonitor] kanata input-grab still failing after \(grabRecoveryAttempts) recovery attempts — giving up (manual intervention / reboot likely needed)"
-            )
-            return .giveUp(attempts: grabRecoveryAttempts)
-        }
-        grabRecoveryAttempts += 1
-        lastGrabRecoveryAt = now
-        AppLogger.shared.warnUnlessQuietTest(
-            "[HealthMonitor] kanata input-grab failure — recovery attempt \(grabRecoveryAttempts)/\(maxGrabRecoveryAttempts)"
-        )
-        return .recover(attempt: grabRecoveryAttempts)
-    }
-
-    func recordGrabSuccess() async {
-        if grabRecoveryAttempts > 0 {
-            AppLogger.shared.info("[HealthMonitor] Keyboard grab restored — resetting grab-recovery attempts")
-            grabRecoveryAttempts = 0
-            lastGrabRecoveryAt = nil
-        }
     }
 }

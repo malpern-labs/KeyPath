@@ -20141,26 +20141,6 @@
         }
       }
     },
-    "Keyboard remapping is not active: kanata could not capture the keyboard after repeated checks. Try quitting other keyboard tools, then restart KeyPath." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "キーボードのリマッピングが有効になっていません: 繰り返し確認しましたが、kanataがキーボードをキャプチャできませんでした。ほかのキーボードツールを終了してから、KeyPathを再起動してみてください。"
-          }
-        }
-      }
-    },
-    "Keyboard remapping is not active: kanata could not capture the keyboard. Try quitting other keyboard tools, then restart KeyPath." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "キーボードのリマッピングが有効になっていません: kanataがキーボードをキャプチャできませんでした。ほかのキーボードツールを終了してから、KeyPathを再起動してみてください。"
-          }
-        }
-      }
-    },
     "Keyboard service restarted - %@ permissions active!" : {
       "localizations" : {
         "ja" : {
