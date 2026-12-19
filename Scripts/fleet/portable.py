@@ -130,7 +130,7 @@ def main():
         for command in [
             [sys.executable, "-B", "-m", "unittest", "Scripts.tests.test_generate_keyboard_detection_index",
              "Scripts.tests.test_check_app_intents_metadata", "Scripts.tests.test_test_deadline",
-             "Scripts.fleet.test_portable"],
+             "Scripts.fleet.test_portable", "Scripts.fleet.test_lab", "Scripts.fleet.test_fleet"],
             [sys.executable, "-B", "Scripts/lab/tests/scenario-result-tests.py"],
             [sys.executable, "-B", "Scripts/lab/tests/scenario-report-tests.py"],
             ["bash", "Scripts/lint-no-sleep.sh"],
