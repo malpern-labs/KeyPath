@@ -19,6 +19,22 @@ final class RecommendationEngineTests: XCTestCase {
         XCTAssertTrue(ids.contains(RuleCollectionIdentifier.launcher))
     }
 
+    func testCapsLockRecommendationDoesNotPromiseSpecificOutputs() throws {
+        let id = RuleCollectionIdentifier.capsLockRemap
+        var caps = try XCTUnwrap(RuleCollectionCatalog().defaultCollections().first { $0.id == id })
+        caps.isEnabled = false
+        guard case var .tapHoldPicker(config) = caps.configuration else {
+            return XCTFail("Expected a tap-hold picker")
+        }
+        let reason = String(localized: "Choose what Caps Lock does when you tap or hold it.")
+        XCTAssertEqual(RulesRecommendationEngine.recommendations(from: [caps]).first?.reason, reason)
+
+        config.selectedTapOutput = "bspc"
+        config.selectedHoldOutput = "lctl"
+        caps.configuration = .tapHoldPicker(config)
+        XCTAssertEqual(RulesRecommendationEngine.recommendations(from: [caps]).first?.reason, reason)
+    }
+
     func testEnabledPacksExcludedFromRecommendations() {
         var collections = RuleCollectionCatalog().defaultCollections()
         for i in collections.indices {

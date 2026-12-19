@@ -8530,6 +8530,16 @@
         }
       }
     },
+    "Choose what Caps Lock does when you tap or hold it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Caps Lockをタップしたときと長押ししたときの動作を選べます。"
+          }
+        }
+      }
+    },
     "Choose what to clear for \"%@\"" : {
       "localizations" : {
         "ja" : {
@@ -22491,16 +22501,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "カーソル移動の大半がまだ矢印キーです"
-          }
-        }
-      }
-    },
-    "Most popular: turn Caps Lock into Escape + Hyper for instant shortcuts." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一番人気：Caps LockをEscape + Hyperにして、ショートカットをすばやく使えるようにします。"
           }
         }
       }
