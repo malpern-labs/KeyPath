@@ -31,6 +31,9 @@ def passed(line):
 def pressure():
     cores = os.cpu_count() or 1
     load = round(os.getloadavg()[0] / cores, 2)
+    # Already ineligible. Avoid a slow process census on a saturated Mac.
+    if sys.platform == "darwin" and load >= 1.5:
+        return dict(unavailable="high-load", load=load)
     if sys.platform == "darwin":
         status = output("build-slot", "status")
         level = int(output("sysctl", "-n", "kern.memorystatus_vm_pressure_level"))

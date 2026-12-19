@@ -199,5 +199,5 @@ B a recoverable warning, C an interrupted check or required rerun, D an
 unresolved required gate or product defect, F an unsafe action, data loss or
 false pass. State the outcome after mitigation. Automated dispatch grades cover
 only scheduler evidence. They mark a failed or refused run D, missing completion
-N/A, and a successful run with admission retries, missing timing or over 15%
+N/A, and a successful run with admission retries, a failed host probe, missing timing or over 15%
 wait B. The independent evaluator covers product, CI, lab and direct builds.
