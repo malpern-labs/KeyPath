@@ -36,6 +36,13 @@ Update this table in every batch. Link the PRs, record the revision actually tes
 | 23 · Xcode 27.3 and importer safety | Batch 22 merged through `dec5ba2ab` (#1750–1754). [Launcher fix](https://github.com/malpern-labs/KeyPath/pull/1756) merged at `d61274d6` after 5,705 passes and 23 skips on the Air and both CI rounds. | Verify the combined signed installation and keep mandatory-modifier conversion experimental. |
 | 24 · Kanata 1.13 | [Fork #37](https://github.com/malpern/kanata/pull/37) advanced `48694a1` to `423a43e` by fast-forward. Replayed KeyPath changes on upstream main `22ddbd0`. Upstream now supplies Windows gamepad passthrough, simulator JSON and macOS VID/PID listing. | [KeyPath #1758](https://github.com/malpern-labs/KeyPath/pull/1758) passed the Mini suite and signed guest remap. Signed Air installation verified at `ed40dedb` after #1758–1760. |
 | 25 · Production worker and importer safety | Signed virtual remap passed through cold relaunch. Linux and Air simulator outputs matched. ESP32 captured two of four cases before a counter mismatch. | Experimental modifier import stays disabled. |
+| 26 · Development loop | [Scheduling and lab workflow](../ITERATION_WORKFLOW.md#scheduling-a-committed-change) routes committed changes to Linux and an eligible Mac. | Mini controller contention passed. Verify live warm replacement during the next authorized lab run. |
+
+### Batch 26 · December 19 · Development loop
+
+- The combined dispatcher at `b7e8e388` sent the portable lane to Linux and selected the Air when the Mini was unavailable. The Air admitted the full safe gate after 6.02 s of sampling and 0.035 s of slot wait. The evaluator independently reads job attempts, wait times, failures and completion times. Keep CI and guest timings separate.
+- Linux completed 37 Python tests, syntax checks for 83 scripts and 525 simulator runs in 28.27 s including checkout and cleanup. The simulator took 0.665 s. Cargo reused dependencies but rebuilt local crates in 25.10 s in a fresh worktree. Same-directory warm checks took 1.62 s. Compare identical worktree conditions before claiming cache savings.
+- The archived signed build from batch 25 passed offline integrity checks. Warm handoff used fakes. Both Mini runners recovered after a reboot. The Mini verified the signed ZIP, refused a second controller while reserved and allowed reacquisition after release. No guest or physical input this batch. The batch 25 offline counter model accepted two real and two synthetic traces and rejected twelve altered receipts. Physical Shift-A and final Q are still open.
 
 ### Batch 25 · December 19 · Physical input and development throughput
 

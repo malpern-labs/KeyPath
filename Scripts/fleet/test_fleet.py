@@ -1,0 +1,112 @@
+from contextlib import contextmanager
+import unittest
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+
+from . import evaluate, fleet, reservation, worker
+
+
+class SchedulingTests(unittest.TestCase):
+    def test_real_failure_precedes_unavailable(self):
+        for codes, expected in [([1, 75], 1), ([75, 0], 75), ([0, 0], 0)]:
+            self.assertEqual(fleet.combined(codes), expected)
+
+    def test_worker_evidence_and_queue(self):
+        status = "build-slot: 2 slots on this machine\n  slot 1: pid 1\n  slot 2: free"
+        processes = "/usr/bin/python3 /bin/build-slot swift build\n/bin/build-slot make"
+        self.assertEqual(worker.occupancy(status, processes), (2, 1, 1))
+        with self.assertRaises(ValueError):
+            worker.occupancy(status.splitlines()[0], processes)
+        self.assertTrue(worker.passed("✅ Swift test succeeded (4861 parallel XCTest cases listed)"))
+        self.assertFalse(worker.passed("✅ All tests passed (0 passed)"))
+        self.assertFalse(worker.passed("no matching tests"))
+
+    def test_dispatch_records_signals_and_unavailability(self):
+        @contextmanager
+        def launch(*args, **kwargs):
+            yield SimpleNamespace(stdout=["slot_wait_seconds=2"], wait=lambda: -9)
+        with TemporaryDirectory() as directory:
+            ledger = Path(directory) / "events"
+            args = SimpleNamespace(wait=0, implemented=1, filter="")
+            for sample, expected in [({"unavailable": True}, 75),
+                                     (dict(pressure=1, memoryFree=80, load=.1), 137)]:
+                self.assertEqual(fleet.dispatch("portable", args, "a"*40, "branch", ledger,
+                                                "batch", lambda _: sample, launch), expected)
+            report, = evaluate.report(map(json.loads, ledger.read_text().splitlines()))
+            self.assertEqual(report["failures"], 2)
+            self.assertEqual(report["timings"][1]["slot"], 2)
+
+    def test_pressure_and_queue(self):
+        ok = dict(load=.2, idle=75, memoryFree=50, pressure=1, slots=3, busy=0, queuedEstimate=0)
+        for key, value in dict(load=6, idle=5, memoryFree=10, pressure=2, busy=3, queuedEstimate=2).items():
+            hot = dict(ok, **{key: value})
+            self.assertEqual(fleet.choose("focused", dict(air=hot, mini=ok)), "mini")
+            self.assertIsNone(fleet.choose("full", dict(air=hot, mini={"unavailable": "ssh"})))
+        self.assertEqual(fleet.choose("full", dict(air=ok, mini=ok)), "mini")
+        self.assertEqual(fleet.choose("portable", dict(air=ok, linux=ok)), "linux")
+        self.assertIsNone(fleet.choose("full", dict(linux=ok)))
+
+    def test_failed_and_interrupted(self):
+        def event(run, at, stage="requested", code=None):
+            return dict(sha="a", job="full", run=run, stage=stage, at=at, exit=code)
+        row, = evaluate.report([event(1, 0), event(1, 4, "finished", 75), event(2, 5),
+                                event(3, 9), event(3, 12, "finished", 0)])
+        self.assertEqual((row["firstVerifiedSeconds"], row["failures"],
+                          row["incomplete"], row["retries"]), (12, 1, 1, 2))
+
+
+class FixtureTests(unittest.TestCase):
+    @contextmanager
+    def exclusive(self):
+        if self.locked:
+            raise BlockingIOError
+        self.locked = True
+        try:
+            yield
+        finally:
+            self.locked = False
+
+    def setUp(self):
+        self.locked = False
+        self.operations = []
+
+    def Provider(self, lease):
+        return lease
+
+    def route(self, provider, controller, operation):
+        with controller.exclusive():
+            self.assertTrue(self.locked)
+            self.operations.append(operation)
+            if operation == "detach":
+                raise OSError("lost receipt")
+
+    def test_release_even_on_error(self):
+        with self.assertRaises(OSError):
+            with reservation.guest_route(self, "fake", self):
+                with self.assertRaises(BlockingIOError):
+                    with reservation.reserve(self):
+                        self.fail()
+                raise BlockingIOError("body must never repeat")
+        self.assertFalse(self.locked)
+        self.assertEqual(self.operations, ["verify-host", "attach", "detach", "verify-host"])
+
+    def test_attach_failure_checks_return_once(self):
+        def route(provider, controller, action):
+            self.operations.append(action)
+            if action == "attach":
+                raise ValueError("lost receipt")
+        self.route = route
+        with self.assertRaises(ValueError):
+            with reservation.guest_route(self, "fake", self):
+                self.fail()
+        self.assertEqual(self.operations, ["verify-host", "attach", "verify-host"])
+        self.assertFalse(self.locked)
+
+    def test_contention_never_routes(self):
+        with self.exclusive():
+            with self.assertRaises(BlockingIOError):
+                with reservation.guest_route(self, "fake", self):
+                    self.fail()
+        self.assertEqual(self.operations, [])
