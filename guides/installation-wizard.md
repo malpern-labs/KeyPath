@@ -49,7 +49,8 @@ menu. Setup helps with missing permissions or a runtime that has not started.
 
 KeyPath checks for updates once a day and installs them when you quit; choose
 **Check for Updates…** to check now. Your rules are stored separately and are
-kept.
+kept. After an update, **What’s New** appears only when KeyPath has notes for
+that exact version. It stays out of the way on first launch.
 
 Use **Settings → Repair/Remove → Uninstall KeyPath** to back up your settings
 to Downloads, remove your rules and preferences, disable launch at login, and
