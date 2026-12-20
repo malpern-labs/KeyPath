@@ -785,6 +785,24 @@ to prepare the disposable clone, scoped to the exact provider resource recorded
 in the owned lease manifest. Neither path changes the base image or stores a
 guest password.
 
+### Driving KeyPath Settings in a guest
+
+Verified December 20, 2026 on a `--standard-desktop-base` macOS 27.3 guest with Peekaboo 4.9.10 (lease `cbx_f2724bf5294b`, signed `bf24841f`). Use this route for Settings checks that need both KeyPath's permission and a drivable UI. The daily guest cannot be used: its console and helper accounts differ, so `vm-lab keypath ui` refuses.
+
+1. `vm-lab --host malpern@localhost keypath create --macos 27 --lane unmanaged-ui --commit <sha> --installer <zip> --desktop --standard-desktop-base --ttl 2h`, then `install-app <lease>`.
+2. Launch KeyPath once in the guest, then `vm-lab --host malpern@localhost keypath grant-override <lease> --app KeyPath` (about 35 s). Quit and reopen KeyPath; `keypath-cli status` should say running.
+3. Source `Scripts/lab/guest-ui-helpers.sh` inside the guest and drive the UI with its functions.
+
+What the helpers work around:
+
+- **Target KeyPath with `--pid`.** The session worker is registered as a background-only app with the same name and bundle ID, so `--app KeyPath` and `--app com.keypath.KeyPath` fail as ambiguous. Users never see the worker; this only affects automation.
+- **`--on` takes Peekaboo's element ID** (`elem_52`), not an accessibility identifier. `eid <identifier>` looks the ID up from a fresh `see`.
+- **Use `click --on`, not `action AXPress`.** With a `--pid` target, `action AXPress --foreground` fails with "receipt does not match canonical target attribution".
+- **Scroll with the pointer.** A control below the fold cannot be clicked. `scrolldown N` moves the pointer over the window (`move --at … --global --foreground`) and scrolls at the pointer (`scroll … --foreground`). Background scroll on an element is not supported in SwiftUI Settings.
+- **Alerts are separate dialog windows.** `see` does not list them. `dlg "<button>"` finds the alert with `dialog list` and clicks in the background; adding `--foreground` there fails with "window not attached to any Space".
+- **⌥⌘K is also the View menu's shortcut.** To test the global shortcut, bring Finder to the front first.
+- **The overlay and its inspector are not readable** ("pixels only"), so checks that live there need screenshots or saved state such as `defaults read com.keypath.KeyPath LiveKeyboardOverlay.isVisible`.
+
 ## Installer scenarios
 
 Run a named scenario after creating a lease:
