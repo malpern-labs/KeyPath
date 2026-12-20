@@ -69,15 +69,29 @@ struct ImportKarabiner: AsyncParsableCommand {
         case .skip: .skip
         }
 
-        // App rules first: their write checks the config on disk against the saved
-        // rules, which the collections below change before the config is regenerated.
-        if !importResult.appKeymaps.isEmpty {
+        // Find a name conflict before anything is written.
+        if conflictStrategy == .fail {
+            let existing = await Set(facade.loadRuleCollections().map(\.name))
+            if let conflict = importResult.collections.first(where: { existing.contains($0.name) }) {
+                let cliError = CLIError.conflict(
+                    "Collection '\(conflict.name)' already exists",
+                    hint: "Use --on-conflict=replace to overwrite, or --on-conflict=skip to no-op"
+                )
+                CLIOutput.writeError(cliError, context: ctx)
+                throw CLIExitCode.conflict.exitCode
+            }
+        }
+
+        // App rules are saved and applied together, so they need --apply. They go
+        // first: their write checks the config on disk against the saved rules,
+        // which the collections below change before the config is regenerated.
+        if !importResult.appKeymaps.isEmpty, apply {
             do {
                 try await ConfigFacade().importKarabinerAppKeymaps(importResult.appKeymaps)
             } catch {
                 let cliError = CLIError.validation(
                     "App rules were not imported: \(error.localizedDescription)",
-                    hint: "Nothing was changed. If you have unapplied changes, run 'keypath config apply', then import again."
+                    hint: "No rules were imported. If you have unapplied changes, run 'keypath config apply', then import again."
                 )
                 CLIOutput.writeError(cliError, context: ctx)
                 throw cliError.code.exitCode
@@ -102,9 +116,15 @@ struct ImportKarabiner: AsyncParsableCommand {
         CLIOutput.write(importResult, context: ctx) {
             formatImportOutput(importResult, importedCollections: importedCollections)
         }
+        if !importResult.appRules.isEmpty, !apply {
+            CLIOutput.progress(
+                "\(importResult.appRules.count) app rule(s) were not imported. App rules are saved and applied together: run the import again with --apply.",
+                context: ctx
+            )
+        }
 
         // Imported rules are saved but not active until the config is regenerated.
-        if !importedCollections.isEmpty || !importResult.appRules.isEmpty {
+        if !importedCollections.isEmpty || (apply && !importResult.appRules.isEmpty) {
             try await applyConfigurationOrHint(apply: apply, context: ctx, facade: ConfigFacade())
         }
     }
@@ -128,7 +148,13 @@ struct ImportKarabiner: AsyncParsableCommand {
         for col in importedCollections {
             lines.append("  + \(col.name) (\(col.mappingCount) mappings)")
         }
-        appendAppRules(result, heading: "Imported \(result.appRules.count) app rule(s):", to: &lines)
+        appendAppRules(
+            result,
+            heading: apply
+                ? "\(result.appRules.count) app rule(s) saved (a shortcut already present is left as it is):"
+                : "\(result.appRules.count) app rule(s) found, not imported without --apply:",
+            to: &lines
+        )
         appendSkippedAndWarnings(result, to: &lines)
         return lines.joined(separator: "\n")
     }
