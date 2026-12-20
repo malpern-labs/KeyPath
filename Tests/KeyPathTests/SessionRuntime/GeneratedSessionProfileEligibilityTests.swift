@@ -30,6 +30,15 @@ final class GeneratedSessionProfileEligibilityTests: KeyPathTestCase {
         try assertEligibility(imported.collections, expected: true)
     }
 
+    func testImportedHeldLayersAreEligible() throws {
+        let imported = try KarabinerConverterService().convert(
+            data: Data(KarabinerModifierSimulationTests.importedHeldLayers
+                .replacingOccurrences(of: "caps_lock", with: "spacebar").utf8), profileIndex: 0
+        )
+        XCTAssertEqual(imported.collections.flatMap(\.mappings).count, 5)
+        try assertEligibility(imported.collections, expected: true)
+    }
+
     func testEmptyProfileUsesSupportedKeyboardDefaults() throws {
         try assertEligibility([], expected: true)
     }

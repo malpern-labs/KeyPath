@@ -100,4 +100,60 @@ final class KarabinerModifierSimulationTests: XCTestCase {
             XCTAssertEqual(trace, expected, input)
         }
     }
+
+    // MARK: - Imported held layers
+
+    /// Caps Lock held turns on a layer (tap for Escape), Tab held turns on a
+    /// second one with no tap action. The layer rules are in a separate rule.
+    static let importedHeldLayers = #"""
+    {"profiles":[{"name":"Default","complex_modifications":{"rules":[
+      {"description":"Layer keys","manipulators":[
+        {"type":"basic","from":{"key_code":"caps_lock","modifiers":{"optional":["any"]}},
+         "to":[{"set_variable":{"name":"nav mode","value":1}}],
+         "to_after_key_up":[{"set_variable":{"name":"nav mode","value":0}}],
+         "to_if_alone":[{"key_code":"escape"}]},
+        {"type":"basic","from":{"key_code":"tab","modifiers":{"optional":["any"]}},
+         "to":[{"set_variable":{"name":"sym","value":1}}],
+         "to_after_key_up":[{"set_variable":{"name":"sym","value":0}}]}
+      ]},
+      {"description":"Arrows","manipulators":[
+        {"type":"basic","from":{"key_code":"h","modifiers":{"optional":["any"]}},"to":[{"key_code":"left_arrow"}],
+         "conditions":[{"type":"variable_if","name":"nav mode","value":1}]},
+        {"type":"basic","from":{"key_code":"l","modifiers":{"optional":["any"]}},"to":[{"key_code":"right_arrow","modifiers":["left_option"]}],
+         "conditions":[{"type":"variable_if","name":"nav mode","value":1}]},
+        {"type":"basic","from":{"key_code":"h","modifiers":{"optional":["any"]}},"to":[{"key_code":"1"}],
+         "conditions":[{"type":"variable_if","name":"sym","value":1}]}
+      ]}
+    ]}}]}
+    """#
+
+    func testImportedHeldLayersBehaveLikeKarabiner() async throws {
+        let simulator = try SimulatorService.forTesting(simulatorPath: SimulatorFixture.requirePath())
+        let imported = try KarabinerConverterService().convert(data: Data(Self.importedHeldLayers.utf8), profileIndex: 0)
+        XCTAssertTrue(imported.skippedRules.isEmpty, "\(imported.skippedRules.map(\.reason))")
+        let config = try simulatorConfig(KanataConfiguration.generateFromCollections(imported.collections, inputs: .empty))
+        let rows = [
+            // Outside a layer, the keys are themselves.
+            ("d:h u:h", "↓h ↑h"),
+            // Tapped alone, Caps Lock is Escape.
+            ("d:caps u:caps", "↓esc ↑esc"),
+            // Held, the layer is on from the first other key, with no wait.
+            ("d:caps d:h u:h u:caps", "↓left ↑left"),
+            ("d:caps d:l u:l d:h u:h u:caps d:h u:h", "↓lalt ↓right ↑lalt ↑right ↓left ↑left ↓h ↑h"),
+            // A key the layer does not define keeps its own meaning.
+            ("d:caps d:j u:j u:caps", "↓j ↑j"),
+            // The second layer has no tap action and its own meaning for H.
+            ("d:tab u:tab", ""),
+            ("d:tab d:h u:h u:tab d:h u:h", "↓1 ↑1 ↓h ↑h"),
+        ]
+        for (input, expected) in rows {
+            let events = input.components(separatedBy: " ").joined(separator: " t:20 ") + " t:200"
+            let result = try await simulator.simulateRaw(simContent: events, configPath: config)
+            let trace = result.events.compactMap { event -> String? in
+                guard case let .output(_, action, key) = event else { return nil }
+                return "\(action.symbol)\(key)"
+            }.joined(separator: " ")
+            XCTAssertEqual(trace, expected, input)
+        }
+    }
 }

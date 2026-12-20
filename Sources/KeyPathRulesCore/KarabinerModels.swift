@@ -480,11 +480,24 @@ struct KarabinerCondition: Decodable {
     let type: String
     let bundleIdentifiers: [String]?
     let filePaths: [String]?
+    /// Variable name and value, for `variable_if` and `variable_unless`.
+    let name: String?
+    let value: KarabinerVariableValue?
 
     private enum CodingKeys: String, CodingKey {
-        case type
+        case type, name, value
         case bundleIdentifiers = "bundle_identifiers"
         case filePaths = "file_paths"
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        type = try container.decode(String.self, forKey: .type)
+        bundleIdentifiers = try container.decodeIfPresent([String].self, forKey: .bundleIdentifiers)
+        filePaths = try container.decodeIfPresent([String].self, forKey: .filePaths)
+        // Other condition types reuse these names with other shapes.
+        name = try? container.decodeIfPresent(String.self, forKey: .name)
+        value = try? container.decodeIfPresent(KarabinerVariableValue.self, forKey: .value)
     }
 }
 
