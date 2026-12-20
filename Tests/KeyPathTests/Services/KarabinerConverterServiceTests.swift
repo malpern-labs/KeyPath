@@ -303,11 +303,9 @@ final class KarabinerConverterServiceTests: XCTestCase {
             XCTAssertTrue(result.skippedRules.isEmpty, optional)
             let mappings = result.collections.flatMap(\.mappings)
             XCTAssertEqual(mappings.map(\.input), ["a", "q"])
-            XCTAssertEqual(
-                mappings[0].action,
-                .rawKanata("(switch ((and (input real lmet) (not (input real rmet) (input real lctl) (input real rctl) "
-                    + "(input real lalt) (input real ralt)))) (unmod-consume (lmet) b) break () a break)")
-            )
+            XCTAssertEqual(mappings[0].action, .keystroke(key: "b"))
+            XCTAssertEqual(mappings[0].triggerModifiers, .leftCommandOptionalShift)
+            XCTAssertNil(mappings[1].triggerModifiers)
         }
     }
 
@@ -376,7 +374,7 @@ final class KarabinerConverterServiceTests: XCTestCase {
             let result = try commandTriggerResult(manipulators, simple: simple)
             let mappings = result.collections.flatMap(\.mappings)
             XCTAssertFalse(mappings.isEmpty, manipulators)
-            XCTAssertFalse(mappings.contains { $0.action.outputString.contains("unmod-consume") }, manipulators)
+            XCTAssertFalse(mappings.contains { $0.triggerModifiers != nil }, manipulators)
             XCTAssertTrue(result.skippedRules.contains { $0.reason.contains("left_command") }, manipulators)
         }
         // Shift and ordinary keys elsewhere do not disturb the trigger.

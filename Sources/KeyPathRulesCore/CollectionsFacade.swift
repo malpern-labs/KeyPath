@@ -439,16 +439,21 @@ public struct CLIExportedMapping: Codable, Sendable {
     public let action: KeyAction
     public let shiftedOutput: String?
     public let behavior: MappingBehavior?
+    public let triggerModifiers: KeyTriggerModifiers?
 
     public init(from mapping: KeyMapping) {
         input = mapping.input
         action = mapping.action
         shiftedOutput = mapping.shiftedOutput
         behavior = mapping.behavior
+        triggerModifiers = mapping.triggerModifiers
     }
 
     public func toKeyMapping() -> KeyMapping {
-        KeyMapping(input: input, action: action, shiftedOutput: shiftedOutput, behavior: behavior)
+        KeyMapping(
+            input: input, action: action, shiftedOutput: shiftedOutput, behavior: behavior,
+            triggerModifiers: triggerModifiers
+        )
     }
 }
 

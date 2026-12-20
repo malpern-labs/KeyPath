@@ -167,7 +167,7 @@ package struct RuleCollectionCatalog {
                 shiftedOutput: mapping.shiftedOutput, ctrlOutput: mapping.ctrlOutput,
                 description: mapping.description, sectionBreak: mapping.sectionBreak,
                 sectionLabel: mapping.sectionLabel, behavior: mapping.behavior,
-                deviceOverrides: mapping.deviceOverrides
+                deviceOverrides: mapping.deviceOverrides, triggerModifiers: mapping.triggerModifiers
             )
         }
     }

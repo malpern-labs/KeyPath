@@ -299,6 +299,18 @@ extension KanataConfiguration {
                     }
                     aliasDefinitions.append(AliasDefinition(aliasName: aliasName, definition: rendered, comment: behaviorComment))
                     layerOutput = "@\(aliasName)"
+                } else if let trigger = mapping.triggerModifiers {
+                    // Modifier-qualified trigger (ADR-049). A trigger the engine
+                    // cannot run yet leaves the key as it is; it must never
+                    // become a plain remap that fires without its modifiers.
+                    let input = KanataKeyConverter.convertToKanataKey(mapping.input)
+                    if let definition = trigger.kanataAction(input: input, output: trimmedOutput) {
+                        let aliasName = actionAliasName(for: mapping, layer: collection.targetLayer)
+                        aliasDefinitions.append(AliasDefinition(aliasName: aliasName, definition: definition))
+                        layerOutput = "@\(aliasName)"
+                    } else {
+                        layerOutput = input
+                    }
                 } else if mapping.requiresFork {
                     // Generate fork alias for mappings with modifier-specific outputs
                     let aliasName = forkAliasName(for: mapping, layer: collection.targetLayer)
@@ -763,6 +775,8 @@ extension KanataConfiguration {
         let trimmedOutput = mapping.action.kanataOutput.trimmingCharacters(in: .whitespacesAndNewlines)
         if mapping.behavior != nil {
             names.append(behaviorAliasName(for: mapping, layer: layer))
+        } else if let trigger = mapping.triggerModifiers {
+            if trigger.isRenderable { names.append(actionAliasName(for: mapping, layer: layer)) }
         } else if mapping.requiresFork {
             names.append(forkAliasName(for: mapping, layer: layer))
         } else if trimmedOutput.hasPrefix("("), trimmedOutput.count > 1 {

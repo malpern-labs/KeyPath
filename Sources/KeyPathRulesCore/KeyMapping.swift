@@ -47,6 +47,10 @@ public struct KeyMapping: Codable, Equatable, Identifiable, Sendable {
     /// the key output in a `(switch ((device N)) ...)` block.
     public let deviceOverrides: [DeviceKeyOverride]?
 
+    /// Modifiers this mapping's trigger depends on. Nil means the key fires
+    /// whatever modifiers are held.
+    public let triggerModifiers: KeyTriggerModifiers?
+
     public init(
         id: UUID = UUID(),
         input: String,
@@ -57,7 +61,8 @@ public struct KeyMapping: Codable, Equatable, Identifiable, Sendable {
         sectionBreak: Bool = false,
         sectionLabel: String? = nil,
         behavior: MappingBehavior? = nil,
-        deviceOverrides: [DeviceKeyOverride]? = nil
+        deviceOverrides: [DeviceKeyOverride]? = nil,
+        triggerModifiers: KeyTriggerModifiers? = nil
     ) {
         self.id = id
         self.input = input
@@ -69,6 +74,7 @@ public struct KeyMapping: Codable, Equatable, Identifiable, Sendable {
         self.sectionLabel = sectionLabel
         self.behavior = behavior
         self.deviceOverrides = deviceOverrides
+        self.triggerModifiers = triggerModifiers
     }
 
     /// Whether this mapping requires fork for modifier detection
@@ -78,6 +84,7 @@ public struct KeyMapping: Codable, Equatable, Identifiable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case id, input, action, shiftedOutput, ctrlOutput, description, sectionBreak, sectionLabel, behavior, deviceOverrides
+        case triggerModifiers
     }
 
     public init(from decoder: Decoder) throws {
@@ -92,6 +99,7 @@ public struct KeyMapping: Codable, Equatable, Identifiable, Sendable {
         sectionLabel = try container.decodeIfPresent(String.self, forKey: .sectionLabel)
         behavior = try container.decodeIfPresent(MappingBehavior.self, forKey: .behavior)
         deviceOverrides = try container.decodeIfPresent([DeviceKeyOverride].self, forKey: .deviceOverrides)
+        triggerModifiers = try container.decodeIfPresent(KeyTriggerModifiers.self, forKey: .triggerModifiers)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -108,5 +116,6 @@ public struct KeyMapping: Codable, Equatable, Identifiable, Sendable {
         try container.encodeIfPresent(sectionLabel, forKey: .sectionLabel)
         try container.encodeIfPresent(behavior, forKey: .behavior)
         try container.encodeIfPresent(deviceOverrides, forKey: .deviceOverrides)
+        try container.encodeIfPresent(triggerModifiers, forKey: .triggerModifiers)
     }
 }

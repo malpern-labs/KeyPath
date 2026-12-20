@@ -387,8 +387,9 @@ package struct KarabinerConverterService: Sendable {
             result.commandTriggers[input] = rule
             result.mappings.append(KeyMapping(
                 input: input,
-                action: .rawKanata(Self.leftCommandTriggerAction(input: input, output: output)),
-                description: "left_command+\(input) → \(output)"
+                action: .keystroke(key: output),
+                description: "left_command+\(input) → \(output)",
+                triggerModifiers: .leftCommandOptionalShift
             ))
 
         case let .unsupported(reason):
@@ -431,12 +432,6 @@ package struct KarabinerConverterService: Sendable {
         return (input, output)
     }
 
-    /// The switch condition and action the session bridge admits, and nothing else.
-    static func leftCommandTriggerAction(input: String, output: String) -> String {
-        "(switch ((and (input real lmet) (not (input real rmet) (input real lctl) (input real rctl) "
-            + "(input real lalt) (input real ralt)))) (unmod-consume (lmet) \(output)) break () \(input) break)"
-    }
-
     /// A trigger falls back to its own plain key, so it cannot share that key with
     /// another imported mapping. It also reads the physical left Command key, while
     /// Karabiner reads modifier state after its other rules have run. So refuse the
@@ -444,8 +439,7 @@ package struct KarabinerConverterService: Sendable {
     /// Command, Control or Option. The other rules are kept.
     private func removeOverlappingCommandTriggers(from results: inout [RuleConversionResult], simpleRemaps: [KeyMapping]) {
         func isTrigger(_ mapping: KeyMapping) -> Bool {
-            if case let .rawKanata(action) = mapping.action { return action.contains("unmod-consume") }
-            return false
+            mapping.triggerModifiers != nil
         }
         func keys(_ mapping: KeyMapping) -> [String] {
             if case let .chord(chord) = mapping.behavior { return chord.keys }
