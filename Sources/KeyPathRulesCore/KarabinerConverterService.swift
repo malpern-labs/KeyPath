@@ -100,6 +100,14 @@ package struct KarabinerConverterService: Sendable {
         }
         do {
             return try JSONDecoder().decode(KarabinerConfig.self, from: data)
+        } catch let error as DecodingError {
+            // Valid JSON that is not a Karabiner config: say which field stopped us.
+            if case .dataCorrupted = error {
+                throw KarabinerImportError.invalidJSON(error.localizedDescription)
+            }
+            throw KarabinerImportError.invalidJSON(
+                String(localized: "Could not read the field \(karabinerUnreadableField(error))")
+            )
         } catch {
             throw KarabinerImportError.invalidJSON(error.localizedDescription)
         }
@@ -114,6 +122,12 @@ package struct KarabinerConverterService: Sendable {
         var warnings: [String] = []
 
         // 1. Convert simple modifications
+        for field in profile.unreadableSimpleModifications {
+            skipped.append(KarabinerSkippedRule(
+                description: String(localized: "Simple modification"),
+                reason: String(localized: "Could not read the field \(field)")
+            ))
+        }
         if let simpleMods = profile.simpleModifications, !simpleMods.isEmpty {
             let mappings = convertSimpleModifications(simpleMods, skipped: &skipped)
             if !mappings.isEmpty {
@@ -257,6 +271,11 @@ package struct KarabinerConverterService: Sendable {
             icon: "keyboard"
         )
 
+        for field in rule.$manipulators {
+            result.skipped.append(KarabinerSkippedRule(
+                description: description, reason: String(localized: "Could not read the field \(field)")
+            ))
+        }
         guard let manipulators = rule.manipulators else { return result }
 
         // Detect variable-based layers (set_variable / variable_if patterns)

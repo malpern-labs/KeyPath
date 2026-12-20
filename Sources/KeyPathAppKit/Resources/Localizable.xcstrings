@@ -478,6 +478,9 @@
         }
       }
     },
+    "(not an object)" : {
+
+    },
     "(Press all three keys at the same time)" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -11641,6 +11644,9 @@
           }
         }
       }
+    },
+    "Could not read the field %@" : {
+
     },
     "Could not recover the previous rule edit: %@" : {
       "localizations" : {
@@ -34355,6 +34361,9 @@
           }
         }
       }
+    },
+    "Simple modification" : {
+
     },
     "Simple remaps cannot preserve input or output modifiers" : {
 
