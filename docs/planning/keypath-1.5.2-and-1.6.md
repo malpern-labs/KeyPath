@@ -403,6 +403,41 @@ On December 12 the bundled simulator from `ed9699244` accepted both minimal conf
 - **Isolated experiment.** At Kanata `fa28c398`, clear the temporary suppression mask before filtering current keys when an ordinary output newly appears in the layout. Preserve the held replacement. This restored Command before Q emitted A in both configurations, matched the Shift-Tab example and retained all 522 earlier passes. Releasing Command before Q left A plain. Two simultaneous sources targeting B still collapsed into one press. The repeat probe produced no repeat event. No worker or production engine changed.
 - **Next implementation.** Introduce a separate action with a physical source, output and consumed side per press. Preserve existing `unmod` semantics. Restore only held modifiers for independent input, including native passthrough. Check both repeat paths, two sources targeting B, disconnect, reload and stop. The [session bridge](../../Rust/KeyPathKanataHostBridge/src/session_config.rs) currently rejects physical switch conditions and `unmod`. Admit only the proven action shape. Require independent live capture before enabling conversion.
 
+#### Live capture, December 19, 2026
+
+Signed build of `5adfa80a` (Kanata `ace697e`, clean tree, executable SHA-256 `745823bc…5ef3d0b`) swapped into the Mini's daily guest, macOS 27.2.1, lease `cbx_8c4e5c1cc3ed`. The swap receipt says verified with matching hashes. The importer does not emit this shape yet, so the trigger was written into the guest's generated `keypath.kbd` by hand and loaded with `keypath-cli service reload`; the session bridge admitted it and the worker stayed up. Config under test: the Shift-optional shape, left Command-A to B through `unmod-consume` with right Command, both Controls and both Options excluded, plus Q to A.
+
+Keys were sent as separate press and release events with vm-lab's new `key-sequence` command ([vm-lab#55](https://github.com/malpern/vm-lab/pull/55)), about 200 ms apart. A focused window in the guest logged every key down, key up and modifier change it received. Parallels cannot send right Command, so for those rows the guest remapped right Option to right Command with `hidutil`, below KeyPath, and the mapping was removed afterwards.
+
+| Input | Received by the guest app | Matches |
+| --- | --- | --- |
+| A | A | yes |
+| Right Command-A | Right Command-A | yes |
+| Left Command-A | Command up, B down, B up, Command down, Command up | yes |
+| Left Command-Shift-A (left and right Shift) | Shift-B, Command hidden for B | yes |
+| Left Command-A with left Control, right Control, left Option or right Option | Original shortcut, A with both modifiers | yes |
+| Left and right Command, then A (both orders) | Original shortcut | yes |
+| Left Command-Q | Command-A | yes |
+| A before left Command, then a fresh A | A until release, then B | yes |
+| Release left Command before A, then tap Q | B down and up balanced, Command stays up, plain A | yes |
+| Hold left Command, tap A twice, tap Q | B, B, then Command-A | yes |
+| Hold left Command and A, tap Q | Command returns, Command-A while B is still held, then B up | yes, as in Karabiner's report queue |
+| Shift, left Command, A, release Shift before A | Shift-B, Shift up, then B up | yes for the Shift-optional shape |
+| Hold the trigger 8 s | B repeats 91 times without Command | yes |
+| Reload the engine while the trigger is held | B stays down and keeps repeating, releases with A, Command returns; next trigger works | nothing stuck |
+| Stop the engine while the trigger is held | B up at once, then the keys still held act natively: Command-A | nothing stuck |
+
+"Matches" compares with the tables above and the Karabiner reports they came from. Karabiner itself was not run in the guest.
+
+Not covered, and why:
+
+- The first table's Shift row expects the original shortcut. That is for the shape without optional Shift, which this build does not admit.
+- While A is producing B, a physical B press and release produced no event and Command stayed hidden. What Karabiner does here is not known.
+- Stopping the engine mid-trigger fires the original Command-A once the keys pass natively. Any remap behaves this way when stopped mid-press, but here it means a shortcut the user did not intend.
+- Relaunch of KeyPath with the trigger config, device disconnect, and a physical keyboard were not tested. All input came through the Parallels virtual keyboard.
+
+Evidence on the Mini: `~/kp-unmod-consume-run/evidence` (one capture, step list and error log per row, the config, `source.json` and the swap receipt). The guest was closed with `cleanup_result 0`.
+
 Treat launching an app or URL as an action on the original trigger. Moving it to a single-key launcher grid adds a layer activation gesture. Test a direct Command-Shift-S launch alongside bare S, a different app condition and an unrelated working mapping. Keep arbitrary shell execution out of scope.
 
 ### Home Row Mods roadmap
