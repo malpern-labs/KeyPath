@@ -153,7 +153,7 @@ keypath config apply              # Regenerate config and reload
 ### Import / Export
 
 ```bash
-keypath import karabiner ~/karabiner.json   # Import from Karabiner
+keypath import karabiner ~/karabiner.json --apply   # Import from Karabiner and start using it
 keypath import collection rules.json        # Import a collection
 keypath export all                          # Export all collections
 keypath export collection "My Rules"        # Export one collection
