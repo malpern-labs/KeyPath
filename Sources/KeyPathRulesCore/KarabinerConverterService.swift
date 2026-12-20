@@ -272,6 +272,8 @@ package struct KarabinerConverterService: Sendable {
         var layerMappings: [String: [KeyMapping]] = [:]
         /// Variables whose hold key this rule imported, with that key.
         var layerKeys: [String: [String]] = [:]
+        /// Notes about a layer's hold key, added only if the key is kept.
+        var layerKeyNotes: [String: [String]] = [:]
     }
 
     /// A Karabiner variable that one or more keys hold at a single value.
@@ -306,9 +308,13 @@ package struct KarabinerConverterService: Sendable {
             results[index].layerMappings = [:]
         }
         for index in results.indices {
-            for (variable, inputs) in results[index].layerKeys.sorted(by: { $0.key < $1.key })
-                where mappings[variable]?.isEmpty != false
-            {
+            for (variable, inputs) in results[index].layerKeys.sorted(by: { $0.key < $1.key }) {
+                guard mappings[variable]?.isEmpty != false else {
+                    for note in results[index].layerKeyNotes[variable] ?? [] where !results[index].warnings.contains(note) {
+                        results[index].warnings.append(note)
+                    }
+                    continue
+                }
                 let layerName = layers[variable]?.name
                 results[index].mappings.removeAll { mapping in
                     guard inputs.contains(mapping.input) else { return false }
@@ -523,9 +529,13 @@ package struct KarabinerConverterService: Sendable {
 
     /// Imported, but looser than Karabiner: say so once per rule.
     private func noteIfNoModifiersAllowed(_ manipulator: KarabinerManipulator, rule: String, result: inout RuleConversionResult) {
-        guard Self.allowedModifiers(manipulator) == .none else { return }
-        let note = String(localized: "'\(rule)' applies only with no modifiers held in Karabiner. KeyPath also applies it while modifiers are held.")
+        guard let note = noModifiersNote(manipulator, rule: rule) else { return }
         if !result.warnings.contains(note) { result.warnings.append(note) }
+    }
+
+    private func noModifiersNote(_ manipulator: KarabinerManipulator, rule: String) -> String? {
+        guard Self.allowedModifiers(manipulator) == .none else { return nil }
+        return String(localized: "'\(rule)' applies only with no modifiers held in Karabiner. KeyPath also applies it while modifiers are held.")
     }
 
     /// The key that turns a layer on while held. Karabiner switches the layer on
@@ -573,7 +583,11 @@ package struct KarabinerConverterService: Sendable {
             ))
         }
         result.layerKeys[variable, default: []].append(input)
-        noteIfNoModifiersAllowed(manipulator, rule: rule, result: &result)
+        // The key may still be dropped if its layer imports no rules, so the
+        // note waits until the layers are assembled.
+        if let note = noModifiersNote(manipulator, rule: rule) {
+            result.layerKeyNotes[variable, default: []].append(note)
+        }
     }
 
     // MARK: - Classification
@@ -1141,7 +1155,7 @@ package struct KarabinerConverterService: Sendable {
         var layers: [String: HeldLayer] = [:]
         var used: Set<String> = []
         for (variable, held) in values.sorted(by: { $0.key < $1.key }) where held.count == 1 {
-            let cleaned = "kb_" + String(variable.lowercased().map { $0.isLetter || $0.isNumber ? $0 : "_" })
+            let cleaned = "kb_" + String(variable.lowercased().map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "_" })
             var name = cleaned
             var suffix = 2
             while !used.insert(name).inserted {
