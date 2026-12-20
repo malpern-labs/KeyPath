@@ -77,7 +77,8 @@ GitHub repository) and Karabiner's rule gallery (843 files):
   About 19% are a four- or five-modifier "Hyper" set.
 - The shape shipped in 1.6 is rare in both samples.
 - Unsupported conditions are the other large group of skips (37%), mostly
-  variables used as layers. They are out of scope here.
+  variables used as layers (26% of personal rules use a variable condition).
+  They are out of scope for the mechanism below; see the status note.
 
 Karabiner import is a small part of KeyPath. The reason to do this at all is
 that "remap this shortcut" is a natural request with or without Karabiner, and
