@@ -432,13 +432,16 @@ Keys were sent as separate press and release events with vm-lab's new `key-seque
 Not covered, and why:
 
 - The first table's Shift row expects the original shortcut. That is for the shape without optional Shift, which this build does not admit.
-- While A is producing B, a physical B press and release produced no event and Command stayed hidden. What Karabiner does here is not known.
+- While A is producing B, a physical B press and release produced no event and Command stayed hidden. Karabiner was not run, so its behaviour is not confirmed. Its virtual keyboard report holds a set of keys, which suggests the physical B press adds nothing and its release ends B early. Left as it is until someone captures Karabiner doing it.
 - Stopping the engine mid-trigger fires the original Command-A once the keys pass natively. Any remap behaves this way when stopped mid-press, but here it means a shortcut the user did not intend.
-- Relaunch of KeyPath with the trigger config, device disconnect, and a physical keyboard were not tested. All input came through the Parallels virtual keyboard.
+- Kanata's native macOS input and output code is unchanged: the fork diff `0738074..ace697e` touches only the parser, `src/kanata/mod.rs`, `key_repeat.rs` and simulator tests.
+- Device disconnect and a physical keyboard were not tested. All input came through the Parallels virtual keyboard.
 
 After this capture the importer was enabled for exactly this shape: mandatory `left_command`, optional Shift, one letter or digit to one letter or digit, no conditions, no other imported rule on the same key, and no other imported rule that remaps or produces Command, Control or Option (Karabiner matches on modifier state after its other rules run; KeyPath reads the physical key). Every other required-modifier rule is still skipped. One known difference from Karabiner: Karabiner also treats Caps Lock and fn as modifiers and would not fire with them active; KeyPath does.
 
 The import path itself was then run live on a second daily guest (lease `cbx_3e28a2628ceb`, signed build of `2fe86066`, swap receipt verified). `keypath-cli import karabiner` took a file with the trigger, Q to A and a left Control rule; it imported the first two and skipped the third with its reason. After `keypath-cli config apply` the generated config held the trigger, the reload succeeded and the worker kept running. Ten rows were captured again and all matched: A, left Command-A, with left Shift, with left Control, with right Option, left Command-Q, two taps then Q, Q while B is held, Command released first, and left Control-S unchanged. Left Command-A still produced B after `service restart` started a new worker. Evidence: `~/kp-unmod-consume-run/import` on the Mini. That guest was also closed with `cleanup_result 0`.
+
+**Scope decision, December 19.** This shape ships as it is. The importer checks only the file being imported; it does not look at rules already in KeyPath, and nothing re-checks the trigger when rules change later. A check against existing rules was tried and dropped: it missed collections whose keys live in their settings (Home Row Mods, tap-hold) and could never cover later edits. More required-modifier shapes should not be added by widening these checks. They need a trigger that matches on effective modifier state in the engine.
 
 Evidence on the Mini: `~/kp-unmod-consume-run/evidence` (one capture, step list and error log per row, the config, `source.json` and the swap receipt). The guest was closed with `cleanup_result 0`.
 

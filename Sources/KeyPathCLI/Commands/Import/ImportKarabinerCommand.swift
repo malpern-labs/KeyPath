@@ -1,5 +1,6 @@
 import ArgumentParser
 import Foundation
+import KeyPathCLISupport
 import KeyPathRulesCore
 
 struct ImportKarabiner: AsyncParsableCommand {
@@ -18,6 +19,9 @@ struct ImportKarabiner: AsyncParsableCommand {
 
     @Option(name: .customLong("profile"), help: "Profile index to import (default: selected profile)")
     var profileIndex: Int?
+
+    @Flag(name: .long, help: "Regenerate config and reload Kanata after importing")
+    var apply: Bool = false
 
     mutating func run() async throws {
         let ctx = globals.outputContext
@@ -82,6 +86,11 @@ struct ImportKarabiner: AsyncParsableCommand {
 
         CLIOutput.write(importResult, context: ctx) {
             formatImportOutput(importResult, importedCollections: importedCollections)
+        }
+
+        // Imported rules are saved but not active until the config is regenerated.
+        if !importedCollections.isEmpty {
+            try await applyConfigurationOrHint(apply: apply, context: ctx, facade: ConfigFacade())
         }
     }
 
