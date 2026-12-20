@@ -46,7 +46,7 @@ This directory contains Architecture Decision Records (ADRs) documenting signifi
 | [ADR-046](adr-046-session-engine-control-channel.md) | Session Engine Control Channel | Accepted |
 | [ADR-047](adr-047-pre-release-cleanup.md) | Pre-Release Cleanup Before the First Session-Runtime Release | Accepted |
 | [ADR-048](adr-048-opt-in-per-keyboard-rules.md) | Opt-In Per-Keyboard Rules | Proposed |
-| [ADR-049](adr-049-modifier-qualified-triggers.md) | Modifier-Qualified Triggers | Proposed |
+| [ADR-049](adr-049-modifier-qualified-triggers.md) | Modifier-Qualified Triggers | On hold |
 
 ## Key Decisions Summary
 

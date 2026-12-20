@@ -1,8 +1,37 @@
 # ADR-049: Modifier-Qualified Triggers
 
-**Status:** Proposed
+**Status:** On hold
 **Date:** 2026-12-19
 **Related:** [1.6 planning, Karabiner importer](../planning/keypath-1.5.2-and-1.6.md)
+
+## Status note, 2026-12-19
+
+On hold, decided the day this was written. The mechanism below is against the
+grain of the engine at every layer, and Karabiner import is a small part of
+KeyPath.
+
+- Each open question below is a symptom of the mismatch between Kanata's
+  position-based model and Karabiner's event-based one, not a detail to settle.
+- Step 1 was built and parked. It is on the unmerged branch
+  `feat/typed-modifier-trigger` (commit `40adcca7`). It passed its focused
+  tests; its full test gate was stopped before finishing. It has no user value
+  without the later steps, so it was not merged.
+- The 1.6 left Command shape stays as shipped. No further required-modifier
+  shapes are planned.
+
+**Preferred direction if import coverage is wanted later: translate, do not
+emulate.** About 19% of required-modifier rules are Hyper setups, and about 26%
+of all rules use variables as layers. Both are layers under another name, and
+layers are what Kanata and KeyPath do natively. Importing "Caps Lock to Hyper,
+Hyper + J to Down" as a KeyPath layer on Caps Lock is not identical to
+Karabiner, but it is what a KeyPath user would build by hand, and it needs no
+engine primitive, no bridge change and keeps the native modifier path.
+Prototype that on a few real configs before committing to anything.
+Single-modifier shortcut remaps (Control + key, fn + key) stay skipped with a
+reason; that is an honest limit of a Kanata-based tool.
+
+Revisit the decision below only if modifier-qualified triggers become a
+KeyPath feature in their own right, not for import coverage.
 
 ## Context
 
@@ -48,16 +77,18 @@ GitHub repository) and Karabiner's rule gallery (843 files):
   About 19% are a four- or five-modifier "Hyper" set.
 - The shape shipped in 1.6 is rare in both samples.
 - Unsupported conditions are the other large group of skips (37%), mostly
-  variables used as layers. They are out of scope here.
+  variables used as layers (26% of personal rules use a variable condition).
+  They are out of scope for the mechanism below; see the status note.
 
 Karabiner import is a small part of KeyPath. The reason to do this at all is
 that "remap this shortcut" is a natural request with or without Karabiner, and
 the typed trigger is what lets the rest of KeyPath understand such a rule.
 
-## Decision
+## Decision (on hold)
 
 Do not add further modifier-trigger shapes by extending the 1.6 pattern.
-If modifier-qualified triggers are built, build them once, in three parts.
+That part stands. The rest describes how to build the feature if it is ever
+wanted: build it once, in three parts.
 
 1. **A typed trigger in the rule model.** A mapping's trigger is a key plus
    three modifier sets: required, optional and forbidden. A missing trigger
