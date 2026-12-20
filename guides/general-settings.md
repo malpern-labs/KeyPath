@@ -26,6 +26,8 @@ Open **Settings → Rules** to configure **Caps Word** or choose **Keyboard Opti
 
 To import Karabiner-Elements rules, go to **Settings → Rules → Import**.
 
+Rules that need a held modifier are skipped, with one exception: a rule for left Command plus a letter or number that produces another letter or number, and lists Shift as optional. KeyPath imports it and hides Command for that key press. With Control, Option or right Command also held, your original shortcut still runs. The rule is skipped if the same file also remaps that key, or remaps or produces Command, Control or Option. The import summary lists every rule it skipped and why.
+
 Appearance previews change only how keys are displayed. Recording choices apply to new recordings.
 
 The keyboard overlay temporarily hides while you use System Settings or a macOS authentication dialog, then returns when you leave.

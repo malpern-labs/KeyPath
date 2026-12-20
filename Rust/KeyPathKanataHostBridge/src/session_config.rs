@@ -1,7 +1,10 @@
-use kanata_keyberon::action::{switch::OpCode, Action, ReleasableState, SequenceEvent};
+use kanata_keyberon::action::{
+    switch::{BooleanOperator, BreakOrFallthrough, OpCode},
+    Action, ReleasableState, SequenceEvent,
+};
 use kanata_keyberon::key_code::KeyCode;
 use kanata_parser::cfg::Cfg;
-use kanata_parser::custom_action::CustomAction;
+use kanata_parser::custom_action::{CustomAction, UnmodMods};
 use kanata_parser::keys::{OsCode, PageCode};
 
 fn key_supported(key: KeyCode, usages: &[u32]) -> bool {
@@ -154,6 +157,85 @@ fn action_supported(
     }
 }
 
+/// Modifiers that make left Command plus a key a different shortcut. Shift is
+/// absent on purpose: it passes through to the output.
+const OTHER_SHORTCUT_MODIFIERS: [OsCode; 5] = [
+    OsCode::KEY_RIGHTMETA,
+    OsCode::KEY_LEFTCTRL,
+    OsCode::KEY_RIGHTCTRL,
+    OsCode::KEY_LEFTALT,
+    OsCode::KEY_RIGHTALT,
+];
+
+/// What the parser produces for
+/// `(and (input real lmet) (not (input real rmet) (input real lctl)
+///  (input real rctl) (input real lalt) (input real ralt)))`.
+fn left_command_only_condition() -> Vec<OpCode> {
+    // Row 0 is the parser's `(input real ...)` row.
+    let input = |key: OsCode| {
+        let (op, coord) = OpCode::new_active_input((0, u16::from(key)));
+        [op, coord]
+    };
+    let end = 2 * (2 + OTHER_SHORTCUT_MODIFIERS.len()) as u16;
+    let mut ops = vec![OpCode::new_bool(BooleanOperator::And, end)];
+    ops.extend(input(OsCode::KEY_LEFTMETA));
+    ops.push(OpCode::new_bool(BooleanOperator::Not, end));
+    ops.extend(OTHER_SHORTCUT_MODIFIERS.into_iter().flat_map(input));
+    ops
+}
+
+/// The imported "left Command + key" trigger, in the only form admitted:
+/// `(switch (<left Command only>) (unmod-consume (lmet) KEY) break () FALLBACK break)`.
+/// Returns the output key and the fallback action.
+fn left_command_trigger<'a>(
+    action: &Action<'a, &'a CustomAction>,
+) -> Option<(KeyCode, &'a Action<'a, &'a CustomAction>)> {
+    let Action::Switch(switch) = action else {
+        return None;
+    };
+    let [(
+        condition,
+        Action::Custom(CustomAction::UnmodConsume { keys: [key], mods }),
+        BreakOrFallthrough::Break,
+    ), ([], fallback, BreakOrFallthrough::Break)] = switch.cases
+    else {
+        return None;
+    };
+    (switch.init_fn.is_none()
+        && switch.callbacks.is_empty()
+        && *mods == UnmodMods::LMet
+        && *condition == left_command_only_condition().as_slice())
+    .then_some((*key, *fallback))
+}
+
+/// `None` when `action` is not the trigger; otherwise whether this session
+/// can run it. It must sit directly on a physical non-modifier key, and the
+/// engine must see every modifier its condition reads: an unmapped Control
+/// would let Command-Control-A fire the trigger.
+fn left_command_trigger_supported(
+    cfg: &Cfg,
+    action: &Action<'_, &CustomAction>,
+    input: OsCode,
+    usages: &[u32],
+    virtual_inputs: &[u16],
+    reserved: Option<OsCode>,
+) -> Option<bool> {
+    let (key, fallback) = left_command_trigger(action)?;
+    let output = OsCode::from(key);
+    Some(
+        input != OsCode::KEY_RESERVED
+            && !input.is_modifier()
+            && !output.is_modifier()
+            && reserved != Some(output)
+            && key_supported(key, usages)
+            && cfg.mapped_keys.contains(&OsCode::KEY_LEFTMETA)
+            && OTHER_SHORTCUT_MODIFIERS
+                .iter()
+                .all(|modifier| cfg.mapped_keys.contains(modifier))
+            && action_supported(fallback, input, usages, virtual_inputs, reserved),
+    )
+}
+
 /// Leave implicitly mapped identity modifiers on macOS's native event path.
 /// A stateful layout can observe a modifier even when it does not remap it.
 #[cfg(any(feature = "passthru-output-spike", test))]
@@ -221,6 +303,16 @@ pub(crate) fn is_identity_modifier(
     let layout = layout.b();
     // Overrides rewrite output modifiers; chords can consume a modifier.
     if !input.is_modifier() || *overrides != Overrides::new(&[]) || layout.chords_v2.is_some() {
+        return false;
+    }
+    // The left Command trigger releases and restores Command around its
+    // output. That only works if the engine's modifier events are the ones
+    // posted, so no modifier takes the native route in such a config.
+    if layout.layers.iter().any(|layer| {
+        layer[0]
+            .iter()
+            .any(|action| left_command_trigger(action).is_some())
+    }) {
         return false;
     }
     let position = input as usize;
@@ -295,6 +387,13 @@ pub(crate) fn supported(cfg: &Cfg, usages: &[u32]) -> bool {
                         || matches!(action, Action::Trans | Action::Src | Action::KeyCode(KeyCode::ErrorUndefined))
                         || (input == OsCode::KEY_RESERVED && matches!(action, Action::NoOp));
                     return allowed;
+                }
+            }
+            if row == 0 {
+                if let Some(supported) = left_command_trigger_supported(
+                    cfg, action, input, &output_usages, &virtual_inputs, None,
+                ) {
+                    return supported;
                 }
             }
             action_supported(action, input, &output_usages, &virtual_inputs, None)
@@ -410,6 +509,18 @@ pub(crate) fn supported_with_managed_caps_reserving(
                     return matches!(action, Action::KeyCode(key) if OsCode::from(*key) == input)
                         || matches!(action, Action::KeyCode(KeyCode::ErrorUndefined))
                         || (input == OsCode::KEY_RESERVED && matches!(action, Action::NoOp));
+                }
+                if row == 0 {
+                    if let Some(supported) = left_command_trigger_supported(
+                        cfg,
+                        action,
+                        input,
+                        &usages,
+                        &virtual_inputs,
+                        Some(reserved),
+                    ) {
+                        return supported;
+                    }
                 }
                 action_supported(action, input, &usages, &virtual_inputs, Some(reserved))
             })
@@ -819,6 +930,100 @@ mod tests {
         assert!(!eligible("(unicode λ)", "((input virtual vk_test))"));
         assert!(!eligible("b", "((input real a))"));
         assert!(!eligible("b", "((input-history virtual vk_test 1))"));
+    }
+
+    /// Usages for a, b, q, Caps (57), Escape (41), F18 (109) and the modifiers.
+    const MODIFIER_HOST: &[u32] = &[
+        4, 5, 20, 41, 57, 109, 224, 225, 226, 227, 228, 229, 230, 231,
+    ];
+    const LEFT_COMMAND_ONLY: &str = "(and (input real lmet) (not (input real rmet) \
+        (input real lctl) (input real rctl) (input real lalt) (input real ralt)))";
+
+    fn trigger_cfg(defcfg: &str, trigger: &str) -> Cfg {
+        let trigger = trigger.replace("LEFT_COMMAND_ONLY", LEFT_COMMAND_ONLY);
+        let text = format!("(defcfg {defcfg})(defsrc caps a q)(deflayer base esc {trigger} a)");
+        kanata_parser::cfg::new_from_str(&text, Default::default()).unwrap()
+    }
+
+    #[test]
+    fn left_command_trigger_is_admitted_only_in_its_exact_shape() {
+        const MAPPED: &str = "process-unmapped-keys yes";
+        for (defcfg, trigger, expected) in [
+            (MAPPED, "(switch (LEFT_COMMAND_ONLY) (unmod-consume (lmet) b) break () a break)", true),
+            // The engine cannot see the modifiers the condition reads.
+            ("", "(switch (LEFT_COMMAND_ONLY) (unmod-consume (lmet) b) break () a break)", false),
+            // A condition that would also fire with Control or right Command held.
+            (MAPPED, "(switch ((input real lmet)) (unmod-consume (lmet) b) break () a break)", false),
+            (MAPPED, "(switch ((and (input real lmet) (not (input real lctl)))) (unmod-consume (lmet) b) break () a break)", false),
+            // Any other modifier, more than one, or the wrong one consumed.
+            (MAPPED, "(switch ((input real lctl)) (unmod-consume (lctl) b) break () a break)", false),
+            (MAPPED, "(switch (LEFT_COMMAND_ONLY) (unmod-consume (lctl) b) break () a break)", false),
+            (MAPPED, "(switch (LEFT_COMMAND_ONLY) (unmod-consume (lmet lsft) b) break () a break)", false),
+            // More than one output key, a modifier output, or an unsupported one.
+            (MAPPED, "(switch (LEFT_COMMAND_ONLY) (unmod-consume (lmet) b a) break () a break)", false),
+            (MAPPED, "(switch (LEFT_COMMAND_ONLY) (unmod-consume (lmet) lctl) break () a break)", false),
+            (MAPPED, "(switch (LEFT_COMMAND_ONLY) (unmod-consume (lmet) calc) break () a break)", false),
+            // Fallthrough, extra cases, a missing or unsupported fallback.
+            (MAPPED, "(switch (LEFT_COMMAND_ONLY) (unmod-consume (lmet) b) fallthrough () a break)", false),
+            (MAPPED, "(switch (LEFT_COMMAND_ONLY) (unmod-consume (lmet) b) break)", false),
+            (MAPPED, "(switch (LEFT_COMMAND_ONLY) (unmod-consume (lmet) b) break () calc break)", false),
+            // Any other branch under the physical condition.
+            (MAPPED, "(switch (LEFT_COMMAND_ONLY) b break () a break)", false),
+            (MAPPED, "(switch (LEFT_COMMAND_ONLY) (unmod (lmet) b) break () a break)", false),
+            // Nested, or without its condition.
+            (MAPPED, "(multi (switch (LEFT_COMMAND_ONLY) (unmod-consume (lmet) b) break () a break))", false),
+            (MAPPED, "(tap-hold 200 200 a (switch (LEFT_COMMAND_ONLY) (unmod-consume (lmet) b) break () a break))", false),
+            (MAPPED, "(unmod-consume (lmet) b)", false),
+            (MAPPED, "(unmod (lmet) b)", false),
+        ] {
+            let cfg = trigger_cfg(defcfg, trigger);
+            assert_eq!(supported(&cfg, MODIFIER_HOST), expected, "{trigger}");
+            // Managed Caps admits the same shape, and nothing wider.
+            assert_eq!(
+                supported_with_managed_caps(&cfg, MODIFIER_HOST),
+                expected,
+                "managed caps: {trigger}"
+            );
+        }
+    }
+
+    #[test]
+    fn left_command_trigger_never_sits_on_a_modifier_key() {
+        let text = format!(
+            "(defcfg process-unmapped-keys yes)(defsrc lalt)(deflayer base \
+             (switch ({LEFT_COMMAND_ONLY}) (unmod-consume (lmet) b) break () lalt break))"
+        );
+        let cfg = kanata_parser::cfg::new_from_str(&text, Default::default()).unwrap();
+        assert!(!supported(&cfg, MODIFIER_HOST));
+    }
+
+    #[test]
+    fn left_command_trigger_keeps_every_modifier_in_the_engine() {
+        let mut cfg = trigger_cfg(
+            "process-unmapped-keys yes",
+            "(switch (LEFT_COMMAND_ONLY) (unmod-consume (lmet) b) break () a break)",
+        );
+        preserve_native_modifiers(&mut cfg);
+        for modifier in [
+            OsCode::KEY_LEFTMETA,
+            OsCode::KEY_RIGHTMETA,
+            OsCode::KEY_LEFTSHIFT,
+            OsCode::KEY_LEFTCTRL,
+            OsCode::KEY_RIGHTALT,
+        ] {
+            assert!(cfg.mapped_keys.contains(&modifier), "{modifier:?} unmapped");
+            assert!(
+                !is_identity_modifier(&cfg.layout, &cfg.overrides, modifier),
+                "{modifier:?} would bypass the engine"
+            );
+        }
+        // Without the trigger the same layout keeps the native route.
+        let plain = trigger_cfg("process-unmapped-keys yes", "a");
+        assert!(is_identity_modifier(
+            &plain.layout,
+            &plain.overrides,
+            OsCode::KEY_LEFTMETA
+        ));
     }
 
     #[test]

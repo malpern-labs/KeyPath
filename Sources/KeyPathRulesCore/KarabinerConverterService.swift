@@ -131,11 +131,9 @@ package struct KarabinerConverterService: Sendable {
 
         // 2. Convert complex modifications
         if let complexMods = profile.complexModifications, let rules = complexMods.rules {
-            for rule in rules {
-                if rule.enabled == false { continue }
-
-                let ruleResult = convertRule(rule)
-
+            var ruleResults = rules.filter { $0.enabled != false }.map(convertRule)
+            removeOverlappingCommandTriggers(from: &ruleResults, simpleRemaps: collections.flatMap(\.mappings))
+            for ruleResult in ruleResults {
                 if !ruleResult.mappings.isEmpty {
                     let collection = RuleCollection(
                         name: ruleResult.name,
@@ -247,6 +245,8 @@ package struct KarabinerConverterService: Sendable {
         var appKeymaps: [AppKeymap] = []
         var skipped: [KarabinerSkippedRule] = []
         var warnings: [String] = []
+        /// Inputs of left Command triggers, with the rule each came from.
+        var commandTriggers: [String: String] = [:]
     }
 
     private func convertRule(_ rule: KarabinerRule) -> RuleConversionResult {
@@ -357,6 +357,21 @@ package struct KarabinerConverterService: Sendable {
         case .simpleRemap:
             convertSimpleRemap(manipulator, rule: rule, appBundleIdentifiers: appBundleIdentifiers, result: &result)
 
+        case let .leftCommandTrigger(input, output):
+            guard appBundleIdentifiers.isEmpty else {
+                result.skipped.append(KarabinerSkippedRule(
+                    description: rule,
+                    reason: String(localized: "Cannot preserve the required modifier left_command in an app-specific rule")
+                ))
+                return
+            }
+            result.commandTriggers[input] = rule
+            result.mappings.append(KeyMapping(
+                input: input,
+                action: .rawKanata(Self.leftCommandTriggerAction(input: input, output: output)),
+                description: "left_command+\(input) → \(output)"
+            ))
+
         case let .unsupported(reason):
             result.skipped.append(KarabinerSkippedRule(description: rule, reason: reason))
         }
@@ -369,7 +384,82 @@ package struct KarabinerConverterService: Sendable {
         case dualRole
         case chord
         case macro
+        /// Left Command plus one letter or digit, Shift optional, to one letter or digit.
+        case leftCommandTrigger(input: String, output: String)
         case unsupported(String)
+    }
+
+    /// The one required-modifier trigger KeyPath can reproduce. Live capture on
+    /// 2026-12-19 matched Karabiner for exactly this shape: left Command, either
+    /// Shift allowed, every other modifier keeping the original shortcut.
+    private func leftCommandTrigger(_ manipulator: KarabinerManipulator) -> (input: String, output: String)? {
+        func plainKey(_ name: String?) -> String? {
+            guard let name, let key = KarabinerKeyTranslator.toKanata(name), key.count == 1,
+                  let character = key.unicodeScalars.first,
+                  ("a" ... "z").contains(character) || ("0" ... "9").contains(character)
+            else { return nil }
+            return key
+        }
+        guard let from = manipulator.from, from.simultaneous == nil, from.consumerKeyCode == nil,
+              let mandatory = from.modifiers?.mandatory, mandatory == ["left_command"] || mandatory == ["left_gui"],
+              let optional = from.modifiers?.optional,
+              Set(optional) == ["shift"] || Set(optional) == ["left_shift", "right_shift"],
+              let to = manipulator.to, to.count == 1, let target = to.first,
+              target.modifiers?.isEmpty != false, target.lazy != true, target.repeat != false,
+              target.halt != true, target.holdDownMilliseconds == nil,
+              let input = plainKey(from.keyCode), let output = plainKey(target.keyCode)
+        else { return nil }
+        return (input, output)
+    }
+
+    /// The switch condition and action the session bridge admits, and nothing else.
+    static func leftCommandTriggerAction(input: String, output: String) -> String {
+        "(switch ((and (input real lmet) (not (input real rmet) (input real lctl) (input real rctl) "
+            + "(input real lalt) (input real ralt)))) (unmod-consume (lmet) \(output)) break () \(input) break)"
+    }
+
+    /// A trigger falls back to its own plain key, so it cannot share that key with
+    /// another imported mapping. It also reads the physical left Command key, while
+    /// Karabiner reads modifier state after its other rules have run. So refuse the
+    /// trigger when another imported rule uses its key, or remaps or produces
+    /// Command, Control or Option. The other rules are kept.
+    private func removeOverlappingCommandTriggers(from results: inout [RuleConversionResult], simpleRemaps: [KeyMapping]) {
+        func isTrigger(_ mapping: KeyMapping) -> Bool {
+            if case let .rawKanata(action) = mapping.action { return action.contains("unmod-consume") }
+            return false
+        }
+        func keys(_ mapping: KeyMapping) -> [String] {
+            if case let .chord(chord) = mapping.behavior { return chord.keys }
+            return [mapping.input]
+        }
+        let overrides = results.flatMap(\.appKeymaps).flatMap(\.overrides)
+        let mappings = results.flatMap(\.mappings) + simpleRemaps
+        let inputs = mappings.flatMap(keys) + overrides.map(\.inputKey)
+        let uses = Dictionary(inputs.map { ($0, 1) }, uniquingKeysWith: +)
+
+        // Kanata key names, modifier prefixes such as M- or C-S-, and the Hyper and Meh actions.
+        let modifierPattern = #"\b(lmet|rmet|lctl|rctl|lalt|ralt|hyper|meh)\b|\b([CMAS]-)*[CMA]-"#
+        let encoder = JSONEncoder()
+        let others = mappings.filter { !isTrigger($0) }.compactMap { try? encoder.encode($0) }
+            + overrides.compactMap { try? encoder.encode($0) }
+        let touchesModifiers = others.contains { data in
+            String(decoding: data, as: UTF8.self).range(of: modifierPattern, options: .regularExpression) != nil
+        }
+
+        for index in results.indices {
+            for (input, rule) in results[index].commandTriggers.sorted(by: { $0.key < $1.key }) {
+                let reason: String
+                if uses[input, default: 0] > 1 {
+                    reason = String(localized: "Cannot preserve the required modifier left_command: another imported rule also uses \(input)")
+                } else if touchesModifiers {
+                    reason = String(localized: "Cannot preserve the required modifier left_command: another imported rule changes Command, Control or Option")
+                } else {
+                    continue
+                }
+                results[index].mappings.removeAll { $0.input == input && isTrigger($0) }
+                results[index].skipped.append(KarabinerSkippedRule(description: rule, reason: reason))
+            }
+        }
     }
 
     private func classifyManipulator(_ manipulator: KarabinerManipulator) -> ManipulatorClassification {
@@ -380,6 +470,9 @@ package struct KarabinerConverterService: Sendable {
         // A bare mapping also passes through held modifiers, so it cannot enforce
         // Karabiner's default of rejecting every unlisted modifier.
         let modifiers = manipulator.from?.modifiers
+        if case .simpleRemap = action, let trigger = leftCommandTrigger(manipulator) {
+            return .leftCommandTrigger(input: trigger.input, output: trigger.output)
+        }
         if let required = modifiers?.mandatory, !required.isEmpty {
             let names = required.joined(separator: ", ")
             return .unsupported(String(localized: "Cannot preserve these required modifiers for this trigger: \(names)"))
