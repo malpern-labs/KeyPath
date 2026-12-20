@@ -556,6 +556,32 @@ final class KarabinerConverterServiceTests: XCTestCase {
         XCTAssertEqual(app.warnings.filter { $0.contains("no modifiers held") }.count, 1)
     }
 
+    func testPlainlyWrittenBundleIdentifiersNameOneApp() throws {
+        func imported(_ pattern: String) throws -> KarabinerConversionResult {
+            let escaped = pattern.replacingOccurrences(of: "\\", with: "\\\\")
+            return try convert(
+                #"{"description":"R","manipulators":[{"type":"basic","from":{"key_code":"h","modifiers":{"optional":["any"]}},"to":[{"key_code":"left_arrow"}],"conditions":[{"type":"frontmost_application_if","bundle_identifiers":["\#(escaped)"]}]}]}"#
+            )
+        }
+        func apps(_ pattern: String) throws -> [String] {
+            try imported(pattern).appKeymaps.map(\.mapping.bundleIdentifier)
+        }
+        // Only the exact form matches one app in Karabiner; the others get a note.
+        XCTAssertEqual(try imported(#"^com\.google\.Chrome$"#).warnings, [])
+        XCTAssertEqual(
+            try imported("com.google.Chrome").warnings,
+            ["'R' applies in com.google.Chrome only. In Karabiner, 'com.google.Chrome' also matches any app whose bundle ID contains it."]
+        )
+        XCTAssertEqual(try imported("com.apple.*").warnings, [])
+        for pattern in [#"^com\.apple\.finder$"#, "com.apple.finder", "^com.apple.finder", #"com\.apple\.finder$"#, "^com.apple.finder$"] {
+            XCTAssertEqual(try apps(pattern), ["com.apple.finder"], pattern)
+        }
+        // A single word, a prefix, a wildcard or alternation could match several apps.
+        for pattern in ["finder", #"^com\.vmware\.proxyApp\."#, "com.apple.*", #"^com\.microsoft\.VSCode(Insiders)?$"#, "^com.apple.finder$|^org.mozilla.firefox$"] {
+            XCTAssertEqual(try apps(pattern), [], pattern)
+        }
+    }
+
     // MARK: - Held layers
 
     private func layerKey(_ key: String, _ variable: String, extra: String = "") -> String {
@@ -976,8 +1002,6 @@ final class KarabinerConverterServiceTests: XCTestCase {
             (#"{"type":"frontmost_application_if","bundle_identifiers":[]}"#, remap, "no bundle identifiers"),
             (#"{"type":"frontmost_application_if","bundle_identifiers":["^com\\.apple\\.Terminal$","^com\\.google\\.(Chrome|Chromium)$"]}"#,
              remap, "exact bundle identifier"),
-            (#"{"type":"frontmost_application_if","bundle_identifiers":["com.apple.Safari"]}"#, remap, "exact bundle identifier"),
-            (#"{"type":"frontmost_application_if","bundle_identifiers":["^com.apple.Terminal$"]}"#, remap, "exact bundle identifier"),
             (app, #""to": [{"shell_command":"open -a Safari"}]"#, "Launcher shortcuts"),
             (app, remap + #", "to_if_alone": [{"key_code":"spacebar"}]"#, "app-specific rule"),
             ("", #""to": [{"key_code":"down_arrow","conditions":[{"type":"variable_if","name":"nav","value":1}]}]"#,

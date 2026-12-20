@@ -499,6 +499,14 @@ package struct KarabinerConverterService: Sendable {
             // Imported, but looser than Karabiner: say so once per rule.
             if result.mappings.count + result.appKeymaps.count > importedBefore {
                 noteIfNoModifiersAllowed(manipulator, rule: rule, result: &result)
+                // A plainly written bundle ID can match more apps in Karabiner.
+                for pattern in insideLayer ? [] : manipulator.conditions?.first?.bundleIdentifiers ?? []
+                    where pattern.wholeMatch(of: Self.exactBundleIdentifierPattern) == nil
+                {
+                    let app = pattern.trimmingCharacters(in: ["^", "$"]).replacingOccurrences(of: #"\."#, with: ".")
+                    let note = String(localized: "'\(rule)' applies in \(app) only. In Karabiner, '\(pattern)' also matches any app whose bundle ID contains it.")
+                    if !result.warnings.contains(note) { result.warnings.append(note) }
+                }
             }
         }
 
@@ -1076,6 +1084,9 @@ package struct KarabinerConverterService: Sendable {
         case unsupported(String)
     }
 
+    /// Anchored at both ends with escaped dots: matches one bundle ID and nothing else.
+    private nonisolated(unsafe) static let exactBundleIdentifierPattern = #/\^[a-zA-Z0-9-]+(?:\\\.[a-zA-Z0-9-]+)*\$/#
+
     private func appScope(for conditions: [KarabinerCondition]) -> AppScope {
         guard let condition = conditions.first else { return .supported([]) }
         if let unsupported = conditions.first(where: { $0.type != "frontmost_application_if" }) {
@@ -1094,12 +1105,16 @@ package struct KarabinerConverterService: Sendable {
         var seen: Set<String> = []
         var bundleIdentifiers: [String] = []
         for pattern in patterns {
-            // Karabiner searches a regex. Both anchors and escaped dots are
-            // required for it to match the same bundle ID as the app override.
-            guard pattern.wholeMatch(of: #/\^[a-zA-Z0-9-]+(?:\\\.[a-zA-Z0-9-]+)*\$/#) != nil else {
+            // Karabiner searches a regex. A fully anchored, escaped pattern names
+            // exactly one app. People also write the bundle ID plainly, without
+            // anchors or with bare dots; that is read as the one app it names,
+            // provided it has at least two parts so a single word cannot match widely.
+            let exact = pattern.wholeMatch(of: Self.exactBundleIdentifierPattern) != nil
+            let plain = pattern.wholeMatch(of: #/\^?[a-zA-Z0-9-]+(?:\\?\.[a-zA-Z0-9-]+)+\$?/#) != nil
+            guard exact || plain else {
                 return .unsupported(String(localized: "App condition pattern '\(pattern)' cannot be represented as an exact bundle identifier"))
             }
-            let bundleIdentifier = pattern.dropFirst().dropLast().replacingOccurrences(of: #"\."#, with: ".")
+            let bundleIdentifier = pattern.trimmingCharacters(in: ["^", "$"]).replacingOccurrences(of: #"\."#, with: ".")
             if seen.insert(bundleIdentifier).inserted {
                 bundleIdentifiers.append(bundleIdentifier)
             }
