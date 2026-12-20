@@ -25556,6 +25556,9 @@
         }
       }
     },
+    "No key holds '%@' at the value this rule needs" : {
+
+    },
     "No keyboard detected" : {
       "localizations" : {
         "ja" : {
@@ -25775,6 +25778,9 @@
           }
         }
       }
+    },
+    "No rule for the layer '%@' could be imported, so its key was left alone" : {
+
     },
     "No rules yet" : {
       "extractionState" : "stale",
@@ -38056,6 +38062,9 @@
           }
         }
       }
+    },
+    "This rule cannot be placed inside the layer '%@'" : {
+
     },
     "This rule changed while you were reviewing it. Close and reopen the review to see the latest changes." : {
 
