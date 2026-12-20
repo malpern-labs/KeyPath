@@ -359,6 +359,8 @@ For each result record the build SHA or public version, artifact hash, OS, input
 
 ### Karabiner-Elements importer · structured triggers end to end
 
+**Decision, December 20, 2026.** Required-modifier import stays out of 1.6. 1.6 ships the importer as it stands: plain remaps, tap-hold keys, held layers and app rules, with required-modifier rules skipped and the reason shown. The one left Command shape from #1772 stays as shipped. For 1.7, prototype translating Hyper setups to a KeyPath layer on a few real configs first ([ADR-049](../adr/adr-049-modifier-qualified-triggers.md), "translate, do not emulate"). Build a real modifier-qualified trigger only if remapping a shortcut becomes a KeyPath feature in its own right. The interruption, repeat, wake and device-removal checks below apply only if that work starts.
+
 A Karabiner rule can mean “only when Command is held, pressing A emits B.” Converting that trigger to a string loses the distinction between the physical key and the matching policy. Putting `M-a` in Kanata’s `defsrc` cannot express that policy. Dropping the prefix would turn ordinary A into B. Keep rejecting unsupported combinations with a precise reason until the runtime can match them.
 
 1. **Represent the trigger explicitly.** Decode physical key or chord, mandatory modifiers, allowed extras (absent, empty, specific set or `any`), left/right constraints and app or device conditions. Keep output modifiers and ordered actions separate. Preserve enough source detail to explain each skip. Never expand a restricted trigger to a bare key.
