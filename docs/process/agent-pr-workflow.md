@@ -31,7 +31,8 @@ End-to-end process for shepherding code from initial request through to a clean 
 6b. **Run `./Scripts/review-gate.sh`** — before creating the PR, run the
 review gate against the branch diff. If local review tooling is available, the
 script runs it over the branch's commits, uncommitted changes and untracked
-files, and returns 0 only when the review's `REVIEW-VERDICT` line says PASS
+files. The Claude CLI runs without session persistence so reviews do not
+appear as new chats on import. The script returns 0 only when the review's `REVIEW-VERDICT` line says PASS
 (a CONFIRMED finding, a failed run or a missing verdict is exit 1). If local review tooling is
 unavailable, exit 2 is the expected remote-review path: record `remote review
 gate selected` in the PR and do not merge until the GitHub `claude-review`

@@ -101,7 +101,8 @@ End your reply with exactly one final line:
 REVIEW-VERDICT: FAIL   if any finding is CONFIRMED
 REVIEW-VERDICT: PASS   otherwise'
     set +e
-    claude -p "$prompt" < "$diff_file" | tee "$output_file"
+    # A saved headless review gets imported as a new chat for every gate run.
+    claude --no-session-persistence -p "$prompt" < "$diff_file" | tee "$output_file"
     status=${PIPESTATUS[0]}
     set -e
     if [[ "$status" -ne 0 ]]; then
