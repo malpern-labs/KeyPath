@@ -283,6 +283,82 @@ final class KarabinerConverterServiceTests: XCTestCase {
         }
     }
 
+    // MARK: - Left Command trigger
+
+    private func commandTriggerResult(_ manipulators: String, simple: String = "[]") throws -> KarabinerConversionResult {
+        let json = #"""
+        {"profiles":[{"name":"Default","simple_modifications":\#(simple),"complex_modifications":{"rules":[{
+            "description":"Command trigger","manipulators":[\#(manipulators)]
+        }]}}]}
+        """#
+        return try service.convert(data: Data(json.utf8), profileIndex: 0)
+    }
+
+    func testLeftCommandWithOptionalShiftImportsAsConsumedModifierTrigger() throws {
+        for optional in [#"["shift"]"#, #"["left_shift","right_shift"]"#] {
+            let result = try commandTriggerResult(#"""
+            {"type":"basic","from":{"key_code":"a","modifiers":{"mandatory":["left_command"],"optional":\#(optional)}},"to":[{"key_code":"b"}]},
+            {"type":"basic","from":{"key_code":"q","modifiers":{"optional":["any"]}},"to":[{"key_code":"a"}]}
+            """#)
+            XCTAssertTrue(result.skippedRules.isEmpty, optional)
+            let mappings = result.collections.flatMap(\.mappings)
+            XCTAssertEqual(mappings.map(\.input), ["a", "q"])
+            XCTAssertEqual(
+                mappings[0].action,
+                .rawKanata("(switch ((and (input real lmet) (not (input real rmet) (input real lctl) (input real rctl) "
+                    + "(input real lalt) (input real ralt)))) (unmod-consume (lmet) b) break () a break)")
+            )
+        }
+    }
+
+    func testEveryOtherRequiredModifierShapeStaysRefused() throws {
+        func trigger(
+            key: String = #""key_code":"a""#, mandatory: String = #"["left_command"]"#,
+            optional: String = #","optional":["shift"]"#, to: String = #"[{"key_code":"b"}]"#, extra: String = ""
+        ) -> String {
+            #"{"type":"basic","from":{\#(key),"modifiers":{"mandatory":\#(mandatory)\#(optional)}},"to":\#(to)\#(extra)}"#
+        }
+        let refused = [
+            trigger(optional: ""), trigger(optional: #","optional":[]"#),
+            trigger(optional: #","optional":["any"]"#), trigger(optional: #","optional":["left_shift"]"#),
+            trigger(optional: #","optional":["shift","caps_lock"]"#),
+            trigger(mandatory: #"["right_command"]"#), trigger(mandatory: #"["command"]"#),
+            trigger(mandatory: #"["left_control"]"#), trigger(mandatory: #"["left_option"]"#),
+            trigger(mandatory: #"["left_shift"]"#), trigger(mandatory: #"["left_command","left_option"]"#),
+            trigger(key: #""key_code":"spacebar""#), trigger(key: #""key_code":"left_option""#),
+            trigger(key: #""consumer_key_code":"mute""#),
+            trigger(to: #"[{"key_code":"b","modifiers":["left_shift"]}]"#),
+            trigger(to: #"[{"key_code":"return_or_enter"}]"#), trigger(to: #"[{"key_code":"left_shift"}]"#),
+            trigger(to: #"[{"key_code":"b"},{"key_code":"c"}]"#), trigger(to: #"[{"key_code":"b","lazy":true}]"#),
+            trigger(to: #"[{"key_code":"b","repeat":false}]"#),
+            trigger(extra: #","to_if_alone":[{"key_code":"c"}]"#),
+            trigger(extra: #","conditions":[{"type":"frontmost_application_if","bundle_identifiers":["^com\\.apple\\.Terminal$"]}]"#),
+        ]
+        for manipulator in refused {
+            let result = try commandTriggerResult(manipulator)
+            XCTAssertTrue(result.collections.isEmpty, manipulator)
+            XCTAssertTrue(result.appKeymaps.isEmpty, manipulator)
+            XCTAssertEqual(result.skippedRules.count, 1, manipulator)
+        }
+    }
+
+    func testCommandTriggerIsRefusedWhenAnotherImportedRuleUsesItsKey() throws {
+        let trigger = #"{"from":{"key_code":"a","modifiers":{"mandatory":["left_command"],"optional":["shift"]}},"to":[{"key_code":"b"}]}"#
+        let plain = #"{"from":{"key_code":"a","modifiers":{"optional":["any"]}},"to":[{"key_code":"c"}]}"#
+        for manipulators in ["\(trigger),\(plain)", "\(plain),\(trigger)", "\(trigger),\(trigger)"] {
+            let result = try commandTriggerResult(manipulators)
+            let actions = result.collections.flatMap(\.mappings).map(\.action)
+            XCTAssertFalse(actions.contains { $0.outputString.contains("unmod-consume") }, manipulators)
+            XCTAssertTrue(result.skippedRules.contains { $0.reason.contains("left_command") }, manipulators)
+        }
+        let kept = try commandTriggerResult("\(trigger),\(plain)")
+        XCTAssertEqual(kept.collections.flatMap(\.mappings).map(\.action), [.keystroke(key: "c")])
+
+        let simple = try commandTriggerResult(trigger, simple: #"[{"from":{"key_code":"a"},"to":[{"key_code":"c"}]}]"#)
+        XCTAssertEqual(simple.collections.flatMap(\.mappings).map(\.input), ["a"])
+        XCTAssertEqual(simple.skippedRules.count, 1)
+    }
+
     // MARK: - Optional input modifiers
 
     func testOptionalModifiersAreCheckedBeforeRouting() throws {

@@ -436,6 +436,8 @@ Not covered, and why:
 - Stopping the engine mid-trigger fires the original Command-A once the keys pass natively. Any remap behaves this way when stopped mid-press, but here it means a shortcut the user did not intend.
 - Relaunch of KeyPath with the trigger config, device disconnect, and a physical keyboard were not tested. All input came through the Parallels virtual keyboard.
 
+After this capture the importer was enabled for exactly this shape: mandatory `left_command`, optional Shift, one letter or digit to one letter or digit, no conditions, and no other imported rule on the same key. Every other required-modifier rule is still skipped. One known difference from Karabiner: Karabiner also treats Caps Lock and fn as modifiers and would not fire with them active; KeyPath does.
+
 Evidence on the Mini: `~/kp-unmod-consume-run/evidence` (one capture, step list and error log per row, the config, `source.json` and the swap receipt). The guest was closed with `cleanup_result 0`.
 
 Treat launching an app or URL as an action on the original trigger. Moving it to a single-key launcher grid adds a layer activation gesture. Test a direct Command-Shift-S launch alongside bare S, a different app condition and an unrelated working mapping. Keep arbitrary shell execution out of scope.

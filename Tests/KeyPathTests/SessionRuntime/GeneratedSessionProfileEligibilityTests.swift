@@ -22,6 +22,14 @@ final class GeneratedSessionProfileEligibilityTests: KeyPathTestCase {
         try assertEligibility(resetCollections, expected: true)
     }
 
+    func testImportedLeftCommandTriggerIsEligible() throws {
+        let imported = try KarabinerConverterService().convert(
+            data: Data(KarabinerModifierSimulationTests.importedCommandTrigger.utf8), profileIndex: 0
+        )
+        XCTAssertEqual(imported.collections.flatMap(\.mappings).count, 2)
+        try assertEligibility(imported.collections, expected: true)
+    }
+
     func testEmptyProfileUsesSupportedKeyboardDefaults() throws {
         try assertEligibility([], expected: true)
     }

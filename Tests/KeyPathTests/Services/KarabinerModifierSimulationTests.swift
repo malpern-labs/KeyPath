@@ -1,8 +1,9 @@
+import Foundation
 import KeyPathRulesCore
 @preconcurrency import XCTest
 
-/// Handwritten backend probes. Restricted imports must remain disabled until
-/// the output of an overlapping shortcut retains its own modifiers.
+/// Handwritten probes of the older `unmod` primitive, which the importer does not
+/// emit, followed by the left Command trigger it does emit.
 final class KarabinerModifierSimulationTests: XCTestCase {
     private func trace(_ input: String, allowShift: Bool = false) async throws -> String {
         let simulator = try SimulatorService.forTesting(simulatorPath: SimulatorFixture.requirePath())
@@ -51,6 +52,52 @@ final class KarabinerModifierSimulationTests: XCTestCase {
         for allowShift in [false, true] {
             let overlap = try await trace("d:lmet d:a d:q u:q u:a u:lmet", allowShift: allowShift)
             XCTAssertEqual(overlap, "↓lmet ↑lmet ↓b ↓a ↑a ↑b ↓lmet ↑lmet")
+        }
+    }
+
+    // MARK: - Imported left Command trigger
+
+    /// What the importer writes for left Command-A to B (Shift optional) with Q to A.
+    static let importedCommandTrigger = #"""
+    {"profiles":[{"name":"Default","complex_modifications":{"rules":[{"description":"Command trigger","manipulators":[
+        {"type":"basic","from":{"key_code":"a","modifiers":{"mandatory":["left_command"],"optional":["shift"]}},"to":[{"key_code":"b"}]},
+        {"type":"basic","from":{"key_code":"q","modifiers":{"optional":["any"]}},"to":[{"key_code":"a"}]}
+    ]}]}}]}
+    """#
+
+    private func importedTrace(_ input: String) async throws -> String {
+        let simulator = try SimulatorService.forTesting(simulatorPath: SimulatorFixture.requirePath())
+        let imported = try KarabinerConverterService().convert(data: Data(Self.importedCommandTrigger.utf8), profileIndex: 0)
+        XCTAssertTrue(imported.skippedRules.isEmpty)
+        let config = try simulatorConfig(KanataConfiguration.generateFromCollections(imported.collections, inputs: .empty))
+        let events = input.components(separatedBy: " ").joined(separator: " t:20 ") + " t:200"
+        let result = try await simulator.simulateRaw(simContent: events, configPath: config)
+        return result.events.compactMap { event -> String? in
+            guard case let .output(_, action, key) = event else { return nil }
+            return "\(action.symbol)\(key)"
+        }.joined(separator: " ")
+    }
+
+    /// The rows captured live on 2026-12-19, replayed against the config the
+    /// importer generates.
+    func testImportedCommandTriggerMatchesTheLiveRows() async throws {
+        let rows = [
+            ("d:a u:a", "↓a ↑a"),
+            ("d:rmet d:a u:a u:rmet", "↓rmet ↓a ↑a ↑rmet"),
+            ("d:lmet d:a u:a u:lmet", "↓lmet ↑lmet ↓b ↑b ↓lmet ↑lmet"),
+            ("d:lmet d:lsft d:a u:a u:lsft u:lmet", "↓lmet ↓lsft ↑lmet ↓b ↑b ↓lmet ↑lsft ↑lmet"),
+            ("d:lmet d:lctl d:a u:a u:lctl u:lmet", "↓lmet ↓lctl ↓a ↑a ↑lctl ↑lmet"),
+            ("d:lmet d:ralt d:a u:a u:ralt u:lmet", "↓lmet ↓ralt ↓a ↑a ↑ralt ↑lmet"),
+            ("d:lmet d:rmet d:a u:a u:rmet u:lmet", "↓lmet ↓rmet ↓a ↑a ↑rmet ↑lmet"),
+            ("d:lmet d:q u:q u:lmet", "↓lmet ↓a ↑a ↑lmet"),
+            ("d:a d:lmet u:a d:a u:a u:lmet", "↓a ↓lmet ↑a ↑lmet ↓b ↑b ↓lmet ↑lmet"),
+            ("d:lmet d:a u:lmet u:a d:q u:q", "↓lmet ↑lmet ↓b ↑b ↓a ↑a"),
+            ("d:lmet d:a u:a d:a u:a d:q u:q u:lmet", "↓lmet ↑lmet ↓b ↑b ↓lmet ↑lmet ↓b ↑b ↓lmet ↓a ↑a ↑lmet"),
+            ("d:lmet d:a d:q u:q u:a u:lmet", "↓lmet ↑lmet ↓b ↓lmet ↓a ↑a ↑b ↑lmet"),
+        ]
+        for (input, expected) in rows {
+            let trace = try await importedTrace(input)
+            XCTAssertEqual(trace, expected, input)
         }
     }
 }
