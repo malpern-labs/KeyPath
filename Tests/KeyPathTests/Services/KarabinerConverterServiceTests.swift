@@ -443,6 +443,18 @@ final class KarabinerConverterServiceTests: XCTestCase {
         )
     }
 
+    func testListItemsThatAreNotObjectsAreSkippedWithoutHanging() throws {
+        let result = try convert(#"""
+        {"profiles":[{"name":"P","simple_modifications":["oops",null,[1],{"from":{"key_code":"caps_lock"},"to":[{"key_code":"escape"}]}],
+          "complex_modifications":{"rules":[{"description":"Mixed","manipulators":[
+            "oops", null, 7, [1, 2],
+            {"type":"basic","from":{"key_code":"h","modifiers":{"optional":["any"]}},"to":[{"key_code":"left_arrow"}]}
+        ]}]}}]}
+        """#)
+        XCTAssertEqual(result.collections.flatMap(\.mappings).map(\.input), ["caps", "h"])
+        XCTAssertEqual(result.skippedRules.count, 7)
+    }
+
     func testRuleFilesWithoutProfilesImportAsOneProfile() throws {
         let manipulator = #"{"type":"basic","from":{"key_code":"h","modifiers":{"optional":["any"]}},"to":[{"key_code":"left_arrow"}]}"#
         let collection = try convert(#"{"title":"Vim keys","rules":[{"description":"Arrows","manipulators":[\#(manipulator)]}]}"#)

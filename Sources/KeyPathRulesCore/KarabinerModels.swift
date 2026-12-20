@@ -4,7 +4,8 @@ import Foundation
 
 // Karabiner reads looser JSON than its own editor writes: one value where a list
 // is allowed, and older forms of simple modifications. Real configs use both. A
-// rule that still cannot be read is skipped with a reason; it does not fail the file.
+// manipulator or simple modification that still cannot be read is skipped with a
+// reason; it does not fail the file. Profiles and rule headers are still strict.
 
 /// A list that may also be written as a single value.
 @propertyWrapper
@@ -50,14 +51,20 @@ struct SkippingUnreadable<Element: Decodable>: Decodable {
                 try elements.append(list.decode(Element.self))
             } catch {
                 projectedValue.append(karabinerUnreadableField(error, below: decoder.codingPath.count + 1))
+                // A failed decode leaves the list where it was. Step past the
+                // element, and stop if that fails too, so this can never loop.
+                let position = list.currentIndex
                 _ = try? list.decode(Unread.self)
+                if list.currentIndex == position { break }
             }
         }
         wrappedValue = elements
     }
 
     /// Decodes from any JSON value, to step past an unreadable element.
-    private struct Unread: Decodable {}
+    private struct Unread: Decodable {
+        init(from _: Decoder) {}
+    }
 }
 
 extension KeyedDecodingContainer {
@@ -79,7 +86,7 @@ func karabinerUnreadableField(_ error: Error, below depth: Int = 0) -> String {
     default: nil
     }
     let names = (context?.codingPath ?? []).dropFirst(depth).filter { $0.intValue == nil }.map(\.stringValue)
-    return names.isEmpty ? "unknown field" : names.joined(separator: ".")
+    return names.isEmpty ? String(localized: "(not an object)") : names.joined(separator: ".")
 }
 
 // MARK: - Karabiner JSON Decodable Models

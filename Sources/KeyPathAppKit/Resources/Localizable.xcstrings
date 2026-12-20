@@ -478,6 +478,9 @@
         }
       }
     },
+    "(not an object)" : {
+
+    },
     "(Press all three keys at the same time)" : {
       "extractionState" : "stale",
       "localizations" : {
