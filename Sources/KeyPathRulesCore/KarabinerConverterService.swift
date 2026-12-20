@@ -590,8 +590,10 @@ package struct KarabinerConverterService: Sendable {
             let behavior = MappingBehavior.dualRole(DualRoleBehavior(
                 tapAction: KanataBehaviorRenderer.parseActionString(tap),
                 holdAction: hold,
-                tapTimeout: manipulator.parameters?.basicToIfAloneTimeoutMilliseconds ?? 200,
-                holdTimeout: manipulator.parameters?.basicToIfHeldDownThresholdMilliseconds ?? 500,
+                tapTimeout: 200,
+                // Karabiner still sends the tap when the key is released alone
+                // within this time, 1,000 ms unless the rule says otherwise.
+                holdTimeout: manipulator.parameters?.basicToIfAloneTimeoutMilliseconds ?? 1000,
                 activateHoldOnOtherKey: true
             ))
             result.mappings.append(KeyMapping(
