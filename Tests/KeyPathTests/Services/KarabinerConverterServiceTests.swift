@@ -557,14 +557,22 @@ final class KarabinerConverterServiceTests: XCTestCase {
     }
 
     func testPlainlyWrittenBundleIdentifiersNameOneApp() throws {
-        func apps(_ pattern: String) throws -> [String] {
+        func imported(_ pattern: String) throws -> KarabinerConversionResult {
             let escaped = pattern.replacingOccurrences(of: "\\", with: "\\\\")
-            let result =
-                try convert(
-                    #"{"description":"R","manipulators":[{"type":"basic","from":{"key_code":"h","modifiers":{"optional":["any"]}},"to":[{"key_code":"left_arrow"}],"conditions":[{"type":"frontmost_application_if","bundle_identifiers":["\#(escaped)"]}]}]}"#
-                )
-            return result.appKeymaps.map(\.mapping.bundleIdentifier)
+            return try convert(
+                #"{"description":"R","manipulators":[{"type":"basic","from":{"key_code":"h","modifiers":{"optional":["any"]}},"to":[{"key_code":"left_arrow"}],"conditions":[{"type":"frontmost_application_if","bundle_identifiers":["\#(escaped)"]}]}]}"#
+            )
         }
+        func apps(_ pattern: String) throws -> [String] {
+            try imported(pattern).appKeymaps.map(\.mapping.bundleIdentifier)
+        }
+        // Only the exact form matches one app in Karabiner; the others get a note.
+        XCTAssertEqual(try imported(#"^com\.google\.Chrome$"#).warnings, [])
+        XCTAssertEqual(
+            try imported("com.google.Chrome").warnings,
+            ["'R' applies in com.google.Chrome only. In Karabiner, 'com.google.Chrome' also matches any app whose bundle ID contains it."]
+        )
+        XCTAssertEqual(try imported("com.apple.*").warnings, [])
         for pattern in [#"^com\.apple\.finder$"#, "com.apple.finder", "^com.apple.finder", #"com\.apple\.finder$"#, "^com.apple.finder$"] {
             XCTAssertEqual(try apps(pattern), ["com.apple.finder"], pattern)
         }

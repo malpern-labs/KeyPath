@@ -32,7 +32,7 @@ A Karabiner rule that lists no optional modifiers applies only while no modifier
 
 A Karabiner key that turns rules on while you hold it becomes a KeyPath layer. The key appears with your other imported rules, and the rules it turns on appear as "Karabiner layer" followed by the name the file used. The layer turns on as soon as you press another key while holding it. Layers started by two keys together, layers inside other layers, and layer rules limited to one app are skipped.
 
-A Karabiner rule limited to an app is imported when the file names one app by its bundle ID, such as `com.apple.finder`. A pattern that could match several apps is skipped.
+A Karabiner rule limited to an app is imported when the file names one app by its bundle ID, such as `com.apple.finder`. It then applies in that app only. In Karabiner the same text also matches apps whose bundle ID contains it, such as a beta version, and the import summary says so. Patterns with wildcards or alternatives are skipped.
 
 Appearance previews change only how keys are displayed. Recording choices apply to new recordings.
 

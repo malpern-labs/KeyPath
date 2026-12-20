@@ -367,6 +367,16 @@
         }
       }
     },
+    "'%@' applies in %@ only. In Karabiner, '%@' also matches any app whose bundle ID contains it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "'%1$@' applies in %2$@ only. In Karabiner, '%3$@' also matches any app whose bundle ID contains it."
+          }
+        }
+      }
+    },
     "'%@' applies only with no modifiers held in Karabiner. KeyPath also applies it while modifiers are held." : {
 
     },
