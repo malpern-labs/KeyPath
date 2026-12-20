@@ -463,13 +463,15 @@ public struct CLIKarabinerImportResult: Codable, Sendable {
     public let collections: [CLIExportedCollection]
     /// Shortcuts that apply in one app only.
     public let appRules: [CLIImportedAppRule]
+    /// False for a preview, and when the import ran without `--apply`.
+    public var appRulesImported = false
     public let skippedRules: [CLISkippedRule]
     public let warnings: [String]
     /// What `appRules` describes, in the form the app stores. Not part of the output.
     public var appKeymaps: [AppKeymap] = []
 
     private enum CodingKeys: String, CodingKey {
-        case profileName, collections, appRules, skippedRules, warnings
+        case profileName, collections, appRules, appRulesImported, skippedRules, warnings
     }
 }
 

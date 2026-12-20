@@ -105,7 +105,7 @@ final class AppKeymapSaveTests: KeyPathTestCase {
                     try await fixture.service.importKarabinerAppKeymaps(incoming, store: fixture.store, mutationPermit: permit)
                 }
                 XCTFail("A different action for an existing key must be refused")
-            } catch {}
+            } catch AppConfigError.duplicateKeys {}
             try self.assertOriginalFiles(fixture)
         }
     }
