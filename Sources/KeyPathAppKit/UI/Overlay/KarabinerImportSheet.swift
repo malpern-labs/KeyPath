@@ -590,7 +590,7 @@ struct KarabinerImportSheet: View {
         }
 
         var errors: [String] = []
-        for collection in result.collections where selectedCollectionIds.contains(collection.id) {
+        for collection in KarabinerConverterService.collectionsToImport(from: result.collections, selected: selectedCollectionIds) {
             if await !(kanataManager.addRuleCollection(collection)) {
                 errors.append(String(localized: "Collection '\(collection.name)' was not imported."))
             }

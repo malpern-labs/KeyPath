@@ -276,6 +276,26 @@ package struct KarabinerConverterService: Sendable {
         var layerKeyNotes: [String: [String]] = [:]
     }
 
+    /// The collections to import when only some are ticked. A key that turns on
+    /// an imported layer is dropped when that layer's collection is left out,
+    /// because it would point at a layer that does not exist.
+    public static func collectionsToImport(from collections: [RuleCollection], selected: Set<UUID>) -> [RuleCollection] {
+        let omittedLayers = Set(collections.compactMap { collection -> String? in
+            guard !selected.contains(collection.id), case let .custom(name) = collection.targetLayer else { return nil }
+            return name
+        })
+        return collections.compactMap { collection in
+            guard selected.contains(collection.id) else { return nil }
+            guard !omittedLayers.isEmpty else { return collection }
+            var kept = collection
+            kept.mappings.removeAll { mapping in
+                let layer: String? = if case let .dualRole(key) = mapping.behavior { key.holdAction.heldLayerName } else { mapping.action.heldLayerName }
+                return layer.map(omittedLayers.contains) ?? false
+            }
+            return kept.mappings.isEmpty ? nil : kept
+        }
+    }
+
     /// A Karabiner variable that one or more keys hold at a single value.
     struct HeldLayer {
         /// KeyPath layer name, unique within the profile.

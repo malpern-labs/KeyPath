@@ -592,6 +592,20 @@ final class KarabinerConverterServiceTests: XCTestCase {
         #"{"type":"basic","from":{"key_code":"\#(key)","modifiers":{"optional":["any"]\#(extra)}},"to":[{"key_code":"\#(output)"}],"conditions":[{"type":"variable_if","name":"\#(variable)","value":1}]}"#
     }
 
+    func testLeavingOutALayerAlsoLeavesOutItsKey() throws {
+        let result =
+            try convert(
+                #"{"description":"Nav","manipulators":[\#(layerKey("tab", "nav")),\#(layerRule("h", "left_arrow", "nav")),{"type":"basic","from":{"key_code":"q","modifiers":{"optional":["any"]}},"to":[{"key_code":"w"}]}]}"#
+            )
+        let layer = try XCTUnwrap(result.collections.first { $0.targetLayer != .base })
+        let all = Set(result.collections.map(\.id))
+        XCTAssertEqual(KarabinerConverterService.collectionsToImport(from: result.collections, selected: all), result.collections)
+
+        let withoutLayer = KarabinerConverterService.collectionsToImport(from: result.collections, selected: all.subtracting([layer.id]))
+        XCTAssertEqual(withoutLayer.flatMap(\.mappings).map(\.input), ["q"])
+        XCTAssertEqual(KarabinerConverterService.collectionsToImport(from: result.collections, selected: [layer.id]), [layer])
+    }
+
     func testLayerKeyTapsForAsLongAsKarabinerDoes() throws {
         func holdTimeout(_ extra: String) throws -> Int? {
             let tap = #","to_if_alone":[{"key_code":"escape"}]"#
