@@ -22179,6 +22179,9 @@
         }
       }
     },
+    "Keys pressed together cannot be limited to the layer '%@'" : {
+
+    },
     "Keys that do more." : {
       "localizations" : {
         "ja" : {

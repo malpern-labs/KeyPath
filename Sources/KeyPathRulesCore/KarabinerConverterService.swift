@@ -445,6 +445,14 @@ package struct KarabinerConverterService: Sendable {
                 ))
                 return
             }
+            // KeyPath chords apply on every layer, so one cannot be limited to this layer.
+            guard manipulator.from?.simultaneous == nil else {
+                result.skipped.append(KarabinerSkippedRule(
+                    description: rule,
+                    reason: String(localized: "Keys pressed together cannot be limited to the layer '\(variable)'")
+                ))
+                return
+            }
             var inLayer = RuleConversionResult(name: result.name, summary: "", icon: "")
             convertManipulator(manipulator, rule: rule, layerVariables: [:], insideLayer: true, result: &inLayer)
             if !inLayer.mappings.isEmpty {

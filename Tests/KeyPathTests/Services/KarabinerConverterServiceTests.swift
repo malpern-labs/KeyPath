@@ -671,6 +671,13 @@ final class KarabinerConverterServiceTests: XCTestCase {
         XCTAssertEqual(result.warnings.filter { $0.contains("no modifiers held") }.count, 1)
     }
 
+    func testKeysPressedTogetherInsideALayerAreSkipped() throws {
+        let chord = #"{"type":"basic","from":{"simultaneous":[{"key_code":"s"},{"key_code":"d"}]},"to":[{"key_code":"escape"}],"conditions":[{"type":"variable_if","name":"nav","value":1}]}"#
+        let result = try convert(#"{"description":"Nav","manipulators":[\#(layerKey("tab", "nav")),\#(layerRule("h", "left_arrow", "nav")),\#(chord)]}"#)
+        XCTAssertEqual(result.skippedRules.map(\.reason), ["Keys pressed together cannot be limited to the layer 'nav'"])
+        XCTAssertEqual(result.collections.flatMap(\.mappings).map(\.input).sorted(), ["h", "tab"])
+    }
+
     func testDroppedLayerKeyLeavesNoNote() throws {
         let key = #"{"type":"basic","from":{"key_code":"tab"},"to":[{"set_variable":{"name":"nav","value":1}}],"to_after_key_up":[{"set_variable":{"name":"nav","value":0}}]}"#
         let mouse = #"{"type":"basic","from":{"key_code":"h","modifiers":{"optional":["any"]}},"to":[{"mouse_key":{"x":-1500}}],"conditions":[{"type":"variable_if","name":"nav","value":1}]}"#
