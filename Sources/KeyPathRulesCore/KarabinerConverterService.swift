@@ -363,10 +363,12 @@ package struct KarabinerConverterService: Sendable {
             return
         }
 
-        let skippedBefore = result.skipped.count
+        let importedBefore = result.mappings.count + result.appKeymaps.count
         defer {
             // Imported, but looser than Karabiner: say so once per rule.
-            if result.skipped.count == skippedBefore, Self.allowedModifiers(manipulator) == .none {
+            if result.mappings.count + result.appKeymaps.count > importedBefore,
+               Self.allowedModifiers(manipulator) == .none
+            {
                 let note = String(localized: "'\(rule)' applies only with no modifiers held in Karabiner. KeyPath also applies it while modifiers are held.")
                 if !result.warnings.contains(note) { result.warnings.append(note) }
             }

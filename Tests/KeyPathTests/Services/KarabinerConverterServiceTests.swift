@@ -532,10 +532,28 @@ final class KarabinerConverterServiceTests: XCTestCase {
         XCTAssertEqual(caps.warnings.count, 1)
     }
 
-    func testNoModifierNoteIsNotAddedForASkippedRule() throws {
-        let result = try convert(#"{"description":"R","manipulators":[{"type":"basic","from":{"key_code":"h"},"to":[{"mouse_key":{"x":1}}]}]}"#)
-        XCTAssertTrue(result.collections.isEmpty)
-        XCTAssertTrue(result.warnings.isEmpty)
+    func testNoModifierNoteIsOnlyAddedWhenSomethingWasImported() throws {
+        // Skipped inside the conversion: a tap-hold cannot be app-specific.
+        let skipped = try convert(#"""
+        {"description":"R","manipulators":[{"type":"basic","from":{"key_code":"caps_lock"},
+          "to":[{"key_code":"left_control"}],"to_if_alone":[{"key_code":"escape"}],
+          "conditions":[{"type":"frontmost_application_if","bundle_identifiers":["^com\\.apple\\.Terminal$"]}]}]}
+        """#)
+        XCTAssertEqual(skipped.skippedRules.count, 1)
+        XCTAssertEqual(skipped.warnings.filter { $0.contains("no modifiers held") }, [])
+
+        // Produces neither a mapping nor a skip: sets a variable nothing reads.
+        let nothing = try convert(#"{"description":"R","manipulators":[{"type":"basic","from":{"key_code":"f1"},"to":[{"set_variable":{"name":"x","value":1}}]}]}"#)
+        XCTAssertTrue(nothing.collections.flatMap(\.mappings).isEmpty)
+        XCTAssertEqual(nothing.warnings.filter { $0.contains("no modifiers held") }, [])
+
+        // App-specific and imported: the note applies.
+        let app = try convert(#"""
+        {"description":"R","manipulators":[{"type":"basic","from":{"key_code":"h"},"to":[{"key_code":"left_arrow"}],
+          "conditions":[{"type":"frontmost_application_if","bundle_identifiers":["^com\\.apple\\.Terminal$"]}]}]}
+        """#)
+        XCTAssertEqual(app.appKeymaps.count, 1)
+        XCTAssertEqual(app.warnings.filter { $0.contains("no modifiers held") }.count, 1)
     }
 
     func testOptionalListDoesNotHideAnUnsupportedAction() throws {
