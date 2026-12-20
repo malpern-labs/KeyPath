@@ -438,6 +438,8 @@ Not covered, and why:
 
 After this capture the importer was enabled for exactly this shape: mandatory `left_command`, optional Shift, one letter or digit to one letter or digit, no conditions, and no other imported rule on the same key. Every other required-modifier rule is still skipped. One known difference from Karabiner: Karabiner also treats Caps Lock and fn as modifiers and would not fire with them active; KeyPath does.
 
+The import path itself was then run live on a second daily guest (lease `cbx_3e28a2628ceb`, signed build of `2fe86066`, swap receipt verified). `keypath-cli import karabiner` took a file with the trigger, Q to A and a left Control rule; it imported the first two and skipped the third with its reason. After `keypath-cli config apply` the generated config held the trigger, the reload succeeded and the worker kept running. Ten rows were captured again and all matched: A, left Command-A, with left Shift, with left Control, with right Option, left Command-Q, two taps then Q, Q while B is held, Command released first, and left Control-S unchanged. Left Command-A still produced B after `service restart` started a new worker. Evidence: `~/kp-unmod-consume-run/import` on the Mini. That guest was also closed with `cleanup_result 0`.
+
 Evidence on the Mini: `~/kp-unmod-consume-run/evidence` (one capture, step list and error log per row, the config, `source.json` and the swap receipt). The guest was closed with `cleanup_result 0`.
 
 Treat launching an app or URL as an action on the original trigger. Moving it to a single-key launcher grid adds a layer activation gesture. Test a direct Command-Shift-S launch alongside bare S, a different app condition and an unrelated working mapping. Keep arbitrary shell execution out of scope.
