@@ -471,6 +471,27 @@ The same file with Z as the layer key:
 
 Not covered: Caps Lock (above), a physical keyboard, a layer key that does something else when tapped twice or held with a timeout of its own, and the Finder rule. Evidence on the Mini: `~/kp-caps-layer-run` (`evidence` for the Caps Lock rows, `evidence-z` for the Z rows, the two import outputs, the generated configs, `source.json` and the swap receipt). The guest was closed with `cleanup_result 0`. The first guest of this run (`cbx_e57ae6c508dd`) was used only to check that Caps Lock can be sent; it ran past its expiry overnight and was closed the next morning, also with `cleanup_result 0`.
 
+#### Live capture, December 20, 2026 · tap window and app rules from the CLI
+
+Signed build of `bf24841f` (clean tree, executable SHA-256 `72e9e92d…bcc72c4a`), which adds the layer-key tap window fix (#1782) and app rules in `keypath-cli import karabiner` (#1780). Same route as above: the Mini's daily guest, macOS 27.2.1, lease `cbx_fbd2b8586d8f`, swap receipt verified with matching hashes. One file held a layer on Z, an app rule for the lab's own capture window (S to A) and an app rule for Finder (D to F).
+
+The dry run listed both app rules with `appRulesImported` false and wrote nothing. `--apply` imported them: `AppKeymaps.json` held both apps, the generated config had `(tap-hold-press $tap-timeout 1000 esc (layer-while-held kb_nav_layer))`, and the running app logged "Reloaded 2 app mappings" without being restarted.
+
+| Input | Received by the guest app | Matches |
+| --- | --- | --- |
+| S before the import | S | yes |
+| S after the import, capture window in front | A | yes: an app rule imported by the CLI fires |
+| D after the import, capture window in front | D | yes: the Finder rule stays out of other apps |
+| Z tapped alone | Escape | yes |
+| Hold Z, tap H | Left Arrow | yes |
+| Hold Z alone for 700 ms, release | Escape | yes, fixed by #1782 |
+| Hold Z alone for 800 ms, release | Escape | yes |
+| Hold Z alone for 900 ms, release | Nothing | near the limit: lab holds run 60 to 100 ms longer than asked |
+| Hold Z alone for 1,300 ms, release | Nothing | yes |
+
+Not covered: the Finder rule firing inside Finder (the capture window has to hold focus), Caps Lock and a physical keyboard as before. Three rows failed once with a Parallels transport error (`PrlJob_GetRetCode: Invalid argument`) and passed when sent again. Evidence on the Mini: `~/kp-caps-layer-run/run2`. The guest was closed with `cleanup_result 0`. An earlier guest that morning (`cbx_ff330de865d3`) failed the lab's own preparation with "Observer read stale" and was closed the same way without being used.
+
+
 Treat launching an app or URL as an action on the original trigger. Moving it to a single-key launcher grid adds a layer activation gesture. Test a direct Command-Shift-S launch alongside bare S, a different app condition and an unrelated working mapping. Keep arbitrary shell execution out of scope.
 
 ### Home Row Mods roadmap
