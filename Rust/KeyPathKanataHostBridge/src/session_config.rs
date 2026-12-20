@@ -1,7 +1,10 @@
-use kanata_keyberon::action::{switch::OpCode, Action, ReleasableState, SequenceEvent};
+use kanata_keyberon::action::{
+    switch::{BreakOrFallthrough, OpCode},
+    Action, ReleasableState, SequenceEvent,
+};
 use kanata_keyberon::key_code::KeyCode;
 use kanata_parser::cfg::Cfg;
-use kanata_parser::custom_action::CustomAction;
+use kanata_parser::custom_action::{CustomAction, UnmodMods};
 use kanata_parser::keys::{OsCode, PageCode};
 
 fn key_supported(key: KeyCode, usages: &[u32]) -> bool {
@@ -122,9 +125,16 @@ fn action_supported(
             // case, followed by an unconditional fallback. These conditions
             // observe layout state only; callbacks/commands and device-history
             // conditions remain outside this deliberately narrow profile.
+            // The one physical condition is the imported mandatory-modifier
+            // trigger, admitted only as its exact shape.
             switch.init_fn.is_none()
                 && switch.callbacks.is_empty()
-                && switch.cases.iter().all(|(condition, branch, _)| {
+                && switch.cases.iter().all(|(condition, branch, flow)| {
+                    if is_physical_modifier_condition(condition) {
+                        return mandatory_modifier_case_supported(
+                            condition, branch, *flow, input, usages,
+                        );
+                    }
                     let generated_condition = condition.is_empty()
                         || virtual_inputs.iter().any(|index| {
                             let (op, coord) = OpCode::new_active_input((
@@ -152,6 +162,51 @@ fn action_supported(
         // semantics are implemented and exercised with physical keys.
         _ => false,
     }
+}
+
+/// Left modifiers an imported trigger may require. Shift is excluded: it is
+/// the optional modifier that passes through to the output.
+const MANDATORY_MODIFIERS: [(OsCode, UnmodMods); 3] = [
+    (OsCode::KEY_LEFTCTRL, UnmodMods::LCtl),
+    (OsCode::KEY_LEFTALT, UnmodMods::LAlt),
+    (OsCode::KEY_LEFTMETA, UnmodMods::LMet),
+];
+
+fn physical_input_condition(modifier: OsCode) -> [OpCode; 2] {
+    // Row 0 is the parser's `(input real ...)` row.
+    let (op, coord) = OpCode::new_active_input((0, u16::from(modifier)));
+    [op, coord]
+}
+
+fn is_physical_modifier_condition(condition: &[OpCode]) -> bool {
+    MANDATORY_MODIFIERS
+        .iter()
+        .any(|(modifier, _)| condition == physical_input_condition(*modifier))
+}
+
+/// `(switch ((input real lmet)) (unmod-consume (lmet) b) break ...)` on a
+/// physical non-modifier key: one left modifier, consumed by exactly the
+/// modifier the condition tests, and one supported output key. Every other
+/// physical condition, and `unmod-consume` anywhere else, stays refused.
+fn mandatory_modifier_case_supported(
+    condition: &[OpCode],
+    branch: &Action<'_, &CustomAction>,
+    flow: BreakOrFallthrough,
+    input: OsCode,
+    usages: &[u32],
+) -> bool {
+    if input == OsCode::KEY_RESERVED || input.is_modifier() || flow != BreakOrFallthrough::Break {
+        return false;
+    }
+    let Action::Custom(CustomAction::UnmodConsume { keys: [key], mods }) = branch else {
+        return false;
+    };
+    MANDATORY_MODIFIERS.iter().any(|(modifier, consumed)| {
+        condition == physical_input_condition(*modifier)
+            && *mods == *consumed
+            && !OsCode::from(*key).is_modifier()
+            && key_supported(*key, usages)
+    })
 }
 
 /// Leave implicitly mapped identity modifiers on macOS's native event path.
@@ -536,8 +591,14 @@ mod tests {
     #[test]
     fn consumer_table_matches_kanata_names_for_outputs_and_inputs() {
         for (name, code) in [
-            ("volu", 0xE9), ("vold", 0xEA), ("mute", 0xE2), ("brup", 0x6F), ("brdn", 0x70),
-            ("pp", 0xCD), ("next", 0xB5), ("prev", 0xB6),
+            ("volu", 0xE9),
+            ("vold", 0xEA),
+            ("mute", 0xE2),
+            ("brup", 0x6F),
+            ("brdn", 0x70),
+            ("pp", 0xCD),
+            ("next", 0xB5),
+            ("prev", 0xB6),
         ] {
             let os = kanata_parser::keys::str_to_oscode(name).unwrap();
             let pc = PageCode::try_from(os).unwrap();
@@ -545,16 +606,26 @@ mod tests {
             assert!(CONSUMER_OUTPUT_CODES.contains(&pc.code), "{name}");
         }
         // The tap reads media events, so a media key is an input too...
-        let cfg = kanata_parser::cfg::new_from_str("(defsrc volu)(deflayer base a)", Default::default()).unwrap();
+        let cfg =
+            kanata_parser::cfg::new_from_str("(defsrc volu)(deflayer base a)", Default::default())
+                .unwrap();
         assert!(supported(&cfg, HOST));
         // ...but a consumer key the worker cannot read is not.
-        let cfg = kanata_parser::cfg::new_from_str("(defsrc calc)(deflayer base a)", Default::default()).unwrap();
+        let cfg =
+            kanata_parser::cfg::new_from_str("(defsrc calc)(deflayer base a)", Default::default())
+                .unwrap();
         assert!(!supported(&cfg, HOST));
         // And under managed Caps the same holds.
-        let cfg = kanata_parser::cfg::new_from_str("(defsrc mute caps)(deflayer base pp a)", Default::default()).unwrap();
+        let cfg = kanata_parser::cfg::new_from_str(
+            "(defsrc mute caps)(deflayer base pp a)",
+            Default::default(),
+        )
+        .unwrap();
         assert!(supported_with_managed_caps(&cfg, HOST));
         // ...but it is an output anywhere a keyboard key would be.
-        let cfg = kanata_parser::cfg::new_from_str("(defsrc a)(deflayer base volu)", Default::default()).unwrap();
+        let cfg =
+            kanata_parser::cfg::new_from_str("(defsrc a)(deflayer base volu)", Default::default())
+                .unwrap();
         assert!(supported(&cfg, HOST));
     }
 
@@ -597,7 +668,9 @@ mod tests {
             format!("(fork lsft (caps-word-custom-toggle 3000 ({letters}) ({keep})) (rsft))"),
         ] {
             let cfg = kanata_parser::cfg::new_from_str(
-                &format!("(defcfg process-unmapped-keys yes)(defsrc lsft a)(deflayer base {action} a)"),
+                &format!(
+                    "(defcfg process-unmapped-keys yes)(defsrc lsft a)(deflayer base {action} a)"
+                ),
                 Default::default(),
             )
             .unwrap();
@@ -819,6 +892,61 @@ mod tests {
         assert!(!eligible("(unicode λ)", "((input virtual vk_test))"));
         assert!(!eligible("b", "((input real a))"));
         assert!(!eligible("b", "((input-history virtual vk_test 1))"));
+    }
+
+    /// Usages for a, b, q and the left/right modifiers (224-231).
+    const MODIFIER_HOST: &[u32] = &[4, 5, 20, 224, 225, 226, 227, 228, 229, 230, 231];
+
+    fn mandatory_modifier_eligible(source: &str, trigger: &str) -> bool {
+        let text = format!(
+            "(defcfg process-unmapped-keys yes)(defsrc lmet rmet lsft lctl lalt {source} q)\
+             (deflayer base lmet rmet lsft lctl lalt {trigger} a)"
+        );
+        let cfg = kanata_parser::cfg::new_from_str(&text, Default::default()).unwrap();
+        supported(&cfg, MODIFIER_HOST)
+    }
+
+    #[test]
+    fn imported_mandatory_modifier_trigger_is_admitted_only_in_its_exact_shape() {
+        for (source, trigger, expected) in [
+            // The imported shape, for each admitted left modifier.
+            ("a", "(switch ((input real lmet)) (unmod-consume (lmet) b) break () a break)", true),
+            ("a", "(switch ((input real lctl)) (unmod-consume (lctl) b) break () a break)", true),
+            ("a", "(switch ((input real lalt)) (unmod-consume (lalt) b) break () a break)", true),
+            // Condition and consumed modifier disagree.
+            ("a", "(switch ((input real lmet)) (unmod-consume (lctl) b) break () a break)", false),
+            // Right-side, Shift, or more than one consumed modifier.
+            ("a", "(switch ((input real rmet)) (unmod-consume (rmet) b) break () a break)", false),
+            ("a", "(switch ((input real lsft)) (unmod-consume (lsft) b) break () a break)", false),
+            ("a", "(switch ((input real lmet)) (unmod-consume (lmet lsft) b) break () a break)", false),
+            // More than one output key, or a modifier output.
+            ("a", "(switch ((input real lmet)) (unmod-consume (lmet) b a) break () a break)", false),
+            ("a", "(switch ((input real lmet)) (unmod-consume (lmet) lctl) break () a break)", false),
+            // Fallthrough, or any other branch under a physical condition.
+            ("a", "(switch ((input real lmet)) (unmod-consume (lmet) b) fallthrough () a break)", false),
+            ("a", "(switch ((input real lmet)) b break () a break)", false),
+            ("a", "(switch ((input real lmet)) (unmod (lmet) b) break () a break)", false),
+            // Other physical conditions.
+            ("a", "(switch ((input real a)) (unmod-consume (lmet) b) break () a break)", false),
+            ("a", "(switch ((and (input real lmet) (input real lsft))) (unmod-consume (lmet) b) break () a break)", false),
+            // unmod-consume without its condition, or plain unmod.
+            ("a", "(unmod-consume (lmet) b)", false),
+            ("a", "(unmod (lmet) b)", false),
+        ] {
+            assert_eq!(
+                mandatory_modifier_eligible(source, trigger),
+                expected,
+                "{trigger}"
+            );
+        }
+    }
+
+    #[test]
+    fn mandatory_modifier_trigger_never_sits_on_a_modifier_key() {
+        let text = "(defcfg process-unmapped-keys yes)(defsrc lmet lalt)\
+             (deflayer base lmet (switch ((input real lmet)) (unmod-consume (lmet) b) break () lalt break))";
+        let cfg = kanata_parser::cfg::new_from_str(text, Default::default()).unwrap();
+        assert!(!supported(&cfg, MODIFIER_HOST));
     }
 
     #[test]
