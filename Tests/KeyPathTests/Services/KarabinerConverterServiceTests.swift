@@ -385,6 +385,83 @@ final class KarabinerConverterServiceTests: XCTestCase {
         XCTAssertEqual(kept.collections.flatMap(\.mappings).count, 2)
     }
 
+    // MARK: - Loose JSON that Karabiner itself accepts
+
+    private func convert(_ json: String) throws -> KarabinerConversionResult {
+        try service.convert(data: Data(json.utf8), profileIndex: nil)
+    }
+
+    func testSimpleModificationAcceptsSingleObjectAndOldDictionaryForms() throws {
+        let single = try convert(#"{"profiles":[{"name":"P","simple_modifications":[{"from":{"key_code":"caps_lock"},"to":{"key_code":"escape"}}]}]}"#)
+        XCTAssertEqual(single.collections.flatMap(\.mappings).map(\.input), ["caps"])
+        XCTAssertTrue(single.skippedRules.isEmpty)
+
+        let dictionary = try convert(#"{"profiles":[{"name":"P","simple_modifications":{"caps_lock":"escape","right_option":"f18"}}]}"#)
+        XCTAssertEqual(dictionary.collections.flatMap(\.mappings).count, 2)
+
+        let empty = try convert(#"{"profiles":[{"name":"P","simple_modifications":{}}]}"#)
+        XCTAssertTrue(empty.collections.isEmpty)
+        XCTAssertTrue(empty.skippedRules.isEmpty)
+    }
+
+    func testComplexRuleAcceptsSingleValuesWhereListsAreAllowed() throws {
+        let result = try convert(#"""
+        {"profiles":[{"name":"P","complex_modifications":{"rules":[{"description":"Loose","manipulators":[
+            {"type":"basic","from":{"key_code":"h","modifiers":{"optional":"any"}},"to":{"key_code":"left_arrow"}},
+            {"type":"basic","from":{"key_code":"j","modifiers":{"optional":["any"]}},"to":[{"key_code":"x","modifiers":"left_shift"}]},
+            {"type":"basic","from":{"key_code":"f","modifiers":{"optional":["any"]}},"to":{"key_code":"left_control"},"to_if_alone":{"key_code":"f"}},
+            {"type":"basic","from":{"key_code":"k","modifiers":{"mandatory":"left_control"}},"to":{"key_code":"up_arrow"}}
+        ]}]}}]}
+        """#)
+        let mappings = result.collections.flatMap(\.mappings)
+        XCTAssertEqual(mappings.map(\.input), ["h", "j", "f"])
+        XCTAssertEqual(mappings[0].action.outputString, "left")
+        XCTAssertEqual(mappings[1].action.outputString, "S-x")
+        XCTAssertNotNil(mappings[2].behavior)
+        // A single mandatory modifier is read as one, and still refused as before.
+        XCTAssertEqual(result.skippedRules.count, 1)
+        XCTAssertTrue(result.skippedRules[0].reason.contains("left_control"))
+    }
+
+    func testUnreadableRuleIsSkippedAndItsSiblingsImport() throws {
+        let result = try convert(#"""
+        {"profiles":[{"simple_modifications":[
+            {"from":{"key_code":"caps_lock"},"to":[{"key_code":"escape"}]},
+            {"from":"tab","to":[{"key_code":"escape"}]}
+        ],"complex_modifications":{"rules":[{"description":"Mixed","manipulators":[
+            {"type":"basic","from":{"key_code":"h","modifiers":{"optional":["any"]}},"to":[{"key_code":"left_arrow"}]},
+            {"type":"basic","from":{"key_code":"j","modifiers":["left_shift"]},"to":[{"key_code":"down_arrow"}]},
+            {"type":"basic","from":{"key_code":"k","modifiers":{"optional":["any"]}},"to":[{"set_variable":{"name":"mode","expression":"mode + 1"}}]},
+            {"type":"basic","from":{"key_code":"l","modifiers":{"optional":["any"]}},"to":[{"key_code":"right_arrow"}]}
+        ]}]}}]}
+        """#)
+        XCTAssertEqual(result.profileName, "Unnamed profile")
+        XCTAssertEqual(result.collections.flatMap(\.mappings).map(\.input), ["caps", "h", "l"])
+        XCTAssertEqual(
+            result.skippedRules.map(\.reason),
+            ["Could not read the field from", "Could not read the field from.modifiers", "Could not read the field to.set_variable.value"]
+        )
+    }
+
+    func testRuleFilesWithoutProfilesImportAsOneProfile() throws {
+        let manipulator = #"{"type":"basic","from":{"key_code":"h","modifiers":{"optional":["any"]}},"to":[{"key_code":"left_arrow"}]}"#
+        let collection = try convert(#"{"title":"Vim keys","rules":[{"description":"Arrows","manipulators":[\#(manipulator)]}]}"#)
+        XCTAssertEqual(collection.profileName, "Vim keys")
+        XCTAssertEqual(collection.collections.map(\.name), ["Arrows"])
+
+        let rule = try convert(#"{"description":"Arrows","manipulators":[\#(manipulator)]}"#)
+        XCTAssertEqual(rule.collections.flatMap(\.mappings).map(\.input), ["h"])
+    }
+
+    func testFileThatIsNotAKarabinerConfigNamesTheField() {
+        XCTAssertThrowsError(try convert(#"{"profiles":"none"}"#)) { error in
+            XCTAssertTrue(error.localizedDescription.contains("profiles"), error.localizedDescription)
+        }
+        XCTAssertThrowsError(try convert(#"{"name":"not karabiner"}"#)) { error in
+            XCTAssertTrue(error.localizedDescription.contains("profiles"), error.localizedDescription)
+        }
+    }
+
     // MARK: - Optional input modifiers
 
     func testOptionalModifiersAreCheckedBeforeRouting() throws {
