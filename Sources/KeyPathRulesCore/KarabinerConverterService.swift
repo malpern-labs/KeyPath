@@ -363,6 +363,15 @@ package struct KarabinerConverterService: Sendable {
             return
         }
 
+        let skippedBefore = result.skipped.count
+        defer {
+            // Imported, but looser than Karabiner: say so once per rule.
+            if result.skipped.count == skippedBefore, Self.allowedModifiers(manipulator) == .none {
+                let note = String(localized: "'\(rule)' applies only with no modifiers held in Karabiner. KeyPath also applies it while modifiers are held.")
+                if !result.warnings.contains(note) { result.warnings.append(note) }
+            }
+        }
+
         switch classifyManipulator(manipulator) {
         case .dualRole:
             convertDualRole(manipulator, rule: rule, appBundleIdentifiers: appBundleIdentifiers, result: &result)
@@ -406,6 +415,31 @@ package struct KarabinerConverterService: Sendable {
         /// Left Command plus one letter or digit, Shift optional, to one letter or digit.
         case leftCommandTrigger(input: String, output: String)
         case unsupported(String)
+    }
+
+    enum AllowedModifiers: Equatable {
+        case any
+        case none
+        case some([String])
+    }
+
+    /// Which extra modifiers a trigger without required modifiers tolerates.
+    /// Listing Command, Control, Option and Shift one by one means the same as
+    /// "any". Caps Lock and fn are not modifiers to KeyPath, so they do not count.
+    static func allowedModifiers(_ manipulator: KarabinerManipulator) -> AllowedModifiers {
+        let optional = manipulator.from?.modifiers?.optional ?? []
+        if optional.contains("any") { return .any }
+        var sides: [String: Set<String>] = [:]
+        for name in optional where name != "caps_lock" && name != "fn" {
+            let parts = name.split(separator: "_", maxSplits: 1).map(String.init)
+            let sided = parts.count == 2 && (parts[0] == "left" || parts[0] == "right")
+            let family = (sided ? parts[1] : name).replacingOccurrences(of: "gui", with: "command")
+                .replacingOccurrences(of: "alt", with: "option")
+            sides[family, default: []].formUnion(sided ? [parts[0]] : ["left", "right"])
+        }
+        if sides.isEmpty { return .none }
+        let all = ["command", "control", "option", "shift"].allSatisfy { sides[$0]?.count == 2 }
+        return all ? .any : .some(optional)
     }
 
     /// The one required-modifier trigger KeyPath can reproduce. Live capture on
@@ -496,12 +530,11 @@ package struct KarabinerConverterService: Sendable {
             let names = required.joined(separator: ", ")
             return .unsupported(String(localized: "Cannot preserve these required modifiers for this trigger: \(names)"))
         }
-        guard let optional = modifiers?.optional, !optional.isEmpty else {
-            return .unsupported(String(localized: "This trigger requires no held modifiers. KeyPath would also match it with modifiers held."))
-        }
-        guard optional == ["any"] else {
-            let names = optional.joined(separator: ", ")
-            return .unsupported(String(localized: "Cannot preserve these optional modifiers for this trigger: \(names)"))
+        // KeyPath matches a key whatever modifiers are held. That equals "any"
+        // and is looser than "none", which is imported with a note. Allowing
+        // only some modifiers has no close equivalent.
+        if case let .some(names) = Self.allowedModifiers(manipulator) {
+            return .unsupported(String(localized: "Cannot preserve these optional modifiers for this trigger: \(names.joined(separator: ", "))"))
         }
         return action
     }
