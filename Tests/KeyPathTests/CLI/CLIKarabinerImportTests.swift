@@ -343,21 +343,21 @@ final class CLIKarabinerImportTests: XCTestCase {
         }]}}]}
         """#
         let result = try facade.importFromKarabiner(data: Data(json.utf8), collectionName: nil, profileIndex: nil)
-        XCTAssertEqual(result.collections.flatMap(\.mappings).map(\.input), ["q"])
-        XCTAssertEqual(result.skippedRules.count, 5)
+        XCTAssertEqual(result.collections.flatMap(\.mappings).map(\.input), ["q", "y", "u"])
+        XCTAssertEqual(result.skippedRules.count, 3)
 
         let exported = try XCTUnwrap(result.collections.first)
         let imported = try await facade.importCollection(exported)
         let collections = await fixture.collections.loadCollections()
         let saved = try XCTUnwrap(collections.first { $0.name == imported.name })
-        XCTAssertEqual(saved.mappings.map(\.input), ["q"])
+        XCTAssertEqual(saved.mappings.map(\.input), ["q", "y", "u"])
 
         let config = KanataConfiguration.generateFromCollections([saved], inputs: .init(navigationKeyCodes: []))
         let path = fixture.directory.appendingPathComponent("keypath.kbd").path
         let rendered = try KanataConfiguration.parse(config, path: path, lastModified: .distantPast)
         XCTAssertEqual(rendered.keyMappings.first { $0.input == "q" }?.action, .keystroke(key: "a"))
         let defaults = KanataConfiguration.generateFromCollections([], inputs: .init(navigationKeyCodes: []))
-        let expected = try sourceKeys(in: defaults) + ["q"]
+        let expected = try sourceKeys(in: defaults) + ["q", "y", "u"]
         XCTAssertEqual(try sourceKeys(in: config).sorted(), expected.sorted())
 
         try SessionBridgeTestFixture.requireAvailable()

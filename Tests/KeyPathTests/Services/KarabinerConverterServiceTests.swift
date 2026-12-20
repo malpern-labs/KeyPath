@@ -496,15 +496,64 @@ final class KarabinerConverterServiceTests: XCTestCase {
         }]}}]}
         """#
         let result = try service.convert(data: Data(json.utf8), profileIndex: 0)
-        XCTAssertEqual(result.collections.flatMap(\.mappings).map(\.input), ["q"])
+        // "any" with extras is still any. No list, an empty list, and fn alone
+        // all mean "no modifiers", which is imported with a note.
+        XCTAssertEqual(result.collections.flatMap(\.mappings).map(\.input), ["q", "w", "z", "t", "i"])
         XCTAssertTrue(result.appKeymaps.isEmpty)
         XCTAssertTrue(result.launcherMappings.isEmpty)
+        XCTAssertEqual(result.warnings, [
+            "'Optional modifiers' applies only with no modifiers held in Karabiner. KeyPath also applies it while modifiers are held.",
+        ])
         let skipped = result.skippedRules
-        let expected = ["no held modifiers", "no held modifiers", "shift", "left_control", "any, option", "Launcher", "Launcher", "fn", "left_shift"]
+        let expected = ["shift", "left_control", "Launcher", "Launcher", "left_shift"]
         XCTAssertEqual(skipped.count, expected.count)
         for (rule, modifiers) in zip(skipped, expected) {
             XCTAssertTrue(rule.reason.contains(modifiers), rule.reason)
         }
+    }
+
+    func testEveryModifierListedOneByOneMeansAny() throws {
+        func result(_ optional: String) throws -> KarabinerConversionResult {
+            try convert(#"{"description":"R","manipulators":[{"type":"basic","from":{"key_code":"h","modifiers":{"optional":\#(optional)}},"to":[{"key_code":"left_arrow"}]}]}"#)
+        }
+        let sided = #"["caps_lock","left_command","left_control","left_option","left_shift","right_command","right_control","right_option","right_shift"]"#
+        for all in [sided, #"["command","control","option","shift"]"#, #"["left_gui","right_gui","control","left_alt","right_alt","shift"]"#] {
+            let imported = try result(all)
+            XCTAssertEqual(imported.collections.flatMap(\.mappings).map(\.input), ["h"], all)
+            XCTAssertTrue(imported.warnings.isEmpty, all)
+        }
+        // One side missing is not "any".
+        let partial = try result(#"["left_command","control","option","shift"]"#)
+        XCTAssertTrue(partial.collections.isEmpty)
+        XCTAssertEqual(partial.skippedRules.count, 1)
+        // Caps Lock alone allows no real modifier.
+        let caps = try result(#"["caps_lock"]"#)
+        XCTAssertEqual(caps.collections.flatMap(\.mappings).map(\.input), ["h"])
+        XCTAssertEqual(caps.warnings.count, 1)
+    }
+
+    func testNoModifierNoteIsOnlyAddedWhenSomethingWasImported() throws {
+        // Skipped inside the conversion: a tap-hold cannot be app-specific.
+        let skipped = try convert(#"""
+        {"description":"R","manipulators":[{"type":"basic","from":{"key_code":"caps_lock"},
+          "to":[{"key_code":"left_control"}],"to_if_alone":[{"key_code":"escape"}],
+          "conditions":[{"type":"frontmost_application_if","bundle_identifiers":["^com\\.apple\\.Terminal$"]}]}]}
+        """#)
+        XCTAssertEqual(skipped.skippedRules.count, 1)
+        XCTAssertEqual(skipped.warnings.filter { $0.contains("no modifiers held") }, [])
+
+        // Produces neither a mapping nor a skip: sets a variable nothing reads.
+        let nothing = try convert(#"{"description":"R","manipulators":[{"type":"basic","from":{"key_code":"f1"},"to":[{"set_variable":{"name":"x","value":1}}]}]}"#)
+        XCTAssertTrue(nothing.collections.flatMap(\.mappings).isEmpty)
+        XCTAssertEqual(nothing.warnings.filter { $0.contains("no modifiers held") }, [])
+
+        // App-specific and imported: the note applies.
+        let app = try convert(#"""
+        {"description":"R","manipulators":[{"type":"basic","from":{"key_code":"h"},"to":[{"key_code":"left_arrow"}],
+          "conditions":[{"type":"frontmost_application_if","bundle_identifiers":["^com\\.apple\\.Terminal$"]}]}]}
+        """#)
+        XCTAssertEqual(app.appKeymaps.count, 1)
+        XCTAssertEqual(app.warnings.filter { $0.contains("no modifiers held") }.count, 1)
     }
 
     func testOptionalListDoesNotHideAnUnsupportedAction() throws {

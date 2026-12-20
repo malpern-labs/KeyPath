@@ -367,6 +367,9 @@
         }
       }
     },
+    "'%@' applies only with no modifiers held in Karabiner. KeyPath also applies it while modifiers are held." : {
+
+    },
     "'%@' overlaps with '%@' - may cause timing issues" : {
       "localizations" : {
         "en" : {
@@ -38053,9 +38056,6 @@
           }
         }
       }
-    },
-    "This trigger requires no held modifiers. KeyPath would also match it with modifiers held." : {
-
     },
     "This turns off Backup Caps Lock so the shortcut has one action." : {
 
