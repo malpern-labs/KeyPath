@@ -445,6 +445,32 @@ The import path itself was then run live on a second daily guest (lease `cbx_3e2
 
 Evidence on the Mini: `~/kp-unmod-consume-run/evidence` (one capture, step list and error log per row, the config, `source.json` and the swap receipt). The guest was closed with `cleanup_result 0`.
 
+#### Live capture, December 20, 2026 · held layers
+
+Signed build of `3d7ea068` (clean tree, executable SHA-256 `3e8611b7…ec972bc9`) swapped into the Mini's daily guest, macOS 27.2.1, lease `cbx_de5782bcc981`. The swap receipt says verified with matching hashes, and the lab's standard Q to A check passed through a relaunch. `keypath-cli import karabiner <file> --apply` took a file with a held layer (hold for the layer, tap for Escape; H, J, K, L to the arrows while held), a plain W to B rule with no modifier list, and a Finder-only rule. It imported the layer, its key and the plain rule, skipped nothing, reloaded and the worker kept running. This build's CLI only reports the Finder rule (the app's import sheet imports it); [#1780](https://github.com/malpern-labs/KeyPath/pull/1780) imports it and was not part of this run.
+
+Keys were sent as separate press and release events with vm-lab `key-sequence`, 100 ms apart, and a focused window in the guest logged what arrived.
+
+**Caps Lock as the layer key was not exercised.** KeyPath applies Caps Lock rules by remapping Caps Lock on each physical keyboard, and it leaves out keyboards without a location ID. The Parallels keyboard is one, so in the guest Caps Lock stayed Caps Lock and H stayed H, even after the layer was imported and KeyPath restarted its worker for Caps Lock rules. That is the lab's keyboard, not the import. vm-lab can now send Caps Lock ([vm-lab#56](https://github.com/malpern/vm-lab/pull/56)), and it arrives in the guest as key code 57. A Caps Lock layer still needs a check on a physical keyboard.
+
+The same file with Z as the layer key:
+
+| Input | Received by the guest app | Matches |
+| --- | --- | --- |
+| H | H | yes |
+| Z tapped alone | Escape | yes |
+| A after that tap | A | yes |
+| Hold Z, tap H | Left Arrow | yes |
+| Hold Z, tap H, J, K, L | Left, Down, Up, Right Arrow | yes |
+| Hold Z, tap H, release Z, tap H | Left Arrow, then H | yes |
+| Hold Z, tap A (not in the layer) | A | yes |
+| Hold Z alone for 700 ms, release | Nothing | differs: Karabiner sends Escape up to 1,000 ms |
+| W | B | yes |
+| Left Shift-W | Shift-B | as the import note says: Karabiner would leave W alone |
+| Left Command-W | Command-B | as the import note says |
+
+Not covered: Caps Lock (above), a physical keyboard, a layer key that does something else when tapped twice or held with a timeout of its own, and the Finder rule. Evidence on the Mini: `~/kp-caps-layer-run` (`evidence` for the Caps Lock rows, `evidence-z` for the Z rows, the two import outputs, the generated configs, `source.json` and the swap receipt). The guest was closed with `cleanup_result 0`. The first guest of this run (`cbx_e57ae6c508dd`) was used only to check that Caps Lock can be sent; it ran past its expiry overnight and was closed the next morning, also with `cleanup_result 0`.
+
 Treat launching an app or URL as an action on the original trigger. Moving it to a single-key launcher grid adds a layer activation gesture. Test a direct Command-Shift-S launch alongside bare S, a different app condition and an unrelated working mapping. Keep arbitrary shell execution out of scope.
 
 ### Home Row Mods roadmap
