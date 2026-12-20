@@ -40,7 +40,7 @@ struct ImportKarabiner: AsyncParsableCommand {
             throw cliError.code.exitCode
         }
 
-        let importResult: CLIKarabinerImportResult
+        var importResult: CLIKarabinerImportResult
         do {
             importResult = try facade.importFromKarabiner(
                 data: data,
@@ -69,6 +69,37 @@ struct ImportKarabiner: AsyncParsableCommand {
         case .skip: .skip
         }
 
+        // Find a name conflict before anything is written.
+        if conflictStrategy == .fail {
+            let existing = await Set(facade.loadRuleCollections().map(\.name))
+            var seen = existing
+            if let conflict = importResult.collections.first(where: { !seen.insert($0.name).inserted }) {
+                let cliError = CLIError.conflict(
+                    "Collection '\(conflict.name)' already exists",
+                    hint: "Use --on-conflict=replace to overwrite, or --on-conflict=skip to no-op"
+                )
+                CLIOutput.writeError(cliError, context: ctx)
+                throw CLIExitCode.conflict.exitCode
+            }
+        }
+
+        // App rules are saved and applied together, so they need --apply. They go
+        // first: their write checks the config on disk against the saved rules,
+        // which the collections below change before the config is regenerated.
+        if !importResult.appKeymaps.isEmpty, apply {
+            do {
+                try await ConfigFacade().importKarabinerAppKeymaps(importResult.appKeymaps)
+            } catch {
+                let cliError = CLIError.validation(
+                    "App rules were not imported: \(error.localizedDescription)",
+                    hint: "No rules were imported. A shortcut that already does something else in that app must be changed in KeyPath or in the file. If you have unapplied changes, run 'keypath config apply', then import again."
+                )
+                CLIOutput.writeError(cliError, context: ctx)
+                throw cliError.code.exitCode
+            }
+            importResult.appRulesImported = true
+        }
+
         var importedCollections: [CLIRuleCollection] = []
         for exported in importResult.collections {
             do {
@@ -80,16 +111,26 @@ struct ImportKarabiner: AsyncParsableCommand {
                     hint: "Use --on-conflict=replace to overwrite, or --on-conflict=skip to no-op"
                 )
                 CLIOutput.writeError(cliError, context: ctx)
+                noteSavedAppRules(importResult, context: ctx)
                 throw CLIExitCode.conflict.exitCode
+            } catch {
+                noteSavedAppRules(importResult, context: ctx)
+                throw error
             }
         }
 
         CLIOutput.write(importResult, context: ctx) {
             formatImportOutput(importResult, importedCollections: importedCollections)
         }
+        if !importResult.appRules.isEmpty, !apply {
+            CLIOutput.progress(
+                "\(importResult.appRules.count) app rule(s) were not imported. App rules are saved and applied together: run the import again with --apply.",
+                context: ctx
+            )
+        }
 
         // Imported rules are saved but not active until the config is regenerated.
-        if !importedCollections.isEmpty {
+        if !importedCollections.isEmpty || (apply && !importResult.appRules.isEmpty) {
             try await applyConfigurationOrHint(apply: apply, context: ctx, facade: ConfigFacade())
         }
     }
@@ -102,6 +143,7 @@ struct ImportKarabiner: AsyncParsableCommand {
         for col in result.collections {
             lines.append("  - \(col.name) (\(col.mappings.count) mappings)")
         }
+        appendAppRules(result, heading: "\(result.appRules.count) app rule(s):", to: &lines)
         appendSkippedAndWarnings(result, to: &lines)
         return lines.joined(separator: "\n")
     }
@@ -112,8 +154,32 @@ struct ImportKarabiner: AsyncParsableCommand {
         for col in importedCollections {
             lines.append("  + \(col.name) (\(col.mappingCount) mappings)")
         }
+        appendAppRules(
+            result,
+            heading: apply
+                ? "\(result.appRules.count) app rule(s) saved (a shortcut already there with the same action is left as it is):"
+                : "\(result.appRules.count) app rule(s) found, not imported without --apply:",
+            to: &lines
+        )
         appendSkippedAndWarnings(result, to: &lines)
         return lines.joined(separator: "\n")
+    }
+
+    /// The app rules were written before the step that failed.
+    private func noteSavedAppRules(_ result: CLIKarabinerImportResult, context: OutputContext) {
+        guard result.appRulesImported else { return }
+        CLIOutput.progress(
+            "\(result.appRules.count) app rule(s) were already saved. Run 'keypath config apply' to load them.",
+            context: context
+        )
+    }
+
+    private func appendAppRules(_ result: CLIKarabinerImportResult, heading: String, to lines: inout [String]) {
+        guard !result.appRules.isEmpty else { return }
+        lines.append(heading)
+        for rule in result.appRules {
+            lines.append("  - \(rule.app): \(rule.input) → \(rule.output)")
+        }
     }
 
     private func appendSkippedAndWarnings(_ result: CLIKarabinerImportResult, to lines: inout [String]) {

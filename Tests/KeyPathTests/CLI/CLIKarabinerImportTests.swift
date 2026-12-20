@@ -47,6 +47,28 @@ final class CLIKarabinerImportTests: XCTestCase {
         XCTAssertEqual(result.collections.first?.mappings.first?.input, "caps")
     }
 
+    // MARK: - App Rules
+
+    func testAppRulesAreListedAndKeptForImport() throws {
+        let json = """
+        {"profiles":[{"name":"Apps","selected":true,"complex_modifications":{"rules":[{
+            "description":"Finder only",
+            "manipulators":[{"type":"basic","from":{"key_code":"s"},"to":[{"key_code":"a"}],
+                "conditions":[{"type":"frontmost_application_if","bundle_identifiers":["^com\\\\.apple\\\\.finder$"]}]}]
+        }]}}]}
+        """
+        let result = try facade.importFromKarabiner(data: Data(json.utf8), collectionName: nil, profileIndex: nil)
+
+        XCTAssertEqual(result.appRules.map(\.bundleIdentifier), ["com.apple.finder"])
+        XCTAssertEqual(result.appRules.map(\.input), ["s"])
+        XCTAssertEqual(result.appRules.map(\.output), ["a"])
+        XCTAssertEqual(result.appKeymaps.map(\.overrides.count), [1])
+        XCTAssertFalse(result.warnings.contains { $0.contains("GUI to configure app keymaps") })
+        let encoded = try XCTUnwrap(String(data: JSONEncoder().encode(result), encoding: .utf8))
+        XCTAssertTrue(encoded.contains("\"appRules\""))
+        XCTAssertFalse(encoded.contains("appKeymaps"))
+    }
+
     // MARK: - Complex Modifications
 
     func testComplexModificationSimpleRemap() throws {

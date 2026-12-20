@@ -721,6 +721,18 @@ public final class ConfigurationService {
         }
     }
 
+    /// The CLI's Karabiner import: add app shortcuts and write the source, the
+    /// include and the main config together. The caller reloads the engine.
+    @MainActor
+    package func importKarabinerAppKeymaps(
+        _ incoming: [AppKeymap], store: AppKeymapStore, mutationPermit: ConfigurationOperationGate.Permit
+    ) async throws {
+        let staged = try await stageAppKeymapChange(store: store, mutationPermit: mutationPermit) { current in
+            try AppKeymapStore.importKarabinerKeymaps(incoming, into: &current)
+        }
+        try await settleAppKeymapWrite(staged, commit: true, mutationPermit: mutationPermit)
+    }
+
     package func settleAppKeymapWrite(_ write: AppKeymapWrite, commit: Bool, mutationPermit: ConfigurationOperationGate.Permit) async throws {
         try await operationGate.withOperation(using: mutationPermit) { @MainActor [self] _ in
             try await performRuleFileOperation {

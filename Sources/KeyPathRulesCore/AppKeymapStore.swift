@@ -251,6 +251,12 @@ package actor AppKeymapStore {
     package func invalidateCache() {
         cachedKeymaps = nil
     }
+
+    /// Another process (the CLI) may have written the file.
+    package func reloadFromDisk() {
+        cachedKeymaps = nil
+        postChangeNotification()
+    }
 }
 
 // MARK: - Test Support
