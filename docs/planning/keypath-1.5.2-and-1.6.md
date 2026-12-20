@@ -354,7 +354,7 @@ For each result record the build SHA or public version, artifact hash, OS, input
 
 1. Prove physical source matching and balanced modifier release, or scope the smallest session worker change that could provide them.
 2. Select the initial supported modifier combinations and turn each case into an independently testable implementation step. Keep unsupported shapes out of the first release.
-3. Rank onboarding improvements and per-keyboard work against observed friction and two-keyboard evidence. Record deferred items and assign separate owners for conversion, runtime and UI once the shared contract is stable.
+3. Rank onboarding improvements against observed friction. Per-keyboard work is scheduled for 1.7. Record deferred items and assign separate owners for conversion, runtime and UI once the shared contract is stable.
 4. Decide whether to change the default for new Home Row Mods setups after comparing accidental shortcuts, missed shortcuts and delay in typing trials. The [Home Row Mods roadmap](#home-row-mods-roadmap) covers 1.6 and later work.
 
 ### Karabiner-Elements importer · structured triggers end to end
@@ -547,7 +547,7 @@ Defer speculative modifier presses until mouse trials show a need and transient 
 ### Other discovery
 
 - Observe a first-time user granting access, creating a remap, discovering a held layer, resolving a conflict and undoing it. Measure time to a working first remap, help requests and wrong turns. Aim for under one minute after permission approval. Prioritize repeated failures.
-- Follow [#1646](https://github.com/malpern-labs/KeyPath/issues/1646) and [ADR-048](https://github.com/malpern-labs/KeyPath/blob/master/docs/adr/adr-048-opt-in-per-keyboard-rules.md) before enabling per-keyboard actions. Use the ESP32 and a second keyboard for overlapping presses, same-key holds and reconnects. Record missed, wrong and ambiguous matches and latency separately. Require safe fallback on ambiguity and investigate every wrong-device action before proceeding.
+- Per-keyboard actions moved to 1.7 on December 20, 2026. See [App and keyboard together](#17-research--app-and-keyboard-together). Nothing per-keyboard ships or is enabled in 1.6.
 - Keep input monitoring opt-in. Revisit engine integration and settings only after reviewing the data. Defer broader Kanata parity and manager consolidation unless a measured user problem calls for them.
 
 ## After 1.6 · proposal
@@ -589,7 +589,7 @@ Prototype the visible menu, assignment list and scoped removal first. Next valid
 
 ### 1.7 research · App and keyboard together
 
-**Question.** Can a user limit one mapping to Safari on an external keyboard while keeping their other keyboards and apps unchanged? Schedule research in 1.7. Keep per-keyboard activation experimental until the evidence below supports shipping it. Input Monitoring stays opt-in.
+**Question.** Can a user limit one mapping to Safari on an external keyboard while keeping their other keyboards and apps unchanged? Schedule research in 1.7. All per-keyboard work sits here since December 20, 2026: attribution evidence first, then engine support, then Settings. Keep per-keyboard activation experimental until the evidence below supports shipping it. Input Monitoring stays opt-in.
 
 **Prototype.** Keep one quiet Everywhere control above the keycaps. Use compact macOS pop-up menus in its popover, App and, when available, Keyboard. Summarize the selection in one phrase. Keep the app-by-keyboard matrix in QA only. Use the names reported by connected keyboards. Built-in Keyboard and External Keyboard are examples for the study. Keep device identity separate from the display name. Both filters can be active. Show “Safari on External Keyboard” even with the popover closed. Apply the same scope to all behaviors in this mapping. Clearing one filter preserves the other. Everywhere resets both. Cancel discards the draft and Undo restores both filters and assignments. A disconnected device stays named and inactive. Never silently widen a rule.
 
@@ -606,5 +606,7 @@ Prototype the visible menu, assignment list and scoped removal first. Next valid
 - Test a combined rule alongside app-only, keyboard-only and global mappings. Try the exact pair first. If two single-condition rules tie, surface the conflict before saving. Verify that clearing the pair restores the previous result. Reject unsupported combinations, including scoped held layers, before writing.
 - Round-trip both conditions through editing, persistence, generation, reload and undo. Use app bundle identity and stable keyboard identity. Match both at key-down and release the original action even after an app switch. Exercise disconnect, reconnect, revoked permission and failure to reload. For uncertain attribution, skip device-specific actions and check for stuck keys.
 - Use independent physical evidence for simultaneous Shift and identical keys on two keyboards. Record wrong-device and wrong-app activations, misses, fallback, unscored events and latency separately. Any wrong activation blocks rollout. Inconclusive attribution keeps the feature experimental.
+
+**Attribution evidence (moved from 1.6 discovery).** Follow [#1646](https://github.com/malpern-labs/KeyPath/issues/1646) and [ADR-048](https://github.com/malpern-labs/KeyPath/blob/master/docs/adr/adr-048-opt-in-per-keyboard-rules.md) before enabling per-keyboard actions. Use the ESP32 and a second keyboard for overlapping presses, same-key holds and reconnects. Record missed, wrong and ambiguous matches and latency separately. Require safe fallback on ambiguity and investigate every wrong-device action before proceeding.
 
 **Decision.** Record the UX and runtime results separately. Complete [attribution research](https://github.com/malpern-labs/KeyPath/issues/1646) before [engine support](https://github.com/malpern-labs/KeyPath/issues/1647) and [Settings](https://github.com/malpern-labs/KeyPath/issues/1648). If reliability remains unresolved, retain app-only scope and consider [Option label previews](https://github.com/malpern-labs/KeyPath/issues/293) independently.
