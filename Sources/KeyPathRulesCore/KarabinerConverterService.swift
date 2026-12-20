@@ -145,8 +145,12 @@ package struct KarabinerConverterService: Sendable {
 
         // 2. Convert complex modifications
         if let complexMods = profile.complexModifications, let rules = complexMods.rules {
-            var ruleResults = rules.filter { $0.enabled != false }.map(convertRule)
+            let enabled = rules.filter { $0.enabled != false }
+            // A layer's key and its rules are often in different Karabiner rules.
+            let layerVariables = detectLayerVariables(in: enabled.flatMap { $0.manipulators ?? [] })
+            var ruleResults = enabled.map { convertRule($0, layerVariables: layerVariables) }
             removeOverlappingCommandTriggers(from: &ruleResults, simpleRemaps: collections.flatMap(\.mappings))
+            collections.append(contentsOf: layerCollections(from: &ruleResults))
             for ruleResult in ruleResults {
                 if !ruleResult.mappings.isEmpty {
                     let collection = RuleCollection(
@@ -261,9 +265,52 @@ package struct KarabinerConverterService: Sendable {
         var warnings: [String] = []
         /// Inputs of left Command triggers, with the rule each came from.
         var commandTriggers: [String: String] = [:]
+        /// Mappings that apply while a held layer is on, by Karabiner variable.
+        var layerMappings: [String: [KeyMapping]] = [:]
+        /// Variables whose hold key this rule imported.
+        var layerKeys: Set<String> = []
     }
 
-    private func convertRule(_ rule: KarabinerRule) -> RuleConversionResult {
+    /// KeyPath layer name for a Karabiner variable.
+    static func layerName(forVariable name: String) -> String {
+        let cleaned = name.lowercased().map { $0.isLetter || $0.isNumber ? $0 : "_" }
+        return "kb_" + String(cleaned)
+    }
+
+    /// One collection per held layer. A layer whose hold key was not imported
+    /// could never be turned on, so its rules are reported as skipped.
+    private func layerCollections(from results: inout [RuleConversionResult]) -> [RuleCollection] {
+        let reachable = results.reduce(into: Set<String>()) { $0.formUnion($1.layerKeys) }
+        var order: [String] = []
+        var mappings: [String: [KeyMapping]] = [:]
+        for index in results.indices {
+            for (variable, layerMappings) in results[index].layerMappings.sorted(by: { $0.key < $1.key }) {
+                guard reachable.contains(variable) else {
+                    let reason = String(localized: "The key that turns on the layer '\(variable)' could not be imported")
+                    results[index].skipped.append(contentsOf: layerMappings.map { _ in
+                        KarabinerSkippedRule(description: results[index].name, reason: reason)
+                    })
+                    continue
+                }
+                if mappings[variable] == nil { order.append(variable) }
+                mappings[variable, default: []].append(contentsOf: layerMappings)
+            }
+            results[index].layerMappings = [:]
+        }
+        return order.map { variable in
+            RuleCollection(
+                name: String(localized: "Karabiner layer: \(variable)"),
+                summary: String(localized: "Imported from Karabiner. Applies while the key for '\(variable)' is held."),
+                category: .custom,
+                mappings: mappings[variable] ?? [],
+                icon: "square.3.layers.3d",
+                tags: ["karabiner", "imported"],
+                targetLayer: .custom(Self.layerName(forVariable: variable))
+            )
+        }
+    }
+
+    private func convertRule(_ rule: KarabinerRule, layerVariables: Set<String>) -> RuleConversionResult {
         let description = rule.description ?? String(localized: "Untitled Rule")
         var result = RuleConversionResult(
             name: description,
@@ -277,9 +324,6 @@ package struct KarabinerConverterService: Sendable {
             ))
         }
         guard let manipulators = rule.manipulators else { return result }
-
-        // Detect variable-based layers (set_variable / variable_if patterns)
-        let layerVariables = detectLayerVariables(in: manipulators)
 
         for manipulator in manipulators {
             convertManipulator(manipulator, rule: description, layerVariables: layerVariables, result: &result)
@@ -301,6 +345,7 @@ package struct KarabinerConverterService: Sendable {
         _ manipulator: KarabinerManipulator,
         rule: String,
         layerVariables: Set<String>,
+        insideLayer: Bool = false,
         result: inout RuleConversionResult
     ) {
         guard manipulator.type == "basic" || manipulator.type == nil else {
@@ -336,8 +381,38 @@ package struct KarabinerConverterService: Sendable {
             return
         }
 
-        // Variable activators describe layers and produce no imported mapping.
         if isVariableActivator(manipulator, layerVariables: layerVariables) {
+            convertLayerKey(manipulator, rule: rule, result: &result)
+            return
+        }
+
+        // A rule that applies while one held layer is on goes into that layer.
+        let variableConditions = (manipulator.conditions ?? []).filter { $0.type == "variable_if" || $0.type == "variable_unless" }
+        if !insideLayer, let condition = variableConditions.first, variableConditions.count == 1,
+           condition.type == "variable_if",
+           let variable = condition.name, layerVariables.contains(variable), condition.value?.isOn == true
+        {
+            guard manipulator.conditions?.count == 1 else {
+                result.skipped.append(KarabinerSkippedRule(
+                    description: rule,
+                    reason: String(localized: "Cannot combine the layer '\(variable)' with another condition")
+                ))
+                return
+            }
+            guard manipulator.from?.modifiers?.mandatory?.isEmpty != false else {
+                result.skipped.append(KarabinerSkippedRule(
+                    description: rule,
+                    reason: String(localized: "Cannot preserve required modifiers inside the layer '\(variable)'")
+                ))
+                return
+            }
+            var inLayer = RuleConversionResult(name: result.name, summary: "", icon: "")
+            convertManipulator(manipulator, rule: rule, layerVariables: [], insideLayer: true, result: &inLayer)
+            result.layerMappings[variable, default: []].append(contentsOf: inLayer.mappings)
+            result.skipped.append(contentsOf: inLayer.skipped)
+            for warning in inLayer.warnings where !result.warnings.contains(warning) {
+                result.warnings.append(warning)
+            }
             return
         }
 
@@ -355,7 +430,8 @@ package struct KarabinerConverterService: Sendable {
         }
 
         let appBundleIdentifiers: [String]
-        switch appScope(for: manipulator.conditions ?? []) {
+        // Inside a layer the only condition is the layer itself.
+        switch appScope(for: insideLayer ? [] : manipulator.conditions ?? []) {
         case let .supported(bundleIdentifiers):
             appBundleIdentifiers = bundleIdentifiers
         case let .unsupported(reason):
@@ -405,6 +481,49 @@ package struct KarabinerConverterService: Sendable {
         case let .unsupported(reason):
             result.skipped.append(KarabinerSkippedRule(description: rule, reason: reason))
         }
+    }
+
+    /// The key that turns a layer on while held. Karabiner switches the layer on
+    /// at key down, so the hold starts as soon as another key is pressed.
+    private func convertLayerKey(_ manipulator: KarabinerManipulator, rule: String, result: inout RuleConversionResult) {
+        func skip(_ reason: String) {
+            result.skipped.append(KarabinerSkippedRule(description: rule, reason: reason))
+        }
+        guard let variable = manipulator.to?.first?.setVariable?.name, manipulator.to?.count == 1 else {
+            return skip(String(localized: "A layer key that also does something else cannot be imported"))
+        }
+        guard let from = manipulator.from, from.simultaneous == nil, let key = from.keyCode,
+              let input = KarabinerKeyTranslator.toKanata(key)
+        else {
+            return skip(String(localized: "Only a single key can turn on the layer '\(variable)'"))
+        }
+        let turnsOff = (manipulator.toAfterKeyUp ?? []).contains { $0.setVariable?.name == variable && $0.setVariable?.value.isOn == false }
+        guard turnsOff, manipulator.toAfterKeyUp?.count == 1, manipulator.conditions?.isEmpty != false,
+              from.modifiers?.mandatory?.isEmpty != false,
+              manipulator.toIfHeldDown?.isEmpty != false, manipulator.toDelayedAction == nil
+        else {
+            return skip(String(localized: "The key for the layer '\(variable)' has conditions or actions KeyPath cannot preserve"))
+        }
+        let hold = KeyAction.rawKanata("(layer-while-held \(Self.layerName(forVariable: variable)))")
+        let taps = manipulator.toIfAlone ?? []
+        if taps.isEmpty {
+            result.mappings.append(KeyMapping(input: input, action: hold, description: "\(key): hold for \(variable)"))
+        } else {
+            guard taps.count == 1, let tap = keyOutput(taps[0]) else {
+                return skip(String(localized: "Cannot translate what the key for the layer '\(variable)' does when tapped"))
+            }
+            let behavior = MappingBehavior.dualRole(DualRoleBehavior(
+                tapAction: KanataBehaviorRenderer.parseActionString(tap),
+                holdAction: hold,
+                tapTimeout: manipulator.parameters?.basicToIfAloneTimeoutMilliseconds ?? 200,
+                holdTimeout: manipulator.parameters?.basicToIfHeldDownThresholdMilliseconds ?? 500,
+                activateHoldOnOtherKey: true
+            ))
+            result.mappings.append(KeyMapping(
+                input: input, action: hold, description: "\(key): tap \(tap), hold for \(variable)", behavior: behavior
+            ))
+        }
+        result.layerKeys.insert(variable)
     }
 
     // MARK: - Classification

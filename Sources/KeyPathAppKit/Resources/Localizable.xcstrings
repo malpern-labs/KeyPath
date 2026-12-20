@@ -4467,6 +4467,9 @@
         }
       }
     },
+    "A layer key that also does something else cannot be imported" : {
+
+    },
     "A layer with this name already exists" : {
       "localizations" : {
         "ja" : {
@@ -7902,7 +7905,13 @@
         }
       }
     },
+    "Cannot combine the layer '%@' with another condition" : {
+
+    },
     "Cannot preserve held, release or delayed actions" : {
+
+    },
+    "Cannot preserve required modifiers inside the layer '%@'" : {
 
     },
     "Cannot preserve the required modifier left_command in an app-specific rule" : {
@@ -7934,6 +7943,9 @@
       }
     },
     "Cannot translate output action %lld in this sequence" : {
+
+    },
+    "Cannot translate what the key for the layer '%@' does when tapped" : {
 
     },
     "Cannot trigger '%@': Kanata service is not running. Start KeyPath to enable virtual keys." : {
@@ -19053,6 +19065,9 @@
         }
       }
     },
+    "Imported from Karabiner. Applies while the key for '%@' is held." : {
+
+    },
     "Imported Keyboard" : {
       "localizations" : {
         "ja" : {
@@ -20463,6 +20478,9 @@
           }
         }
       }
+    },
+    "Karabiner layer: %@" : {
+
     },
     "Karabiner Simple Remaps" : {
       "localizations" : {
@@ -26532,6 +26550,9 @@
           }
         }
       }
+    },
+    "Only a single key can turn on the layer '%@'" : {
+
     },
     "Only applies on this keyboard" : {
       "localizations" : {
@@ -37255,6 +37276,12 @@
           }
         }
       }
+    },
+    "The key for the layer '%@' has conditions or actions KeyPath cannot preserve" : {
+
+    },
+    "The key that turns on the layer '%@' could not be imported" : {
+
     },
     "The keyboard chosen for Caps Lock" : {
       "localizations" : {

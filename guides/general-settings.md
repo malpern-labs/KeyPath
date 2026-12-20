@@ -30,6 +30,8 @@ Rules that need a held modifier are skipped, with one exception: a rule for left
 
 A Karabiner rule that lists no optional modifiers applies only while no modifier is held. KeyPath imports it, but applies it while modifiers are held too: a rule that turns H into Left Arrow also turns Command-H into Command-Left Arrow. The import summary names each rule this affects.
 
+A Karabiner key that turns rules on while you hold it becomes a KeyPath layer. The key appears with your other imported rules, and the rules it turns on appear as "Karabiner layer" followed by the name the file used. The layer turns on as soon as you press another key while holding it. Layers started by two keys together, layers inside other layers, and layer rules limited to one app are skipped.
+
 Appearance previews change only how keys are displayed. Recording choices apply to new recordings.
 
 The keyboard overlay temporarily hides while you use System Settings or a macOS authentication dialog, then returns when you leave.

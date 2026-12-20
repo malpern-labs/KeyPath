@@ -556,6 +556,67 @@ final class KarabinerConverterServiceTests: XCTestCase {
         XCTAssertEqual(app.warnings.filter { $0.contains("no modifiers held") }.count, 1)
     }
 
+    // MARK: - Held layers
+
+    private func layerKey(_ key: String, _ variable: String, extra: String = "") -> String {
+        #"{"type":"basic","from":{"key_code":"\#(key)","modifiers":{"optional":["any"]}},"to":[{"set_variable":{"name":"\#(variable)","value":1}}],"to_after_key_up":[{"set_variable":{"name":"\#(variable)","value":0}}]\#(extra)}"#
+    }
+
+    private func layerRule(_ key: String, _ output: String, _ variable: String, extra: String = "") -> String {
+        #"{"type":"basic","from":{"key_code":"\#(key)","modifiers":{"optional":["any"]\#(extra)}},"to":[{"key_code":"\#(output)"}],"conditions":[{"type":"variable_if","name":"\#(variable)","value":1}]}"#
+    }
+
+    func testHeldLayerBecomesALayerCollectionWithItsKeyOnTheBaseLayer() throws {
+        let result =
+            try convert(
+                #"{"description":"Nav","manipulators":[\#(layerKey("spacebar", "Nav Mode", extra: #","to_if_alone":[{"key_code":"spacebar"}]"#)),\#(layerRule("h", "left_arrow", "Nav Mode"))]}"#
+            )
+        XCTAssertTrue(result.skippedRules.isEmpty)
+        let layer = try XCTUnwrap(result.collections.first { $0.targetLayer != .base })
+        XCTAssertEqual(layer.targetLayer, .custom("kb_nav_mode"))
+        XCTAssertEqual(layer.mappings.map(\.input), ["h"])
+        let base = try XCTUnwrap(result.collections.first { $0.targetLayer == .base })
+        XCTAssertEqual(base.mappings.map(\.input), ["spc"])
+        guard case let .dualRole(key) = base.mappings[0].behavior else { return XCTFail("expected tap and hold") }
+        XCTAssertEqual(key.holdAction.heldLayerName, "kb_nav_mode")
+        XCTAssertEqual(key.tapAction, .keystroke(key: "spc"))
+        XCTAssertTrue(key.activateHoldOnOtherKey)
+    }
+
+    func testLayerRulesAreSkippedWhenTheirLayerCannotBeTurnedOn() throws {
+        // The layer key is a two-key press, which is not imported.
+        let key = #"{"type":"basic","from":{"simultaneous":[{"key_code":"s"},{"key_code":"d"}]},"to":[{"set_variable":{"name":"sd","value":1}}],"to_after_key_up":[{"set_variable":{"name":"sd","value":0}}]}"#
+        let result = try convert(#"{"description":"SD","manipulators":[\#(key),\#(layerRule("h", "left_arrow", "sd")),\#(layerRule("l", "right_arrow", "sd"))]}"#)
+        XCTAssertTrue(result.collections.isEmpty)
+        XCTAssertEqual(result.skippedRules.map(\.reason), [
+            "Only a single key can turn on the layer 'sd'",
+            "The key that turns on the layer 'sd' could not be imported",
+            "The key that turns on the layer 'sd' could not be imported",
+        ])
+    }
+
+    func testLayerRulesKeyPathCannotExpressAreSkippedWithAReason() throws {
+        let app = #"{"type":"basic","from":{"key_code":"j","modifiers":{"optional":["any"]}},"to":[{"key_code":"down_arrow"}],"conditions":[{"type":"variable_if","name":"nav","value":1},{"type":"frontmost_application_if","bundle_identifiers":["^com\\.apple\\.Terminal$"]}]}"#
+        let off = #"{"type":"basic","from":{"key_code":"k","modifiers":{"optional":["any"]}},"to":[{"key_code":"up_arrow"}],"conditions":[{"type":"variable_if","name":"nav","value":0}]}"#
+        let busyKey = #"{"type":"basic","from":{"key_code":"f"},"to":[{"set_variable":{"name":"sym","value":1}},{"key_code":"left_shift"}],"to_after_key_up":[{"set_variable":{"name":"sym","value":0}}]}"#
+        let result =
+            try convert(
+                #"{"description":"Nav","manipulators":[\#(layerKey("tab", "nav")),\#(layerRule("h", "left_arrow", "nav")),\#(layerRule("l", "right_arrow", "nav", extra: #","mandatory":["left_shift"]"#)),\#(app),\#(off),\#(busyKey)]}"#
+            )
+        let base = try XCTUnwrap(result.collections.first { $0.targetLayer == .base })
+        XCTAssertEqual(base.mappings.map(\.input), ["tab"])
+        // No tap action: the key only holds the layer.
+        XCTAssertEqual(base.mappings[0].action.heldLayerName, "kb_nav")
+        XCTAssertNil(base.mappings[0].behavior)
+        XCTAssertEqual(result.collections.first { $0.targetLayer == .custom("kb_nav") }?.mappings.map(\.input), ["h"])
+        let reasons = result.skippedRules.map(\.reason)
+        XCTAssertEqual(reasons.count, 4)
+        XCTAssertTrue(reasons[0].contains("required modifiers inside the layer 'nav'"), reasons[0])
+        XCTAssertTrue(reasons[1].contains("another condition"), reasons[1])
+        XCTAssertTrue(reasons[2].contains("variable_if"), reasons[2])
+        XCTAssertTrue(reasons[3].contains("held, release or delayed"), reasons[3])
+    }
+
     func testOptionalListDoesNotHideAnUnsupportedAction() throws {
         func skipReason(optional: String) throws -> String {
             let json = #"""
