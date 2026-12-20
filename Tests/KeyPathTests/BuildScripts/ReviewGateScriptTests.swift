@@ -22,8 +22,8 @@ final class ReviewGateScriptTests: XCTestCase {
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = arguments
         process.currentDirectoryURL = repo
-        var env = ["PATH": "\(stubs.path):/usr/bin:/bin:/opt/homebrew/bin", "HOME": NSTemporaryDirectory(),
-                   "TMPDIR": NSTemporaryDirectory(), "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
+        var env = ["PATH": "\(stubs.path):/usr/bin:/bin:/opt/homebrew/bin", "HOME": stubs.path,
+                   "TMPDIR": stubs.path, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
                    "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t", "GIT_CONFIG_NOSYSTEM": "1"]
         env.merge(extra) { $1 }
         process.environment = env
@@ -61,6 +61,7 @@ final class ReviewGateScriptTests: XCTestCase {
         let stub = stubs.appendingPathComponent("claude")
         try """
         #!/bin/bash
+        printf '%s\\n' "$@" > "\(stubs.path)/arguments.txt"
         cat > "\(stubs.path)/stdin.txt"
         echo "Findings: none worth noting."
         [[ -n "${STUB_VERDICT:-}" ]] && echo "REVIEW-VERDICT: $STUB_VERDICT"
@@ -92,6 +93,14 @@ final class ReviewGateScriptTests: XCTestCase {
             XCTAssertEqual(result.code, 0, result.err)
         }
         XCTAssertTrue(reviewed.contains("committed change"), reviewed)
+    }
+
+    func testHeadlessReviewDoesNotPersistAChat() throws {
+        try commitChange()
+        let result = try gate(["STUB_VERDICT": "PASS"])
+        XCTAssertEqual(result.code, 0, result.err)
+        let arguments = try String(contentsOf: stubs.appendingPathComponent("arguments.txt"), encoding: .utf8)
+        XCTAssertTrue(arguments.split(separator: "\n").contains("--no-session-persistence"))
     }
 
     func testAConfirmedFindingFailsTheGate() throws {
