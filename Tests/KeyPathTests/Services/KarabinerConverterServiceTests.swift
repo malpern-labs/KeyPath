@@ -592,6 +592,17 @@ final class KarabinerConverterServiceTests: XCTestCase {
         #"{"type":"basic","from":{"key_code":"\#(key)","modifiers":{"optional":["any"]\#(extra)}},"to":[{"key_code":"\#(output)"}],"conditions":[{"type":"variable_if","name":"\#(variable)","value":1}]}"#
     }
 
+    func testLayerKeyTapsForAsLongAsKarabinerDoes() throws {
+        func holdTimeout(_ extra: String) throws -> Int? {
+            let tap = #","to_if_alone":[{"key_code":"escape"}]"#
+            let result = try convert(#"{"description":"Nav","manipulators":[\#(layerKey("tab", "nav", extra: tap + extra)),\#(layerRule("h", "left_arrow", "nav"))]}"#)
+            guard case let .dualRole(behavior)? = result.collections.flatMap(\.mappings).first(where: { $0.input == "tab" })?.behavior else { return nil }
+            return behavior.holdTimeout
+        }
+        XCTAssertEqual(try holdTimeout(""), 1000)
+        XCTAssertEqual(try holdTimeout(#","parameters":{"basic.to_if_alone_timeout_milliseconds":300}"#), 300)
+    }
+
     func testHeldLayerBecomesALayerCollectionWithItsKeyOnTheBaseLayer() throws {
         let result =
             try convert(
