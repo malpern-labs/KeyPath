@@ -69,6 +69,21 @@ struct ImportKarabiner: AsyncParsableCommand {
         case .skip: .skip
         }
 
+        // App rules first: their write checks the config on disk against the saved
+        // rules, which the collections below change before the config is regenerated.
+        if !importResult.appKeymaps.isEmpty {
+            do {
+                try await ConfigFacade().importKarabinerAppKeymaps(importResult.appKeymaps)
+            } catch {
+                let cliError = CLIError.validation(
+                    "App rules were not imported: \(error.localizedDescription)",
+                    hint: "Nothing was changed. If you have unapplied changes, run 'keypath config apply', then import again."
+                )
+                CLIOutput.writeError(cliError, context: ctx)
+                throw cliError.code.exitCode
+            }
+        }
+
         var importedCollections: [CLIRuleCollection] = []
         for exported in importResult.collections {
             do {
@@ -89,7 +104,7 @@ struct ImportKarabiner: AsyncParsableCommand {
         }
 
         // Imported rules are saved but not active until the config is regenerated.
-        if !importedCollections.isEmpty {
+        if !importedCollections.isEmpty || !importResult.appRules.isEmpty {
             try await applyConfigurationOrHint(apply: apply, context: ctx, facade: ConfigFacade())
         }
     }
@@ -102,6 +117,7 @@ struct ImportKarabiner: AsyncParsableCommand {
         for col in result.collections {
             lines.append("  - \(col.name) (\(col.mappings.count) mappings)")
         }
+        appendAppRules(result, heading: "\(result.appRules.count) app rule(s):", to: &lines)
         appendSkippedAndWarnings(result, to: &lines)
         return lines.joined(separator: "\n")
     }
@@ -112,8 +128,17 @@ struct ImportKarabiner: AsyncParsableCommand {
         for col in importedCollections {
             lines.append("  + \(col.name) (\(col.mappingCount) mappings)")
         }
+        appendAppRules(result, heading: "Imported \(result.appRules.count) app rule(s):", to: &lines)
         appendSkippedAndWarnings(result, to: &lines)
         return lines.joined(separator: "\n")
+    }
+
+    private func appendAppRules(_ result: CLIKarabinerImportResult, heading: String, to lines: inout [String]) {
+        guard !result.appRules.isEmpty else { return }
+        lines.append(heading)
+        for rule in result.appRules {
+            lines.append("  - \(rule.app): \(rule.input) → \(rule.output)")
+        }
     }
 
     private func appendSkippedAndWarnings(_ result: CLIKarabinerImportResult, to lines: inout [String]) {

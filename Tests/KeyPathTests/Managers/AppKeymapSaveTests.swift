@@ -76,6 +76,40 @@ final class AppKeymapSaveTests: KeyPathTestCase {
         }
     }
 
+    func testKarabinerImportAddsAnAppAndKeepsExistingShortcuts() async throws {
+        try await withFixture { fixture in
+            let incoming = [
+                AppKeymap(bundleIdentifier: "com.apple.finder", displayName: "Finder", overrides: [AppKeyOverride(inputKey: "s", action: .keystroke(key: "a"))]),
+                AppKeymap(bundleIdentifier: "test.app", displayName: "Test App", overrides: [AppKeyOverride(inputKey: "c", action: .keystroke(key: "d"))])
+            ]
+            try await fixture.service.operationGate.withOperation { @MainActor permit in
+                try await fixture.service.importKarabinerAppKeymaps(incoming, store: fixture.store, mutationPermit: permit)
+            }
+            let keymaps = try await fixture.store.loadForMutation()
+            XCTAssertEqual(keymaps.map(\.mapping.bundleIdentifier).sorted(), ["com.apple.finder", "test.app"])
+            XCTAssertEqual(keymaps.first { $0.mapping.bundleIdentifier == "test.app" }?.overrides.map(\.inputKey), ["a", "c"])
+            let include = try String(contentsOf: fixture.directory.appendingPathComponent("keypath-apps.kbd"), encoding: .utf8)
+            XCTAssertEqual(include, AppConfigGenerator.generate(from: keymaps))
+            XCTAssertFalse(FileManager.default.fileExists(atPath: RecoverableRuleWrite.journalURL(fixture.directory, scope: .appKeymaps).path))
+        }
+    }
+
+    func testKarabinerImportThatConflictsChangesNothing() async throws {
+        try await withFixture { fixture in
+            let incoming = [
+                AppKeymap(bundleIdentifier: "com.apple.finder", displayName: "Finder", overrides: [AppKeyOverride(inputKey: "s", action: .keystroke(key: "a"))]),
+                AppKeymap(bundleIdentifier: "test.app", displayName: "Test App", overrides: [AppKeyOverride(inputKey: "a", action: .keystroke(key: "z"))])
+            ]
+            do {
+                try await fixture.service.operationGate.withOperation { @MainActor permit in
+                    try await fixture.service.importKarabinerAppKeymaps(incoming, store: fixture.store, mutationPermit: permit)
+                }
+                XCTFail("A different action for an existing key must be refused")
+            } catch {}
+            try self.assertOriginalFiles(fixture)
+        }
+    }
+
     func testDuplicateKeyRejectionLeavesEveryFileUntouchedAndDoesNotReload() async throws {
         try await withFixture { fixture in
             let result = await fixture.coordinator.saveAppKeymaps(store: fixture.store, mutate: { keymaps in

@@ -3,6 +3,7 @@ import Foundation
 import KeyPathCLISupport
 import KeyPathCore
 import KeyPathInstallationWizard
+import KeyPathRulesCore
 import KeyPathWizardCore
 
 /// Answers `RuntimeControl` requests from the app's own view of the runtime.
@@ -63,6 +64,10 @@ enum RuntimeControlHandler {
                     // The CLI may hold the source-write lease until it receives this
                     // response. Refresh under that lease boundary outside the request.
                     Task { [weak manager] in
+                        // The CLI may have added app rules, and a reload releases
+                        // the current app's held virtual key either way.
+                        await AppKeymapStore.shared.reloadFromDisk()
+                        await AppContextService.shared.reloadMappings(afterRuntimeReload: true)
                         guard let manager, await manager.ruleCollectionsManager.refreshExternallyAppliedRules() else { return }
                         manager.refreshRuleMappings()
                         NotificationCenter.default.post(name: .ruleCollectionsChanged, object: nil)

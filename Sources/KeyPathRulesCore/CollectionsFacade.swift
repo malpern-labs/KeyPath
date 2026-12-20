@@ -251,11 +251,6 @@ public struct CollectionsFacade: Sendable {
 
         var warnings = result.warnings
 
-        if !result.appKeymaps.isEmpty {
-            let count = result.appKeymaps.map(\.overrides.count).reduce(0, +)
-            warnings.append("\(count) app-specific override(s) found -- use the GUI to configure app keymaps")
-        }
-
         if !result.launcherMappings.isEmpty {
             warnings.append("\(result.launcherMappings.count) launcher mapping(s) found -- use the GUI to configure launcher shortcuts")
         }
@@ -267,8 +262,17 @@ public struct CollectionsFacade: Sendable {
         return CLIKarabinerImportResult(
             profileName: result.profileName,
             collections: exportedCollections,
+            appRules: result.appKeymaps.flatMap { keymap in
+                keymap.overrides.map {
+                    CLIImportedAppRule(
+                        app: keymap.mapping.displayName, bundleIdentifier: keymap.mapping.bundleIdentifier,
+                        input: $0.inputKey, output: $0.action.outputString
+                    )
+                }
+            },
             skippedRules: skipped,
-            warnings: warnings
+            warnings: warnings,
+            appKeymaps: result.appKeymaps
         )
     }
 
@@ -457,8 +461,23 @@ public struct CLIExportedMapping: Codable, Sendable {
 public struct CLIKarabinerImportResult: Codable, Sendable {
     public let profileName: String
     public let collections: [CLIExportedCollection]
+    /// Shortcuts that apply in one app only.
+    public let appRules: [CLIImportedAppRule]
     public let skippedRules: [CLISkippedRule]
     public let warnings: [String]
+    /// What `appRules` describes, in the form the app stores. Not part of the output.
+    public var appKeymaps: [AppKeymap] = []
+
+    private enum CodingKeys: String, CodingKey {
+        case profileName, collections, appRules, skippedRules, warnings
+    }
+}
+
+public struct CLIImportedAppRule: Codable, Sendable {
+    public let app: String
+    public let bundleIdentifier: String
+    public let input: String
+    public let output: String
 }
 
 public struct CLISkippedRule: Codable, Sendable {

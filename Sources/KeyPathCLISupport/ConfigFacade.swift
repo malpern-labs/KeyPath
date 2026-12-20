@@ -174,6 +174,24 @@ public struct ConfigFacade: Sendable {
         )
     }
 
+    /// Add app-only shortcuts from a Karabiner import. The files change together;
+    /// the engine picks them up at the next reload.
+    public func importKarabinerAppKeymaps(_ keymaps: [AppKeymap]) async throws {
+        let service: ConfigurationService = if let operation { operation.service }
+        else { await MainActor.run { ConfigurationService(configDirectory: configDirectory) } }
+        let store = AppKeymapStore(
+            fileURL: URL(fileURLWithPath: configDirectory, isDirectory: true).appendingPathComponent("AppKeymaps.json")
+        )
+        try await service.operationGate.withOperation(using: operation?.permit) { permit in
+            try await service.recoverPendingRuleWrite(mutationPermit: permit, preferenceDefaults: preferenceDefaults)
+            _ = try await service.applyRecoveredRuntimeIfNeeded(
+                mutationPermit: permit,
+                reloadHandler: { await reloadResult() }
+            )
+            try await service.importKarabinerAppKeymaps(keymaps, store: store, mutationPermit: permit)
+        }
+    }
+
     private func reloadResult() async -> ReloadResult {
         let success = await reloadRuntime()
         return ReloadResult(
