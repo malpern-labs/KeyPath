@@ -419,21 +419,45 @@ package struct KarabinerConverterService: Sendable {
     }
 
     /// A trigger falls back to its own plain key, so it cannot share that key with
-    /// another imported mapping. Refuse the trigger and keep the other mapping.
+    /// another imported mapping. It also reads the physical left Command key, while
+    /// Karabiner reads modifier state after its other rules have run. So refuse the
+    /// trigger when another imported rule uses its key, or remaps or produces
+    /// Command, Control or Option. The other rules are kept.
     private func removeOverlappingCommandTriggers(from results: inout [RuleConversionResult], simpleRemaps: [KeyMapping]) {
-        let inputs = results.flatMap(\.mappings).map(\.input) + simpleRemaps.map(\.input)
-            + results.flatMap(\.appKeymaps).flatMap(\.overrides).map(\.inputKey)
+        func isTrigger(_ mapping: KeyMapping) -> Bool {
+            if case let .rawKanata(action) = mapping.action { return action.contains("unmod-consume") }
+            return false
+        }
+        func keys(_ mapping: KeyMapping) -> [String] {
+            if case let .chord(chord) = mapping.behavior { return chord.keys }
+            return [mapping.input]
+        }
+        let overrides = results.flatMap(\.appKeymaps).flatMap(\.overrides)
+        let mappings = results.flatMap(\.mappings) + simpleRemaps
+        let inputs = mappings.flatMap(keys) + overrides.map(\.inputKey)
         let uses = Dictionary(inputs.map { ($0, 1) }, uniquingKeysWith: +)
+
+        // Kanata key names, modifier prefixes such as M- or C-S-, and the Hyper and Meh actions.
+        let modifierPattern = #"\b(lmet|rmet|lctl|rctl|lalt|ralt|hyper|meh)\b|\b([CMAS]-)*[CMA]-"#
+        let encoder = JSONEncoder()
+        let others = mappings.filter { !isTrigger($0) }.compactMap { try? encoder.encode($0) }
+            + overrides.compactMap { try? encoder.encode($0) }
+        let touchesModifiers = others.contains { data in
+            String(decoding: data, as: UTF8.self).range(of: modifierPattern, options: .regularExpression) != nil
+        }
+
         for index in results.indices {
-            for (input, rule) in results[index].commandTriggers.sorted(by: { $0.key < $1.key }) where uses[input, default: 0] > 1 {
-                results[index].mappings.removeAll { mapping in
-                    guard mapping.input == input, case let .rawKanata(action) = mapping.action else { return false }
-                    return action.contains("unmod-consume")
+            for (input, rule) in results[index].commandTriggers.sorted(by: { $0.key < $1.key }) {
+                let reason: String
+                if uses[input, default: 0] > 1 {
+                    reason = String(localized: "Cannot preserve the required modifier left_command: another imported rule also uses \(input)")
+                } else if touchesModifiers {
+                    reason = String(localized: "Cannot preserve the required modifier left_command: another imported rule changes Command, Control or Option")
+                } else {
+                    continue
                 }
-                results[index].skipped.append(KarabinerSkippedRule(
-                    description: rule,
-                    reason: String(localized: "Cannot preserve the required modifier left_command: another imported rule also uses \(input)")
-                ))
+                results[index].mappings.removeAll { $0.input == input && isTrigger($0) }
+                results[index].skipped.append(KarabinerSkippedRule(description: rule, reason: reason))
             }
         }
     }

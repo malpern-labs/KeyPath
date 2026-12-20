@@ -359,6 +359,32 @@ final class KarabinerConverterServiceTests: XCTestCase {
         XCTAssertEqual(simple.skippedRules.count, 1)
     }
 
+    func testCommandTriggerIsRefusedWhenAnotherRuleChangesShortcutModifiers() throws {
+        let trigger = #"{"from":{"key_code":"a","modifiers":{"mandatory":["left_command"],"optional":["shift"]}},"to":[{"key_code":"b"}]}"#
+        func rule(_ from: String, _ actions: String) -> String {
+            #"{"from":{"key_code":"\#(from)","modifiers":{"optional":["any"]}},\#(actions)}"#
+        }
+        let swap = #"[{"from":{"key_code":"left_control"},"to":[{"key_code":"left_command"}]}]"#
+        let cases = [
+            (trigger, swap),
+            ("\(trigger),\(rule("caps_lock", #""to":[{"key_code":"left_command"}]"#))", "[]"),
+            ("\(trigger),\(rule("f", #""to":[{"key_code":"left_control"}],"to_if_alone":[{"key_code":"f"}]"#))", "[]"),
+            ("\(trigger),\(rule("w", #""to":[{"key_code":"c","modifiers":["left_option"]}]"#))", "[]"),
+            ("\(trigger),{\"from\":{\"simultaneous\":[{\"key_code\":\"j\"},{\"key_code\":\"a\"}],\"modifiers\":{\"optional\":[\"any\"]}},\"to\":[{\"key_code\":\"escape\"}]}", "[]"),
+        ]
+        for (manipulators, simple) in cases {
+            let result = try commandTriggerResult(manipulators, simple: simple)
+            let mappings = result.collections.flatMap(\.mappings)
+            XCTAssertFalse(mappings.isEmpty, manipulators)
+            XCTAssertFalse(mappings.contains { $0.action.outputString.contains("unmod-consume") }, manipulators)
+            XCTAssertTrue(result.skippedRules.contains { $0.reason.contains("left_command") }, manipulators)
+        }
+        // Shift and ordinary keys elsewhere do not disturb the trigger.
+        let kept = try commandTriggerResult("\(trigger),\(rule("w", #""to":[{"key_code":"c","modifiers":["left_shift"]}]"#))")
+        XCTAssertTrue(kept.skippedRules.isEmpty)
+        XCTAssertEqual(kept.collections.flatMap(\.mappings).count, 2)
+    }
+
     // MARK: - Optional input modifiers
 
     func testOptionalModifiersAreCheckedBeforeRouting() throws {

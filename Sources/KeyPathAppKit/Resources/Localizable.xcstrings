@@ -7905,6 +7905,9 @@
     "Cannot preserve the required modifier left_command: another imported rule also uses %@" : {
 
     },
+    "Cannot preserve the required modifier left_command: another imported rule changes Command, Control or Option" : {
+
+    },
     "Cannot preserve these optional modifiers for this trigger: %@" : {
 
     },
