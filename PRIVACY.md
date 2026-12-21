@@ -70,6 +70,7 @@ feature that did so has been removed.
 | `~/Library/Application Support/KeyPath/` | App state, cached website icons, plugins, and encrypted Activity Insights data if you turn it on |
 | `~/Library/Caches/com.keypath.KeyPath/` | Temporary app data |
 | `~/Library/Logs/KeyPath/keypath-debug.log` | Diagnostic logs (rotated at 5 MB, 3 files kept) |
+| `~/Library/Logs/KeyPath/Incidents/history.json` | Optional local incident history. Off by default. Includes timestamps, fixed event categories and aggregate counts. Excludes keystrokes and text. |
 
 ### Preferences
 
@@ -233,6 +234,7 @@ Updates.
 
 - **Recent keypress view:** memory only, cleared when the app closes
 - **Website icon cache:** kept until cleared or the app is uninstalled
+- **Optional incident history** keeps 30 days. KeyPath prunes it on launch, on writes and hourly while running. Turn off the switch under General → Advanced → Logs & Diagnostics to delete the history.
 - **Diagnostic logs:** rotated automatically, 3 files of up to 5 MB each
 - **Activity Insights data:** kept until you turn the feature off and delete it
 - **Configuration:** kept until you delete it

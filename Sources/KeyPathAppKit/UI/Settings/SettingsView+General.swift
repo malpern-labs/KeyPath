@@ -8,6 +8,7 @@ import SwiftUI
 struct GeneralSettingsTabView: View {
     @Environment(KanataViewModel.self) var kanataManager
     @Environment(\.services) private var services
+    @AppStorage(IncidentHistory.preference) private var keepIncidents = false
     @State private var settingsToastManager = WizardToastManager()
 
     var body: some View {
@@ -166,6 +167,15 @@ struct GeneralSettingsTabView: View {
                                 VStack(alignment: .leading, spacing: SettingsDesign.rowGap) {
                                     Button("KeyPath Log") { openLogFile(KeyPathConstants.Logs.userDebugLog) }
                                         .settingsAction().accessibilityIdentifier("settings-open-keypath-log-button")
+                                    SettingsToggleRow(
+                                        title: String(localized: "Keep incident history for 30 days"),
+                                        subtitle: String(localized: "Saves remapping failures and recoveries on this Mac. Turn off to clear history."),
+                                        help: String(localized: "Includes timestamps and counts, without keystrokes or typed text."),
+                                        isOn: Binding(get: { keepIncidents }, set: { enabled in
+                                            keepIncidents = enabled
+                                            IncidentHistory.record(enabled ? .enabled : nil, clearing: !enabled)
+                                        }), identifier: "settings-incident-history-toggle"
+                                    )
                                     VerboseLoggingToggle()
                                 }
                             }

@@ -32,6 +32,7 @@ public final class SessionRuntimeWorker {
     private var source: CFRunLoopSource?
     private var timer: Timer?
     private var outputDrain = SessionOutputDrain()
+    private var largeOutputBursts = 0
     private var signals: [DispatchSourceSignal] = []
     private var outputs = SessionOutputState()
     private var inputs: Set<UInt32> = []
@@ -729,6 +730,7 @@ public final class SessionRuntimeWorker {
                     finish(.failed, reason: "output-queue-overrun")
                 }
                 if outputDrain.consecutive == SessionOutputDrain.burstLimit {
+                    largeOutputBursts += 1
                     AppLogger.shared.log("[SessionWorker] Large output burst: \(outputDrain.summary)")
                 }
                 if Self.emitsReservedKey(usagePage: event.usagePage, usage: event.usage, record: capsRecord) {
@@ -1305,7 +1307,7 @@ public final class SessionRuntimeWorker {
                 )
             }
         #endif
-        let report = SessionRuntimeReport(
+        var report = SessionRuntimeReport(
             nonce: nonce, pid: getpid(), uid: getuid(), state: state,
             accessibility: capabilities.accessibility.isReady,
             effectiveInputAccess: capabilities.keyAccess.isReady,
@@ -1319,6 +1321,11 @@ public final class SessionRuntimeWorker {
             controlSocketPath: controlSocketPath,
             finishing: finishing
         )
+        if largeOutputBursts > 0 { report.largeOutputBursts = largeOutputBursts }
+        if failure == "output-queue-overrun" || retirementReason == "output-queue-overrun" {
+            report.queuedErases = outputDrain.eraseCount
+            report.eraseBacklog = outputDrain.eraseBlocked
+        }
         do {
             try JSONEncoder().encode(report).write(to: reportURL, options: .atomic)
             try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: reportURL.path)
@@ -1446,7 +1453,8 @@ struct SessionOutputDrain {
     // Managed repeat uses release/press pairs. Do not play a backlog of
     // destructive presses into the foreground app if the consumer stalls.
     static let eraseLimit = 4
-    private var eraseCount = 0
+    private(set) var eraseCount = 0
+    private(set) var eraseBlocked = false
     private(set) var consecutive = 0
     private var repeats = 0
 
@@ -1459,7 +1467,10 @@ struct SessionOutputDrain {
         if event.usagePage == SessionKeyMap.keyboardPage, event.value != 0,
            event.usage == 0x2A || event.usage == 0x4C
         {
-            guard eraseCount < Self.eraseLimit else { return false }
+            guard eraseCount < Self.eraseLimit else {
+                eraseBlocked = true
+                return false
+            }
             eraseCount += 1
         }
         consecutive += 1
@@ -1471,5 +1482,6 @@ struct SessionOutputDrain {
         consecutive = 0
         repeats = 0
         eraseCount = 0
+        eraseBlocked = false
     }
 }
