@@ -48,6 +48,8 @@ final class SessionFailureRecoveryMessageTests: XCTestCase {
     }
 
     func testOnlyTransientCaptureFailuresCanRestart() {
+        XCTAssertTrue(TapRecoveryBudget.handles("output-queue-overrun"))
+        XCTAssertFalse(TapRecoveryBudget.handles("output-channel-unavailable"))
         XCTAssertTrue(TapRecoveryBudget.handles("tap-disabled-observed"))
         XCTAssertTrue(TapRecoveryBudget.handles("tap-disabled-by-timeout"))
         for cause in ["tap-disabled-by-user-input", "missing-current-process-permission", "modifying-tap-unavailable", "unknown"] {
