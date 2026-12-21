@@ -401,4 +401,60 @@ final class QMKKeyboardDatabaseTests: XCTestCase {
         let results = try await database.searchKeyboards("")
         XCTAssertTrue(results.contains { $0.id == "legacy-test" })
     }
+
+    // MARK: - Unreachable network
+
+    /// Counts requests; safe to call from the database actor.
+    private final class RequestLog: @unchecked Sendable {
+        private let lock = NSLock()
+        private var urls: [URL] = []
+        func record(_ url: URL) { lock.lock(); urls.append(url); lock.unlock() }
+        var count: Int { lock.lock(); defer { lock.unlock() }; return urls.count }
+    }
+
+    private func makeDatabase(fetch: @escaping QMKKeyboardDatabase.Fetch) -> QMKKeyboardDatabase {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("qmk-tests-\(UUID().uuidString)", isDirectory: true)
+        cacheDirectories.append(directory)
+        return QMKKeyboardDatabase(cacheDirectory: directory, fetch: fetch)
+    }
+
+    func testLayoutFetchReportsUnreachableWhenRequestFails() async {
+        let database = makeDatabase { _ in throw URLError(.timedOut) }
+        do {
+            _ = try await database.fetchKeyboardData(byPath: "example/board")
+            XCTFail("expected the fetch to fail")
+        } catch let error as QMKDatabaseError {
+            guard case .unreachable = error else { return XCTFail("unexpected error \(error)") }
+            XCTAssertEqual(
+                error.errorDescription,
+                "Couldn't reach the QMK keyboard library. Check your internet connection and try again."
+            )
+        } catch {
+            XCTFail("unexpected error \(error)")
+        }
+    }
+
+    func testKeymapFetchStopsAfterFirstRequestThatGetsNoAnswer() async {
+        let log = RequestLog()
+        let database = makeDatabase { url in
+            log.record(url)
+            throw URLError(.cannotConnectToHost)
+        }
+        let keymap = await database.fetchDefaultKeymap(keyboardPath: "example/board")
+        XCTAssertNil(keymap)
+        XCTAssertEqual(log.count, 1, "the other keymap files are on the same server")
+    }
+
+    func testKeymapFetchStillTriesEveryFileWhenServerAnswersNotFound() async {
+        let log = RequestLog()
+        let database = makeDatabase { url in
+            log.record(url)
+            let response = HTTPURLResponse(url: url, statusCode: 404, httpVersion: nil, headerFields: nil)!
+            return (Data(), response)
+        }
+        let keymap = await database.fetchDefaultKeymap(keyboardPath: "example/board")
+        XCTAssertNil(keymap)
+        XCTAssertEqual(log.count, 4)
+    }
 }

@@ -25,6 +25,8 @@ struct KeyboardSelectionGridView: View {
     // Import feedback toast
     @State private var importToastMessage: String?
     @State private var importToastType: KanataViewModel.ToastType = .success
+    /// Name of the keyboard being downloaded, while a lookup is running.
+    @State private var importingName: String?
 
     /// Grouped layouts by category (computed to reflect custom layout changes)
     /// When a custom layout is selected, the Custom section moves to the top
@@ -76,7 +78,12 @@ struct KeyboardSelectionGridView: View {
             }
         }
         .overlay(alignment: .top) {
-            if let message = importToastMessage {
+            if let importingName {
+                QMKImportProgressView(name: importingName)
+                    .padding(.top, 8)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .zIndex(1000)
+            } else if let message = importToastMessage {
                 ToastView(message: message, type: importToastType)
                     .padding(.top, 8)
                     .transition(.move(edge: .top).combined(with: .opacity))
@@ -85,6 +92,7 @@ struct KeyboardSelectionGridView: View {
             }
         }
         .animation(.spring(response: 0.3, dampingFraction: 0.8), value: importToastMessage)
+        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: importingName)
         .sheet(isPresented: $showImportSheet) {
             QMKImportSheet(
                 selectedLayoutId: $selectedLayoutId,
@@ -285,7 +293,11 @@ struct KeyboardSelectionGridView: View {
             return
         }
 
+        guard importingName == nil else { return }
+        importToastMessage = nil
+        importingName = keyboard.name
         Task {
+            defer { importingName = nil }
             do {
                 let result = try await QMKImportService.shared.importKeyboard(keyboard)
                 selectedLayoutId = result.layoutID
@@ -295,7 +307,7 @@ struct KeyboardSelectionGridView: View {
                 let toast = result.quality.toast(for: keyboard.name)
                 showImportToast(toast.message, type: toast.type, duration: toast.duration)
             } catch {
-                showImportToast(String(localized: "Failed to import: \(error.localizedDescription)"), type: .error, duration: 5.0)
+                showImportToast(String(localized: "Failed to import: \(error.localizedDescription)"), type: .error, duration: 8.0)
             }
         }
     }
