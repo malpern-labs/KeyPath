@@ -185,12 +185,8 @@ extension StatusSettingsTabView {
         }
 
         if context.services.kanataRunning {
-            let runtimeMessage =
-                if let runtimePathTitle = context.services.activeRuntimePathTitle {
-                    String(localized: "Running via \(runtimePathTitle.lowercased()).")
-                } else {
-                    String(localized: "Running normally.")
-                }
+            // KeyPath has one runtime (ADR-047), so its internal name is not shown here.
+            let runtimeMessage = String(localized: "Running normally.")
             if let paused = kanataManager.capsPausedMessage {
                 return StatusDetail(
                     title: String(localized: "Keyboard remapping"),
