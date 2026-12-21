@@ -34,6 +34,7 @@ final class ServiceLifecycleCoordinator {
     var sessionCleanupTask: Task<Void, Never>?
     let invalidatePermissionSnapshot: @Sendable () async -> Void
     var sessionTerminationGuard: SessionCapsMappingLease.TerminationGuard?
+    var tapRecoveryBudget = TapRecoveryBudget()
     var sessionWakeRecoveryRevision: UInt64 = 0
     var sessionWakeRecovery: (generation: UInt64, id: UUID)?
     var isRecoveringFromSystemWake: Bool {

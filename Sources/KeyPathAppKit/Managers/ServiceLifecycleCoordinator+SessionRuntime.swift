@@ -528,6 +528,11 @@ extension ServiceLifecycleCoordinator {
                                             retiredAt: terminalReport?.timestamp)
             return false
         }
+        if let report = terminalReport, report.state == .failed,
+           let cause = report.failure, TapRecoveryBudget.handles(cause)
+        {
+            if await handleCaptureLoss(report: report, cause: cause, generation: generation) { return false }
+        }
         if let restart = Self.capsRestart(after: terminalReport?.failure) {
             if restart == .keyboardDisconnected {
                 // The leased instance is gone and took its mapping with it; the
@@ -585,6 +590,65 @@ extension ServiceLifecycleCoordinator {
                                             retiredAt: report.timestamp)
         }
         return true
+    }
+
+    /// True when a newer intent or admission owns the result. False means the
+    /// supervisor should publish the original capture failure and manual remedy.
+    func handleCaptureLoss(report: SessionRuntimeReport, cause: String, generation: UInt64) async -> Bool {
+        guard sessionStartIsCurrent(generation) else { return true }
+        // A configuration refusal can reattach supervision to the retired worker.
+        // Its terminal report must not replace the refusal or launch a second probe.
+        guard tapRecoveryBudget.handledNonce != report.nonce else { return true }
+        let application = sessionApplication
+        let expectedNonce = sessionNonce
+        // The terminal report only knows startup grants. Probe a fresh process.
+        let access = await sessionRuntimeKeyAccess()
+        guard sessionStartIsCurrent(generation), sessionApplication === application,
+              sessionNonce == expectedNonce else { return true }
+        let decision = tapRecoveryBudget.decision(now: .now, access: access?.status)
+        AppLogger.shared.warn(
+            "[SessionRuntime] Capture lost cause=\(cause) pid=\(report.pid) at=\(report.timestamp) startupAccess=\(report.effectiveInputAccess) startupAccessibility=\(report.accessibility) inputs=\(report.inputCount) outputs=\(report.outputCount) heldCount=\(report.heldOutputUsages.count) decision=\(decision)"
+        )
+        switch decision {
+        case .missingAccess:
+            onError?(Self.sessionFailureRecoveryMessage("missing-current-process-permission"))
+            notifyStateChanged()
+            return true
+        case .unavailable, .cooldown:
+            return false
+        case .retry:
+            let result = await resumeAfterCaptureLoss(cause: cause, generation: generation, nonce: report.nonce)
+            AppLogger.shared.info("[SessionRuntime] Capture restart oldPID=\(report.pid) result=\(result)")
+            if result == .failed, sessionStartIsCurrent(generation), sessionApplication === application,
+               sessionNonce == expectedNonce, sessionConfigurationAdmission.flatMap(refusalMessage) == nil,
+               recoveryRefusalForStartup == nil
+            {
+                // No replacement and no admission refusal. Keep the capture remedy visible.
+                return false
+            }
+            return result != .blocked
+        }
+    }
+
+    enum CaptureRestart { case blocked, superseded, resumed, failed }
+
+    func resumeAfterCaptureLoss(cause: String, generation: UInt64, nonce: String, deadline: ContinuousClock.Instant = .now + .seconds(5)) async -> CaptureRestart {
+        guard sessionStartIsCurrent(generation) else { return .superseded }
+        let original = sessionApplication
+        let originalNonce = sessionNonce
+        // Wait for a clean boundary without forcing physical keys up.
+        while let blocker = sessionWakeReadinessBlocker() {
+            guard ContinuousClock.now < deadline else {
+                AppLogger.shared.warn("[SessionRuntime] Capture restart blocked by \(blocker)")
+                return .blocked
+            }
+            do { try await Task.sleep(for: .milliseconds(250)) }
+            catch { return .superseded }
+            guard sessionStartIsCurrent(generation), sessionApplication === original, sessionNonce == originalNonce else { return .superseded }
+        }
+        sessionSupervisionTask = nil
+        tapRecoveryBudget.recordAttempt(now: .now, nonce: nonce)
+        return await resumeSessionRuntime(expectedGeneration: generation, reason: cause) ? .resumed : .failed
     }
 
     /// Retirement restores old output first. A wake starts through ordinary
@@ -724,7 +788,9 @@ extension ServiceLifecycleCoordinator {
         switch failure {
         case "missing-current-process-permission":
             return String(localized: "Enable \(AccessibilityPermissionPresentation.current.name) for KeyPath in System Settings, then quit and reopen KeyPath.")
-        case "tap-disabled-by-user-input", "tap-disabled-observed", "modifying-tap-unavailable", "modifying-tap-not-enabled":
+        case "tap-disabled-observed":
+            return String(localized: "Keyboard capture became inactive. Turn remapping back on in KeyPath. If it stops again, check Diagnostics.")
+        case "tap-disabled-by-user-input", "modifying-tap-unavailable", "modifying-tap-not-enabled":
             return String(localized: "Check \(AccessibilityPermissionPresentation.current.name) for KeyPath in System Settings. If access is disabled, enable it, then quit and reopen KeyPath.")
         case "managed-caps-activation-refused: capsAlreadyMapped":
             let conflict = (try? SessionCapsRuntimeSupport.selectedDevice())
@@ -739,7 +805,7 @@ extension ServiceLifecycleCoordinator {
                 localized: "KeyPath could no longer verify its Caps Lock mapping on the chosen keyboard, so it stopped and restored it. If another app changed Caps Lock, or a second identical keyboard is connected, fix that, then quit and reopen KeyPath."
             )
         case "tap-disabled-by-timeout":
-            return String(localized: "macOS stopped keyboard capture because it timed out. Quit and reopen KeyPath to recover.")
+            return String(localized: "macOS stopped keyboard capture because it timed out. Turn remapping back on in KeyPath.")
         default:
             return String(localized: "Quit and reopen KeyPath to recover.")
         }
@@ -1095,5 +1161,29 @@ extension ServiceLifecycleCoordinator {
             source: report.inputAccessSource ?? "session-process.apple-api", timestamp: report.timestamp,
             fromFreshProcess: report.state == .capabilities
         )
+    }
+}
+
+/// Shared across worker replacements. A persistent failure must leave normal typing available.
+struct TapRecoveryBudget {
+    enum Decision: Equatable { case retry, missingAccess, unavailable, cooldown }
+
+    private var lastAttempt: ContinuousClock.Instant?
+    private(set) var handledNonce: String?
+
+    static func handles(_ cause: String) -> Bool {
+        cause == "tap-disabled-observed" || cause == "tap-disabled-by-timeout"
+    }
+
+    func decision(now: ContinuousClock.Instant, access: PermissionOracle.Status?) -> Decision {
+        if case .denied? = access { return .missingAccess }
+        guard access?.isReady == true else { return .unavailable }
+        if let lastAttempt, now - lastAttempt < .seconds(60) { return .cooldown }
+        return .retry
+    }
+
+    mutating func recordAttempt(now: ContinuousClock.Instant, nonce: String) {
+        handledNonce = nonce
+        lastAttempt = now
     }
 }
