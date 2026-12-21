@@ -47,5 +47,8 @@ struct KarabinerProfileSelectionTests {
         #expect(throws: (any Error).self) { try selection.refresh(Data()) }
         #expect(selection.index == nil)
         #expect(selection.profiles.isEmpty)
+        #expect(try selection.refresh(first))
+        #expect(selection.index == 1)
+        #expect(selection.profiles.map(\.name) == ["A", "B"])
     }
 }
