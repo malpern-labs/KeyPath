@@ -31,6 +31,7 @@ public final class SessionRuntimeWorker {
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
     private var timer: Timer?
+    private var outputDrain = SessionOutputDrain()
     private var signals: [DispatchSourceSignal] = []
     private var outputs = SessionOutputState()
     private var inputs: Set<UInt32> = []
@@ -713,15 +714,23 @@ public final class SessionRuntimeWorker {
             }
             : []
         // Bound each drain so a runaway output queue cannot monopolize the tap.
-        for _ in 0 ..< 256 {
+        for _ in 0 ..< SessionOutputDrain.batchSize {
             switch runtime.tryReceiveOutput() {
             case .success(nil):
+                outputDrain.observedEmpty()
                 for replay in staleReplays {
                     nativeIdentity.expireReplays(usage: replay.usage)
                 }
                 if Date().timeIntervalSince(lastReport) >= 0.5 { writeReport(.running) }
                 return
             case let .success(event?):
+                guard outputDrain.admit(event) else {
+                    AppLogger.shared.warn("[SessionWorker] Continuous output: \(outputDrain.summary)")
+                    finish(.failed, reason: "output-queue-overrun")
+                }
+                if outputDrain.consecutive == SessionOutputDrain.burstLimit {
+                    AppLogger.shared.log("[SessionWorker] Large output burst: \(outputDrain.summary)")
+                }
                 if Self.emitsReservedKey(usagePage: event.usagePage, usage: event.usage, record: capsRecord) {
                     finish(.failed, reason: "managed-caps-reserved-output")
                 }
@@ -767,7 +776,9 @@ public final class SessionRuntimeWorker {
                     // Publish a press before posting it, but retain a release in
                     // the durable ledger until its key-up has been posted. Death
                     // between these operations leaves a conservative cleanup set.
-                    if output.isDown {
+                    // A repeat requires an already published press and cannot
+                    // change ownership. Avoid another atomic file write per repeat.
+                    if output.isDown, !output.isRepeat {
                         outputs = nextOutputs
                         writeReport(.running)
                     }
@@ -787,7 +798,7 @@ public final class SessionRuntimeWorker {
                 finish(.failed, reason: "output-channel-unavailable")
             }
         }
-        finish(.failed, reason: "output-queue-overrun")
+        // Yield to the tap. Only an empty read on a later tick can retire replay debt.
     }
 
     /// How long an arrival waits to be attributed. Long enough for a keyboard
@@ -1424,5 +1435,41 @@ private final class SessionRuntimeBackgroundResult<Value: Sendable>: Sendable {
     func load() -> Result<Value, Error> {
         // The semaphore is signaled only after store returns.
         result.withLock { $0! }
+    }
+}
+
+/// A full timer slice is not proof of overflow. Limit uninterrupted output
+/// across ticks, allowing an exact-limit burst to complete with an empty read.
+struct SessionOutputDrain {
+    static let batchSize = 32
+    static let burstLimit = 256
+    // Managed repeat uses release/press pairs. Do not play a backlog of
+    // destructive presses into the foreground app if the consumer stalls.
+    static let eraseLimit = 4
+    private var eraseCount = 0
+    private(set) var consecutive = 0
+    private var repeats = 0
+
+    var summary: String {
+        "events=\(consecutive) repeats=\(repeats) erases=\(eraseCount)"
+    }
+
+    mutating func admit(_ event: KanataHostBridgePassthruOutputEvent) -> Bool {
+        guard consecutive < Self.burstLimit else { return false }
+        if event.usagePage == SessionKeyMap.keyboardPage, event.value != 0,
+           event.usage == 0x2A || event.usage == 0x4C
+        {
+            guard eraseCount < Self.eraseLimit else { return false }
+            eraseCount += 1
+        }
+        consecutive += 1
+        if event.value == 2 { repeats += 1 }
+        return true
+    }
+
+    mutating func observedEmpty() {
+        consecutive = 0
+        repeats = 0
+        eraseCount = 0
     }
 }

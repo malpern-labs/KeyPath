@@ -1164,7 +1164,8 @@ extension ServiceLifecycleCoordinator {
     }
 }
 
-/// Shared across worker replacements. A persistent failure must leave normal typing available.
+/// One retry across all transient causes and worker replacements prevents alternating failure loops.
+/// A persistent failure must leave normal typing available.
 struct TapRecoveryBudget {
     enum Decision: Equatable { case retry, missingAccess, unavailable, cooldown }
 
@@ -1172,7 +1173,7 @@ struct TapRecoveryBudget {
     private(set) var handledNonce: String?
 
     static func handles(_ cause: String) -> Bool {
-        cause == "tap-disabled-observed" || cause == "tap-disabled-by-timeout"
+        cause == "tap-disabled-observed" || cause == "tap-disabled-by-timeout" || cause == "output-queue-overrun"
     }
 
     func decision(now: ContinuousClock.Instant, access: PermissionOracle.Status?) -> Decision {
