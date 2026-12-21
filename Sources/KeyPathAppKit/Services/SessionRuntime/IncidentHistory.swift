@@ -7,7 +7,7 @@ struct RuntimeIncident: Codable, Equatable, Sendable {
     enum Kind: String, Codable, Sendable {
         case historyTruncated, historyRepaired, enabled, appStarted, workerReady, workerFailed, workerExited, heartbeatLost
         case secureInput, largeBurst, outputOverrun, eraseBacklog, tapTimeout, tapDisabled, tapDisabledByUser
-        case missingAccess, accessUnavailable, cooldown, recoveryBlocked, recoverySuperseded
+        case missingAccess, accessUnavailable, cooldown, retryLimitReached, recoveryBlocked, recoverySuperseded
         case captureRetry, secureInputRetry, wakeRetry, otherRetry, recoverySucceeded, recoveryFailed
     }
 
