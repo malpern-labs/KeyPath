@@ -32,12 +32,36 @@ final class SessionFailureRecoveryMessageTests: XCTestCase {
     }
 
     func testDisabledTapOffersPermissionRecoveryWithoutClaimingRevocation() {
-        for cause in ["tap-disabled-by-user-input", "tap-disabled-observed", "modifying-tap-unavailable", "modifying-tap-not-enabled"] {
+        for cause in ["tap-disabled-by-user-input", "modifying-tap-unavailable", "modifying-tap-not-enabled"] {
             let message = ServiceLifecycleCoordinator.sessionFailureRecoveryMessage(cause)
             XCTAssertTrue(message.contains("If access is disabled, enable it"), cause)
             XCTAssertTrue(message.contains("quit and reopen KeyPath"), cause)
             XCTAssertFalse(message.contains("revoked"), cause)
         }
+    }
+
+    func testObservedDisableDoesNotAssumeTimeoutOrDenial() {
+        let message = ServiceLifecycleCoordinator.sessionFailureRecoveryMessage("tap-disabled-observed")
+        XCTAssertTrue(message.contains("inactive"))
+        XCTAssertFalse(message.contains("timed out"))
+        XCTAssertFalse(message.contains("System Settings"))
+    }
+
+    func testOnlyTransientCaptureFailuresCanRestart() {
+        XCTAssertTrue(TapRecoveryBudget.handles("tap-disabled-observed"))
+        XCTAssertTrue(TapRecoveryBudget.handles("tap-disabled-by-timeout"))
+        for cause in ["tap-disabled-by-user-input", "missing-current-process-permission", "modifying-tap-unavailable", "unknown"] {
+            XCTAssertFalse(TapRecoveryBudget.handles(cause))
+        }
+    }
+
+    func testRepeatedLossStopsAndMissingAccessNeverSpendsRetry() {
+        var budget = TapRecoveryBudget()
+        let start = ContinuousClock.now
+        XCTAssertEqual(budget.admit(now: start, access: false), .missingAccess)
+        XCTAssertEqual(budget.admit(now: start, access: true), .retry)
+        XCTAssertEqual(budget.admit(now: start + .seconds(59), access: true), .cooldown)
+        XCTAssertEqual(budget.admit(now: start + .seconds(60), access: true), .retry)
     }
 
     func testActualTimeoutRemainsDistinctFromPermissionDenial() {
