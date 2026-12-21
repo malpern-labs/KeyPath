@@ -30307,6 +30307,9 @@
         }
       }
     },
+    "Remapping paused. KeyPath will try again within a minute." : {
+
+    },
     "Remapping paused. Open Settings -> Status to start the service again." : {
       "localizations" : {
         "ja" : {
@@ -30316,6 +30319,9 @@
           }
         }
       }
+    },
+    "Remapping stopped after three restart attempts in ten minutes. Release your keys and turn remapping back on in Settings → Status." : {
+
     },
     "Remapping will resume when your keyboard session is ready." : {
       "localizations" : {

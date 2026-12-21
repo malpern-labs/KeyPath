@@ -622,18 +622,38 @@ extension ServiceLifecycleCoordinator {
 
     /// True when a newer intent or admission owns the result. False means the
     /// supervisor should publish the original capture failure and manual remedy.
-    func handleCaptureLoss(report: SessionRuntimeReport, cause: String, generation: UInt64) async -> Bool {
+    func handleCaptureLoss(
+        report: SessionRuntimeReport, cause: String, generation: UInt64,
+        now: () -> ContinuousClock.Instant = { .now },
+        waitUntil: (ContinuousClock.Instant) async throws -> Void = { try await ContinuousClock().sleep(until: $0) }
+    ) async -> Bool {
         guard sessionStartIsCurrent(generation) else { return true }
         // A configuration refusal can reattach supervision to the retired worker.
         // Its terminal report must not replace the refusal or launch a second probe.
         guard tapRecoveryBudget.handledNonce != report.nonce else { return true }
         let application = sessionApplication
         let expectedNonce = sessionNonce
-        // The terminal report only knows startup grants. Probe a fresh process.
-        let access = await sessionRuntimeKeyAccess()
-        guard sessionStartIsCurrent(generation), sessionApplication === application,
-              sessionNonce == expectedNonce else { return true }
-        let decision = tapRecoveryBudget.decision(now: .now, access: access?.status)
+        /// The terminal report only knows startup grants. Probe a fresh process.
+        func stillOwnsLoss() -> Bool {
+            sessionStartIsCurrent(generation) && sessionApplication === application
+                && sessionNonce == expectedNonce && tapRecoveryBudget.handledNonce != report.nonce
+        }
+        var access = await sessionRuntimeKeyAccess()
+        guard stillOwnsLoss() else { return true }
+        var decision = tapRecoveryBudget.decision(now: now(), access: access?.status)
+        // Keep the wait in the existing supervisor so Stop or a new launch cancels it.
+        // Never hold admission while sleeping or reuse the old access probe on wake.
+        if decision == .cooldown, let deadline = tapRecoveryBudget.nextAttempt {
+            IncidentHistory.record(.cooldown)
+            onWarning?(String(localized: "Remapping paused. KeyPath will try again within a minute."))
+            notifyStateChanged()
+            do { try await waitUntil(deadline) }
+            catch { return true }
+            guard stillOwnsLoss() else { return true }
+            access = await sessionRuntimeKeyAccess()
+            guard stillOwnsLoss() else { return true }
+            decision = tapRecoveryBudget.decision(now: now(), access: access?.status)
+        }
         AppLogger.shared.warn(
             "[SessionRuntime] Capture lost cause=\(cause) pid=\(report.pid) at=\(report.timestamp) startupAccess=\(report.effectiveInputAccess) startupAccessibility=\(report.accessibility) inputs=\(report.inputCount) outputs=\(report.outputCount) heldCount=\(report.heldOutputUsages.count) decision=\(decision)"
         )
@@ -641,6 +661,11 @@ extension ServiceLifecycleCoordinator {
         case .missingAccess:
             IncidentHistory.record(.missingAccess)
             onError?(Self.sessionFailureRecoveryMessage("missing-current-process-permission"))
+            notifyStateChanged()
+            return true
+        case .exhausted:
+            IncidentHistory.record(.retryLimitReached)
+            onError?(String(localized: "Remapping stopped after three restart attempts in ten minutes. Release your keys and turn remapping back on in Settings → Status."))
             notifyStateChanged()
             return true
         case .unavailable, .cooldown:
@@ -1200,9 +1225,15 @@ extension ServiceLifecycleCoordinator {
 /// One retry across all transient causes and worker replacements prevents alternating failure loops.
 /// A persistent failure must leave normal typing available.
 struct TapRecoveryBudget {
-    enum Decision: Equatable { case retry, missingAccess, unavailable, cooldown }
+    enum Decision: Equatable { case retry, missingAccess, unavailable, cooldown, exhausted }
 
-    private var lastAttempt: ContinuousClock.Instant?
+    // A successful launch alone does not establish stability. Keep the last
+    // three attempt times across replacement workers, including failed starts.
+    private var attempts: [ContinuousClock.Instant] = []
+    var nextAttempt: ContinuousClock.Instant? {
+        attempts.last.map { $0 + .seconds(60) }
+    }
+
     private(set) var handledNonce: String?
 
     static func handles(_ cause: String) -> Bool {
@@ -1212,12 +1243,14 @@ struct TapRecoveryBudget {
     func decision(now: ContinuousClock.Instant, access: PermissionOracle.Status?) -> Decision {
         if case .denied? = access { return .missingAccess }
         guard access?.isReady == true else { return .unavailable }
-        if let lastAttempt, now - lastAttempt < .seconds(60) { return .cooldown }
+        if attempts.count == 3, let oldest = attempts.first, now - oldest < .seconds(600) { return .exhausted }
+        if let nextAttempt, now < nextAttempt { return .cooldown }
         return .retry
     }
 
     mutating func recordAttempt(now: ContinuousClock.Instant, nonce: String) {
         handledNonce = nonce
-        lastAttempt = now
+        if attempts.count == 3 { attempts.removeFirst() }
+        attempts.append(now)
     }
 }

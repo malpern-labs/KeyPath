@@ -404,6 +404,69 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
         XCTAssertFalse(coordinator.sessionWantsRunning)
     }
 
+    func testCaptureRetryLimitUsesRollingWindow() {
+        var budget = TapRecoveryBudget()
+        let start = ContinuousClock.now
+        for offset in [0, 60, 120] {
+            let time = start + .seconds(offset)
+            XCTAssertEqual(budget.decision(now: time, access: .granted), .retry)
+            budget.recordAttempt(now: time, nonce: UUID().uuidString)
+        }
+        XCTAssertEqual(budget.decision(now: start + .seconds(599), access: .granted), .exhausted)
+        XCTAssertEqual(budget.decision(now: start + .seconds(600), access: .granted), .retry)
+        budget.recordAttempt(now: start + .seconds(600), nonce: UUID().uuidString)
+        XCTAssertEqual(budget.decision(now: start + .seconds(601), access: .granted), .exhausted)
+        XCTAssertEqual(budget.decision(now: start + .seconds(660), access: .granted), .retry)
+    }
+
+    func testDelayedCaptureRetry() async {
+        await exerciseCooldown(stop: false, revoke: false)
+    }
+
+    func testStopCancelsCaptureRetry() async {
+        await exerciseCooldown(stop: true, revoke: false)
+    }
+
+    func testAccessRecheckedAfterCooldown() async {
+        await exerciseCooldown(stop: false, revoke: true)
+    }
+
+    private func exerciseCooldown(stop: Bool, revoke: Bool) async {
+        let cause = "output-queue-overrun"
+        let report = SessionRuntimeReport(
+            nonce: UUID().uuidString, pid: 100, uid: 501, state: .failed,
+            accessibility: true, effectiveInputAccess: true, tapActive: false,
+            inputCount: 2, outputCount: 2, timestamp: Date(timeIntervalSince1970: 10), failure: cause
+        )
+        var starts = 0
+        var probes = 0
+        var granted = true
+        coordinator.testSessionStart = { _ in starts += 1; return true }
+        coordinator.testSessionStop = { true }
+        coordinator.testSessionWakeReady = { true }
+        coordinator.testSessionCapabilityProbe = {
+            probes += 1
+            return .init(runtimeAccessibility: granted, keyAccess: granted, source: "fixture", timestamp: report.timestamp)
+        }
+        _ = await coordinator.startKanata()
+        let start = ContinuousClock.now
+        var clock = start + .seconds(10)
+        coordinator.tapRecoveryBudget.recordAttempt(now: start, nonce: UUID().uuidString)
+        let handled = await coordinator.handleCaptureLoss(
+            report: report, cause: cause, generation: coordinator.sessionIntentGeneration,
+            now: { clock }, waitUntil: { deadline in
+                XCTAssertEqual(deadline, start + .seconds(60))
+                XCTAssertEqual(starts, 1)
+                clock = deadline
+                granted = !revoke
+                if stop { _ = await self.coordinator.stopKanata() }
+            }
+        )
+        XCTAssertTrue(handled)
+        XCTAssertEqual(starts, stop || revoke ? 1 : 2)
+        XCTAssertEqual(probes, stop ? 1 : 2)
+    }
+
     func testCaptureLossWaitsForReadinessAndHonorsStop() async {
         var reasons: [String] = []
         coordinator.testSessionStart = { reasons.append($0); return true }

@@ -15,8 +15,13 @@ KeyPath includes tools for understanding what's happening under the hood — how
 
 ## Keyboard capture stopped
 
-If macOS reports a timeout or KeyPath discovers that capture became inactive,
-KeyPath tries to restart remapping once per minute at most. It waits up to
+If keyboard capture times out, becomes inactive or stops because the output
+queue overflowed, KeyPath tries to restart remapping. If it happens again
+within a minute, KeyPath waits out the rest of that minute and checks access
+again. Turning remapping off cancels the pending restart.
+
+After three automatic restart attempts in ten minutes, another capture failure
+leaves remapping off until you restart it manually. Each attempt waits up to
 five seconds for you to release your keys and for a safe session. If remapping
 stays off, release your keys and turn it back on in Settings → Status.
 A timeout alone does not mean you need to change permissions.
