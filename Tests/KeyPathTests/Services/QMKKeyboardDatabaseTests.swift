@@ -408,8 +408,13 @@ final class QMKKeyboardDatabaseTests: XCTestCase {
     private final class RequestLog: @unchecked Sendable {
         private let lock = NSLock()
         private var urls: [URL] = []
-        func record(_ url: URL) { lock.lock(); urls.append(url); lock.unlock() }
-        var count: Int { lock.lock(); defer { lock.unlock() }; return urls.count }
+        func record(_ url: URL) {
+            lock.lock(); urls.append(url); lock.unlock()
+        }
+
+        var count: Int {
+            lock.lock(); defer { lock.unlock() }; return urls.count
+        }
     }
 
     private func makeDatabase(fetch: @escaping QMKKeyboardDatabase.Fetch) -> QMKKeyboardDatabase {

@@ -11828,6 +11828,9 @@
         }
       }
     },
+    "Couldn't reach the QMK keyboard library. Check your internet connection and try again." : {
+
+    },
     "Couldn't save the change. Another rule may be conflicting on %@." : {
       "localizations" : {
         "ja" : {
@@ -15493,6 +15496,7 @@
       }
     },
     "Failed to import keyboard: %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -16864,6 +16868,9 @@
           }
         }
       }
+    },
+    "Getting %@…" : {
+
     },
     "Getting Started" : {
       "comment" : "Help sidebar group",
