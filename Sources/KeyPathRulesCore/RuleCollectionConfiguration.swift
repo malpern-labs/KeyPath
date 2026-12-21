@@ -853,7 +853,7 @@ public struct AutoShiftSymbolsConfig: Codable, Equatable, Sendable {
         try container.encode(timeoutMs, forKey: .timeoutMs)
         try container.encode(protectFastTyping, forKey: .protectFastTyping)
         try container.encode(fastTypingProtectionWindowMs, forKey: .fastTypingProtectionWindowMs)
-        try container.encode(enabledKeys, forKey: .enabledKeys)
+        try container.encode(enabledKeys.sorted(), forKey: .enabledKeys)
     }
 }
 

@@ -270,7 +270,7 @@ public struct HomeRowModsConfig: Codable, Equatable, Sendable {
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         if shiftPause != .standard { try container.encode(shiftPause, forKey: .shiftPause) }
-        try container.encode(enabledKeys, forKey: .enabledKeys)
+        try container.encode(enabledKeys.sorted(), forKey: .enabledKeys)
         try container.encode(modifierAssignments, forKey: .modifierAssignments)
         try container.encode(layerAssignments, forKey: .layerAssignments)
         try container.encode(holdMode, forKey: .holdMode)

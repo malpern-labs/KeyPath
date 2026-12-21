@@ -79,7 +79,7 @@ public struct HomeRowLayerTogglesConfig: Codable, Equatable, Sendable {
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(enabledKeys, forKey: .enabledKeys)
+        try container.encode(enabledKeys.sorted(), forKey: .enabledKeys)
         try container.encode(layerAssignments, forKey: .layerAssignments)
         try container.encode(timing, forKey: .timing)
         try container.encode(keySelection, forKey: .keySelection)
