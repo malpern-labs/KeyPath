@@ -34,6 +34,27 @@ final class RuleCollectionStorePersistenceTests: XCTestCase {
 
     // MARK: - Save and reload round-trip
 
+    func testEnabledKeysEncodeInStableOrderAfterLoadingUnsortedJSON() throws {
+        func check(_ config: some Codable, keys: [String]) throws {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys]
+            let data = try encoder.encode(config)
+            var object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            XCTAssertEqual(object["enabledKeys"] as? [String], keys.sorted())
+
+            object["enabledKeys"] = keys
+            let legacy = try JSONSerialization.data(withJSONObject: object)
+            let decoded = try JSONDecoder().decode(type(of: config), from: legacy)
+            XCTAssertEqual(try encoder.encode(decoded), data)
+        }
+
+        let homeKeys = ["s", "a", "f", "d", ";", "j", "l", "k"]
+        let symbols = ["scln", "apos", "dot", "comm"]
+        try check(HomeRowModsConfig(enabledKeys: Set(homeKeys)), keys: homeKeys)
+        try check(HomeRowLayerTogglesConfig(enabledKeys: Set(homeKeys)), keys: homeKeys)
+        try check(AutoShiftSymbolsConfig(enabledKeys: Set(symbols)), keys: symbols)
+    }
+
     func testSaveAndLoad_PreservesCollections() async throws {
         let store = makeStore()
         var collections = await store.loadCollections()
