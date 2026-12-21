@@ -201,3 +201,14 @@ false pass. State the outcome after mitigation. Automated dispatch grades cover
 only scheduler evidence. They mark a failed or refused run D, missing completion
 N/A, and a successful run with admission retries, a failed host probe, missing timing or over 15%
 wait B. The independent evaluator covers product, CI, lab and direct builds.
+
+## Verify one local restart
+
+Run `python3 -B Scripts/verify-keypath-relaunch.py --restart` on the Mac
+being checked, as its logged-in console user. Save edits first. Remapping
+pauses briefly. The command requires a healthy installed session, waits for
+both processes to exit, then requests one background launch. It checks the
+new session again after five seconds and compares saved rule files byte for
+byte. It never retries the launch. If verification fails, check
+`/Applications/KeyPath.app/Contents/MacOS/keypath-cli doctor --json` and
+reopen KeyPath if it stopped.
