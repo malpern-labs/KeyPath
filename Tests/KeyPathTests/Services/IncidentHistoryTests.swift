@@ -9,6 +9,35 @@ final class IncidentHistoryTests: XCTestCase {
         try body(IncidentArchive(directory: directory), Date(timeIntervalSince1970: 1_800_000_000))
     }
 
+    func testSizeLimitKeepsNewestAndMarksGapEvenDuringMaintenance() throws {
+        try withArchive { archive, now in
+            try FileManager.default.createDirectory(at: archive.directory, withIntermediateDirectories: true)
+            let limit = IncidentArchive.maximumRecords
+            let rows = (0 ..< limit * 3).map {
+                RuntimeIncident(time: now, kind: .recoverySuperseded, count: Int.max - $0)
+            }
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            let seed = try encoder.encode(rows)
+            XCTAssertGreaterThan(seed.count, IncidentArchive.maximumBytes)
+            try seed.write(to: archive.file)
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            for step in 0 ... 3 {
+                let event = RuntimeIncident(time: now, kind: .captureRetry, count: step)
+                try archive.update(enabled: true, now: now, adding: step == 0 ? nil : event)
+                let data = try Data(contentsOf: archive.file)
+                XCTAssertLessThanOrEqual(data.count, 256 * 1024)
+                let saved = try decoder.decode([RuntimeIncident].self, from: data)
+                XCTAssertEqual(saved.count, limit)
+                XCTAssertEqual(saved.first?.kind, .historyTruncated)
+                XCTAssertEqual(saved.filter { $0.kind == .historyTruncated }.count, 1)
+                XCTAssertEqual(saved[1], rows[rows.count - limit + 1 + step])
+                XCTAssertEqual(saved.last, step == 0 ? rows.last : event)
+            }
+        }
+    }
+
     func testOffDoesNotCreateFilesAndClearsPreviousHistory() throws {
         try withArchive { archive, now in
             let event = RuntimeIncident(time: now, kind: .secureInput, count: nil)

@@ -234,7 +234,7 @@ Updates.
 
 - **Recent keypress view:** memory only, cleared when the app closes
 - **Website icon cache:** kept until cleared or the app is uninstalled
-- **Optional incident history** keeps 30 days. KeyPath prunes it on launch, on writes and hourly while running. Turn off the switch under General → Advanced → Logs & Diagnostics to delete the history.
+- **Optional incident history** keeps up to 30 days and 2,048 records (256 KiB maximum). KeyPath prunes it on launch, on writes and hourly while running. Turn off the switch under General → Advanced → Logs & Diagnostics to delete the history.
 - **Diagnostic logs:** rotated automatically, 3 files of up to 5 MB each
 - **Activity Insights data:** kept until you turn the feature off and delete it
 - **Configuration:** kept until you delete it
