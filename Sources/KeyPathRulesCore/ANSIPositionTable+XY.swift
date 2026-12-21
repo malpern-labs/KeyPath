@@ -127,6 +127,28 @@ extension ANSIPositionTable {
             }
         }
         rows.append(currentRow)
+
+        // Column-staggered boards offset whole columns by more than the tolerance,
+        // which splits one physical row into several. QMK lists keys row by row,
+        // left to right, so a new row starts where x goes back. Use that order when
+        // it gives a keyboard-shaped result with fewer rows than the y grouping.
+        let listed = rowsInListedOrder(keys)
+        if listed.count < rows.count, (3 ... 6).contains(listed.count) {
+            return listed
+        }
+        return rows
+    }
+
+    /// Rows as the layout lists them: a key whose x is left of the previous key starts a new row.
+    private static func rowsInListedOrder(_ keys: [QMKKeyPosition]) -> [[QMKKeyPosition]] {
+        var rows: [[QMKKeyPosition]] = []
+        for key in keys.sorted(by: { $0.index < $1.index }) {
+            if let last = rows.last?.last, key.x > last.x {
+                rows[rows.count - 1].append(key)
+            } else {
+                rows.append([key])
+            }
+        }
         return rows
     }
 

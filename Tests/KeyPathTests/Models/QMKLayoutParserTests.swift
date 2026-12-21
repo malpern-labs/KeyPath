@@ -865,6 +865,33 @@ struct QMKLayoutParserTests {
         #expect(byIndex[5]?.keyCode == 61, "RAlt")
     }
 
+    @Test func rowBasedMappingKeepsColumnStaggeredRowsTogether() {
+        // Foostan Cornelius: 12 keys a row, columns offset by up to 0.625u.
+        let offsets: [Double] = [0.625, 0.625, 0.25, 0, 0.125, 0.25, 0.25, 0.125, 0, 0.25, 0.625, 0.625]
+        let columns: [Double] = [0, 1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13]
+        var positions: [ANSIPositionTable.QMKKeyPosition] = []
+        for row in 0 ..< 3 {
+            for (column, x) in columns.enumerated() {
+                positions.append(.init(x: x, y: Double(row) + offsets[column], width: 1, index: positions.count))
+            }
+        }
+        let bottom: [(Double, Double)] = [
+            (0, 3.625), (1, 3.625), (2, 3.25), (3.5, 3.25), (4.5, 3.5), (5.5, 3.75),
+            (7.5, 3.75), (8.5, 3.5), (9.5, 3.25), (11, 3.25), (12, 3.625), (13, 3.625),
+        ]
+        for (x, y) in bottom {
+            positions.append(.init(x: x, y: y, width: 1, index: positions.count))
+        }
+
+        let mappings = ANSIPositionTable.mapKeysByRow(qmkKeys: positions)
+        let byIndex = Dictionary(uniqueKeysWithValues: mappings.map { ($0.index, $0) })
+
+        // Top row reads Tab Q W E R T…, home row Caps A S D F…, in order.
+        #expect((0 ..< 6).map { byIndex[$0]?.keyCode } == [48, 12, 13, 14, 15, 17])
+        #expect((13 ..< 18).map { byIndex[$0]?.keyCode } == [0, 1, 2, 3, 5])
+        #expect((25 ..< 30).map { byIndex[$0]?.keyCode } == [6, 7, 8, 9, 11])
+    }
+
     @Test func parseJSONWithMixedKeyCodeAndFallback() {
         // JSON where some keys have embedded keyCode/label, others don't
         let mixedJSON = """

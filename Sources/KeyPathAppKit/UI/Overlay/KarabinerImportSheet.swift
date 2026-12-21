@@ -276,15 +276,17 @@ struct KarabinerImportSheet: View {
 
                 // Collections
                 if !result.collections.isEmpty {
+                    let kept = keptMappingCounts(result)
                     sectionHeader(String(localized: "Rule Collections"), count: result.collections.count)
                     ForEach(result.collections) { collection in
+                        let ticked = selectedCollectionIds.contains(collection.id)
+                        let keptCount = kept[collection.id] ?? 0
                         checkboxRow(
                             title: collection.name,
-                            subtitle: collection.mappings.count == 1
-                                ? String(localized: "1 mapping")
-                                : String(localized: "\(collection.mappings.count) mappings"),
+                            subtitle: collectionSubtitle(total: collection.mappings.count, ticked: ticked, kept: keptCount),
                             icon: collection.icon ?? "keyboard",
-                            isSelected: selectedCollectionIds.contains(collection.id),
+                            // A ticked key whose layer is unticked would not be imported; show it that way.
+                            isSelected: ticked && keptCount > 0,
                             accessibilityIdentifier: "karabiner-import-collection-\(collection.id.uuidString.lowercased())"
                         ) {
                             toggleSelection(collection.id, in: &selectedCollectionIds)
@@ -353,7 +355,8 @@ struct KarabinerImportSheet: View {
             }
             Spacer()
             if conversionResult != nil {
-                let totalSelected = selectedCollectionIds.count + selectedAppKeymapIds.count + selectedLauncherIds.count
+                let totalSelected = (conversionResult.map { keptMappingCounts($0).count } ?? 0)
+                    + selectedAppKeymapIds.count + selectedLauncherIds.count
                 Button("Import \(totalSelected) Items") {
                     Task { await performImport() }
                 }
@@ -479,6 +482,23 @@ struct KarabinerImportSheet: View {
         .buttonStyle(.plain)
         .padding(.vertical, 4)
         .accessibilityIdentifier(accessibilityIdentifier)
+    }
+
+    /// Mappings each ticked collection would import, by collection. A collection
+    /// that would import nothing (its layer is unticked) is absent.
+    private func keptMappingCounts(_ result: KarabinerConversionResult) -> [UUID: Int] {
+        let kept = KarabinerConverterService.collectionsToImport(from: result.collections, selected: selectedCollectionIds)
+        return Dictionary(kept.map { ($0.id, $0.mappings.count) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    private func collectionSubtitle(total: Int, ticked: Bool, kept: Int) -> String {
+        if ticked, kept == 0 {
+            return String(localized: "Not imported: this key turns on a layer you left out")
+        }
+        if ticked, kept < total {
+            return String(localized: "\(kept) of \(total) mappings. The rest turn on a layer you left out")
+        }
+        return total == 1 ? String(localized: "1 mapping") : String(localized: "\(total) mappings")
     }
 
     private func toggleSelection(_ id: UUID, in set: inout Set<UUID>) {
