@@ -19223,6 +19223,9 @@
         }
       }
     },
+    "Includes timestamps and counts, without keystrokes or typed text." : {
+
+    },
     "Incomplete chord definition" : {
       "localizations" : {
         "ja" : {
@@ -20618,6 +20621,9 @@
           }
         }
       }
+    },
+    "Keep incident history for 30 days" : {
+
     },
     "Keep Mine" : {
       "extractionState" : "stale",
@@ -32249,6 +32255,9 @@
           }
         }
       }
+    },
+    "Saves remapping failures and recoveries on this Mac. Turn off to clear history." : {
+
     },
     "Saving and reloading your keyboard…" : {
       "localizations" : {

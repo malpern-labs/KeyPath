@@ -149,6 +149,7 @@ extension ServiceLifecycleCoordinator {
             sessionApplication = application
             sessionReportURL = url
             sessionNonce = nonce
+            notedBursts = 0
             sessionOutputsRecovered = false
             didLaunch = true
             // NSWorkspace can finish a launch despite task cancellation. Retain
@@ -216,6 +217,7 @@ extension ServiceLifecycleCoordinator {
                         superviseSessionRuntime(generation: generation)
                         guard sessionStartIsCurrent(generation), sessionApplication === application,
                               sessionNonce == nonce, !application.isTerminated else { return false }
+                        IncidentHistory.record(.workerReady)
                         watchForCapsReconnect(generation: generation)
                         AppLogger.shared.log(
                             "Session runtime ready (\(reason)) parentPID=\(getpid()) workerPID=\(application.processIdentifier) nonce=\(nonce)"
@@ -229,6 +231,7 @@ extension ServiceLifecycleCoordinator {
             }
             let terminalReport = sessionReportURL.flatMap(Self.readSessionReport)
             if let terminalReport, terminalReport.belongsTo(nonce: nonce, pid: application.processIdentifier, uid: getuid()) {
+                recordTerminalIncident(terminalReport)
                 AppLogger.shared
                     .info("[SessionRuntime] Startup retired state=\(terminalReport.state.rawValue) reason=\(terminalReport.recoveryReason ?? "none") failure=\(terminalReport.failure ?? "none")")
             }
@@ -452,6 +455,29 @@ extension ServiceLifecycleCoordinator {
         }
     }
 
+    private func recordBursts(_ report: SessionRuntimeReport) {
+        let total = report.largeOutputBursts ?? 0
+        guard total > notedBursts else { return }
+        IncidentHistory.record(.largeBurst, count: total - notedBursts)
+        notedBursts = total
+    }
+
+    private func recordTerminalIncident(_ report: SessionRuntimeReport?) {
+        guard let report else {
+            IncidentHistory.record(.workerExited)
+            return
+        }
+        recordBursts(report)
+        switch report.state {
+        case .secureInput: IncidentHistory.record(.secureInput)
+        case .failed:
+            IncidentHistory.record(RuntimeIncident.failure(report.retirementReason ?? report.failure, eraseBacklog: report.eraseBacklog == true),
+                                   count: report.queuedErases)
+        case .running, .starting: IncidentHistory.record(.workerExited)
+        case .stopped, .capabilities: break
+        }
+    }
+
     /// All process/report ownership and recovery remain on the main actor.
     /// Returns true only when this exact launch still needs another poll.
     private func superviseSessionTick(expectedNonce: String, pid: Int32, generation: UInt64) async -> Bool {
@@ -469,6 +495,7 @@ extension ServiceLifecycleCoordinator {
                 }
                 return false
             }
+            recordBursts(report)
             publishRuntimeValidationState(report: report)
             if !SessionCapsRuntimeSupport.selectedKeyboardOnly(),
                sessionCapsIntermediate != nil
@@ -487,6 +514,7 @@ extension ServiceLifecycleCoordinator {
         }
         publishRuntimeValidationState(report: nil)
         let terminalReport = recoverSessionOutputs(for: application)
+        recordTerminalIncident(terminalReport)
         let restored = await (try? sessionOperationGate.withOperation { @MainActor [self] _ in
             guard sessionStartIsCurrent(generation), sessionApplication === application,
                   sessionNonce == expectedNonce else { return false }
@@ -543,7 +571,7 @@ extension ServiceLifecycleCoordinator {
                                                               name: SessionCapsSelectionStore.shared.savedName)
             }
             AppLogger.shared.info("[SessionRuntime] Restarting session: \(restart.rawValue)")
-            _ = await resumeSessionRuntime(expectedGeneration: generation, reason: restart.rawValue)
+            _ = await resumeSessionRuntime(expectedGeneration: generation, reason: restart.rawValue, retry: .otherRetry)
             return false
         }
         if let terminalReport {
@@ -587,7 +615,7 @@ extension ServiceLifecycleCoordinator {
             guard let self else { return }
             _ = await resumeAfterSystemWake(expectedGeneration: generation, launchWakeEpoch: epoch,
                                             wakeAlreadyObserved: reason != "system-will-sleep",
-                                            retiredAt: report.timestamp)
+                                            retiredAt: report.timestamp, retry: report.state == .secureInput ? .secureInputRetry : .wakeRetry)
         }
         return true
     }
@@ -611,13 +639,17 @@ extension ServiceLifecycleCoordinator {
         )
         switch decision {
         case .missingAccess:
+            IncidentHistory.record(.missingAccess)
             onError?(Self.sessionFailureRecoveryMessage("missing-current-process-permission"))
             notifyStateChanged()
             return true
         case .unavailable, .cooldown:
+            IncidentHistory.record(decision == .cooldown ? .cooldown : .accessUnavailable)
             return false
         case .retry:
             let result = await resumeAfterCaptureLoss(cause: cause, generation: generation, nonce: report.nonce)
+            if result == .blocked { IncidentHistory.record(.recoveryBlocked) }
+            if result == .superseded { IncidentHistory.record(.recoverySuperseded) }
             AppLogger.shared.info("[SessionRuntime] Capture restart oldPID=\(report.pid) result=\(result)")
             if result == .failed, sessionStartIsCurrent(generation), sessionApplication === application,
                sessionNonce == expectedNonce, sessionConfigurationAdmission.flatMap(refusalMessage) == nil,
@@ -648,13 +680,13 @@ extension ServiceLifecycleCoordinator {
         }
         sessionSupervisionTask = nil
         tapRecoveryBudget.recordAttempt(now: .now, nonce: nonce)
-        return await resumeSessionRuntime(expectedGeneration: generation, reason: cause) ? .resumed : .failed
+        return await resumeSessionRuntime(expectedGeneration: generation, reason: cause, retry: .captureRetry) ? .resumed : .failed
     }
 
     /// Retirement restores old output first. A wake starts through ordinary
     /// admission; it never reuses the retired worker or its event queues.
     func resumeAfterSystemWake(expectedGeneration: UInt64, launchWakeEpoch: UInt64,
-                               wakeAlreadyObserved: Bool, retiredAt: Date? = nil) async -> Bool
+                               wakeAlreadyObserved: Bool, retiredAt: Date? = nil, retry: RuntimeIncident.Kind = .wakeRetry) async -> Bool
     {
         guard sessionStartIsCurrent(expectedGeneration) else { return false }
         let recoveryID = UUID()
@@ -716,7 +748,7 @@ extension ServiceLifecycleCoordinator {
             if blocker == nil {
                 AppLogger.shared.info("[SessionRuntime] Resuming after keyboard readiness")
                 sessionWakeRetryGeneration = nil
-                if await resumeSessionRuntime(expectedGeneration: expectedGeneration, reason: "System wake") { return true }
+                if await resumeSessionRuntime(expectedGeneration: expectedGeneration, reason: "System wake", retry: retry) { return true }
                 guard sessionStartIsCurrent(expectedGeneration),
                       sessionWakeRetryGeneration == expectedGeneration else { return false }
                 AppLogger.shared.info("[SessionRuntime] Wake startup interrupted; retrying after readiness checks")
@@ -814,6 +846,7 @@ extension ServiceLifecycleCoordinator {
     private func stopUnresponsiveSession(expectedGeneration: UInt64, nonce: String) async -> Bool {
         guard sessionStartIsCurrent(expectedGeneration), sessionNonce == nonce else { return false }
         sessionSupervisionTask = nil
+        IncidentHistory.record(.heartbeatLost)
         let stopped = await stopSessionRuntime()
         if expectedGeneration == sessionIntentGeneration {
             onError?(String(localized: "Driverless remapping stopped after its heartbeat was lost. Restart to recover."))

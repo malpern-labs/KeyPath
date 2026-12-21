@@ -34,6 +34,7 @@ final class ServiceLifecycleCoordinator {
     var sessionCleanupTask: Task<Void, Never>?
     let invalidatePermissionSnapshot: @Sendable () async -> Void
     var sessionTerminationGuard: SessionCapsMappingLease.TerminationGuard?
+    var notedBursts = 0
     var tapRecoveryBudget = TapRecoveryBudget()
     var sessionWakeRecoveryRevision: UInt64 = 0
     var sessionWakeRecovery: (generation: UInt64, id: UUID)?
@@ -366,15 +367,23 @@ final class ServiceLifecycleCoordinator {
 
     /// Automatic recovery carries the old intent; it cannot replace a newer
     /// manual stop/start request while waiting for admission.
-    func resumeSessionRuntime(expectedGeneration: UInt64, reason: String = "Secure typing ended") async -> Bool {
+    func resumeSessionRuntime(expectedGeneration: UInt64, reason: String = "Secure typing ended",
+                              retry: RuntimeIncident.Kind = .secureInputRetry) async -> Bool
+    {
         guard sessionStartIsCurrent(expectedGeneration) else { return false }
         #if DEBUG
             testSessionRequestObserved?(expectedGeneration)
         #endif
+        IncidentHistory.record(retry)
         let resumed = await Task.detached { [self] in
             await admitSessionOperation(.start(reason), generation: expectedGeneration)
         }.value
-        return sessionStartIsCurrent(expectedGeneration) && resumed
+        guard sessionStartIsCurrent(expectedGeneration) else {
+            IncidentHistory.record(.recoverySuperseded)
+            return false
+        }
+        IncidentHistory.record(resumed ? .recoverySucceeded : .recoveryFailed)
+        return resumed
     }
 
     private func performSessionOperation(_ operation: SessionLifecycleOperation, generation: UInt64) async -> Bool {

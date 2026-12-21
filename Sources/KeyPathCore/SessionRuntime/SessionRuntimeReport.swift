@@ -339,6 +339,10 @@ public struct SessionRuntimeReport: Codable, Sendable, Equatable {
     /// Its heartbeat stops there while it releases outputs and restores Caps
     /// Lock, which can outlast the freshness window of `isCurrent`.
     public let finishing: Bool?
+    /// Aggregate evidence only. Older workers omit these fields.
+    public var largeOutputBursts: Int?
+    public var queuedErases: Int?
+    public var eraseBacklog: Bool?
 
     /// How long a finishing worker may stay silent before it counts as hung.
     public static let finishingGrace: TimeInterval = 15

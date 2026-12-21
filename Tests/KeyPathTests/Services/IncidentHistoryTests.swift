@@ -1,0 +1,88 @@
+@testable import KeyPathAppKit
+import KeyPathCore
+import XCTest
+
+final class IncidentHistoryTests: XCTestCase {
+    private func withArchive(_ body: (IncidentArchive, Date) throws -> Void) throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try body(IncidentArchive(directory: directory), Date(timeIntervalSince1970: 1_800_000_000))
+    }
+
+    func testOffDoesNotCreateFilesAndClearsPreviousHistory() throws {
+        try withArchive { archive, now in
+            let event = RuntimeIncident(time: now, kind: .secureInput, count: nil)
+            try archive.update(enabled: false, now: now, adding: event)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: archive.directory.path))
+            try archive.update(enabled: true, now: now, adding: event)
+            XCTAssertTrue(FileManager.default.fileExists(atPath: archive.file.path))
+            try Data("interrupted".utf8).write(to: archive.directory.appendingPathComponent(".history.pending"))
+            try archive.update(enabled: false, now: now)
+            XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: archive.directory.path).isEmpty)
+        }
+    }
+
+    func testPruningWithoutNewEventsUsesThirtyDayBoundary() throws {
+        try withArchive { archive, now in
+            for offset in [0, 1] {
+                let date = now.addingTimeInterval(Double(offset))
+                try archive.update(enabled: true, now: date, adding: .init(time: date, kind: .workerReady, count: nil))
+            }
+            let cutoff = now.addingTimeInterval(30 * 86400)
+            try archive.update(enabled: true, now: cutoff)
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            let entries = try decoder.decode([RuntimeIncident].self, from: Data(contentsOf: archive.file))
+            XCTAssertEqual(entries, [.init(time: now.addingTimeInterval(1), kind: .workerReady, count: nil)])
+            try archive.update(enabled: true, now: cutoff.addingTimeInterval(1))
+            XCTAssertTrue(try decoder.decode([RuntimeIncident].self, from: Data(contentsOf: archive.file)).isEmpty)
+        }
+    }
+
+    func testArchiveAcceptsOnlyFixedCategoriesAndCounts() throws {
+        try withArchive { archive, now in
+            let secret = UUID().uuidString
+            for kind in [RuntimeIncident.failure(secret, eraseBacklog: false), .captureRetry, .recoverySucceeded] {
+                try archive.update(enabled: true, now: now, adding: .init(time: now, kind: kind, count: 1))
+            }
+            let attributes = try FileManager.default.attributesOfItem(atPath: archive.file.path)
+            XCTAssertEqual(attributes[.posixPermissions] as? Int, 0o600)
+            let data = try Data(contentsOf: archive.file)
+            XCTAssertFalse(String(decoding: data, as: UTF8.self).contains(secret))
+            let records = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [[String: Any]])
+            XCTAssertEqual(records.compactMap { $0["kind"] as? String }, ["workerFailed", "captureRetry", "recoverySucceeded"])
+            XCTAssertTrue(records.allSatisfy { Set($0.keys) == ["kind", "count", "time"] })
+        }
+    }
+
+    func testUnknownAndDamagedRecordsDoNotBlockFutureWritesOrExpiry() throws {
+        try withArchive { archive, now in
+            try archive.update(enabled: true, now: now, adding: .init(time: now, kind: .secureInput, count: nil))
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            let data = try Data(contentsOf: archive.file)
+            var rows = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [[String: Any]])
+            try rows.append(["kind": UUID().uuidString, "time": XCTUnwrap(rows[0]["time"])])
+            try JSONSerialization.data(withJSONObject: rows).write(to: archive.file)
+            try archive.update(enabled: true, now: now)
+            var saved = try decoder.decode([RuntimeIncident].self, from: Data(contentsOf: archive.file))
+            XCTAssertEqual(saved.map(\.kind), [.secureInput, .historyRepaired])
+            try Data("[".utf8).write(to: archive.file)
+            try archive.update(enabled: true, now: now, adding: .init(time: now, kind: .secureInputRetry, count: nil))
+            saved = try decoder.decode([RuntimeIncident].self, from: Data(contentsOf: archive.file))
+            XCTAssertEqual(saved.map(\.kind), [.historyRepaired, .secureInputRetry])
+        }
+    }
+
+    func testEraseLimitIsDistinguishedFromGeneralOverrun() {
+        var drain = SessionOutputDrain()
+        for _ in 0 ..< SessionOutputDrain.eraseLimit {
+            XCTAssertTrue(drain.admit(.init(value: 1, usagePage: 7, usage: 42)))
+        }
+        XCTAssertFalse(drain.admit(.init(value: 1, usagePage: 7, usage: 76)))
+        XCTAssertEqual(drain.eraseCount, 4)
+        XCTAssertEqual(RuntimeIncident.failure("output-queue-overrun", eraseBacklog: drain.eraseBlocked), .eraseBacklog)
+        drain.observedEmpty()
+        XCTAssertEqual(RuntimeIncident.failure("output-queue-overrun", eraseBacklog: drain.eraseBlocked), .outputOverrun)
+    }
+}

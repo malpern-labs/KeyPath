@@ -272,6 +272,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func finishApplicationLaunch() {
+        IncidentHistory.start()
         NotificationCenter.default.removeObserver(
             self, name: NSApplication.didFinishLaunchingNotification, object: nil
         )
