@@ -18,6 +18,8 @@ struct QMKKeyboardSearchView: View {
     @State private var searchTask: Task<Void, Never>?
     @State private var importToastMessage: String?
     @State private var importToastType: KanataViewModel.ToastType = .success
+    /// Name of the keyboard being downloaded, while a lookup is running.
+    @State private var importingName: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -39,13 +41,18 @@ struct QMKKeyboardSearchView: View {
             }
         }
         .overlay(alignment: .bottom) {
-            if let message = importToastMessage {
+            if let importingName {
+                QMKImportProgressView(name: importingName)
+                    .padding(.bottom, 40)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            } else if let message = importToastMessage {
                 ToastView(message: message, type: importToastType)
                     .padding(.bottom, 40)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .animation(.spring(response: 0.3, dampingFraction: 0.8), value: importToastMessage)
+        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: importingName)
         .frame(width: 500, height: 450)
         .onAppear {
             if !initialQuery.isEmpty {
@@ -262,7 +269,11 @@ struct QMKKeyboardSearchView: View {
             return
         }
 
+        guard importingName == nil else { return }
+        importToastMessage = nil
+        importingName = keyboard.name
         Task {
+            defer { importingName = nil }
             do {
                 let result = try await QMKImportService.shared.importKeyboard(keyboard)
                 selectedLayoutId = result.layoutID
@@ -272,7 +283,8 @@ struct QMKKeyboardSearchView: View {
                 showImportToast(toast.message, type: toast.type, duration: toast.duration)
                 if result.quality == .high { dismiss() }
             } catch {
-                errorMessage = String(localized: "Failed to import keyboard: \(error.localizedDescription)")
+                // A toast keeps the results on screen so another keyboard can be picked.
+                showImportToast(String(localized: "Failed to import: \(error.localizedDescription)"), type: .error, duration: 8.0)
             }
         }
     }

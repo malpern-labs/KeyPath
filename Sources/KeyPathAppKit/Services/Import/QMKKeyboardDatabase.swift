@@ -22,14 +22,20 @@ actor QMKKeyboardDatabase {
     /// QMK API base URL for fetching individual keyboard info
     private let qmkAPIBase = "https://keyboards.qmk.fm/v1/keyboards"
 
-    /// URLSession with 15-second timeout for QMK API and GitHub fetches.
-    /// Shorter than the 60s default to fail fast and fall back to alternative strategies.
-    private let urlSession: URLSession = {
+    /// One network request. Tests replace it; production uses `urlSession`.
+    typealias Fetch = @Sendable (URL) async throws -> (Data, URLResponse)
+
+    /// URLSession for QMK API and GitHub fetches. A lookup makes at most two
+    /// attempts against an unreachable network (layout, then keymap), so a
+    /// request that cannot finish in 15 seconds bounds the wait at 30.
+    private static let urlSession: URLSession = {
         let config = URLSessionConfiguration.default
-        config.timeoutIntervalForRequest = 15
-        config.timeoutIntervalForResource = 30
+        config.timeoutIntervalForRequest = 10
+        config.timeoutIntervalForResource = 15
         return URLSession(configuration: config)
     }()
+
+    private let fetch: Fetch
 
     /// Bundled index: all QMK keyboard paths (loaded once from qmk-keyboard-index.json)
     private var indexEntries: [IndexEntry]?
@@ -91,12 +97,14 @@ actor QMKKeyboardDatabase {
 
     private init() {
         cacheDirectory = Self.defaultCacheDirectory
+        fetch = { try await Self.urlSession.data(from: $0) }
     }
 
     // Isolated cache path for package tests. Production callers use `shared`.
     #if DEBUG
-        package init(cacheDirectory: URL) {
+        package init(cacheDirectory: URL, fetch: Fetch? = nil) {
             self.cacheDirectory = cacheDirectory
+            self.fetch = fetch ?? { try await Self.urlSession.data(from: $0) }
         }
     #endif
 
@@ -494,7 +502,7 @@ actor QMKKeyboardDatabase {
 
         AppLogger.shared.info("🌐 [QMKDatabase] Fetching '\(keyboard.id)' from QMK API...")
 
-        let (data, response) = try await urlSession.data(from: infoURL)
+        let (data, response) = try await fetchLayout(from: infoURL, keyboardPath: keyboard.id)
 
         guard let httpResponse = response as? HTTPURLResponse,
               (200 ... 299).contains(httpResponse.statusCode)
@@ -529,7 +537,7 @@ actor QMKKeyboardDatabase {
 
         AppLogger.shared.info("🌐 [QMKDatabase] Fetching '\(qmkPath)' from QMK API...")
 
-        let (data, response) = try await urlSession.data(from: infoURL)
+        let (data, response) = try await fetchLayout(from: infoURL, keyboardPath: qmkPath)
 
         guard let httpResponse = response as? HTTPURLResponse,
               (200 ... 299).contains(httpResponse.statusCode)
@@ -541,6 +549,19 @@ actor QMKKeyboardDatabase {
         let unwrapped = try unwrapQMKAPIResponse(data, keyboardPath: qmkPath)
         writeToDiskCache(keyboardPath: qmkPath, data: unwrapped)
         return unwrapped
+    }
+
+    /// Fetch a layout, turning a request that never reached the server into
+    /// `QMKDatabaseError.unreachable` and logging it.
+    private func fetchLayout(from url: URL, keyboardPath: String) async throws -> (Data, URLResponse) {
+        do {
+            return try await fetch(url)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            AppLogger.shared.info("⚠️ [QMKDatabase] Could not fetch '\(keyboardPath)': \(error.localizedDescription)")
+            throw QMKDatabaseError.unreachable
+        }
     }
 
     // MARK: - QMK API Response Unwrapping
@@ -637,7 +658,7 @@ actor QMKKeyboardDatabase {
                 }
 
                 do {
-                    let (data, response) = try await urlSession.data(from: url)
+                    let (data, response) = try await fetch(url)
                     guard let httpResponse = response as? HTTPURLResponse else { continue }
 
                     if httpResponse.statusCode == 429 {
@@ -660,8 +681,10 @@ actor QMKKeyboardDatabase {
                     writeToDiskCache(keyboardPath: cacheKey, data: data)
                     return keycodes
                 } catch {
-                    AppLogger.shared.debug("⚠️ [QMKDatabase] Failed to fetch \(folder)/\(keymapFile) for '\(keyboardPath)': \(error.localizedDescription)")
-                    continue
+                    // The request never got an answer. The other keymap files are on
+                    // the same server, so trying them would only repeat the wait.
+                    AppLogger.shared.info("⚠️ [QMKDatabase] Could not fetch \(folder)/\(keymapFile) for '\(keyboardPath)': \(error.localizedDescription) — falling back to position-based parsing")
+                    return nil
                 }
             }
         }
@@ -724,9 +747,13 @@ enum QMKDatabaseError: LocalizedError {
     case invalidURL(String)
     case networkError(String)
     case parseError(String)
+    /// The request got no answer: offline, blocked, or timed out.
+    case unreachable
 
     var errorDescription: String? {
         switch self {
+        case .unreachable:
+            String(localized: "Couldn't reach the QMK keyboard library. Check your internet connection and try again.")
         case let .invalidURL(message):
             String(localized: "Invalid URL: \(message)")
         case let .networkError(message):
