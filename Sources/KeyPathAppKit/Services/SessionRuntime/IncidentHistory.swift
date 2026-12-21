@@ -5,7 +5,7 @@ import KeyPathCore
 /// key codes, error strings, process identifiers, app names or configuration.
 struct RuntimeIncident: Codable, Equatable, Sendable {
     enum Kind: String, Codable, Sendable {
-        case historyRepaired, enabled, appStarted, workerReady, workerFailed, workerExited, heartbeatLost
+        case historyTruncated, historyRepaired, enabled, appStarted, workerReady, workerFailed, workerExited, heartbeatLost
         case secureInput, largeBurst, outputOverrun, eraseBacklog, tapTimeout, tapDisabled, tapDisabledByUser
         case missingAccess, accessUnavailable, cooldown, recoveryBlocked, recoverySuperseded
         case captureRetry, secureInputRetry, wakeRetry, otherRetry, recoverySucceeded, recoveryFailed
@@ -43,6 +43,10 @@ struct IncidentArchive: Sendable {
 
     static let lifetime: TimeInterval = 30 * 86400
 
+    static let maximumBytes = 256 * 1024
+    /// A compact record with a fixed category, ISO timestamp and Int fits in 128 bytes.
+    static let maximumRecords = maximumBytes / 128
+
     func update(enabled: Bool, now: Date, adding event: RuntimeIncident? = nil) throws {
         let manager = FileManager.default
         // One serial writer owns this directory. Remove a leftover staging
@@ -63,12 +67,20 @@ struct IncidentArchive: Sendable {
         var entries = previous.filter { now.timeIntervalSince($0.time) < Self.lifetime }
         if repaired { entries.append(.init(time: now, kind: .historyRepaired, count: nil)) }
         if let event { entries.append(event) }
-        guard repaired || event != nil || previous.count != entries.count else { return }
+        let oversized = (dataOnDisk?.count ?? 0) > Self.maximumBytes
+        if entries.count > Self.maximumRecords {
+            // Keep the gap visible across repeated rotations without accumulating markers.
+            entries = Array(entries.suffix(Self.maximumRecords - 1))
+            entries.insert(.init(time: entries[0].time, kind: .historyTruncated, count: nil), at: 0)
+        } else if !oversized, !repaired, event == nil, previous.count == entries.count {
+            return
+        }
         try manager.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.outputFormatting = [.sortedKeys]
         let data = try encoder.encode(entries)
+        guard data.count <= Self.maximumBytes else { throw CocoaError(.fileWriteOutOfSpace) }
         guard manager.createFile(atPath: temporary.path, contents: data, attributes: [.posixPermissions: 0o600]) else {
             throw CocoaError(.fileWriteUnknown)
         }
