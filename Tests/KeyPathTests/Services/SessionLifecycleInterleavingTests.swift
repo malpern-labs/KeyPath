@@ -404,6 +404,58 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
         XCTAssertFalse(coordinator.sessionWantsRunning)
     }
 
+    func testCaptureLossWaitsForReadinessAndHonorsStop() async {
+        var reasons: [String] = []
+        coordinator.testSessionStart = { reasons.append($0); return true }
+        _ = await coordinator.startKanata()
+        let generation = coordinator.sessionIntentGeneration
+        let cause = "tap-disabled-observed"
+        coordinator.testSessionWakeReady = { false }
+        let blocked = await coordinator.resumeAfterCaptureLoss(cause: cause, generation: generation, nonce: UUID().uuidString, deadline: .now)
+        XCTAssertEqual(blocked, .blocked)
+        XCTAssertEqual(coordinator.tapRecoveryBudget.decision(now: .now, access: .granted), .retry)
+        coordinator.testSessionWakeReady = { true }
+        let resumed = await coordinator.resumeAfterCaptureLoss(cause: cause, generation: generation, nonce: UUID().uuidString)
+        XCTAssertEqual(resumed, .resumed)
+        XCTAssertEqual(coordinator.tapRecoveryBudget.decision(now: .now, access: .granted), .cooldown)
+        coordinator.testSessionStop = { true }
+        _ = await coordinator.stopKanata()
+        let stale = await coordinator.resumeAfterCaptureLoss(cause: cause, generation: generation, nonce: UUID().uuidString)
+        XCTAssertEqual(stale, .superseded)
+        XCTAssertEqual(reasons, ["Manual start", cause])
+    }
+
+    func testCaptureSupervisorProbesBeforeRetryAndPreservesAdmissionFailure() async {
+        let cause = "tap-disabled-observed"
+        let report = SessionRuntimeReport(
+            nonce: UUID().uuidString, pid: 100, uid: 501, state: .failed,
+            accessibility: true, effectiveInputAccess: true, tapActive: false,
+            inputCount: 2, outputCount: 2, timestamp: Date(), failure: cause
+        )
+        coordinator.testSessionStart = { _ in true }
+        _ = await coordinator.startKanata()
+        let generation = coordinator.sessionIntentGeneration
+        coordinator.testSessionWakeReady = { true }
+        var errors: [String] = []
+        coordinator.onError = { if let message = $0 { errors.append(message) } }
+        var starts = 0
+        coordinator.testSessionStart = { _ in starts += 1; return false }
+        var allowed = false
+        coordinator.testSessionCapabilityProbe = {
+            .init(runtimeAccessibility: allowed, keyAccess: allowed, source: "fixture", timestamp: report.timestamp)
+        }
+        let denied = await coordinator.handleCaptureLoss(report: report, cause: cause, generation: generation)
+        XCTAssertTrue(denied)
+        XCTAssertEqual(starts, 0)
+        XCTAssertTrue(errors.last?.contains("System Settings") == true)
+        allowed = true
+        let attempted = await coordinator.handleCaptureLoss(report: report, cause: cause, generation: generation)
+        XCTAssertFalse(attempted, "A silent failure keeps the manual recovery message")
+        let repeated = await coordinator.handleCaptureLoss(report: report, cause: cause, generation: generation)
+        XCTAssertTrue(repeated, "Replayed supervision must not overwrite an admission error")
+        XCTAssertEqual(starts, 1)
+    }
+
     func testWakeBeforeTerminalReportResumesFreshAdmission() async {
         var reasons: [String] = []
         coordinator.testSessionStart = { reasons.append($0); return true }

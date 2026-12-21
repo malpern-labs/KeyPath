@@ -21108,6 +21108,9 @@
         }
       }
     },
+    "Keyboard capture became inactive. Turn remapping back on in KeyPath. If it stops again, check Diagnostics." : {
+
+    },
     "Keyboard cleanup could not be verified. Nothing was removed. Try again after releasing all keys." : {
       "localizations" : {
         "ja" : {
@@ -23675,6 +23678,7 @@
       }
     },
     "macOS stopped keyboard capture because it timed out. Quit and reopen KeyPath to recover." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -23683,6 +23687,9 @@
           }
         }
       }
+    },
+    "macOS stopped keyboard capture because it timed out. Turn remapping back on in KeyPath." : {
+
     },
     "Macro must include at least one output" : {
       "localizations" : {

@@ -13,6 +13,17 @@ KeyPath includes tools for understanding what's happening under the hood — how
 
 ---
 
+## Keyboard capture stopped
+
+If macOS reports a timeout or KeyPath discovers that capture became inactive,
+KeyPath tries to restart remapping once per minute at most. It waits up to
+five seconds for you to release your keys and for a safe session. If remapping
+stays off, release your keys and turn it back on in Settings → Status.
+A timeout alone does not mean you need to change permissions.
+
+The debug log records the cause, worker ID, startup access status, event counts and
+restart decision under “Capture lost”. The entry excludes typed text and key names.
+
 ## HRM Analytics
 
 Home row mods are the most timing-sensitive feature in KeyPath. The HRM Analytics panel shows you how Kanata is resolving your tap-hold decisions in real time:
