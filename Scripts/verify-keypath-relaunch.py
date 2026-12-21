@@ -12,7 +12,7 @@ import sys
 import time
 
 APP = Path('/Applications/KeyPath.app')
-EXE = str(APP / 'Contents/MacOS/KeyPath')
+EXE = str(APP.resolve() / 'Contents/MacOS/KeyPath')
 RUNTIME = runpy.run_path(str(Path(__file__).with_name('verify-session-runtime.py')))
 
 
@@ -31,7 +31,7 @@ def rules():
 
 def session():
     result = subprocess.check_output(
-        [APP / 'Contents/MacOS/keypath-cli', 'doctor', '--json'], timeout=5)
+        [APP / 'Contents/MacOS/keypath-cli', 'doctor', '--json'], timeout=5, stderr=subprocess.PIPE)
     data = json.loads(result)['data']
     if data['ready'] is not True or data['state'] != 'running' or data['issues'] or not data['ok']:
         raise ValueError('KeyPath doctor did not report a healthy session')
@@ -56,7 +56,14 @@ def stopped(old, *, probe=os.kill, discover=RUNTIME['discover']):
 def restart(old, *, terminate, drained, launch, check, now=time.monotonic, pause=time.sleep):
     terminate(old[0])
     deadline = now() + 30
-    while not drained(old):
+    while True:
+        try:
+            if drained(old):
+                break
+        except (ValueError, OSError, subprocess.SubprocessError):
+            # A process can exit between enumeration and identity checks.
+            if now() >= deadline:
+                raise
         if now() >= deadline:
             raise TimeoutError('shutdown timed out, no launch attempted')
         pause(0.2)

@@ -35,6 +35,12 @@ class RelaunchTests(unittest.TestCase):
         self.ops['drained'].assert_called_with(self.old)
         self.ops['launch'].assert_called_once_with()
 
+    def test_disappearing_process_retries_discovery_before_launch(self):
+        self.ops['drained'].side_effect = [ValueError('process disappeared'), True]
+        self.assertEqual(restart(self.old, **self.ops), self.new)
+        self.assertEqual(self.ops['drained'].call_count, 2)
+        self.ops['launch'].assert_called_once_with()
+
     def test_shutdown_timeout_never_launches(self):
         self.ops['drained'].return_value = False
         with self.assertRaises(TimeoutError):
