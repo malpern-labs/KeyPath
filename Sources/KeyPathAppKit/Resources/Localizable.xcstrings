@@ -2808,6 +2808,16 @@
         }
       }
     },
+    "%lld of %lld mappings. The rest turn on a layer you left out" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld mappings. The rest turn on a layer you left out"
+          }
+        }
+      }
+    },
     "%lld overrides" : {
       "localizations" : {
         "ja" : {
@@ -26029,6 +26039,9 @@
         }
       }
     },
+    "Not imported: this key turns on a layer you left out" : {
+
+    },
     "Not installed" : {
       "localizations" : {
         "ja" : {
@@ -32001,6 +32014,7 @@
       }
     },
     "Running via %@." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
