@@ -890,6 +890,9 @@ struct QMKLayoutParserTests {
         #expect((0 ..< 6).map { byIndex[$0]?.keyCode } == [48, 12, 13, 14, 15, 17])
         #expect((13 ..< 18).map { byIndex[$0]?.keyCode } == [0, 1, 2, 3, 5])
         #expect((25 ..< 30).map { byIndex[$0]?.keyCode } == [6, 7, 8, 9, 11])
+
+        // The thumb row has no spacebar to anchor on, so its keys stay unlabelled, not guessed.
+        #expect((36 ..< 48).allSatisfy { byIndex[$0]?.label == "?" })
     }
 
     @Test func parseJSONWithMixedKeyCodeAndFallback() {
