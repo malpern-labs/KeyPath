@@ -98,6 +98,7 @@ final class MapperBehaviorCapabilityProbeTests: KeyPathTestCase {
                         let config = (try? String(contentsOfFile: fixture.service.configurationPath, encoding: .utf8)) ?? ""
                         let line = config.split(separator: "\n").first { $0.contains("tap-hold") || $0.contains("tap-dance") }.map(String.init) ?? ""
                         let generated = config.contains(output.marker)
+                        let validation = await fixture.service.validateConfiguration(config)
                         let tapKept = tap.name == "identity" ? true : config.contains("esc")
                         let siblingKept = trigger == "hold+double" || trigger == "double+triple" ? config.contains(other) : true
                         let emptyStep: Bool = if case let .tapOrTapDance(.tapDance(dance)) = rule?.behavior {
@@ -107,6 +108,9 @@ final class MapperBehaviorCapabilityProbeTests: KeyPathTestCase {
                             "MATRIX", trigger, tap.name, output.name,
                             saved ? "saved" : "REFUSED", kind, "store:\(roundTrip)",
                             generated ? "generated" : "NOT-GENERATED",
+                            validation
+                                .isValid ? "engine-valid" :
+                                "ENGINE-INVALID: \(validation.errors.first?.replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "|", with: "/").prefix(120) ?? "")",
                             tapKept ? "tap-kept" : "TAP-LOST",
                             siblingKept ? "sibling-kept" : "SIBLING-LOST",
                             emptyStep ? "EMPTY-STEP" : "steps-ok",
