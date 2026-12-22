@@ -190,7 +190,8 @@ extension StatusSettingsTabView {
             if let paused = kanataManager.capsPausedMessage {
                 return StatusDetail(
                     title: String(localized: "Keyboard remapping"),
-                    message: "\(runtimeMessage) \(paused)",
+                    // The paused message stands alone: "Running normally." before it read as a contradiction.
+                    message: paused,
                     icon: "capslock",
                     level: .warning
                 )
