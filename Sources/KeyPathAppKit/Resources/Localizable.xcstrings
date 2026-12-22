@@ -30343,6 +30343,16 @@
         }
       }
     },
+    "Remapping is stopped. Use the switch above to turn it on." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リマッピングは停止しています。上のスイッチでオンにしてください。"
+          }
+        }
+      }
+    },
     "Remapping is waiting because macOS reports the %@ key as held down. Press and release it to resume." : {
       "localizations" : {
         "ja" : {
@@ -32093,26 +32103,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@を実行"
-          }
-        }
-      }
-    },
-    "Runtime is stopped. %@" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ランタイムは停止しています。%@"
-          }
-        }
-      }
-    },
-    "Runtime is stopped. Use the switch above to turn it on." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ランタイムは停止しています。上のスイッチでオンにしてください。"
           }
         }
       }
