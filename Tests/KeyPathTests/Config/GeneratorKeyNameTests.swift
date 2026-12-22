@@ -58,7 +58,7 @@ final class GeneratorKeyNameTests: KeyPathTestCase {
                 try await service.saveConfiguration(ruleCollections: [], customRules: [rule])
                 XCTFail("an output the session cannot send must not be saved")
             } catch {
-                XCTAssertTrue(error.localizedDescription.contains("driverless session"), error.localizedDescription)
+                XCTAssertTrue(error.localizedDescription.contains("cannot run this configuration"), error.localizedDescription)
             }
             XCTAssertFalse(FileManager.default.fileExists(atPath: service.configurationPath)
                 && ((try? String(contentsOfFile: service.configurationPath, encoding: .utf8))?.contains("(macro f 2 1)") ?? false))

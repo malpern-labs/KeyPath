@@ -118,7 +118,7 @@ public final class InstallerEngine {
         // Uninstall never runs through a plan; SessionUninstallCoordinator owns it.
         if intent == .uninstall {
             let blockingRequirement = Requirement(
-                name: "System uninstall is unavailable in the driverless build", status: .blocked
+                name: "System uninstall is unavailable in this build", status: .blocked
             )
             AppLogger.shared.log(
                 "⚠️ [InstallerEngine] Plan blocked by requirement: \(blockingRequirement.name)"
@@ -192,7 +192,7 @@ public final class InstallerEngine {
             return InstallerReport(
                 runID: runID, planID: plan.id, beforeSnapshotID: plan.sourceSnapshotID,
                 success: false, completionState: .executionFailed,
-                failureReason: "Mutating recipes are unavailable for this intent in the driverless build"
+                failureReason: "Mutating recipes are unavailable for this intent in this build"
             )
         }
 
@@ -231,7 +231,7 @@ public final class InstallerEngine {
         // Validate the entire caller-built plan before the first operation. A
         // permitted session start must not run ahead of a forbidden later step.
         guard plan.recipes.allSatisfy(isSupportedSessionRecipe) else {
-            let failure = "Recipes unavailable in the driverless build: "
+            let failure = "Recipes unavailable in this build: "
                 + plan.recipes.filter { !isSupportedSessionRecipe($0) }.map(\.id).joined(separator: ", ")
             let finalContext = await inspectSystem(freshness: .fresh)
             let telemetry = InstallerRepairTelemetryEvent(
@@ -571,7 +571,7 @@ public final class InstallerEngine {
     /// Execute a session recipe; there is no system-service fallback.
     private func executeRecipeWithDetails(_ recipe: ServiceRecipe) async throws -> RecipeExecutionResult {
         guard isSupportedSessionRecipe(recipe) else {
-            throw InstallerError.unknownRecipe("Recipe unavailable in the driverless build: \(recipe.id)")
+            throw InstallerError.unknownRecipe("Recipe unavailable in this build: \(recipe.id)")
         }
         switch recipe.id {
         case InstallerRecipeID.startSessionRuntime:
@@ -579,7 +579,7 @@ public final class InstallerEngine {
                 throw InstallerError.healthCheckFailed("Session runtime did not become ready")
             }
         default:
-            throw InstallerError.unknownRecipe("Recipe unavailable in the driverless build: \(recipe.id)")
+            throw InstallerError.unknownRecipe("Recipe unavailable in this build: \(recipe.id)")
         }
         return RecipeExecutionResult(logs: ["[\(recipe.id)] Session operation completed"], commands: [])
     }

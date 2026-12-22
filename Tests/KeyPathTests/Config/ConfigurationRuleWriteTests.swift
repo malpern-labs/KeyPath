@@ -351,7 +351,7 @@ final class ConfigurationRuleWriteTests: KeyPathTestCase {
             }
             XCTFail("Device-scoped candidate must not be staged")
         } catch {
-            XCTAssertTrue(error.localizedDescription.contains("driverless session"), error.localizedDescription)
+            XCTAssertTrue(error.localizedDescription.contains("cannot run this configuration"), error.localizedDescription)
         }
         XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: service.configurationPath)), configBefore)
         XCTAssertEqual(try Data(contentsOf: collectionsURL), collectionsBefore)

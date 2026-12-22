@@ -244,7 +244,7 @@ final class InstallerEngineTests: KeyPathAsyncTestCase {
         XCTAssertNil(event.recipeID)
         XCTAssertNil(event.recipeType)
         XCTAssertEqual(event.postconditionResult, .failed)
-        XCTAssertTrue(event.error?.contains("unavailable in the driverless build") == true)
+        XCTAssertTrue(event.error?.contains("unavailable in this build") == true)
     }
 
     func testExecuteRecordsStructuredRepairTelemetryForNoopPlan() async {

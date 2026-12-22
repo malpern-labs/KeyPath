@@ -66,7 +66,7 @@ final class AppKeymapSaveTests: KeyPathTestCase {
                 return Self.reload(.applied)
             }
             XCTAssertFalse(result.success)
-            XCTAssertTrue(result.error?.localizedDescription.contains("driverless session") == true)
+            XCTAssertTrue(result.error?.localizedDescription.contains("cannot run this configuration") == true)
             XCTAssertEqual(reloads, 0)
             XCTAssertFalse(refreshed)
             try self.assertOriginalFiles(fixture)
@@ -453,7 +453,7 @@ final class AppKeymapSaveTests: KeyPathTestCase {
                         return Self.reload(.applied)
                     }
                     XCTAssertFalse(result.success, "\(selected) must reject an unsupported output")
-                    XCTAssertTrue(result.error?.localizedDescription.contains("driverless session") == true)
+                    XCTAssertTrue(result.error?.localizedDescription.contains("cannot run this configuration") == true)
                     try self.assertOriginalFiles(fixture)
                     for (name, bytes) in sourceBefore {
                         XCTAssertEqual(try Data(contentsOf: fixture.directory.appendingPathComponent(name)), bytes)

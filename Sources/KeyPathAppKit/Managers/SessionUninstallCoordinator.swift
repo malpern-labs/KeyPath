@@ -67,7 +67,7 @@ final class SessionUninstallCoordinator: WizardUninstalling {
 
     func performUninstall(deleteConfig: Bool) async -> WizardUninstallResult {
         guard deleteConfig else {
-            return WizardUninstallResult(success: false, failureReason: String(localized: "Driverless uninstall requires a settings backup and does not remove shared system components."))
+            return WizardUninstallResult(success: false, failureReason: String(localized: "Uninstall requires a settings backup and does not remove shared system components."))
         }
         guard app.pathExtension == "app", Bundle(url: app)?.bundleIdentifier == "com.keypath.KeyPath" else {
             return WizardUninstallResult(success: false, failureReason: String(localized: "Run Uninstall from the installed KeyPath app."))

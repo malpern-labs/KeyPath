@@ -7,7 +7,7 @@ final class ServiceStatusEvaluatorActionTests: XCTestCase {
     func testObservedRunningRuntimeSupersedesStaleStartInstruction() {
         let issue = WizardIssue(
             identifier: .daemon, severity: .error, category: .daemon,
-            title: "Start driverless remapping", description: "Runtime was stopped",
+            title: "Start remapping", description: "Runtime was stopped",
             autoFixAction: .startSessionRuntime, userAction: "Start the keyboard service"
         )
         XCTAssertEqual(ServiceStatusEvaluator.evaluateObservedRuntime(

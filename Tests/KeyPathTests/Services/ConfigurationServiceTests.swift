@@ -430,7 +430,7 @@ class ConfigurationServiceTests: KeyPathTestCase {
             try await configService.saveConfiguration(input: "caps", output: "fn")
             XCTFail("Unsupported Caps output must be rejected before writing")
         } catch {
-            XCTAssertTrue(error.localizedDescription.contains("driverless session"), error.localizedDescription)
+            XCTAssertTrue(error.localizedDescription.contains("cannot run this configuration"), error.localizedDescription)
         }
         XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: configService.configurationPath)), before)
     }
@@ -572,7 +572,7 @@ class ConfigurationServiceTests: KeyPathTestCase {
             try await service.createInitialConfigIfNeeded()
             XCTFail("Device-scoped profiles must be refused by session generation")
         } catch {
-            XCTAssertTrue(error.localizedDescription.contains("driverless session"), error.localizedDescription)
+            XCTAssertTrue(error.localizedDescription.contains("cannot run this configuration"), error.localizedDescription)
         }
         XCTAssertFalse(FileManager.default.fileExists(atPath: service.configurationPath))
         XCTAssertEqual(try Data(contentsOf: appKeysURL), originalAppKeys)

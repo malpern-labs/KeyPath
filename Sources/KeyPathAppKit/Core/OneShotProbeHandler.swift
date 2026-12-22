@@ -7,7 +7,7 @@ enum OneShotProbeHandler {
     static func handleIfNeeded() -> Bool {
         guard OneShotProbeEnvironment.isActive() else { return false }
         FileHandle.standardError.write(
-            Data("Helper repair is unavailable in the driverless build.\n".utf8)
+            Data("Helper repair is unavailable: this build has no helper.\n".utf8)
         )
         Task { @MainActor in NSApplication.shared.terminate(nil) }
         return true

@@ -15,13 +15,13 @@ package enum SessionConfigurationRefusal {
             nil
         case let .invalid(reason):
             attribution.isEmpty
-                ? String(localized: "This configuration cannot run in the driverless session: \(reason). Edit the configuration and retry; existing rules were preserved.")
+                ? String(localized: "KeyPath cannot run this configuration: \(reason). Edit the configuration and retry; existing rules were preserved.")
                 :
                 String(
-                    localized: "This configuration cannot run in the driverless session. \(attribution.joined(separator: " ")) Turn that rule off or change it, then retry; existing rules were preserved. (Validator: \(reason).)"
+                    localized: "KeyPath cannot run this configuration. \(attribution.joined(separator: " ")) Turn that rule off or change it, then retry; existing rules were preserved. (Validator: \(reason).)"
                 )
         case let .unavailable(reason):
-            String(localized: "Driverless configuration validation is unavailable: \(reason). Retry once validation is available; existing rules were preserved.")
+            String(localized: "Configuration validation is unavailable: \(reason). Retry once validation is available; existing rules were preserved.")
         }
     }
 }

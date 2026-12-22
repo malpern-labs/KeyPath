@@ -266,10 +266,10 @@ extension ServiceLifecycleCoordinator {
                                                   pid: application.processIdentifier,
                                                   generation: generation, cleanedUp: cleanedUp) { return false }
             let failure = terminalReport?.failure.map(Self.sessionFailureRecoveryMessage)
-            if sessionStartIsCurrent(generation) { onError?(String(localized: "Driverless runtime could not start: \(failure ?? "no current tap and TCP evidence")")) }
+            if sessionStartIsCurrent(generation) { onError?(String(localized: "Remapping could not start: \(failure ?? "no current tap and TCP evidence")")) }
         } catch {
             if didLaunch { _ = await stopSessionRuntime() }
-            if sessionStartIsCurrent(generation) { onError?(String(localized: "Driverless runtime launch failed: \(error.localizedDescription)")) }
+            if sessionStartIsCurrent(generation) { onError?(String(localized: "Remapping failed to launch: \(error.localizedDescription)")) }
         }
         notifyStateChanged()
         return false
@@ -584,7 +584,7 @@ extension ServiceLifecycleCoordinator {
         }
         let recovery = terminalReport?.failure.map(Self.sessionFailureRecoveryMessage)
             ?? String(localized: "Quit and reopen KeyPath to recover.")
-        onError?(String(localized: "Driverless remapping stopped. Original keyboard input remains available. \(recovery)"))
+        onError?(String(localized: "Remapping stopped. Original keyboard input remains available. \(recovery)"))
         notifyStateChanged()
         return false
     }
@@ -874,7 +874,7 @@ extension ServiceLifecycleCoordinator {
         IncidentHistory.record(.heartbeatLost)
         let stopped = await stopSessionRuntime()
         if expectedGeneration == sessionIntentGeneration {
-            onError?(String(localized: "Driverless remapping stopped after its heartbeat was lost. Restart to recover."))
+            onError?(String(localized: "Remapping stopped after its heartbeat was lost. Restart to recover."))
         }
         return stopped
     }

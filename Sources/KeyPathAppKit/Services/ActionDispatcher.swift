@@ -576,7 +576,7 @@ public final class ActionDispatcher {
 
         switch action.lowercased() {
         case "repair-helper":
-            let message = String(localized: "Helper repair is unavailable in the driverless build.")
+            let message = String(localized: "Helper repair is unavailable: this build has no helper.")
             onError?(message)
             return .failed("system", NSError(domain: "ActionDispatcher", code: 5, userInfo: [
                 NSLocalizedDescriptionKey: message

@@ -110,8 +110,8 @@ final class WizardSystemStatusOverviewTests: XCTestCase {
             identifier: .daemon,
             severity: .error,
             category: .daemon,
-            title: "Start driverless remapping",
-            description: "The session keyboard runtime is stopped or not ready.",
+            title: "Start remapping",
+            description: "Remapping is stopped or not ready.",
             autoFixAction: nil,
             userAction: "Start the keyboard service"
         )

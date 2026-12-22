@@ -60,7 +60,7 @@ struct DeviceSelectionView: View {
                         }
                     }
                 }
-                Text("Remapping applies to all connected keyboards. Choosing which keyboards to remap is not supported in driverless mode.")
+                Text("Remapping applies to all connected keyboards. Choosing which keyboards to remap is not available yet.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
