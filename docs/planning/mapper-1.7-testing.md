@@ -8,6 +8,41 @@ December 13, 2026 · Source review at [550f25d96](https://github.com/malpern-lab
 
 On macOS 27.3, File → Mapper in the signed c02df6c4 candidate showed the keyboard next to A → A, with Tap under the input and Keystroke under the output. The Home Row Mods row sat below. The VM frame captured the panel even though the automation window list omitted it. This establishes appearance only. Repeat with F selected and measure the first milestone above before judging the proposed interaction. Capture the whole guest frame when the panel is missing from window enumeration.
 
+## Capability probe · December 22
+
+Prework, run before any 1.7 code. A probe test on branch `1.7/behavior-capability-matrix` (not merged) drives `MapperViewModel.save` against the real bridge for F with five behavior setups, two taps (plain F and Escape) and 14 outputs: 140 combinations. For each it records the saved rule, the reloaded store, the generated line and an engine validation of the whole configuration. A control case confirms the validator refuses an unknown layer.
+
+| Behavior added to F | Result for all 14 outputs |
+| --- | --- |
+| Hold | Saved as a dual-role rule. Store round-trips. Engine accepts. Tap kept, including a custom Escape. |
+| Double Tap | Saved as a two-step tap dance. Store round-trips. Engine accepts. Tap kept. |
+| Double Tap and Triple Tap | Saved as a three-step tap dance. Both kept. |
+| Triple Tap with no Double Tap | **Collapses.** Generated as `(tap-dance 200 (esc  esc))`: the empty second step disappears, so the Triple action fires on the second tap. The stored rule keeps an empty step. |
+| Hold and Double Tap together | **Double Tap is dropped without a message.** The save takes the Hold branch and reports “Saved”. |
+
+Outputs covered: key, left and right Control, chord, Hyper, held layer, layer switch, app, system action, URL, folder, script, window action and macro.
+
+What this does and does not show:
+
+- Hold and Double Tap can each be offered for every output kind as far as saving, reloading and engine parsing go. That is the first three evidence columns of the capability checks, not the rest.
+- It does not show live behavior. An app launch on Hold may fire once or repeat; a macro or layer switch on Hold may not release cleanly. Press, repeat and release still need the physical checks.
+- The two bold rows are defects in the current save path, reachable today: the tap-count dialog offers Triple Tap directly, and the editor allows a Hold and a Double Tap on one key. Fix or block both before Add Behavior exposes them. The plan already calls for blocking Hold with Double Tap.
+
+## Signed baseline · December 22
+
+Signed `1f3a0246` on macOS 27.3, guest `cbx_ff1d19e248fc`, destroyed with cleanup result 0. With the inspector open, clicking F on the overlay showed F → F with **Tap** under the input and **Keystroke** under the output.
+
+- Recording a key: clicking the output keycap and pressing X saved F → X at once and the overlay key showed X.
+- Recording a chord: Shift-Command-K saved F → ⇧⌘K under the same rule ID, generated as `M-S-k`.
+- The input menu lists Behavior (Tap, Hold, Shift, Combo) and Active App (Everywhere, Only in…). Choosing Tap opens “How many taps?” with Single, Double and Triple.
+- Triple Tap: after choosing it and pressing Y, the editor showed **3× Tap → Y**, but no save was logged and the configuration still held only ⇧⌘K ten seconds later. The key press was synthesized by lab automation, so confirm by hand before treating this as a defect.
+
+Keys were sent by automation inside the guest. Hold, Double Tap, the action picker, scope, undo and relaunch were not exercised in this run.
+
+## Input Capture Experiment
+
+The experiment window exists only in debug builds (`#if DEBUG` in the app menu), so no release user has it. It collects keys, apps and URLs as chips and saves nothing. Against the Mapper it adds one thing: dropping an app or file from Finder onto the capture area. The Mapper has no drop target. Everything else it shows, the Mapper already records or picks. Retiring it removes no shipped capability; decide separately whether the Mapper's output keycap should accept a dropped app or file.
+
 ## Start with the actual save path
 
 - [Conflict and save](https://github.com/malpern-labs/KeyPath/blob/550f25d96/Tests/KeyPathTests/MapperConflictAndSaveTests.swift) and MapperMultiTapTests cover editor state, conflict choices and numbered steps. MapperAutosaveVisibilityTests checks declined saves. MapperViewModelAppSpecificTests exercises the app store and generator.
