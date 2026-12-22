@@ -30343,6 +30343,26 @@
         }
       }
     },
+    "Remapping is stopped. %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リマッピングは停止しています。%@"
+          }
+        }
+      }
+    },
+    "Remapping is stopped. Use the switch above to turn it on." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リマッピングは停止しています。上のスイッチでオンにしてください。"
+          }
+        }
+      }
+    },
     "Remapping is waiting because macOS reports the %@ key as held down. Press and release it to resume." : {
       "localizations" : {
         "ja" : {
@@ -30376,6 +30396,16 @@
         }
       }
     },
+    "Remapping stopped" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リマッピングが停止しました"
+          }
+        }
+      }
+    },
     "Remapping stopped after its heartbeat was lost. Restart to recover." : {
       "localizations" : {
         "ja" : {
@@ -30387,7 +30417,14 @@
       }
     },
     "Remapping stopped after three restart attempts in ten minutes. Release your keys and turn remapping back on in Settings → Status." : {
-
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "10分間に3回再起動を試みたため、リマッピングが停止しました。キーから指を離し、設定 → ステータスでリマッピングをオンに戻してください。"
+          }
+        }
+      }
     },
     "Remapping stopped. Original keyboard input remains available. %@" : {
       "localizations" : {
@@ -32093,26 +32130,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@を実行"
-          }
-        }
-      }
-    },
-    "Runtime is stopped. %@" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ランタイムは停止しています。%@"
-          }
-        }
-      }
-    },
-    "Runtime is stopped. Use the switch above to turn it on." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ランタイムは停止しています。上のスイッチでオンにしてください。"
           }
         }
       }

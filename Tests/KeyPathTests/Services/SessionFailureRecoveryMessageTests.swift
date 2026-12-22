@@ -110,8 +110,12 @@ final class SessionFailureRecoveryMessageTests: XCTestCase {
     }
 
     func testStoppedStatusSaysWhyWhenItKnows() {
-        XCTAssertEqual(StatusSettingsTabView.stoppedMessage(lastError: nil), "Runtime is stopped. Use the switch above to turn it on.")
-        XCTAssertEqual(StatusSettingsTabView.stoppedMessage(lastError: "Driverless remapping stopped."),
-                       "Runtime is stopped. Driverless remapping stopped.")
+        XCTAssertEqual(StatusSettingsTabView.stoppedMessage(lastError: nil), "Remapping is stopped. Use the switch above to turn it on.")
+        XCTAssertEqual(StatusSettingsTabView.stoppedMessage(lastError: "Remapping stopped. Original keyboard input remains available."),
+                       "Remapping stopped. Original keyboard input remains available.",
+                       "The reason stands alone, with no prefix that repeats it")
+        XCTAssertEqual(StatusSettingsTabView.stoppedMessage(lastError: "Keyboard cleanup is still finishing."),
+                       "Remapping is stopped. Keyboard cleanup is still finishing.",
+                       "A reason that does not say remapping stopped keeps the lead-in")
     }
 }
