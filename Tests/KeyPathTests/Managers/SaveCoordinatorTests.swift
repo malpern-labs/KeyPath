@@ -184,7 +184,7 @@ final class SaveCoordinatorTests: KeyPathTestCase {
             return ReloadResult(success: true, response: "ok", errorMessage: nil)
         }
         XCTAssertFalse(result.success, file: file, line: line)
-        XCTAssertTrue(result.error?.localizedDescription.contains("driverless session") == true, file: file, line: line)
+        XCTAssertTrue(result.error?.localizedDescription.contains("cannot run this configuration") == true, file: file, line: line)
         XCTAssertNil(result.reloadResult, file: file, line: line)
         guard case .notAttempted = result.recoveryResult else {
             return XCTFail("Eligibility rejection must happen before staging or recovery", file: file, line: line)

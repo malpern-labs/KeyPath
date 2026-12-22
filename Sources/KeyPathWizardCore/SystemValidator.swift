@@ -78,7 +78,7 @@ public final class SystemValidator: WizardSystemValidating {
                 kanataProcessRunning: running, kanataTCPResponding: responding,
                 kanataRunning: running && responding,
                 kanataInputCaptureReady: running,
-                activeRuntimePathTitle: String(localized: "Driverless session runtime"),
+                activeRuntimePathTitle: String(localized: "KeyPath runtime"),
                 activeRuntimePathDetail: String(localized: "Current user · KeyPath app identity · session event tap")
             ),
             compatibility: SystemCompatibilityStatus(macOSVersion: ProcessInfo.processInfo.operatingSystemVersionString),

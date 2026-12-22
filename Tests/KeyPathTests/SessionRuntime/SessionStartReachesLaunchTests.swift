@@ -22,7 +22,7 @@ final class SessionStartReachesLaunchTests: KeyPathTestCase {
 
         XCTAssertFalse(started, "Launches are disabled in unit tests")
         XCTAssertEqual(errors.count, 1)
-        XCTAssertTrue(errors.first?.hasPrefix("Driverless runtime launch failed") == true,
+        XCTAssertTrue(errors.first?.hasPrefix("Remapping failed to launch") == true,
                       "Expected the start to reach launch, got \(errors)")
     }
 }

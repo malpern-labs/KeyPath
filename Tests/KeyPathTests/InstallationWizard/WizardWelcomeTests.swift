@@ -72,7 +72,7 @@ final class WizardWelcomeTests: XCTestCase {
     func testNextPageFromWelcomeWithStoppedRuntimeLandsOnSummary() {
         let runtimeIssue = WizardIssue(
             identifier: .daemon, severity: .error, category: .daemon,
-            title: "Start driverless remapping", description: "The session keyboard runtime is stopped or not ready.",
+            title: "Start remapping", description: "Remapping is stopped or not ready.",
             autoFixAction: .startSessionRuntime, userAction: "Start the keyboard service"
         )
         let next = WizardRouter.nextPage(

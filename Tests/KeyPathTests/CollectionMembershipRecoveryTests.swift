@@ -165,7 +165,7 @@ final class CollectionMembershipRecoveryTests: KeyPathTestCase {
         XCTAssertEqual(try files(), before)
         XCTAssertEqual(viewModel.ruleCollections.first { $0.id == unsupported.id }?.isEnabled, false)
         XCTAssertEqual(viewModel.toastType, .error)
-        XCTAssertTrue(viewModel.toastMessage?.contains("driverless session") == true)
+        XCTAssertTrue(viewModel.toastMessage?.contains("cannot run this configuration") == true)
     }
 
     func testRuntimeReturnsRejectionAndRefreshesRestoredMappings() async throws {

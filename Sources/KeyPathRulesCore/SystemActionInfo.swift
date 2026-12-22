@@ -50,7 +50,7 @@ public struct SystemActionInfo: Equatable, Hashable, Identifiable, Sendable {
     }
 
     public static let driverlessMediaUnavailableReason =
-        String(localized: "Media and brightness remapping is not supported in driverless mode.")
+        String(localized: "Media and brightness remapping is not supported.")
 
     public var isSystemAction: Bool {
         if case .pushMessage = output { return true }

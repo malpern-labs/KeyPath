@@ -319,7 +319,7 @@ final class ServiceLifecycleCoordinatorTests: KeyPathTestCase {
         coordinator.testSessionStart = { _ in XCTFail("must not launch"); return true }
         let started = await coordinator.startKanata(reason: "unsupported config")
         XCTAssertFalse(started)
-        let expected = "This configuration cannot run in the driverless session. Louder sends volu, which the current backend can't send. "
+        let expected = "KeyPath cannot run this configuration. Louder sends volu, which the current backend can't send. "
             + "Turn that rule off or change it, then retry; existing rules were preserved. (Validator: unsupported output key volu.)"
         XCTAssertEqual(surfaced, expected)
         XCTAssertEqual(coordinator.sessionConfigurationRefusal, expected)

@@ -265,7 +265,7 @@ class MainAppStateController {
 
         var title: String {
             switch self {
-            case .configuration: String(localized: "Configuration cannot run in driverless mode")
+            case .configuration: String(localized: "Configuration cannot run")
             case .recovery: String(localized: "Keyboard recovery requires attention")
             }
         }

@@ -37,7 +37,7 @@ final class InstallerEngineDriverlessExecutionTests: KeyPathTestCase {
                                    initialPostconditionStates: [.runtimeReadyOrApprovalPending: false])
             let report = await engine.execute(plan: plan)
             XCTAssertFalse(report.success, "Malformed recipe must never execute")
-            XCTAssertTrue(report.failureReason?.contains("unavailable in the driverless build") ?? false)
+            XCTAssertTrue(report.failureReason?.contains("unavailable in this build") ?? false)
             XCTAssertTrue(report.executedRecipes.isEmpty)
             XCTAssertNotNil(report.finalContext)
         }

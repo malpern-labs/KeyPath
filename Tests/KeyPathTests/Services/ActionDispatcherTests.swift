@@ -504,7 +504,7 @@ struct ActionDispatcherSystemWindowTests {
             let result = dispatcher.dispatch(uri)
             if case let .failed(action, error) = result {
                 #expect(action == "system")
-                #expect(error.localizedDescription.contains("unavailable in the driverless build"))
+                #expect(error.localizedDescription.contains("Helper repair is unavailable"))
             } else {
                 Issue.record("Retired helper repair must fail")
             }

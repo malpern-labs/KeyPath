@@ -230,7 +230,7 @@ final class CLIOutputSnapshotTests: XCTestCase {
             runtimeKeyAccess: true,
             kanataBinaryInstalled: true,
             kanataRunning: true,
-            activeRuntimePathTitle: "Driverless session runtime",
+            activeRuntimePathTitle: "KeyPath runtime",
             activeRuntimePathDetail: "Running",
             hasConflicts: false,
             timestamp: fixedDate

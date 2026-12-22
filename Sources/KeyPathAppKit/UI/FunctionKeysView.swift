@@ -173,7 +173,7 @@ private struct DisplayModeToggle: View {
                     title: String(localized: "Media Keys"),
                     subtitle: FunctionKeyMode.mediaUnavailableReason == nil
                         ? String(localized: "Brightness, volume, and playback")
-                        : String(localized: "Unsupported in driverless mode"),
+                        : String(localized: "Not supported"),
                     isSelected: showMediaKeys
                 ) {
                     guard FunctionKeyMode.media.isSupportedInDriverlessSession else { return }

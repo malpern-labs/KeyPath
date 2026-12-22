@@ -45,7 +45,7 @@ public enum SystemInspector {
         if context.services.kanataRuntimeReadiness.isReady { return (.active, []) }
         return (.serviceNotRunning, [WizardIssue(
             identifier: .daemon, severity: .error, category: .daemon,
-            title: String(localized: "Start driverless remapping"), description: String(localized: "The session keyboard runtime is stopped or not ready."),
+            title: String(localized: "Start remapping"), description: String(localized: "Remapping is stopped or not ready."),
             autoFixAction: .startSessionRuntime, userAction: String(localized: "Start the keyboard service")
         )])
     }

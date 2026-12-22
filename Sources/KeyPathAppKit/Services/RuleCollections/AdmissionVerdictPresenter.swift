@@ -72,7 +72,7 @@ enum AdmissionVerdictPresenter {
         case .capsLockInput:
             String(localized: "\(subject) needs Caps Lock as an input.")
         case .deviceTargeting:
-            String(localized: "\(subject) targets specific keyboards, which isn't supported in driverless mode.")
+            String(localized: "\(subject) targets specific keyboards, which isn't supported yet.")
         case let .externalApp(app, _):
             String(localized: "\(subject) needs \(app) installed.")
         }

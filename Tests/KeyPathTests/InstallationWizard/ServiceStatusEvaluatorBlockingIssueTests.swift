@@ -9,7 +9,7 @@ final class ServiceStatusEvaluatorBlockingIssueTests: XCTestCase {
     func testDaemonError_serviceStatusIsFailed_notRunning() {
         let issue = WizardIssue(
             identifier: .daemon, severity: .error, category: .daemon,
-            title: "Start driverless remapping", description: "", autoFixAction: .startSessionRuntime, userAction: nil
+            title: "Start remapping", description: "", autoFixAction: .startSessionRuntime, userAction: nil
         )
         let status = ServiceStatusEvaluator.evaluate(
             kanataIsRunning: true,
@@ -19,7 +19,7 @@ final class ServiceStatusEvaluatorBlockingIssueTests: XCTestCase {
         guard case let .failed(message) = status else {
             return XCTFail("A daemon error should render the service as failed, not running")
         }
-        XCTAssertEqual(message, "Start driverless remapping")
+        XCTAssertEqual(message, "Start remapping")
     }
 
     func testTimeoutWarning_doesNotBlockServiceStatus() {

@@ -96,7 +96,7 @@ struct WindowSnappingActivationModeTests {
         #expect(reloads == 0)
         #expect(manager.ruleCollections == beforeCollections)
         #expect(try Data(contentsOf: directory.appendingPathComponent("RuleCollections.json")) == before)
-        #expect(errors.contains { $0.contains("driverless session") })
+        #expect(errors.contains { $0.contains("cannot run this configuration") })
         #expect(!FileManager.default.fileExists(atPath: RecoverableRuleWrite.journalURL(directory).path))
         #expect(!FileManager.default.fileExists(atPath: manager.configurationService.configurationPath))
     }

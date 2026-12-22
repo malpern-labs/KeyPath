@@ -135,7 +135,7 @@ final class GeneratedSessionProfileEligibilityTests: KeyPathTestCase {
             try await service.writeConfigurationContent("(defsrc caps)(deflayer base fn)")
             XCTFail("Unsupported Caps output must fail before writing")
         } catch {
-            XCTAssertTrue(error.localizedDescription.contains("driverless session"), error.localizedDescription)
+            XCTAssertTrue(error.localizedDescription.contains("cannot run this configuration"), error.localizedDescription)
         }
         var staged = false
         service.onWillStageConfigurationWrite = { _ in staged = true }
@@ -148,7 +148,7 @@ final class GeneratedSessionProfileEligibilityTests: KeyPathTestCase {
             }
             XCTFail("Unsupported output must fail before staging")
         } catch {
-            XCTAssertTrue(error.localizedDescription.contains("driverless session"), error.localizedDescription)
+            XCTAssertTrue(error.localizedDescription.contains("cannot run this configuration"), error.localizedDescription)
         }
         XCTAssertFalse(staged, "Rejected candidates must not reach the staging callback")
         XCTAssertEqual(try String(contentsOfFile: service.configurationPath, encoding: .utf8), existing)
@@ -181,7 +181,7 @@ final class GeneratedSessionProfileEligibilityTests: KeyPathTestCase {
             try await service.requireSessionEligibleConfiguration(candidate)
             XCTFail("Unsupported included actions must be rejected")
         } catch {
-            XCTAssertTrue(error.localizedDescription.contains("driverless session"))
+            XCTAssertTrue(error.localizedDescription.contains("cannot run this configuration"))
         }
         let remaining = try FileManager.default.contentsOfDirectory(atPath: directory.path)
         XCTAssertEqual(remaining, ["mapping.kbd"], "Validation must remove its temporary candidate")

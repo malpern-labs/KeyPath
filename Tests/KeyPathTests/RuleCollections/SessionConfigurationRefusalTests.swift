@@ -41,7 +41,7 @@ final class SessionConfigurationRefusalTests: KeyPathTestCase {
 
     func testInvalidWithoutAttributionKeepsTheValidatorReason() {
         let message = SessionConfigurationRefusal.message(.invalid(reason: "unsupported output key volu"))
-        XCTAssertEqual(message, "This configuration cannot run in the driverless session: unsupported output key volu. "
+        XCTAssertEqual(message, "KeyPath cannot run this configuration: unsupported output key volu. "
             + "Edit the configuration and retry; existing rules were preserved.")
     }
 
@@ -50,7 +50,7 @@ final class SessionConfigurationRefusalTests: KeyPathTestCase {
             .invalid(reason: "unsupported output key volu"),
             attribution: ["Louder sends Volume Up, which the current backend can't send."]
         )
-        XCTAssertEqual(message, "This configuration cannot run in the driverless session. "
+        XCTAssertEqual(message, "KeyPath cannot run this configuration. "
             + "Louder sends Volume Up, which the current backend can't send. "
             + "Turn that rule off or change it, then retry; existing rules were preserved. "
             + "(Validator: unsupported output key volu.)")
@@ -58,7 +58,7 @@ final class SessionConfigurationRefusalTests: KeyPathTestCase {
 
     func testUnavailableIsNotARefusal() {
         let message = SessionConfigurationRefusal.message(.unavailable(reason: "bridge library missing"), attribution: ["ignored"]) ?? ""
-        XCTAssertTrue(message.hasPrefix("Driverless configuration validation is unavailable: bridge library missing."), message)
+        XCTAssertTrue(message.hasPrefix("Configuration validation is unavailable: bridge library missing."), message)
         XCTAssertFalse(message.contains("cannot run"))
         XCTAssertFalse(message.contains("ignored"))
     }
