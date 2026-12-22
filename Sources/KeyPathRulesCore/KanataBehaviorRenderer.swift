@@ -150,8 +150,12 @@ public enum KanataBehaviorRenderer {
             return "_"
         }
 
+        // A step with no action still has to hold its place, or every later
+        // step fires one tap early. Rules saved before the Mapper refused
+        // this can contain one.
         let actions = td.steps.map { step in
-            convertAction(step.action, hyperLinkedLayerInfos: hyperLinkedLayerInfos)
+            let rendered = convertAction(step.action, hyperLinkedLayerInfos: hyperLinkedLayerInfos)
+            return rendered.trimmingCharacters(in: .whitespaces).isEmpty ? "XX" : rendered
         }
 
         // Kanata tap-dance syntax: (tap-dance timeout (action1 action2 ...))
