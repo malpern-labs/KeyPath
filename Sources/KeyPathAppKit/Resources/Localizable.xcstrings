@@ -4437,6 +4437,16 @@
         }
       }
     },
+    "A key can have a Hold action or multi-tap actions, not both. Clear one to save." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1つのキーに設定できるのは、長押しのアクションか複数回タップのアクションのどちらか一方です。保存するには、どちらかを消去してください。"
+          }
+        }
+      }
+    },
     "A key can only have one action assigned." : {
       "localizations" : {
         "ja" : {
@@ -4579,6 +4589,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "小さな練習用メニュー"
+          }
+        }
+      }
+    },
+    "A Triple Tap needs a Double Tap action too. Set one to save." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トリプルタップにはダブルタップのアクションも必要です。保存するには、ダブルタップを設定してください。"
           }
         }
       }
