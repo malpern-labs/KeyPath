@@ -121,6 +121,15 @@ final class MapperBehaviorCapabilityProbeTests: KeyPathTestCase {
                 }
             }
         }
+        // The validator must be able to say no, or "engine-valid" above means nothing.
+        let control = try await makeFixture()
+        defer { try? FileManager.default.removeItem(at: control.directory) }
+        let good = try String(contentsOfFile: control.service.configurationPath, encoding: .utf8)
+        let goodResult = await control.service.validateConfiguration(good)
+        let badResult = await control.service.validateConfiguration(good + "\n(defalias probe_bad (layer-while-held no_such_layer_xyz))\n")
+        print("CONTROL|baseline valid=\(goodResult.isValid)|unknown layer valid=\(badResult.isValid)|\(badResult.errors.first?.prefix(120) ?? "")")
+        XCTAssertTrue(goodResult.isValid)
+        XCTAssertFalse(badResult.isValid, "the engine validator accepted an unknown layer")
         for line in lines {
             print(line)
         }
