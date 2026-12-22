@@ -161,8 +161,9 @@ extension StatusSettingsTabView {
 
     /// A stopped runtime says why when it knows, instead of only how to start it.
     static func stoppedMessage(lastError: String?) -> String {
-        guard let lastError, !lastError.isEmpty else { return String(localized: "Runtime is stopped. Use the switch above to turn it on.") }
-        return String(localized: "Runtime is stopped. \(lastError)")
+        guard let lastError, !lastError.isEmpty else { return String(localized: "Remapping is stopped. Use the switch above to turn it on.") }
+        // The reason already says what stopped; a prefix here repeated it ("Runtime is stopped. Remapping stopped…").
+        return lastError
     }
 
     var serviceStatusDetail: StatusDetail {
