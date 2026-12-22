@@ -37,8 +37,8 @@ available, you can also turn off the conflicting rule or switch packs.
 
 ### Caps Lock Remap
 
-> Driverless KeyPath automatically prepares Caps Lock when exactly one
-> compatible keyboard is available. This reserves F18.
+> KeyPath automatically prepares Caps Lock on every compatible
+> connected keyboard. This reserves F18.
 > See [behavior and limitations]({{ '/guides/driverless-caps-lock/' | relative_url }})
 > before relying on these recipes.
 
