@@ -150,6 +150,15 @@ final class MapperMultiTapSaveTests: KeyPathTestCase {
             XCTAssertTrue(generated.contains("(tap-dance 200 (esc XX tab))"), "the empty second step lost its place")
             let validation = await fixture.service.validateConfiguration(generated)
             XCTAssertTrue(validation.isValid, validation.errors.first ?? "")
+
+            // An empty step at the end renders as it always did.
+            let trailing = TapDanceBehavior(windowMs: 200, steps: Array(dance.steps.prefix(2)))
+            let trailingRule = CustomRule(input: "f", action: .keystroke(key: "esc"), behavior: .tapOrTapDance(.tapDance(trailing)))
+            try await fixture.service.saveRuleState(
+                ruleCollections: [], customRules: [trailingRule],
+                collectionStore: fixture.collections, customStore: fixture.rules
+            )
+            XCTAssertFalse(config(fixture).contains("XX)"), "a trailing empty step gained a placeholder")
         }
     }
 }
