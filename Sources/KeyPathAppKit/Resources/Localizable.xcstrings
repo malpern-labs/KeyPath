@@ -30343,6 +30343,16 @@
         }
       }
     },
+    "Remapping is stopped. %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リマッピングは停止しています。%@"
+          }
+        }
+      }
+    },
     "Remapping is stopped. Use the switch above to turn it on." : {
       "localizations" : {
         "ja" : {
@@ -30382,6 +30392,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "リマッピングは一時停止中です。サービスを再開するには、設定 -> ステータスを開いてください。"
+          }
+        }
+      }
+    },
+    "Remapping stopped" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リマッピングが停止しました"
           }
         }
       }
