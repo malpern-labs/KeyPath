@@ -1587,19 +1587,15 @@
         }
       }
     },
-    "%@ targets specific keyboards, which isn't supported in driverless mode." : {
-      "extractionState" : "stale",
+    "%@ targets specific keyboards, which isn't supported yet." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@は特定のキーボードを対象としていますが、ドライバレスモードではサポートされていません。"
+            "value" : "%@は特定のキーボードを対象としていますが、まだサポートされていません。"
           }
         }
       }
-    },
-    "%@ targets specific keyboards, which isn't supported yet." : {
-
     },
     "%@ The previous configuration could not be restored; a minimal safe file was written. %@" : {
       "localizations" : {
@@ -2818,6 +2814,12 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$lld of %2$lld mappings. The rest turn on a layer you left out"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld件中%1$lld件のマッピング。残りは除外したレイヤーをオンにします"
           }
         }
       }
@@ -10827,15 +10829,11 @@
       }
     },
     "Configuration cannot run" : {
-
-    },
-    "Configuration cannot run in driverless mode" : {
-      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この構成はドライバレスモードでは実行できません"
+            "value" : "この構成は実行できません"
           }
         }
       }
@@ -11065,7 +11063,14 @@
       }
     },
     "Configuration validation is unavailable: %@. Retry once validation is available; existing rules were preserved." : {
-
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "構成の検証は利用できません: %@。検証が利用可能になってから再試行してください。既存のルールは保持されています。"
+          }
+        }
+      }
     },
     "Configure home row key %@" : {
       "localizations" : {
@@ -11850,7 +11855,14 @@
       }
     },
     "Couldn't reach the QMK keyboard library. Check your internet connection and try again." : {
-
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QMKキーボードライブラリに接続できませんでした。インターネット接続を確認して、もう一度お試しください。"
+          }
+        }
+      }
     },
     "Couldn't save the change. Another rule may be conflicting on %@." : {
       "localizations" : {
@@ -13883,83 +13895,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ドライバが読み込まれていません: %@"
-          }
-        }
-      }
-    },
-    "Driverless configuration validation is unavailable: %@. Retry once validation is available; existing rules were preserved." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ドライバレスの構成検証は利用できません: %@。検証が利用可能になってから再試行してください。既存のルールは保持されています。"
-          }
-        }
-      }
-    },
-    "Driverless remapping stopped after its heartbeat was lost. Restart to recover." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ハートビートが失われたため、ドライバレスリマッピングが停止しました。再起動して復旧してください。"
-          }
-        }
-      }
-    },
-    "Driverless remapping stopped. Original keyboard input remains available. %@" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ドライバレスリマッピングが停止しました。元のキーボード入力は引き続き使用できます。%@"
-          }
-        }
-      }
-    },
-    "Driverless runtime could not start: %@" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ドライバレスランタイムを開始できませんでした: %@"
-          }
-        }
-      }
-    },
-    "Driverless runtime launch failed: %@" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ドライバレスランタイムの起動に失敗しました: %@"
-          }
-        }
-      }
-    },
-    "Driverless session runtime" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ドライバレスセッションランタイム"
-          }
-        }
-      }
-    },
-    "Driverless uninstall requires a settings backup and does not remove shared system components." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ドライバレスのアンインストールには設定のバックアップが必要で、共有システムコンポーネントは削除されません。"
           }
         }
       }
@@ -16898,7 +16833,14 @@
       }
     },
     "Getting %@…" : {
-
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を取得中…"
+          }
+        }
+      }
     },
     "Getting Started" : {
       "comment" : "Help sidebar group",
@@ -17302,19 +17244,15 @@
         }
       }
     },
-    "Helper repair is unavailable in the driverless build." : {
-      "extractionState" : "stale",
+    "Helper repair is unavailable: this build has no helper." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ドライバレスビルドではヘルパーを修復できません。"
+            "value" : "ヘルパーを修復できません。このビルドにはヘルパーがありません。"
           }
         }
       }
-    },
-    "Helper repair is unavailable: this build has no helper." : {
-
     },
     "Helpful Tools:" : {
       "extractionState" : "stale",
@@ -21526,7 +21464,14 @@
       }
     },
     "KeyPath cannot run this configuration: %@. Edit the configuration and retry; existing rules were preserved." : {
-
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KeyPathはこの構成を実行できません: %@。構成を編集して再試行してください。既存のルールは保持されました。"
+          }
+        }
+      }
     },
     "KeyPath cannot run this configuration. %@ Turn that rule off or change it, then retry; existing rules were preserved. (Validator: %@.)" : {
       "localizations" : {
@@ -21534,6 +21479,12 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "KeyPath cannot run this configuration. %1$@ Turn that rule off or change it, then retry; existing rules were preserved. (Validator: %2$@.)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KeyPathはこの構成を実行できません。%1$@ そのルールをオフにするか変更してから再試行してください。既存のルールは保持されました。(バリデータ: %2$@)"
           }
         }
       }
@@ -21963,7 +21914,14 @@
       }
     },
     "KeyPath runtime" : {
-
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KeyPathランタイム"
+          }
+        }
+      }
     },
     "KeyPath Runtime" : {
       "localizations" : {
@@ -24176,19 +24134,15 @@
         }
       }
     },
-    "Media and brightness remapping is not supported in driverless mode." : {
-      "extractionState" : "stale",
+    "Media and brightness remapping is not supported." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ドライバレスモードでは、メディアキーと明るさのリマッピングに対応していません。"
+            "value" : "メディアキーと明るさのリマッピングには対応していません。"
           }
         }
       }
-    },
-    "Media and brightness remapping is not supported." : {
-
     },
     "Media Keys" : {
       "localizations" : {
@@ -26082,7 +26036,14 @@
       }
     },
     "Not imported: this key turns on a layer you left out" : {
-
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "読み込まれません: このキーは除外したレイヤーをオンにします"
+          }
+        }
+      }
     },
     "Not installed" : {
       "localizations" : {
@@ -26163,7 +26124,14 @@
       }
     },
     "Not supported" : {
-
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "非対応"
+          }
+        }
+      }
     },
     "Not yet verified: %@. Retry setup to check current access." : {
       "localizations" : {
@@ -30323,24 +30291,34 @@
       }
     },
     "Remapping applies to all connected keyboards. Choosing which keyboards to remap is not available yet." : {
-
-    },
-    "Remapping applies to all connected keyboards. Choosing which keyboards to remap is not supported in driverless mode." : {
-      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "リマッピングは接続中のすべてのキーボードに適用されます。ドライバレスモードでは、リマップするキーボードを選択できません。"
+            "value" : "リマッピングは接続中のすべてのキーボードに適用されます。リマップするキーボードの選択はまだ利用できません。"
           }
         }
       }
     },
     "Remapping could not start: %@" : {
-
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リマッピングを開始できませんでした: %@"
+          }
+        }
+      }
     },
     "Remapping failed to launch: %@" : {
-
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リマッピングの起動に失敗しました: %@"
+          }
+        }
+      }
     },
     "Remapping is paused during secure typing." : {
       "localizations" : {
@@ -30356,7 +30334,14 @@
 
     },
     "Remapping is stopped or not ready." : {
-
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リマッピングが停止しているか、準備ができていません。"
+          }
+        }
+      }
     },
     "Remapping is waiting because macOS reports the %@ key as held down. Press and release it to resume." : {
       "localizations" : {
@@ -30392,13 +30377,27 @@
       }
     },
     "Remapping stopped after its heartbeat was lost. Restart to recover." : {
-
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハートビートが失われたため、リマッピングが停止しました。再起動して復旧してください。"
+          }
+        }
+      }
     },
     "Remapping stopped after three restart attempts in ten minutes. Release your keys and turn remapping back on in Settings → Status." : {
 
     },
     "Remapping stopped. Original keyboard input remains available. %@" : {
-
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リマッピングが停止しました。元のキーボード入力は引き続き使用できます。%@"
+          }
+        }
+      }
     },
     "Remapping will resume when your keyboard session is ready." : {
       "localizations" : {
@@ -35095,17 +35094,6 @@
         }
       }
     },
-    "Start driverless remapping" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ドライバレスのリマッピングを開始"
-          }
-        }
-      }
-    },
     "Start failed: %@" : {
       "localizations" : {
         "ja" : {
@@ -35187,7 +35175,14 @@
 
     },
     "Start remapping" : {
-
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リマッピングを開始"
+          }
+        }
+      }
     },
     "Start Remapping Engine" : {
       "localizations" : {
@@ -37697,17 +37692,6 @@
         }
       }
     },
-    "The session keyboard runtime is stopped or not ready." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "セッションのキーボードランタイムが停止しているか、準備ができていません。"
-          }
-        }
-      }
-    },
     "The shortcut could not be saved. Reopen the launcher and try again." : {
       "localizations" : {
         "ja" : {
@@ -37942,34 +37926,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "この変更は先に確認が必要です"
-          }
-        }
-      }
-    },
-    "This configuration cannot run in the driverless session: %@. Edit the configuration and retry; existing rules were preserved." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この構成はドライバレスセッションでは実行できません: %@。構成を編集して再試行してください。既存のルールは保持されました。"
-          }
-        }
-      }
-    },
-    "This configuration cannot run in the driverless session. %@ Turn that rule off or change it, then retry; existing rules were preserved. (Validator: %@.)" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "This configuration cannot run in the driverless session. %1$@ Turn that rule off or change it, then retry; existing rules were preserved. (Validator: %2$@.)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この構成はドライバレスセッションでは実行できません。%1$@ そのルールをオフにするか変更してから再試行してください。既存のルールは保持されました。(バリデータ: %2$@)"
           }
         }
       }
@@ -39862,7 +39818,14 @@
       }
     },
     "Uninstall requires a settings backup and does not remove shared system components." : {
-
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アンインストールには設定のバックアップが必要で、共有システムコンポーネントは削除されません。"
+          }
+        }
+      }
     },
     "unknown" : {
       "comment" : "VoiceOver permission status value",
@@ -40148,17 +40111,6 @@
     },
     "Unsupported condition on an output action: %@" : {
 
-    },
-    "Unsupported in driverless mode" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ドライバレスモードでは非対応"
-          }
-        }
-      }
     },
     "Unsupported key type (pointing button or unknown)" : {
       "localizations" : {
