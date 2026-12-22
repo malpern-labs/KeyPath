@@ -1588,6 +1588,7 @@
       }
     },
     "%@ targets specific keyboards, which isn't supported in driverless mode." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -1596,6 +1597,9 @@
           }
         }
       }
+    },
+    "%@ targets specific keyboards, which isn't supported yet." : {
+
     },
     "%@ The previous configuration could not be restored; a minimal safe file was written. %@" : {
       "localizations" : {
@@ -10822,7 +10826,11 @@
         }
       }
     },
+    "Configuration cannot run" : {
+
+    },
     "Configuration cannot run in driverless mode" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -11055,6 +11063,9 @@
           }
         }
       }
+    },
+    "Configuration validation is unavailable: %@. Retry once validation is available; existing rules were preserved." : {
+
     },
     "Configure home row key %@" : {
       "localizations" : {
@@ -13877,6 +13888,7 @@
       }
     },
     "Driverless configuration validation is unavailable: %@. Retry once validation is available; existing rules were preserved." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -13887,6 +13899,7 @@
       }
     },
     "Driverless remapping stopped after its heartbeat was lost. Restart to recover." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -13897,6 +13910,7 @@
       }
     },
     "Driverless remapping stopped. Original keyboard input remains available. %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -13907,6 +13921,7 @@
       }
     },
     "Driverless runtime could not start: %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -13917,6 +13932,7 @@
       }
     },
     "Driverless runtime launch failed: %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -13927,6 +13943,7 @@
       }
     },
     "Driverless session runtime" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -13937,6 +13954,7 @@
       }
     },
     "Driverless uninstall requires a settings backup and does not remove shared system components." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -17285,6 +17303,7 @@
       }
     },
     "Helper repair is unavailable in the driverless build." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -17293,6 +17312,9 @@
           }
         }
       }
+    },
+    "Helper repair is unavailable: this build has no helper." : {
+
     },
     "Helpful Tools:" : {
       "extractionState" : "stale",
@@ -21503,6 +21525,19 @@
         }
       }
     },
+    "KeyPath cannot run this configuration: %@. Edit the configuration and retry; existing rules were preserved." : {
+
+    },
+    "KeyPath cannot run this configuration. %@ Turn that rule off or change it, then retry; existing rules were preserved. (Validator: %@.)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "KeyPath cannot run this configuration. %1$@ Turn that rule off or change it, then retry; existing rules were preserved. (Validator: %2$@.)"
+          }
+        }
+      }
+    },
     "KeyPath could no longer verify its Caps Lock mapping on the chosen keyboard, so it stopped and restored it. If another app changed Caps Lock, or a second identical keyboard is connected, fix that, then quit and reopen KeyPath." : {
       "localizations" : {
         "ja" : {
@@ -21926,6 +21961,9 @@
           }
         }
       }
+    },
+    "KeyPath runtime" : {
+
     },
     "KeyPath Runtime" : {
       "localizations" : {
@@ -24139,6 +24177,7 @@
       }
     },
     "Media and brightness remapping is not supported in driverless mode." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -24147,6 +24186,9 @@
           }
         }
       }
+    },
+    "Media and brightness remapping is not supported." : {
+
     },
     "Media Keys" : {
       "localizations" : {
@@ -26119,6 +26161,9 @@
           }
         }
       }
+    },
+    "Not supported" : {
+
     },
     "Not yet verified: %@. Retry setup to check current access." : {
       "localizations" : {
@@ -30277,7 +30322,11 @@
         }
       }
     },
+    "Remapping applies to all connected keyboards. Choosing which keyboards to remap is not available yet." : {
+
+    },
     "Remapping applies to all connected keyboards. Choosing which keyboards to remap is not supported in driverless mode." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -30286,6 +30335,12 @@
           }
         }
       }
+    },
+    "Remapping could not start: %@" : {
+
+    },
+    "Remapping failed to launch: %@" : {
+
     },
     "Remapping is paused during secure typing." : {
       "localizations" : {
@@ -30298,6 +30353,9 @@
       }
     },
     "Remapping is paused. Press Escape to stop." : {
+
+    },
+    "Remapping is stopped or not ready." : {
 
     },
     "Remapping is waiting because macOS reports the %@ key as held down. Press and release it to resume." : {
@@ -30333,7 +30391,13 @@
         }
       }
     },
+    "Remapping stopped after its heartbeat was lost. Restart to recover." : {
+
+    },
     "Remapping stopped after three restart attempts in ten minutes. Release your keys and turn remapping back on in Settings → Status." : {
+
+    },
+    "Remapping stopped. Original keyboard input remains available. %@" : {
 
     },
     "Remapping will resume when your keyboard session is ready." : {
@@ -35032,6 +35096,7 @@
       }
     },
     "Start driverless remapping" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -35119,6 +35184,9 @@
       }
     },
     "Start Practice" : {
+
+    },
+    "Start remapping" : {
 
     },
     "Start Remapping Engine" : {
@@ -37630,6 +37698,7 @@
       }
     },
     "The session keyboard runtime is stopped or not ready." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -37878,6 +37947,7 @@
       }
     },
     "This configuration cannot run in the driverless session: %@. Edit the configuration and retry; existing rules were preserved." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -37888,6 +37958,7 @@
       }
     },
     "This configuration cannot run in the driverless session. %@ Turn that rule off or change it, then retry; existing rules were preserved. (Validator: %@.)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -39790,6 +39861,9 @@
         }
       }
     },
+    "Uninstall requires a settings backup and does not remove shared system components." : {
+
+    },
     "unknown" : {
       "comment" : "VoiceOver permission status value",
       "localizations" : {
@@ -40076,6 +40150,7 @@
 
     },
     "Unsupported in driverless mode" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
