@@ -114,5 +114,8 @@ final class SessionFailureRecoveryMessageTests: XCTestCase {
         XCTAssertEqual(StatusSettingsTabView.stoppedMessage(lastError: "Remapping stopped. Original keyboard input remains available."),
                        "Remapping stopped. Original keyboard input remains available.",
                        "The reason stands alone, with no prefix that repeats it")
+        XCTAssertEqual(StatusSettingsTabView.stoppedMessage(lastError: "Keyboard cleanup is still finishing."),
+                       "Remapping is stopped. Keyboard cleanup is still finishing.",
+                       "A reason that does not say remapping stopped keeps the lead-in")
     }
 }
