@@ -70,26 +70,16 @@ struct KeyboardSelectionGridView: View {
             searchBar
 
             // Content: search results or layout grid
-            if !searchText.isEmpty {
-                searchResultsView
-                    .id(refreshTrigger) // Only refresh search results
-            } else {
-                layoutGridView
+            Group {
+                if !searchText.isEmpty {
+                    searchResultsView
+                        .id(refreshTrigger) // Only refresh search results
+                } else {
+                    layoutGridView
+                }
             }
-        }
-        .overlay(alignment: .top) {
-            if let importingName {
-                QMKImportProgressView(name: importingName)
-                    .padding(.top, 8)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-                    .zIndex(1000)
-            } else if let message = importToastMessage {
-                ToastView(message: message, type: importToastType)
-                    .padding(.top, 8)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-                    .zIndex(1000)
-                    .accessibilityIdentifier("import-toast-message")
-            }
+            // Over the content, not the whole stack, so a message never covers the search field.
+            .overlay(alignment: .top) { importFeedback }
         }
         .animation(.spring(response: 0.3, dampingFraction: 0.8), value: importToastMessage)
         .animation(.spring(response: 0.3, dampingFraction: 0.8), value: importingName)
@@ -117,6 +107,22 @@ struct KeyboardSelectionGridView: View {
     }
 
     // MARK: - Search Bar
+
+    @ViewBuilder
+    private var importFeedback: some View {
+        if let importingName {
+            QMKImportProgressView(name: importingName)
+                .padding(.top, 8)
+                .transition(.move(edge: .top).combined(with: .opacity))
+                .zIndex(1000)
+        } else if let message = importToastMessage {
+            ToastView(message: message, type: importToastType)
+                .padding(.top, 8)
+                .transition(.move(edge: .top).combined(with: .opacity))
+                .zIndex(1000)
+                .accessibilityIdentifier("import-toast-message")
+        }
+    }
 
     private var searchBar: some View {
         HStack(spacing: 6) {

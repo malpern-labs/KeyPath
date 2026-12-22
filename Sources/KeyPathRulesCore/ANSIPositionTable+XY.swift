@@ -272,8 +272,11 @@ extension ANSIPositionTable {
         // Find spacebar: widest key (must be ≥ 3u to be unambiguous)
         let spaceIdx = coreKeys.enumerated().max(by: { $0.element.width < $1.element.width })?.offset
         guard let spaceIdx, coreKeys[spaceIdx].width >= 2.5 else {
-            // Can't identify spacebar — fall back to index-based
-            return mapRowByIndex(sorted, template: modRowFull, usedKeyCodes: &usedKeyCodes)
+            // No spacebar to anchor on (thumb clusters, ortho grids): position says nothing about
+            // what these keys do, so leave them unlabelled instead of guessing modifiers.
+            return sorted.map {
+                KeyMapping(index: $0.index, keyCode: PhysicalKey.placeholderKeyCode(for: $0.index), label: "?")
+            }
         }
 
         var result: [KeyMapping] = []
