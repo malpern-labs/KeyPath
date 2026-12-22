@@ -49,7 +49,7 @@ The remapping engine sits between your keyboard and your apps, transforming keys
 
 ---
 
-## Permissions in the driverless version
+## Permissions
 
 KeyPath.app starts Kanata as a worker under your account. It needs one permission for remapping in your signed-in session. It installs no keyboard driver or privileged service.
 
@@ -73,7 +73,7 @@ Previously granted Full Disk Access is not automatically revoked by this change.
 
 ### Secure Input boundary
 
-Driverless remapping is unavailable in protected password-entry and Secure Input contexts. Normal password entry remains available through macOS; this version does not promise remapping in those contexts.
+Remapping is unavailable in protected password-entry and Secure Input contexts. Normal password entry remains available through macOS; this version does not promise remapping in those contexts.
 
 ---
 
@@ -157,7 +157,7 @@ Earlier builds used a local network port (`localhost:37001`) that any program on
 
 ### Can KeyPath see my passwords?
 
-The driverless runtime does not provide remapping in protected password-entry or Secure Input contexts. Do not rely on a remapped key for entering passwords.
+KeyPath does not provide remapping in protected password-entry or Secure Input contexts. Do not rely on a remapped key for entering passwords.
 
 ### Does KeyPath work offline?
 
@@ -171,13 +171,13 @@ Yes. [The full source code is on GitHub](https://github.com/malpern-labs/KeyPath
 
 Yes. KeyPath no longer requests or uses Full Disk Access. Browser-history import and direct permission-database inspection have been removed.
 
-### How do I remove the driverless app and saved rules?
+### How do I remove KeyPath and my saved rules?
 
 Use **Settings → Repair/Remove → Uninstall KeyPath**. KeyPath saves a backup in Downloads, removes your rules and preferences, disables launch at login, and moves the app to the Trash. Local diagnostic logs remain in `~/Library/Logs/KeyPath/`. Moving only the app to the Trash leaves settings behind. Uninstall does not revoke macOS permission grants or remove drivers installed by other apps.
 
 ### What about the VirtualHID driver?
 
-The driverless version does not install or use the Karabiner VirtualHIDDevice driver. Existing driver installations belonging to other apps are separate.
+KeyPath does not install or use the Karabiner VirtualHIDDevice driver. Existing driver installations belonging to other apps are separate.
 
 ### What about keyboard analytics or AI features?
 
@@ -190,7 +190,7 @@ Keyboard usage analytics are available in **Activity Insights**, a built-in plug
 | | KeyPath | Karabiner-Elements | QMK Firmware |
 |---|---|---|---|
 | Sees all keystrokes | No — Secure Input boundary | Yes | Yes (on-keyboard) |
-| Runs as root | No (driverless session) | Yes (event tap daemon) | N/A (firmware) |
+| Runs as root | No (runs under your account) | Yes (event tap daemon) | N/A (firmware) |
 | Telemetry | No uploads; optional local Insights | None | None |
 | Open source | Yes (MIT) | Yes (Public Domain) | Yes (GPL) |
 | Network access | Help content refresh; daily update check (can be turned off) | Optional updates | None |

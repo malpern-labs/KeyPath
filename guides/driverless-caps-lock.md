@@ -1,11 +1,11 @@
 ---
 layout: default
-title: "Caps Lock in driverless KeyPath"
+title: "Caps Lock in KeyPath"
 description: "Caps Lock rules across keyboards, keyboard exceptions, and compatibility"
 permalink: /guides/driverless-caps-lock/
 ---
 
-# Caps Lock in driverless KeyPath
+# Caps Lock in KeyPath
 
 Add a Caps Lock rule in **Rules**, such as Escape on tap and Hyper on hold.
 KeyPath applies the same rule to every compatible connected keyboard by default.
@@ -40,13 +40,13 @@ serial number when one is available. Moving it to another port makes it a new
 keyboard for this preference.
 
 This setting controls whether a keyboard's Caps Lock enters KeyPath's rule
-engine. Different Caps actions on different keyboards are not yet available in
-driverless mode: macOS does not include a dependable keyboard identity in the
+engine. Different Caps actions on different keyboards are not yet available:
+macOS does not include a dependable keyboard identity in the
 event stream KeyPath uses for ordinary rules.
 
 ## Why a function key is involved
 
-macOS toggles Caps Lock before KeyPath's driverless keyboard event handler can
+macOS toggles Caps Lock before KeyPath's keyboard event handler can
 stop it. KeyPath changes physical Caps Lock to a spare function key **on each
 keyboard**, then handles that key as the Caps Lock input to your rule:
 
