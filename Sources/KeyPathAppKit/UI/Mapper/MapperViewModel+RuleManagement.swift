@@ -6,6 +6,28 @@ import KeyPathRulesCore
 // MARK: - Rule Management (Save / Clear / Reset / App Pick)
 
 extension MapperViewModel {
+    /// Why this combination of Hold and multi-tap actions cannot be saved, or nil.
+    nonisolated static func multiTapRefusal(
+        holdAction: String,
+        doubleTapAction: String,
+        laterTapActions: [String]
+    ) -> String? {
+        let hasLaterTap = laterTapActions.contains { !$0.isEmpty }
+        if !holdAction.isEmpty, !doubleTapAction.isEmpty || hasLaterTap {
+            return String(localized: "A key can have a Hold action or multi-tap actions, not both. Clear one to save.")
+        }
+        // Every tap count below the highest one set needs an action.
+        var gapAllowed = true
+        for action in ([doubleTapAction] + laterTapActions).reversed() {
+            if action.isEmpty {
+                if !gapAllowed { return String(localized: "A Triple Tap needs a Double Tap action too. Set one to save.") }
+            } else {
+                gapAllowed = false
+            }
+        }
+        return nil
+    }
+
     func save(kanataManager: RuntimeCoordinator) async {
         guard let inputSeq = inputSequence,
               let outputSeq = outputSequence,
@@ -36,6 +58,23 @@ extension MapperViewModel {
         {
             AppLogger.shared.log("🚫 [MapperViewModel] Save declined: '\(inputKey)' maps to itself")
             statusMessage = String(localized: "Nothing to save - input and output are the same")
+            statusIsError = true
+            return
+        }
+
+        // Two setups cannot be expressed as one rule. Say so instead of saving
+        // something else: Hold used to win and drop the Double Tap, and a Triple
+        // Tap with no Double Tap fired on the second tap.
+        let savesMacroOrCombo = (macroBehavior?.isValid ?? false) || advancedBehavior.hasValidCombo
+        if !savesMacroOrCombo,
+           let refusal = Self.multiTapRefusal(
+               holdAction: holdAction,
+               doubleTapAction: doubleTapAction,
+               laterTapActions: tapDanceSteps.map(\.action)
+           )
+        {
+            AppLogger.shared.log("🚫 [MapperViewModel] Save declined: \(refusal)")
+            statusMessage = refusal
             statusIsError = true
             return
         }
