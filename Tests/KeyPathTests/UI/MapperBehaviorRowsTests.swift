@@ -28,7 +28,7 @@ final class MapperBehaviorRowsTests: XCTestCase {
     func testHoldBlocksMultiTapAndIsNotOfferedTwice() {
         let model = Rows(tap: "F", hold: "⌃", doubleTap: "", tripleTap: "", selected: .tap)
         XCTAssertEqual(kinds(model), [.tap, .hold])
-        XCTAssertNil(reason(model, .hold))
+        XCTAssertFalse(model.additions.contains { $0.kind == .hold })
         XCTAssertNotNil(reason(model, .multiTap(2)) ?? nil)
         XCTAssertNotNil(reason(model, .multiTap(3)) ?? nil)
     }
