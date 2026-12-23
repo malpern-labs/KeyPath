@@ -18,6 +18,7 @@ public enum KanataHrmDecisionReason: String, Codable, Sendable, CaseIterable {
     case oppositeHand = "opposite-hand"
     case otherKeyPress = "other-key-press"
     case permissiveHold = "permissive-hold"
+    case releaseOrder = "release-order"
     case timeout
     case releaseAfterTimeout = "release-after-timeout"
     case customHold = "custom-hold"
@@ -40,6 +41,7 @@ public enum KanataHrmDecisionReason: String, Codable, Sendable, CaseIterable {
         case .oppositeHand: String(localized: "Opposite Hand")
         case .otherKeyPress: String(localized: "Other Key Press")
         case .permissiveHold: String(localized: "Permissive Hold")
+        case .releaseOrder: String(localized: "Release Order")
         case .timeout: String(localized: "Timeout")
         case .releaseAfterTimeout: String(localized: "Release After Timeout")
         case .customHold: String(localized: "Custom Hold")
@@ -67,6 +69,7 @@ public struct KanataHrmReasonCounts: Codable, Sendable, Equatable {
     public let oppositeHand: Int
     public let otherKeyPress: Int
     public let permissiveHold: Int
+    public let releaseOrder: Int
     public let timeout: Int
     public let releaseAfterTimeout: Int
     public let customHold: Int
@@ -84,6 +87,7 @@ public struct KanataHrmReasonCounts: Codable, Sendable, Equatable {
         oppositeHand: Int = 0,
         otherKeyPress: Int = 0,
         permissiveHold: Int = 0,
+        releaseOrder: Int = 0,
         timeout: Int = 0,
         releaseAfterTimeout: Int = 0,
         customHold: Int = 0,
@@ -100,12 +104,33 @@ public struct KanataHrmReasonCounts: Codable, Sendable, Equatable {
         self.oppositeHand = oppositeHand
         self.otherKeyPress = otherKeyPress
         self.permissiveHold = permissiveHold
+        self.releaseOrder = releaseOrder
         self.timeout = timeout
         self.releaseAfterTimeout = releaseAfterTimeout
         self.customHold = customHold
         self.customNoOp = customNoOp
         self.neutralKey = neutralKey
         self.unknownHand = unknownHand
+    }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        priorIdle = try values.decode(Int.self, forKey: .priorIdle)
+        releaseBeforeTimeout = try values.decode(Int.self, forKey: .releaseBeforeTimeout)
+        sameHandRoll = try values.decode(Int.self, forKey: .sameHandRoll)
+        customTapKeys = try values.decode(Int.self, forKey: .customTapKeys)
+        customReleaseTrigger = try values.decode(Int.self, forKey: .customReleaseTrigger)
+        customTap = try values.decode(Int.self, forKey: .customTap)
+        oppositeHand = try values.decode(Int.self, forKey: .oppositeHand)
+        otherKeyPress = try values.decode(Int.self, forKey: .otherKeyPress)
+        permissiveHold = try values.decode(Int.self, forKey: .permissiveHold)
+        releaseOrder = try values.decodeIfPresent(Int.self, forKey: .releaseOrder) ?? 0
+        timeout = try values.decode(Int.self, forKey: .timeout)
+        releaseAfterTimeout = try values.decode(Int.self, forKey: .releaseAfterTimeout)
+        customHold = try values.decode(Int.self, forKey: .customHold)
+        customNoOp = try values.decode(Int.self, forKey: .customNoOp)
+        neutralKey = try values.decode(Int.self, forKey: .neutralKey)
+        unknownHand = try values.decode(Int.self, forKey: .unknownHand)
     }
 
     public func count(for reason: KanataHrmDecisionReason) -> Int {
@@ -119,6 +144,7 @@ public struct KanataHrmReasonCounts: Codable, Sendable, Equatable {
         case .oppositeHand: oppositeHand
         case .otherKeyPress: otherKeyPress
         case .permissiveHold: permissiveHold
+        case .releaseOrder: releaseOrder
         case .timeout: timeout
         case .releaseAfterTimeout: releaseAfterTimeout
         case .customHold: customHold
@@ -138,6 +164,7 @@ public struct KanataHrmReasonCounts: Codable, Sendable, Equatable {
         case oppositeHand = "opposite-hand"
         case otherKeyPress = "other-key-press"
         case permissiveHold = "permissive-hold"
+        case releaseOrder = "release-order"
         case timeout
         case releaseAfterTimeout = "release-after-timeout"
         case customHold = "custom-hold"

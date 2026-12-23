@@ -82,13 +82,29 @@ final class KanataHrmObservabilityTests: XCTestCase {
         XCTAssertEqual(counts.count(for: .unknownHand), 15)
     }
 
+    func testReleaseOrderCountSupportsOlderStatsAndRoundTrips() throws {
+        let counts = KanataHrmReasonCounts(permissiveHold: 3)
+        let data = try JSONEncoder().encode(counts)
+        var wireCounts = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Int])
+        XCTAssertEqual(wireCounts.removeValue(forKey: "release-order"), 0)
+
+        let olderData = try JSONSerialization.data(withJSONObject: wireCounts)
+        let olderCounts = try JSONDecoder().decode(KanataHrmReasonCounts.self, from: olderData)
+        XCTAssertEqual(olderCounts, counts)
+
+        wireCounts["release-order"] = 4
+        let newData = try JSONSerialization.data(withJSONObject: wireCounts)
+        let newCounts = try JSONDecoder().decode(KanataHrmReasonCounts.self, from: newData)
+        XCTAssertEqual(newCounts.count(for: .releaseOrder), 4)
+        XCTAssertEqual(newCounts.count(for: .permissiveHold), 3)
+    }
+
     func testAllKanataReasonStringsMap() {
-        // Verify all 15 kanata reason strings map to enum cases
         let kanataReasons = [
             "prior-idle", "release-before-timeout", "same-hand-roll",
             "custom-tap-keys", "custom-release-trigger", "custom-tap",
             "opposite-hand", "other-key-press", "permissive-hold",
-            "timeout", "release-after-timeout", "custom-hold",
+            "release-order", "timeout", "release-after-timeout", "custom-hold",
             "custom-noop", "neutral-key", "unknown-hand"
         ]
         for reason in kanataReasons {
