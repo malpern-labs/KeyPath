@@ -265,13 +265,22 @@ struct PracticeField: NSViewRepresentable {
             )
         }
 
+        /// Usually flagsChanged said so already, but a key can also arrive with
+        /// its modifier attached. Never ignore it silently.
+        func reportModifiedKey(_ event: NSEvent) {
+            guard practice.slip != .realModifier, practice.slip != .capsLock else { return }
+            flagsChanged(with: event)
+        }
+
         private func record(_ event: NSEvent, down: Bool) {
             guard NSApp.isActive, window?.isKeyWindow == true, window?.firstResponder === self
             else { practice.cancel(.windowChanged); return }
             guard event.keyCode != 53 else { practice.cancel(); return }
             if down {
-                // The modifier itself was already reported by flagsChanged.
-                guard event.modifierFlags.isDisjoint(with: Self.modifiers.union(.capsLock)) else { return }
+                guard event.modifierFlags.isDisjoint(with: Self.modifiers.union(.capsLock)) else {
+                    reportModifiedKey(event)
+                    return
+                }
                 let expected = practice.current.exercise.keys.first { LogicalKeymap.keyCode(forQwertyLabel: $0) == event.keyCode }
                 if let expected, event.charactersIgnoringModifiers != expected { practice.cancel(.layout); return }
             }

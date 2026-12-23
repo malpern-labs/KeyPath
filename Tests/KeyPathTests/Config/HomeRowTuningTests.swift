@@ -132,6 +132,19 @@ final class HomeRowTuningTests: XCTestCase {
         XCTAssertEqual(practice.trials.count, 1)
     }
 
+    func testLetterWithAttachedShiftIsExplained() async throws {
+        let practice = await typing(Worker())
+        let window = NSWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: true)
+        let event = try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: .shift, timestamp: 1, windowNumber: window.windowNumber,
+            context: nil, characters: "J", charactersIgnoringModifiers: "J", isARepeat: false, keyCode: 38
+        ))
+        PracticeField.Field(practice: practice).reportModifiedKey(event)
+        XCTAssertEqual(practice.slip, .realModifier)
+        XCTAssertEqual(practice.slips, 1)
+        XCTAssertEqual(practice.phase, .typing)
+    }
+
     func testRealModifierAndCapsLockSpoilOnlyTheAttempt() async {
         let worker = Worker()
         let practice = await typing(worker)
