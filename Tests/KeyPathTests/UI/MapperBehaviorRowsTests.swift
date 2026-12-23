@@ -45,4 +45,20 @@ final class MapperBehaviorRowsTests: XCTestCase {
         XCTAssertEqual(kinds(model), [.tap, .multiTap(2), .multiTap(3)])
         XCTAssertEqual(model.additions.map(\.kind), [.hold])
     }
+
+    func testDoubleTapCannotBeRemovedBeforeTripleTap() {
+        let both = Rows(tap: "F", hold: "", doubleTap: "⇥", tripleTap: "⏎", selected: .tap)
+        XCTAssertNotNil(both.rows[1].removalRefusal)
+        XCTAssertNil(both.rows[2].removalRefusal)
+        let one = Rows(tap: "F", hold: "", doubleTap: "⇥", tripleTap: "", selected: .tap)
+        XCTAssertNil(one.rows[1].removalRefusal)
+    }
+
+    func testAppRulesAndMacrosOfferNoAdditions() {
+        for (scoped, macro) in [(true, false), (false, true)] {
+            let model = Rows(tap: "F", hold: "⌃", doubleTap: "", tripleTap: "", selected: .tap, isAppScoped: scoped, hasMacroOrCombo: macro)
+            XCTAssertEqual(kinds(model), [.tap])
+            XCTAssertTrue(model.additions.allSatisfy { $0.unavailableReason != nil })
+        }
+    }
 }

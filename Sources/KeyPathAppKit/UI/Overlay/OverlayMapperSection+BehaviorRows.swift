@@ -1,4 +1,5 @@
 import KeyPathCore
+import KeyPathRulesCore
 import SwiftUI
 
 // 1.7 prototype (docs/planning/mapper-1.7.md): one list of what the selected
@@ -25,6 +26,8 @@ struct MapperBehaviorRows: Equatable {
         let kind: Kind
         /// Empty while the row is a draft waiting for its action.
         let action: String
+        /// Why this cannot be removed now, or nil when it can.
+        var removalRefusal: String?
         var id: Kind {
             kind
         }
@@ -47,13 +50,34 @@ struct MapperBehaviorRows: Equatable {
     ///   - hold, doubleTap, tripleTap: saved actions, empty when not set
     ///   - selected: the row being edited; a selected row with no action yet
     ///     is shown as a draft so the new row appears before it is recorded
-    init(tap: String, hold: String, doubleTap: String, tripleTap: String, selected: Kind) {
+    ///   - isAppScoped: the editor is set to one app, where only Tap can be replaced
+    ///   - hasMacroOrCombo: the key already does something Hold and multi-tap would replace
+    init(
+        tap: String, hold: String, doubleTap: String, tripleTap: String, selected: Kind,
+        isAppScoped: Bool = false, hasMacroOrCombo: Bool = false
+    ) {
         var rows = [Row(kind: .tap, action: tap)]
+        let blocked: String? = if isAppScoped {
+            String(localized: "Choose Everywhere first")
+        } else if hasMacroOrCombo {
+            String(localized: "Clear the macro or combo first")
+        } else {
+            nil
+        }
+        if let blocked {
+            self.rows = rows
+            additions = [Kind.hold, .multiTap(2), .multiTap(3)].map { Addition(kind: $0, unavailableReason: blocked) }
+            return
+        }
         if !hold.isEmpty || selected == .hold {
             rows.append(Row(kind: .hold, action: hold))
         }
         if !doubleTap.isEmpty || selected == .multiTap(2) {
-            rows.append(Row(kind: .multiTap(2), action: doubleTap))
+            rows.append(Row(
+                kind: .multiTap(2),
+                action: doubleTap,
+                removalRefusal: tripleTap.isEmpty ? nil : String(localized: "Remove Triple Tap first")
+            ))
         }
         if !tripleTap.isEmpty || selected == .multiTap(3) {
             rows.append(Row(kind: .multiTap(3), action: tripleTap))
@@ -90,6 +114,15 @@ struct MapperBehaviorRows: Equatable {
 }
 
 extension MapperBehaviorRows.Kind {
+    /// The saved behavior this row stands for. Tap is the rule itself, not an addition.
+    var addedBehavior: AddedBehavior? {
+        switch self {
+        case .tap: nil
+        case .hold: .hold
+        case let .multiTap(count): .multiTap(count)
+        }
+    }
+
     var label: String {
         switch self {
         case .tap: String(localized: "Tap")
@@ -132,7 +165,9 @@ extension OverlayMapperSection {
             hold: holdLabel,
             doubleTap: viewModel.multiTapAction(for: 2).map(KeyDisplayFormatter.format) ?? "",
             tripleTap: viewModel.multiTapAction(for: 3).map(KeyDisplayFormatter.format) ?? "",
-            selected: selectedBehaviorKind
+            selected: selectedBehaviorKind,
+            isAppScoped: viewModel.selectedAppCondition != nil,
+            hasMacroOrCombo: viewModel.macroBehavior?.isValid == true || viewModel.advancedBehavior.hasValidCombo
         )
     }
 
@@ -153,18 +188,33 @@ extension OverlayMapperSection {
 
     /// Add a row and put the output keycap straight into recording for it.
     func addBehavior(_ kind: MapperBehaviorRows.Kind) {
+        behaviorBeforeDraft = selectedBehaviorKind
         selectBehavior(kind)
         if !isRecordingForCurrentSlot {
             toggleRecordingForCurrentSlot()
         }
     }
 
-    /// Remove one added row; Tap and the other rows stay.
+    /// A new row that ends its capture with no action goes away again.
+    func discardEmptyDraft() {
+        let kind = selectedBehaviorKind
+        guard kind != .tap, behaviorRows.rows.first(where: { $0.kind == kind })?.action.isEmpty == true else { return }
+        selectBehavior(behaviorBeforeDraft == kind ? .tap : behaviorBeforeDraft)
+        behaviorBeforeDraft = .tap
+    }
+
+    /// Remove one added row from the saved rule; Tap and the other rows stay.
     func removeBehavior(_ kind: MapperBehaviorRows.Kind) {
-        guard kind != .tap else { return }
-        selectBehavior(kind)
-        clearCurrentSlot()
-        selectBehavior(.tap)
+        guard let behavior = kind.addedBehavior, let manager = kanataViewModel?.underlyingManager else { return }
+        cancelAllRecording()
+        let keyCode = viewModel.inputKeyCode
+        Task {
+            guard await viewModel.removeBehavior(behavior, kanataManager: manager) else { return }
+            SoundPlayer.shared.playSuccessSound()
+            guard viewModel.inputKeyCode == keyCode else { return }
+            if selectedBehaviorKind == kind { selectBehavior(.tap) }
+            updateConfiguredBehaviorSlots()
+        }
     }
 
     @ViewBuilder
@@ -220,7 +270,8 @@ extension OverlayMapperSection {
                         .foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
-                .help(String(localized: "Remove \(row.kind.label)"))
+                .disabled(row.removalRefusal != nil)
+                .help(row.removalRefusal ?? String(localized: "Remove \(row.kind.label)"))
                 .accessibilityIdentifier("overlay-mapper-behavior-remove-\(row.kind.identifier)")
                 .accessibilityLabel(String(localized: "Remove \(row.kind.label)"))
             }

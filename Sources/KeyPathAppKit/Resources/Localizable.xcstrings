@@ -591,6 +591,22 @@
         }
       }
     },
+    "%@ — %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ — %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ — %2$@"
+          }
+        }
+      }
+    },
     "%@ — Unsupported" : {
       "localizations" : {
         "ja" : {
@@ -3892,6 +3908,16 @@
         }
       }
     },
+    "✓ Removed" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "✓ 削除しました"
+          }
+        }
+      }
+    },
     "✓ Reverted to keystroke" : {
       "localizations" : {
         "ja" : {
@@ -5181,6 +5207,16 @@
     "Add Apps…" : {
 
     },
+    "Add Behavior" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "動作を追加"
+          }
+        }
+      }
+    },
     "Add chord" : {
       "localizations" : {
         "ja" : {
@@ -5217,6 +5253,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "カスタムルールを追加"
+          }
+        }
+      }
+    },
+    "Add Double Tap first" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先にダブルタップを追加してください"
           }
         }
       }
@@ -9483,6 +9529,16 @@
         }
       }
     },
+    "Choose Everywhere first" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先に「すべての場所」を選択してください"
+          }
+        }
+      }
+    },
     "Choose F1–F12 or media controls for the top row." : {
       "localizations" : {
         "ja" : {
@@ -10108,6 +10164,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "検索をクリア"
+          }
+        }
+      }
+    },
+    "Clear the macro or combo first" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先にマクロまたはコンボを消去してください"
           }
         }
       }
@@ -11791,6 +11857,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "パックの状態を更新できませんでした: %@"
+          }
+        }
+      }
+    },
+    "Could not remove this action. Your current assignment was kept." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このアクションを削除できませんでした。現在の割り当ては維持されています。"
           }
         }
       }
@@ -17607,6 +17683,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@を長押しし、Wを押してからアクションキーを押す"
+          }
+        }
+      }
+    },
+    "Hold and multi-tap actions are only available for rules that apply everywhere." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "長押しと複数回タップのアクションは、すべての場所で適用されるルールでのみ使用できます。"
           }
         }
       }
@@ -30783,6 +30869,36 @@
         }
       }
     },
+    "Remove Double Tap to add Hold" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "長押しを追加するには、ダブルタップを削除してください"
+          }
+        }
+      }
+    },
+    "Remove Hold to add Double Tap" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ダブルタップを追加するには、長押しを削除してください"
+          }
+        }
+      }
+    },
+    "Remove Hold to add Triple Tap" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トリプルタップを追加するには、長押しを削除してください"
+          }
+        }
+      }
+    },
     "Remove Image" : {
       "localizations" : {
         "ja" : {
@@ -30819,6 +30935,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "スクリプトを削除"
+          }
+        }
+      }
+    },
+    "Remove the higher tap count first." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先に、タップ回数の多いアクションを削除してください。"
+          }
+        }
+      }
+    },
+    "Remove Triple Tap first" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先にトリプルタップを削除してください"
           }
         }
       }
@@ -38233,6 +38369,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "この操作は元に戻せません。"
+          }
+        }
+      }
+    },
+    "This action comes from a pack. Change it in the pack's settings." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このアクションはパックによるものです。パックの設定で変更してください。"
           }
         }
       }

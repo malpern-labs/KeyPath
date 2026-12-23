@@ -39,6 +39,28 @@ Signed `1f3a0246` on macOS 27.3, guest `cbx_ff1d19e248fc`, destroyed with cleanu
 
 Keys were sent by automation inside the guest. Hold, Double Tap, the action picker, scope, undo and relaunch were not exercised in this run.
 
+## Cancel, remove and undo · December 23
+
+Built on the behavior-row prototype; not for merge until 1.6 is released. Not seen on screen yet.
+
+Found while reading the capture and save paths:
+
+- **Clearing Hold or Double Tap never saved.** It emptied the editor and left the rule in place.
+- **Cancelling a Double Tap capture could save it.** The overlay saved whenever recording stopped with an action present, and the action updates while keys arrive.
+- **Triple Tap never saved from the overlay.** Nothing watched its capture. This explains the Triple Tap observation in the December 22 baseline.
+- **A Hold capture survived selecting another key,** so the next key press landed on the wrong key.
+- **Triple Tap stayed in the editor for the next key selected,** where the save was then refused.
+
+What changed: views save on a finished capture (`committedBehaviorCaptures`), never on a stopped one. Removing a behavior is one write that keeps the tap, the other behaviors, notes and Shift output, deletes the rule when only the plain key is left, and registers the existing Undo. Double Tap cannot be removed before Triple Tap. App-only rules and keys with a macro or combo offer no additions, with the reason shown.
+
+Still open:
+
+- Hold capture listens for key-down only, so pressing Control alone cannot be recorded as a Hold. The first milestone (F, Hold, Control) needs this or a picker choice.
+- The output picker always edits Tap, whichever row is selected, apart from held layers.
+- A key whose tap launches an app, opens a URL or runs a system action cannot save an added behavior yet.
+- Escape during a multi-tap capture may be recorded as the action; check on a Mac.
+- Signed check: add, cancel, remove and undo each behavior, then relaunch.
+
 ## Input Capture Experiment
 
 The experiment window exists only in debug builds (`#if DEBUG` in the app menu), so no release user has it. It collects keys, apps and URLs as chips and saves nothing. Against the Mapper it adds one thing: dropping an app or file from Finder onto the capture area. The Mapper has no drop target. Everything else it shows, the Mapper already records or picks. Retiring it removes no shipped capability; decide separately whether the Mapper's output keycap should accept a dropped app or file.

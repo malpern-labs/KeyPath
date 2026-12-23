@@ -70,9 +70,7 @@ extension OverlayMapperSection {
         viewModel.isRecordingInput ||
             viewModel.isRecordingOutput ||
             viewModel.isRecordingShiftedOutput ||
-            viewModel.isRecordingHold ||
-            viewModel.isRecordingDoubleTap ||
-            viewModel.isRecordingComboOutput
+            viewModel.advancedBehavior.isAnyRecording
     }
 
     /// Cancel all active recording modes

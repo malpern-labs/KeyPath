@@ -109,6 +109,10 @@ class MapperViewModel {
         }
     }
 
+    /// Counts finished Hold and multi-tap captures. Views save when it changes;
+    /// a cancelled capture leaves it alone, so cancelling never writes.
+    var committedBehaviorCaptures = 0
+
     // MARK: - Advanced Behavior (Delegated to AdvancedBehaviorManager)
 
     /// Manager for advanced key behaviors (hold, tap-dance, timing)
@@ -240,6 +244,7 @@ class MapperViewModel {
     @ObservationIgnored var multiTapUpdateHandler: ((String) -> Void)?
     @ObservationIgnored var multiTapFinalizeHandler: ((String) -> Void)?
     @ObservationIgnored var multiTapStopHandler: (() -> Void)?
+    @ObservationIgnored var multiTapCancelHandler: (() -> Void)?
     @ObservationIgnored var kanataManager: RuntimeCoordinator?
     var rulesManager: RuleCollectionsManager? {
         kanataManager?.rulesManager
@@ -349,17 +354,12 @@ class MapperViewModel {
             isRecordingHold = false
             stopSimpleKeyCapture()
         } else {
-            // Stop any other recording
-            stopRecording()
-            isRecordingHold = true
-            startSimpleKeyCapture { [weak self] keyName in
-                self?.holdAction = keyName
-                self?.isRecordingHold = false
-            }
+            startHoldCapture()
         }
     }
 
     func toggleDoubleTapRecording() {
+        let previousMacro = macroBehavior
         // Clear macro if needed
         if macroBehavior?.isValid == true {
             macroBehavior = nil
@@ -381,12 +381,18 @@ class MapperViewModel {
             stopRecording()
             stopAllRecording()
             isRecordingDoubleTap = true
+            let previousAction = doubleTapAction
             startMultiTapSequenceCapture(
                 onUpdate: { [weak self] action in
                     self?.doubleTapAction = action
                 },
                 onFinalize: { [weak self] action in
                     self?.doubleTapAction = action
+                    self?.committedBehaviorCaptures += 1
+                },
+                onCancel: { [weak self] in
+                    self?.doubleTapAction = previousAction
+                    self?.macroBehavior = previousMacro
                 },
                 onStop: { [weak self] in
                     self?.isRecordingDoubleTap = false

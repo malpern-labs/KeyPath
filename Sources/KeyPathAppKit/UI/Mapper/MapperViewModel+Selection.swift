@@ -57,6 +57,8 @@ extension MapperViewModel {
 
     /// Set the current layer.
     func setLayer(_ layer: String) {
+        // A capture belongs to the key and layer it started on.
+        if layer != currentLayer, advancedBehavior.isAnyRecording { stopAllRecording() }
         currentLayer = layer
         AppLogger.shared.log("🗂️ [MapperViewModel] Layer set to: \(layer)")
     }
@@ -72,6 +74,7 @@ extension MapperViewModel {
         shiftedOutputKey: String? = nil
     ) {
         stopRecording()
+        if keyCode != inputKeyCode, advancedBehavior.isAnyRecording { stopAllRecording() }
         lastSavedRuleID = nil
 
         inputKeyCode = keyCode
@@ -129,8 +132,11 @@ extension MapperViewModel {
 
         Task { await updateAppsWithMapping() }
 
+        // The same key refreshing (a save just landed) must not end a capture in progress.
+        guard !advancedBehavior.isAnyRecording else { return }
         advancedBehavior.holdAction = ""
         advancedBehavior.doubleTapAction = ""
+        advancedBehavior.tapDanceSteps = []
         advancedBehavior.macroBehavior = nil
         advancedBehavior.comboKeys = []
         advancedBehavior.comboOutput = ""
@@ -169,6 +175,7 @@ extension MapperViewModel {
             isShiftedOutputDefault = true
         }
 
+        guard !advancedBehavior.isAnyRecording else { return }
         guard let behavior = existingRule.behavior else {
             AppLogger.shared.log("📖 [MapperViewModel] No existing behavior for input '\(inputKey)'")
             return

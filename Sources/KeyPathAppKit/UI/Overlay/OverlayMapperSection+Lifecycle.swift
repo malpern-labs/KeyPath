@@ -100,21 +100,25 @@ extension OverlayMapperSection {
 
         // Output and shifted-output capture are saved by finalizeCapture().
         // Saving again when their recording flag changes races the same rule creation.
-        let withDoubleTapAutoSave = withSetAppCondition.onChange(of: viewModel.isRecordingDoubleTap) { wasRecording, isRecording in
-            guard wasRecording, !isRecording else { return }
+        // Hold and multi-tap save on a finished capture only. Watching their recording
+        // flags instead saved cancelled captures and missed Triple Tap.
+        let withBehaviorAutoSave = withSetAppCondition.onChange(of: viewModel.committedBehaviorCaptures) { _, _ in
             guard !shouldShowHealthGate else { return }
-            guard !viewModel.doubleTapAction.isEmpty else { return }
+            // An app-only rule holds a replacement and nothing else.
+            guard viewModel.selectedAppCondition == nil else {
+                viewModel.statusMessage = MapperViewModel.addedBehaviorScopeRefusal
+                viewModel.statusIsError = true
+                return
+            }
             autosaveCurrentMapping()
         }
 
-        let withHoldAutoSave = withDoubleTapAutoSave.onChange(of: viewModel.isRecordingHold) { wasRecording, isRecording in
+        let withDraftCancel = withBehaviorAutoSave.onChange(of: isRecordingForCurrentSlot) { wasRecording, isRecording in
             guard wasRecording, !isRecording else { return }
-            guard !shouldShowHealthGate else { return }
-            guard !viewModel.holdAction.isEmpty else { return }
-            autosaveCurrentMapping()
+            discardEmptyDraft()
         }
 
-        let withOutputChange = withHoldAutoSave.onChange(of: viewModel.outputLabel) { _, _ in
+        let withOutputChange = withDraftCancel.onChange(of: viewModel.outputLabel) { _, _ in
             updateConfiguredBehaviorSlots()
         }
 

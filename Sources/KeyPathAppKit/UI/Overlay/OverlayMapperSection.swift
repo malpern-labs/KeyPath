@@ -39,6 +39,8 @@ struct OverlayMapperSection: View {
     @State var showMultiTapSlideOver = false
     /// Selected tap count (1 = single, 2 = double, 3 = triple)
     @State var selectedTapCount: Int = 1
+    /// The row to return to when a new row is cancelled before it has an action
+    @State var behaviorBeforeDraft: MapperBehaviorRows.Kind = .tap
     /// Cached set of installed pack IDs (for green dot on visual-only packs)
     @State var installedPackIDs: Set<String> = []
 
@@ -277,7 +279,7 @@ struct OverlayMapperSection: View {
     }
 
     private var multiTapPanelContent: some View {
-        MultiTapSlideOverView(viewModel: viewModel, sourceKey: viewModel.inputLabel)
+        MultiTapSlideOverView(viewModel: viewModel, sourceKey: viewModel.inputLabel, onClear: { removeBehavior(.multiTap($0)) })
     }
 
     /// App condition dropdown - plain text with hover chevron
