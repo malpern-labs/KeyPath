@@ -51,7 +51,7 @@ final class KanataCapsWordListenerTests: XCTestCase {
         reconnect: Bool = false,
         changeBeforeReply: Bool = false
     ) async throws {
-        let server = try CapsWordTestEngine(
+        let server = try ListenerTestEngine(
             capabilities: capabilities, reconnect: reconnect, changeBeforeReply: changeBeforeReply
         )
         defer { server.stop() }
@@ -83,14 +83,110 @@ final class KanataCapsWordListenerTests: XCTestCase {
     }
 }
 
-private final class CapsWordTestEngine: Sendable {
+final class KanataSequenceListenerTests: XCTestCase {
+    private let start = #"{"SeqState":{"sequence_id":1,"prefix":"","next_keys":["g"],"phase":"Started","remaining_ms":800}}"#
+    private let advance = #"{"SeqState":{"sequence_id":1,"prefix":"g","next_keys":["n","p"],"phase":"Advanced","remaining_ms":800}}"#
+
+    func testPreferenceChangesReplaceOnlyTheOptionalSubscription() async throws {
+        let server = try ListenerTestEngine(
+            capabilities: ["subscribe", "caps-word-changed", "seq_state_next_keys_v1"],
+            reconnect: false, changeBeforeReply: false, onSubscribe: [start, advance]
+        )
+        defer { server.stop() }
+        let port = try await startServer(server)
+        let steps = (0 ..< 3).map { expectation(description: "processed subscription \($0)") }
+        let index = OSAllocatedUnfairLock(initialState: 0)
+        let hints = OSAllocatedUnfairLock(initialState: [[String]]())
+        let listener = KanataEventListener()
+        await listener.start(
+            endpoint: .tcp(host: "127.0.0.1", port: port),
+            onLayerChange: { layer in
+                guard layer == "done" else { return }
+                index.withLock {
+                    if $0 < steps.count { steps[$0].fulfill() }
+                    $0 += 1
+                }
+            },
+            onSequenceChange: { change in hints.withLock { $0.append(change.hint?.nextKeys ?? []) } },
+            sequenceHintsEnabled: false
+        )
+        let fixture = try await ContextHUDPreferenceFixture()
+        let task = Task { await RuleCollectionsManager.followSequenceHintPreference(fixture.preferences, on: listener) }
+        await fulfillment(of: [steps[0]], timeout: 6)
+        XCTAssertEqual(hints.withLock { $0 }, [])
+        await MainActor.run { fixture.preferences.contextHUDDisplayMode = .both }
+        await fulfillment(of: [steps[1]], timeout: 6)
+        await MainActor.run { fixture.preferences.contextHUDDisplayMode = .overlayOnly }
+        await fulfillment(of: [steps[2]], timeout: 6)
+        task.cancel()
+        await task.value
+        await fixture.remove()
+        await listener.stop()
+        let ordinary = "Subscribe:" + (KanataEventListener.subscribedEvents + ["CapsWordChanged"]).joined(separator: ",")
+        XCTAssertEqual(server.handshakes, [[ordinary, ordinary + ",SeqState", ordinary]])
+        XCTAssertEqual(hints.withLock { $0 }, [["g"], ["n", "p"], []])
+    }
+
+    func testUnversionedCapabilityKeepsTheOrdinarySubscription() async throws {
+        let server = try ListenerTestEngine(
+            capabilities: ["subscribe", "seq-state"],
+            reconnect: false, changeBeforeReply: false, onSubscribe: [start]
+        )
+        defer { server.stop() }
+        let port = try await startServer(server)
+        let done = expectation(description: "older engine keeps layer events")
+        let listener = KanataEventListener()
+        await listener.start(
+            endpoint: .tcp(host: "127.0.0.1", port: port),
+            onLayerChange: { if $0 == "done" { done.fulfill() } },
+            onSequenceChange: { _ in XCTFail("unsolicited hint") }
+        )
+        await fulfillment(of: [done], timeout: 6)
+        await listener.stop()
+        XCTAssertEqual(server.handshakes, [["Subscribe:" + KanataEventListener.subscribedEvents.joined(separator: ",")]])
+    }
+
+    func testReloadDisconnectAndStopClearTheCurrentHint() async throws {
+        let server = try ListenerTestEngine(
+            capabilities: ["subscribe", "seq-state-next-keys-v1", "request-caps-word"],
+            reconnect: true, changeBeforeReply: false, onSubscribe: [
+                start, #"{"ConfigFileReload":{"new":"test.kbd"}}"#, advance,
+                #"{"SeqState":{"sequence_id":2,"prefix":"","next_keys":["q"],"phase":"Started","remaining_ms":800}}"#,
+            ]
+        )
+        defer { server.stop() }
+        let port = try await startServer(server)
+        let done = expectation(description: "second listener session")
+        let hints = OSAllocatedUnfairLock(initialState: [[String]]())
+        let listener = KanataEventListener()
+        await listener.start(
+            endpoint: .tcp(host: "127.0.0.1", port: port),
+            onLayerChange: { if $0 == "done" { done.fulfill() } },
+            onCapsWordChanged: { _ in },
+            onSequenceChange: { change in hints.withLock { $0.append(change.hint?.nextKeys ?? []) } }
+        )
+        await fulfillment(of: [done], timeout: 20)
+        await listener.stop()
+        let session = [["g"], [], ["q"], []]
+        XCTAssertEqual(hints.withLock { $0 }, session + session)
+    }
+
+    private func startServer(_ server: ListenerTestEngine) async throws -> Int {
+        let ready = expectation(description: "listener fixture on isolated loopback port")
+        server.start(ready: ready)
+        await fulfillment(of: [ready], timeout: 3)
+        return try XCTUnwrap(server.port)
+    }
+}
+
+private final class ListenerTestEngine: Sendable {
     private struct State: Sendable {
         var connections: [NWConnection] = []
         var handshakes: [[String]] = []
     }
 
     private let listener: NWListener
-    private let queue = DispatchQueue(label: "CapsWordTestEngine.\(UUID())")
+    private let queue = DispatchQueue(label: "ListenerTestEngine.\(UUID())")
     private let state = OSAllocatedUnfairLock(initialState: State())
     private let hello: Data
     private let reconnect: Bool
@@ -98,7 +194,10 @@ private final class CapsWordTestEngine: Sendable {
     private let changeBeforeReply: Bool
     private let supportsRequest: Bool
 
-    init(capabilities: [String], reconnect: Bool, changeBeforeReply: Bool) throws {
+    private let onSubscribe: [String]
+
+    init(capabilities: [String], reconnect: Bool, changeBeforeReply: Bool, onSubscribe: [String] = []) throws {
+        self.onSubscribe = onSubscribe
         let parameters = NWParameters.tcp
         parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
         listener = try NWListener(using: parameters)
@@ -150,6 +249,11 @@ private final class CapsWordTestEngine: Sendable {
                 } else if command["RequestCurrentLayerName"] == nil, let name = command.keys.first {
                     let entry = (command["Subscribe"] as? [String]).map { "Subscribe:\($0.joined(separator: ","))" } ?? name
                     state.withLock { $0.handshakes[index].append(entry) }
+                    if name == "Subscribe" {
+                        for message in onSubscribe {
+                            send(message, to: connection)
+                        }
+                    }
                     if name == "RequestCapsWord" {
                         if changeBeforeReply {
                             send(#"{"CapsWordChanged":{"active":false}}"#, to: connection)

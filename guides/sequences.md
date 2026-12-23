@@ -49,6 +49,18 @@ Paths can share their first keys. For example, **Space → N** and
 **Space → W** can coexist. Adding **Space** on its own would make both
 longer paths unreachable, so the editor asks you to change it.
 
+## See which keys come next
+
+You can type the whole path without waiting for anything to appear.
+For hints, open KeyPath’s menu bar menu and choose **While a Layer Is
+Active → Show Shortcut List** or **Show Both**.
+
+Pause partway through a path to see just the keys you can press next.
+With **Space → N** and **Space → W**, pausing after Space shows **N** and **W**.
+Handwritten paths appear in the same list. Once the list is visible,
+each key updates it immediately. The sequence hints disappear when you
+finish, cancel, or run out of time.
+
 ## Set the pace
 
 Start with **500 ms**. The timer starts when you tap the trigger and

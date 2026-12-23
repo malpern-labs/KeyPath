@@ -28,6 +28,14 @@ final class ContextHUDController {
     private var layerObserver: NotificationCenter.ObservationToken?
     private var keyInputObserver: NotificationCenter.ObservationToken?
     private var holdObserver: NotificationCenter.ObservationToken?
+    private var sequenceObserver: NotificationCenter.ObservationToken?
+    var sequenceHintTask: Task<Void, Never>?
+    var sequenceHints = SequenceHintTimeline()
+    var canShowSequenceHints: Bool {
+        preferences.contextHUDDisplayMode.showsShortcutList && !cheatSheetVisible &&
+            previousLayer.lowercased() == "base" && !isSuppressedForApp
+    }
+
     private var previousLayer: String = "base"
     private var previousLayerSource: KanataLayerChange.Source?
 
@@ -97,6 +105,11 @@ final class ContextHUDController {
             }
         }
 
+        // Deliver these in engine order, including completion in the same read.
+        sequenceObserver = NotificationCenter.default.addObserver(for: KanataSequenceChange.self) { [weak self] change in
+            self?.handleSequenceChange(change)
+        }
+
         holdObserver = NotificationCenter.default.addObserver(for: KanataHoldActivation.self) { [weak self] activation in
             Task { @MainActor [weak self] in
                 self?.handleHoldActivated(key: activation.key, action: activation.action)
@@ -139,8 +152,7 @@ final class ContextHUDController {
         AppLogger.shared.debug("🎯 [ContextHUD] handleLayerChange: '\(layerName)' normalized='\(normalized)' source=\(source?.rawValue ?? "nil") prev='\(previousLayer)'")
 
         // Check display mode preference
-        let displayMode = preferences.contextHUDDisplayMode
-        guard displayMode == .hudOnly || displayMode == .both else {
+        guard preferences.contextHUDDisplayMode.showsShortcutList else {
             return
         }
 
@@ -245,6 +257,7 @@ final class ContextHUDController {
 
     /// Reset state for testing
     func resetForTesting() {
+        clearSequenceHints()
         previousLayer = "base"
         previousLayerSource = nil
         holdLabelCache.removeAll()

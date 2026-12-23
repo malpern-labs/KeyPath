@@ -58,6 +58,10 @@ enum ContextHUDDisplayMode: String, CaseIterable {
     case both
     case none
 
+    var showsShortcutList: Bool {
+        self == .hudOnly || self == .both
+    }
+
     var displayName: String {
         switch self {
         case .overlayOnly: String(localized: "Overlay Only")

@@ -5,6 +5,14 @@ struct ContextHUDView: View {
     let viewModel: ContextHUDViewModel
 
     var body: some View {
+        if let hint = viewModel.sequenceHint {
+            ContextHUDSequenceView(hint: hint)
+        } else {
+            layerContent
+        }
+    }
+
+    private var layerContent: some View {
         VStack(alignment: .leading, spacing: 8) {
             if viewModel.style == .kindaVimLearning {
                 kindaVimHeader

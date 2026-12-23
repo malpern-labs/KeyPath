@@ -1,6 +1,8 @@
 # TCP Overlay Events - KeyPath Fork
 
-This document tracks the TCP events available for keyboard overlay visualization.
+The session worker uses Kanata’s event protocol on the
+[private engine socket](../adr/adr-046-session-engine-control-channel.md).
+The app never opens a TCP listener for these events.
 
 ## Implemented Events
 
@@ -13,6 +15,7 @@ This document tracks the TCP events available for keyboard overlay visualization
 | `OneShotActivated` | One-shot modifier activated | ✅ | ⏳ Future | ✅ |
 | `ChordResolved` | Chord/combo resolved to action | ✅ | ⏳ Future | ✅ |
 | `TapDanceResolved` | Tap-dance resolved to action | ✅ | ⏳ Future | ✅ |
+| `SeqState` | Valid next keys for an active sequence | ✅ | ✅ | ✅ |
 | `LayerChange` | Active layer changed | ✅ Upstream | ✅ Upstream | ✅ |
 
 **Legend:**
@@ -70,18 +73,52 @@ Sent when a tap-dance resolves to a specific action based on tap count.
 
 **Status:** Protocol defined, Swift handler ready. Kanata emission point in keyberon tap-dance logic not yet implemented.
 
+### SeqState
+
+```json
+{"SeqState":{"sequence_id":3,"prefix":"space","next_keys":["n","p"],"phase":"Advanced","remaining_ms":499}}
+```
+
+The existing keylogging permission applies. The app adds `SeqState` to
+its ordinary subscription only when the shortcut list is enabled and
+the engine advertises both `subscribe` and `seq-state-next-keys-v1`.
+Changing the preference replaces the subscription on the same socket.
+Unknown options would cause Kanata to reject the entire subscription.
+
+Kanata owns the sequence and runs its action even if nobody reads the
+events. With a subscriber, the matcher probes the distinct configured
+key elements at the current standard and overlapping prefixes. It sends
+the union of immediate choices. It never enumerates all matching paths.
+The parser and notification code for this feature compile out when the
+engine is built without `tcp_server`.
+
+A subscription starts at the next `Started` event. Each `Advanced` event
+replaces the hint, even when an overlap changes the choices without
+changing the displayed prefix. The shortcut list waits for a pause of
+up to half the remaining timeout, capped by the existing hold delay.
+`Completed`, `Cancelled` and `TimedOut` dismiss the hint. Reload, disconnect,
+opting out and local expiry also clear it. When typing outruns the first
+hint, a following layer gets the same display delay. Using the one-shot
+layer immediately cancels that pending list. These events never dispatch
+actions or reconstruct a sequence from `KeyInput`.
+
+The bridge test `sequence_output_does_not_wait_for_the_subscriber_to_read`
+queues the entire path from the [shared fixture](../../Tests/KeyPathTests/Integration/GoldenConfigs/sequences.kbd).
+It verifies both output keys before reading any progress events.
+
 ## Current Capabilities Advertised
 
-From `HelloOk` response:
+The session worker includes the following capabilities in `HelloOk`.
 ```json
 {
   "capabilities": [
     "reload",
-    "status",
-    "ready",
+    "subscribe",
+    "seq-state-next-keys-v1",
     "hold-activated",
     "tap-activated",
-    "oneshot-activated",
+    "caps-word-changed",
+    "request-caps-word",
     "chord-resolved",
     "tap-dance-resolved",
     "key-input"

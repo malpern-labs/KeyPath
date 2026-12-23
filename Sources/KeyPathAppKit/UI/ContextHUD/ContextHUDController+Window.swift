@@ -78,6 +78,7 @@ extension ContextHUDController {
     }
 
     func dismiss() {
+        clearSequenceHints()
         presentationGeneration &+= 1
         let generation = presentationGeneration
         layerMapTask?.cancel()
@@ -222,6 +223,7 @@ extension ContextHUDController {
 
     func showKindaVimCheatSheet() {
         guard !isSuppressedForApp else { return }
+        clearSequenceHints()
         cheatSheetVisible = true
 
         if !hasStartedKindaVimStateMonitoring {
