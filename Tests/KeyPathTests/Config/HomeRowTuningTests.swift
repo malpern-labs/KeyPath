@@ -201,6 +201,40 @@ final class HomeRowTuningTests: XCTestCase {
         XCTAssertEqual(worker.resumes, 1)
     }
 
+    func testContinueAfterTheLastExerciseGoesToTheResult() async {
+        let worker = Worker()
+        let practice = await typing(worker)
+        var time = 1.0
+        func send(_ key: String, _ down: Bool) {
+            practice.receive(key, down: down, time: time)
+            time += 0.05
+        }
+        for exercise in HomeRowExercise.allCases + HomeRowExercise.allCases {
+            let hold = exercise.isChord ? exercise.keys[exercise.chordIndex] : nil
+            for (index, key) in exercise.keys.enumerated() {
+                send(key, true)
+                if key != hold { send(key, false) }
+                if let hold, index == exercise.chordIndex + 1 { send(hold, false) }
+            }
+        }
+        XCTAssertEqual(practice.phase, .restoring)
+        worker.generation += 1
+        await practice.restoration?.value
+        XCTAssertEqual(practice.phase, .interrupted)
+        await practice.start()
+        XCTAssertEqual(practice.phase, .complete)
+        XCTAssertEqual(practice.trials.count, practice.total)
+    }
+
+    func testStoppingDuringPauseKeepsTheReason() async {
+        let worker = Worker()
+        let practice = HomeRowPractice(session: worker.session)
+        worker.duringPause = { [weak practice] in practice?.cancel(.windowChanged) }
+        await practice.start()
+        await practice.restoration?.value
+        XCTAssertEqual(practice.interruption, .windowChanged)
+    }
+
     func testRepeatOfHeldKeyDoesNotRecordAnotherPress() async {
         let worker = Worker()
         let practice = HomeRowPractice(session: worker.session)

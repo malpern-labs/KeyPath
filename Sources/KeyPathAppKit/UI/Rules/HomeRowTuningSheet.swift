@@ -114,6 +114,9 @@ private struct HomeRowTuningSheet: View {
                     if practice.phase == .ready {
                         Button("Start Practice") { Task { await practice.start() } }.accessibilityIdentifier("hrm-tune-start")
                     } else if practice.phase == .interrupted {
+                        if !practice.trials.isEmpty {
+                            Button("Start Over") { practice = HomeRowPractice(session: session) }.accessibilityIdentifier("hrm-tune-start-over")
+                        }
                         Button("Continue Practice") { Task { await practice.start() } }.accessibilityIdentifier("hrm-tune-continue")
                     } else if !applied, baseline != nil, !failed {
                         Button("Try Again") {

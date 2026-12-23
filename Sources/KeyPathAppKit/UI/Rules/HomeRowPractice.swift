@@ -73,6 +73,8 @@ final class HomeRowPractice {
     /// Starts practice, or continues after an interruption at the same exercise.
     func start() async {
         guard phase == .ready || phase == .interrupted else { return }
+        // Interrupted while remapping came back: every exercise is already done.
+        guard trials.count < prompts.count else { phase = .complete; return }
         guard session.running() else { interrupt(.notRunning); return }
         guard session.keysUp() else { interrupt(.keysHeld); return }
         phase = .pausing
@@ -85,8 +87,8 @@ final class HomeRowPractice {
         guard session.generation() == expected else { interrupt(.remappingChanged); return }
         token = expected
         guard session.stopped() else {
+            if !cancelled { interruption = .remappingChanged }
             cancelled = true
-            interruption = .remappingChanged
             finish()
             return
         }
