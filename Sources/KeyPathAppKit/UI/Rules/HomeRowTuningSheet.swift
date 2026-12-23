@@ -64,13 +64,20 @@ private struct HomeRowTuningSheet: View {
                     Text("Capital letters").tag(HomeRowGoal.capitals)
                     Text("Delayed letters").tag(HomeRowGoal.delay)
                 }.accessibilityIdentifier("hrm-tune-goal")
-                Text("KeyPath pauses all remapping for ten short exercises. Use a US QWERTY keyboard with Caps Lock off. Practice timings stay on this Mac.")
-                Text("Only Home Row Mods is simulated. Other rules are excluded.").foregroundStyle(.secondary)
+                Text("You’ll do ten short exercises, about a minute in all: type a word, or hold one key and tap another. The next key is always lit, and you can retry as often as you like.")
+                Text(
+                    "Remapping is paused while you practice, so nothing you type goes to other apps. Use a US QWERTY keyboard with Caps Lock off. Practice timings stay on this Mac, and only Home Row Mods is compared."
+                )
+                .foregroundStyle(.secondary)
             case .pausing: ProgressView("Pausing remapping…")
             case .typing: exercise
             case .restoring: ProgressView("Release all keys to resume remapping…")
             case .failed: Text("KeyPath couldn’t confirm remapping is running. Release all keys, then open Status and start remapping if it’s off.")
-            case .interrupted: Text("Practice stopped. Check that remapping is running, use US QWERTY with Caps Lock off and keep this window active.")
+            case .interrupted:
+                Text(HomeRowGuidance.interruption(practice.interruption)).font(.headline)
+                if !practice.trials.isEmpty {
+                    Text("You finished \(practice.trials.count) of \(practice.total) exercises. Continue picks up at the next one.").foregroundStyle(.secondary)
+                }
             case .complete:
                 if failed {
                     Text("KeyPath couldn’t verify the comparison or settings. Check Home Row Mods before trying again.")
@@ -106,7 +113,9 @@ private struct HomeRowTuningSheet: View {
                     Button(applied ? "Done" : "Close") { dismiss() }.keyboardShortcut(.cancelAction).accessibilityIdentifier("hrm-tune-close")
                     if practice.phase == .ready {
                         Button("Start Practice") { Task { await practice.start() } }.accessibilityIdentifier("hrm-tune-start")
-                    } else if !applied, baseline != nil || practice.phase == .interrupted, !failed {
+                    } else if practice.phase == .interrupted {
+                        Button("Continue Practice") { Task { await practice.start() } }.accessibilityIdentifier("hrm-tune-continue")
+                    } else if !applied, baseline != nil, !failed {
                         Button("Try Again") {
                             baseline = nil
                             suggestion = nil
@@ -126,29 +135,20 @@ private struct HomeRowTuningSheet: View {
                 }
             }
         }
-        .padding(24).frame(width: 480, alignment: .leading)
+        .padding(24).frame(width: 520, alignment: .leading)
         .interactiveDismissDisabled(busy)
         .onDisappear { practice.cancel() }
     }
 
     private var exercise: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Exercise \(practice.trials.count + 1) of 10").foregroundStyle(.secondary)
-            Group {
-                switch practice.current.exercise {
-                case .jet: Text("Type jet at your normal speed.")
-                case .air: Text("Type air at your normal speed.")
-                case .copy: Text("Hold J and press C, then release both.")
-                case .capital: Text("Hold A and press I, then release both.")
-                case .mixed: Text("Type iPhone. Hold A for the capital P, then release A before h.")
-                }
-            }.font(.headline)
-            if practice.retry { Text("Release all keys and repeat this exercise.") }
-            Text("Remapping is paused. Press Escape to stop.").foregroundStyle(.secondary)
+        VStack(spacing: 14) {
+            HomeRowExerciseView(trial: practice.current, slip: practice.slip, finished: practice.trials.count, total: practice.total)
+            Text("Remapping is paused, so no letters appear. Press Escape to stop.").font(.caption).foregroundStyle(.secondary)
         }
         .background { PracticeField(practice: practice) }
-        .task {
-            do { try await ContinuousClock().sleep(for: .seconds(90)); practice.cancel() }
+        // The limit restarts with every key, so reading an exercise twice is fine.
+        .task(id: practice.activity) {
+            do { try await ContinuousClock().sleep(for: .seconds(90)); practice.cancel(.idle) }
             catch { return }
         }
     }

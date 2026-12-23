@@ -92,6 +92,115 @@ final class HomeRowTuningTests: XCTestCase {
         XCTAssertEqual(worker.resumes, 1)
     }
 
+    private func typing(_ worker: Worker) async -> HomeRowPractice {
+        let practice = HomeRowPractice(session: worker.session)
+        await practice.start()
+        XCTAssertEqual(practice.phase, .typing)
+        return practice
+    }
+
+    private func tap(_ practice: HomeRowPractice, _ keys: String, from start: TimeInterval) {
+        for (index, key) in keys.enumerated() {
+            let time = start + Double(index) * 0.1
+            practice.receive(String(key), down: true, time: time)
+            practice.receive(String(key), down: false, time: time + 0.05)
+        }
+    }
+
+    func testFinishingTheWordAfterASlipKeepsTheFirstExplanation() async {
+        let practice = await typing(Worker())
+        tap(practice, "jwet", from: 1)
+        XCTAssertEqual(practice.slip, .wrongKey(got: "w", expected: "e"))
+        // Later, a deliberate wrong start is explained as such.
+        tap(practice, "e", from: 5)
+        XCTAssertEqual(practice.slip, .wrongKey(got: "e", expected: "j"))
+        tap(practice, "jet", from: 7)
+        XCTAssertNil(practice.slip)
+        XCTAssertEqual(practice.trials.count, 1)
+        XCTAssertEqual(practice.current.exercise, .air)
+    }
+
+    func testRestartWaitsForOtherKeysToComeUp() async {
+        let practice = await typing(Worker())
+        practice.receive("x", down: true, time: 1)
+        practice.receive("j", down: true, time: 3)
+        XCTAssertEqual(practice.slip, .wrongKey(got: "x", expected: "j"))
+        XCTAssertEqual(practice.current.count, 0)
+        practice.receive("x", down: false, time: 3.1)
+        practice.receive("j", down: false, time: 3.2)
+        tap(practice, "jet", from: 4)
+        XCTAssertEqual(practice.trials.count, 1)
+    }
+
+    func testRealModifierAndCapsLockSpoilOnlyTheAttempt() async {
+        let worker = Worker()
+        let practice = await typing(worker)
+        practice.receiveModifiers(capsLock: false, other: true)
+        practice.receiveModifiers(capsLock: false, other: false)
+        XCTAssertEqual(practice.slip, .realModifier)
+        practice.receiveModifiers(capsLock: true, other: false)
+        XCTAssertEqual(practice.slip, .capsLock)
+        practice.receiveModifiers(capsLock: false, other: false)
+        XCTAssertEqual(practice.slip, .startAgain)
+        XCTAssertEqual(practice.phase, .typing)
+        XCTAssertEqual(worker.resumes, 0)
+        tap(practice, "jet", from: 1)
+        XCTAssertEqual(practice.trials.count, 1)
+    }
+
+    func testSlipsSayWhatHappened() {
+        var early = HomeRowTrial(.copy)
+        XCTAssertNil(early.attempt("j", down: true, time: 0))
+        XCTAssertNil(early.attempt("j", down: false, time: 0.1))
+        XCTAssertEqual(early.attempt("c", down: true, time: 0.2), .letGoEarly(hold: "j", tap: "c"))
+        var late = HomeRowTrial(.mixed)
+        for key in ["i", "a", "p"] {
+            XCTAssertNil(late.attempt(key, down: true, time: 0.1))
+        }
+        XCTAssertEqual(late.attempt("h", down: true, time: 0.2), .heldTooLong(hold: "a", next: "h"))
+        var slow = HomeRowTrial(.jet)
+        XCTAssertNil(slow.attempt("j", down: true, time: 0))
+        XCTAssertEqual(slow.attempt("e", down: true, time: 5), .tooSlow)
+        // An unnamed key is described, never shown by its code.
+        XCTAssertFalse(HomeRowGuidance.problem(.wrongKey(got: "key-122", expected: "j")).contains("122"))
+        XCTAssertTrue(HomeRowGuidance.problem(.wrongKey(got: "w", expected: "e")).contains("W"))
+    }
+
+    func testGuidanceFollowsTheKeysOfAChord() {
+        var trial = HomeRowTrial(.mixed)
+        var lines = [HomeRowGuidance.next(trial)]
+        var time = 0.0
+        for (key, down) in [("i", true), ("i", false), ("a", true), ("p", true), ("p", false), ("a", false)] {
+            XCTAssertNil(trial.attempt(key, down: down, time: time))
+            time += 0.1
+            lines.append(HomeRowGuidance.next(trial))
+        }
+        XCTAssertEqual(lines[0], "Start with I")
+        XCTAssertEqual(lines[2], "Press A and keep holding it")
+        XCTAssertEqual(lines[3], "Keep holding A and tap P")
+        XCTAssertEqual(lines[4], "Let go of A, then type H")
+        XCTAssertEqual(lines[6], "Now H")
+    }
+
+    func testContinueKeepsFinishedExercises() async {
+        let worker = Worker()
+        let practice = await typing(worker)
+        tap(practice, "jet", from: 1)
+        practice.receive("a", down: true, time: 2)
+        practice.cancel(.windowChanged)
+        await practice.restoration?.value
+        XCTAssertEqual(practice.phase, .interrupted)
+        XCTAssertEqual(practice.interruption, .windowChanged)
+        XCTAssertEqual(practice.trials.count, 1)
+        await practice.start()
+        XCTAssertEqual(practice.phase, .typing)
+        XCTAssertEqual(practice.current.exercise, .air)
+        XCTAssertEqual(practice.current.count, 0)
+        tap(practice, "air", from: 3)
+        XCTAssertEqual(practice.trials.count, 2)
+        XCTAssertEqual(worker.resumes, 1)
+    }
+
     func testRepeatOfHeldKeyDoesNotRecordAnotherPress() async {
         let worker = Worker()
         let practice = HomeRowPractice(session: worker.session)
