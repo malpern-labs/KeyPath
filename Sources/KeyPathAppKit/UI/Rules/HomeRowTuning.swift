@@ -33,6 +33,20 @@ enum HomeRowExercise: CaseIterable, Sendable {
     }
 }
 
+/// What went wrong in one attempt, so the practice can say how to recover.
+enum HomeRowSlip: Equatable, Sendable {
+    case wrongKey(got: String, expected: String)
+    case extraKey(String)
+    /// The key that should stay down came up before its partner went down.
+    case letGoEarly(hold: String, tap: String)
+    case heldTooLong(hold: String, next: String)
+    case tooSlow
+    /// A real modifier was used where a home row key should be held.
+    case realModifier
+    case capsLock
+    case startAgain
+}
+
 struct HomeRowTrial: Sendable {
     let exercise: HomeRowExercise
     private(set) var held = Set<String>()
@@ -49,18 +63,38 @@ struct HomeRowTrial: Sendable {
         self.exercise = exercise
     }
 
+    /// Reading and typing the long word takes longer than a short one.
+    private var limit: Double {
+        exercise == .mixed ? 8000 : 4000
+    }
+
+    /// The key to press next, or nil when only releases remain.
+    var expected: String? {
+        count < exercise.keys.count ? exercise.keys[count] : nil
+    }
+
     mutating func accept(_ key: String, down: Bool, time: TimeInterval) -> Bool {
-        guard !complete, time.isFinite else { return false }
+        attempt(key, down: down, time: time) == nil
+    }
+
+    /// Records the event, or returns why it does not fit the exercise.
+    mutating func attempt(_ key: String, down: Bool, time: TimeInterval) -> HomeRowSlip? {
+        guard !complete, time.isFinite else { return .startAgain }
         let elapsed = (time - (start ?? time)) * 1000
-        guard time >= (previous ?? time), elapsed <= 4000 else { return false }
+        guard time >= (previous ?? time) else { return .startAgain }
+        guard elapsed <= limit else { return .tooSlow }
         if down {
-            if exercise == .mixed, key == "h", held.contains("a") { return false }
-            if exercise.isChord, count == exercise.chordIndex + 1, !held.contains(exercise.keys[exercise.chordIndex]) { return false }
-            guard count < exercise.keys.count, exercise.keys[count] == key,
-                  held.insert(key).inserted else { return false }
+            guard let expected else { return .extraKey(key) }
+            guard expected == key else { return .wrongKey(got: key, expected: expected) }
+            if exercise == .mixed, key == "h", held.contains("a") { return .heldTooLong(hold: "a", next: "h") }
+            if exercise.isChord, count == exercise.chordIndex + 1 {
+                let hold = exercise.keys[exercise.chordIndex]
+                guard held.contains(hold) else { return .letGoEarly(hold: hold, tap: key) }
+            }
+            guard held.insert(key).inserted else { return .startAgain }
             count += 1
         } else {
-            guard held.remove(key) != nil else { return false }
+            guard held.remove(key) != nil else { return .startAgain }
         }
         previous = time
         start = start ?? time
@@ -68,7 +102,7 @@ struct HomeRowTrial: Sendable {
         if now > last { script += " t:\(now - last)" }
         script += " \(down ? "d" : "u"):\(key)"
         last = now
-        return true
+        return nil
     }
 }
 

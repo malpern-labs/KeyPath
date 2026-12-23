@@ -1831,6 +1831,22 @@
         }
       }
     },
+    "%@ was still down. Let go of it before you type %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ was still down. Let go of it before you type %2$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@がまだ押されていました。%2$@を入力する前に離してください。"
+          }
+        }
+      }
+    },
     "%@ will configure %@" : {
       "localizations" : {
         "en" : {
@@ -4437,6 +4453,16 @@
         }
       }
     },
+    "A is your Shift key, so this is a capital I." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AがShiftキーになるので、大文字のIになります。"
+          }
+        }
+      }
+    },
     "A key can have a Hold action or multi-tap actions, not both. Clear one to save." : {
       "localizations" : {
         "ja" : {
@@ -4453,6 +4479,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1つのキーに割り当てられるアクションは1つだけです。"
+          }
+        }
+      }
+    },
+    "A key was still down. Let go of all keys, then continue." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーが押されたままでした。すべてのキーを離してから続けてください。"
           }
         }
       }
@@ -8215,6 +8251,16 @@
         }
       }
     },
+    "Caps Lock is on. Press it once to turn it off." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Caps Lockがオンです。一度押してオフにしてください。"
+          }
+        }
+      }
+    },
     "Caps Lock Keyboard Options" : {
 
     },
@@ -11380,6 +11426,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ルールに進んで、ほかのキーボードの変更を見つけましょう"
+          }
+        }
+      }
+    },
+    "Continue Practice" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "練習を続ける"
           }
         }
       }
@@ -15026,8 +15082,21 @@
         }
       }
     },
-    "Exercise %lld of 10" : {
-
+    "Exercise %lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Exercise %1$lld of %2$lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "練習 %1$lld/%2$lld"
+          }
+        }
+      }
     },
     "Existing" : {
       "comment" : "Conflict card: the mapping that is already there",
@@ -16468,6 +16537,16 @@
         }
       }
     },
+    "For the capital P, hold A and tap P. Let go of A before you type h." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "大文字のPは、Aを押したままPをタップします。hを入力する前にAを離してください。"
+          }
+        }
+      }
+    },
     "For the smoothest setup, move KeyPath to /Applications and relaunch." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -17549,8 +17628,15 @@
         }
       }
     },
-    "Hold A and press I, then release both." : {
-
+    "Hold A and tap I" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aを押したままIをタップ"
+          }
+        }
+      }
     },
     "Hold a supported key to type its shifted symbol" : {
       "localizations" : {
@@ -17925,8 +18011,15 @@
         }
       }
     },
-    "Hold J and press C, then release both." : {
-
+    "Hold J and tap C" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jを押したままCをタップ"
+          }
+        }
+      }
     },
     "Hold Leader for Neovim-style motions inside approved terminal apps: h/j/k/l arrows, w/b word jumps, 0/$ line ends, undo, yank, and put. App-scoped — it activates only in terminals and coexists with the other Navigation rules." : {
       "localizations" : {
@@ -19929,6 +20022,16 @@
         }
       }
     },
+    "J is your Command key, so this is Copy." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JがCommandキーになるので、コピーの操作です。"
+          }
+        }
+      }
+    },
     "Japanese" : {
       "localizations" : {
         "ja" : {
@@ -20615,6 +20718,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "長押しを維持"
+          }
+        }
+      }
+    },
+    "Keep holding %@ and tap %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Keep holding %1$@ and tap %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@を押したまま%2$@をタップ"
           }
         }
       }
@@ -21910,9 +22029,6 @@
         }
       }
     },
-    "KeyPath pauses all remapping for ten short exercises. Use a US QWERTY keyboard with Caps Lock off. Practice timings stay on this Mac." : {
-
-    },
     "KeyPath Ready" : {
       "localizations" : {
         "ja" : {
@@ -23157,6 +23273,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "以前のKindaVimルール"
+          }
+        }
+      }
+    },
+    "let go" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "離す"
+          }
+        }
+      }
+    },
+    "Let go of %@, then type %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Let go of %1$@, then type %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@を離してから%2$@を入力"
+          }
+        }
+      }
+    },
+    "Let go of all keys" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべてのキーを離してください"
+          }
+        }
+      }
+    },
+    "Let go of all keys, then start again with %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべてのキーを離し、%@からやり直してください。"
           }
         }
       }
@@ -26257,6 +26419,16 @@
         }
       }
     },
+    "Now %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次は%@"
+          }
+        }
+      }
+    },
     "Now: %lld%% — down %lld points from %lld%%. ↓" : {
       "localizations" : {
         "en" : {
@@ -26658,9 +26830,6 @@
           }
         }
       }
-    },
-    "Only Home Row Mods is simulated. Other rules are excluded." : {
-
     },
     "Only in %@" : {
       "localizations" : {
@@ -28585,8 +28754,35 @@
         }
       }
     },
-    "Practice stopped. Check that remapping is running, use US QWERTY with Caps Lock off and keep this window active." : {
-
+    "Practice stopped because nothing was typed for a while." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "しばらく入力がなかったため、練習を停止しました。"
+          }
+        }
+      }
+    },
+    "Practice stopped because remapping changed. Check that it is running, then continue." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リマップの状態が変わったため、練習を停止しました。動作中であることを確認してから続けてください。"
+          }
+        }
+      }
+    },
+    "Practice stopped because you switched to another window." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別のウインドウに切り替えたため、練習を停止しました。"
+          }
+        }
+      }
     },
     "Prefer letters" : {
       "localizations" : {
@@ -28664,6 +28860,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "行全体の場合はもう一度%@を押します。"
+          }
+        }
+      }
+    },
+    "Press %@ and keep holding it" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を押したままにする"
           }
         }
       }
@@ -30184,12 +30390,6 @@
         }
       }
     },
-    "Release Order" : {
-
-    },
-    "Release all keys and repeat this exercise." : {
-
-    },
     "Release all keys to resume remapping…" : {
 
     },
@@ -30212,6 +30412,9 @@
           }
         }
       }
+    },
+    "Release Order" : {
+
     },
     "Releasing another key activates the hold action." : {
       "localizations" : {
@@ -30343,6 +30546,16 @@
         }
       }
     },
+    "Remapping is off. Open Status and start it, then continue." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リマップがオフです。「状態」を開いて開始してから続けてください。"
+          }
+        }
+      }
+    },
     "Remapping is paused during secure typing." : {
       "localizations" : {
         "ja" : {
@@ -30353,8 +30566,25 @@
         }
       }
     },
-    "Remapping is paused. Press Escape to stop." : {
-
+    "Remapping is paused while you practice, so nothing you type goes to other apps. Use a US QWERTY keyboard with Caps Lock off. Practice timings stay on this Mac, and only Home Row Mods is compared." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "練習中はリマップが一時停止し、入力した内容がほかのアプリに送られることはありません。US QWERTY配列のキーボードを使い、Caps Lockをオフにしてください。練習のタイミングはこのMacにのみ保持され、比較の対象はHome Row Modsだけです。"
+          }
+        }
+      }
+    },
+    "Remapping is paused, so no letters appear. Press Escape to stop." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リマップは一時停止中のため、文字は表示されません。停止するにはEscapeを押してください。"
+          }
+        }
+      }
     },
     "Remapping is stopped or not ready." : {
       "localizations" : {
@@ -31433,6 +31663,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "記録を再開"
+          }
+        }
+      }
+    },
+    "Retries don’t count against you." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "やり直しても結果には影響しません。"
           }
         }
       }
@@ -35211,6 +35451,16 @@
         }
       }
     },
+    "Start Over" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最初からやり直す"
+          }
+        }
+      }
+    },
     "Start Practice" : {
 
     },
@@ -35307,6 +35557,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "入力すると履歴が表示されます"
+          }
+        }
+      }
+    },
+    "Start with %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@から始めてください"
           }
         }
       }
@@ -37076,6 +37336,16 @@
         }
       }
     },
+    "That didn’t come through cleanly." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "うまく読み取れませんでした。"
+          }
+        }
+      }
+    },
     "That keyboard could not be set up for Caps Lock. It may have been unplugged; check the list and try again. Existing settings were kept." : {
       "localizations" : {
         "ja" : {
@@ -37132,6 +37402,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "そのプレフィックスがHyperです"
+          }
+        }
+      }
+    },
+    "That took a while. Try it again in one go." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "時間がかかりました。続けて一気に入力してみてください。"
+          }
+        }
+      }
+    },
+    "That was a different key. The next key was %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別のキーでした。次のキーは%@でした。"
           }
         }
       }
@@ -37810,6 +38100,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "続けてウインドウショートカット"
+          }
+        }
+      }
+    },
+    "Then start again with %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "その後、%@からやり直してください。"
           }
         }
       }
@@ -39563,14 +39863,45 @@
         }
       }
     },
-    "Type air at your normal speed." : {
-
+    "Type air" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "airと入力"
+          }
+        }
+      }
     },
-    "Type iPhone. Hold A for the capital P, then release A before h." : {
-
+    "Type iPhone" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneと入力"
+          }
+        }
+      }
     },
-    "Type jet at your normal speed." : {
-
+    "Type it the way you normally would." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "普段どおりに入力してください。"
+          }
+        }
+      }
+    },
+    "Type jet" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jetと入力"
+          }
+        }
+      }
     },
     "Type shifted symbols without pressing Shift — just hold the key" : {
       "localizations" : {
@@ -40494,6 +40825,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1つのキーボードでのみ使用…"
+          }
+        }
+      }
+    },
+    "Use only the keys shown, not Shift or Command." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ShiftやCommandは使わず、表示されているキーだけを使ってください。"
           }
         }
       }
@@ -42036,6 +42377,22 @@
         }
       }
     },
+    "You finished %lld of %lld exercises. Continue picks up at the next one." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "You finished %1$lld of %2$lld exercises. Continue picks up at the next one."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld個中%1$lld個の練習が終わりました。続けると次の練習から再開します。"
+          }
+        }
+      }
+    },
     "You have the pattern: tap, hold, then combine. Rules is where you can discover what else KeyPath can make yours." : {
       "comment" : "Explanation of the Rules discovery handoff after the guided wins are complete.",
       "localizations" : {
@@ -42049,6 +42406,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "タップ、長押し、そして組み合わせ。パターンはもう身につきました。「ルール」では、KeyPathでほかに何を自分好みにできるかを見つけられます。"
+          }
+        }
+      }
+    },
+    "You let go of %@ too soon. Keep it down while you tap %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "You let go of %1$@ too soon. Keep it down while you tap %2$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@を離すのが早すぎました。%2$@をタップする間は押したままにしてください。"
           }
         }
       }
@@ -42100,12 +42473,68 @@
         }
       }
     },
+    "You pressed %@ after the exercise was finished." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "練習が終わった後に%@が押されました。"
+          }
+        }
+      }
+    },
+    "You pressed %@. The next key was %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "You pressed %1$@. The next key was %2$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@が押されました。次のキーは%2$@でした。"
+          }
+        }
+      }
+    },
+    "You pressed another key after the exercise was finished." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "練習が終わった後に別のキーが押されました。"
+          }
+        }
+      }
+    },
     "You spend a lot of time in Keyboard-strategy apps" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "kindaVimがキーボードフォールバックで動作するアプリをよく使っています"
+          }
+        }
+      }
+    },
+    "You stopped practice." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "練習を停止しました。"
+          }
+        }
+      }
+    },
+    "You’ll do ten short exercises, about a minute in all: type a word, or hold one key and tap another. The next key is always lit, and you can retry as often as you like." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部で1分ほどの短い練習を10個行います。単語を入力するか、1つのキーを押したまま別のキーをタップします。次に押すキーは常に光って表示され、何度でもやり直せます。"
           }
         }
       }
@@ -42477,6 +42906,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "アップデートを選択しない限り、ローカルのルールはそのまま残ります。アップデートを適用すると、先に復元可能なバックアップが作成されます。"
+          }
+        }
+      }
+    },
+    "Your Mac isn’t using a US QWERTY layout. Switch the input source to U.S., then continue." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MacがUS QWERTY配列を使用していません。入力ソースを「U.S.」に切り替えてから続けてください。"
           }
         }
       }
