@@ -1279,6 +1279,77 @@ mod tests {
         );
     }
 
+    #[test]
+    fn sequence_output_does_not_wait_for_the_subscriber_to_read() {
+        use std::io::{BufRead, BufReader, Write};
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../Tests/KeyPathTests/Integration/GoldenConfigs/sequences.kbd");
+        let cfg = CString::new(path.to_str().unwrap()).unwrap();
+        let fixture = ControlFixture::start_with(this_process(), None, cfg);
+        let mut stream = fixture.connect();
+        let mut lines = BufReader::new(stream.try_clone().unwrap()).lines();
+        let mut read = || lines.next().unwrap().unwrap();
+        assert!(read().contains("LayerChange"));
+        writeln!(stream, "{{\"Hello\":{{}}}}").unwrap();
+        assert!(read().contains("seq-state-next-keys-v1"));
+        writeln!(stream, "{{\"Subscribe\":[\"SeqState\",\"LayerChange\"]}}").unwrap();
+        writeln!(stream, "{{\"RequestCurrentLayerName\":{{}}}}").unwrap();
+        assert!(read().contains("CurrentLayerName"));
+
+        // Queue F17, Space, N, H, H in one burst. The UI reads nothing while
+        // Kanata resolves the one-shot navigation layer and delivers both keys.
+        let mut error = [0 as c_char; 512];
+        for code in [108, 44, 17, 11, 11] {
+            for value in [1, 0] {
+                assert!(
+                    keypath_kanata_bridge_passthru_send_input(
+                        fixture.handle,
+                        value,
+                        7,
+                        code,
+                        error.as_mut_ptr(),
+                        error.len(),
+                    ),
+                    "{}",
+                    read_error_buffer(&error)
+                );
+            }
+        }
+        let runtime = unsafe { &*fixture.handle.cast::<PassthruRuntime>() };
+        for (value, code) in [(1, 80), (0, 80), (1, 11), (0, 11)] {
+            loop {
+                let event = runtime
+                    .output_rx
+                    .recv_timeout(Duration::from_secs(2))
+                    .unwrap();
+                // Kanata can forward key-up for the suppressed Space and N.
+                if matches!((event.value, event.page, event.code), (0, 7, 44 | 17)) {
+                    continue;
+                }
+                assert_eq!((event.value, event.page, event.code), (value, 7, code));
+                break;
+            }
+        }
+
+        for (phase, keys) in [
+            ("Started", r#"["space"]"#),
+            ("Advanced", r#"["n","p"]"#),
+            ("Completed", "[]"),
+        ] {
+            let line = read();
+            assert!(line.contains("\"SeqState\""), "{line}");
+            assert!(line.contains(&format!("\"phase\":\"{phase}\"")), "{line}");
+            assert!(line.contains(&format!("\"next_keys\":{keys}")), "{line}");
+        }
+        // The shortcut list needs completion before the destination layer,
+        // even when the next press consumes that layer in the same burst.
+        for layer in ["nav", "base"] {
+            let line = read();
+            assert!(line.contains("\"LayerChange\""), "{line}");
+            assert!(line.contains(&format!("\"new\":\"{layer}\"")), "{line}");
+        }
+    }
+
     /// A process with the owner's PID number but another PID version (the
     /// owner exited and the PID was reused) is closed before any byte.
     #[test]

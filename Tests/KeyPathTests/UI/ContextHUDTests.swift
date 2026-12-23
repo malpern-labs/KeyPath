@@ -545,7 +545,7 @@ final class ContextHUDViewModelTests: XCTestCase {
 // MARK: - ContextHUDController Tests
 
 @MainActor
-private struct ContextHUDPreferenceFixture {
+struct ContextHUDPreferenceFixture {
     let suite = "KeyPathTests.ContextHUD.\(UUID().uuidString)"
     let defaults: UserDefaults
     let preferences: PreferencesService
@@ -578,6 +578,66 @@ final class ContextHUDControllerTests: XCTestCase {
         preferenceFixture?.remove()
         preferenceFixture = nil
         try await super.tearDown()
+    }
+
+    func testSequenceHintsHonorShortcutListAndAppExclusions() {
+        let hint = KanataSequenceChange.Hint(id: 1, prefix: "", nextKeys: ["space"], remainingMs: 500, observedAt: .now)
+        let change = KanataSequenceChange.progress(hint)
+        let preferences = preferenceFixture.preferences
+        let app = "test.\(UUID().uuidString)"
+        controller.frontmostBundleID = { app }
+        for mode in [ContextHUDDisplayMode.overlayOnly, .none] {
+            preferences.contextHUDDisplayMode = mode
+            controller.handleSequenceChange(change)
+            XCTAssertNil(controller.sequenceHintTask)
+        }
+        preferences.contextHUDDisplayMode = .both
+        preferences.overlaySuppressedBundleIDs = [app]
+        controller.handleSequenceChange(change)
+        XCTAssertNil(controller.sequenceHintTask)
+        preferences.overlaySuppressedBundleIDs = []
+        controller.handleSequenceChange(change)
+        let pending = controller.sequenceHintTask
+        XCTAssertNotNil(pending)
+        XCTAssertNil(controller.testViewModel.sequenceHint)
+        controller.suppressForApp()
+        XCTAssertEqual(pending?.isCancelled, true)
+        XCTAssertNil(controller.sequenceHintTask)
+        controller.cheatSheetVisible = true
+        controller.handleSequenceChange(change)
+        XCTAssertNil(controller.sequenceHintTask)
+    }
+
+    func testSequenceCompletionDoesNotCancelPendingLayerOrCheatSheet() {
+        let mapping = Task<Void, Never> {}
+        controller.layerMapTask = mapping
+        controller.cheatSheetVisible = true
+        let generation = controller.presentationGeneration
+        controller.handleSequenceChange(.completed)
+        XCTAssertFalse(mapping.isCancelled)
+        XCTAssertTrue(controller.cheatSheetVisible)
+        XCTAssertEqual(controller.presentationGeneration, generation)
+    }
+
+    func testConsumingLayerInSameBurstCancelsItsDeferredPresentation() {
+        preferenceFixture.preferences.contextHUDDisplayMode = .hudOnly
+        let hint = KanataSequenceChange.Hint(id: 1, prefix: "space", nextKeys: ["n"], remainingMs: 500, observedAt: .now)
+        controller.handleSequenceChange(.progress(hint))
+        controller.handleSequenceChange(.completed)
+        XCTAssertNotNil(controller.sequenceHints.layerRevealAt)
+        controller.showForLayer("nav")
+        XCTAssertNil(controller.sequenceHints.layerRevealAt)
+        let pending = controller.layerMapTask
+        controller.dismiss()
+        XCTAssertEqual(pending?.isCancelled, true)
+        XCTAssertNil(controller.window)
+    }
+
+    func testSequenceKeyLabels() {
+        XCTAssertEqual(ContextHUDSequenceView.label("space"), "Space")
+        XCTAssertEqual(ContextHUDSequenceView.label("S-C-a"), "⇧⌃A")
+        XCTAssertEqual(ContextHUDSequenceView.label("M-p"), "⌘P")
+        XCTAssertEqual(ContextHUDSequenceView.label("f17"), "F17")
     }
 
     func testExcludingActiveAppInvalidatesPendingHUDAndDismissesCheatSheet() {

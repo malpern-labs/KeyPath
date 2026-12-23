@@ -7,6 +7,8 @@ import SwiftUI
 
 extension ContextHUDController {
     func showForLayer(_ layerName: String) {
+        let revealAt = sequenceHints.layerRevealAt
+        clearSequenceHints()
         if isSuppressedForApp {
             suppressForApp()
             return
@@ -18,6 +20,12 @@ extension ContextHUDController {
 
         layerMapTask = Task { [weak self] in
             guard let self else { return }
+
+            if let revealAt, revealAt > .now {
+                do { try await Task.sleep(until: revealAt, clock: .continuous) }
+                catch { return }
+                guard !Task.isCancelled, preferences.contextHUDDisplayMode.showsShortcutList, !isSuppressedForApp else { return }
+            }
 
             do {
                 let configPath = WizardSystemPaths.userConfigPath

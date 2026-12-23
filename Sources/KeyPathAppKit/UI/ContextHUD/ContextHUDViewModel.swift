@@ -15,6 +15,7 @@ final class ContextHUDViewModel {
 
     /// Current layer name displayed in the HUD header
     var layerName: String = ""
+    var sequenceHint: KanataSequenceChange.Hint?
     /// Content style determined by the content resolver
     var style: HUDContentStyle = .defaultList
     /// Grouped key entries for the default list view
