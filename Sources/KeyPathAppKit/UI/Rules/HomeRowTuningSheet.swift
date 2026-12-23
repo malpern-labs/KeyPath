@@ -145,7 +145,7 @@ private struct HomeRowTuningSheet: View {
 
     private var exercise: some View {
         VStack(spacing: 14) {
-            HomeRowExerciseView(trial: practice.current, slip: practice.slip, finished: practice.trials.count, total: practice.total)
+            HomeRowExerciseView(trial: practice.current, slip: practice.slip, slips: practice.slips, finished: practice.trials.count, total: practice.total)
             Text("Remapping is paused, so no letters appear. Press Escape to stop.").font(.caption).foregroundStyle(.secondary)
         }
         .background { PracticeField(practice: practice) }

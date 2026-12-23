@@ -245,9 +245,11 @@ final class HomeRowTuningTests: XCTestCase {
         XCTAssertEqual(practice.current.count, 1)
         XCTAssertFalse(practice.retry)
         practice.receive("e", down: true, time: 0.45, repeating: true)
-        await practice.restoration?.value
-        XCTAssertEqual(practice.phase, .interrupted)
-        XCTAssertEqual(worker.resumes, 1)
+        // A repeat whose press was never seen is ignored, not fatal.
+        XCTAssertEqual(practice.phase, .typing)
+        XCTAssertEqual(practice.current.count, 1)
+        XCTAssertNil(practice.slip)
+        XCTAssertEqual(worker.resumes, 0)
     }
 
     func testTrialRejectsInvalidTimingAndUnbalancedInput() {

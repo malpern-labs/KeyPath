@@ -101,6 +101,7 @@ struct HomeRowExerciseView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let trial: HomeRowTrial
     let slip: HomeRowSlip?
+    var slips = 0
     let finished: Int
     let total: Int
 
@@ -123,9 +124,9 @@ struct HomeRowExerciseView: View {
         }
         .frame(maxWidth: .infinity)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: trial.count)
-        .onChange(of: slip) { _, new in
-            guard let new else { return }
-            announce(HomeRowGuidance.problem(new) + " " + HomeRowGuidance.recovery(new, exercise: trial.exercise))
+        .onChange(of: slips) { _, _ in
+            guard let slip else { return }
+            announce(HomeRowGuidance.problem(slip) + " " + HomeRowGuidance.recovery(slip, exercise: trial.exercise))
         }
         .onChange(of: finished) { _, _ in
             announce(HomeRowGuidance.title(trial.exercise) + ". " + HomeRowGuidance.detail(trial.exercise))

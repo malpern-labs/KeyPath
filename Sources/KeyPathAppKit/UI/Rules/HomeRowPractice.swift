@@ -45,6 +45,8 @@ final class HomeRowPractice {
     private(set) var current = HomeRowTrial(.jet)
     /// What went wrong in the last attempt; nil once a new attempt starts.
     private(set) var slip: HomeRowSlip?
+    /// Counts slips, so the same mistake twice is announced twice.
+    private(set) var slips = 0
     /// Changes with every key event, to restart the idle limit.
     private(set) var activity = 0
     private(set) var restoration: Task<Void, Never>?
@@ -101,11 +103,8 @@ final class HomeRowPractice {
         guard phase == .typing else { return }
         guard token == session.generation(), session.stopped() else { cancel(.remappingChanged); return }
         activity &+= 1
-        if repeating {
-            // After a slip, a key first pressed with a modifier can start repeating.
-            if slip == nil, !pressed.contains(key) { cancel(.remappingChanged) }
-            return
-        }
+        // A repeat is never a new press, whether or not its press was seen.
+        if repeating { return }
         let gap = time - lastEvent
         lastEvent = time
         if down {
@@ -148,6 +147,7 @@ final class HomeRowPractice {
     private func fail(_ problem: HomeRowSlip) {
         current = HomeRowTrial(current.exercise)
         slip = problem
+        slips += 1
     }
 
     func discard() {
