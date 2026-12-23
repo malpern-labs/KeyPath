@@ -139,7 +139,8 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
             let vm = mapper()
             vm.holdAction = "lctl"
             await vm.save(kanataManager: coordinator)
-            let saved = rules
+            let savedRules = directory.appendingPathComponent("CustomRules.json")
+            let before = try (Data(contentsOf: savedRules), config)
             reloadSucceeds = false
 
             let removed = await vm.removeBehavior(.hold, kanataManager: coordinator)
@@ -147,7 +148,9 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
             XCTAssertFalse(removed)
             XCTAssertTrue(vm.statusIsError)
             XCTAssertEqual(vm.holdAction, "lctl")
-            XCTAssertEqual(rules, saved)
+            XCTAssertEqual(try Data(contentsOf: savedRules), before.0)
+            XCTAssertEqual(config, before.1)
+            XCTAssertNotNil(rules.first?.behavior)
             XCTAssertFalse(vm.isSaving)
         }
     }
