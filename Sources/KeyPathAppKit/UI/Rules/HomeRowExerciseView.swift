@@ -63,7 +63,7 @@ enum HomeRowGuidance {
         case let .heldTooLong(hold, next):
             String(localized: "\(hold.uppercased()) was still down. Let go of it before you type \(next.uppercased()).")
         case .tooSlow: String(localized: "That took a while. Try it again in one go.")
-        case .realModifier: String(localized: "Leave Shift, Command, Option and Control alone here. The home row keys do that job.")
+        case .realModifier: String(localized: "Use only the keys shown, not Shift or Command.")
         case .capsLock: String(localized: "Caps Lock is on. Press it once to turn it off.")
         case .startAgain: String(localized: "That didn’t come through cleanly.")
         }
@@ -143,7 +143,7 @@ struct HomeRowExerciseView: View {
                     .fill(index < finished ? Color.green : index == finished ? Color.accentColor : Color.primary.opacity(0.12))
                     .frame(height: 4)
             }
-            Text("\(finished + 1) of \(total)").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+            Text("\(finished + 1) of \(total)").font(.caption).foregroundStyle(.secondary).monospacedDigit().fixedSize()
                 .padding(.leading, 4)
         }
         .accessibilityElement(children: .ignore)
@@ -156,6 +156,7 @@ struct HomeRowExerciseView: View {
         let done = index < trial.count
         let isDown = done && trial.held.contains(key)
         let isNext = index == trial.count
+        let letGo = isHold && isDown && trial.count > index + 1
         let tint: Color = done ? .green : isNext ? .accentColor : .secondary
         return VStack(spacing: 5) {
             Text(key.uppercased())
@@ -170,8 +171,9 @@ struct HomeRowExerciseView: View {
                             .foregroundStyle(.white, .green).offset(x: 5, y: -5)
                     }
                 }
-            Text(isHold ? String(localized: "hold") : isTap ? String(localized: "tap") : " ")
-                .font(.caption).foregroundStyle(.secondary)
+            Text(isHold ? (letGo ? String(localized: "let go") : String(localized: "hold")) : isTap ? String(localized: "tap") : " ")
+                .font(.caption.weight(letGo ? .bold : .regular)).foregroundStyle(letGo ? .primary : .secondary)
+                .fixedSize()
         }
     }
 
@@ -179,9 +181,13 @@ struct HomeRowExerciseView: View {
     private var guidance: some View {
         VStack(spacing: 4) {
             if let slip {
-                Label(HomeRowGuidance.problem(slip), systemImage: "arrow.counterclockwise")
-                    .font(.headline).foregroundStyle(.orange)
-                Text(HomeRowGuidance.recovery(slip, exercise: trial.exercise)).font(.headline)
+                Label {
+                    Text(HomeRowGuidance.problem(slip))
+                } icon: {
+                    Image(systemName: "arrow.counterclockwise").foregroundStyle(.orange)
+                }
+                .font(.headline)
+                Text(HomeRowGuidance.recovery(slip, exercise: trial.exercise))
                 Text("Retries don’t count against you.").font(.caption).foregroundStyle(.secondary)
             } else {
                 Text(HomeRowGuidance.next(trial)).font(.headline)
