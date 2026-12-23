@@ -40,10 +40,9 @@ Lock. If you haven't set up a Hyper key yet, KeyPath can offer to enable Caps
 Lock Remap when you turn on Quick Launcher. You can accept that one-click fix
 or continue and choose a different Hyper key later.
 
-Hyper is different from Leader: Hyper acts like a modifier you hold or tap,
-while your Leader key starts KeyPath layers and sequences. Quick Launcher can
-use either Hyper or a Leader → L sequence; choose the activation mode in its
-settings.
+Quick Launcher can use Hyper or Leader → L. Choose the activation mode in its
+settings. Your choice is independent of the trigger in
+[Sequences]({{ '/guides/sequences/' | relative_url }}).
 
 See **[Make Rules Work Together]({{ '/guides/conflict-resolution/' | relative_url }})**
 for an explanation of requirement warnings and each available action.

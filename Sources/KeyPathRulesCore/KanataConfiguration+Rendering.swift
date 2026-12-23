@@ -326,27 +326,6 @@ extension KanataConfiguration {
         return lines.joined(separator: "\n") + "\n"
     }
 
-    static func renderSequencesBlock(_ sequences: [KanataDefseqParser.ParsedSequence]) -> String {
-        guard !sequences.isEmpty else { return "" }
-        var lines = [
-            "#|",
-            "================================================================================",
-            "SEQUENCES (defseq) - Preserved from manual config",
-            "================================================================================",
-            "|#",
-            "",
-            "(defseq"
-        ]
-
-        for sequence in sequences {
-            let keys = "(" + sequence.keys.joined(separator: " ") + ")"
-            lines.append("  \(sequence.name) \(keys)")
-        }
-
-        lines.append(")")
-        return lines.joined(separator: "\n") + "\n"
-    }
-
     static let uiChordGroupsHeading = "CHORD GROUPS (defchords) - UI-Authored"
 
     /// Render UI-authored chord groups block (MAL-37)

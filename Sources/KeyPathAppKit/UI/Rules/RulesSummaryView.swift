@@ -558,17 +558,10 @@ struct RulesTabView: View {
             )
         }
         .sheet(item: $sequencesEditState) { editState in
+            let collection = kanataManager.ruleCollections.first { $0.id == editState.collection.id } ?? editState.collection
             SequencesModalView(
-                config: Binding(
-                    get: {
-                        // Get the LATEST config from kanataManager, not the stale editState snapshot
-                        if let currentCollection = kanataManager.ruleCollections.first(where: { $0.id == editState.collection.id }) {
-                            return currentCollection.configuration.sequencesConfig ?? SequencesConfig()
-                        }
-                        return editState.collection.configuration.sequencesConfig ?? SequencesConfig()
-                    },
-                    set: { _ in }
-                ),
+                config: collection.configuration.sequencesConfig ?? SequencesConfig(),
+                availableLayers: KanataConfiguration.sequenceLayers(in: kanataManager.ruleCollections + kanataManager.customRules.asRuleCollections()),
                 onSave: { newConfig in
                     Task {
                         await kanataManager.updateSequencesConfig(collectionId: editState.collection.id, config: newConfig)

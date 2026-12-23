@@ -47,6 +47,37 @@ final class KanataConfigurationParsingTests: XCTestCase {
         XCTAssertEqual(parsed.sequences, [.init(name: "punctuation", keys: [";", "b"])])
     }
 
+    func testNestedSequenceGroupsAndFollowingKeysSurviveCommentsAndQuotedLookalikes() {
+        let content = ##"""
+        ;; (defseq line (j))
+        (defvar text "(defseq quoted (a))" body r#"((
+        ;; (defseq raw (x))
+        "#)
+        #| ) (defseq block (h)) |#
+        (defseq first (O-(a b) z) second (S-(x C-(a b)) ;))
+        (defseq third (c ;; ) (defseq comment (h))
+                       d))
+        """##
+        XCTAssertEqual(KanataDefseqParser.parseSequences(from: content), [
+            .init(name: "first", keys: ["O-(a b)", "z"]),
+            .init(name: "second", keys: ["S-(x C-(a b))", ";"]),
+            .init(name: "third", keys: ["c", "d"])
+        ])
+    }
+
+    func testIncompleteOrIndirectDefinitionsAreNeverPartiallyRegenerated() {
+        for text in [
+            "(defseq valid (a) incomplete)",
+            "(defseq first (a))(defseq second (O-(x y) z)",
+            "(defseq first (a)) #| unterminated",
+            "(defseq first $keys)",
+            "(platform (macos) (defseq platform-specific (h)))",
+            "(include custom.kbd)"
+        ] {
+            XCTAssertThrowsError(try HandwrittenSequences.read(text), text)
+        }
+    }
+
     func testCommentMarkersCannotOpenOrHideOtherComments() throws {
         let content = """
         #| old binding ;; note |#

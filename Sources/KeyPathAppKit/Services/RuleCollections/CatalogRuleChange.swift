@@ -116,7 +116,7 @@ struct CatalogRuleChange: Equatable {
 
     private static func sequences(_ collection: RuleCollection) -> String {
         guard case let .sequences(config) = collection.configuration, !config.sequences.isEmpty else { return "" }
-        let shortcuts = config.sequences.map { "\($0.prettyKeys) → \($0.action.displayName)" }
+        let shortcuts = config.sequences.map { "\(config.shortcutLabel(for: $0)) → \($0.action.displayName)" }
         let pause = String(localized: "Up to \(config.clampedPauseLimitMs) ms between keys")
         return (shortcuts + [pause]).joined(separator: "\n")
     }

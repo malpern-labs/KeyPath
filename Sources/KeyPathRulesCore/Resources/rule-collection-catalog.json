@@ -178,7 +178,7 @@
 
     ],
     "name" : "Leader Key",
-    "summary" : "Your Leader key is the starting key for KeyPath layers and sequences. It is Space by default. Choose Space, Caps Lock, Tab, or Backtick.",
+    "summary" : "Your Leader key is the starting key for KeyPath layers. It is Space by default. Choose Space, Caps Lock, Tab, or Backtick.",
     "tags" : [
       "leader",
       "layer",
@@ -1311,7 +1311,7 @@
 
     ],
     "name" : "Sequences",
-    "summary" : "Create multi-key sequences like 'Leader → w' to activate layers",
+    "summary" : "Tap a trigger and type a short sequence to use a layer for one key press.",
     "tags" : [
       "sequences",
       "defseq",

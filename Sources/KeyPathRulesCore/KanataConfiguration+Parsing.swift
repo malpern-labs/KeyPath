@@ -99,7 +99,9 @@ extension KanataConfiguration {
 
 package extension KanataConfiguration {
     static func managedFingerprint(_ content: String) -> String {
-        let normalized = content.components(separatedBy: "\n")
+        // The separator after the last generated form becomes part of the
+        // preserved suffix when a user appends a handwritten sequence.
+        let normalized = content.trimmingCharacters(in: .newlines).components(separatedBy: "\n")
             .filter { !$0.hasPrefix(";; Generated: ") }
             .joined(separator: "\n")
         return SHA256.hash(data: Data(normalized.utf8)).map { String(format: "%02x", $0) }.joined()

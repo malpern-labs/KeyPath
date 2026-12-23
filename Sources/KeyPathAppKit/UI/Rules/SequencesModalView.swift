@@ -20,11 +20,14 @@ import SwiftUI
 struct SequencesModalView: View {
     // MARK: - State
 
-    @Binding var config: SequencesConfig
+    let availableLayers: Set<RuleCollectionLayer>
     @State private var localConfig: SequencesConfig
     @State private var selectedSequenceID: UUID?
-    @State private var conflicts: [SequenceConflict] = []
     @State private var sequenceKeyIDs: [UUID: [UUID]] = [:]
+
+    private var conflicts: [SequenceConflict] {
+        localConfig.detectConflicts()
+    }
 
     // MARK: - Callbacks
 
@@ -34,17 +37,13 @@ struct SequencesModalView: View {
     // MARK: - Initialization
 
     init(
-        config: Binding<SequencesConfig>,
+        config: SequencesConfig,
+        availableLayers: Set<RuleCollectionLayer>,
         onSave: @escaping (SequencesConfig) -> Void,
         onCancel: @escaping () -> Void
     ) {
-        _config = config
-        _localConfig = State(initialValue: config.wrappedValue)
-        _sequenceKeyIDs = State(initialValue: Dictionary(
-            uniqueKeysWithValues: config.wrappedValue.sequences.map { sequence in
-                (sequence.id, sequence.keys.map { _ in UUID() })
-            }
-        ))
+        _localConfig = State(initialValue: config)
+        self.availableLayers = availableLayers
         self.onSave = onSave
         self.onCancel = onCancel
     }
@@ -60,22 +59,28 @@ struct SequencesModalView: View {
 
             Divider()
 
-            // Right panel
-            if let selectedID = selectedSequenceID,
-               let index = localConfig.sequences.firstIndex(where: { $0.id == selectedID })
-            {
-                editorPanel(for: Binding(
-                    get: { localConfig.sequences[index] },
-                    set: { localConfig.sequences[index] = $0 }
-                ))
-            } else {
-                emptyState
+            VStack(spacing: 0) {
+                if let selectedID = selectedSequenceID,
+                   let sequence = localConfig.sequences.first(where: { $0.id == selectedID })
+                {
+                    editorPanel(for: Binding(
+                        get: { localConfig.sequences.first { $0.id == selectedID } ?? sequence },
+                        set: { update in
+                            if let index = localConfig.sequences.firstIndex(where: { $0.id == selectedID }) {
+                                localConfig.sequences[index] = update
+                            }
+                        }
+                    ))
+                } else {
+                    emptyState
+                }
+                Divider()
+                footer
             }
         }
         .frame(width: 900, height: 600)
         .onAppear {
             syncSequenceKeyIDs()
-            detectConflicts()
             // Select first sequence if none selected
             if selectedSequenceID == nil, let first = localConfig.sequences.first {
                 selectedSequenceID = first.id
@@ -86,7 +91,8 @@ struct SequencesModalView: View {
     // MARK: - Sidebar
 
     private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let conflictingIDs = Set(conflicts.flatMap { [$0.sequence1.id, $0.sequence2.id] })
+        return VStack(alignment: .leading, spacing: 0) {
             // Header
             HStack {
                 Text("Sequences")
@@ -108,7 +114,7 @@ struct SequencesModalView: View {
             ScrollView {
                 LazyVStack(spacing: 4) {
                     ForEach(localConfig.sequences) { sequence in
-                        sequenceRow(sequence)
+                        sequenceRow(sequence, hasConflict: conflictingIDs.contains(sequence.id))
                     }
                 }
                 .padding(.vertical, 8)
@@ -138,6 +144,10 @@ struct SequencesModalView: View {
                         addPreset(.navigationPreset)
                     }
                     .accessibilityIdentifier("sequences-modal-preset-navigation")
+                    Button("App Launcher") {
+                        addPreset(.appLauncherPreset)
+                    }
+                    .accessibilityIdentifier("sequences-modal-preset-launcher")
                 } label: {
                     Label("Add Preset", systemImage: "star.circle")
                         .frame(maxWidth: .infinity)
@@ -151,7 +161,7 @@ struct SequencesModalView: View {
         }
     }
 
-    private func sequenceRow(_ sequence: SequenceDefinition) -> some View {
+    private func sequenceRow(_ sequence: SequenceDefinition, hasConflict: Bool) -> some View {
         Button {
             selectedSequenceID = sequence.id
         } label: {
@@ -169,9 +179,7 @@ struct SequencesModalView: View {
                 Spacer()
 
                 // Conflict indicator
-                if conflicts.contains(where: {
-                    $0.sequence1.id == sequence.id || $0.sequence2.id == sequence.id
-                }) {
+                if hasConflict {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .foregroundColor(.orange)
                         .font(.footnote)
@@ -218,6 +226,20 @@ struct SequencesModalView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Picker("Sequence trigger", selection: $localConfig.triggerKey) {
+                            Text("Choose a key").tag(String?.none)
+                            ForEach(SequencesConfig.triggerKeys, id: \.self) { key in
+                                Text(SequencesConfig.triggerLabel(key)).tag(Optional(key))
+                            }
+                        }
+                        .fixedSize()
+                        .accessibilityIdentifier("sequences-modal-trigger-picker")
+                        Text("This key starts every sequence and replaces its usual action. Tap it first, then type the keys below.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+
                     // Key Sequence Builder
                     sequenceBuilder(for: sequence)
 
@@ -238,30 +260,35 @@ struct SequencesModalView: View {
                 }
                 .padding()
             }
-
-            Divider()
-
-            // Bottom buttons
-            HStack {
-                Spacer()
-                Button("Cancel", action: onCancel)
-                    .keyboardShortcut(.cancelAction)
-                    .accessibilityIdentifier("sequences-modal-cancel-button")
-                    .accessibilityLabel("Cancel changes")
-
-                Button("Save") {
-                    onSave(localConfig)
-                }
-                .keyboardShortcut(.defaultAction)
-                .buttonStyle(.borderedProminent)
-                .disabled(!sequence.wrappedValue.isValid || conflicts.contains(where: {
-                    $0.sequence1.id == sequence.wrappedValue.id || $0.sequence2.id == sequence.wrappedValue.id
-                }))
-                .accessibilityIdentifier("sequences-modal-save-button")
-                .accessibilityLabel("Save sequences")
-            }
-            .padding()
         }
+        .padding([.top, .horizontal])
+    }
+
+    private var canSave: Bool {
+        localConfig.sequences.isEmpty || (
+            localConfig.hasTrigger && conflicts.isEmpty &&
+                localConfig.sequences.allSatisfy { $0.isValid && availableLayers.contains($0.targetLayer) }
+        )
+    }
+
+    private var footer: some View {
+        HStack {
+            Spacer()
+            Button("Cancel", action: onCancel)
+                .keyboardShortcut(.cancelAction)
+                .accessibilityIdentifier("sequences-modal-cancel-button")
+                .accessibilityLabel("Cancel changes")
+
+            Button("Save") {
+                onSave(localConfig)
+            }
+            .keyboardShortcut(.defaultAction)
+            .buttonStyle(.borderedProminent)
+            .disabled(!canSave)
+            .accessibilityIdentifier("sequences-modal-save-button")
+            .accessibilityLabel("Save sequences")
+        }
+        .padding()
     }
 
     // MARK: - Sequence Builder
@@ -277,12 +304,11 @@ struct SequencesModalView: View {
                        sequence.keys.wrappedValue.indices.contains(index)
                     {
                         KeyPicker(selection: Binding(
-                            get: { sequence.keys.wrappedValue[index] },
+                            get: { SequenceDefinition.keyChoice(for: sequence.keys.wrappedValue[index]) },
                             set: { newValue in
                                 var keys = sequence.keys.wrappedValue
                                 keys[index] = newValue
                                 sequence.keys.wrappedValue = keys
-                                detectConflicts()
                             }
                         ))
                         .accessibilityIdentifier("sequences-modal-key-picker-\(index)")
@@ -301,7 +327,6 @@ struct SequencesModalView: View {
                                 keys.remove(at: index)
                                 sequence.keys.wrappedValue = keys
                                 sequenceKeyIDs[sequence.wrappedValue.id]?.remove(at: index)
-                                detectConflicts()
                             } label: {
                                 Image(systemName: "xmark.circle.fill")
                                     .foregroundColor(.red.opacity(0.7))
@@ -321,7 +346,6 @@ struct SequencesModalView: View {
                         keys.append("space")
                         sequence.keys.wrappedValue = keys
                         sequenceKeyIDs[sequence.wrappedValue.id, default: []].append(UUID())
-                        detectConflicts()
                     } label: {
                         Label("Add Key", systemImage: "plus.circle")
                     }
@@ -346,16 +370,24 @@ struct SequencesModalView: View {
                 .font(.headline)
 
             VStack(alignment: .leading, spacing: 8) {
-                Text("⚡ Activate Layer")
-                    .font(.subheadline.weight(.medium))
-
-                if case let .activateLayer(layer) = sequence.action.wrappedValue {
-                    LayerPicker(selection: Binding(
-                        get: { layer },
-                        set: { sequence.action.wrappedValue = .activateLayer($0) }
-                    ))
-                    .accessibilityIdentifier("sequences-modal-layer-picker")
-                    .accessibilityLabel("Select layer to activate")
+                let layer = sequence.wrappedValue.targetLayer
+                Picker("Layer for the next key", selection: Binding(
+                    get: { layer },
+                    set: { sequence.action.wrappedValue = .activateLayer($0) }
+                )) {
+                    ForEach(availableLayers.union([layer]).sorted { $0.kanataName < $1.kanataName }, id: \.self) { choice in
+                        Text(choice.displayName).tag(choice)
+                    }
+                }
+                .fixedSize()
+                .accessibilityIdentifier("sequences-modal-layer-picker")
+                if !availableLayers.contains(layer) {
+                    Text("Enable mappings on the \(layer.displayName) layer before saving, or choose another layer.")
+                        .foregroundStyle(.orange)
+                } else {
+                    Text("The layer ends after one key press or five seconds, whichever comes first.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             }
             .padding()
@@ -471,8 +503,8 @@ struct SequencesModalView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("• Keep sequences short (2-3 keys) for faster activation")
                 Text("• Use memorable combinations like Space → W for windows")
-                Text("• Avoid overlapping sequences (e.g., 'a' and 'a b')")
-                Text("• Leader key (Space) + letter is a common pattern")
+                Text("• Keys can share a start, like Space → N and Space → W. A complete sequence can’t start another one.")
+                Text("• The sequence trigger also recognizes handwritten sequences in your config file.")
             }
             .font(.caption)
             .foregroundColor(.secondary)
@@ -503,30 +535,33 @@ struct SequencesModalView: View {
     // MARK: - Actions
 
     private func addSequence() {
+        let defaultLayer = availableLayers.contains(.navigation) ? .navigation : availableLayers.min { $0.kanataName < $1.kanataName }
         let newSequence = SequenceDefinition(
             name: "New Sequence",
             keys: ["space"],
-            action: .activateLayer(.navigation),
+            action: .activateLayer(defaultLayer ?? .navigation),
             description: nil
         )
         localConfig.sequences.append(newSequence)
         selectedSequenceID = newSequence.id
         sequenceKeyIDs[newSequence.id] = newSequence.keys.map { _ in UUID() }
-        detectConflicts()
     }
 
     private func addPreset(_ preset: SequenceDefinition) {
+        if localConfig.sequences.contains(where: { $0.id == preset.id }) {
+            selectedSequenceID = preset.id
+            return
+        }
         localConfig.sequences.append(preset)
         selectedSequenceID = preset.id
         sequenceKeyIDs[preset.id] = preset.keys.map { _ in UUID() }
-        detectConflicts()
     }
 
     private func deleteSequence(_ id: UUID) {
         localConfig.sequences.removeAll { $0.id == id }
         sequenceKeyIDs[id] = nil
         selectedSequenceID = localConfig.sequences.first?.id
-        detectConflicts()
+        if localConfig.sequences.isEmpty { localConfig.triggerKey = nil }
     }
 
     private func keyIDs(for sequence: SequenceDefinition) -> [UUID] {
@@ -541,15 +576,9 @@ struct SequencesModalView: View {
         let activeSequenceIDs = Set(localConfig.sequences.map(\.id))
         sequenceKeyIDs = sequenceKeyIDs.filter { activeSequenceIDs.contains($0.key) }
 
-        for sequence in localConfig.sequences {
-            if sequenceKeyIDs[sequence.id]?.count != sequence.keys.count {
-                sequenceKeyIDs[sequence.id] = sequence.keys.map { _ in UUID() }
-            }
+        for sequence in localConfig.sequences where sequenceKeyIDs[sequence.id]?.count != sequence.keys.count {
+            sequenceKeyIDs[sequence.id] = sequence.keys.map { _ in UUID() }
         }
-    }
-
-    private func detectConflicts() {
-        conflicts = localConfig.detectConflicts()
     }
 }
 
@@ -558,50 +587,16 @@ struct SequencesModalView: View {
 private struct KeyPicker: View {
     @Binding var selection: String
 
-    /// Common keys for sequences
-    private let commonKeys = [
-        "space", "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l",
-        "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z",
-        ";", ",", ".", "/", "[", "]", "-", "="
-    ]
-
     var body: some View {
         Picker("", selection: $selection) {
-            ForEach(commonKeys, id: \.self) { key in
+            ForEach(SequenceDefinition.keyChoices, id: \.self) { key in
                 Text(key.capitalized).tag(key)
             }
         }
         .pickerStyle(.menu)
-        .frame(width: 90)
+        .labelsHidden()
+        .frame(width: 72)
         .accessibilityIdentifier("sequences-key-picker")
         .accessibilityLabel("Sequence key picker")
-    }
-}
-
-// MARK: - Layer Picker
-
-private struct LayerPicker: View {
-    @Binding var selection: RuleCollectionLayer
-
-    /// Available layers from catalog
-    private let availableLayers: [RuleCollectionLayer] = [
-        .navigation,
-        .custom("window"),
-        .custom("launcher"),
-        .custom("num"),
-        .custom("sym"),
-        .custom("fun")
-    ]
-
-    var body: some View {
-        Picker("Layer", selection: $selection) {
-            ForEach(availableLayers, id: \.self) { layer in
-                Text(layer.displayName).tag(layer)
-            }
-        }
-        .pickerStyle(.menu)
-        .labelsHidden()
-        .accessibilityIdentifier("sequences-layer-picker")
-        .accessibilityLabel("Sequence layer picker")
     }
 }

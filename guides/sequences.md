@@ -1,98 +1,76 @@
 ---
 layout: default
 title: "Type Memorable Shortcut Paths"
-description: "Create short key sequences for actions you can remember, then tune how long KeyPath waits between keys"
+description: "Use a layer for one key press without holding a modifier"
 theme: parchment
 header_image: header-leader-key.jpg
 permalink: /guides/sequences/
 ---
 
-
 # Type Memorable Shortcut Paths
 
-Shortcut combinations are easy to exhaust and hard to remember. Sequences let
-you type a short path instead: `Leader → W → L` for window left, or
-`Leader → S → M` for Messages. Each key narrows the path until the action is
-unambiguous.
+To move the cursor one character left without holding a key, try the
+Navigation preset. Tap your trigger, then Space, then N. Press H to move
+left. The next H types normally.
 
----
+## Set up your first sequence
 
-## Create a Sequence
-
-1. Open KeyPath and click the gear icon.
-2. Go to the **Rules** tab.
-3. Find **Sequences** and turn it on.
-4. Click **Customize…**.
-5. Add a sequence, choose its keys in order, and select the layer it activates.
-6. Click **Save**.
-
-Screenshot — the timing control in the Sequences editor:
+1. Open **Settings → Rules** and enable the navigation mappings you want.
+2. Find **Sequences**, turn it on, and click **Customize…**.
+3. Choose **Add Preset → Navigation**.
+4. Under **Sequence trigger**, pick a key you can spare. F17 works if your
+   keyboard has it. Right Option and Right Control are also available.
+   **The trigger replaces that key’s usual action.**
+5. Check the layer and click **Save**.
 
 ```
-┌─ Sequences ────────────────────────────────────────────┐
-│ Key Sequence     Leader  →  W  →  L                   │
-│ Action           Activate Window                      │
-│                                                        │
-│ Sequence pause limit                    500 ms          │
-│ ├──────────────●──────────────────────────────┤         │
-│ The timer restarts after each matching key.            │
-└────────────────────────────────────────────────────────┘
+Sequences
+  Sequence trigger          [ F17           ▾ ]
+  Key Sequence              [ Space ▾ ] → [ N ▾ ]
+  Layer for the next key    [ Navigation    ▾ ]
+  Sequence pause limit      ─────●──────────  500 ms
 ```
 
----
+The trigger starts every sequence you create here. Enter only the keys
+that follow it in **Key Sequence**. Your usual Leader key and Quick Launcher
+settings stay separate.
 
-## Tune the Pause Between Keys
+## Pick a path and a layer
 
-**Sequence pause limit** is the longest pause allowed after the most recent
-matching key. The timer restarts every time you enter the next correct key.
+Use **Add Sequence** to name a shortcut, choose one to five keys in order,
+and select a layer with enabled mappings. The last key in the sequence
+activates that layer. The next key uses it once. If you change your mind,
+wait five seconds and the layer clears.
 
-```
-Leader pressed
-    │
-    ├── W pressed after 300 ms  → timer restarts
-    │
-    ├── L pressed after 400 ms  → sequence completes
-    │
-    └── pause longer than the limit → incomplete sequence clears
-```
+To turn off a layer you use in a sequence, first change or delete that
+sequence. KeyPath checks that every destination still has mappings.
 
-A larger value gives you more time between keys, which is helpful while
-learning. It also leaves an incomplete sequence pending longer. A smaller value
-clears mistakes sooner but requires a tighter rhythm.
+Paths can share their first keys. For example, **Space → N** and
+**Space → W** can coexist. Adding **Space** on its own would make both
+longer paths unreachable, so the editor asks you to change it.
 
-Start with **500 ms**. Increase it if sequences clear before you finish; reduce
-it if an incomplete sequence feels slow to get out of the way. KeyPath supports
-values from **300 to 2000 ms**.
+## Set the pace
 
----
+Start with **500 ms**. The timer starts when you tap the trigger and
+restarts after each matching key. If you need more time, raise the
+**Sequence pause limit** up to 2 seconds. The minimum is 300 ms.
+An unmatched key or a pause beyond the limit cancels the incomplete
+sequence. The keys you entered are suppressed. Tap the trigger to try again.
 
-## What Happens When a Sequence Fails?
+The pause limit applies to the trigger you picked here. A handwritten
+`sldr` trigger follows Kanata’s own default timeout. Use an explicit
+`(sequence 800 hidden-suppressed)` for an 800 ms pause on that trigger.
 
-KeyPath clears the pending path when you pause longer than the Sequence pause
-limit or press a key that cannot complete any configured sequence. Start the
-path again from your Leader key.
+## Keep handwritten shortcuts
 
-If two sequences overlap—such as `Leader → W` and `Leader → W → L`—the editor
-warns you because the shorter path can make the longer one ambiguous.
+If you also edit the configuration file, the trigger recognizes your
+handwritten paths too. Keep their definitions and virtual keys together
+at the end of the file. KeyPath leaves them there when you edit or delete
+a sequence in the visual editor. If a path conflicts or KeyPath can’t
+preserve the file safely, the save stops and the existing file stays intact.
 
----
+## Related guides
 
-## Tips
-
-- Use two or three keys after Leader; short paths become muscle memory quickly.
-- Choose mnemonic letters, such as `W → L` for “window left.”
-- Keep related actions under the same first key.
-- Raise the pause limit temporarily while learning, then tighten it later.
-
----
-
-## Next Steps
-
-- **[Choose Your Leader Key]({{ '/guides/leader-key/' | relative_url }})** — Pick the key that starts your shortcut paths
-- **[Press Two Keys at Once]({{ '/guides/chords/' | relative_url }})** — Use simultaneous keys instead of an ordered path
-- **[What You Can Build]({{ '/guides/use-cases/' | relative_url }})** — See sequences in a complete keyboard workflow
-- **[Back to Docs](https://malpern.github.io/KeyPath/docs)**
-
-## External resources
-
-- **[Kanata sequence documentation](https://github.com/jtroo/kanata/blob/main/docs/config.adoc#sequences)** — Engine-level details for advanced configurations ↗
+- [Choose Your Leader Key]({{ '/guides/leader-key/' | relative_url }})
+- [Press Two Keys at Once]({{ '/guides/chords/' | relative_url }})
+- [What You Can Build]({{ '/guides/use-cases/' | relative_url }})

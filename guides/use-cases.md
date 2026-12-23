@@ -101,19 +101,13 @@ Especially helpful on a MacBook where the arrow keys are tiny.
 
 ## Memorable Shortcut Sequences
 
-Run out of shortcut combinations? Type short mnemonics instead. Press a leader key, then a few letters that spell out what you want:
+Use a layer for a single key press without holding a modifier. With Vim
+navigation enabled and F17 chosen as the sequence trigger, tap **F17 → Space
+→ N**. Press **H** to move left. Press **H** again to type the letter.
 
-```
-  Leader → S → M  → Messages opens   ("switch to messages")
-  Leader → G → H  → GitHub opens     ("go to hub")
-  Leader → W → L  → Window snaps left ("window left")
-```
-
-Easy to remember, impossible to run out of.
-
-**How to set it up:** Turn on **Sequences** in the **Rules** tab, then click
-**Customize…**. See [Type Memorable Shortcut Paths]({{ '/guides/sequences/' |
-relative_url }}) for setup and timing guidance.
+Turn on **Sequences** in the **Rules** tab, then click **Customize…**.
+[Type Memorable Shortcut Paths]({{ '/guides/sequences/' | relative_url }})
+shows how to choose a trigger and adjust the time between keys.
 
 ---
 

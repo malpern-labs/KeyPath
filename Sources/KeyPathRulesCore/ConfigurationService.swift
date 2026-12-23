@@ -310,43 +310,27 @@ public final class ConfigurationService {
         try await saveConfiguration(ruleCollections: ruleCollections, customRules: customRules, mutationPermit: nil)
     }
 
+    /// Direct regeneration and CLI leader reconciliation share one checked
+    /// write. Snapshot before reading sequences so an external edit during
+    /// validation cannot be overwritten by the earlier candidate.
     package func saveConfiguration(
-        ruleCollections: [RuleCollection],
-        customRules: [CustomRule] = [],
+        ruleCollections: [RuleCollection], customRules: [CustomRule] = [],
         mutationPermit: ConfigurationOperationGate.Permit?,
-        preferenceDefaults: UserDefaults = RecoverableRuleWrite.PreferenceDefaults.canonical
+        preferenceDefaults: UserDefaults = RecoverableRuleWrite.PreferenceDefaults.canonical,
+        leaderKeyPreference: LeaderKeyPreference? = nil,
+        preferenceChanges: [RecoverableRuleWrite.PreferenceChange] = []
     ) async throws {
         try await operationGate.withOperation(using: mutationPermit) { @MainActor [self] permit in
             try await recoverPendingRuleWrite(mutationPermit: permit, preferenceDefaults: preferenceDefaults)
-            let newConfig = try await preparedConfiguration(
-                ruleCollections: ruleCollections, customRules: customRules,
-                leaderKeyPreference: persistedLeaderPreference(in: preferenceDefaults),
-                preferenceDefaults: preferenceDefaults
-            )
-            try await writeFileAsync(string: newConfig.content, to: configurationPath)
-            await publishSavedConfiguration(newConfig)
-        }
-    }
-
-    /// CLI reconciliation retains the generated config and its canonical leader preference
-    /// in one raw-config journal without rewriting the source collection stores.
-    package func saveConfiguration(
-        ruleCollections: [RuleCollection], customRules: [CustomRule],
-        leaderKeyPreference: LeaderKeyPreference,
-        preferenceDefaults: UserDefaults,
-        preferenceChanges: [RecoverableRuleWrite.PreferenceChange],
-        mutationPermit: ConfigurationOperationGate.Permit
-    ) async throws {
-        try await operationGate.withOperation(using: mutationPermit) { @MainActor [self] permit in
-            try await recoverPendingRuleWrite(mutationPermit: permit, preferenceDefaults: preferenceDefaults)
+            let files = ["config": URL(fileURLWithPath: configurationPath)]
+            let before = try await snapshotRuleFiles(files)
+            try verifySequenceSourceWithoutStores()
             let newConfig = try await preparedConfiguration(
                 ruleCollections: ruleCollections,
                 customRules: customRules,
-                leaderKeyPreference: leaderKeyPreference,
+                leaderKeyPreference: leaderKeyPreference ?? persistedLeaderPreference(in: preferenceDefaults),
                 preferenceDefaults: preferenceDefaults
             )
-            let files = ["config": URL(fileURLWithPath: configurationPath)]
-            let before = try await snapshotRuleFiles(files)
             let sendablePreferences = RecoverableRuleWrite.PreferenceDefaults(preferenceDefaults)
             let directory = URL(fileURLWithPath: configDirectory)
             onWillStageConfigurationWrite?(newConfig.content)
@@ -872,7 +856,10 @@ public final class ConfigurationService {
         // Once collections exist, every global writer must preserve a main file
         // it cannot reconstruct from that prior revision.
         let collectionURL = await collectionStore.persistenceURL
-        guard FileManager.default.fileExists(atPath: collectionURL.path) else { return }
+        guard FileManager.default.fileExists(atPath: collectionURL.path) else {
+            try verifySequenceSourceWithoutStores()
+            return
+        }
 
         let persistedCollections = try await collectionStore.loadForMutation()
         let persistedRules = try await customStore.loadForMutation()
@@ -914,8 +901,8 @@ public final class ConfigurationService {
     // MARK: - Managed write fingerprint
 
     /// A file KeyPath wrote itself stays reproducible across generator changes:
-    /// each committed managed write records a fingerprint of its content, and a
-    /// file that still matches it has not been edited by hand since. Without this,
+    /// each committed write records a fingerprint of the generated portion.
+    /// A handwritten sequence suffix is carried forward separately. Without this,
     /// any change to the generator's output made every upgrader's next global save
     /// fail the byte-for-byte comparison against the new generator.
     ///
@@ -926,24 +913,41 @@ public final class ConfigurationService {
     /// without the preamble is never treated as managed.
     private func isUnchangedSinceManagedWrite(_ existing: String) -> Bool {
         if let recorded = try? String(contentsOf: managedConfigFingerprintURL, encoding: .utf8) {
-            return recorded == KanataConfiguration.managedFingerprint(existing)
+            return recorded == (try? Self.generatedFingerprint(existing))
         }
-        return Self.hasGeneratedPreamble(existing)
+        // The preamble cannot prove ownership of handwritten activators or
+        // their dependencies. Require a match against the committed sources.
+        return Self.hasGeneratedPreamble(existing) && (try? HandwrittenSequences.read(existing).containsDefinitions) == false
+    }
+
+    /// Direct generation and first writes have no prior rule set to compare.
+    /// Accept a standalone fragment or a known managed file, including when
+    /// the only changes are in a complete handwritten sequence section.
+    private func verifySequenceSourceWithoutStores() throws {
+        let sequences = try loadPreservedSequences()
+        guard sequences.managedPrefix.isEmpty || isUnchangedSinceManagedWrite(sequences.source.base) else {
+            throw HandwrittenSequences.unsafeWrite
+        }
     }
 
     /// The generator's opening lines: its header, then the enabled-rules summary
     /// (written since May 2026). The header line alone is not enough: people
     /// edit generated files and keep it.
-    package static func hasGeneratedPreamble(_ content: String) -> Bool {
+    package nonisolated static func hasGeneratedPreamble(_ content: String) -> Bool {
         let lines = content.split(separator: "\n", maxSplits: 2, omittingEmptySubsequences: false)
         return lines.count >= 2
             && lines[0] + "\n" == KanataConfiguration.managedHeader
             && lines[1].hasPrefix(";; Enabled: ")
     }
 
+    private static func generatedFingerprint(_ content: String) throws -> String {
+        let sequences = try HandwrittenSequences.read(content)
+        return KanataConfiguration.managedFingerprint(sequences.source.isEmpty ? content : String(sequences.managedPrefix))
+    }
+
     private func recordManagedConfigFingerprint(_ content: String) {
         do {
-            try Data(KanataConfiguration.managedFingerprint(content).utf8).write(to: managedConfigFingerprintURL, options: .atomic)
+            try Data(Self.generatedFingerprint(content).utf8).write(to: managedConfigFingerprintURL, options: .atomic)
         } catch {
             // Best effort: without it the next save falls back to regenerating and comparing.
             AppLogger.shared.log("⚠️ [ConfigService] Could not record config fingerprint: \(error.localizedDescription)")
@@ -1105,7 +1109,8 @@ public final class ConfigurationService {
         let combinedCollections = RuleCollectionDeduplicator.dedupe(collectionsForConfig)
         let mappings = combinedCollections.enabledMappings()
         let preservedChordGroups = loadPreservedChordGroups()
-        let preservedSequences = loadPreservedSequences()
+        try KanataConfiguration.validateSequences(combinedCollections, appSpecificKeys: generationInputs.appSpecificKeys)
+        let preservedSequences = try loadPreservedSequences()
 
         let layoutID = UserDefaults.standard.string(forKey: LayoutPreferences.layoutIdKey)
             ?? LayoutPreferences.defaultLayoutId
@@ -1127,7 +1132,7 @@ public final class ConfigurationService {
             lastModified: Date(),
             path: configurationPath,
             chordGroups: preservedChordGroups,
-            sequences: preservedSequences
+            sequences: KanataDefseqParser.parseSequences(from: configContent)
         )
     }
 
@@ -1385,19 +1390,21 @@ extension ConfigurationService {
         return KanataDefchordsParser.parseGroups(from: content)
     }
 
-    func loadPreservedSequences() -> [KanataDefseqParser.ParsedSequence] {
-        let sequences: [KanataDefseqParser.ParsedSequence]
-        if let current = withLockedCurrentConfig(), !current.sequences.isEmpty {
-            sequences = current.sequences
-        } else if Foundation.FileManager().fileExists(atPath: configurationPath),
-                  let content = try? String(contentsOfFile: configurationPath, encoding: .utf8)
-        {
-            sequences = KanataDefseqParser.parseSequences(from: content)
-        } else {
-            return []
+    /// The disk revision is authoritative, even if every sequence has been
+    /// deleted since the last reload. Never restore a path from the UI cache.
+    func loadPreservedSequences() throws -> HandwrittenSequences {
+        guard FileManager.default.fileExists(atPath: configurationPath) else { return .empty }
+        let content = try String(contentsOfFile: configurationPath, encoding: .utf8)
+        if content.contains("(include keypath-apps.kbd)") {
+            let apps = URL(fileURLWithPath: configDirectory).appendingPathComponent("keypath-apps.kbd")
+            if FileManager.default.fileExists(atPath: apps.path) {
+                let include = try String(contentsOf: apps, encoding: .utf8)
+                if try HandwrittenSequences.read(include).containsDefinitions {
+                    throw HandwrittenSequences.unsafeWrite
+                }
+            }
         }
-
-        return sequences
+        return try HandwrittenSequences.read(content)
     }
 
     func setCurrentConfiguration(_ config: KanataConfiguration, reloadedContentHash: String? = nil) {

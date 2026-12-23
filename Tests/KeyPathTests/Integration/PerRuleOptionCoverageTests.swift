@@ -340,93 +340,51 @@ final class PerRuleOptionCoverageTests: XCTestCase {
         assertContains(leaderConfig, "layer_nav_spc", "leader preference alias")
         assertContains(leaderConfig, "(one-shot-press 65000 (layer-while-held nav))", "leader one-shot nav")
 
-        let sequences = KanataDefseqParser.parseSequences(from: "(defseq window-leader (space w))")
+        let sequences = try HandwrittenSequences.read("(defseq window-leader (spc w))")
         let sequenceConfig = KanataConfiguration.generateFromCollections([nav], sequences: sequences)
-        assertContains(sequenceConfig, "(defseq", "preserved sequence block")
-        assertContains(sequenceConfig, "window-leader (space w)", "preserved sequence")
+        assertContains(sequenceConfig, "(defseq window-leader (spc w))", "preserved sequence")
     }
 
-    func testSequencePauseLimitEmitsSupportedValuesAndPreservesManualSequences() {
-        let preserved = KanataDefseqParser.parseSequences(
-            from: "(defseq window-leader (space w))"
-        )
-
-        for value in [
-            SequencesConfig.minimumPauseLimitMs,
-            SequencesConfig.defaultPauseLimitMs,
-            750,
-            SequencesConfig.maximumPauseLimitMs
-        ] {
-            let sequencesCollection = collection(
+    func testSequencePauseLimitIsLocalToItsTriggerAndPreservesManualSequences() throws {
+        let manual = "(defvirtualkeys custom f3)\n(defseq custom (spc w))"
+        let preserved = try HandwrittenSequences.read(manual)
+        var nav = try catalogCollection(RuleCollectionIdentifier.vimNavigation)
+        nav.isEnabled = true
+        for (stored, expected) in [(299, 300), (300, 300), (500, 500), (750, 750), (2000, 2000), (2001, 2000)] {
+            let sequences = collection(
                 id: RuleCollectionIdentifier.sequences,
                 name: "Sequences",
-                configuration: .sequences(SequencesConfig(globalTimeout: value))
+                configuration: .sequences(SequencesConfig(
+                    sequences: [.navigationPreset], triggerKey: "f17", globalTimeout: stored
+                ))
             )
-
-            let config = KanataConfiguration.generateFromCollections(
-                [sequencesCollection],
-                sequences: preserved
-            )
-
-            assertContains(config, "sequence-timeout \(value)", "sequence pause limit \(value)")
-            assertContains(config, "window-leader (space w)", "preserved manual sequence")
+            let config = KanataConfiguration.generateFromCollections([nav, sequences], sequences: preserved)
+            assertContains(config, "(sequence \(expected) hidden-suppressed)", "sequence pause limit")
+            XCTAssertFalse(config.contains("sequence-timeout"))
+            XCTAssertTrue(config.hasSuffix(manual))
+            assertContains(config, "(one-shot-press 5000 (layer-while-held nav))", "virtual destination")
+            assertContains(config, "(spc n)", "canonical path")
         }
     }
 
-    func testDisabledSequenceCollectionOmitsPauseLimit() {
-        var sequencesCollection = collection(
-            id: RuleCollectionIdentifier.sequences,
-            name: "Sequences",
-            configuration: .sequences(SequencesConfig(globalTimeout: 750))
-        )
-        sequencesCollection.isEnabled = false
-        let preserved = KanataDefseqParser.parseSequences(
-            from: "(defseq window-leader (space w))"
-        )
-
-        let config = KanataConfiguration.generateFromCollections(
-            [sequencesCollection],
-            sequences: preserved
-        )
-
-        XCTAssertFalse(config.contains("sequence-timeout"))
-        assertContains(config, "window-leader (space w)", "preserved manual sequence")
-    }
-
-    func testEnabledSequenceCollectionWithoutSequencesOmitsPauseLimit() {
-        let sequencesCollection = collection(
-            id: RuleCollectionIdentifier.sequences,
-            name: "Sequences",
-            configuration: .sequences(SequencesConfig(globalTimeout: 750))
-        )
-
-        let config = KanataConfiguration.generateFromCollections([sequencesCollection])
-
-        XCTAssertFalse(config.contains("sequence-timeout"))
-    }
-
-    func testSequencePauseLimitClampsOutOfRangeStoredValues() {
-        let preserved = KanataDefseqParser.parseSequences(
-            from: "(defseq window-leader (space w))"
-        )
-
-        for (stored, expected) in [
-            (SequencesConfig.minimumPauseLimitMs - 1, SequencesConfig.minimumPauseLimitMs),
-            (SequencesConfig.maximumPauseLimitMs + 1, SequencesConfig.maximumPauseLimitMs)
-        ] {
-            let sequencesCollection = collection(
+    func testEmptyAndDisabledCollectionsLeaveManualSequencesAndTriggerAlone() throws {
+        let manual = "(defvirtualkeys custom f3)\n(defseq custom (spc w))"
+        let preserved = try HandwrittenSequences.read(manual)
+        for enabled in [false, true] {
+            var sequences = collection(
                 id: RuleCollectionIdentifier.sequences,
                 name: "Sequences",
-                configuration: .sequences(SequencesConfig(globalTimeout: stored))
+                configuration: .sequences(SequencesConfig(
+                    sequences: enabled ? [] : [.navigationPreset], triggerKey: "f17"
+                ))
             )
-
-            let config = KanataConfiguration.generateFromCollections(
-                [sequencesCollection],
-                sequences: preserved
-            )
-
-            assertContains(config, "sequence-timeout \(expected)", "clamped sequence pause limit")
-            XCTAssertFalse(config.contains("sequence-timeout \(stored)"))
+            sequences.isEnabled = enabled
+            let config = KanataConfiguration.generateFromCollections([sequences], sequences: preserved)
+            XCTAssertFalse(config.contains("sequence-timeout"))
+            XCTAssertFalse(config.contains("(sequence "))
+            XCTAssertFalse(config.contains("kp-seq-"))
+            XCTAssertFalse(config.contains("f17"))
+            XCTAssertTrue(config.hasSuffix(manual))
         }
     }
 

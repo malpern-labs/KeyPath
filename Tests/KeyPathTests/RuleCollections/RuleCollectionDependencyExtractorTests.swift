@@ -357,7 +357,7 @@ final class RuleCollectionDependencyExtractorTests: XCTestCase {
         let valid = SequenceDefinition(
             name: "Launcher",
             keys: ["space", "l"],
-            action: .activateLayer(.custom(" LAUNCHER "))
+            action: .activateLayer(.custom("launcher"))
         )
         let invalid = SequenceDefinition(
             name: "",
@@ -366,7 +366,7 @@ final class RuleCollectionDependencyExtractorTests: XCTestCase {
         )
         let collection = makeCollection(
             id: RuleCollectionIdentifier.sequences,
-            configuration: .sequences(SequencesConfig(sequences: [valid, invalid]))
+            configuration: .sequences(SequencesConfig(sequences: [valid, invalid], triggerKey: "f17"))
         )
 
         let contribution = extractor.contribution(for: collection)

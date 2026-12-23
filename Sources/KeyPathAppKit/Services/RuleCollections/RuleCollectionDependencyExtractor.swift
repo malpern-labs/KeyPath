@@ -45,10 +45,9 @@ struct RuleCollectionDependencyExtractor {
             )
 
         case let .sequences(config):
+            guard config.hasTrigger else { break }
             for sequence in config.sequences where sequence.isValid {
-                if case let .activateLayer(layer) = sequence.action {
-                    provides.insert(.layerActivation(RuleLayerIdentifier(layer)))
-                }
+                provides.insert(.layerActivation(RuleLayerIdentifier(sequence.targetLayer)))
             }
 
         case let .tapHoldPicker(config):
