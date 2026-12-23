@@ -1,7 +1,7 @@
 ---
 layout: default
 title: "Choose Your Leader Key"
-description: "Pick which key activates all your layers — Space, Caps Lock, Tab, or Backtick. One change updates everything."
+description: "Choose Space, Caps Lock, Tab, or Backtick to enter your navigation layer."
 theme: parchment
 header_image: header-leader-key.jpg
 permalink: /guides/leader-key/
@@ -10,7 +10,7 @@ permalink: /guides/leader-key/
 
 # Choose Your Leader Key
 
-Your Leader key is the starting key for KeyPath layers and sequences. It is
+Your Leader key is the starting key for KeyPath layers. It is
 Space by default. If Space doesn't feel right, you can switch to Caps Lock, Tab,
 or Backtick. One change here updates navigation, numpad, symbols, function keys,
 window snapping, and every other Leader-based layer at once.
@@ -23,7 +23,10 @@ The Leader key is the single key you hold to enter the navigation layer. From th
 
 Think of it as the front door to all your keyboard shortcuts. Every layer pack that says "Hold Space →" is really saying "Hold your Leader key →."
 
-Leader is different from Hyper. Leader starts a KeyPath layer or sequence.
+[Sequences]({{ '/guides/sequences/' | relative_url }}) use a separate trigger
+that you tap to start a shortcut.
+
+Leader opens a layer.
 Hyper combines Control, Option, Command, and Shift into one modifier. Apps
 rarely use all four together, so Hyper creates clean shortcuts that are unlikely
 to conflict. Caps Lock Remap usually provides Hyper when you hold Caps Lock. A

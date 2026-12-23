@@ -564,7 +564,7 @@ struct ExpandableCollectionRow: View {
                     // Sequences: Multi-key sequences that trigger layers
                     let config = coll.configuration.sequencesConfig ?? SequencesConfig()
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("Create multi-key sequences like 'Leader → w' to activate layers")
+                        Text("Tap the trigger, then enter a sequence to use a layer for one key press.")
                             .font(.subheadline)
                             .foregroundColor(.secondary)
 
@@ -576,7 +576,7 @@ struct ExpandableCollectionRow: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 ForEach(config.sequences.prefix(3)) { sequence in
                                     HStack {
-                                        Text(sequence.prettyKeys)
+                                        Text(config.shortcutLabel(for: sequence))
                                             .font(.caption)
                                             .foregroundColor(.primary)
                                         Image(systemName: "arrow.right")

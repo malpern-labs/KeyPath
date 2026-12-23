@@ -776,10 +776,10 @@ public enum PackRegistry {
         id: "com.keypath.pack.sequences",
         version: "1.0.0",
         name: String(localized: "Sequences"),
-        tagline: String(localized: "Press keys one after another to trigger layers and actions"),
+        tagline: String(localized: "Type a short sequence to use a layer for one key press"),
         shortDescription:
         String(
-            localized: "Build multi-key sequences like Leader → W → M that activate layers or run actions. Like chords, but ordered — keys are pressed in succession instead of together. Starts empty; add your own sequences in the editor."
+            localized: "Choose a dedicated trigger key, then enter a sequence to use a layer for your next key press. Start with the Navigation preset to move the cursor without holding a key."
         ),
         longDescription: "",
         category: String(localized: "Productivity"),

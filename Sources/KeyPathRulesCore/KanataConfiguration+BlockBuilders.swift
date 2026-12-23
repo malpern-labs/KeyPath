@@ -557,9 +557,8 @@ extension KanataConfiguration {
             generateHomeRowLayerTogglesMappings(from: config, priorIdleOverrideMs: idleOverride(config.timing))
         case let .chordGroups(config):
             generateChordGroupsMappings(from: config)
-        case .sequences:
-            // Sequences don't generate mappings - handled by defseq.
-            collection.mappings
+        case let .sequences(config):
+            collection.mappings + [config.triggerMapping(id: collection.id)].compactMap { $0 }
         case .tapHoldPicker:
             generateTapHoldPickerMappings(from: collection)
         case .layerPresetPicker:

@@ -10,7 +10,7 @@ package struct KanataGenerationInputs: Sendable {
     let navHoldDelayMs: Int
     let deviceGenerationInput: DeviceGenerationInput
     let chordGroups: [ChordGroupConfig]
-    let sequences: [KanataDefseqParser.ParsedSequence]
+    let sequences: HandwrittenSequences
     let appSpecificKeys: Set<String>
     let navigationKeyCodes: [UInt16]
 
@@ -20,7 +20,7 @@ package struct KanataGenerationInputs: Sendable {
         navHoldDelayMs: Int = 200,
         deviceGenerationInput: DeviceGenerationInput = DeviceGenerationInput(selections: [], connectedDevices: []),
         chordGroups: [ChordGroupConfig] = [],
-        sequences: [KanataDefseqParser.ParsedSequence] = [],
+        sequences: HandwrittenSequences = .empty,
         appSpecificKeys: Set<String> = [],
         navigationKeyCodes: [UInt16]
     ) {
@@ -140,8 +140,6 @@ public struct KanataConfiguration: Sendable {
         let sequencesConfig = enabledCollections
             .compactMap(\.configuration.sequencesConfig)
             .first
-        let hasSequences = !inputs.sequences.isEmpty || !(sequencesConfig?.sequences.isEmpty ?? true)
-        let sequencePauseLimitMs = hasSequences ? sequencesConfig?.clampedPauseLimitMs : nil
 
         // All defcfg header construction flows through KanataDefcfg (single source of truth).
         // `concurrent-tap-hold` is required by kanata whenever defchordsv2 is emitted, which
@@ -153,7 +151,6 @@ public struct KanataConfiguration: Sendable {
         let defcfg = KanataDefcfg.standard(
             managedRepeatTiming: repeatTiming,
             requirePriorIdleMs: requirePriorIdleMs > 0 ? requirePriorIdleMs : nil,
-            sequenceTimeoutMs: sequencePauseLimitMs,
             hasChords: !chordMappings.isEmpty,
             deviceTargeting: macosDeviceTargeting
         )
@@ -221,7 +218,7 @@ public struct KanataConfiguration: Sendable {
         let aliasBlock = renderAliasBlock(mergedAliasDefinitions)
         let chordsBlock = renderChordsBlock(chordMappings)
         let preservedChordGroupsBlock = renderChordGroupsBlock(inputs.chordGroups)
-        let preservedSequencesBlock = renderSequencesBlock(inputs.sequences)
+        let sequenceActions = renderSequenceActions(sequencesConfig)
         let uiChordGroupsBlock = renderUIChordGroupsBlock(uiChordGroupsConfig)
 
         // Include keypath-apps.kbd if there are app-specific keys
@@ -245,7 +242,7 @@ public struct KanataConfiguration: Sendable {
             return "(defrepeat\n\(entries)\n)"
         }()
 
-        return [
+        let generated = [
             header,
             safetyNotes,
             appIncludeBlock,
@@ -259,12 +256,13 @@ public struct KanataConfiguration: Sendable {
             heldLayerMarkersBlock,
             physicalShiftCapsWordBlock,
             chordsBlock,
-            preservedSequencesBlock,
             preservedChordGroupsBlock,
-            uiChordGroupsBlock
+            uiChordGroupsBlock,
+            sequenceActions
         ]
         .filter { !$0.isEmpty }
         .joined(separator: "\n")
+        return inputs.sequences.appended(to: generated)
     }
 
     // MARK: - macOS Device Targeting (VirtualHID exclusion + per-device selection)

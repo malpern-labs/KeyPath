@@ -14,7 +14,7 @@ package enum KeyboardConceptCopy {
     }
 
     package static let leaderMeaning =
-        String(localized: "Your Leader key is the starting key for KeyPath layers and sequences.")
+        String(localized: "Your Leader key is the starting key for KeyPath layers.")
 
     package static let leaderDefinition =
         String(localized: "\(leaderMeaning) It is Space by default.")

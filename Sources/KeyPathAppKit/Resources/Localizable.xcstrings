@@ -381,6 +381,7 @@
 
     },
     "'%@' overlaps with '%@' - may cause timing issues" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3216,6 +3217,7 @@
       }
     },
     "• Avoid overlapping sequences (e.g., 'a' and 'a b')" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -3235,7 +3237,11 @@
         }
       }
     },
+    "• Keys can share a start, like Space → N and Space → W. A complete sequence can’t start another one." : {
+
+    },
     "• Leader key (Space) + letter is a common pattern" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -3244,6 +3250,9 @@
           }
         }
       }
+    },
+    "• The sequence trigger also recognizes handwritten sequences in your config file." : {
+
     },
     "• Use memorable combinations like Space → W for windows" : {
       "localizations" : {
@@ -3833,6 +3842,7 @@
       }
     },
     "⚡ Activate Layer" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -4832,6 +4842,7 @@
       }
     },
     "Activate %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -6474,6 +6485,9 @@
         }
       }
     },
+    "App Launcher" : {
+
+    },
     "App launches and switches" : {
       "localizations" : {
         "ja" : {
@@ -7848,6 +7862,7 @@
       }
     },
     "Build multi-key sequences like Leader → W → M that activate layers or run actions. Like chords, but ordered — keys are pressed in succession instead of together. Starts empty; add your own sequences in the editor." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -8925,6 +8940,9 @@
         }
       }
     },
+    "Check sequence names, keys and layers. Each path must be unique and cannot start with another complete path." : {
+
+    },
     "Check service health and permissions" : {
       "localizations" : {
         "ja" : {
@@ -9163,6 +9181,15 @@
           }
         }
       }
+    },
+    "Choose a dedicated trigger key in Sequences." : {
+
+    },
+    "Choose a dedicated trigger key, then enter a sequence to use a layer for your next key press. Start with the Navigation preset to move the cursor without holding a key." : {
+
+    },
+    "Choose a key" : {
+
     },
     "Choose a key to swap with %@ on %@. Esc cancels." : {
 
@@ -12041,6 +12068,7 @@
       }
     },
     "Create multi-key sequences like 'Leader → w' to activate layers" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -14525,6 +14553,12 @@
           }
         }
       }
+    },
+    "Enable mappings on the %@ layer before saving, or choose another layer." : {
+
+    },
+    "Enable mappings on the %@ layer before using it in a sequence." : {
+
     },
     "Enable overlay labels via simulator" : {
       "extractionState" : "stale",
@@ -22864,6 +22898,9 @@
         }
       }
     },
+    "Layer for the next key" : {
+
+    },
     "Layer Mode" : {
       "localizations" : {
         "ja" : {
@@ -26771,6 +26808,16 @@
         }
       }
     },
+    "One of the sequences '%@' and '%@' starts with the other. Change one of them." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "One of the sequences '%1$@' and '%2$@' starts with the other. Change one of them."
+          }
+        }
+      }
+    },
     "One or more catalog updates are no longer available." : {
       "localizations" : {
         "ja" : {
@@ -26870,6 +26917,9 @@
           }
         }
       }
+    },
+    "Only one Sequences collection can be active." : {
+
     },
     "Only run scripts from sources you trust." : {
       "extractionState" : "stale",
@@ -29014,6 +29064,7 @@
       }
     },
     "Press keys one after another to trigger layers and actions" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -31849,6 +31900,9 @@
         }
       }
     },
+    "Right Control" : {
+
+    },
     "Right Half" : {
       "localizations" : {
         "ja" : {
@@ -31927,6 +31981,9 @@
           }
         }
       }
+    },
+    "Right Option" : {
+
     },
     "Right Option → Left Option" : {
       "localizations" : {
@@ -33463,6 +33520,7 @@
       }
     },
     "Select layer to activate" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -33772,6 +33830,7 @@
       }
     },
     "Sequence layer picker" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -33810,6 +33869,9 @@
           }
         }
       }
+    },
+    "Sequence trigger" : {
+
     },
     "Sequence: %@, keys: %@" : {
       "localizations" : {
@@ -36996,6 +37058,9 @@
         }
       }
     },
+    "Tap the trigger, then enter a sequence to use a layer for one key press." : {
+
+    },
     "Tap to %@" : {
       "localizations" : {
         "ja" : {
@@ -37803,6 +37868,9 @@
         }
       }
     },
+    "The layer ends after one key press or five seconds, whichever comes first." : {
+
+    },
     "The live keyboard overlay and hint panel auto-hide while these apps are frontmost. They restore when you switch away." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -38011,6 +38079,9 @@
           }
         }
       }
+    },
+    "The sequence trigger is already used by a shortcut or chord. Choose another key." : {
+
     },
     "The session did not restart in the required Caps runtime mode" : {
       "localizations" : {
@@ -38366,6 +38437,9 @@
           }
         }
       }
+    },
+    "This key starts every sequence and replaces its usual action. Tap it first, then type the keys below." : {
+
     },
     "This keyboard could not be verified for Caps Lock setup. Profiles without Caps Lock rules can still run." : {
       "localizations" : {
@@ -39863,6 +39937,9 @@
         }
       }
     },
+    "Type a short sequence to use a layer for one key press" : {
+
+    },
     "Type air" : {
       "localizations" : {
         "ja" : {
@@ -40717,6 +40794,9 @@
           }
         }
       }
+    },
+    "Use %@ for one key" : {
+
     },
     "Use a single letter or number" : {
       "localizations" : {
@@ -42709,6 +42789,9 @@
         }
       }
     },
+    "Your configuration was preserved. KeyPath cannot safely regenerate these sequences or includes. Edit them in the configuration file." : {
+
+    },
     "Your configuration was preserved. The visual editor cannot safely reproduce %@. App-specific editing requires an explicit conversion with a backup first." : {
       "localizations" : {
         "ja" : {
@@ -42890,6 +42973,7 @@
       }
     },
     "Your Leader key is the starting key for KeyPath layers and sequences." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -42898,6 +42982,9 @@
           }
         }
       }
+    },
+    "Your Leader key is the starting key for KeyPath layers." : {
+
     },
     "Your local rules stay in place unless you select an update. Applying an update creates a restorable backup first." : {
       "extractionState" : "stale",

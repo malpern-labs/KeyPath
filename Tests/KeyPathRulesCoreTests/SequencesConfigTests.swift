@@ -16,7 +16,7 @@ final class SequencesConfigTests: XCTestCase {
         let config = SequencesConfig()
 
         XCTAssertEqual(config.sequences.count, 0, "Default config should have no sequences")
-        XCTAssertNil(config.activeSequenceID, "Default config should have no active sequence")
+        XCTAssertNil(config.triggerKey, "No physical key is reserved by default")
         XCTAssertEqual(
             config.globalTimeout,
             SequencesConfig.defaultPauseLimitMs,
@@ -145,6 +145,32 @@ final class SequencesConfigTests: XCTestCase {
         XCTAssertEqual(SequencesConfig(globalTimeout: 2001).clampedPauseLimitMs, 2000)
     }
 
+    func testConflictsUseCanonicalKeysAndAllowSharedIncompletePrefixes() {
+        XCTAssertEqual(SequenceDefinition.keyChoice(for: "spc"), "space")
+        XCTAssertEqual(SequenceDefinition.keyChoice(for: "N"), "n")
+        let imported = SequenceDefinition(name: "Window", keys: ["w"], action: .activateLayer(.custom("Window")))
+        XCTAssertEqual(imported.targetLayer, .custom("window"))
+        let first = SequenceDefinition.navigationPreset
+        var other = SequenceDefinition.windowManagementPreset
+        other.keys = ["spc", "N"]
+        let duplicate = SequencesConfig(sequences: [first, other])
+        XCTAssertEqual(duplicate.detectConflicts().first?.type, .sameKeys)
+        other.keys = ["spc"]
+        XCTAssertEqual(SequencesConfig(sequences: [other, first]).detectConflicts().first?.type, .prefixOverlap)
+        XCTAssertFalse(SequencesConfig.defaultPresets.hasConflicts)
+    }
+
+    func testOnlyEditorKeysAndLayerNamesAreRendered() {
+        var path = SequenceDefinition.navigationPreset
+        path.keys = ["a) (defseq untrusted (b)"]
+        XCTAssertFalse(path.isValid)
+        path.keys = ["a"]
+        path.action = .activateLayer(.custom("nav) (layer-switch base"))
+        XCTAssertFalse(path.isValid)
+        path.action = .activateLayer(.base)
+        XCTAssertFalse(path.isValid)
+    }
+
     func testSequenceValidation_Valid() {
         let valid = SequenceDefinition(
             name: "Valid",
@@ -209,10 +235,10 @@ final class SequencesConfigTests: XCTestCase {
 
     func testActionDisplayName() {
         let action = SequenceAction.activateLayer(.navigation)
-        XCTAssertEqual(action.displayName, "Activate Navigation", "Should have correct display name")
+        XCTAssertEqual(action.displayName, "Use Navigation for one key", "Should have correct display name")
 
         let customAction = SequenceAction.activateLayer(.custom("window"))
-        XCTAssertEqual(customAction.displayName, "Activate Window", "Should handle custom layer names")
+        XCTAssertEqual(customAction.displayName, "Use Window for one key", "Should handle custom layer names")
     }
 
     // MARK: - Codable Tests

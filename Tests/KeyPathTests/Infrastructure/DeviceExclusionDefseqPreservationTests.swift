@@ -307,7 +307,7 @@ final class DeviceExclusionDefseqPreservationTests: XCTestCase {
         XCTAssertTrue(config.contains("nav"), "Config should include chord group name")
     }
 
-    func testGenerateFromCollections_IncludesSequences() {
+    func testGenerateFromCollections_IncludesSequences() throws {
         let collection = RuleCollection(
             name: "Test",
             summary: "test",
@@ -316,9 +316,7 @@ final class DeviceExclusionDefseqPreservationTests: XCTestCase {
             isEnabled: true,
             isSystemDefault: false
         )
-        let sequences = [
-            KanataDefseqParser.ParsedSequence(name: "hello-seq", keys: ["a", "b", "c"]),
-        ]
+        let sequences = try HandwrittenSequences.read("(defseq hello-seq (a b c))")
 
         let config = KanataConfiguration.generateFromCollections(
             [collection],
@@ -360,7 +358,7 @@ final class DeviceExclusionDefseqPreservationTests: XCTestCase {
 
         let config = KanataConfiguration.generateFromCollections(
             [collection],
-            sequences: []
+            sequences: .empty
         )
         XCTAssertFalse(
             config.contains("defseq"),
@@ -402,7 +400,7 @@ final class DeviceExclusionDefseqPreservationTests: XCTestCase {
 
     // MARK: - Defseq Round-Trip Tests
 
-    func testDefseqRoundTrip_ParsedSequencesSurviveRegeneration() {
+    func testDefseqRoundTrip_ParsedSequencesSurviveRegeneration() throws {
         let originalConfig = "(defseq hello-seq (a b c))"
         let parsed = KanataDefseqParser.parseSequences(from: originalConfig)
         XCTAssertEqual(parsed.count, 1)
@@ -416,9 +414,9 @@ final class DeviceExclusionDefseqPreservationTests: XCTestCase {
             isSystemDefault: false
         )
 
-        let regenerated = KanataConfiguration.generateFromCollections(
+        let regenerated = try KanataConfiguration.generateFromCollections(
             [collection],
-            sequences: parsed
+            sequences: HandwrittenSequences.read(originalConfig)
         )
 
         let reparsed = KanataDefseqParser.parseSequences(from: regenerated)

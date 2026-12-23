@@ -41,12 +41,13 @@ final class ConfigGoldenFileTests: KeyPathTestCase {
         _ config: String,
         named name: String,
         sortLines: Bool = false,
+        normalizeIDs: Bool = true,
         file: StaticString = #filePath,
         line: UInt = #line
     ) {
         let goldenFile = goldenDir.appendingPathComponent("\(name).kbd")
 
-        var normalized = normalizeConfig(config)
+        var normalized = normalizeIDs ? normalizeConfig(config) : config
         if sortLines {
             normalized = normalized.components(separatedBy: "\n").sorted().joined(separator: "\n")
         }
@@ -141,6 +142,28 @@ final class ConfigGoldenFileTests: KeyPathTestCase {
         collections.append(contentsOf: ruleCollections)
         let config = KanataConfiguration.generateFromCollections(collections)
         assertGoldenConfig(config, named: "remap-with-shifted-output")
+    }
+
+    /// The bridge's sequence test executes these exact bytes, including the
+    /// stable virtual key name and the handwritten destination.
+    func testSequences_Golden() throws {
+        let navigation = RuleCollection(
+            id: RuleCollectionIdentifier.vimNavigation, name: "Navigation", summary: "Move left", category: .custom,
+            mappings: [KeyMapping(input: "h", action: .keystroke(key: "left"))],
+            isEnabled: true, targetLayer: .navigation
+        )
+        let sequences = RuleCollection(
+            id: RuleCollectionIdentifier.sequences, name: "Sequences", summary: "Sequence trigger", category: .productivity,
+            mappings: [], isEnabled: true,
+            configuration: .sequences(SequencesConfig(sequences: [.navigationPreset], triggerKey: "f17"))
+        )
+        let config = try KanataConfiguration.generateFromCollections(
+            [navigation, sequences],
+            leaderKeyPreference: LeaderKeyPreference(key: "space", targetLayer: .navigation, enabled: true),
+            navActivationMode: .holdToShow,
+            sequences: HandwrittenSequences.read(";; My shortcut\n(defvirtualkeys personal f4)\n(defseq personal (spc p))")
+        )
+        assertGoldenConfig(config, named: "sequences", normalizeIDs: false)
     }
 
     @MainActor
