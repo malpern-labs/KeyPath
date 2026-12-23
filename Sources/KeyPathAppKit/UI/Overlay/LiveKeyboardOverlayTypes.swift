@@ -263,9 +263,9 @@ final class OneShotLayerOverrideState {
         cancelTimeout()
     }
 
-    func clearOnKeyPress(_ key: String, modifierKeys: Set<String>) -> String? {
+    func clearOnKeyPress(_ key: String) -> String? {
         guard let layer = currentLayer,
-              !modifierKeys.contains(key.lowercased())
+              !KanataKeyCodeMap.isModifier(key)
         else {
             return nil
         }

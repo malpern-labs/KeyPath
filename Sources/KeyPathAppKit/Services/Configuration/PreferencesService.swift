@@ -58,32 +58,50 @@ enum ContextHUDDisplayMode: String, CaseIterable {
     case both
     case none
 
+    var showsKeyboard: Bool {
+        self == .overlayOnly || self == .both
+    }
+
     var showsShortcutList: Bool {
         self == .hudOnly || self == .both
     }
 
     var displayName: String {
         switch self {
-        case .overlayOnly: String(localized: "Overlay Only")
-        case .hudOnly: String(localized: "HUD Only")
+        case .overlayOnly: String(localized: "Keyboard")
+        case .hudOnly: String(localized: "Shortcut List")
         case .both: String(localized: "Both")
-        case .none: String(localized: "Nothing")
+        case .none: String(localized: "Off")
         }
     }
 }
 
-public extension ContextHUDTriggerMode {
+/// Presentation timing only. Leader activation and Kanata's sequence timeout
+/// are independent and never depend on a window or a display preference.
+enum HintDelay: Int, CaseIterable {
+    case immediate = 0
+    case short = 150
+    case standard = 220
+    case long = 350
+    case extraLong = 500
+
     var displayName: String {
+        self == .immediate ? String(localized: "Immediately") : String(localized: "\(rawValue) ms")
+    }
+}
+
+public extension ContextHUDTriggerMode {
+    var description: String {
         switch self {
-        case .holdToShow: String(localized: "Hold to Show")
-        case .tapToToggle: String(localized: "Tap to Toggle")
+        case .holdToShow: String(localized: "Release the Leader key to leave Navigation.")
+        case .tapToToggle: String(localized: "Release the Leader key, then press one key in Navigation.")
         }
     }
 
-    var description: String {
+    var displayName: String {
         switch self {
-        case .holdToShow: String(localized: "Appears while holding, dismisses on release")
-        case .tapToToggle: String(localized: "Tap to show, tap again or press Esc to dismiss")
+        case .holdToShow: String(localized: "While held")
+        case .tapToToggle: String(localized: "One key")
         }
     }
 }
@@ -243,15 +261,6 @@ final class PreferencesService: Sendable {
         }
     }
 
-    /// When true the overlay stays hidden and appears only while a layer is held
-    /// (see OverlayLayerRevealPolicy); launch and app activation no longer open it.
-    var overlayShowsOnlyWhileLayerHeld: Bool {
-        didSet {
-            defaults.set(overlayShowsOnlyWhileLayerHeld, forKey: Keys.overlayShowsOnlyWhileLayerHeld)
-            AppLogger.shared.log("🎨 [Preferences] overlayShowsOnlyWhileLayerHeld = \(overlayShowsOnlyWhileLayerHeld)")
-        }
-    }
-
     nonisolated static func clampedOverlayOpacity(_ value: Double) -> Double {
         guard value.isFinite else { return 1.0 }
         return min(max(value, 0.3), 1.0)
@@ -317,7 +326,21 @@ final class PreferencesService: Sendable {
 
     // MARK: - Context HUD Configuration
 
-    /// Display mode for the Context HUD (overlay only, HUD only, or both)
+    var showSequenceHints: Bool {
+        didSet { defaults.set(showSequenceHints, forKey: Keys.showSequenceHints) }
+    }
+
+    var hintDelay: HintDelay {
+        didSet { defaults.set(hintDelay.rawValue, forKey: Keys.hintDelay) }
+    }
+
+    // Temporary app exclusions also disarm the engine's browsing controls.
+    var hintsSuppressedForApp = false
+    var sequenceHintsEnabled: Bool {
+        showSequenceHints && !hintsSuppressedForApp
+    }
+
+    /// The automatic display for an active layer. Manual opens stay independent.
     var contextHUDDisplayMode: ContextHUDDisplayMode {
         didSet {
             defaults.set(contextHUDDisplayMode.rawValue, forKey: Keys.contextHUDDisplayMode)
@@ -325,7 +348,7 @@ final class PreferencesService: Sendable {
         }
     }
 
-    /// How the HUD/overlay is triggered by the modifier key
+    /// How long the Navigation layer remains active after the Leader activates.
     var contextHUDTriggerMode: ContextHUDTriggerMode {
         didSet {
             guard !suppressShortcutListPersistence else { return }
@@ -334,7 +357,7 @@ final class PreferencesService: Sendable {
         }
     }
 
-    /// Preset hold duration for triggering Shortcut List/navigation layer.
+    /// Leader key hold duration for activating Navigation.
     var contextHUDHoldDelayPreset: ContextHUDHoldDelayPreset {
         didSet {
             guard !suppressShortcutListPersistence else { return }
@@ -435,7 +458,8 @@ final class PreferencesService: Sendable {
         static let overlayOpacity = "KeyPath.Overlay.Opacity"
         static let overlayHidesActionLegends = "KeyPath.Overlay.HidesActionLegends"
         static let overlayFadesWhenIdle = "KeyPath.Overlay.FadesWhenIdle"
-        static let overlayShowsOnlyWhileLayerHeld = "KeyPath.Overlay.ShowsOnlyWhileLayerHeld"
+        static let showSequenceHints = "KeyPath.Hints.ShowSequences"
+        static let hintDelay = "KeyPath.Hints.DelayMs"
         static let overlayHiddenHintShowCount = "KeyPath.Education.OverlayHiddenHintShowCount"
         static let overlaySuppressedBundleIDs = "KeyPath.Overlay.SuppressedBundleIDs"
     }
@@ -455,7 +479,6 @@ final class PreferencesService: Sendable {
         static let unmappedLayerKeyStyle = UnmappedLayerKeyStyle.baseLayer
         static let overlayOpacity = 1.0
         static let overlayFadesWhenIdle = true
-        static let overlayShowsOnlyWhileLayerHeld = false
         static let accessibilityTestMode = false
         // Nothing pops up on a layer hold unless the user picks it: holding Space to
         // type must not flash a window for people who never asked for one.
@@ -523,8 +546,8 @@ final class PreferencesService: Sendable {
         overlayHidesActionLegends = defaults.bool(forKey: Keys.overlayHidesActionLegends)
         overlayFadesWhenIdle = defaults.object(forKey: Keys.overlayFadesWhenIdle) as? Bool
             ?? Defaults.overlayFadesWhenIdle
-        overlayShowsOnlyWhileLayerHeld = defaults.object(forKey: Keys.overlayShowsOnlyWhileLayerHeld) as? Bool
-            ?? Defaults.overlayShowsOnlyWhileLayerHeld
+        showSequenceHints = defaults.object(forKey: Keys.showSequenceHints) as? Bool ?? true
+        hintDelay = (defaults.object(forKey: Keys.hintDelay) as? Int).flatMap(HintDelay.init(rawValue:)) ?? .standard
 
         // Testing preferences
         accessibilityTestMode =

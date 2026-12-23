@@ -129,6 +129,7 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
 
     /// Shows the overlay on its own while a layer is active (see OverlayLayerRevealPolicy).
     var layerReveal = OverlayLayerRevealPolicy(configuration: .disabled)
+    var layerDisplayTask: Task<Void, Never>?
     var layerRevealWorkItem: DispatchWorkItem?
     var layerConcealWorkItem: DispatchWorkItem?
 
@@ -141,6 +142,7 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
     private func startObservingApp() {
         checkBuildVersionAndClearCacheIfNeeded()
         setupLayerChangeObserver()
+        observeAutomaticLayerDisplay()
         setupKeyInputObserver()
         setupOpenOverlayWithMapperObserver()
         setupAccessibilityTestModeObserver()
@@ -202,7 +204,6 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
     /// Only restores if system status is healthy (Kanata running)
     func restoreState() {
         guard defaults.bool(forKey: DefaultsKey.isVisible) else { return }
-        guard !PreferencesService.shared.overlayShowsOnlyWhileLayerHeld else { return }
         guard canShowOverlay(reason: "restore state") else { return }
 
         // Only restore if system is healthy
@@ -224,14 +225,14 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
     ///   Only use this for the initial app launch, not for subsequent activations.
     /// - Parameter userRequested: The user asked for KeyPath (reopened it, or finished a
     ///   guided step that hands over to the keyboard). Otherwise launch and activation
-    ///   leave the overlay hidden while "Show only while a layer is held" is on.
+    ///   respect automatic layer hints and the user’s explicit visibility choice.
     func showForStartup(bypassHiddenCheck: Bool = false, userRequested: Bool = false) {
         guard canShowOverlay(reason: "startup show") else { return }
         guard Self.startupShowAllowed(
-            showsOnlyWhileLayerHeld: PreferencesService.shared.overlayShowsOnlyWhileLayerHeld,
+            displayMode: PreferencesService.shared.contextHUDDisplayMode,
             userRequested: userRequested
         ) else {
-            AppLogger.shared.log("⏸️ [OverlayController] showForStartup skipped - overlay shows only while a layer is held")
+            AppLogger.shared.log("⏸️ [OverlayController] showForStartup skipped - automatic hints are enabled")
             return
         }
 
@@ -511,14 +512,8 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
         }
     }
 
-    nonisolated static func startupShowAllowed(showsOnlyWhileLayerHeld: Bool, userRequested: Bool) -> Bool {
-        userRequested || !showsOnlyWhileLayerHeld
-    }
-
-    /// Drop restores queued by Settings/Wizard or app suppression.
-    func forgetPendingVisibilityRestores() {
-        wasVisibleBeforeAutoHide = false
-        wasVisibleBeforeAppSuppression = false
+    nonisolated static func startupShowAllowed(displayMode: ContextHUDDisplayMode, userRequested: Bool) -> Bool {
+        userRequested || displayMode == .none
     }
 
     /// Reset the auto-hide guard when Settings/Wizard closes.

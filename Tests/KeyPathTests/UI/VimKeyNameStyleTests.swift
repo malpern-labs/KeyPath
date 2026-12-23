@@ -70,11 +70,11 @@ final class VimKeyNameStyleTests: XCTestCase {
         let vm = ContextHUDViewModel(defaults: defaults)
 
         VimKeyNameStyle.set(.plain, for: vim.id, defaults: defaults)
-        vm.update(layerName: "nav", keyMap: keyMap, collections: [vim], style: .defaultList)
+        vm.update(layerName: "nav", keyMap: keyMap, collections: [vim], style: .shortcuts)
         XCTAssertEqual(vm.groups.flatMap(\.entries).map(\.action), ["Copy"])
 
         VimKeyNameStyle.set(.vim, for: vim.id, defaults: defaults)
-        vm.update(layerName: "nav", keyMap: keyMap, collections: [vim], style: .defaultList)
+        vm.update(layerName: "nav", keyMap: keyMap, collections: [vim], style: .shortcuts)
         XCTAssertEqual(vm.groups.flatMap(\.entries).map(\.action), ["Yank"])
     }
 }

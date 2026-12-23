@@ -31,7 +31,7 @@ struct ContextHUDKindaVimLearningView: View {
 
             if hasLeaderShortcuts {
                 Divider()
-                    .background(Color.white.opacity(0.08))
+                    .background(Color.primary.opacity(0.08))
                     .padding(.vertical, 10)
                 leaderShortcutsFooter
             }
@@ -92,7 +92,7 @@ struct ContextHUDKindaVimLearningView: View {
         return VStack(alignment: .leading, spacing: 8) {
             Text(group.displayName)
                 .font(.system(size: 14, weight: .heavy))
-                .foregroundStyle(.white.opacity(0.5))
+                .foregroundStyle(Color.primary.opacity(0.5))
 
             VStack(alignment: .leading, spacing: 5) {
                 ForEach(group.entries) { entry in
@@ -106,7 +106,7 @@ struct ContextHUDKindaVimLearningView: View {
         HStack(spacing: 0) {
             Text(hint.displayLabel)
                 .font(.system(size: loud ? 18 : 15, weight: .bold, design: .monospaced))
-                .foregroundStyle(.white)
+                .foregroundStyle(Color.primary)
                 .frame(width: loud ? 40 : 32, alignment: .center)
                 .padding(.vertical, loud ? 4 : 2)
                 .background(
@@ -116,7 +116,7 @@ struct ContextHUDKindaVimLearningView: View {
 
             Text(hint.actionLabel)
                 .font(.system(size: loud ? 15 : 14))
-                .foregroundStyle(.white.opacity(loud ? 0.85 : 0.5))
+                .foregroundStyle(Color.primary.opacity(loud ? 0.85 : 0.5))
                 .padding(.leading, 10)
         }
     }
@@ -124,9 +124,9 @@ struct ContextHUDKindaVimLearningView: View {
     private func entryChipFill(_ hint: VimHint, loud: Bool) -> Color {
         if loud { return Color.accentColor.opacity(0.45) }
         switch hint.tier {
-        case .core: return .white.opacity(0.12)
-        case .secondary: return .white.opacity(0.07)
-        case .advanced: return .white.opacity(0.04)
+        case .core: return Color.primary.opacity(0.12)
+        case .secondary: return Color.primary.opacity(0.07)
+        case .advanced: return Color.primary.opacity(0.04)
         }
     }
 
@@ -143,7 +143,7 @@ struct ContextHUDKindaVimLearningView: View {
         } else {
             Text("Press the same operator twice (dd · yy · cc) to act on the whole line.")
                 .font(.system(size: 14))
-                .foregroundStyle(.white.opacity(0.45))
+                .foregroundStyle(Color.primary.opacity(0.45))
         }
     }
 
@@ -153,23 +153,23 @@ struct ContextHUDKindaVimLearningView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Insert Mode")
                 .font(.system(size: 14, weight: .heavy))
-                .foregroundStyle(.white.opacity(0.5))
+                .foregroundStyle(Color.primary.opacity(0.5))
 
             VStack(alignment: .leading, spacing: 5) {
                 ForEach(insertModeCommands, id: \.keys) { cmd in
                     HStack(spacing: 0) {
                         Text(cmd.keys)
                             .font(.system(size: 15, weight: .bold, design: .monospaced))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Color.primary)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 2)
                             .background(
                                 RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                    .fill(.white.opacity(0.1))
+                                    .fill(Color.primary.opacity(0.1))
                             )
                         Text(cmd.meaning)
                             .font(.system(size: 14))
-                            .foregroundStyle(.white.opacity(0.5))
+                            .foregroundStyle(Color.primary.opacity(0.5))
                             .padding(.leading, 10)
                     }
                 }
@@ -181,10 +181,10 @@ struct ContextHUDKindaVimLearningView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("KindaVim is off here")
                 .font(.system(size: 15, weight: .heavy))
-                .foregroundStyle(.white.opacity(0.5))
+                .foregroundStyle(Color.primary.opacity(0.5))
             Text("This app is in KindaVim's ignore list.")
                 .font(.system(size: 14))
-                .foregroundStyle(.white.opacity(0.4))
+                .foregroundStyle(Color.primary.opacity(0.4))
         }
     }
 
@@ -203,10 +203,10 @@ struct ContextHUDKindaVimLearningView: View {
         return HStack(spacing: 6) {
             Text("Leader")
                 .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(.white.opacity(0.3))
+                .foregroundStyle(Color.primary.opacity(0.3))
             Text(hintEntries.joined(separator: "   "))
                 .font(.system(size: 13, design: .monospaced))
-                .foregroundStyle(.white.opacity(0.3))
+                .foregroundStyle(Color.primary.opacity(0.3))
         }
     }
 

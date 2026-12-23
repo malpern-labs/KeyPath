@@ -227,7 +227,7 @@ struct SequencesModalView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     VStack(alignment: .leading, spacing: 6) {
-                        Picker("Sequence trigger", selection: $localConfig.triggerKey) {
+                        Picker("Start all sequences with", selection: $localConfig.triggerKey) {
                             Text("Choose a key").tag(String?.none)
                             ForEach(SequencesConfig.triggerKeys, id: \.self) { key in
                                 Text(SequencesConfig.triggerLabel(key)).tag(Optional(key))
@@ -235,7 +235,7 @@ struct SequencesModalView: View {
                         }
                         .fixedSize()
                         .accessibilityIdentifier("sequences-modal-trigger-picker")
-                        Text("This key starts every sequence and replaces its usual action. Tap it first, then type the keys below.")
+                        Text("Tap and release this key, then type the keys below. You don’t need to hold the Leader key. This replaces the selected key’s usual action.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -501,10 +501,10 @@ struct SequencesModalView: View {
             }
 
             VStack(alignment: .leading, spacing: 8) {
-                Text("• Keep sequences short (2-3 keys) for faster activation")
+                Text("• For a shorter path, remove Space from the Navigation preset and just type N after the starting key.")
                 Text("• Use memorable combinations like Space → W for windows")
                 Text("• Keys can share a start, like Space → N and Space → W. A complete sequence can’t start another one.")
-                Text("• The sequence trigger also recognizes handwritten sequences in your config file.")
+                Text("• The same key starts handwritten sequences in your config file.")
             }
             .font(.caption)
             .foregroundColor(.secondary)

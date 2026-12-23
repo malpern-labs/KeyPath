@@ -1,7 +1,7 @@
-/// How the overlay/HUD is triggered when the modifier (Hyper/Meh) is activated
+/// How long the generated Navigation layer stays active after a Leader hold.
 public enum ContextHUDTriggerMode: String, CaseIterable, Sendable {
-    /// Show while holding modifier, dismiss on release
+    /// Leave Navigation when the Leader key is released.
     case holdToShow
-    /// Tap modifier to toggle visibility on/off
+    /// Keep Navigation for one key after release. The raw name is a stored preference.
     case tapToToggle
 }

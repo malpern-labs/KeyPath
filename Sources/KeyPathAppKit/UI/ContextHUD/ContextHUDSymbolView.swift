@@ -27,7 +27,7 @@ private struct SymbolCell: View {
             // Symbol character
             Text(entry.action)
                 .font(.headline)
-                .foregroundStyle(.white)
+                .foregroundStyle(Color.primary)
                 .frame(width: 32, height: 28)
 
             // Trigger key

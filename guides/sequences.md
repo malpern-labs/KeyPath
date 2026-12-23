@@ -18,22 +18,34 @@ left. The next H types normally.
 1. Open **Settings → Rules** and enable the navigation mappings you want.
 2. Find **Sequences**, turn it on, and click **Customize…**.
 3. Choose **Add Preset → Navigation**.
-4. Under **Sequence trigger**, pick a key you can spare. F17 works if your
+4. Under **Start all sequences with**, pick a key you can spare. F17 works if your
    keyboard has it. Right Option and Right Control are also available.
    **The trigger replaces that key’s usual action.**
 5. Check the layer and click **Save**.
 
 ```
 Sequences
-  Sequence trigger          [ F17           ▾ ]
+  Start all sequences with  [ F17           ▾ ]
   Key Sequence              [ Space ▾ ] → [ N ▾ ]
   Layer for the next key    [ Navigation    ▾ ]
   Sequence pause limit      ─────●──────────  500 ms
 ```
 
-The trigger starts every sequence you create here. Enter only the keys
-that follow it in **Key Sequence**. Your usual Leader key and Quick Launcher
-settings stay separate.
+## Do I need the Leader key too?
+
+No. Choose the gesture you prefer.
+
+- **Hold Space and press H** with Vim Navigation enabled. Space is the
+  default [Leader key]({{ '/guides/leader-key/' | relative_url }}).
+  A normal tap still types a space. You can skip Sequences entirely.
+- **Tap F17, let go, then type N and H** if you set the Navigation path
+  to just **N**. F17 starts the sequence so typing **nh** on its own
+  still works. This is useful if you prefer to press one key at a time.
+
+The same trigger starts every path in this editor. Enter only the keys
+that follow it in **Key Sequence**. The Space in the Navigation preset
+is an ordinary step in the path. Remove it for the shorter version above.
+Changing your Leader key leaves these paths and Quick Launcher alone.
 
 ## Pick a path and a layer
 
@@ -51,15 +63,41 @@ longer paths unreachable, so the editor asks you to change it.
 
 ## See which keys come next
 
-You can type the whole path without waiting for anything to appear.
-For hints, open KeyPath’s menu bar menu and choose **While a Layer Is
-Active → Show Shortcut List** or **Show Both**.
+Type the whole path as fast as you like. If you finish before the hints
+appear, KeyPath runs the shortcut without opening a window.
 
-Pause partway through a path to see just the keys you can press next.
-With **Space → N** and **Space → W**, pausing after Space shows **N** and **W**.
-Handwritten paths appear in the same list. Once the list is visible,
-each key updates it immediately. The sequence hints disappear when you
-finish, cancel, or run out of time.
+Pause after Space to see the keys you can press next. For example,
+add **Space → N** for Navigation and **Space → W** for Windows. KeyPath
+groups them under Space automatically.
+
+Screenshot — After pressing the trigger and Space
+
+```
+  N   Navigation    ›
+  W   Windows       ›
+```
+
+A chevron means there’s another list. Press **N** to see the Navigation
+keys, then **H** to move left. To change what H does, edit the Navigation
+mappings in **Settings → Rules**. Handwritten choices without a name
+appear as **From config**.
+
+To browse without memorizing keys, press an arrow during the sequence.
+The list appears immediately.
+
+- **↓** and **↑** select a choice and wrap at the ends.
+- **→** enters a list. **←** goes back and restores your selection.
+- **Return** opens the selected list or runs the selected shortcut.
+- **Esc** cancels and closes the list.
+
+A key you already mapped keeps its action. Type chords directly.
+Arrow navigation gives you up to 30 seconds of idle time to look around.
+The list gently fades when time runs out.
+
+**Settings → General → On-Screen Hints → Show next keys when I pause**
+is on by default. Turn it off to use typed sequences without hints or
+arrow navigation. You can also change this from the menu bar.
+**Show hints after** only changes how long KeyPath waits to show the list.
 
 ## Set the pace
 

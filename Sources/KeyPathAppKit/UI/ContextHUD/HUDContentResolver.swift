@@ -50,7 +50,7 @@ enum HUDContentResolver {
             return .launcherIcons
         }
 
-        return .defaultList
+        return .shortcuts
     }
 
     /// Count how many non-transparent keys belong to each collection

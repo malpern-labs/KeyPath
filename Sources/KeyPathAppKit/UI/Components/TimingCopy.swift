@@ -51,9 +51,9 @@ enum TimingCopy {
         comment: "Label for the setting that controls how long the Leader key must be held."
     )
     static let leaderHoldDelayExplanation = LocalizedStringResource(
-        "How long to hold the Leader key before KeyPath shows the Shortcut List. Default is Long (300 ms). Medium (200 ms) matches previous behavior.",
+        "How long to hold the Leader key to activate Navigation. The default is 300 ms.",
         bundle: KeyPathAppKitResources.bundle,
-        comment: "Explains the Leader hold delay and its default and compatibility presets."
+        comment: "Explains the Leader hold delay."
     )
     static let customLeaderHoldDelayAccessibilityLabel = LocalizedStringResource(
         "Custom Leader hold delay in milliseconds",

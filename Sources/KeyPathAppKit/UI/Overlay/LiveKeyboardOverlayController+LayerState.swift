@@ -25,9 +25,7 @@ extension LiveKeyboardOverlayController {
 
     func setupLayerChangeObserver() {
         layerObserver = NotificationCenter.default.addObserver(for: KanataLayerChange.self) { [weak self] change in
-            Task { @MainActor [weak self] in
-                self?.handleLayerChange(change.layerName, source: change.source)
-            }
+            self?.handleLayerChange(change.layerName, source: change.source)
         }
 
         Foundation.NotificationCenter.default.addObserver(
@@ -56,28 +54,23 @@ extension LiveKeyboardOverlayController {
     func setupKeyInputObserver() {
         keyInputObserver = NotificationCenter.default.addObserver(for: KanataObservedKeyInput.self) { [weak self] observation in
             guard observation.action == .press else { return }
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                let key = observation.key
-                applyLayerRevealEffects(layerReveal.keyPressed())
+            guard let self else { return }
+            let key = observation.key
+            applyLayerRevealEffects(layerReveal.keyPressed(key))
 
-                if let overrideLayer = oneShotOverride.clearOnKeyPress(
-                    key,
-                    modifierKeys: Self.modifierKeys
-                ) {
-                    AppLogger.shared.debug(
-                        "🧭 [OverlayController] Clearing one-shot layer override '\(overrideLayer)' on key press: \(key)"
-                    )
-                }
+            if let overrideLayer = oneShotOverride.clearOnKeyPress(key) {
+                AppLogger.shared.debug(
+                    "🧭 [OverlayController] Clearing one-shot layer override '\(overrideLayer)' on key press: \(key)"
+                )
+            }
 
-                // A legacy layer message can outlive its override when Kanata's
-                // layer never changed. Escape restores the last engine layer.
-                if KeyboardVisualizationViewModel.kanataNameToKeyCode(key) == 53,
-                   let engineLayer = ruleCollectionsManager?.currentLayerName,
-                   engineLayer.caseInsensitiveCompare(viewModel.liveLayerName) != .orderedSame
-                {
-                    handleLayerChange(engineLayer, source: .kanata)
-                }
+            // A legacy layer message can outlive its override when Kanata's
+            // layer never changed. Escape restores the last engine layer.
+            if KeyboardVisualizationViewModel.kanataNameToKeyCode(key) == 53,
+               let engineLayer = ruleCollectionsManager?.currentLayerName,
+               engineLayer.caseInsensitiveCompare(viewModel.liveLayerName) != .orderedSame
+            {
+                handleLayerChange(engineLayer, source: .kanata)
             }
         }
     }
@@ -110,17 +103,4 @@ extension LiveKeyboardOverlayController {
             updateLayerName(layerName)
         }
     }
-
-    static let modifierKeys: Set<String> = [
-        "leftshift",
-        "rightshift",
-        "leftalt",
-        "rightalt",
-        "leftctrl",
-        "rightctrl",
-        "leftmeta",
-        "rightmeta",
-        "capslock",
-        "fn",
-    ]
 }

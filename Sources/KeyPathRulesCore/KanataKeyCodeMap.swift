@@ -60,6 +60,13 @@ package enum KanataKeyCodeMap {
         nameToKeyCode[name.lowercased()]
     }
 
+    /// The macOS virtual key codes from Right Command through Fn are modifiers.
+    /// Use the map so short and long Kanata names behave identically.
+    package nonisolated static func isModifier(_ name: String) -> Bool {
+        guard let code = keyCode(for: name) else { return false }
+        return (54 ... 63).contains(code)
+    }
+
     /// Maps CGEvent key codes to OsCode display names used by Kanata TCP events.
     package nonisolated static func overlayName(for keyCode: UInt16) -> String {
         switch keyCode {

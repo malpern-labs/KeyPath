@@ -5,87 +5,63 @@ struct ContextHUDView: View {
     let viewModel: ContextHUDViewModel
 
     var body: some View {
-        if let hint = viewModel.sequenceHint {
-            ContextHUDSequenceView(hint: hint)
-        } else {
-            layerContent
-        }
-    }
-
-    private var layerContent: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if viewModel.style == .kindaVimLearning {
-                kindaVimHeader
-            } else {
-                defaultHeader
-            }
-
-            Divider()
-                .background(Color.white.opacity(0.15))
-
-            contentView
-        }
-        .padding(20)
-        .modifier(HUDSizeModifier(style: viewModel.style))
-        .appGlassSheet(cornerRadius: 12)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Context HUD: \(viewModel.layerName)")
-    }
-
-    private var contentView: some View {
-        Group {
-            switch viewModel.style {
-            case .defaultList:
-                ContextHUDDefaultListView(groups: viewModel.groups)
-            case .windowSnappingGrid:
-                ContextHUDWindowSnapView(entries: viewModel.allEntries)
-            case .launcherIcons:
+        let sequence = viewModel.sequenceHint != nil
+        if sequence || viewModel.style == .shortcuts {
+            ShortcutHUDView(
+                page: viewModel.page, goingBack: viewModel.goingBack,
+                pressed: sequence ? [] : viewModel.pressedKeyCodes,
+                badges: sequence ? [] : viewModel.holdBadges
+            )
+        } else if viewModel.style == .launcherIcons {
+            // The launcher's grid and activation remain independent.
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    Circle().fill(viewModel.groups.first?.color ?? KeyPathColors.layerOrange)
+                        .frame(width: 6, height: 6)
+                    Text(viewModel.layerName.uppercased())
+                        .font(.subheadline.monospaced().weight(.bold))
+                        .foregroundStyle(.white)
+                        .tracking(1.5)
+                }
+                Divider().background(Color.white.opacity(0.15))
                 ContextHUDLauncherView(entries: viewModel.allEntries)
-            case .symbolPicker:
-                ContextHUDSymbolView(entries: viewModel.allEntries)
-            case .kindaVimLearning:
+            }
+            .padding(20)
+            .fixedSize()
+            .frame(minWidth: 240)
+            .appGlassSheet(cornerRadius: 12)
+            .environment(\.colorScheme, .dark)
+        } else {
+            specializedContent
+                .padding(14)
+                .fixedSize()
+                .background(.regularMaterial, in: .rect(cornerRadius: 15))
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(Text(viewModel.layerName))
+        }
+    }
+
+    @ViewBuilder private var specializedContent: some View {
+        switch viewModel.style {
+        case .windowSnappingGrid:
+            ContextHUDWindowSnapView(entries: viewModel.allEntries, pressed: viewModel.pressedKeyCodes)
+        case .symbolPicker:
+            ContextHUDSymbolView(entries: viewModel.allEntries)
+        case .kindaVimLearning:
+            VStack(alignment: .leading, spacing: 8) {
+                kindaVimHeader
+                Divider()
                 ContextHUDKindaVimLearningView(
                     groups: viewModel.groups,
                     state: viewModel.kindaVimState,
                     modeSetting: viewModel.kindaVimLeaderHUDMode
                 )
-            case .neovimTerminal:
-                ContextHUDNeovimTerminalView(groups: viewModel.groups)
             }
-        }
-        .environment(\.pressedKeyCodes, viewModel.pressedKeyCodes)
-    }
-
-    private struct HUDSizeModifier: ViewModifier {
-        let style: HUDContentStyle
-
-        func body(content: Content) -> some View {
-            if style == .kindaVimLearning {
-                content
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(width: hudWidth)
-            } else {
-                content
-                    .fixedSize()
-                    .frame(minWidth: 240)
-            }
-        }
-
-        private var hudWidth: CGFloat {
-            let screen = NSScreen.main?.visibleFrame.width ?? 1440
-            return min(screen * 0.75, 960)
-        }
-    }
-
-    private var defaultHeader: some View {
-        HStack(spacing: 6) {
-            Circle()
-                .fill(headerColor)
-                .frame(width: 6, height: 6)
-            Text(viewModel.layerName.uppercased())
-                .font(.subheadline.monospaced().weight(.bold))
-                .foregroundStyle(.white)
-                .tracking(1.5)
+            .frame(width: min((NSScreen.main?.visibleFrame.width ?? 1440) * 0.75, 960))
+        case .neovimTerminal:
+            ContextHUDNeovimTerminalView(groups: viewModel.groups)
+        case .launcherIcons, .shortcuts:
+            EmptyView()
         }
     }
 
@@ -98,13 +74,13 @@ struct ContextHUDView: View {
                     .frame(width: 7, height: 7)
                 Text(vimMode.displayName.uppercased())
                     .font(.system(size: 14, weight: .heavy))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(.primary)
                     .tracking(1.5)
             }
             Spacer(minLength: 16)
             Text(kindaVimCoachTip(for: vimMode))
                 .font(.system(size: 12))
-                .foregroundStyle(.white.opacity(0.45))
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -126,12 +102,5 @@ struct ContextHUDView: View {
         case .operatorPending: String(localized: "Pick a motion or text object")
         case .unknown: String(localized: "Waiting for mode signal…")
         }
-    }
-
-    private var headerColor: Color {
-        if let firstGroup = viewModel.groups.first {
-            return firstGroup.color
-        }
-        return KeyPathColors.layerOrange
     }
 }

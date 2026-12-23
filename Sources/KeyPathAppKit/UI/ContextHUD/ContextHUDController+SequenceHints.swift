@@ -14,21 +14,23 @@ struct SequenceHintTimeline {
     }
 
     private(set) var nextUpdate: ContinuousClock.Instant?
-    private(set) var layerRevealAt: ContinuousClock.Instant?
+    var isActive: Bool {
+        waiting != nil || revealed != nil
+    }
+
+    var destination: String? {
+        (waiting ?? revealed)?.menu?.layer?.lowercased()
+    }
 
     mutating func receive(_ change: KanataSequenceChange, delayMs: Int, now: ContinuousClock.Instant) {
         let previous = revealed?.id
-        let finishedBeforeReveal = change == .completed && waiting != nil
         self = Self()
-        if finishedBeforeReveal {
-            // A one-shot layer can be used within the same burst of typing.
-            // Delay only its shortcut list. A return to base cancels that task.
-            layerRevealAt = now + .milliseconds(delayMs)
-        }
         guard let hint = change.hint else { return }
 
-        // Leave at least half the engine's pause limit for reading the hint.
-        let delay = previous == hint.id ? 0 : min(delayMs, Int(hint.remainingMs) / 2)
+        // The first arrow is a request to browse. Only typing waits for a
+        // pause, with at least half the engine timeout left for reading.
+        let immediate = previous == hint.id || hint.menu?.selected != nil
+        let delay = immediate ? 0 : min(delayMs, Int(hint.remainingMs) / 2)
         waiting = hint
         nextUpdate = hint.observedAt + .milliseconds(delay)
         advance(to: now)
@@ -48,21 +50,28 @@ struct SequenceHintTimeline {
 }
 
 extension ContextHUDController {
-    func handleSequenceChange(_ change: KanataSequenceChange) {
+    func handleSequenceChange(_ change: KanataSequenceChange, now: ContinuousClock.Instant = .now) {
         guard canShowSequenceHints else {
             clearSequenceHints()
             return
         }
-        sequenceHints.receive(change, delayMs: preferences.contextHUDHoldDelayMs, now: .now)
-        updateSequenceHints()
+        // When a sequence starts the engine can already accept arrows.
+        // Retire competing hints before the first selection can arrive.
+        if change.hint != nil, !sequenceHints.isActive {
+            stopLayerHints()
+            dismissCheatSheet()
+        }
+        sequenceHints.receive(change, delayMs: preferences.hintDelay.rawValue, now: now)
+        updateSequenceHints(timedOut: change == .timedOut)
     }
 
     func clearSequenceHints() {
+        guard sequenceHints.isActive || sequenceHintTask != nil else { return }
         sequenceHints = SequenceHintTimeline()
         updateSequenceHints()
     }
 
-    private func updateSequenceHints() {
+    private func updateSequenceHints(timedOut: Bool = false) {
         sequenceHintTask?.cancel()
         sequenceHintTask = nil
         if let deadline = sequenceHints.nextUpdate {
@@ -75,25 +84,30 @@ extension ContextHUDController {
                     return
                 }
                 sequenceHints.advance(to: .now)
-                updateSequenceHints()
+                updateSequenceHints(timedOut: !sequenceHints.isActive)
             }
         }
 
-        guard viewModel.sequenceHint != sequenceHints.visible else { return }
-        // A delayed layer animation must never hide a newer sequence. Only
-        // remove the shared window when it is actually presenting our hint.
-        presentationGeneration &+= 1
-        viewModel.sequenceHint = sequenceHints.visible
-        guard sequenceHints.visible != nil else {
-            window?.orderOut(nil)
+        if let hint = sequenceHints.visible {
+            presentHint(hint)
+        } else if viewModel.sequenceHint != nil, !isDismissing {
+            fadeOut(timedOut: timedOut)
+        }
+    }
+
+    func presentHint(_ hint: KanataSequenceChange.Hint, refreshLabels: Bool = false) {
+        let isCursorChange = !isDismissing && viewModel.sequenceHint?.id == hint.id &&
+            viewModel.sequenceHint?.prefix == hint.prefix &&
+            viewModel.sequenceHint?.nextKeys == hint.nextKeys &&
+            viewModel.sequenceHint?.menu?.layer == hint.menu?.layer
+        if isCursorChange, !refreshLabels {
+            viewModel.sequenceHint = hint
+            viewModel.page.selection = hint.menu?.selected
             return
         }
-        if window == nil { createWindow() }
-        hostingView?.rootView = ContextHUDView(viewModel: viewModel)
-        hostingView?.layer?.removeAllAnimations()
-        hostingView?.layer?.transform = CATransform3DIdentity
-        hostingView?.alphaValue = 1
-        positionWindow()
-        window?.orderFront(nil)
+        let inTerminal = hint.menu?.layer != nil &&
+            NeovimTerminalScope.isApprovedTerminal(bundleIdentifier: frontmostBundleID())
+        viewModel.present(hint, catalog: shortcutCatalog, inTerminal: inTerminal)
+        showWindow()
     }
 }

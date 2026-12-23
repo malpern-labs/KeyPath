@@ -61,7 +61,9 @@ final class OverlayAppSuppressor {
     private func applyForCurrentApp() {
         let frontBundle = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         let suppressed = PreferencesService.shared.overlaySuppressedBundleIDs
-        if Self.shouldSuppress(frontBundle: frontBundle, userSuppressed: suppressed) {
+        let shouldHide = Self.shouldSuppress(frontBundle: frontBundle, userSuppressed: suppressed)
+        PreferencesService.shared.hintsSuppressedForApp = shouldHide
+        if shouldHide {
             LiveKeyboardOverlayController.shared.suppressForApp()
             ContextHUDController.shared.suppressForApp()
         } else {

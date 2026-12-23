@@ -4,6 +4,7 @@ import SwiftUI
 /// Shows a simplified monitor with key labels positioned in snap zones
 struct ContextHUDWindowSnapView: View {
     let entries: [HUDKeyEntry]
+    var pressed: Set<UInt16> = []
 
     private let gridColumns = 3
     private let gridRows = 3
@@ -14,26 +15,25 @@ struct ContextHUDWindowSnapView: View {
             ZStack {
                 // Monitor background
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(Color.white.opacity(0.05))
+                    .fill(Color.primary.opacity(0.05))
                     .overlay(
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .strokeBorder(Color.white.opacity(0.2), lineWidth: 1)
+                            .strokeBorder(Color.primary.opacity(0.2), lineWidth: 1)
                     )
 
                 // Snap zone grid
                 snapZoneGrid
                     .padding(4)
             }
-            .frame(height: 100)
+            .frame(minWidth: 220, minHeight: 100, maxHeight: 100)
             .accessibilityLabel("Window snap zones")
 
             // Unmapped keys listed below grid
             if !unmappedEntries.isEmpty {
-                HStack(spacing: 6) {
-                    ForEach(unmappedEntries) { entry in
-                        HUDKeycapChip(entry: entry)
-                    }
-                }
+                ShortcutHUDView(
+                    page: ShortcutPage(layer: "window", groups: [.init(name: "", color: .purple, entries: unmappedEntries)]),
+                    pressed: pressed, embedded: true
+                )
             }
         }
     }
@@ -53,7 +53,7 @@ struct ContextHUDWindowSnapView: View {
     private func snapZoneCell(row: Int, col: Int) -> some View {
         let entry = entryForZone(row: row, col: col)
         return RoundedRectangle(cornerRadius: 3, style: .continuous)
-            .fill(entry != nil ? Color.purple.opacity(0.25) : Color.white.opacity(0.03))
+            .fill(entry.map { Color.purple.opacity(pressed.contains($0.keyCode) ? 0.6 : 0.25) } ?? Color.primary.opacity(0.03))
             .overlay(
                 RoundedRectangle(cornerRadius: 3, style: .continuous)
                     .strokeBorder(Color.purple.opacity(entry != nil ? 0.5 : 0.15), lineWidth: 0.5)
@@ -63,7 +63,7 @@ struct ContextHUDWindowSnapView: View {
                     if let entry {
                         Text(entry.keycap)
                             .font(.caption2.monospaced().weight(.bold))
-                            .foregroundStyle(.white.opacity(0.9))
+                            .foregroundStyle(Color.primary.opacity(0.9))
                     }
                 }
             )

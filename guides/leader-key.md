@@ -23,8 +23,9 @@ The Leader key is the single key you hold to enter the navigation layer. From th
 
 Think of it as the front door to all your keyboard shortcuts. Every layer pack that says "Hold Space →" is really saying "Hold your Leader key →."
 
-[Sequences]({{ '/guides/sequences/' | relative_url }}) use a separate trigger
-that you tap to start a shortcut.
+Prefer pressing one key at a time? [Sequences]({{ '/guides/sequences/' | relative_url }})
+let you tap a dedicated key, release it, then type a shortcut. You can use
+either gesture on its own. You never have to press both starting keys.
 
 Leader opens a layer.
 Hyper combines Control, Option, Command, and Shift into one modifier. Apps
@@ -119,9 +120,9 @@ This is the "Caps Lock does everything" setup that many keyboard enthusiasts use
 
 ### Space feels laggy after enabling
 
-The **Leader hold delay** (default: Long, 300 ms) determines how long you must hold before KeyPath treats the key as your Leader. The Medium preset (200 ms) matches previous behavior. If typing feels sluggish:
-- Practice releasing Space quickly between words
-- The threshold is tuned for most typists — give it a day before adjusting
+In **Settings → General → Leader Key**, **Leader hold delay** sets how long to hold the key to activate Navigation. Try **Medium** (200 ms) if **Long** (the 300 ms default) feels slow.
+
+To see the shortcuts sooner, adjust **Show hints after** in **On-Screen Hints**. This leaves your typing speed and Leader timing alone.
 
 ### I want a key that's not in the list
 

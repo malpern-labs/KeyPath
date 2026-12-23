@@ -94,17 +94,17 @@ extension RuleCollectionsManager {
                         NotificationCenter.default.post(change)
                     }
                 },
-                sequenceHintsEnabled: preferencesService.contextHUDDisplayMode.showsShortcutList
+                sequenceHintsEnabled: preferencesService.sequenceHintsEnabled
             )
 
             await Self.followSequenceHintPreference(preferencesService, on: eventListener)
         }
     }
 
-    /// Changes to the shortcut list update the same connection without
+    /// Sequence preferences and app exclusions update the same connection without
     /// keeping the rule manager alive for the lifetime of the subscription.
     static func followSequenceHintPreference(_ preferences: PreferencesService, on listener: KanataEventListener) async {
-        let modes = Observations { preferences.contextHUDDisplayMode.showsShortcutList }
+        let modes = Observations { preferences.sequenceHintsEnabled }
         for await enabled in modes {
             guard !Task.isCancelled else { return }
             await listener.setSequenceHintsEnabled(enabled)

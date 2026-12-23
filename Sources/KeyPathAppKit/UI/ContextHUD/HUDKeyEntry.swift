@@ -54,7 +54,7 @@ struct HUDKeyGroup: Identifiable, Equatable {
 
 /// The style of content to display in the HUD
 enum HUDContentStyle: Equatable {
-    case defaultList
+    case shortcuts
     case windowSnappingGrid
     case launcherIcons
     case symbolPicker
