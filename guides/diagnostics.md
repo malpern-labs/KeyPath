@@ -55,6 +55,8 @@ Home row mods are the most timing-sensitive feature in KeyPath. The HRM Analytic
 
 Use this data to tune your hold timing. If your misfire rate is high, increase the hold timeout. If holds feel sluggish, decrease it. The analytics take the guesswork out of timing adjustments.
 
+A **Release Order** decision means another key was pressed and released while the tap-hold key was still down, causing it to resolve as a hold.
+
 HRM Analytics are shown in KeyPath.app; `keypath status` reports only whether remapping is running.
 
 ---
