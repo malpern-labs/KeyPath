@@ -35451,6 +35451,16 @@
         }
       }
     },
+    "Start Over" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最初からやり直す"
+          }
+        }
+      }
+    },
     "Start Practice" : {
 
     },
