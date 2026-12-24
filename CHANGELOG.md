@@ -52,14 +52,21 @@ shortcuts, a tree to keep them in, and a HUD for when your mind goes blank.
 - **Sequences saved in 1.5.2 now work.** They had no effect before. A Space at
   the start is replaced by your Leader key, so Space, W becomes Leader → W. A
   sequence that opens a layer you turned off waits until you turn it back on.
-- **Settings → General → On-Screen Hints** now controls both layer and shortcut
-  hints. If you had changed when the shortcut list appears, check it there.
+- **Settings → On Screen** is new. Two live pictures, the keyboard and the
+  shortcut list, each have a switch for what appears while you hold a layer key.
+  Click one for its options. If you had changed when the shortcut list appears,
+  check **Appears after** there. On Screen is ⌘3, so General is now ⌘4 and
+  Repair/Remove is ⌘5.
 - Caps Lock keyboard options and Caps Word moved to **Settings → Rules**.
 - You can revoke approved scripts and links in **Settings → General → Advanced**.
 - Fast typing protection is separate for Home Row Mods and Home Row Layer Toggles.
 - KeyPath no longer suggests Home Row Mods timing changes from everyday typing,
   because it can't tell which key you meant.
 - The remapping engine is now based on Kanata 1.13.
+- Settings → General no longer has a Recording section. Its two choices had
+  stopped doing anything.
+- If your Mac has extra copies of KeyPath, Status lists them and can move them
+  to the Trash right there.
 
 ### Fixed
 

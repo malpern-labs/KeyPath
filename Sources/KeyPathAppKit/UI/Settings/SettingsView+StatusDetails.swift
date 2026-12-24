@@ -152,10 +152,6 @@ extension StatusSettingsTabView {
             details.append(detail)
         }
 
-        if let duplicateDetail = duplicateAppsDetail {
-            details.append(duplicateDetail)
-        }
-
         return details
     }
 
@@ -330,26 +326,6 @@ extension StatusSettingsTabView {
                     identifier: "status-action-open"
                 ) {
                     openFileInPreferredEditor(FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/KeyPath/keypath-debug.log"))
-                }
-            ]
-        )
-    }
-
-    var duplicateAppsDetail: StatusDetail? {
-        guard duplicateAppCopies.count > 1 else { return nil }
-        let count = duplicateAppCopies.count
-        return StatusDetail(
-            title: String(localized: "Other App Copies"),
-            message: String(localized: "Found \(count) copies of KeyPath. If permissions stop working, review the extra copies in Repair/Remove."),
-            icon: "info.circle",
-            level: .info,
-            actions: [
-                StatusDetailAction(
-                    title: String(localized: "Review", comment: "Status action button: review extra app copies"),
-                    icon: "arrow.right",
-                    identifier: "status-action-review"
-                ) {
-                    NotificationCenter.default.post(name: .openSettingsAdvanced, object: nil)
                 }
             ]
         )

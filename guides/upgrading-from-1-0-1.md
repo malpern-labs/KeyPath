@@ -88,7 +88,8 @@ For optional removal, use the
 Replace KeyPath in **Applications** and remove extra copies of the old app
 from places such as **Downloads**. Restart your Mac so any remaining
 processes from the old build exit. Before opening KeyPath, repeat the
-service checks from step 2 to verify the old services stayed off. A stale
+service checks from step 2 to verify the old services stayed off.
+If you miss a copy, **Settings → Status** lists it and offers **Move to Trash…**. A stale
 KeyPath entry can remain in Login Items even after the services are gone.
 Then follow [Setting Up KeyPath]({{ '/getting-started/installation/' | relative_url }})
 and try one remap from your rules. You can remove the old KeyPath Full Disk

@@ -172,28 +172,6 @@ final class PreferencesService: Sendable {
         }
     }
 
-    /// When true, leave mappings active while recording (effective preview).
-    /// When false, temporarily suspend mappings so the recorder captures raw keys.
-    var applyMappingsDuringRecording: Bool {
-        didSet {
-            defaults.set(
-                applyMappingsDuringRecording, forKey: Keys.applyMappingsDuringRecording
-            )
-            AppLogger.shared.log(
-                "🎛️ [Preferences] applyMappingsDuringRecording = \(applyMappingsDuringRecording)"
-            )
-        }
-    }
-
-    /// When true, capture keys in sequence (one after another).
-    /// When false, capture keys as combination (all pressed together).
-    var isSequenceMode: Bool {
-        didSet {
-            defaults.set(isSequenceMode, forKey: Keys.isSequenceMode)
-            AppLogger.shared.log("🎛️ [Preferences] isSequenceMode = \(isSequenceMode)")
-        }
-    }
-
     /// When true, enable comprehensive trace logging in Kanata (--trace flag)
     /// Logs every key event with timing information for debugging performance issues
     var verboseKanataLogging: Bool {
@@ -446,8 +424,6 @@ final class PreferencesService: Sendable {
 
     private enum Keys {
         static let notificationsEnabled = "KeyPath.Notifications.Enabled"
-        static let applyMappingsDuringRecording = "KeyPath.Recording.ApplyMappingsDuringRecording"
-        static let isSequenceMode = "KeyPath.Recording.IsSequenceMode"
         static let verboseKanataLogging = "KeyPath.Diagnostics.VerboseKanataLogging"
         static let accessibilityTestMode = "KeyPath.Testing.AccessibilityTestMode"
         static let leaderKeyPreference = PreferencesService.leaderKeyPreferenceKey
@@ -473,8 +449,6 @@ final class PreferencesService: Sendable {
 
     private enum Defaults {
         static let notificationsEnabled = true
-        static let applyMappingsDuringRecording = true
-        static let isSequenceMode = true
         #if DEBUG
             static let verboseKanataLogging = true // Debug builds favor diagnostics
         #else
@@ -496,7 +470,7 @@ final class PreferencesService: Sendable {
         static let neovimReferenceTopicsVersion = 2
         /// Figma uses hold-Space for pan/navigate; the overlay's hold-Space
         /// leader interferes. Ship disabled there by default — user can
-        /// add more apps in Settings → General → Keyboard Appearance.
+        /// add more apps in Settings → On Screen → More….
         static let overlaySuppressedBundleIDs: Set<String> = [
             "com.figma.Desktop",
             "com.figma.agent"
@@ -522,15 +496,6 @@ final class PreferencesService: Sendable {
         notificationsEnabled =
             defaults.object(forKey: Keys.notificationsEnabled) as? Bool
                 ?? Defaults.notificationsEnabled
-
-        // Recording preferences
-        applyMappingsDuringRecording =
-            defaults.object(forKey: Keys.applyMappingsDuringRecording) as? Bool
-                ?? Defaults.applyMappingsDuringRecording
-
-        isSequenceMode =
-            defaults.object(forKey: Keys.isSequenceMode) as? Bool
-                ?? Defaults.isSequenceMode
 
         verboseKanataLogging =
             defaults.object(forKey: Keys.verboseKanataLogging) as? Bool

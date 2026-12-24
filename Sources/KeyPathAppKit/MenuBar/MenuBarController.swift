@@ -231,7 +231,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         addFooterItems()
     }
 
-    /// Use exactly the same choices and labels as General settings.
+    /// The same choices as the On Screen settings tab.
     private func layerDisplayMenuItem() -> NSMenuItem {
         let title = String(localized: "On-Screen Hints")
         let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")

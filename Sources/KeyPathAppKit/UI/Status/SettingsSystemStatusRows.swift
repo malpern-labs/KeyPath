@@ -22,12 +22,11 @@ enum SettingsStatusSummaryRows {
     static func rows(
         runtimeRunning: Bool,
         capsManaged: Bool,
-        launchAtLogin: SMAppService.Status?,
-        appCopies: Int
+        launchAtLogin: SMAppService.Status?
     ) -> [SettingsSystemStatusRowModel] {
         // While the runtime is healthy, the reload coordinator keeps the worker's
         // managed Caps Lock in step with the rules, so the worker is the truth.
-        var rows = [
+        [
             SettingsSystemStatusRowModel(
                 id: "caps-lock", title: String(localized: "Caps Lock remapping"), icon: "capslock",
                 status: runtimeRunning && capsManaged ? .completed : .notStarted,
@@ -41,15 +40,6 @@ enum SettingsStatusSummaryRows {
                 settingsDestination: .openSettingsGeneral
             )
         ]
-        if appCopies > 1 {
-            rows.append(SettingsSystemStatusRowModel(
-                id: "app-copies", title: String(localized: "Multiple KeyPath copies"), icon: "square.on.square",
-                status: .warning, targetPage: nil,
-                message: String(localized: "\(appCopies) copies found. Review them in Repair/Remove."),
-                settingsDestination: .openSettingsAdvanced
-            ))
-        }
-        return rows
     }
 
     private static func launchAtLoginStatus(_ status: SMAppService.Status?) -> InstallationStatus {
