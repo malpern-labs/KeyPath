@@ -144,7 +144,7 @@ struct HomeRowTuningSheet: View {
             }
             .onModifierKeysChanged(mask: .capsLock, initial: true) { _, keys in capsLockOn = keys.contains(.capsLock) }
         case .pausing:
-            HomeRowTuningMessage(title: "Hands on the home row", detail: Text("Index fingers on F and J.")) {}
+            HomeRowTuningMessage(title: "Hands on the home row", detail: Text("Index fingers on F and J. Remapping pauses while you practice.")) {}
         case .typing: exercise
         case .restoring:
             HomeRowTuningMessage(title: "Lift your hands", detail: Text("Remapping comes back when every key is up.")) {}
@@ -266,6 +266,8 @@ struct HomeRowTuningSheet: View {
             try Task.checkCancellation()
             suggestion = result.1
             baseline = result.0
+            // The timings have done their job; don't keep them.
+            practice.discard()
         } catch is CancellationError {
         } catch { failed = true }
     }
