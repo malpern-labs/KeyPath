@@ -76,6 +76,28 @@ If Home Row Arrows is already installed, KeyPath asks which pack to keep. Choose
 
 Once you've enabled home row mods, you can fine-tune how they feel. Open the rule's settings to access these controls.
 
+### Find your timing with Tune Typing
+
+Not sure which way to move the sliders? Do ten short exercises and let KeyPath
+compare timings for you. It takes about a minute.
+
+1. Open **Home Row Mods** in the **Pack Gallery**, turn it on and choose **Full Home Row**.
+2. Click **Tune Typing…** and pick what you want to improve, such as
+   **Accidental shortcuts** or **Delayed letters**.
+3. Click **Start Practice**. Type the word shown, or hold one key and tap another.
+   The next key is always lit.
+4. Compare **Before** with **Suggested**. Click **Apply** to use the new timing.
+   If it feels wrong, click **Undo** before you close the window.
+
+Remapping pauses while you practice, so nothing you type reaches other apps. Your
+practice timings stay on your Mac. If the exercises don't show a clear improvement,
+KeyPath suggests keeping your current settings.
+
+**Is Tune Typing… dimmed?** It needs the QWERTY keymap, **A** as Shift, **J** as Command,
+opposite-hand activation and the same timing for every finger. **Just Command** and
+**Shortcuts** leave A as a plain letter, so choose **Full Home Row** to use it.
+You can switch back afterwards and keep the timing.
+
 ### Typing Feel slider
 
 Try Copy after a short pause. Hold J, tap C, then release J. If you get “jc” when you wanted Copy, move the slider toward **Prefer modifiers**. If you trigger shortcuts while typing, try **Prefer letters**.

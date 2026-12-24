@@ -31,8 +31,10 @@ shortcuts, a tree to keep them in, and a HUD for when your mind goes blank.
   Paste won't paste. Open **Settings → Rules → Sequences → Edit Tree…**
 - **Home Row Mods presets.** Start with **Just Command**, **Shortcuts** or
   **Full Home Row**, and switch later without losing your timing.
-- **Tune Typing** for Home Row Mods on US QWERTY. Practice a few prompts, compare
-  timings and apply the one that suits you. What you type stays on your Mac.
+- **Tune Typing** for Home Row Mods. Do ten short exercises, compare timings and
+  apply the one that suits you. It needs **Full Home Row** on US QWERTY, with
+  opposite-hand activation and the same timing for every finger. What you type
+  stays on your Mac.
 - A shorter pause for Shift in Home Row Mods, for words such as iPhone, and an
   option to repeat a letter when you tap it again and hold.
 - Karabiner-Elements import now brings in layers you hold, rules limited to one
