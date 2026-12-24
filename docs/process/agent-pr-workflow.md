@@ -82,7 +82,7 @@ Most PR clock-time is latency, not rigor. Cut the latency without dropping any g
 If the PR added or changed files in `guides/`:
 
 22b. **Copy guides to gh-pages** — use the gh-pages worktree at `.worktrees/gh-pages` (or `Scripts/publish-guides.sh`). Copy new/changed `guides/*.md` files, update `docs.md` if new guides need links in the landing page.
-22c. **Push gh-pages** — `cd .worktrees/gh-pages && git add -A && git commit -m "Publish <guide names>" && git push origin gh-pages`.
+22c. **Push gh-pages** — `cd .worktrees/gh-pages && git add -A && git commit -m "Publish <guide names>" && git push origin gh-pages`, then `gh workflow run keypath-docs.yml -R malpern/malpern.github.io` to rebuild the public address. `publish-guides.sh` does both.
 
 ## Phase 6: Cleanup
 

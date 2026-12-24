@@ -23,7 +23,11 @@ any prerelease suffix. Without pandoc, quick-deploy requires an installed
 baseline for that exact version before it can proceed.
 `Scripts/lint-help-content.sh` validates generation without installing the app.
 
-`Scripts/publish-guides.sh` also generates the downloadable snapshot. The
+`Scripts/publish-guides.sh` publishes the website and starts the rebuild of
+`malpern.github.io/KeyPath`, which otherwise waits for a schedule in
+`malpern/malpern.github.io`. It leaves the downloadable snapshot alone, because
+released apps read the feed for their exact version. `--offline-feed` generates
+that snapshot too, and the release build in `build-and-sign.sh` passes it. The
 `--publish-root DIR` generator option stages immutable revisions as
 `DIR/<version>/<revision>/...` plus `DIR/<version>/manifest.json`.
 Publish the entire revision before its manifest; one normal GitHub Pages commit

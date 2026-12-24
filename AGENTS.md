@@ -502,7 +502,10 @@ in `docs/` when they affect architecture or integration patterns.
 Publishing: `guides/` content must be copied to the `gh-pages` branch to go
 live. Use `Scripts/publish-guides.sh` or manually copy changed files to the
 `gh-pages` worktree at `.worktrees/gh-pages`. The docs landing page
-(`docs.md` on `gh-pages`) must be updated to link new guides.
+(`docs.md` on `gh-pages`) must be updated to link new guides. The script also
+starts the `malpern.github.io/KeyPath` rebuild; after a manual push run
+`gh workflow run keypath-docs.yml -R malpern/malpern.github.io`. Only a release
+passes `--offline-feed`, which replaces the Help that released apps download.
 
 Style: follow `docs/process/help-content-philosophy.md` -- user goals first, no
 jargon, ASCII UI mockups. Guides need Jekyll frontmatter.

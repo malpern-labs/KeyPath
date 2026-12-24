@@ -10,7 +10,7 @@ permalink: /guides/chords/
 
 # Press Two Keys at Once
 
-Reaching for Escape, Backspace, or Enter means leaving the home row. Chords let you press two adjacent keys simultaneously to produce any of these — no reaching required. Press `S` and `D` together for Escape. Press `J` and `K` for Enter. Your fingers barely move.
+Reaching for Escape, Backspace, or Enter means leaving the home row. Chords let you press two adjacent keys simultaneously to produce any of these — no reaching required. Press `S` and `D` together for Escape. Press `D` and `F` for Enter. Your fingers barely move.
 
 This technique was popularized by [Ben Vallack](https://www.youtube.com/@BenVallack) for ultra-efficient home-row-centric typing on small keyboards, but it works just as well on a full-size board.
 
