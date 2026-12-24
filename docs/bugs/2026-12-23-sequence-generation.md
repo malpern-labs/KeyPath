@@ -25,3 +25,18 @@ describes which source ranges the editor may replace.
   Tap F17, Space, N, H, H to get Left then H. F17, Space, P runs the
   handwritten F4 action. The test also covers cancellation, timeouts and
   the regular hold-Space shortcut without capturing the keyboard.
+
+## Updating from 1.5.2
+
+1.5.2 saved Space in front of its presets to stand for Leader, and never ran
+them. An update test on December 24 found two problems in 1.6:
+
+- `space, w` compiled literally, so it needed Leader, Space, W. `SequencesConfig`
+  now writes `pathsStartAfterLeader`. A file without that marker loses a leading
+  Space, unless the shorter path would clash with another one.
+- A path whose layer was off failed validation, which refused every later rule
+  change. `SequencesConfig.active` now leaves that path out of the generated
+  configuration. It stays saved and returns with its layer.
+
+`RuleCollectionConfigurationSequencesTests` and `SequenceConfigurationTests`
+cover both.

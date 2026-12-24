@@ -96,6 +96,41 @@ final class RuleCollectionConfigurationSequencesTests: XCTestCase {
         XCTAssertNil(config.sequencesConfig, "Should not have sequences")
     }
 
+    /// KeyPath 1.5.2 wrote this for its two presets plus paths of the user's own.
+    private func decode152(_ paths: [[String]]) throws -> [[String]] {
+        let sequences = paths.map { keys in
+            """
+            {"id": "\(UUID().uuidString)", "name": "Path", "keys": \(keys), "action": {"activateLayer": {"_0": "window"}}}
+            """
+        }
+        let json = """
+        {"type": "sequences", "globalTimeout": 650, "sequences": [\(sequences.joined(separator: ","))]}
+        """
+        let decoded = try JSONDecoder().decode(RuleCollectionConfiguration.self, from: Data(json.utf8))
+        let config = try XCTUnwrap(decoded.sequencesConfig)
+        XCTAssertEqual(config.globalTimeout, 650)
+        return config.sequences.map(\.keys)
+    }
+
+    func testPathsSavedBy152DropTheSpaceThatStoodForLeader() throws {
+        XCTAssertEqual(
+            try decode152([["space", "w"], ["space", "n"], ["space", "g", "h"], ["b", "space"], ["space"]]),
+            [["w"], ["n"], ["g", "h"], ["b", "space"], ["space"]]
+        )
+    }
+
+    func testPathSavedBy152KeepsItsSpaceWhenTheShorterPathWouldClash() throws {
+        XCTAssertEqual(try decode152([["space", "w"], ["w"], ["space", "n"]]), [["space", "w"], ["w"], ["n"]])
+        XCTAssertEqual(try decode152([["space", "g"], ["g", "h"]]), [["space", "g"], ["g", "h"]])
+    }
+
+    func testSpaceChosenAsTheFirstKeySurvivesSaving() throws {
+        let path = SequenceDefinition(name: "Window", keys: ["space", "w"], action: .activateLayer(.custom("window")))
+        let original = RuleCollectionConfiguration.sequences(.init(sequences: [path]))
+        let decoded = try JSONDecoder().decode(RuleCollectionConfiguration.self, from: JSONEncoder().encode(original))
+        XCTAssertEqual(decoded, original)
+    }
+
     // MARK: - Edge Cases
 
     func testEmptySequencesConfig() throws {
