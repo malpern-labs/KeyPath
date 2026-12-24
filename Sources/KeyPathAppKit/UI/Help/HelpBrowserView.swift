@@ -257,6 +257,7 @@ struct HelpBrowserView: View {
         .font(.caption)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity)
+        .background(.bar)
     }
 
     // MARK: - Detail
