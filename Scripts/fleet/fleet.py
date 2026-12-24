@@ -11,8 +11,10 @@ import time
 import uuid
 
 if __package__:
+    from . import worker
     from .evaluate import grades
 else:
+    import worker
     from evaluate import grades
 
 WORKER = Path(__file__).with_name("worker.py")
@@ -59,14 +61,16 @@ def choose(job, hosts, allow_battery=False):
             continue
         if power_hold(name, data) and not allow_battery:
             continue
-        if data["pressure"] != 1 or data["memoryFree"] < 20 or data["load"] >= 1.5:
+        if data["pressure"] != 1 or data["memoryFree"] < 20:
             continue
         if name == "linux":
-            return name
-        if data["busy"] >= data["slots"] or data["queuedEstimate"] or data["idle"] < 15:
+            if data["load"] < 1.5:
+                return name
+            continue
+        if data["busy"] >= data["slots"] or data["queuedEstimate"] or data["idle"] < worker.MIN_IDLE:
             continue
         penalty = 0 if name == ("air" if job == "focused" else "mini") else 0.45
-        scores[name] = (penalty + data["load"] + data["busy"] / data["slots"]
+        scores[name] = (penalty + data["busy"] / data["slots"]
                         - data["memoryFree"] / 100 - data["idle"] / 100)
     return min(scores, key=scores.get) if scores else None
 
