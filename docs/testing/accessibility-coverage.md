@@ -39,6 +39,7 @@ KeyPath now has comprehensive accessibility identifiers across all major screens
 |-----|------------|-------|
 | Status | `settings-tab-status` | Status |
 | Rules | `settings-tab-rules` | Rules |
+| On Screen | `settings-tab-on-screen` | On Screen |
 | General | `settings-tab-general` | General |
 | Repair/Remove | `settings-tab-repair` | Repair/Remove |
 
@@ -46,8 +47,6 @@ KeyPath now has comprehensive accessibility identifiers across all major screens
 | Element | Identifier | Label |
 |---------|------------|-------|
 | Open KeyPath Log | `settings-open-keypath-log-button` | Open KeyPath log |
-| Capture Mode Picker | `settings-capture-mode-picker` | Capture Mode |
-| Recording Behavior Picker | `settings-recording-behavior-picker` | Recording Behavior |
 | Overlay Layout Picker | `settings-overlay-layout-picker` | Keyboard Overlay Layout |
 | Overlay Keymap Picker | `settings-overlay-keymap-picker` | Keyboard Overlay Keymap |
 | Include Punctuation Toggle | `settings-overlay-include-punctuation-toggle` | Include number row and punctuation |
@@ -61,6 +60,7 @@ KeyPath now has comprehensive accessibility identifiers across all major screens
 | Fix It Button | `status-fix-it-button` | Fix system issues |
 | Service Toggle | `status-service-toggle` | Kanata Service |
 | Status Action Buttons | `status-action-[action-name]` | [Action title] |
+| Move Extra Copies to Trash | `settings-remove-duplicates-button` | Move extra copies to Trash |
 
 #### Rules Tab
 | Element | Identifier | Label |
@@ -77,7 +77,6 @@ KeyPath now has comprehensive accessibility identifiers across all major screens
 | Cleanup & Repair Button | `settings-cleanup-repair-button` | Cleanup and Repair |
 | Uninstall Helper Button | `settings-uninstall-helper-button` | Uninstall Privileged Helper |
 | Reset Everything Button | `settings-reset-everything-button` | Reset Everything |
-| Remove Duplicates Button | `settings-remove-duplicates-button` | Remove Extra Copies |
 
 ### ✅ Keyboard Overlay
 

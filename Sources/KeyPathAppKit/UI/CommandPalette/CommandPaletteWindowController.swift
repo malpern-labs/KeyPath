@@ -359,6 +359,18 @@ final class CommandPaletteWindowController {
                 }
             },
             CommandPaletteItem(
+                id: "settings-on-screen",
+                title: String(localized: "On Screen"),
+                subtitle: String(localized: "Keyboard overlay and shortcut list"),
+                icon: "keyboard.badge.eye",
+                shortcut: nil,
+                group: String(localized: "Settings")
+            ) {
+                DispatchQueue.main.async {
+                    openPreferencesTab(.openSettingsOnScreen)
+                }
+            },
+            CommandPaletteItem(
                 id: "settings-general",
                 title: String(localized: "General"),
                 subtitle: String(localized: "App preferences and startup options"),

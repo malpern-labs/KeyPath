@@ -7,21 +7,14 @@ import SwiftUI
 
 struct AdvancedSettingsTabView: View {
     @Environment(KanataViewModel.self) var kanataManager
-    @Environment(\.services) private var services
 
     @State private var showingUninstall = false
-    @State private var duplicateAppCopies: [String] = []
-    @State private var removeDuplicatesInProgress = false
-
-    @State private var showingRemoveDuplicatesConfirm = false
 
     @State private var backupToasts = WizardToastManager()
     @State private var backups: [BackupInfo] = []
     @State private var backupToRestore: BackupInfo?
     @State private var showingRestoreConfirm = false
     @State private var restoreInProgress = false
-
-    @State private var settingsToastManager = WizardToastManager()
 
     var body: some View {
         ScrollView {
@@ -88,15 +81,6 @@ struct AdvancedSettingsTabView: View {
                 .padding(.horizontal, SettingsDesign.pageInset)
                 .padding(.top, 24)
 
-                // Duplicate apps warning
-                if duplicateAppCopies.count > 1 {
-                    SettingsSection(title: String(localized: "Other Copies of KeyPath")) {
-                        SettingsCard { duplicateAppsSection }
-                    }
-                    .padding(.horizontal, SettingsDesign.pageInset)
-                    .padding(.top, 20)
-                }
-
                 // Configuration Backups
                 configBackupsSection
                     .padding(.horizontal, SettingsDesign.pageInset)
@@ -107,57 +91,8 @@ struct AdvancedSettingsTabView: View {
             UninstallKeyPathDialog().environment(kanataManager)
         }
         .settingsBackground()
-        .withToasts(settingsToastManager)
         .task {
-            duplicateAppCopies = await services.scanForDuplicateApps()
             backups = kanataManager.underlyingManager.configBackupManager.getAvailableBackups()
-        }
-        .alert("Move Extra Copies to Trash?", isPresented: $showingRemoveDuplicatesConfirm) {
-            Button("Cancel", role: .cancel) {}
-            Button("Move to Trash", role: .destructive) {
-                Task { await removeDuplicateAppCopies() }
-            }
-        } message: {
-            Text("The copy in Applications stays. You can restore the others from the Trash.")
-        }
-    }
-
-    // MARK: - Sections
-
-    private var duplicateAppsSection: some View {
-        let extras = duplicateAppCopies.filter { $0 != "/Applications/KeyPath.app" }
-        return VStack(alignment: .leading, spacing: 10) {
-            Text("Extra copies can confuse macOS permissions. Keep only the one in Applications.")
-                .font(.callout)
-                .foregroundColor(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            ForEach(Array(extras.enumerated()), id: \.element) { index, path in
-                HStack(spacing: 10) {
-                    Image(systemName: "app.dashed")
-                        .foregroundStyle(.secondary)
-                    Text(DuplicateAppDetector.displayLocation(forAppAt: path))
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .help(path)
-                    Spacer()
-                    Button("Show") {
-                        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
-                    }
-                    .settingsAction()
-                    .accessibilityIdentifier("settings-show-duplicate-\(index)")
-                }
-            }
-
-            Button(role: .destructive) {
-                showingRemoveDuplicatesConfirm = true
-            } label: {
-                Text(removeDuplicatesInProgress ? "Moving to Trash\u{2026}" : "Move Extras to Trash")
-            }
-            .settingsAction()
-            .disabled(removeDuplicatesInProgress)
-            .accessibilityIdentifier("settings-remove-duplicates-button")
-            .accessibilityLabel("Move extra copies to Trash")
         }
     }
 
@@ -256,48 +191,6 @@ struct AdvancedSettingsTabView: View {
         } else {
             let reason = result.error?.localizedDescription ?? String(localized: "Your current setup was kept.")
             backupToasts.showError(String(localized: "Restore failed: \(reason)"))
-        }
-    }
-
-    // MARK: - Actions
-
-    private func removeDuplicateAppCopies() async {
-        await MainActor.run { removeDuplicatesInProgress = true }
-        defer {
-            Task {
-                await MainActor.run {
-                    removeDuplicatesInProgress = false
-                }
-            }
-        }
-
-        let keepPath = "/Applications/KeyPath.app"
-        let manager = Foundation.FileManager()
-        var removed = 0
-        for path in duplicateAppCopies where path != keepPath {
-            let url = URL(fileURLWithPath: path)
-            if manager.fileExists(atPath: path) {
-                do {
-                    try manager.trashItem(at: url, resultingItemURL: nil)
-                    removed += 1
-                } catch {
-                    NSWorkspace.shared.activateFileViewerSelecting([url])
-                }
-            }
-        }
-
-        let refreshed = await services.scanForDuplicateApps()
-        await MainActor.run {
-            duplicateAppCopies = refreshed
-            if removed > 0 {
-                settingsToastManager.showSuccess(
-                    removed == 1
-                        ? String(localized: "Removed 1 extra copy")
-                        : String(localized: "Removed \(removed) extra copies")
-                )
-            } else {
-                settingsToastManager.showInfo(String(localized: "No extra copies removed"))
-            }
         }
     }
 }

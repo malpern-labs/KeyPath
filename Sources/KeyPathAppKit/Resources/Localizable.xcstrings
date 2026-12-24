@@ -1420,6 +1420,9 @@
         }
       }
     },
+    "%@ options" : {
+
+    },
     "%@ or %@" : {
       "localizations" : {
         "en" : {
@@ -2467,6 +2470,7 @@
       }
     },
     "%lld copies found. Review them in Repair/Remove." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -5981,6 +5985,9 @@
         }
       }
     },
+    "All labels" : {
+      "comment" : "Overlay keys with several actions: show every label"
+    },
     "All Layers" : {
 
     },
@@ -6696,6 +6703,9 @@
           }
         }
       }
+    },
+    "Appears after" : {
+
     },
     "Appears while holding, dismisses on release" : {
       "extractionState" : "stale",
@@ -8734,6 +8744,7 @@
     },
     "Capture" : {
       "comment" : "Recording setting: how keys are captured",
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -9641,9 +9652,6 @@
           }
         }
       }
-    },
-    "Choose Apps…" : {
-
     },
     "Choose Config File" : {
       "localizations" : {
@@ -12875,6 +12883,9 @@
         }
       }
     },
+    "Customize…" : {
+
+    },
     "Customized" : {
 
     },
@@ -13354,6 +13365,9 @@
           }
         }
       }
+    },
+    "delete tab" : {
+      "comment" : "Key label style example: words printed on the keys"
     },
     "delete tab caps shift return — classic US style" : {
       "localizations" : {
@@ -14247,6 +14261,7 @@
       }
     },
     "During a sequence, type ahead or browse the choices with the arrow keys." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -14255,6 +14270,9 @@
           }
         }
       }
+    },
+    "During a sequence, type ahead or browse the choices with the arrow keys. Works even when the list is off for layers." : {
+
     },
     "e.g. a, esc" : {
       "localizations" : {
@@ -15525,6 +15543,7 @@
       }
     },
     "Extra copies can confuse macOS permissions. Keep only the one in Applications." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -15533,6 +15552,9 @@
           }
         }
       }
+    },
+    "Extra copies of KeyPath" : {
+
     },
     "F · tap / Arrows · hold" : {
       "localizations" : {
@@ -16364,6 +16386,9 @@
         }
       }
     },
+    "Fewer" : {
+      "comment" : "Overlay keys with several actions: show fewer labels"
+    },
     "Fewer misfires" : {
       "localizations" : {
         "ja" : {
@@ -16899,6 +16924,7 @@
       }
     },
     "Found %lld copies of KeyPath. If permissions stop working, review the extra copies in Repair/Remove." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -17676,6 +17702,9 @@
         }
       }
     },
+    "Hidden apps, shortcuts and alerts" : {
+
+    },
     "Hide" : {
       "localizations" : {
         "ja" : {
@@ -17705,9 +17734,6 @@
           }
         }
       }
-    },
-    "Hide detailed key legends" : {
-
     },
     "Hide Details" : {
       "localizations" : {
@@ -21571,6 +21597,7 @@
       }
     },
     "Keyboard Appearance" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -21672,6 +21699,9 @@
           }
         }
       }
+    },
+    "Keyboard overlay and shortcut list" : {
+
     },
     "Keyboard overlay, %@, layer %@" : {
       "localizations" : {
@@ -22222,6 +22252,9 @@
         }
       }
     },
+    "KeyPath isn’t in Applications. Move the copy you want to keep there, then open it." : {
+
+    },
     "KeyPath keeps up to 5 recent rule and configuration backups. Older config-only backups can be opened for manual recovery." : {
       "localizations" : {
         "ja" : {
@@ -22750,6 +22783,12 @@
           }
         }
       }
+    },
+    "Keys this layer doesn’t use" : {
+
+    },
+    "Keys with several actions" : {
+
     },
     "Keystroke" : {
       "comment" : "Chord output type",
@@ -23370,6 +23409,9 @@
           }
         }
       }
+    },
+    "Layout, keycaps and colors" : {
+
     },
     "Leader" : {
       "localizations" : {
@@ -25097,6 +25139,9 @@
         }
       }
     },
+    "More…" : {
+
+    },
     "Most of those could be `h` and `l`. Force yourself to use them for a few days — it stops feeling forced fast." : {
       "localizations" : {
         "ja" : {
@@ -25202,6 +25247,7 @@
       }
     },
     "Move Extras to Trash" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -25274,6 +25320,9 @@
         }
       }
     },
+    "Move to Trash…" : {
+
+    },
     "Move Up" : {
 
     },
@@ -25344,6 +25393,7 @@
       }
     },
     "Multiple KeyPath copies" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -26735,6 +26785,7 @@
       }
     },
     "Not selected" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -27165,6 +27216,9 @@
           }
         }
       }
+    },
+    "On Screen" : {
+      "comment" : "Settings tab: keyboard overlay and shortcut list"
     },
     "On some macOS versions the automatic prompt doesn't appear. You can add KeyPath to %@ yourself:" : {
       "localizations" : {
@@ -28239,6 +28293,7 @@
       }
     },
     "Other App Copies" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -28249,6 +28304,7 @@
       }
     },
     "Other Copies of KeyPath" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -28997,6 +29053,7 @@
       }
     },
     "Physical keys" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -29024,6 +29081,7 @@
       }
     },
     "Physical keys pauses your mappings while recording. With mappings includes KeyPath’s remapped output." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -30648,6 +30706,7 @@
       }
     },
     "Record keys one after another, or a combination pressed together." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -30688,6 +30747,7 @@
       }
     },
     "Recording behavior" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -34181,6 +34241,7 @@
       }
     },
     "Selected" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -34970,6 +35031,7 @@
       }
     },
     "Show" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -35086,10 +35148,8 @@
         }
       }
     },
-    "Show fewer labels on keys with multiple actions." : {
-
-    },
     "Show hints after" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -35369,6 +35429,9 @@
           }
         }
       }
+    },
+    "Shows this copy in Finder" : {
+
     },
     "Shows your current Vim mode in the overlay header. Requires " : {
       "localizations" : {
@@ -35757,6 +35820,9 @@
           }
         }
       }
+    },
+    "Some copies couldn’t be moved. Remove them in Finder." : {
+
     },
     "Some items failed to import: %@" : {
       "localizations" : {
@@ -38231,6 +38297,7 @@
       }
     },
     "The copy in Applications stays. You can restore the others from the Trash." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -38885,6 +38952,9 @@
         }
       }
     },
+    "They can confuse macOS permissions." : {
+
+    },
     "THIRD WIN" : {
       "comment" : "Eyebrow above the Quick Launcher onboarding lesson.",
       "localizations" : {
@@ -38961,6 +39031,9 @@
           }
         }
       }
+    },
+    "This copy of KeyPath and your rules stay. You can restore the others from the Trash." : {
+
     },
     "This editor is not connected to the requested configuration file." : {
       "localizations" : {
@@ -39041,6 +39114,9 @@
           }
         }
       }
+    },
+    "This isn’t the copy in Applications. Quit it and open that one." : {
+
     },
     "this key" : {
       "localizations" : {
@@ -41163,6 +41239,7 @@
       }
     },
     "Unmapped keys on layers" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -42590,6 +42667,9 @@
         }
       }
     },
+    "When you hold a layer key, show" : {
+
+    },
     "Which keys?" : {
       "localizations" : {
         "en" : {
@@ -42810,6 +42890,7 @@
       }
     },
     "With mappings" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
