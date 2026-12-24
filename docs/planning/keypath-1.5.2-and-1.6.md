@@ -589,6 +589,10 @@ Test dismissal, keyboard focus, VoiceOver, reopening, undo and scope changes. Ve
 
 See the [Oryx recommendations and principles](oryx-recommendations.md) for evidence and acceptance scenarios. Revisit [overlay recall, pack previews, shared exercises, pack undo and guided adjustments](oryx-recommendations.md#future-experiments) after 1.7. These remain experiments.
 
+### 1.7 · One-handed Home Row Mods
+
+[Proposal](home-row-roll-1.7.md): try holding a modifier past the timer, then Kanata’s `roll` action only if a typing trial supports it. Off by default. No work has started.
+
 ### 1.7 · Acceptance checks
 
 | Interaction | Acceptance check |
