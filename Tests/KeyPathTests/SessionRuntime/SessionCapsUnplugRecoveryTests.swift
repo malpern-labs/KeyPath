@@ -106,7 +106,7 @@ final class SessionCapsUnplugRecoveryTests: XCTestCase {
         func check(_ digest: () throws -> String, admission: Admission = Admission(result: .valid, managedCaps: true, intermediateUsage: 109))
             -> (digest: String?, fits: Bool)
         {
-            SessionRuntimeWorker.profileCheck(configPath: "/tmp/keypath.kbd", admittedDigest: "old", record: lease,
+            SessionRuntimeWorker.profileCheck(configPath: "/tmp/keypath.kbd", admittedDigest: "old", intermediate: lease.intermediate,
                                               digestOf: { _ in try digest() }, admit: { _ in admissions += 1; return admission })
         }
         // Unchanged file: nothing is parsed.
@@ -122,7 +122,7 @@ final class SessionCapsUnplugRecoveryTests: XCTestCase {
         XCTAssertTrue(check { throw Unreadable.file } == ("old", true))
         XCTAssertEqual(admissions, 2)
         // No config path (Caps not managed): nothing to check.
-        XCTAssertTrue(SessionRuntimeWorker.profileCheck(configPath: nil, admittedDigest: "old", record: lease,
+        XCTAssertTrue(SessionRuntimeWorker.profileCheck(configPath: nil, admittedDigest: "old", intermediate: lease.intermediate,
                                                         digestOf: { _ in "new" }, admit: { _ in XCTFail(); return Admission(result: .valid, managedCaps: true, intermediateUsage: 109) })
                 == ("old", true))
     }
