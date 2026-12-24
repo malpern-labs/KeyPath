@@ -1018,7 +1018,10 @@ actor KanataEventListener {
         // An engine refuses the whole subscription if one option is unknown.
         var events = Self.subscribedEvents
         if capabilities.contains("caps-word-changed") { events.append("CapsWordChanged") }
-        if wantsSequenceHints { events.append("SeqState") }
+        if wantsSequenceHints {
+            events.append("SeqState")
+            if capabilities.contains(KanataSequenceStream.browseCapability) { events.append("SeqBrowse") }
+        }
         do {
             try await send(jsonObject: ["Subscribe": events], over: activeConnection)
         } catch {

@@ -4,16 +4,24 @@ import Foundation
 enum KanataSequenceChange: NotificationCenter.MainActorMessage, Sendable, Equatable {
     typealias Subject = NSObject
 
+    struct Menu: Sendable, Equatable, Decodable {
+        var selected: Int?
+        var branches: [Int]
+        var layer: String?
+    }
+
     struct Hint: Sendable, Equatable {
         let id: UInt64
         let prefix: String
         let nextKeys: [String]
         let remainingMs: UInt16
         let observedAt: ContinuousClock.Instant
+        var menu: Menu?
     }
 
     case progress(Hint)
     case completed
+    case timedOut
     case cleared
 
     var hint: Hint? {
@@ -26,6 +34,7 @@ enum KanataSequenceChange: NotificationCenter.MainActorMessage, Sendable, Equata
 /// not let the tail of a previous sequence open a new shortcut list.
 struct KanataSequenceStream {
     static let capability = "seq-state-next-keys-v1"
+    static let browseCapability = "seq-browse-v1"
 
     private struct Message: Decodable {
         struct State: Decodable {
@@ -42,6 +51,7 @@ struct KanataSequenceStream {
             let nextKeys: [String]
             let remainingMs: UInt16
             let phase: Phase
+            let menu: KanataSequenceChange.Menu?
         }
 
         let state: State
@@ -72,18 +82,28 @@ struct KanataSequenceStream {
         case .completed:
             activeID = nil
             return .completed
-        case .cancelled, .timedOut:
+        case .timedOut:
+            activeID = nil
+            return .timedOut
+        case .cancelled:
             return reset()
         case .started, .advanced:
             guard state.remainingMs > 0,
                   !state.prefix.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains),
                   state.nextKeys.allSatisfy(Self.isKey)
             else { return reset() }
+            if let menu = state.menu {
+                let valid = state.nextKeys.indices
+                guard menu.selected.map(valid.contains) ?? true,
+                      menu.branches.allSatisfy(valid.contains),
+                      menu.layer.map(Self.isKey) ?? true
+                else { return reset() }
+            }
             // An empty choice set can mean a chord is waiting for a release.
             // Keep the session alive until the engine sends a terminal event.
             return .progress(.init(
                 id: state.sequenceId, prefix: state.prefix, nextKeys: state.nextKeys,
-                remainingMs: state.remainingMs, observedAt: now
+                remainingMs: state.remainingMs, observedAt: now, menu: state.menu
             ))
         }
     }

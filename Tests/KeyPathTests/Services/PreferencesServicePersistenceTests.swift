@@ -47,7 +47,8 @@ final class PreferencesServicePersistenceTests: XCTestCase {
         "KeyPath.Education.OverlayHiddenHintShowCount",
         "KeyPath.Overlay.SuppressedBundleIDs",
         "KeyPath.Overlay.Opacity",
-        "KeyPath.Overlay.ShowsOnlyWhileLayerHeld",
+        "KeyPath.Hints.ShowSequences",
+        "KeyPath.Hints.DelayMs",
         "KeyPath.Overlay.FadesWhenIdle",
     ]
 
@@ -274,13 +275,25 @@ final class PreferencesServicePersistenceTests: XCTestCase {
         XCTAssertFalse(makePreferences().overlayHidesActionLegends)
     }
 
-    func testShowOnlyWhileLayerHeldIsOffByDefaultAndPersists() {
-        withPreservedDefaults {
-            let writer = makePreferences()
-            XCTAssertFalse(writer.overlayShowsOnlyWhileLayerHeld)
-            writer.overlayShowsOnlyWhileLayerHeld = true
-            XCTAssertTrue(makePreferences().overlayShowsOnlyWhileLayerHeld)
-        }
+    func testHintPreferencesPersistIndependentlyOfTheLeaderAndTemporaryExclusions() {
+        let writer = makePreferences()
+        XCTAssertTrue(writer.showSequenceHints)
+        XCTAssertEqual(writer.hintDelay, .standard)
+        XCTAssertEqual(writer.contextHUDDisplayMode, .none)
+        let bindings = writer.shortcutListGenerationInput
+        writer.contextHUDDisplayMode = .hudOnly
+        writer.hintDelay = .immediate
+        writer.hintsSuppressedForApp = true
+        XCTAssertFalse(writer.sequenceHintsEnabled)
+        let restored = makePreferences()
+        XCTAssertTrue(restored.sequenceHintsEnabled)
+        XCTAssertEqual(restored.contextHUDDisplayMode, .hudOnly)
+        XCTAssertEqual(restored.hintDelay, .immediate)
+        XCTAssertEqual(restored.shortcutListGenerationInput, bindings)
+        restored.showSequenceHints = false
+        XCTAssertFalse(makePreferences().showSequenceHints)
+        defaults.set(-15, forKey: "KeyPath.Hints.DelayMs")
+        XCTAssertEqual(makePreferences().hintDelay, .standard)
     }
 
     func testContextHUDHoldDelayCustomMs_ClampedToMinimum() {

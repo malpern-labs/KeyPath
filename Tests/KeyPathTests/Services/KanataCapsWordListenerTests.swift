@@ -89,7 +89,7 @@ final class KanataSequenceListenerTests: XCTestCase {
 
     func testPreferenceChangesReplaceOnlyTheOptionalSubscription() async throws {
         let server = try ListenerTestEngine(
-            capabilities: ["subscribe", "caps-word-changed", "seq_state_next_keys_v1"],
+            capabilities: ["subscribe", "caps-word-changed", "seq_state_next_keys_v1", "seq-browse-v1"],
             reconnect: false, changeBeforeReply: false, onSubscribe: [start, advance]
         )
         defer { server.stop() }
@@ -111,19 +111,20 @@ final class KanataSequenceListenerTests: XCTestCase {
             sequenceHintsEnabled: false
         )
         let fixture = try await ContextHUDPreferenceFixture()
+        await MainActor.run { fixture.preferences.showSequenceHints = false }
         let task = Task { await RuleCollectionsManager.followSequenceHintPreference(fixture.preferences, on: listener) }
         await fulfillment(of: [steps[0]], timeout: 6)
         XCTAssertEqual(hints.withLock { $0 }, [])
-        await MainActor.run { fixture.preferences.contextHUDDisplayMode = .both }
+        await MainActor.run { fixture.preferences.showSequenceHints = true }
         await fulfillment(of: [steps[1]], timeout: 6)
-        await MainActor.run { fixture.preferences.contextHUDDisplayMode = .overlayOnly }
+        await MainActor.run { fixture.preferences.hintsSuppressedForApp = true }
         await fulfillment(of: [steps[2]], timeout: 6)
         task.cancel()
         await task.value
         await fixture.remove()
         await listener.stop()
         let ordinary = "Subscribe:" + (KanataEventListener.subscribedEvents + ["CapsWordChanged"]).joined(separator: ",")
-        XCTAssertEqual(server.handshakes, [[ordinary, ordinary + ",SeqState", ordinary]])
+        XCTAssertEqual(server.handshakes, [[ordinary, ordinary + ",SeqState,SeqBrowse", ordinary]])
         XCTAssertEqual(hints.withLock { $0 }, [["g"], ["n", "p"], []])
     }
 

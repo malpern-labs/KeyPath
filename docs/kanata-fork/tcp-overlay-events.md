@@ -79,32 +79,48 @@ Sent when a tap-dance resolves to a specific action based on tap count.
 {"SeqState":{"sequence_id":3,"prefix":"space","next_keys":["n","p"],"phase":"Advanced","remaining_ms":499}}
 ```
 
-The existing keylogging permission applies. The app adds `SeqState` to
-its ordinary subscription only when the shortcut list is enabled and
-the engine advertises both `subscribe` and `seq-state-next-keys-v1`.
-Changing the preference replaces the subscription on the same socket.
-Unknown options would cause Kanata to reject the entire subscription.
+The existing keylogging permission applies. KeyPath subscribes to `SeqState`
+only when sequence hints are enabled for the current app and the engine
+advertises `subscribe` and `seq-state-next-keys-v1`. The ordinary layer
+display preference is independent. A settings change replaces the event
+subscription on the existing socket. Never send an unadvertised option
+because an unknown name can invalidate the whole subscription.
 
-Kanata owns the sequence and runs its action even if nobody reads the
-events. With a subscriber, the matcher probes the distinct configured
-key elements at the current standard and overlapping prefixes. It sends
-the union of immediate choices. It never enumerates all matching paths.
-The parser and notification code for this feature compile out when the
-engine is built without `tcp_server`.
+Kanata executes the action even if the UI never reads a notification.
+The matcher probes the distinct configured key elements at the current
+standard and overlapping prefixes and reports the union of valid next
+keys. Work is independent of the number of matching paths. This
+notification and menu code compiles out without `tcp_server`.
 
-A subscription starts at the next `Started` event. Each `Advanced` event
-replaces the hint, even when an overlap changes the choices without
-changing the displayed prefix. The shortcut list waits for a pause of
-up to half the remaining timeout, capped by the existing hold delay.
-`Completed`, `Cancelled` and `TimedOut` dismiss the hint. Reload, disconnect,
-opting out and local expiry also clear it. When typing outruns the first
-hint, a following layer gets the same display delay. Using the one-shot
-layer immediately cancels that pending list. These events never dispatch
-actions or reconstruct a sequence from `KeyInput`.
+### Sequence browsing in the bundled session
+
+The restricted session host can also advertise `seq-browse-v1`. The app
+then adds `SeqBrowse` to the same subscription. Kanata requires `SeqState`,
+the private host policy and the host’s keylogging authorization.
+`SeqState` alone retains the passive protocol. There is no remote command
+for choosing a row or dispatching an action.
+
+```json
+{"SeqState":{"sequence_id":3,"prefix":"space","next_keys":["n","p"],"phase":"Advanced","remaining_ms":30000,"menu":{"selected":0,"branches":[0]}}}
+```
+
+`menu.selected` and `menu.branches` use zero-based indices into `next_keys`.
+`menu.layer` identifies a generated one-shot destination. Its shortcuts
+are read from the actual layer at subscription or reload. Kanata reports
+that last page as `Advanced` until the one-shot ends. Unsupported
+destinations and handwritten actions retain normal completion semantics.
+Cursor updates reuse the current choices. The app never reorders them.
+
+A new subscriber starts at `Started`. Each `Advanced` replaces the
+choices even when an overlap preserves the prefix. `Completed`, `Cancelled`
+and `TimedOut` end the session. Reload, disconnect, opting out and local
+expiry clear the presentation. See [the shortcut HUD](../features/shortcut-hud.md)
+for display timing and how typed input and browsing interact.
 
 The bridge test `sequence_output_does_not_wait_for_the_subscriber_to_read`
-queues the entire path from the [shared fixture](../../Tests/KeyPathTests/Integration/GoldenConfigs/sequences.kbd).
-It verifies both output keys before reading any progress events.
+queues complete paths from the [shared fixture](../../Tests/KeyPathTests/Integration/GoldenConfigs/sequences.kbd).
+It verifies output before reading progress, for passive and browsing
+subscriptions, including a trip back from a one-shot layer.
 
 ## Current Capabilities Advertised
 
@@ -115,6 +131,7 @@ The session worker includes the following capabilities in `HelloOk`.
     "reload",
     "subscribe",
     "seq-state-next-keys-v1",
+    "seq-browse-v1",
     "hold-activated",
     "tap-activated",
     "caps-word-changed",

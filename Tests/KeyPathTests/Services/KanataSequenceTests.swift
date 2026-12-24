@@ -41,7 +41,8 @@ final class KanataSequenceTests: XCTestCase {
             XCTAssertNil(timeline.visible)
             try update(phase, at: now + .milliseconds(160), stream: &stream, timeline: &timeline, keys: [], remaining: 0)
             XCTAssertNil(timeline.nextUpdate)
-            XCTAssertEqual(timeline.layerRevealAt, phase == "Completed" ? now + .milliseconds(460) : nil)
+
+            XCTAssertFalse(timeline.isActive)
             timeline.advance(to: now + .seconds(1))
             XCTAssertNil(timeline.visible)
         }
@@ -78,7 +79,8 @@ final class KanataSequenceTests: XCTestCase {
         XCTAssertNotNil(timeline.visible)
         try update("Completed", at: now + .milliseconds(280), stream: &stream, timeline: &timeline, keys: [], remaining: 0)
         XCTAssertNil(timeline.visible)
-        XCTAssertNil(timeline.layerRevealAt)
+
+        XCTAssertFalse(timeline.isActive)
     }
 
     func testShortTimeoutAndLateDelivery() throws {
@@ -140,14 +142,15 @@ final class KanataSequenceTests: XCTestCase {
         XCTAssertEqual(timeline.visible?.nextKeys, ["S-a"])
     }
 
-    func testFastReleaseOnlyBranchKeepsTheDestinationListDeferred() throws {
+    func testFastReleaseOnlyBranchDisarmsPendingHints() throws {
         var stream = KanataSequenceStream()
         var timeline = SequenceHintTimeline()
         try update("Started", at: now, stream: &stream, timeline: &timeline)
         try update("Advanced", at: now + .milliseconds(50), stream: &stream, timeline: &timeline, keys: [])
         XCTAssertNil(timeline.visible)
         try update("Completed", at: now + .milliseconds(90), stream: &stream, timeline: &timeline, keys: [], remaining: 0)
-        XCTAssertEqual(timeline.layerRevealAt, now + .milliseconds(390))
+
+        XCTAssertFalse(timeline.isActive)
         XCTAssertNil(timeline.nextUpdate)
     }
 }

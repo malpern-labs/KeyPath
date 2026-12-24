@@ -231,29 +231,38 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         addFooterItems()
     }
 
-    /// "While a Layer Is Active" submenu: the same choice as Settings → General.
+    /// Use exactly the same choices and labels as General settings.
     private func layerDisplayMenuItem() -> NSMenuItem {
-        let item = NSMenuItem(title: String(localized: "While a Layer Is Active"), action: nil, keyEquivalent: "")
+        let title = String(localized: "On-Screen Hints")
+        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
         item.image = NSImage(systemSymbolName: "square.3.layers.3d", accessibilityDescription: nil)
-        let submenu = NSMenu(title: String(localized: "While a Layer Is Active"))
-        let current = PreferencesService.shared.contextHUDDisplayMode
-        let choices: [(ContextHUDDisplayMode, String)] = [
-            (.overlayOnly, String(localized: "Show Keyboard Overlay")),
-            (.hudOnly, String(localized: "Show Shortcut List")),
-            (.both, String(localized: "Show Both")),
-            (.none, String(localized: "Show Nothing"))
-        ]
-        for (mode, title) in choices {
-            let choice = NSMenuItem(title: title, action: #selector(handleLayerDisplayChoice), keyEquivalent: "")
+        let submenu = NSMenu(title: title)
+        let preferences = PreferencesService.shared
+        submenu.addItem(.sectionHeader(title: String(localized: "When a layer is active")))
+        for mode in ContextHUDDisplayMode.allCases {
+            let choice = NSMenuItem(title: mode.displayName, action: #selector(handleLayerDisplayChoice), keyEquivalent: "")
             choice.target = self
-            choice.state = mode == current ? .on : .off
+            choice.state = mode == preferences.contextHUDDisplayMode ? .on : .off
             choice.representedObject = mode.rawValue
             choice.setAccessibilityIdentifier("menubar-layer-display-\(mode.rawValue)")
             submenu.addItem(choice)
         }
+        submenu.addItem(.separator())
+        let sequences = NSMenuItem(
+            title: String(localized: "Show next keys when I pause"),
+            action: #selector(toggleSequenceHints), keyEquivalent: ""
+        )
+        sequences.target = self
+        sequences.state = preferences.showSequenceHints ? .on : .off
+        sequences.setAccessibilityIdentifier("menubar-sequence-hints")
+        submenu.addItem(sequences)
         item.submenu = submenu
         item.setAccessibilityIdentifier("menubar-layer-display")
         return item
+    }
+
+    @objc private func toggleSequenceHints() {
+        PreferencesService.shared.showSequenceHints.toggle()
     }
 
     @objc private func handleLayerDisplayChoice(_ sender: NSMenuItem) {

@@ -43,7 +43,7 @@ final class HUDContentResolverTests: XCTestCase {
 
     func testDefaultForUnknownLayer() {
         let style = HUDContentResolver.resolve(layerName: "nav", keyMap: [:], collections: [])
-        XCTAssertEqual(style, .defaultList)
+        XCTAssertEqual(style, .shortcuts)
     }
 
     func testLayerNameCaseInsensitive() {
@@ -53,7 +53,7 @@ final class HUDContentResolverTests: XCTestCase {
 
     func testEmptyKeyMapDefaultsList() {
         let style = HUDContentResolver.resolve(layerName: "custom", keyMap: [:], collections: [])
-        XCTAssertEqual(style, .defaultList)
+        XCTAssertEqual(style, .shortcuts)
     }
 
     /// Collection-based resolution
@@ -97,7 +97,7 @@ final class HUDContentResolverTests: XCTestCase {
             0: .transparent(fallbackLabel: "A", collectionId: RuleCollectionIdentifier.windowSnapping),
         ]
         let style = HUDContentResolver.resolve(layerName: "custom", keyMap: keyMap, collections: [])
-        XCTAssertEqual(style, .defaultList, "Transparent keys should not trigger collection-based resolution")
+        XCTAssertEqual(style, .shortcuts, "Transparent keys should not trigger collection-based resolution")
     }
 
     // Priority: layer name wins over collection
@@ -134,10 +134,10 @@ final class ContextHUDViewModelTests: XCTestCase {
             targetLayer: .navigation
         )
 
-        vm.update(layerName: "nav", keyMap: keyMap, collections: [collection], style: .defaultList)
+        vm.update(layerName: "nav", keyMap: keyMap, collections: [collection], style: .shortcuts)
 
         XCTAssertEqual(vm.layerName, "nav")
-        XCTAssertEqual(vm.style, .defaultList)
+        XCTAssertEqual(vm.style, .shortcuts)
         // Vim entries are split into sub-groups; h and j are both Move
         XCTAssertEqual(vm.groups.count, 1)
         XCTAssertEqual(vm.groups.first?.name, "Move")
@@ -151,7 +151,7 @@ final class ContextHUDViewModelTests: XCTestCase {
             1: .transparent(fallbackLabel: "A"),
         ]
 
-        vm.update(layerName: "nav", keyMap: keyMap, collections: [], style: .defaultList)
+        vm.update(layerName: "nav", keyMap: keyMap, collections: [], style: .shortcuts)
 
         XCTAssertEqual(vm.allEntries.count, 1)
         XCTAssertEqual(vm.allEntries.first?.action, "Left")
@@ -163,7 +163,7 @@ final class ContextHUDViewModelTests: XCTestCase {
             0: .layerSwitch(displayLabel: "NAV"),
         ]
 
-        vm.update(layerName: "base", keyMap: keyMap, collections: [], style: .defaultList)
+        vm.update(layerName: "base", keyMap: keyMap, collections: [], style: .shortcuts)
 
         XCTAssertEqual(vm.allEntries.count, 1, "Layer switch keys should be included")
         XCTAssertEqual(vm.allEntries.first?.action, "NAV")
@@ -175,14 +175,14 @@ final class ContextHUDViewModelTests: XCTestCase {
             0: .mapped(displayLabel: "Left", outputKey: "left", outputKeyCode: nil),
         ]
 
-        vm.update(layerName: "nav", keyMap: keyMap, collections: [], style: .defaultList)
+        vm.update(layerName: "nav", keyMap: keyMap, collections: [], style: .shortcuts)
         XCTAssertFalse(vm.allEntries.isEmpty)
 
         vm.clear()
         XCTAssertTrue(vm.allEntries.isEmpty)
         XCTAssertTrue(vm.groups.isEmpty)
         XCTAssertEqual(vm.layerName, "")
-        XCTAssertEqual(vm.style, .defaultList)
+        XCTAssertEqual(vm.style, .shortcuts)
     }
 
     func testMultipleCollectionGroups() {
@@ -209,7 +209,7 @@ final class ContextHUDViewModelTests: XCTestCase {
             ),
         ]
 
-        vm.update(layerName: "custom", keyMap: keyMap, collections: collections, style: .defaultList)
+        vm.update(layerName: "custom", keyMap: keyMap, collections: collections, style: .shortcuts)
 
         XCTAssertEqual(vm.groups.count, 2)
         let names = vm.groups.map(\.name).sorted()
@@ -224,14 +224,14 @@ final class ContextHUDViewModelTests: XCTestCase {
             15: .mapped(displayLabel: "L", outputKey: "l", outputKeyCode: nil),
         ]
 
-        vm.update(layerName: "nav", keyMap: keyMap, collections: [], style: .defaultList)
+        vm.update(layerName: "nav", keyMap: keyMap, collections: [], style: .shortcuts)
 
         XCTAssertEqual(vm.allEntries.map(\.keyCode), [5, 10, 15])
     }
 
     func testEmptyKeyMap() {
         let vm = ContextHUDViewModel()
-        vm.update(layerName: "nav", keyMap: [:], collections: [], style: .defaultList)
+        vm.update(layerName: "nav", keyMap: [:], collections: [], style: .shortcuts)
 
         XCTAssertEqual(vm.layerName, "nav")
         XCTAssertTrue(vm.allEntries.isEmpty)
@@ -245,7 +245,7 @@ final class ContextHUDViewModelTests: XCTestCase {
             1: .transparent(fallbackLabel: "B"),
         ]
 
-        vm.update(layerName: "nav", keyMap: keyMap, collections: [], style: .defaultList)
+        vm.update(layerName: "nav", keyMap: keyMap, collections: [], style: .shortcuts)
 
         XCTAssertTrue(vm.allEntries.isEmpty)
     }
@@ -268,7 +268,7 @@ final class ContextHUDViewModelTests: XCTestCase {
             0: .webURL(url: "https://github.com"),
         ]
 
-        vm.update(layerName: "nav", keyMap: keyMap, collections: [], style: .defaultList)
+        vm.update(layerName: "nav", keyMap: keyMap, collections: [], style: .shortcuts)
 
         XCTAssertEqual(vm.allEntries.count, 1)
         XCTAssertEqual(vm.allEntries.first?.urlIdentifier, "https://github.com")
@@ -290,7 +290,7 @@ final class ContextHUDViewModelTests: XCTestCase {
             1: .mapped(displayLabel: "Right", outputKey: "right", outputKeyCode: nil),
         ]
 
-        vm.update(layerName: "nav", keyMap: keyMap, collections: [], style: .defaultList)
+        vm.update(layerName: "nav", keyMap: keyMap, collections: [], style: .shortcuts)
 
         XCTAssertEqual(vm.groups.count, 1)
         XCTAssertEqual(vm.groups.first?.name, "Keys")
@@ -324,7 +324,7 @@ final class ContextHUDViewModelTests: XCTestCase {
             targetLayer: .navigation
         )
 
-        vm.update(layerName: "nav", keyMap: keyMap, collections: [collection], style: .defaultList)
+        vm.update(layerName: "nav", keyMap: keyMap, collections: [collection], style: .shortcuts)
 
         // Same groups, order and names as Settings (VimLayerReference / VimCategory).
         let names = vm.groups.map(\.name)
@@ -352,7 +352,7 @@ final class ContextHUDViewModelTests: XCTestCase {
             targetLayer: .navigation
         )
 
-        vm.update(layerName: "nav", keyMap: keyMap, collections: [collection], style: .defaultList)
+        vm.update(layerName: "nav", keyMap: keyMap, collections: [collection], style: .shortcuts)
 
         // All vim sub-groups should have the same color
         let colors = Set(vm.groups.map(\.color.description))
@@ -376,7 +376,7 @@ final class ContextHUDViewModelTests: XCTestCase {
             targetLayer: .navigation
         )
 
-        vm.update(layerName: "nav", keyMap: keyMap, collections: [collection], style: .defaultList)
+        vm.update(layerName: "nav", keyMap: keyMap, collections: [collection], style: .shortcuts)
 
         let names = vm.groups.map(\.name)
         XCTAssertTrue(names.contains("Move"))
@@ -415,7 +415,7 @@ final class ContextHUDViewModelTests: XCTestCase {
             targetLayer: .custom("vallack-nav")
         )
 
-        vm.update(layerName: "vallack-nav", keyMap: keyMap, collections: [collection], style: .defaultList)
+        vm.update(layerName: "vallack-nav", keyMap: keyMap, collections: [collection], style: .shortcuts)
 
         XCTAssertEqual(vm.groups.count, 2, "Should split into Left hand and Right hand")
         XCTAssertEqual(vm.groups[0].name, "✋ Left hand")
@@ -444,7 +444,7 @@ final class ContextHUDViewModelTests: XCTestCase {
             targetLayer: .custom("vallack-nav")
         )
 
-        vm.update(layerName: "vallack-nav", keyMap: keyMap, collections: [collection], style: .defaultList)
+        vm.update(layerName: "vallack-nav", keyMap: keyMap, collections: [collection], style: .shortcuts)
 
         let leftEntry = vm.groups[0].entries.first
         XCTAssertEqual(leftEntry?.action, "tab", "Should use KeyMapping.description, not displayLabel")
@@ -470,7 +470,7 @@ final class ContextHUDViewModelTests: XCTestCase {
             targetLayer: .custom("vallack-nav")
         )
 
-        vm.update(layerName: "vallack-nav", keyMap: keyMap, collections: [collection], style: .defaultList)
+        vm.update(layerName: "vallack-nav", keyMap: keyMap, collections: [collection], style: .shortcuts)
 
         XCTAssertEqual(vm.groups.count, 1)
         XCTAssertEqual(vm.groups.first?.entries.first?.action, "⌘V",
@@ -487,7 +487,7 @@ final class ContextHUDViewModelTests: XCTestCase {
         ]
         let holdLabels: [UInt16: String] = [57: "✦"]
 
-        vm.update(layerName: "nav", keyMap: keyMap, collections: [], style: .defaultList, holdLabels: holdLabels)
+        vm.update(layerName: "nav", keyMap: keyMap, collections: [], style: .shortcuts, holdLabels: holdLabels)
 
         let capsEntry = vm.allEntries.first { $0.keyCode == 57 }
         XCTAssertEqual(capsEntry?.holdAction, "✦")
@@ -504,7 +504,7 @@ final class ContextHUDViewModelTests: XCTestCase {
         // Hold label matches tap label — should be filtered out
         let holdLabels: [UInt16: String] = [0: "Left"]
 
-        vm.update(layerName: "nav", keyMap: keyMap, collections: [], style: .defaultList, holdLabels: holdLabels)
+        vm.update(layerName: "nav", keyMap: keyMap, collections: [], style: .shortcuts, holdLabels: holdLabels)
 
         XCTAssertNil(vm.allEntries.first?.holdAction, "Hold label same as tap should be filtered")
     }
@@ -580,32 +580,71 @@ final class ContextHUDControllerTests: XCTestCase {
         try await super.tearDown()
     }
 
-    func testSequenceHintsHonorShortcutListAndAppExclusions() {
+    func testSequenceHintsAreIndependentOfLayerDisplayAndHonorAppExclusions() {
         let hint = KanataSequenceChange.Hint(id: 1, prefix: "", nextKeys: ["space"], remainingMs: 500, observedAt: .now)
         let change = KanataSequenceChange.progress(hint)
         let preferences = preferenceFixture.preferences
         let app = "test.\(UUID().uuidString)"
         controller.frontmostBundleID = { app }
-        for mode in [ContextHUDDisplayMode.overlayOnly, .none] {
+        preferences.showSequenceHints = false
+        for mode in ContextHUDDisplayMode.allCases {
             preferences.contextHUDDisplayMode = mode
-            controller.handleSequenceChange(change)
+            controller.handleSequenceChange(change, now: hint.observedAt)
             XCTAssertNil(controller.sequenceHintTask)
         }
-        preferences.contextHUDDisplayMode = .both
+        preferences.showSequenceHints = true
+        preferences.contextHUDDisplayMode = .none
         preferences.overlaySuppressedBundleIDs = [app]
-        controller.handleSequenceChange(change)
+        controller.handleSequenceChange(change, now: hint.observedAt)
         XCTAssertNil(controller.sequenceHintTask)
         preferences.overlaySuppressedBundleIDs = []
-        controller.handleSequenceChange(change)
+        controller.handleSequenceChange(change, now: hint.observedAt)
         let pending = controller.sequenceHintTask
         XCTAssertNotNil(pending)
         XCTAssertNil(controller.testViewModel.sequenceHint)
         controller.suppressForApp()
         XCTAssertEqual(pending?.isCancelled, true)
         XCTAssertNil(controller.sequenceHintTask)
+    }
+
+    func testSequenceTakesPriorityOverCheatSheetAndDelayedLayer() throws {
+        let hint = KanataSequenceChange.Hint(id: 1, prefix: "", nextKeys: ["space"], remainingMs: 500, observedAt: .now)
+        let preferences = preferenceFixture.preferences
+        preferences.contextHUDDisplayMode = .hudOnly
+        controller.handleLayerChange("nav", source: .push)
+        let pending = try XCTUnwrap(controller.layerMapTask)
         controller.cheatSheetVisible = true
-        controller.handleSequenceChange(change)
-        XCTAssertNil(controller.sequenceHintTask)
+        controller.handleSequenceChange(.progress(hint), now: hint.observedAt)
+        XCTAssertTrue(pending.isCancelled)
+        XCTAssertFalse(controller.cheatSheetVisible)
+        XCTAssertEqual(controller.currentPreviousLayer, "base")
+        let reveal = try XCTUnwrap(controller.sequenceHintTask)
+        controller.handleLayerChange("nav", source: .kanata)
+        controller.showKindaVimCheatSheet()
+        preferences.contextHUDDisplayMode = .none
+        controller.stopLayerHints()
+        XCTAssertFalse(reveal.isCancelled)
+        XCTAssertTrue(controller.sequenceHints.isActive)
+        XCTAssertFalse(controller.cheatSheetVisible)
+        XCTAssertNil(controller.layerMapTask)
+        controller.handleSequenceChange(.completed)
+        XCTAssertTrue(reveal.isCancelled)
+        XCTAssertNil(controller.window)
+    }
+
+    func testChangingRulesCancelsStaleLayerLabelsAndPreservesSequence() throws {
+        preferenceFixture.preferences.contextHUDDisplayMode = .hudOnly
+        controller.handleLayerChange("nav", source: .kanata)
+        let pending = try XCTUnwrap(controller.layerMapTask)
+        controller.invalidateShortcutCatalog()
+        XCTAssertTrue(pending.isCancelled)
+        XCTAssertNil(controller.layerMapTask)
+        let hint = KanataSequenceChange.Hint(id: 1, prefix: "", nextKeys: ["space"], remainingMs: 500, observedAt: .now)
+        controller.handleSequenceChange(.progress(hint), now: hint.observedAt)
+        controller.invalidateShortcutCatalog()
+        XCTAssertTrue(controller.sequenceHints.isActive)
+        controller.handleSequenceChange(.cleared)
+        XCTAssertNil(controller.window)
     }
 
     func testSequenceCompletionDoesNotCancelPendingLayerOrCheatSheet() {
@@ -622,11 +661,10 @@ final class ContextHUDControllerTests: XCTestCase {
     func testConsumingLayerInSameBurstCancelsItsDeferredPresentation() {
         preferenceFixture.preferences.contextHUDDisplayMode = .hudOnly
         let hint = KanataSequenceChange.Hint(id: 1, prefix: "space", nextKeys: ["n"], remainingMs: 500, observedAt: .now)
-        controller.handleSequenceChange(.progress(hint))
+        controller.handleSequenceChange(.progress(hint), now: hint.observedAt)
         controller.handleSequenceChange(.completed)
-        XCTAssertNotNil(controller.sequenceHints.layerRevealAt)
+        XCTAssertFalse(controller.sequenceHints.isActive)
         controller.showForLayer("nav")
-        XCTAssertNil(controller.sequenceHints.layerRevealAt)
         let pending = controller.layerMapTask
         controller.dismiss()
         XCTAssertEqual(pending?.isCancelled, true)
@@ -634,10 +672,10 @@ final class ContextHUDControllerTests: XCTestCase {
     }
 
     func testSequenceKeyLabels() {
-        XCTAssertEqual(ContextHUDSequenceView.label("space"), "Space")
-        XCTAssertEqual(ContextHUDSequenceView.label("S-C-a"), "⇧⌃A")
-        XCTAssertEqual(ContextHUDSequenceView.label("M-p"), "⌘P")
-        XCTAssertEqual(ContextHUDSequenceView.label("f17"), "F17")
+        XCTAssertEqual(ShortcutCatalog.label("space"), "Space")
+        XCTAssertEqual(ShortcutCatalog.label("S-C-a"), "⇧⌃A")
+        XCTAssertEqual(ShortcutCatalog.label("M-p"), "⌘P")
+        XCTAssertEqual(ShortcutCatalog.label("f17"), "F17")
     }
 
     func testExcludingActiveAppInvalidatesPendingHUDAndDismissesCheatSheet() {
@@ -895,18 +933,13 @@ final class ContextHUDPreferencesTests: XCTestCase {
     }
 
     func testDisplayModeDisplayNames() {
-        XCTAssertEqual(ContextHUDDisplayMode.overlayOnly.displayName, "Overlay Only")
-        XCTAssertEqual(ContextHUDDisplayMode.hudOnly.displayName, "HUD Only")
+        XCTAssertEqual(ContextHUDDisplayMode.overlayOnly.displayName, "Keyboard")
+        XCTAssertEqual(ContextHUDDisplayMode.hudOnly.displayName, "Shortcut List")
         XCTAssertEqual(ContextHUDDisplayMode.both.displayName, "Both")
     }
 
     func testTriggerModeDisplayNames() {
-        XCTAssertEqual(ContextHUDTriggerMode.holdToShow.displayName, "Hold to Show")
-        XCTAssertEqual(ContextHUDTriggerMode.tapToToggle.displayName, "Tap to Toggle")
-    }
-
-    func testTriggerModeDescriptions() {
-        XCTAssertFalse(ContextHUDTriggerMode.holdToShow.description.isEmpty)
-        XCTAssertFalse(ContextHUDTriggerMode.tapToToggle.description.isEmpty)
+        XCTAssertEqual(ContextHUDTriggerMode.holdToShow.displayName, "While held")
+        XCTAssertEqual(ContextHUDTriggerMode.tapToToggle.displayName, "One key")
     }
 }

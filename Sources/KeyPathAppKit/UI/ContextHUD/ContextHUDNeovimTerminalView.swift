@@ -21,7 +21,7 @@ struct ContextHUDNeovimTerminalView: View {
                 .foregroundStyle(KeyPathColors.layerBlue)
             Text("Neovim Quick Reference")
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(.white.opacity(0.85))
+                .foregroundStyle(Color.primary.opacity(0.85))
         }
     }
 
@@ -32,7 +32,7 @@ struct ContextHUDNeovimTerminalView: View {
         if selectedCategories.isEmpty {
             Text("Enable at least one Neovim topic in Rules to populate this reference.")
                 .font(.caption)
-                .foregroundStyle(.white.opacity(0.75))
+                .foregroundStyle(Color.primary.opacity(0.75))
         } else {
             HStack(alignment: .top, spacing: 24) {
                 VStack(alignment: .leading, spacing: 14) {
@@ -61,16 +61,16 @@ struct ContextHUDNeovimTerminalView: View {
                 HStack(spacing: 8) {
                     Text(command.keys)
                         .font(.system(.caption, design: .monospaced).weight(.bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Color.primary)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
                         .background(
                             RoundedRectangle(cornerRadius: 4)
-                                .fill(.white.opacity(0.12))
+                                .fill(Color.primary.opacity(0.12))
                         )
                     Text(command.meaning)
                         .font(.caption)
-                        .foregroundStyle(.white.opacity(0.78))
+                        .foregroundStyle(Color.primary.opacity(0.78))
                 }
             }
         }

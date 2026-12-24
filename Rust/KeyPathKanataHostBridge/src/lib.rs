@@ -1291,45 +1291,66 @@ mod tests {
         let mut read = || lines.next().unwrap().unwrap();
         assert!(read().contains("LayerChange"));
         writeln!(stream, "{{\"Hello\":{{}}}}").unwrap();
-        assert!(read().contains("seq-state-next-keys-v1"));
+        let capabilities = read();
+        assert!(capabilities.contains("seq-state-next-keys-v1"));
+        assert!(capabilities.contains("seq-browse-v1"));
         writeln!(stream, "{{\"Subscribe\":[\"SeqState\",\"LayerChange\"]}}").unwrap();
         writeln!(stream, "{{\"RequestCurrentLayerName\":{{}}}}").unwrap();
         assert!(read().contains("CurrentLayerName"));
 
         // Queue F17, Space, N, H, H in one burst. The UI reads nothing while
         // Kanata resolves the one-shot navigation layer and delivers both keys.
-        let mut error = [0 as c_char; 512];
-        for code in [108, 44, 17, 11, 11] {
-            for value in [1, 0] {
-                assert!(
-                    keypath_kanata_bridge_passthru_send_input(
-                        fixture.handle,
-                        value,
-                        7,
-                        code,
-                        error.as_mut_ptr(),
-                        error.len(),
-                    ),
-                    "{}",
-                    read_error_buffer(&error)
-                );
-            }
-        }
-        let runtime = unsafe { &*fixture.handle.cast::<PassthruRuntime>() };
-        for (value, code) in [(1, 80), (0, 80), (1, 11), (0, 11)] {
-            loop {
-                let event = runtime
-                    .output_rx
-                    .recv_timeout(Duration::from_secs(2))
-                    .unwrap();
-                // Kanata can forward key-up for the suppressed Space and N.
-                if matches!((event.value, event.page, event.code), (0, 7, 44 | 17)) {
-                    continue;
+        const F17: u32 = 108;
+        const SPACE: u32 = 44;
+        const H: u32 = 11;
+        const N: u32 = 17;
+        const F4: u32 = 61;
+        const DOWN: u32 = 81;
+        const UP: u32 = 82;
+        const LEFT: u32 = 80;
+        const RIGHT: u32 = 79;
+        const ENTER: u32 = 40;
+        const ESC: u32 = 41;
+        let send = |keys: &[u32]| {
+            let mut error = [0 as c_char; 512];
+            for &code in keys {
+                for value in [1, 0] {
+                    assert!(
+                        keypath_kanata_bridge_passthru_send_input(
+                            fixture.handle,
+                            value,
+                            7,
+                            code,
+                            error.as_mut_ptr(),
+                            error.len(),
+                        ),
+                        "{}",
+                        read_error_buffer(&error)
+                    );
                 }
-                assert_eq!((event.value, event.page, event.code), (value, 7, code));
-                break;
             }
-        }
+        };
+        let runtime = unsafe { &*fixture.handle.cast::<PassthruRuntime>() };
+        let expect_taps = |codes: &[u32]| {
+            for &code in codes {
+                for value in [1, 0] {
+                    loop {
+                        let event = runtime
+                            .output_rx
+                            .recv_timeout(Duration::from_secs(2))
+                            .unwrap();
+                        // Kanata can forward key-up for the suppressed Space and N.
+                        if matches!((event.value, event.page, event.code), (0, 7, SPACE | N)) {
+                            continue;
+                        }
+                        assert_eq!((event.value, event.page, event.code), (value, 7, code));
+                        break;
+                    }
+                }
+            }
+        };
+        send(&[F17, SPACE, N, H, H]);
+        expect_taps(&[LEFT, H]);
 
         for (phase, keys) in [
             ("Started", r#"["space"]"#),
@@ -1348,6 +1369,60 @@ mod tests {
             assert!(line.contains("\"LayerChange\""), "{line}");
             assert!(line.contains(&format!("\"new\":\"{layer}\"")), "{line}");
         }
+
+        // The host explicitly opts in to menu controls. Queue complete paths
+        // again without letting the subscriber read any intermediate state.
+        writeln!(
+            stream,
+            "{{\"Subscribe\":[\"SeqState\",\"SeqBrowse\",\"LayerChange\"]}}"
+        )
+        .unwrap();
+        writeln!(stream, "{{\"RequestCurrentLayerName\":{{}}}}").unwrap();
+        assert!(read().contains("CurrentLayerName"));
+        let mut expect = |part: &str| {
+            let line = read();
+            assert!(line.contains(part), "expected {part} in {line}");
+        };
+        send(&[F17, SPACE, N, H, H]);
+        expect_taps(&[LEFT, H]);
+        expect(r#""branches":[0]"#);
+        expect(r#""branches":[0]"#);
+        expect(r#""layer":"nav""#);
+        expect(r#""new":"nav""#);
+        expect(r#""phase":"Completed""#);
+        expect(r#""new":"base""#);
+
+        send(&[F17, DOWN, RIGHT, RIGHT, LEFT, RIGHT, ENTER, H]);
+        expect_taps(&[LEFT, H]);
+        expect("Started");
+        expect(r#""selected":0"#);
+        expect(r#""next_keys":["n","p"]"#);
+        expect(r#""layer":"nav""#);
+        expect(r#""new":"nav""#);
+        expect(r#""selected":0"#);
+        expect(r#""new":"base""#);
+        expect(r#""layer":"nav""#);
+        expect(r#""new":"nav""#);
+        expect("Completed");
+        expect(r#""new":"base""#);
+
+        send(&[F17, SPACE, UP, RIGHT, ENTER]);
+        expect_taps(&[F4]);
+        expect("Started");
+        expect("Advanced");
+        expect(r#""selected":1"#);
+        expect(r#""selected":1"#);
+        expect("Completed");
+        send(&[F17, ESC, H, F17, SPACE, N, ESC, H]);
+        expect_taps(&[H, H]);
+        expect("Started");
+        expect("Cancelled");
+        expect("Started");
+        expect("Advanced");
+        expect(r#""layer":"nav""#);
+        expect(r#""new":"nav""#);
+        expect("Cancelled");
+        expect(r#""new":"base""#);
     }
 
     /// A process with the owner's PID number but another PID version (the

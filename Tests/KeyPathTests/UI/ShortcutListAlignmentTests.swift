@@ -12,7 +12,7 @@ final class ShortcutListAlignmentTests: XCTestCase {
             43: .mapped(displayLabel: "←⌃", outputKey: "left", outputKeyCode: nil, collectionId: missionControl.id) // ,
         ]
         let vm = ContextHUDViewModel()
-        vm.update(layerName: "nav", keyMap: keyMap, collections: [missionControl], style: .defaultList)
+        vm.update(layerName: "nav", keyMap: keyMap, collections: [missionControl], style: .shortcuts)
 
         let entries = vm.groups.flatMap(\.entries)
         XCTAssertEqual(Set(entries.map(\.action)), ["Mission Control", "Previous Desktop"])

@@ -4,12 +4,12 @@ import XCTest
 
 final class OverlayLayerRevealPolicyTests: XCTestCase {
     private func holdPolicy() -> OverlayLayerRevealPolicy {
-        OverlayLayerRevealPolicy(configuration: .make(displayMode: .overlayOnly, triggerMode: .holdToShow))
+        OverlayLayerRevealPolicy(configuration: .make(displayMode: .overlayOnly))
     }
 
     func testHoldingALayerRevealsAfterTheDelayAndHidesOnRelease() {
         var policy = holdPolicy()
-        XCTAssertEqual(policy.layerChanged(isBase: false, overlayAlreadyVisible: false), [.scheduleReveal(after: 0.35)])
+        XCTAssertEqual(policy.layerChanged(isBase: false, overlayAlreadyVisible: false), [.scheduleReveal(after: 0.22)])
         XCTAssertEqual(policy.revealTimerFired(), [.show])
         XCTAssertEqual(policy.layerChanged(isBase: true, overlayAlreadyVisible: true), [.scheduleConceal(after: 0.15)])
         XCTAssertEqual(policy.concealTimerFired(), [.hide])
@@ -19,11 +19,27 @@ final class OverlayLayerRevealPolicyTests: XCTestCase {
     func testAQuickMoveNeverShowsTheOverlay() {
         var policy = holdPolicy()
         _ = policy.layerChanged(isBase: false, overlayAlreadyVisible: false)
-        XCTAssertEqual(policy.keyPressed(), [.cancelReveal])
+        XCTAssertEqual(policy.keyPressed("h"), [.cancelReveal])
         // A stale timer firing after the cancel must not show it.
         XCTAssertEqual(policy.revealTimerFired(), [])
         XCTAssertEqual(policy.layerChanged(isBase: true, overlayAlreadyVisible: false), [])
         XCTAssertEqual(policy.state, .idle)
+    }
+
+    func testModifiersKeepTheHintPendingAndEscapeOnlyHidesAutomaticHints() {
+        var policy = holdPolicy()
+        _ = policy.layerChanged(isBase: false, overlayAlreadyVisible: false)
+        XCTAssertTrue(policy.keyPressed("LeftShift").isEmpty)
+        XCTAssertTrue(policy.keyPressed("rctl").isEmpty)
+        XCTAssertEqual(policy.revealTimerFired(), [.show])
+        XCTAssertEqual(policy.keyPressed("esc"), [.cancelConceal, .hide])
+        XCTAssertTrue(policy.concealTimerFired().isEmpty)
+
+        _ = policy.layerChanged(isBase: false, overlayAlreadyVisible: true)
+        XCTAssertTrue(policy.keyPressed("Escape").isEmpty)
+        _ = policy.layerChanged(isBase: false, overlayAlreadyVisible: false)
+        XCTAssertEqual(policy.keyPressed("escape"), [.cancelReveal])
+        XCTAssertTrue(policy.revealTimerFired().isEmpty)
     }
 
     func testReleasingBeforeTheDelayCancelsTheReveal() {
@@ -56,82 +72,36 @@ final class OverlayLayerRevealPolicyTests: XCTestCase {
         XCTAssertEqual(policy.layerChanged(isBase: true, overlayAlreadyVisible: true), [])
     }
 
-    func testTapTriggerRevealsAtOnceAndIgnoresKeyPresses() {
-        var policy = OverlayLayerRevealPolicy(configuration: .make(displayMode: .both, triggerMode: .tapToToggle))
+    func testImmediateHintsIgnoreLaterKeyPresses() {
+        var policy = OverlayLayerRevealPolicy(configuration: .make(displayMode: .both, delay: .immediate))
         XCTAssertEqual(policy.layerChanged(isBase: false, overlayAlreadyVisible: false), [.show])
-        XCTAssertEqual(policy.keyPressed(), [])
+        XCTAssertEqual(policy.keyPressed("h"), [])
         XCTAssertEqual(policy.state, .revealed)
     }
 
     func testListOnlyAndNothingModesNeverShowTheOverlay() {
         for mode in [ContextHUDDisplayMode.hudOnly, .none] {
-            var policy = OverlayLayerRevealPolicy(configuration: .make(displayMode: mode, triggerMode: .holdToShow))
+            var policy = OverlayLayerRevealPolicy(configuration: .make(displayMode: mode))
             XCTAssertEqual(policy.layerChanged(isBase: false, overlayAlreadyVisible: false), [], "\(mode)")
         }
     }
 
-    // MARK: - Show only while a layer is held
-
-    private func heldOnlyPolicy(
-        displayMode: ContextHUDDisplayMode = .none,
-        triggerMode: ContextHUDTriggerMode = .holdToShow
-    ) -> OverlayLayerRevealPolicy {
-        OverlayLayerRevealPolicy(configuration: .make(
-            displayMode: displayMode,
-            triggerMode: triggerMode,
-            showsOnlyWhileLayerHeld: true
-        ))
-    }
-
-    func testHeldOnlyRevealsEvenWhenTheLayerChoiceIsNothingOrList() {
-        for mode in ContextHUDDisplayMode.allCases {
-            var policy = heldOnlyPolicy(displayMode: mode)
-            XCTAssertEqual(policy.layerChanged(isBase: false, overlayAlreadyVisible: false), [.scheduleReveal(after: 0.35)], "\(mode)")
-            XCTAssertEqual(policy.revealTimerFired(), [.show], "\(mode)")
-        }
-    }
-
-    func testHeldOnlyHidesShortlyAfterReturningToBase() {
-        var policy = heldOnlyPolicy()
+    func testChangingDisplayModeCancelsOnlyAutomaticReveals() {
+        var policy = OverlayLayerRevealPolicy(configuration: .make(displayMode: .both, delay: .long))
+        XCTAssertEqual(policy.layerChanged(isBase: false, overlayAlreadyVisible: false), [.scheduleReveal(after: 0.35)])
+        XCTAssertEqual(policy.stopAutomaticReveal(), [.cancelReveal])
+        XCTAssertTrue(policy.revealTimerFired().isEmpty)
         _ = policy.layerChanged(isBase: false, overlayAlreadyVisible: false)
         _ = policy.revealTimerFired()
-        XCTAssertEqual(policy.layerChanged(isBase: true, overlayAlreadyVisible: true), [.scheduleConceal(after: 0.15)])
-        XCTAssertEqual(policy.concealTimerFired(), [.hide])
-        XCTAssertEqual(policy.state, .idle)
+        XCTAssertEqual(policy.stopAutomaticReveal(), [.cancelConceal, .hide])
+        _ = policy.layerChanged(isBase: false, overlayAlreadyVisible: true)
+        XCTAssertTrue(policy.stopAutomaticReveal().isEmpty)
     }
 
-    func testHeldOnlyIgnoresAQuickTapThatBarelyEntersALayer() {
-        var policy = heldOnlyPolicy()
-        _ = policy.layerChanged(isBase: false, overlayAlreadyVisible: false)
-        XCTAssertEqual(policy.layerChanged(isBase: true, overlayAlreadyVisible: false), [.cancelReveal])
-        XCTAssertEqual(policy.revealTimerFired(), [])
-        XCTAssertEqual(policy.state, .idle)
-    }
-
-    func testHeldOnlyStaysHiddenWhenTypingThroughALayer() {
-        var policy = heldOnlyPolicy()
-        _ = policy.layerChanged(isBase: false, overlayAlreadyVisible: false)
-        XCTAssertEqual(policy.keyPressed(), [.cancelReveal])
-        XCTAssertEqual(policy.revealTimerFired(), [])
-        XCTAssertEqual(policy.layerChanged(isBase: true, overlayAlreadyVisible: false), [])
-        // The next hold starts fresh.
-        XCTAssertEqual(policy.layerChanged(isBase: false, overlayAlreadyVisible: false), [.scheduleReveal(after: 0.35)])
-    }
-
-    func testHeldOnlyWithTapTriggerShowsAToggledLayerAtOnce() {
-        var policy = heldOnlyPolicy(triggerMode: .tapToToggle)
-        XCTAssertEqual(policy.layerChanged(isBase: false, overlayAlreadyVisible: false), [.show])
-    }
-
-    func testOffByDefaultKeepsTheNothingChoiceHidden() {
-        var policy = OverlayLayerRevealPolicy(configuration: .make(displayMode: .none, triggerMode: .holdToShow))
-        XCTAssertEqual(policy.layerChanged(isBase: false, overlayAlreadyVisible: false), [])
-    }
-
-    func testStartupShowsTheOverlayUnlessHeldOnlyIsOn() {
-        XCTAssertTrue(LiveKeyboardOverlayController.startupShowAllowed(showsOnlyWhileLayerHeld: false, userRequested: false))
-        XCTAssertFalse(LiveKeyboardOverlayController.startupShowAllowed(showsOnlyWhileLayerHeld: true, userRequested: false))
-        // Reopening KeyPath or a guided hand-off still opens it.
-        XCTAssertTrue(LiveKeyboardOverlayController.startupShowAllowed(showsOnlyWhileLayerHeld: true, userRequested: true))
+    func testStartupNeverCompetesWithAutomaticHintsButExplicitOpensAlwaysWork() {
+        for mode in ContextHUDDisplayMode.allCases {
+            XCTAssertEqual(LiveKeyboardOverlayController.startupShowAllowed(displayMode: mode, userRequested: false), mode == .none)
+            XCTAssertTrue(LiveKeyboardOverlayController.startupShowAllowed(displayMode: mode, userRequested: true))
+        }
     }
 }
