@@ -32,6 +32,34 @@ final class OverlayDismissalTests: XCTestCase {
         XCTAssertFalse(controller.uiState.isInspectorAnimating)
     }
 
+    func testOpeningAnOpenInspectorDoesNotWidenTheWindowAgain() throws {
+        let preferences = try IsolatedPreferenceDefaults()
+        let controller = LiveKeyboardOverlayController(defaults: preferences.defaults)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 300),
+                              styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        controller.window = window
+        defer { window.close() }
+        let closed = window.frame
+
+        controller.openInspector(animated: false)
+        let open = window.frame
+        XCTAssertGreaterThan(open.width, closed.width)
+        controller.openInspector(animated: false)
+        controller.openInspector(animated: true)
+        XCTAssertEqual(window.frame, open)
+        XCTAssertEqual(controller.collapsedFrameBeforeInspector, closed)
+
+        // Reopening while it is still closing also ends at the normal open size.
+        controller.uiState.isInspectorAnimating = true
+        controller.uiState.isInspectorClosing = true
+        controller.openInspector(animated: false)
+        XCTAssertEqual(window.frame, open)
+
+        controller.closeInspector(animated: false)
+        XCTAssertEqual(window.frame, closed)
+    }
+
     func testDismissCancelsHintDuringHealthWaitAndPresentationDelay() async throws {
         for (state, delay) in [(HealthIndicatorState.checking, Duration.milliseconds(50)), (.healthy, .milliseconds(500))] {
             let preferences = try IsolatedPreferenceDefaults()

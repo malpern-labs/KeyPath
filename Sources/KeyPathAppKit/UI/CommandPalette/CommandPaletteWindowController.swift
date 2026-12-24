@@ -313,18 +313,7 @@ final class CommandPaletteWindowController {
                 group: String(localized: "Overlay")
             ) {
                 DispatchQueue.main.async {
-                    let controller = LiveKeyboardOverlayController.shared
-                    if controller.window == nil || controller.window?.isVisible != true {
-                        controller.showResetCentered()
-                    }
-                    controller.openInspector(animated: true)
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                        NotificationCenter.default.post(
-                            name: .commandPaletteSelectInspectorSection,
-                            object: nil,
-                            userInfo: ["section": tab.section.rawValue]
-                        )
-                    }
+                    LiveKeyboardOverlayController.shared.showInspector(section: tab.section)
                 }
             }
         }

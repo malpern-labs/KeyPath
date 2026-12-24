@@ -126,6 +126,7 @@ struct SettingsContainerView: View {
             minHeight: 400,
             idealHeight: 700
         )
+        .background(ResizableWindow())
         .onAppear {
             LiveKeyboardOverlayController.shared.autoHideOnceForSettings()
             applyPendingSettingsNavigationIfNeeded()

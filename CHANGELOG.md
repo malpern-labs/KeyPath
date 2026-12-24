@@ -57,6 +57,8 @@ shortcuts, a tree to keep them in, and a HUD for when your mind goes blank.
   Click one for its options. If you had changed when the shortcut list appears,
   check **Appears after** there. On Screen is ⌘3, so General is now ⌘4 and
   Repair/Remove is ⌘5.
+- Drag the bottom edge of the **Settings** window to make it taller or shorter.
+  KeyPath remembers the height.
 - Caps Lock keyboard options and Caps Word moved to **Settings → Rules**.
 - You can revoke approved scripts and links in **Settings → General → Advanced**.
 - Fast typing protection is separate for Home Row Mods and Home Row Layer Toggles.
