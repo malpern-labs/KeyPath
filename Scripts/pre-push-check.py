@@ -13,7 +13,6 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 DEBUG = ".build/out/Intermediates.noindex/KeyPath.build/Debug"
 BUILD = "Run a Debug build first: build-slot swift build"
-NO_SWIFT = "skipped: no Swift changes against origin/master"
 
 
 def run(root, *command):
@@ -31,8 +30,8 @@ def catalog_modules(root):
     return re.search(r'^L10N_MODULES="([^"]+)"', text, re.M)[1].split()
 
 
-def changed_swift(root, folders, run=run):
-    """Swift files that differ from origin/master, or None when git cannot say."""
+def changed_files(root, folders, suffixes=(".swift",), run=run):
+    """Files that differ from origin/master, or None when git cannot say."""
     ok, base = run(root, "git", "merge-base", "origin/master", "HEAD")
     if not ok:
         return None
@@ -40,7 +39,7 @@ def changed_swift(root, folders, run=run):
     listed, new = run(root, "git", "ls-files", "--others", "--exclude-standard", "--", *folders)
     if not (tracked and listed):
         return None
-    return [name for name in (changed + "\n" + new).splitlines() if name.endswith(".swift")]
+    return [name for name in (changed + "\n" + new).splitlines() if name.endswith(suffixes)]
 
 
 def stale_sources(root, modules):
@@ -57,8 +56,9 @@ def stale_sources(root, modules):
 
 def strings(root, run=run):
     modules = catalog_modules(root)
-    if changed_swift(root, [f"Sources/{module}" for module in modules], run) == []:
-        return True, NO_SWIFT
+    folders = [f"Sources/{module}" for module in modules]
+    if changed_files(root, folders, (".swift", ".xcstrings"), run) == []:
+        return True, "skipped: no Swift or catalog changes against origin/master"
     if not (root / DEBUG).is_dir():
         return False, f"no Debug build in this checkout. {BUILD}"
     stale = stale_sources(root, modules)
@@ -70,12 +70,12 @@ def strings(root, run=run):
 
 
 def formatting(root, run=run, which=shutil.which):
-    changed = changed_swift(root, ["Sources", "Tests"], run)
+    changed = changed_files(root, ["Sources", "Tests"], run=run)
     if changed is None:
         changed = ["Sources", "Tests"]
     files = [name for name in changed if (root / name).exists()]
     if not files:
-        return True, NO_SWIFT
+        return True, "skipped: no Swift changes against origin/master"
     # mise picks the version pinned in mise.toml.
     if not which("mise"):
         return False, "mise is not installed, so the pinned SwiftFormat cannot run"

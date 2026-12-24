@@ -78,6 +78,11 @@ class StringCatalogTests(unittest.TestCase):
         self.assertTrue(passed)
         self.assertTrue(output.startswith("skipped"))
 
+    def test_catalog_edit_alone_is_checked(self):
+        self.built()
+        self.run_check(changed="Sources/App/Resources/Localizable.xcstrings")
+        self.assertTrue(self.synced())
+
     def test_unknown_base_still_needs_a_build(self):
         self.assertFalse(self.run_check(changed="", base=False)[0])
 
