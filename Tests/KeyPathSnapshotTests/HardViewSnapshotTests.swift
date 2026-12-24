@@ -214,6 +214,25 @@ final class HardViewSnapshotTests: ScreenshotTestCase {
         )
     }
 
+    func testOnScreenSettingsTabView() throws {
+        let suite = "OnScreenSettings.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let preferences = PreferencesService(defaults: defaults)
+        preferences.contextHUDDisplayMode = .overlayOnly
+        let view = OnScreenSettingsTabView(selected: .keyboard, preview: .sample)
+            .defaultAppStorage(defaults)
+            .environment(\.services, ServiceContainer(preferences: preferences, scanForDuplicateApps: { [] }))
+            .frame(width: 680, height: 700)
+        assertScreenshot(
+            of: view,
+            size: DocSize.settingsTab,
+            named: "settings-on-screen-tab",
+            precision: 0.98,
+            perceptualPrecision: 0.98
+        )
+    }
+
     func testRepairSettingsTabView() {
         let vm = MockFactories.kanataViewModel()
         let view = AdvancedSettingsTabView()
