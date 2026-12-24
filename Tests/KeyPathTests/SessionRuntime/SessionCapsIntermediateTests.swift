@@ -216,12 +216,12 @@ final class SessionCapsIntermediateTests: XCTestCase {
         let f18Lease = try Policy.acquire(original: [], device: device, devices: [device], owner: owner,
                                           effectiveConfigSHA256: String(repeating: "a", count: 64))
         typealias Admission = SessionConfigurationAdmission
-        XCTAssertTrue(SessionRuntimeWorker.profileFitsLease(Admission(result: .valid, managedCaps: true, intermediateUsage: 109), record: f18Lease))
+        XCTAssertTrue(SessionRuntimeWorker.profileFitsLease(Admission(result: .valid, managedCaps: true, intermediateUsage: 109), intermediate: f18Lease.intermediate))
         // The profile now uses F18: admission without re-choice refuses, or
         // (with re-choice) lands on another key. Either way the lease no longer fits.
-        XCTAssertFalse(SessionRuntimeWorker.profileFitsLease(Admission(result: .invalid(reason: "uses f18"), managedCaps: false, intermediateUsage: 109), record: f18Lease))
-        XCTAssertFalse(SessionRuntimeWorker.profileFitsLease(Admission(result: .valid, managedCaps: true, intermediateUsage: 110), record: f18Lease))
+        XCTAssertFalse(SessionRuntimeWorker.profileFitsLease(Admission(result: .invalid(reason: "uses f18"), managedCaps: false, intermediateUsage: 109), intermediate: f18Lease.intermediate))
+        XCTAssertFalse(SessionRuntimeWorker.profileFitsLease(Admission(result: .valid, managedCaps: true, intermediateUsage: 110), intermediate: f18Lease.intermediate))
         // The Caps rule was removed: an ordinary profile also needs a restart.
-        XCTAssertFalse(SessionRuntimeWorker.profileFitsLease(Admission(result: .valid, managedCaps: false, intermediateUsage: 109), record: f18Lease))
+        XCTAssertFalse(SessionRuntimeWorker.profileFitsLease(Admission(result: .valid, managedCaps: false, intermediateUsage: 109), intermediate: f18Lease.intermediate))
     }
 }

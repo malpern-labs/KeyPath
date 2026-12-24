@@ -900,6 +900,36 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
         XCTAssertNil(coordinator.sessionWakeRecovery)
     }
 
+    /// Regression (mini, 2026-12-24): a second save landed while the worker was
+    /// restarting for the first, and remapping stayed off until a relaunch.
+    func testSaveDuringStartupRestartsAndIsBounded() async {
+        for reason in [SessionCapsRuntimeSupport.profileChangedReason,
+                       "managed-caps-config-changed-during-validation",
+                       "managed-caps-activation-refused: configIdentity"]
+        {
+            var starts = 0
+            coordinator.testSessionStart = { _ in starts += 1; return true }
+            _ = await coordinator.startKanata()
+            coordinator.testSessionWakeReady = { true }
+            let report = SessionRuntimeReport(nonce: "owned", pid: 123, uid: getuid(), state: .failed,
+                                              accessibility: true, effectiveInputAccess: true, tapActive: false,
+                                              inputCount: 0, outputCount: 0, failure: reason)
+            let generation = coordinator.sessionIntentGeneration
+            for attempt in 1 ... ServiceLifecycleCoordinator.maximumConfigRaceRetries {
+                XCTAssertTrue(coordinator.scheduleInterruptedStartupRecovery(report, nonce: "owned", pid: 123,
+                                                                             generation: generation, cleanedUp: true))
+                guard let recovery = coordinator.sessionSupervisionTask else { return XCTFail("Recovery was not armed") }
+                _ = await completion(of: recovery, fallback: ())
+                XCTAssertEqual(starts, attempt + 1)
+            }
+            XCTAssertFalse(coordinator.scheduleInterruptedStartupRecovery(report, nonce: "owned", pid: 123,
+                                                                          generation: generation, cleanedUp: true),
+                           "A profile that never settles must reach the manual remedy")
+        }
+        XCTAssertFalse(ServiceLifecycleCoordinator.isStartupConfigurationRace(SessionCapsRuntimeSupport.ownershipLostReason))
+        XCTAssertFalse(ServiceLifecycleCoordinator.isStartupConfigurationRace(nil))
+    }
+
     func testInterruptedStartupRejectsUnownedEvidenceAndIncompleteCleanup() async {
         coordinator.testSessionStart = { _ in true }
         _ = await coordinator.startKanata()

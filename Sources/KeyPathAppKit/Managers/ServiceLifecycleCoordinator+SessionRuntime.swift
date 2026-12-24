@@ -218,6 +218,7 @@ extension ServiceLifecycleCoordinator {
                         guard sessionStartIsCurrent(generation), sessionApplication === application,
                               sessionNonce == nonce, !application.isTerminated else { return false }
                         IncidentHistory.record(.workerReady)
+                        sessionConfigRaceRetry = nil
                         watchForCapsReconnect(generation: generation)
                         AppLogger.shared.log(
                             "Session runtime ready (\(reason)) parentPID=\(getpid()) workerPID=\(application.processIdentifier) nonce=\(nonce)"
@@ -594,6 +595,27 @@ extension ServiceLifecycleCoordinator {
          "console-session-change-observed", "console-session-inactive"].contains(reason)
     }
 
+    /// Startup failures that mean the configuration was saved while the worker
+    /// was starting. A fresh start reads the new file.
+    static func isStartupConfigurationRace(_ failure: String?) -> Bool {
+        [SessionCapsRuntimeSupport.profileChangedReason,
+         "managed-caps-config-changed-during-validation",
+         "managed-caps-activation-refused: configIdentity"].contains(failure)
+    }
+
+    /// Bounded, so a profile that never settles still reaches the manual remedy.
+    /// Reaching readiness clears the count.
+    static let maximumConfigRaceRetries = 3
+
+    private func claimConfigRaceRetry(_ report: SessionRuntimeReport, generation: UInt64) -> Bool {
+        guard report.state == .failed, Self.isStartupConfigurationRace(report.failure) else { return false }
+        let used = sessionConfigRaceRetry.flatMap { $0.generation == generation ? $0.count : nil } ?? 0
+        guard used < Self.maximumConfigRaceRetries else { return false }
+        sessionConfigRaceRetry = (generation, used + 1)
+        AppLogger.shared.info("[SessionRuntime] Configuration changed during startup; retry \(used + 1) of \(Self.maximumConfigRaceRetries)")
+        return true
+    }
+
     /// Called only after startup cleanup, while admission is still held. The
     /// separate task waits until that admission is released before relaunching.
     @discardableResult
@@ -607,7 +629,8 @@ extension ServiceLifecycleCoordinator {
               report.state == .secureInput
               || (report.state == .stopped || report.state == .failed)
               && (Self.isRecoverableSessionBoundary(report.recoveryReason ?? "")
-                  || Self.canRetryWakeStartup(report, nonce: nonce, pid: pid, uid: getuid(), cleanedUp: cleanedUp))
+                  || Self.canRetryWakeStartup(report, nonce: nonce, pid: pid, uid: getuid(), cleanedUp: cleanedUp)
+                  || claimConfigRaceRetry(report, generation: generation))
         else { return false }
         let reason = report.recoveryReason
         let epoch = sessionLaunchWakeEpoch
