@@ -175,9 +175,11 @@ Hold Caps Lock (Hyper) and press a letter. The launcher layer is active only whi
 
 Tap Caps Lock once to enter launcher mode. All your launcher keys light up on the overlay. Press a letter to launch, and you automatically return to normal mode.
 
-### Leader sequence
+### Leader → L
 
-Tap the leader key, then type `L` to activate the launcher layer. This keeps Caps Lock free for other uses.
+Hold Leader, then press **L** and a launcher shortcut. To launch an app
+from a [Leader shortcut group]({{ '/guides/sequences/' | relative_url }}),
+click **Add Shortcut** in the tree, press a key and choose **Open Application…**.
 
 **To change modes:** Open the inspector panel, go to the **Launchers** tab, and click the settings button (☰) to access the activation mode picker.
 

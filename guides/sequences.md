@@ -1,88 +1,120 @@
 ---
 layout: default
-title: "Type Memorable Shortcut Paths"
-description: "Use a layer for one key press without holding a modifier"
+title: "Build a Leader Shortcut Tree"
+description: "Organize shortcuts into groups, try a path without running it, and reuse keys from a layer."
 theme: parchment
 header_image: header-leader-key.jpg
 permalink: /guides/sequences/
 ---
 
-# Type Memorable Shortcut Paths
+# Build a Leader Shortcut Tree
 
-To move the cursor one character left without holding a key, try the
-Navigation preset. Tap your trigger, then Space, then N. Press H to move
-left. The next H types normally.
+Give related shortcuts the same first letter. With **E** for Editing,
+you can follow it with **C** to copy, **V** to paste or **Z** to undo.
+Each shortcut you add gets its own row in the group.
 
-## Set up your first sequence
+> Look for **Edit Tree…** beside **Sequences** in **Settings → Rules**.
+> If you see **Customize…** there, your version uses the earlier editor.
+> Open Help in that version for matching instructions.
 
-1. Open **Settings → Rules** and enable the navigation mappings you want.
-2. Find **Sequences**, turn it on, and click **Customize…**.
-3. Choose **Add Preset → Navigation**.
-4. Under **Sequence trigger**, pick a key you can spare. F17 works if your
-   keyboard has it. Right Option and Right Control are also available.
-   **The trigger replaces that key’s usual action.**
-5. Check the layer and click **Save**.
+## Make your first group
 
-```
-Sequences
-  Sequence trigger          [ F17           ▾ ]
-  Key Sequence              [ Space ▾ ] → [ N ▾ ]
-  Layer for the next key    [ Navigation    ▾ ]
-  Sequence pause limit      ─────●──────────  500 ms
-```
+1. Click **Edit Tree…** to open **Leader Shortcuts**. You can also
+   choose **Sequences** from the command palette.
+2. If the tree is empty, click **Editing** under **Start with a group**.
+   This adds Copy, Paste and Undo. You can edit the tree even with Leader off.
+3. Expand **E** and select **C**. Follow the path along the bottom of
+   the window. The preview on the right shows what you’ll see after **E**.
 
-The trigger starts every sequence you create here. Enter only the keys
-that follow it in **Key Sequence**. Your usual Leader key and Quick Launcher
-settings stay separate.
+![Screenshot of Leader Shortcuts with the path Leader, E, C selected, the Copy action and Try It button]({{ '/images/help/leader-tree-editing.png' | relative_url }})
 
-## Pick a path and a layer
+The two rows with chain icons in this example are optional links to layers.
+Your first tree only needs Editing.
 
-Use **Add Sequence** to name a shortcut, choose one to five keys in order,
-and select a layer with enabled mappings. The last key in the sequence
-activates that layer. The next key uses it once. If you change your mind,
-wait five seconds and the layer clears.
+**Already have a tree?** Select **Leader** at the top, choose **New Group**
+(⇧⌘N), press an unused key and name the group. Select the group to add
+shortcuts inside it. You can nest groups to make longer paths.
 
-To turn off a layer you use in a sequence, first change or delete that
-sequence. KeyPath checks that every destination still has mappings.
+## Add Cut and try it safely
 
-Paths can share their first keys. For example, **Space → N** and
-**Space → W** can coexist. Adding **Space** on its own would make both
-longer paths unreachable, so the editor asks you to change it.
+1. Select **Editing** and click **Add Shortcut** (⌘N).
+2. Press **X**. Search for **Cut** and press **Return**.
+3. Click **Try It** (⌘R). Type **E → X**. You’ll see Cut in the preview.
+   Practice starts after Leader and runs no actions, so you can take
+   your time. Try **E → C** next, or use the arrows and Return.
+4. Press **Esc** or click **End Practice**, then **Save** (⌘S).
 
-## See which keys come next
+To use your shortcuts, enable both **Leader Key** and **Sequences** in
+**Settings → Rules**. Start with your [chosen Leader]({{ '/guides/leader-key/' | relative_url }}),
+then type the letters. With Space, hold and release it on its own.
+With Right Control, tap and release it.
 
-You can type the whole path without waiting for anything to appear.
-For hints, open KeyPath’s menu bar menu and choose **While a Layer Is
-Active → Show Shortcut List** or **Show Both**.
+## See what comes next
 
-Pause partway through a path to see just the keys you can press next.
-With **Space → N** and **Space → W**, pausing after Space shows **N** and **W**.
-Handwritten paths appear in the same list. Once the list is visible,
-each key updates it immediately. The sequence hints disappear when you
-finish, cancel, or run out of time.
+Pause after **E** to see the Editing shortcuts. Here’s the original group
+before you added Cut.
 
-## Set the pace
+<img src="{{ '/images/help/leader-hud-editing.png' | relative_url }}" width="237" alt="Screenshot of the Editing HUD with C for Copy, V for Paste and Z for Undo">
 
-Start with **500 ms**. The timer starts when you tap the trigger and
-restarts after each matching key. If you need more time, raise the
-**Sequence pause limit** up to 2 seconds. The minimum is 300 ms.
-An unmatched key or a pause beyond the limit cancels the incomplete
-sequence. The keys you entered are suppressed. Tap the trigger to try again.
+Press the letter you want, or [browse with the arrow keys]({{ '/guides/shortcut-hud/' | relative_url }}).
+You can type the whole path before the list appears.
 
-The pause limit applies to the trigger you picked here. A handwritten
-`sldr` trigger follows Kanata’s own default timeout. Use an explicit
-`(sequence 800 hidden-suppressed)` for an 800 ms pause on that trigger.
+## Change or move a shortcut
+
+| To do this | In the editor |
+| --- | --- |
+| Find a shortcut | Press **⌘F**. Search for a name such as **Copy** or a path such as **ec**. Use the arrows and **Return** to reveal it. |
+| Change a key | Click its keycap and press a new key. Changing a group’s key updates every path inside it. |
+| Change the action | Select the shortcut and press **⌘K**. Search for an action or choose **Open Application…**. |
+| Rename an item | Use the pencil or **… → Rename…** on an editable shortcut or group. |
+| Move a branch | Drag it onto a group or **Leader**, or choose **… → Move To**. Its children move with it. |
+| Undo or redo | Press **⌘Z** to undo or **⇧⌘Z** to redo. |
+
+Each path can have up to five keys after Leader. Two shortcuts can
+share a group, but a key at the same level can only do one thing.
+For instance, **E** can open Editing or run an action. To keep **E → C**
+and **E → V**, leave **E** as a group. Add a shortcut to an empty group
+or remove the group before saving.
+
+## Reuse a layer
+
+Enable **Vim Navigation** in **Settings → Rules**. In **Edit Tree…**, choose
+**+ → Link Layer → Navigation**, then press **N**. To put the link inside a
+group instead, use that group’s **… → Link Layer** menu.
+
+Expand **N** and select **H**. The chain icon marks a link to the shared
+Navigation rule. **Open Shared Rule** takes you to its original mappings.
+
+![Screenshot of Navigation linked to N with H selected for Left and Open Shared Rule below the preview]({{ '/images/help/leader-tree-navigation.png' | relative_url }})
+
+Now **Leader → N → H** moves the cursor left once. The next **H** types
+the letter. If you pause after **N**, the linked layer clears after
+five seconds unless you start browsing with the arrows.
+
+Changes under **N** apply only to this path. Holding Leader and pressing
+**H** still uses the original mapping. Select the link and choose
+**Restore Linked Shortcuts** to remove its local changes. To turn a
+linked layer off, change or remove its link first.
+
+[Quick Launcher]({{ '/guides/quick-launcher/' | relative_url }}) keeps its
+own editor and grid. To put a single app in a group, use **Add Shortcut**
+and choose **Open Application…**.
 
 ## Keep handwritten shortcuts
 
-If you also edit the configuration file, the trigger recognizes your
-handwritten paths too. Keep their definitions and virtual keys together
-at the end of the file. KeyPath leaves them there when you edit or delete
-a sequence in the visual editor. If a path conflicts or KeyPath can’t
-preserve the file safely, the save stops and the existing file stays intact.
+A lock marks shortcuts from your configuration file. Edit those paths
+in the file. You can add shortcuts beside them in the tree. Keep
+handwritten sequences and their virtual keys together at the end of
+the file. Saving or removing a shortcut in the editor preserves that
+section. If a path conflicts or KeyPath can’t safely preserve the file,
+it stops the save and leaves the existing file intact.
+
+Leader can start handwritten paths while **Sequences** is on and the tree
+has at least one active shortcut. Removing the last managed path stops
+Leader from starting sequences. It leaves the handwritten definitions in place.
 
 ## Related guides
 
 - [Choose Your Leader Key]({{ '/guides/leader-key/' | relative_url }})
+- [Browse Leader Shortcuts with Hints]({{ '/guides/shortcut-hud/' | relative_url }})
 - [Press Two Keys at Once]({{ '/guides/chords/' | relative_url }})
-- [What You Can Build]({{ '/guides/use-cases/' | relative_url }})

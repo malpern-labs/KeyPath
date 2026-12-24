@@ -99,15 +99,18 @@ Especially helpful on a MacBook where the arrow keys are tiny.
 
 ---
 
-## Memorable Shortcut Sequences
+## Remember a group and see the shortcuts inside
 
-Use a layer for a single key press without holding a modifier. With Vim
-navigation enabled and F17 chosen as the sequence trigger, tap **F17 → Space
-→ N**. Press **H** to move left. Press **H** again to type the letter.
+In **Settings → Rules**, turn on **Leader Key** and choose Space.
+Open **Sequences → Edit Tree…** and choose **Editing** in an empty tree.
+Click **Try It** and type **E → C** to practice Copy. Press **Esc**,
+save the tree and turn on **Sequences**.
 
-Turn on **Sequences** in the **Rules** tab, then click **Customize…**.
-[Type Memorable Shortcut Paths]({{ '/guides/sequences/' | relative_url }})
-shows how to choose a trigger and adjust the time between keys.
+In a document, hold and release Space, then type **E**. Pause to see
+Copy, Paste and Undo, or press **C** immediately to copy a selection.
+
+[Build a Leader Shortcut Tree]({{ '/guides/sequences/' | relative_url }})
+or [browse shortcuts with hints]({{ '/guides/shortcut-hud/' | relative_url }}).
 
 ---
 

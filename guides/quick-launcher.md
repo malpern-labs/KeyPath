@@ -40,9 +40,10 @@ Lock. If you haven't set up a Hyper key yet, KeyPath can offer to enable Caps
 Lock Remap when you turn on Quick Launcher. You can accept that one-click fix
 or continue and choose a different Hyper key later.
 
-Quick Launcher can use Hyper or Leader → L. Choose the activation mode in its
-settings. Your choice is independent of the trigger in
-[Sequences]({{ '/guides/sequences/' | relative_url }}).
+Choose **Hyper** or **Leader → L** in Quick Launcher’s settings.
+The launcher has its own grid. To put a single app in a
+[Leader shortcut group]({{ '/guides/sequences/' | relative_url }}),
+click **Add Shortcut**, press a key and choose **Open Application…**.
 
 See **[Make Rules Work Together]({{ '/guides/conflict-resolution/' | relative_url }})**
 for an explanation of requirement warnings and each available action.
@@ -84,7 +85,7 @@ The Quick Launcher supports three trigger styles:
 |------|-------------|
 | **Hyper Hold** (default) | Hold Hyper key, press a letter, release Hyper |
 | **Hyper Tap** | Tap Hyper to toggle the launcher layer on/off, then press a letter |
-| **Leader → L** | Press your Leader key, then L, then press a letter |
+| **Leader → L** | Hold Leader, then press L and a shortcut key |
 
 Change the activation mode in the pack settings.
 
