@@ -10,6 +10,7 @@ final class SettingsStatusSummaryRowsTests: XCTestCase {
 
     func testCapsLockIsOnOnlyWhenTheRunningWorkerManagesIt() {
         let on = SettingsStatusSummaryRows.rows(runtimeRunning: true, capsManaged: true, launchAtLogin: .enabled)
+        XCTAssertEqual(row("caps-lock", in: on)?.settingsDestination, .openCapsKeyboards)
         XCTAssertEqual(row("caps-lock", in: on)?.status, .completed)
 
         let unused = SettingsStatusSummaryRows.rows(runtimeRunning: true, capsManaged: false, launchAtLogin: .enabled)

@@ -20,9 +20,11 @@ struct ExtraAppCopiesView: View {
             VStack(alignment: .leading, spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Extra copies of KeyPath")
-                    Text(extras.isEmpty
+                    Text(!extras.isEmpty
+                        ? "They can confuse macOS permissions."
+                        : copies.contains(DuplicateAppDetector.installedPath)
                         ? "This isn’t the copy in Applications. Quit it and open that one."
-                        : "They can confuse macOS permissions.")
+                        : "KeyPath isn’t in Applications. Move the copy you want to keep there, then open it.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 ForEach(Array(extras.enumerated()), id: \.element) { index, path in

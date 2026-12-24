@@ -22221,6 +22221,9 @@
         }
       }
     },
+    "KeyPath isn’t in Applications. Move the copy you want to keep there, then open it." : {
+
+    },
     "KeyPath keeps up to 5 recent rule and configuration backups. Older config-only backups can be opened for manual recovery." : {
       "localizations" : {
         "ja" : {
