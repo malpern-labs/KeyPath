@@ -56,10 +56,6 @@ extension KanataConfiguration {
         }
         let layers = sequenceLayers(in: enabled)
         for sequence in config.sequences {
-            guard let layer = sequence.targetLayer else { continue }
-            guard layers.contains(layer) else {
-                throw sequenceError(String(localized: "Enable mappings on the \(layer.displayName) layer before using it in a sequence."))
-            }
             if let name = sequence.destinationLayer, !sequence.bindings.isEmpty,
                layers.contains(where: { $0.kanataName == name })
             {

@@ -14789,9 +14789,6 @@
         }
       }
     },
-    "Enable mappings on the %@ layer before using it in a sequence." : {
-
-    },
     "Enable overlay labels via simulator" : {
       "extractionState" : "stale",
       "localizations" : {
