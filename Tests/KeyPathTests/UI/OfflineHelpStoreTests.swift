@@ -54,6 +54,25 @@ struct OfflineHelpStoreTests {
         #expect(HelpTopic.topic(forResource: "../../outside") == nil)
     }
 
+    @Test("The Leader tree is discoverable by its headline and the Sequences rule name")
+    func leaderTreeTopic() throws {
+        let topic = try #require(HelpTopic.topic(forResource: "sequences"))
+        #expect(topic.group == .coreFeatures)
+        #expect(HelpTopic.allTopics.filter { $0.resource == "sequences" } == [topic])
+        #expect(HelpTopic.matching("  SEQUENCES ").contains(topic))
+        #expect(HelpTopic.matching(topic.title).contains(topic))
+        #expect(HelpTopic.matching(topic.group.title).contains(topic))
+        #expect(HelpTopic.matching("  ") == HelpTopic.allTopics)
+    }
+
+    @Test("The HUD guide is available by name and by its short form")
+    func shortcutHintsTopic() throws {
+        let topic = try #require(HelpTopic.topic(forResource: "shortcut-hud"))
+        #expect(topic.group == .coreFeatures)
+        #expect(HelpTopic.matching("HUD").contains(topic))
+        #expect(HelpTopic.matching(topic.title).contains(topic))
+    }
+
     @Test("First-ever offline open uses bundled guide and assets")
     func freshOffline() async throws {
         let (root, bundle, _) = try fixture()
@@ -88,6 +107,30 @@ struct OfflineHelpStoreTests {
         let revision = String(repeating: "b", count: 64)
         #expect(await server.requests == ["/help/1.5.2/manifest.json", "/help/1.5.2/\(revision)/articles/tap-hold.html"])
         #expect(article.root.deletingLastPathComponent().lastPathComponent == "1.5.2")
+    }
+
+    @Test("A same-version cache or feed missing the HUD guide cannot hide newer bundled instructions")
+    func incompleteArticleSet() async throws {
+        let (root, bundle, files) = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let server = HelpTestServer()
+        var previous = files
+        previous["articles/tap-hold.html"] = Data("Previous guide".utf8)
+        try await server.set(["manifest.json": manifest(previous, revision: String(repeating: "b", count: 64)),
+                              "tap-hold.html": previous["articles/tap-hold.html"]!])
+        let first = makeStore(bundle, root, server)
+        await first.refreshIfNeeded(force: true)
+        let downloaded = try #require(await first.article(for: webURL))
+        #expect(downloaded.root != bundle)
+
+        var expanded = files
+        expanded["articles/shortcut-hud.html"] = Data("Browse shortcuts".utf8)
+        try write(expanded, to: bundle)
+        let restarted = makeStore(bundle, root, server)
+        #expect(await restarted.article(for: webURL)?.root == bundle)
+        await restarted.refreshIfNeeded(force: true)
+        #expect(await restarted.article(for: webURL)?.root == bundle)
+        #expect(FileManager.default.fileExists(atPath: downloaded.url.path))
     }
 
     @Test("Interrupted and hash-mismatched updates keep the previous working generation")

@@ -15,7 +15,7 @@ published — the end-user site lives on the `gh-pages` branch (see the
 | [`troubleshooting/`](troubleshooting/README.md) | Diagnostics and debugging references |
 | [`testing/`](testing/) | Test strategy, coverage, hygiene, and smoke checklists |
 | [`research/`](research/README.md) | Background research and analysis notes |
-| [`features/`](features/) | Per-feature design and behavior docs |
+| [`features/`](features/) | Feature behavior, including the [Leader tree and shortcut HUD](features/shortcut-hud.md) |
 | [`design/`](design/) | Design specs and UX explorations |
 | [`bugs/`](bugs/) | Bug investigations and post-mortems |
 | [`analysis/`](analysis/) | Deep-dive investigations and handoffs |

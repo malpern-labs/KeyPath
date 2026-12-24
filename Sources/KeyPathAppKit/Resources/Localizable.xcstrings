@@ -7899,6 +7899,9 @@
         }
       }
     },
+    "Browse Leader Shortcuts with Hints" : {
+
+    },
     "Browse..." : {
       "localizations" : {
         "ja" : {
@@ -7976,6 +7979,9 @@
           }
         }
       }
+    },
+    "Build a Leader Shortcut Tree" : {
+
     },
     "Build multi-key sequences like Leader → W → M that activate layers or run actions. Like chords, but ordered — keys are pressed in succession instead of together. Starts empty; add your own sequences in the editor." : {
       "extractionState" : "stale",

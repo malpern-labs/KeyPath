@@ -137,7 +137,11 @@ Most layer packs use Space as the "Leader" — the gateway to all your layers. H
 
 This two-step design means you only "use up" one key (Space) on the base layer, but you get access to six or more layers through it.
 
-If you'd rather use a different key as your Leader, install the [Leader Key]({{ '/guides/packs/' | relative_url }}) pack — you can switch to Caps Lock, Tab, or Backtick.
+Choose a different [Leader key]({{ '/guides/leader-key/' | relative_url }})
+in **Settings → Rules → Leader Key**. You can also
+[link a layer to a shortcut]({{ '/guides/sequences/' | relative_url }}).
+For example, link Navigation to **N**. Hold and release Space on its own,
+then type **N → H** to move left once.
 
 ---
 
