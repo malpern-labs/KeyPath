@@ -128,7 +128,7 @@ struct KeyboardStagePalette: Equatable, Sendable {
         let pressColor: KeyboardStageRGBA = switch role {
         case .standard, .modifier, .dimmed, .deck:
             KeyboardStageRGBA(0.145, 0.498, 0.996)
-        case .recommended, .escape, .hyper, .launcher, .installed:
+        case .recommended, .escape, .hyper, .launcher, .installed, .next, .done:
             resolved.glow
         }
 
@@ -187,6 +187,22 @@ struct KeyboardStagePalette: Equatable, Sendable {
                 accent: KeyboardStageRGBA(0.56, 0.545, 0.53),
                 legend: KeyboardStageRGBA(0.337, 0.333, 0.329),
                 borderStrength: 0.54
+            )
+        case .next:
+            KeyboardStageSurfaceStyle(
+                fill: KeyboardStageRGBA(0.600, 0.790, 1.000),
+                accent: KeyboardStageRGBA(0.000, 0.478, 1.000),
+                glow: KeyboardStageRGBA(0.100, 0.540, 1.000),
+                legend: KeyboardStageRGBA(0.020, 0.180, 0.420),
+                borderStrength: 0.9
+            )
+        case .done:
+            KeyboardStageSurfaceStyle(
+                fill: KeyboardStageRGBA(0.740, 0.910, 0.780),
+                accent: KeyboardStageRGBA(0.160, 0.640, 0.300),
+                glow: KeyboardStageRGBA(0.200, 0.780, 0.350),
+                legend: KeyboardStageRGBA(0.050, 0.300, 0.120),
+                borderStrength: 0.7
             )
         case .recommended:
             KeyboardStageSurfaceStyle(
@@ -260,6 +276,22 @@ struct KeyboardStagePalette: Equatable, Sendable {
                 accent: KeyboardStageRGBA(0.46, 0.57, 0.74),
                 legend: KeyboardStageRGBA(0.91, 0.94, 1),
                 borderStrength: 0.3
+            )
+        case .next:
+            KeyboardStageSurfaceStyle(
+                fill: KeyboardStageRGBA(0.080, 0.230, 0.440),
+                accent: KeyboardStageRGBA(0.250, 0.600, 1.000),
+                glow: KeyboardStageRGBA(0.200, 0.560, 1.000),
+                legend: KeyboardStageRGBA(0.960, 0.985, 1.000),
+                borderStrength: 0.9
+            )
+        case .done:
+            KeyboardStageSurfaceStyle(
+                fill: KeyboardStageRGBA(0.080, 0.230, 0.140),
+                accent: KeyboardStageRGBA(0.300, 0.780, 0.450),
+                glow: KeyboardStageRGBA(0.240, 0.780, 0.400),
+                legend: KeyboardStageRGBA(0.900, 1.000, 0.930),
+                borderStrength: 0.7
             )
         case .recommended:
             KeyboardStageSurfaceStyle(

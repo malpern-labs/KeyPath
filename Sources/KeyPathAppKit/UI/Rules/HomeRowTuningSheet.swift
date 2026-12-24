@@ -9,18 +9,27 @@ struct HomeRowTuningButton: View {
     let config: HomeRowModsConfig
     let save: (HomeRowModsConfig, HomeRowModsConfig) async -> Void
 
+    private var available: Bool {
+        layout == LogicalKeymap.defaultId && HomeRowReplay.supports(config)
+    }
+
     var body: some View {
-        Button("Tune Typing…") { showing = true }
-            .accessibilityIdentifier("hrm-tune")
-            .disabled(layout != LogicalKeymap.defaultId || !HomeRowReplay.supports(config))
-            .help("Use QWERTY with A as Shift, J as Command, opposite-hand detection and shared timing.")
-            .sheet(isPresented: $showing) {
-                HomeRowTuningSheet(original: config, session: .live(manager.underlyingManager.serviceLifecycleCoordinator)) { expected, next in
-                    guard layout == LogicalKeymap.defaultId, installed == expected else { return false }
-                    await save(expected, next)
-                    return installed == next
-                }
+        HStack(spacing: 12) {
+            Button("Tune Typing…") { showing = true }
+                .accessibilityIdentifier("hrm-tune")
+                .disabled(!available)
+            if !available {
+                Text("Needs QWERTY, A as Shift, J as Command, opposite-hand detection and shared timing.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
+        }
+        .sheet(isPresented: $showing) {
+            HomeRowTuningSheet(original: config, session: .live(manager.underlyingManager.serviceLifecycleCoordinator)) { expected, next in
+                guard layout == LogicalKeymap.defaultId, installed == expected else { return false }
+                await save(expected, next)
+                return installed == next
+            }
+        }
     }
 
     private var installed: HomeRowModsConfig? {
@@ -28,7 +37,7 @@ struct HomeRowTuningButton: View {
     }
 }
 
-private struct HomeRowTuningSheet: View {
+struct HomeRowTuningSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var practice: HomeRowPractice
     @State private var goal = HomeRowGoal.balance
@@ -36,14 +45,28 @@ private struct HomeRowTuningSheet: View {
     @State private var suggestion: HomeRowComparison?
     @State private var failed = false
     @State private var saving = false
+    @FocusState private var trying: Bool
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var applied = false
     @State private var original: HomeRowModsConfig
+    @State private var capsLockOn = false
+    @State private var tryout = ""
     let session: HomeRowPause
     let save: (HomeRowModsConfig, HomeRowModsConfig) async -> Bool
 
-    init(original: HomeRowModsConfig, session: HomeRowPause, save: @escaping (HomeRowModsConfig, HomeRowModsConfig) async -> Bool) {
+    static let size = CGSize(width: HomeRowPracticeStage.width, height: 560)
+
+    init(original: HomeRowModsConfig, session: HomeRowPause, practice: HomeRowPractice? = nil,
+         baseline: HomeRowComparison? = nil, suggestion: HomeRowComparison? = nil, applied: Bool = false,
+         save: @escaping (HomeRowModsConfig, HomeRowModsConfig) async -> Bool)
+    {
         _original = State(initialValue: original)
-        _practice = State(initialValue: HomeRowPractice(session: session))
+        _practice = State(initialValue: practice ?? HomeRowPractice(session: session))
+        _baseline = State(initialValue: baseline)
+        _suggestion = State(initialValue: suggestion)
+        _applied = State(initialValue: applied)
         self.session = session
         self.save = save
     }
@@ -52,119 +75,227 @@ private struct HomeRowTuningSheet: View {
         [.pausing, .typing, .restoring].contains(practice.phase) || saving
     }
 
+    /// The keyboard stays put and the sheet keeps one size: from step to step
+    /// only the words and the lights change.
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Tune Home Row Mods").font(.title2.bold())
-            switch practice.phase {
-            case .ready:
-                Picker("What would you like to improve?", selection: $goal) {
-                    Text("Overall balance").tag(HomeRowGoal.balance)
-                    Text("Accidental shortcuts").tag(HomeRowGoal.accidents)
-                    Text("Missed shortcuts").tag(HomeRowGoal.shortcuts)
-                    Text("Capital letters").tag(HomeRowGoal.capitals)
-                    Text("Delayed letters").tag(HomeRowGoal.delay)
-                }.accessibilityIdentifier("hrm-tune-goal")
-                Text("You’ll do ten short exercises, about a minute in all: type a word, or hold one key and tap another. The next key is always lit, and you can retry as often as you like.")
-                Text(
-                    "Remapping is paused while you practice, so nothing you type goes to other apps. Use a US QWERTY keyboard with Caps Lock off. Practice timings stay on this Mac, and only Home Row Mods is compared."
-                )
-                .foregroundStyle(.secondary)
-            case .pausing: ProgressView("Pausing remapping…")
-            case .typing: exercise
-            case .restoring: ProgressView("Release all keys to resume remapping…")
-            case .failed: Text("KeyPath couldn’t confirm remapping is running. Release all keys, then open Status and start remapping if it’s off.")
-            case .interrupted:
-                Text(HomeRowGuidance.interruption(practice.interruption)).font(.headline)
-                if !practice.trials.isEmpty {
-                    Text("You finished \(practice.trials.count) of \(practice.total) exercises. Continue picks up at the next one.").foregroundStyle(.secondary)
-                }
-            case .complete:
-                if failed {
-                    Text("KeyPath couldn’t verify the comparison or settings. Check Home Row Mods before trying again.")
-                } else if let baseline {
-                    comparison(baseline, title: "Before")
-                    if let suggestion {
-                        comparison(suggestion, title: applied ? "Applied" : "Suggested")
-                        Text("On Press decides when the other key goes down. On Release waits for it to come up. The timing window applies to all home row modifiers.")
-                    } else {
-                        Text("These exercises didn’t show a clear improvement. Keep your current settings.")
-                    }
-                    Text("Delay measures the first output for jet and air. Results are estimates for this practice session.").foregroundStyle(.secondary)
-                } else {
-                    ProgressView("Comparing timing settings…").task {
-                        do {
-                            let result = try await HomeRowReplay.compare(original, trials: practice.trials, goal: goal)
-                            try Task.checkCancellation()
-                            suggestion = result.1
-                            baseline = result.0
-                        } catch { failed = true }
-                        practice.discard()
-                    }
-                }
-            }
-            Divider()
-            HStack {
-                Spacer()
-                if busy {
-                    if practice.phase != .restoring, !saving {
-                        Button("Stop Practice") { practice.cancel() }.keyboardShortcut(.cancelAction).accessibilityIdentifier("hrm-tune-stop")
-                    }
-                } else {
-                    Button(applied ? "Done" : "Close") { dismiss() }.keyboardShortcut(.cancelAction).accessibilityIdentifier("hrm-tune-close")
-                    if practice.phase == .ready {
-                        Button("Start Practice") { Task { await practice.start() } }.accessibilityIdentifier("hrm-tune-start")
-                    } else if practice.phase == .interrupted {
-                        if !practice.trials.isEmpty {
-                            Button("Start Over") { practice = HomeRowPractice(session: session) }.accessibilityIdentifier("hrm-tune-start-over")
-                        }
-                        Button("Continue Practice") { Task { await practice.start() } }.accessibilityIdentifier("hrm-tune-continue")
-                    } else if !applied, baseline != nil, !failed {
-                        Button("Try Again") {
-                            baseline = nil
-                            suggestion = nil
-                            practice = HomeRowPractice(session: session)
-                        }.accessibilityIdentifier("hrm-tune-retry")
-                    }
-                    if let suggestion, !failed {
-                        Button(applied ? "Undo" : "Apply") {
-                            saving = true
-                            Task {
-                                let ok = await save(applied ? suggestion.config : original, applied ? original : suggestion.config)
-                                saving = false
-                                if ok { applied.toggle() } else { failed = true }
-                            }
-                        }.accessibilityIdentifier("hrm-tune-apply")
-                    }
-                }
-            }
+        ZStack(alignment: .bottom) {
+            backdrop
+            HomeRowPracticeStage(mode: stage)
+            content
+                .padding(.horizontal, 56)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.top, 30)
+                .padding(.bottom, HomeRowPracticeStage.height - 62)
+            corners
         }
-        .padding(24).frame(width: 520, alignment: .leading)
+        .frame(width: Self.size.width, height: Self.size.height)
         .interactiveDismissDisabled(busy)
         .onDisappear { practice.cancel() }
     }
 
-    private var exercise: some View {
-        VStack(spacing: 14) {
-            HomeRowExerciseView(trial: practice.current, slip: practice.slip, slips: practice.slips, finished: practice.trials.count, total: practice.total)
-            Text("Remapping is paused, so no letters appear. Press Escape to stop.").font(.caption).foregroundStyle(.secondary)
-        }
-        .background { PracticeField(practice: practice) }
-        // The limit restarts with every key, so reading an exercise twice is fine.
-        .task(id: practice.activity) {
-            do { try await ContinuousClock().sleep(for: .seconds(90)); practice.cancel(.idle) }
-            catch { return }
+    private var backdrop: some View {
+        let palette = KeyboardStagePalette(displayMode: .init(
+            appearance: colorScheme == .dark ? .dark : .light,
+            reduceMotion: false, reduceTransparency: reduceTransparency, increaseContrast: contrast == .increased
+        ))
+        return palette.backgroundBottom.color.accessibilityHidden(true)
+    }
+
+    private var stage: HomeRowPracticeStage.Mode {
+        switch practice.phase {
+        case .ready: .homeRow
+        case .pausing: .hands
+        case .typing: .exercise(practice.current.exercise, count: practice.current.count, held: practice.current.held)
+        case .complete: suggestion == nil && baseline == nil ? .resting : .homeRow
+        case .restoring, .interrupted, .failed: .resting
         }
     }
 
-    private func comparison(_ item: HomeRowComparison, title: LocalizedStringKey) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(title).bold()
-                Spacer()
-                Text("\(item.config.oppositeHandMode.displayName) · \(item.config.timing.holdDelay) ms")
+    /// Leaving is always in the same corner and never competes with the step.
+    private var corners: some View {
+        HStack {
+            if busy {
+                if practice.phase != .restoring, !saving {
+                    Button("Stop") { practice.cancel() }.accessibilityIdentifier("hrm-tune-stop")
+                        .keyboardShortcut(.cancelAction)
+                }
+            } else if !applied || failed {
+                Button("Close") { dismiss() }.accessibilityIdentifier("hrm-tune-close").keyboardShortcut(.cancelAction)
             }
-            Text("Word errors \(item.score.accidents)/4 · Missed shortcuts \(item.score.missed)/2")
-            Text("Capital errors \(item.score.capitals)/4 · Average delay \(item.score.delay) ms")
+            Spacer()
+            if practice.phase == .typing {
+                HomeRowPracticeProgress(finished: practice.trials.count, total: practice.total)
+            }
         }
+        .buttonStyle(.plain).foregroundStyle(.secondary)
+        .padding(20)
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch practice.phase {
+        case .ready:
+            HomeRowTuningMessage(title: "What gets in your way?", detail: Text("Pick one, then type what lights up for about a minute.")) {
+                if capsLockOn {
+                    Text("Caps Lock is on. Press it once to turn it off.").foregroundStyle(.orange)
+                }
+                answers
+            }
+            .onModifierKeysChanged(mask: .capsLock, initial: true) { _, keys in capsLockOn = keys.contains(.capsLock) }
+        case .pausing:
+            HomeRowTuningMessage(title: "Hands on the home row", detail: Text("Index fingers on F and J. Remapping pauses while you practice.")) {}
+        case .typing: exercise
+        case .restoring:
+            HomeRowTuningMessage(title: "Lift your hands", detail: Text("Remapping comes back when every key is up.")) {}
+        case .failed:
+            HomeRowTuningMessage(
+                title: "Remapping may be off",
+                detail: Text("KeyPath couldn’t confirm remapping is running. Release all keys, then open Status and start remapping if it’s off.")
+            ) {}
+        case .interrupted:
+            HomeRowTuningMessage(title: "Paused", detail: Text(HomeRowGuidance.interruption(practice.interruption))) {
+                HStack(spacing: 12) {
+                    if !practice.trials.isEmpty {
+                        secondary("Start Over", id: "hrm-tune-start-over") { practice = HomeRowPractice(session: session) }
+                    }
+                    primary("Continue", id: "hrm-tune-continue") { Task { await practice.start() } }
+                }
+            }
+        case .complete: outcome
+        }
+    }
+
+    @ViewBuilder
+    private var outcome: some View {
+        if failed {
+            HomeRowTuningMessage(
+                title: "Something changed",
+                detail: Text("KeyPath couldn’t verify the comparison or settings. Check Home Row Mods before trying again.")
+            ) {}
+        } else if applied {
+            tryIt
+        } else if let baseline {
+            HomeRowTuningMessage(
+                title: suggestion == nil ? "Your timing already fits" : "Found a better fit",
+                detail: Text(HomeRowGuidance.outcome(baseline.score, suggestion?.score))
+            ) {
+                HStack(spacing: 12) {
+                    secondary("Practice Again", id: "hrm-tune-retry") {
+                        self.baseline = nil
+                        suggestion = nil
+                        practice = HomeRowPractice(session: session)
+                    }
+                    if suggestion != nil { primary("Use This Timing", id: "hrm-tune-apply") { apply() } }
+                }
+            }
+        } else {
+            HomeRowTuningMessage(title: "Comparing", detail: Text("Replaying what you typed with other timings.")) {}
+                .task { await compare() }
+        }
+    }
+
+    /// Each answer starts the practice, so there is nothing to set first.
+    private var answers: some View {
+        HStack(spacing: 10) {
+            answer("Accidental shortcuts", .accidents, id: "accidents")
+            answer("Missed shortcuts", .shortcuts, id: "shortcuts")
+            answer("Capital letters", .capitals, id: "capitals")
+            answer("Slow letters", .delay, id: "delay")
+            answer("Not sure", .balance, id: "balance")
+        }
+        .fixedSize()
+    }
+
+    private func answer(_ title: LocalizedStringKey, _ choice: HomeRowGoal, id: String) -> some View {
+        Button {
+            goal = choice
+            Task { await practice.start() }
+        } label: {
+            Text(title).font(.body.weight(.medium)).padding(.horizontal, 14).padding(.vertical, 9)
+                .background(Capsule().fill(Color.primary.opacity(0.08)))
+                .overlay(Capsule().strokeBorder(Color.primary.opacity(0.14)))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("hrm-tune-start-\(id)")
+    }
+
+    /// The saved timing is live here, so this is the real thing, not practice.
+    private var tryIt: some View {
+        VStack(spacing: 14) {
+            TextField("Try it here", text: $tryout)
+                .textFieldStyle(.plain)
+                .font(.system(size: 44, weight: .semibold, design: .rounded))
+                .multilineTextAlignment(.center)
+                .focused($trying)
+                .onAppear { trying = true }
+                .accessibilityIdentifier("hrm-tune-tryout")
+            Text("Your new timing is on. Hold A and tap I for a capital.").font(.title3).foregroundStyle(.secondary)
+            HStack(spacing: 12) {
+                secondary("Undo", id: "hrm-tune-undo") { apply() }
+                primary("Done", id: "hrm-tune-done") { dismiss() }.keyboardShortcut(.cancelAction)
+            }
+            .padding(.top, 6)
+        }
+    }
+
+    private func primary(_ title: LocalizedStringKey, id: String, action: @escaping () -> Void) -> some View {
+        Button(title, action: action).buttonStyle(.borderedProminent).controlSize(.large)
+            .disabled(saving).accessibilityIdentifier(id)
+    }
+
+    private func secondary(_ title: LocalizedStringKey, id: String, action: @escaping () -> Void) -> some View {
+        Button(title, action: action).buttonStyle(.bordered).controlSize(.large)
+            .disabled(saving).accessibilityIdentifier(id)
+    }
+
+    private func apply() {
+        guard let suggestion else { return }
+        saving = true
+        Task {
+            let ok = await save(applied ? suggestion.config : original, applied ? original : suggestion.config)
+            saving = false
+            if ok { applied.toggle() } else { failed = true }
+        }
+    }
+
+    private func compare() async {
+        do {
+            let result = try await HomeRowReplay.compare(original, trials: practice.trials, goal: goal)
+            try Task.checkCancellation()
+            suggestion = result.1
+            baseline = result.0
+            // The timings have done their job; don't keep them.
+            practice.discard()
+        } catch is CancellationError {
+        } catch { failed = true }
+    }
+
+    private var exercise: some View {
+        HomeRowExerciseView(trial: practice.current, slip: practice.slip, slips: practice.slips, finished: practice.trials.count, total: practice.total)
+            .background { PracticeField(practice: practice) }
+            // The limit restarts with every key, so reading an exercise twice is fine.
+            .task(id: practice.activity) {
+                do { try await ContinuousClock().sleep(for: .seconds(90)); practice.cancel(.idle) }
+                catch { return }
+            }
+    }
+}
+
+/// One thought: a headline, a line, and whatever there is to press.
+struct HomeRowTuningMessage<Actions: View>: View {
+    let title: LocalizedStringKey
+    let detail: Text
+    @ViewBuilder let actions: Actions
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Text(title).font(.system(size: 38, weight: .semibold, design: .rounded)).accessibilityAddTraits(.isHeader)
+            detail.font(.title3).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 14) { actions }.padding(.top, 10)
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: 560)
     }
 }
