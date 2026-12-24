@@ -26,6 +26,32 @@ General owns app preferences and shared permissions. Rules owns keyboard behavio
 4. Use [the Mapper verification plan](mapper-1.7-testing.md) to establish recording parity before retiring the separate Input Capture Experiment. Preserve the two-box editor and select the added behavior row immediately.
 5. Retire broad AI Config Generation controls. Keep narrowly scoped, opt-in repair only if a reviewable change can be shown, with a way to delete stored keys. Retire generic plugin management while Insights is the only concrete use.
 
+### Move Leader Key and the advanced tools out of General
+
+Added December 24, 2026. Do both in one release, so settings move once. 1.6 splits the overlay settings into an On Screen tab. Once these two groups also leave, General holds only startup and updates. It needs no redesign of its own.
+
+![Mockup of the Leader Key options in Rules, left, and the Advanced tab, right](settings-1.7-leader-advanced.png)
+
+**Leader Key moves to Rules.** It changes how keys behave, and Rules is where people set up Leader shortcuts.
+
+- Replace the **While held** / **One key** control with two pictures. Each shows the Leader key and the keys that work with it. Name the Leader key the person chose, not always Space.
+- Put **Leader hold delay** under the pictures and keep Short, Medium, Long and Custom.
+- When releasing Leader starts a sequence, Navigation always works while held. Explain that in place of the pictures, as General does today.
+- Keep saving each change together with its generated configuration, and restore the old choice if that fails.
+
+**Repair/Remove becomes Advanced.** Use one plain list: Simulator, Scripts & Links, Virtual Keys, Logs & Diagnostics and Backups. Uninstall goes last, in its own group.
+
+- Rows open the same sheets and windows as today. No option is removed.
+- Uninstall must stay easy to find without searching.
+- This tab still owns recovery. Status keeps fixing problems in place and links here only when it can't.
+
+**Acceptance**
+
+- Saved Leader choices survive the update with an identical generated configuration.
+- Existing links, menu commands, the command palette and `keypath://settings/repair` still open the right place. `keypath://settings/logs` opens Advanced.
+- Both pictures work with the keyboard and VoiceOver, in light and dark.
+- The [General settings](../../guides/general-settings.md), [Leader key](../../guides/leader-key.md) and [tap-hold](../../guides/tap-hold.md) guides name the new locations when the release ships.
+
 ## Research without a release commitment
 
 - **Keyboard attribution** stays off by default. Investigate simultaneous devices, app plus keyboard restrictions and reconnects under ADR 048. A logging experiment alone cannot justify enabling scoped routing.
