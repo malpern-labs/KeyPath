@@ -1,4 +1,4 @@
-"""Run trusted, pushed KeyPath revisions from the Air. Never deploy or send input."""
+"""Run trusted, pushed KeyPath revisions from either Mac. Never deploy or send input."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import json
@@ -16,29 +16,48 @@ else:
     from evaluate import grades
 
 WORKER = Path(__file__).with_name("worker.py")
-HOSTS = {"air": None, "mini": "malpern@mini", "linux": "linux"}
+HOSTS = {"air": "air", "mini": "malpern@mini", "linux": "linux"}
 
 
-def command(host, *args):
-    if host == "air":
+def controller(name=None):
+    """Which Mac this is. Never guess: the wrong answer would skip SSH to the other Mac."""
+    if name is None:
+        name = sp.check_output(["/usr/sbin/scutil", "--get", "LocalHostName"], text=True, timeout=5)
+    name = name.strip().lower()
+    if name not in ("air", "mini"):
+        raise ValueError(f"run this from the Air or the Mini, not {name!r}")
+    return name
+
+
+def command(host, local, *args):
+    if host == local:
         return [sys.executable, "-B", str(WORKER), *args]
     return ["ssh", "-T", "-oBatchMode=yes", "-oConnectTimeout=5", "-oServerAliveInterval=15",
             "-oServerAliveCountMax=3", HOSTS[host], shlex.join(["/usr/bin/python3", "-B", "-", *args])]
 
 
-def probe(host):
+def probe(host, local):
     try:
-        result = sp.check_output(command(host, "status"), input=WORKER.read_bytes(), timeout=24,
+        result = sp.check_output(command(host, local, "status"), input=WORKER.read_bytes(), timeout=24,
                                  stderr=sp.DEVNULL)
         return json.loads(result)
     except (OSError, sp.SubprocessError, ValueError) as exc:
         return {"unavailable": type(exc).__name__}
 
 
-def choose(job, hosts):
+def power_hold(name, data):
+    """Why the Air must not take automatic work, or None. The Mini has no battery."""
+    if name != "air" or "unavailable" in data or data.get("power") == "ac":
+        return None
+    return "on battery" if data.get("power") == "battery" else "power state unknown"
+
+
+def choose(job, hosts, allow_battery=False):
     scores = {}
     for name, data in hosts.items():
         if (job == "portable") != (name == "linux") or "unavailable" in data:
+            continue
+        if power_hold(name, data) and not allow_battery:
             continue
         if data["pressure"] != 1 or data["memoryFree"] < 20 or data["load"] >= 1.5:
             continue
@@ -62,10 +81,11 @@ def combined(codes):
     return next((code for code in codes if code not in (0, 75)), max(codes))
 
 
-def dispatch(job, args, sha, ref, ledger, batch, observe=probe, launch=sp.Popen):
+def dispatch(job, args, sha, ref, ledger, batch, observe=None, launch=sp.Popen):
+    observe = observe or (lambda name: probe(name, args.controller))
     started = time.monotonic()
     run = uuid.uuid4().hex
-    host, rc, waits, slot = None, 75, 0, None
+    host, rc, waits, slot, noted = None, 75, 0, None, None
 
     stages = {}
 
@@ -74,14 +94,19 @@ def dispatch(job, args, sha, ref, ledger, batch, observe=probe, launch=sp.Popen)
                              elapsed=round(time.monotonic()-started, 3), stage=stage, **extra)
         append(ledger, **stages[stage])
 
-    event("requested", implemented=args.implemented, filter=args.filter)
+    event("requested", implemented=args.implemented, filter=args.filter, controller=args.controller)
     try:
         names = ["linux"] if job == "portable" else ["mini", "air"]
         while True:
             with ThreadPoolExecutor() as pool:
                 readings = dict(zip(names, pool.map(observe, names)))
-            host = choose(job, readings)
-            event("sample", readings=readings)
+            host = choose(job, readings, args.allow_battery)
+            held = {name: why for name in names if (why := power_hold(name, readings[name]))}
+            event("sample", readings=readings, held=held, allowBattery=args.allow_battery)
+            if held and held != noted:
+                noted = held
+                print(job, *(f"{name}: {why}, {'used anyway' if args.allow_battery else 'skipped'}"
+                             for name, why in held.items()), file=sys.stderr)
             if host:
                 break
             left = args.wait - (time.monotonic() - started)
@@ -93,7 +118,7 @@ def dispatch(job, args, sha, ref, ledger, batch, observe=probe, launch=sp.Popen)
         event("dispatch")
         print(job, host, sha, flush=True)
         rc = 1
-        with WORKER.open() as source, launch(command(host, job, sha, ref, args.filter),
+        with WORKER.open() as source, launch(command(host, args.controller, job, sha, ref, args.filter),
                                                stdin=source, stdout=sp.PIPE, text=True,
                                                errors="replace") as child:
             for line in child.stdout:
@@ -117,10 +142,16 @@ def main():
     parser.add_argument("job", choices=["status", "portable", "focused", "full", "verify"])
     parser.add_argument("--filter", default="")
     parser.add_argument("--wait", type=int, default=60)
+    parser.add_argument("--allow-battery", action="store_true",
+                        help="let the Air take work on battery or when its power state is unknown")
     args = parser.parse_args()
+    try:
+        args.controller = controller()
+    except (OSError, sp.SubprocessError, ValueError) as error:
+        parser.error(f"cannot tell which Mac this is: {error}")
     if args.job == "status":
         with ThreadPoolExecutor() as pool:
-            print(json.dumps(dict(zip(HOSTS, pool.map(probe, HOSTS))), indent=2))
+            print(json.dumps(dict(zip(HOSTS, pool.map(lambda host: probe(host, args.controller), HOSTS))), indent=2))
         return 0
     if bool(args.filter) != (args.job == "focused"):
         parser.error("supply --filter only for focused checks")

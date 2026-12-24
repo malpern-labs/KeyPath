@@ -42,9 +42,10 @@ release path for ordinary UI/code iteration.
 - Use Linux for portable checks and log analysis. The verified checkout and
   commands are in the [development workflow](docs/ITERATION_WORKFLOW.md).
 
-For trusted, clean, pushed task branches on the Air, use
-`python3 -B Scripts/fleet/fleet.py verify` for the full safe gate and concurrent
-Linux checks. See [scheduling and fixture reservations](docs/ITERATION_WORKFLOW.md#scheduling-a-committed-change).
+When a change needs the full local gate (see below), run
+`python3 -B Scripts/fleet/fleet.py verify` from the Air or the Mini on a trusted,
+clean, pushed task branch. It picks the less busy Mac, skips the Air on battery
+and runs the Linux checks at the same time. See [scheduling and fixture reservations](docs/ITERATION_WORKFLOW.md#scheduling-a-committed-change).
 Keep local incremental tests under build-slot. Use the shared controller
 reservation for physical harnesses and preserve every per-input safety check.
 
@@ -96,12 +97,19 @@ Notes:
 - Use Poltergeist only for focused single-agent Swift/UI iteration:
   `poltergeist start`, edit, then `poltergeist wait keypath`. Stop it before
   release work, runtime/service work, broad tests, or parallel agents.
-- Before opening a code PR, run the full safe gate once with
-  `./Scripts/test-full.sh` (or `KEYPATH_SNAPSHOTS=1 ./Scripts/run-tests-safe.sh`).
-  Use focused tests while iterating. For docs-only changes, check affected
-  paths and links and run the review gate. The CI docs classifier determines
-  whether the PR needs the macOS jobs.
-- Before that final broad gate and before opening/watching a PR, fetch
+- Before opening a code PR, run the focused tests for what you changed, then
+  `./Scripts/pre-push-check.py`. It takes seconds and runs the quick checks CI
+  runs: no sleeps in tests, accessibility identifiers, string catalog and
+  SwiftFormat. The string check needs a Debug build of your latest source and
+  fails when there isn't one. GitHub runs the full suite on the PR and again in
+  the merge queue, so a full local run is not required.
+- Do run the full gate locally once, with `./Scripts/test-full.sh` or
+  `fleet.py verify`, before a PR that changes the engine or host bridge,
+  install or repair, the runtime lifecycle, or the test runner and shared test
+  support. Those failures are slow to diagnose from CI.
+- For docs-only changes, check affected paths and links and run the review gate.
+  The CI docs classifier determines whether the PR needs the macOS jobs.
+- Before those final checks and before opening/watching a PR, fetch
   `origin/master` and confirm the branch is current:
   `git rev-list --left-right --count origin/master...HEAD` should report `0` as
   the first number. If not, rebase or merge first so CI and review run only once
@@ -212,9 +220,8 @@ Notes:
   Reply once in the PR if a decision needs recording. GitHub `claude-review`
   comments only when it finds a blocking defect; a passing check with no
   comment is its approval.
-- Before pushing, run the quick checks CI runs, so they fail locally in seconds:
-  `./Scripts/lint-no-sleep.sh`, `python3 Scripts/check-accessibility.py`, and
-  `./Scripts/l10n/sync-strings.sh --check` after a Debug build.
+- Before pushing, run `./Scripts/pre-push-check.py` so those checks fail locally
+  in seconds instead of after a full CI run.
 - Merge with `gh pr merge <n> --auto --merge`. Once `build-and-test` and
   `code-quality` pass on the PR, it joins `master`'s merge queue (enabled
   2026-11-21, after the repository moved to the malpern-labs organization).
@@ -241,8 +248,9 @@ Notes:
 
 - Prefer targeted tests while iterating:
   `swift test --filter <TestClassOrMethod>`
-- Run the full Swift suite for code PRs, release candidates, and broad
-  shared-code changes.
+- Run the full Swift suite locally for release candidates and the riskier
+  changes listed under [Inner Loop](#1-inner-loop-local-development). GitHub
+  runs it for every code PR.
 - Run every `swift build`, `swift test` and other multi-minute compile through
   `build-slot` (installed from dotfiles on the maintainer's Macs; where it is
   not installed, run the command directly):

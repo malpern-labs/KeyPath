@@ -290,7 +290,7 @@ git pull --ff-only origin master
     </div>
     <div class="ref-row">
       <div class="ref-key">Before push</div>
-      <div class="ref-val">Run <code>./Scripts/test-full.sh</code>. The pre-push hook uses this same safe path.</div>
+      <div class="ref-val">Run focused tests and <code>./Scripts/pre-push-check.py</code>. GitHub runs the full suite. Run <code>./Scripts/test-full.sh</code> first for engine, install or repair, runtime lifecycle and test-runner changes.</div>
     </div>
     <div class="ref-row">
       <div class="ref-key">After merge</div>

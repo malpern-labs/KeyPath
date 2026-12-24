@@ -7,7 +7,7 @@ import subprocess
 import sys
 import unittest
 
-MODULES = ("test_runner_arguments", "test_runner_summary", "test_test_deadline", "test_test_bridge", "test_bridge_cache", "test_quick_deploy", "test_verify_keypath_relaunch", "test_publish_guides")
+MODULES = ("test_runner_arguments", "test_runner_summary", "test_test_deadline", "test_test_bridge", "test_bridge_cache", "test_quick_deploy", "test_verify_keypath_relaunch", "test_publish_guides", "test_pre_push_check")
 
 
 def case_ids(suite):
