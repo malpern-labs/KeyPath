@@ -1,10 +1,44 @@
 # Shortcut hints
 
-The [sequence editor](../../guides/sequences.md) saves complete paths and
-one-shot destinations. Shared prefixes form the branches. The destination
-rule owns its key mappings. The HUD has no editable copy of this tree.
+The [sequence editor](../../guides/sequences.md) projects one draft of
+SequencesConfig into an outline. A named group labels a shared prefix.
+Only complete paths compile into defseq. Each ends in a typed KeyAction
+or a one-shot link to an enabled layer. The editor and HUD use the same
+ShortcutCatalog for labels and ShortcutHUDView for the preview. Practice
+only changes local selection and never invokes actions.
+
+When a command reuses a suppressed path key, Kanata can still count the
+key as down in the matching tick. For example, binding W C to Copy can
+emit Command alone. In this case the generator uses a single-action
+tap dance on the virtual destination. It resolves on the next engine
+tick and emits the whole chord before the next queued letter. A macro
+would let other input arrive before the modifier releases.
+
+A linked layer inherits its original mappings. The first local edit causes
+the generator to emit a private one-shot layer for this path. It reuses the
+resolved outputs for unchanged or moved keys, including their modifier
+variants. The saved data records only moves, removals and replacements.
+Restoring the link removes those edits. Holding Leader and other links
+continue to use the original layer. Quick Launcher retains its own editor.
+The keyboard overlay reads the private layer's actual mappings, labels
+it **Leader Shortcuts**, and leaves it out of the layer picker.
+
+The new editor reads existing layer links. A build from before the tree
+editor cannot decode groups or direct actions, and would ignore local
+overrides. Restore a matching rules backup before rolling back the app.
+
+Handwritten paths come from the existing preservation guard and remain
+read-only. A shared parent stays in place while adjacent managed children
+remain editable. The save pipeline rechecks the source and validates the
+combined configuration independently of the editor.
 
 ## Entering the tree
+
+The Sequences row and its **Edit Tree…** button open the same editor.
+Sequences is a registered pack, so the expandable row content never
+appears. Pack entry points, including the command palette, route to
+`keypath://settings/rules/leader-shortcuts` through Settings navigation.
+The ordinary `settings/rules/sequences` link still focuses the row.
 
 The generator binds a single Leader. When there are active editor paths,
 Caps Lock, Right Control and Right Option start matching on tap. Their

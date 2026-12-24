@@ -27,7 +27,7 @@ struct RulesTabView: View {
     @State var homeRowModsEditState: HomeRowModsEditState?
     @State var homeRowLayerTogglesEditState: HomeRowLayerTogglesEditState?
     @State var chordGroupsEditState: ChordGroupsEditState?
-    @State var sequencesEditState: SequencesEditState?
+    @Binding var sequencesEditState: SequencesEditState?
     @State var appKeymaps: [AppKeymap] = []
     @State var isKindaVimInstalled = false
     @State var isKeystrokeHistoryInstalled = false
@@ -560,9 +560,20 @@ struct RulesTabView: View {
         .sheet(item: $sequencesEditState) { editState in
             let collection = kanataManager.ruleCollections.first { $0.id == editState.collection.id } ?? editState.collection
             SequencesModalView(
-                config: editState.draft ?? collection.configuration.sequencesConfig ?? SequencesConfig(),
+                config: collection.configuration.sequencesConfig ?? SequencesConfig(),
+                draft: editState.draft,
                 leaderInstruction: sequenceInstruction,
-                availableLayers: KanataConfiguration.sequenceLayers(in: kanataManager.ruleCollections + kanataManager.customRules.asRuleCollections()),
+                leaderGesture: sequenceGesture,
+                collections: kanataManager.ruleCollections + kanataManager.customRules.asRuleCollections(),
+                configPath: kanataManager.configPath,
+                onOpenRule: { id in
+                    let target = kanataManager.customRules.contains { $0.id.uuidString == id } ? "custom-rules" : id
+                    sequencesEditState = nil
+                    NotificationCenter.default.post(
+                        name: .openSettingsRules, object: nil,
+                        userInfo: [SettingsNavigationUserInfo.ruleCollectionTarget: target]
+                    )
+                },
                 onSave: { newConfig in
                     // The prerequisite dialog uses this same sheet host.
                     // If it is cancelled, reopen the unsaved draft.
@@ -722,7 +733,8 @@ struct RulesTabView: View {
             return
         }
 
-        guard let collection = allCollections.first(where: { collectionMatchesNavigationTarget($0, target: target) }) else {
+        let destination = target == SequencesEditState.navigationTarget ? RuleCollectionIdentifier.sequences.uuidString : target
+        guard let collection = allCollections.first(where: { collectionMatchesNavigationTarget($0, target: destination) }) else {
             AppLogger.shared.log("⚠️ [Rules] Could not find collection for settings target: \(target)")
             return
         }

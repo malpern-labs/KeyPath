@@ -192,7 +192,7 @@ final class HardViewSnapshotTests: ScreenshotTestCase {
 
     func testRulesTabView() async throws {
         let vm = try await MockFactories.rulesTabKanataViewModel()
-        let view = RulesTabView()
+        let view = RulesTabView(sequencesEditState: .constant(nil))
             .environment(vm)
             .frame(width: 680, height: 700)
         assertDocScreenshot(of: view, size: DocSize.settingsTab, named: "settings-rules-tab")

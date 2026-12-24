@@ -351,7 +351,9 @@ final class ContextHUDController {
             return cached
         }
         let generation = catalogGeneration
-        let all = await RuleCollectionStore.shared.loadCollections()
+        let rules = await RuleCollectionStore.shared.loadCollections()
+        let custom = await CustomRulesStore.shared.loadRules()
+        let all = rules + custom.asRuleCollections()
         guard !Task.isCancelled, generation == catalogGeneration else { return nil }
         let enabled = all.filter(\.isEnabled)
         cachedEnabledCollections = enabled

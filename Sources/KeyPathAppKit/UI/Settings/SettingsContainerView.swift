@@ -36,6 +36,7 @@ enum SettingsTab: Hashable, CaseIterable {
 struct SettingsContainerView: View {
     @Environment(KanataViewModel.self) var kanataManager
     @State private var showingCapsWord = false
+    @State private var sequencesEditState: SequencesEditState?
     @State private var selection: SettingsTab = .status
 
     var body: some View {
@@ -49,7 +50,7 @@ struct SettingsContainerView: View {
                 }
                 .tag(SettingsTab.status)
 
-            RulesTabView()
+            RulesTabView(sequencesEditState: $sequencesEditState)
                 .tabItem {
                     Label("Rules", systemImage: "list.bullet")
                         .accessibilityIdentifier("settings-tab-rules")
@@ -146,6 +147,9 @@ struct SettingsContainerView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .openSettingsRules)) { notification in
             selection = .rules
+            if sequencesEditState == nil {
+                sequencesEditState = SequencesEditState.requested(from: notification.userInfo, collections: kanataManager.ruleCollections)
+            }
             SettingsNavigationCoordinator.shared.clearIfMatches(.openSettingsRules)
             AppLogger.shared.log("🎯 [Settings] Selected Rules tab target=\(notification.userInfo?[SettingsNavigationUserInfo.ruleCollectionTarget] as? String ?? "none")")
         }

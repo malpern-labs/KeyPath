@@ -28,14 +28,21 @@ extension RulesTabView {
         KeyDisplayFormatter.nameWithSymbol(currentLeaderKey)
     }
 
+    var sequenceGesture: String {
+        let leader = services.preferences.leaderKeyPreference
+        guard leader.enabled else { return String(localized: "Off") }
+        let key = KeyDisplayFormatter.nameWithSymbol(leader.key)
+        return leader.opensSequencesOnTap ? String(localized: "Tap \(key)") : String(localized: "Hold and release \(key)")
+    }
+
     var sequenceInstruction: String {
         let leader = services.preferences.leaderKeyPreference
         guard leader.enabled else { return String(localized: "Turn on Leader Key in Rules to use your sequences.") }
         let key = KeyDisplayFormatter.nameWithSymbol(leader.key)
         if leader.opensSequencesOnTap {
-            return String(localized: "Tap \(key), then type the keys below. Hold it for Navigation.")
+            return String(localized: "Tap \(key), then type the path. Hold it for Navigation.")
         }
-        return String(localized: "Hold \(key) and release it, then type the keys below. A quick tap still types normally.")
+        return String(localized: "Hold and release \(key), then type the path. A quick tap still types normally.")
     }
 
     /// Generate a dynamic description for collections

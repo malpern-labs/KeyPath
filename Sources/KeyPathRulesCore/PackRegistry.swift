@@ -776,7 +776,7 @@ public enum PackRegistry {
         id: "com.keypath.pack.sequences",
         version: "1.0.0",
         name: String(localized: "Sequences"),
-        tagline: String(localized: "Type a short sequence to use a layer for one key press"),
+        tagline: String(localized: "Edit your Leader shortcut tree and practice key sequences"),
         shortDescription:
         String(
             localized: "Start with your Leader key, then type a path. With the Navigation preset, press N then H to move left. Pause to see the next keys."

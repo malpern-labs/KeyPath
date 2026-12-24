@@ -592,6 +592,16 @@
         }
       }
     },
+    "%@  ·  %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@  ·  %2$@"
+          }
+        }
+      }
+    },
     "%@ — Unsupported" : {
       "localizations" : {
         "ja" : {
@@ -730,6 +740,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ + %2$@"
+          }
+        }
+      }
+    },
+    "%@ already belongs to %@. Try another key." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ already belongs to %2$@. Try another key."
           }
         }
       }
@@ -1425,6 +1445,9 @@
           }
         }
       }
+    },
+    "%@ overlaps a handwritten shortcut. Choose a different path." : {
+
     },
     "%@ overlaps with %@" : {
       "localizations" : {
@@ -3256,6 +3279,7 @@
       }
     },
     "• Paths can share a start, like G → N and G → W. A complete path can’t start another one." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -3266,6 +3290,7 @@
       }
     },
     "• Type the full path right away, or pause to see the next keys." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -3276,6 +3301,7 @@
       }
     },
     "• Your Leader key also starts handwritten sequences in your config file." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -3533,6 +3559,7 @@
       }
     },
     "+ %lld more" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -3684,6 +3711,9 @@
           }
         }
       }
+    },
+    "⌘F" : {
+
     },
     "⌥ Option" : {
       "localizations" : {
@@ -4504,6 +4534,9 @@
         }
       }
     },
+    "A group can’t move inside itself." : {
+
+    },
     "A is your Shift key, so this is a capital I." : {
       "localizations" : {
         "ja" : {
@@ -4589,6 +4622,9 @@
           }
         }
       }
+    },
+    "A layer already uses this shortcut’s private name." : {
+
     },
     "A layer key that also does something else cannot be imported" : {
 
@@ -4882,6 +4918,9 @@
         }
       }
     },
+    "Actions for %@" : {
+
+    },
     "Activate %@" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -5173,6 +5212,12 @@
         }
       }
     },
+    "Add a shortcut to %@ before saving." : {
+
+    },
+    "Add a shortcut to %@ or remove the link." : {
+
+    },
     "Add action" : {
       "localizations" : {
         "ja" : {
@@ -5350,6 +5395,7 @@
       }
     },
     "Add key to sequence" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -5420,6 +5466,7 @@
       }
     },
     "Add new sequence" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -5441,6 +5488,7 @@
       }
     },
     "Add Preset" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -5467,6 +5515,7 @@
       }
     },
     "Add preset sequence" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -5523,6 +5572,7 @@
       }
     },
     "Add Sequence" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -5541,6 +5591,9 @@
           }
         }
       }
+    },
+    "Add Shortcut…" : {
+
     },
     "Add shortcuts below" : {
       "localizations" : {
@@ -5585,6 +5638,12 @@
         }
       }
     },
+    "Add to %@" : {
+
+    },
+    "Add to Group" : {
+
+    },
     "Add Triple Tap, etc." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -5601,6 +5660,9 @@
           }
         }
       }
+    },
+    "Add under Leader" : {
+
     },
     "Add URL" : {
       "localizations" : {
@@ -6079,6 +6141,7 @@
       }
     },
     "Allows longer pauses while learning, but incomplete sequences stay pending longer." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -6117,6 +6180,9 @@
           }
         }
       }
+    },
+    "Also used by…" : {
+
     },
     "alternate buffer" : {
       "comment" : "Vim command meaning, shown next to its keys",
@@ -6535,9 +6601,6 @@
           }
         }
       }
-    },
-    "App Launcher" : {
-
     },
     "App launches and switches" : {
       "localizations" : {
@@ -7309,6 +7372,7 @@
       }
     },
     "Balances comfortable entry with a short wait after incomplete sequences." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -8045,6 +8109,7 @@
       }
     },
     "Cancel changes" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -8844,6 +8909,15 @@
         }
       }
     },
+    "Change Action" : {
+
+    },
+    "Change action (⌘K)" : {
+
+    },
+    "Change Action…" : {
+
+    },
     "Change in System Settings" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -8854,6 +8928,21 @@
           }
         }
       }
+    },
+    "Change key" : {
+
+    },
+    "Change Key" : {
+
+    },
+    "Change key for %@" : {
+
+    },
+    "Change Key…" : {
+
+    },
+    "Change linked layer" : {
+
     },
     "Change..." : {
       "localizations" : {
@@ -9075,6 +9164,9 @@
         }
       }
     },
+    "Check the name, keys and action for %@." : {
+
+    },
     "Check your current Home Row Mods settings and try again." : {
 
     },
@@ -9234,7 +9326,17 @@
         }
       }
     },
+    "Choose a group that isn’t a linked layer." : {
+
+    },
+    "Choose a group." : {
+
+    },
+    "Choose a Key" : {
+
+    },
     "Choose a key in the path" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -9313,6 +9415,9 @@
           }
         }
       }
+    },
+    "Choose a shortcut for this linked layer." : {
+
     },
     "Choose a shortcut to delete a word." : {
       "localizations" : {
@@ -9503,6 +9608,9 @@
         }
       }
     },
+    "Choose an application with a bundle identifier." : {
+
+    },
     "Choose an icon image" : {
       "localizations" : {
         "ja" : {
@@ -9512,6 +9620,9 @@
           }
         }
       }
+    },
+    "Choose another application." : {
+
     },
     "Choose App" : {
       "comment" : "Confirmation button in the onboarding application file picker.",
@@ -9663,6 +9774,9 @@
           }
         }
       }
+    },
+    "Choose one to add it to your tree. You can change any key before saving." : {
+
     },
     "Choose output" : {
       "localizations" : {
@@ -10518,6 +10632,7 @@
       }
     },
     "Close sequences modal" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -11448,6 +11563,9 @@
         }
       }
     },
+    "Contains a handwritten shortcut. This group stays in place." : {
+
+    },
     "Context HUD List" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -12112,6 +12230,9 @@
         }
       }
     },
+    "Create Group" : {
+
+    },
     "Create multi-key combinations for faster navigation and editing" : {
       "localizations" : {
         "ja" : {
@@ -12713,6 +12834,7 @@
       }
     },
     "Customize sequences" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -12747,6 +12869,9 @@
           }
         }
       }
+    },
+    "Customized" : {
+
     },
     "Cut" : {
       "comment" : "Key or shortcut label\nSystem action or shortcut name",
@@ -13221,6 +13346,7 @@
       }
     },
     "Delete sequence" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -13320,6 +13446,7 @@
       }
     },
     "Description (Optional)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -13737,6 +13864,12 @@
           }
         }
       }
+    },
+    "Discard Changes" : {
+
+    },
+    "Discard changes?" : {
+
     },
     "Disconnected" : {
       "localizations" : {
@@ -14194,6 +14327,9 @@
         }
       }
     },
+    "Each key restarts the pause. When it runs out, the shortcut closes." : {
+
+    },
     "Each opens an app, website or folder, or runs a script, when you press its key." : {
       "localizations" : {
         "ja" : {
@@ -14321,6 +14457,9 @@
         }
       }
     },
+    "Edit Leader shortcut tree" : {
+
+    },
     "Edit mapping for %@" : {
       "localizations" : {
         "ja" : {
@@ -14330,6 +14469,9 @@
           }
         }
       }
+    },
+    "Edit Quick Launcher in Rules" : {
+
     },
     "Edit rule %@ to %@" : {
       "localizations" : {
@@ -14377,6 +14519,9 @@
         }
       }
     },
+    "Edit Tree…" : {
+
+    },
     "Edit your configuration to add key remapping rules." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -14394,6 +14539,9 @@
         }
       }
     },
+    "Edit your Leader shortcut tree and practice key sequences" : {
+
+    },
     "Editing" : {
       "localizations" : {
         "ja" : {
@@ -14403,6 +14551,12 @@
           }
         }
       }
+    },
+    "Edits here only affect this path. Other ways to use the layer stay the same." : {
+
+    },
+    "Edits only affect this path." : {
+
     },
     "Either change the key assignments so they don't overlap, or disable one." : {
       "localizations" : {
@@ -14519,6 +14673,16 @@
         }
       }
     },
+    "Enable %@ in Rules to use the link at %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Enable %1$@ in Rules to use the link at %2$@."
+          }
+        }
+      }
+    },
     "Enable Activity Logging" : {
       "localizations" : {
         "ja" : {
@@ -14618,9 +14782,6 @@
           }
         }
       }
-    },
-    "Enable mappings on the %@ layer before saving, or choose another layer." : {
-
     },
     "Enable mappings on the %@ layer before using it in a sequence." : {
 
@@ -14763,6 +14924,9 @@
         }
       }
     },
+    "End of Line" : {
+
+    },
     "end of word" : {
       "localizations" : {
         "ja" : {
@@ -14782,6 +14946,9 @@
           }
         }
       }
+    },
+    "End Practice" : {
+
     },
     "end word" : {
       "comment" : "Vim action shown in the layer HUD",
@@ -16327,6 +16494,9 @@
         }
       }
     },
+    "Find a shortcut" : {
+
+    },
     "Find char" : {
       "localizations" : {
         "ja" : {
@@ -17373,6 +17543,9 @@
         }
       }
     },
+    "Handwritten in keypath.kbd. Read-only here." : {
+
+    },
     "Height" : {
       "localizations" : {
         "ja" : {
@@ -17682,6 +17855,7 @@
       }
     },
     "Hold %@ and release it, then type the keys below. A quick tap still types normally." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -17883,6 +18057,9 @@
           }
         }
       }
+    },
+    "Hold and release %@, then type the path. A quick tap still types normally." : {
+
     },
     "Hold any symbol key slightly longer to type its shifted variant — no Shift key needed. Tap for the symbol, hold for the shifted version." : {
       "localizations" : {
@@ -21132,6 +21309,7 @@
       }
     },
     "Key %lld in sequence" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -21759,6 +21937,9 @@
           }
         }
       }
+    },
+    "KeyPath can’t safely read your handwritten shortcuts. Check the configuration file before saving." : {
+
     },
     "KeyPath cannot check newly connected keyboards for Caps Lock rules right now. Existing keyboard rules keep working; check Settings → Status → Caps Lock remapping." : {
 
@@ -22483,6 +22664,7 @@
       }
     },
     "Keys after Leader" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -23046,9 +23228,6 @@
         }
       }
     },
-    "Layer for the next key" : {
-
-    },
     "Layer Mode" : {
       "localizations" : {
         "ja" : {
@@ -23255,6 +23434,9 @@
         }
       }
     },
+    "Leader Key in Rules" : {
+
+    },
     "Leader Key sets which key activates the nav layer — needs a nav provider like Vim Navigation" : {
       "localizations" : {
         "ja" : {
@@ -23284,6 +23466,9 @@
           }
         }
       }
+    },
+    "Leader Shortcuts" : {
+
     },
     "Learn More" : {
       "localizations" : {
@@ -23608,6 +23793,18 @@
           }
         }
       }
+    },
+    "Link %@" : {
+
+    },
+    "Link Layer" : {
+
+    },
+    "Linked layer" : {
+
+    },
+    "Linked Layer" : {
+
     },
     "Links from other apps can only open web pages." : {
       "localizations" : {
@@ -24457,6 +24654,9 @@
         }
       }
     },
+    "Matched. Type another path to try again." : {
+
+    },
     "Matches your arrow key layout.\nTap F normally to type." : {
       "localizations" : {
         "ja" : {
@@ -24489,6 +24689,7 @@
       }
     },
     "Maximum 5 keys in a sequence" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -24948,6 +25149,9 @@
         }
       }
     },
+    "Move Down" : {
+
+    },
     "Move Escape to a closer key like Caps Lock or Backtick" : {
       "localizations" : {
         "ja" : {
@@ -25015,6 +25219,9 @@
         }
       }
     },
+    "Move Left" : {
+
+    },
     "Move right" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -25032,6 +25239,12 @@
         }
       }
     },
+    "Move Right" : {
+
+    },
+    "Move To" : {
+
+    },
     "Move to Trash" : {
       "localizations" : {
         "ja" : {
@@ -25041,6 +25254,9 @@
           }
         }
       }
+    },
+    "Move Up" : {
+
     },
     "Moving to Trash…" : {
       "localizations" : {
@@ -25427,6 +25643,12 @@
         }
       }
     },
+    "New Group" : {
+
+    },
+    "New Group…" : {
+
+    },
     "New Hold: Activate %@ layer" : {
 
     },
@@ -25469,6 +25691,9 @@
           }
         }
       }
+    },
+    "New Tab" : {
+
     },
     "next" : {
       "comment" : "Very short Vim command hint shown on a keycap",
@@ -25594,6 +25819,9 @@
           }
         }
       }
+    },
+    "Next Word" : {
+
     },
     "next/prev match" : {
       "comment" : "Vim command meaning, shown next to its keys",
@@ -26233,6 +26461,7 @@
       }
     },
     "No Sequence Selected" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -26243,6 +26472,7 @@
       }
     },
     "No sequences configured yet" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -26251,6 +26481,9 @@
           }
         }
       }
+    },
+    "No shortcut here. Try one of the keys above." : {
+
     },
     "No suggestions yet — keep using the pack and tips will appear here." : {
       "localizations" : {
@@ -27228,6 +27461,9 @@
         }
       }
     },
+    "Open Application…" : {
+
+    },
     "Open Backup Location" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -27597,6 +27833,9 @@
         }
       }
     },
+    "Open Shared Rule" : {
+
+    },
     "Open Simulator" : {
       "localizations" : {
         "ja" : {
@@ -27918,6 +28157,9 @@
           }
         }
       }
+    },
+    "Or add a shortcut or group below." : {
+
     },
     "orange" : {
       "comment" : "Keycap accessibility: dot color",
@@ -28462,6 +28704,9 @@
           }
         }
       }
+    },
+    "Pause between keys" : {
+
     },
     "Pause recording" : {
       "localizations" : {
@@ -29012,6 +29257,9 @@
         }
       }
     },
+    "Practice runs no actions. Press Esc to finish." : {
+
+    },
     "Practice stopped because nothing was typed for a while." : {
       "localizations" : {
         "ja" : {
@@ -29141,6 +29389,9 @@
           }
         }
       }
+    },
+    "Press a key" : {
+
     },
     "Press a key with the other hand within this time. Otherwise, KeyPath types the letter." : {
       "localizations" : {
@@ -29595,6 +29846,9 @@
           }
         }
       }
+    },
+    "Previous Word" : {
+
     },
     "print" : {
       "localizations" : {
@@ -30202,6 +30456,9 @@
           }
         }
       }
+    },
+    "Read-only" : {
+
     },
     "Ready" : {
       "localizations" : {
@@ -31063,6 +31320,9 @@
         }
       }
     },
+    "Remove Group" : {
+
+    },
     "Remove Image" : {
       "localizations" : {
         "ja" : {
@@ -31074,6 +31334,7 @@
       }
     },
     "Remove key %lld" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -31103,6 +31364,9 @@
         }
       }
     },
+    "Remove this group?" : {
+
+    },
     "Removed %lld extra copies" : {
       "localizations" : {
         "ja" : {
@@ -31123,6 +31387,9 @@
         }
       }
     },
+    "Rename" : {
+
+    },
     "rename symbol" : {
       "comment" : "Vim command meaning, shown next to its keys",
       "localizations" : {
@@ -31133,6 +31400,9 @@
           }
         }
       }
+    },
+    "Rename…" : {
+
     },
     "Repair / Remove" : {
       "localizations" : {
@@ -31424,6 +31694,7 @@
       }
     },
     "Requires a quick rhythm and clears incomplete sequences sooner." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -31887,6 +32158,9 @@
         }
       }
     },
+    "Restore Linked Shortcuts" : {
+
+    },
     "Restore Previous" : {
       "localizations" : {
         "ja" : {
@@ -31916,6 +32190,9 @@
           }
         }
       }
+    },
+    "Restore the linked shortcuts before switching layers." : {
+
     },
     "Restore this backup through Settings so rules and runtime are updated together." : {
       "localizations" : {
@@ -32854,7 +33131,14 @@
         }
       }
     },
+    "Save or discard your edits before leaving the tree." : {
+
+    },
+    "Save or discard your edits before opening the shared rule." : {
+
+    },
     "Save sequences" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -33626,6 +33910,7 @@
       }
     },
     "Select a sequence from the sidebar or add a new one" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -34033,6 +34318,7 @@
       }
     },
     "Sequence description" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -34054,6 +34340,7 @@
       }
     },
     "Sequence name" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -34064,6 +34351,7 @@
       }
     },
     "Sequence Name" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -34074,6 +34362,7 @@
       }
     },
     "Sequence pause limit" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -34083,7 +34372,11 @@
         }
       }
     },
+    "Sequence Timing" : {
+
+    },
     "Sequence: %@, keys: %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -34539,6 +34832,9 @@
           }
         }
       }
+    },
+    "Shortcut actions" : {
+
     },
     "Shortcut letter" : {
       "comment" : "Accessibility label for the onboarding Quick Launcher shortcut field.\nLabel for the onboarding Quick Launcher shortcut letter field.",
@@ -35681,6 +35977,9 @@
         }
       }
     },
+    "Start after Leader. Type the keys or use the arrows and Return." : {
+
+    },
     "Start failed: %@" : {
       "localizations" : {
         "ja" : {
@@ -35747,6 +36046,9 @@
           }
         }
       }
+    },
+    "Start of Line" : {
+
     },
     "Start or retry the keyboard service" : {
       "localizations" : {
@@ -35877,6 +36179,9 @@
           }
         }
       }
+    },
+    "Start with a group" : {
+
     },
     "Start with your Leader key, then type a path. With the Navigation preset, press N then H to move left. Pause to see the next keys." : {
       "localizations" : {
@@ -36962,6 +37267,9 @@
         }
       }
     },
+    "Tap %@" : {
+
+    },
     "Tap %@ · Hold %@" : {
       "localizations" : {
         "en" : {
@@ -37042,6 +37350,7 @@
       }
     },
     "Tap %@, then type the keys below. Hold it for Navigation." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -37050,6 +37359,9 @@
           }
         }
       }
+    },
+    "Tap %@, then type the path. Hold it for Navigation." : {
+
     },
     "Tap %lld times" : {
       "comment" : "Keycap hover trigger for a tap dance step"
@@ -37715,6 +38027,9 @@
         }
       }
     },
+    "That move would exceed five keys." : {
+
+    },
     "That prefix is Hyper" : {
       "localizations" : {
         "en" : {
@@ -38128,9 +38443,6 @@
         }
       }
     },
-    "The layer ends after one key press or five seconds, whichever comes first." : {
-
-    },
     "the Leader key" : {
       "localizations" : {
         "ja" : {
@@ -38411,6 +38723,7 @@
       }
     },
     "The timer restarts after each matching key. If you pause longer than this, KeyPath clears the incomplete sequence." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -38628,6 +38941,9 @@
         }
       }
     },
+    "This group is empty" : {
+
+    },
     "This guide isn't available" : {
       "localizations" : {
         "ja" : {
@@ -38785,6 +39101,9 @@
         }
       }
     },
+    "This path is read-only." : {
+
+    },
     "This permanently deletes all locally-recorded command counts, mode dwell time, and other usage statistics. KeyPath has no copies of this data — it stays on your Mac and is never sent anywhere." : {
       "localizations" : {
         "ja" : {
@@ -38806,6 +39125,9 @@
       }
     },
     "This remap behavior cannot be preserved in an app-specific rule" : {
+
+    },
+    "This removes %@ and the shortcuts inside it from the tree. Shared rules stay unchanged." : {
 
     },
     "This removes the rule from Custom Rules but leaves preset collections untouched." : {
@@ -38831,6 +39153,9 @@
 
     },
     "This rule is off. The update takes effect when you turn it on." : {
+
+    },
+    "This shortcut belongs to a linked layer. Change its key within that layer." : {
 
     },
     "This shortcut runs a script, but script execution is currently off.\n\nAllow scripts to use this shortcut." : {
@@ -39165,6 +39490,7 @@
       }
     },
     "Tips" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -39735,6 +40061,9 @@
         }
       }
     },
+    "Try a shortcut" : {
+
+    },
     "Try again" : {
       "localizations" : {
         "en" : {
@@ -39800,6 +40129,9 @@
           }
         }
       }
+    },
+    "Try It" : {
+
     },
     "Try it again" : {
       "localizations" : {
@@ -40211,9 +40543,6 @@
           }
         }
       }
-    },
-    "Type a short sequence to use a layer for one key press" : {
-
     },
     "Type air" : {
       "localizations" : {
@@ -41071,6 +41400,12 @@
       }
     },
     "Use %@ for one key" : {
+
+    },
+    "Use a letter, number, Space or a punctuation key from the list." : {
+
+    },
+    "Use a name and a path of up to five keys, including the final shortcut." : {
 
     },
     "Use a single letter or number" : {
@@ -43384,6 +43719,9 @@
           }
         }
       }
+    },
+    "Your shortcuts will appear here" : {
+
     }
   },
   "version" : "1.0"

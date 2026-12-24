@@ -1,7 +1,7 @@
 ---
 layout: default
 title: "Type Memorable Shortcut Paths"
-description: "Use a layer for one key press without holding a modifier"
+description: "Build groups of shortcuts, preview the next keys and practice without running actions"
 theme: parchment
 header_image: header-leader-key.jpg
 permalink: /guides/sequences/
@@ -19,15 +19,22 @@ the hints appear.
 1. Go to **Settings → Rules**. Turn on **Leader Key** and choose a key.
    For a single tap, try **Right Control** if you can spare it.
 2. Enable **Vim Navigation** so the Navigation layer has shortcuts.
-3. Turn on **Sequences**, click **Customize…**, then choose
-   **Add Preset → Navigation**.
-4. Leave **N** under **Keys after Leader** and click **Save**.
+3. Open **Sequences → Edit Tree…** and choose **Navigation** in the empty
+   tree. If you already have shortcuts, use **+ → Link Layer → Navigation**
+   and press **N**.
+4. Expand **N** and select **H**. The preview highlights the same choice
+   you’ll see when you pause while typing.
+5. Click **Try It** and type **N → H**. Practice starts after Leader and
+   runs no actions. Press **Esc** to finish. Click **Save** and make
+   sure **Sequences** is on.
 
 ```
-Sequences
-  Keys after Leader         [ N             ▾ ]
-  Layer for the next key    [ Navigation    ▾ ]
-  Sequence pause limit      ─────●──────────  500 ms
+Leader                       Tap Right Control
+  ▾ [ N ]  Navigation
+      ├─ [ H ]  Left
+      ├─ [ J ]  Down
+      ├─ [ K ]  Up
+      └─ [ L ]  Right
 ```
 
 ## Start a shortcut
@@ -49,19 +56,48 @@ inside your paths and Quick Launcher’s own shortcuts alone. Turning off
 Leader or Sequences, or removing the last path, stops Leader from starting
 a sequence.
 
-## Pick a path and a layer
+## Build your own shortcut tree
 
-Use **Add Sequence** to name a shortcut, choose one to five keys in order,
-and select a layer with enabled mappings. The last key in the sequence
-activates that layer. The next key uses it once. If you change your mind,
-wait five seconds and the layer clears.
+In **Settings → Rules**, click **Edit Tree…** beside **Sequences**.
+You can also open **Sequences** from the command palette. Both open
+the same editor, even when your Leader key is off.
+
+Try making **Leader → E → C** copy the selection. Select **Leader**,
+click **New Group** (⇧⌘N), press **E** and name the group **Editing**.
+With Editing selected, click **Add Shortcut** (⌘N), press **C**, search
+for **Copy** and press **Return**. Add **V** for Paste the same way.
+On an empty tree, the **Editing** starter gives you Copy, Paste and Undo
+in one click.
+
+- Click a keycap and press a different key to rebind a shortcut or a
+  whole group. KeyPath tells you which shortcut already uses a taken key.
+- Press **⌘F** and type an action name or path such as **ec**.
+  Use the arrows to select a match and **Return** to reveal it in the tree.
+- With a shortcut selected, press **⌘K** to change the action. You can
+  also choose **Open Application…** to launch an app.
+- Drag a group or shortcut onto another group or **Leader** to move it.
+  You can also use **… → Move To**. All the keys below a group move with it.
+- **⌘Z** undoes a change. **⇧⌘Z** redoes it. **⌘S** saves the tree.
+
+Use up to five keys after Leader. Paths can share their first keys.
+**E → C** and **E → V** can coexist. **E** on its own would make both
+longer paths unreachable, so a group needs at least one shortcut inside.
+
+## Reuse shortcuts from a layer
+
+Choose **+ → Link Layer** to use an enabled layer for the next key press.
+You can link a layer inside a group from the group’s **…** menu.
+For example, **N** opens Navigation for one press. If you change your
+mind, wait five seconds and the layer clears.
+
+Changing **N → H** here affects only this path. Holding Leader and
+pressing **H** still uses the original mapping. Use **Open Shared Rule**
+to see where the mapping comes from. To undo all changes to a link,
+select it and choose **Restore Linked Shortcuts**. Quick Launcher
+keeps its own editor and grid.
 
 To turn off a layer you use in a sequence, first change or delete that
 sequence. KeyPath checks that every destination still has mappings.
-
-Paths can share their first keys. For example, **G → N** and
-**G → W** can coexist. Adding **G** on its own would make both
-longer paths unreachable, so the editor asks you to change it.
 
 ## See which keys come next
 
@@ -77,8 +113,7 @@ and Window Management presets, the first choices look like this.
 ```
 
 A chevron means there’s another list. Press **N** to see the Navigation
-keys, then **H** to move left. To change what H does, edit the Navigation
-mappings in **Settings → Rules**. Handwritten choices without a name
+keys, then **H** to move left. Handwritten choices without a name
 appear as **From config**.
 
 To browse without memorizing keys, press an arrow during the sequence.
@@ -101,8 +136,8 @@ arrow navigation. You can also change this from the menu bar.
 ## Set the pace
 
 Start with **500 ms**. The timer starts when you release Leader and
-restarts after each matching key. If you need more time, raise the
-**Sequence pause limit** up to 2 seconds. The minimum is 300 ms.
+restarts after each matching key. Click the timer in the editor to
+adjust **Pause between keys** from 300 ms to 2 seconds.
 An unmatched key or a pause beyond the limit cancels the incomplete
 sequence. The keys you entered stay out of the current app. Start again
 with Leader.
@@ -114,6 +149,8 @@ handwritten paths too. Keep their definitions and virtual keys together
 at the end of the file. KeyPath leaves them there when you edit or delete
 a sequence in the visual editor. If a path conflicts or KeyPath can’t
 preserve the file safely, the save stops and the existing file stays intact.
+Handwritten entries show a lock. Edit those in your configuration file.
+You can add shortcuts beside them in the tree.
 
 ## Related guides
 
