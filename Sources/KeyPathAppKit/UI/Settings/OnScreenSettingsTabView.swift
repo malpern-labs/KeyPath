@@ -106,9 +106,7 @@ struct OnScreenSettingsTabView: View {
         Divider()
         OnScreenOptionRow(title: String(localized: "Layout, keycaps and colors")) {
             Button("Customize…") {
-                let overlay = LiveKeyboardOverlayController.shared
-                if overlay.window?.isVisible != true { overlay.showResetCentered() }
-                overlay.openInspector(animated: true)
+                LiveKeyboardOverlayController.shared.showInspector(section: .layout)
             }
             .settingsAction()
             .accessibilityIdentifier("settings-overlay-customize")
