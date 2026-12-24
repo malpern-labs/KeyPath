@@ -7,6 +7,62 @@ Versioning once public release tags are established.
 
 ## [Unreleased]
 
+## [1.6.0]
+
+One Leader key for all your shortcuts, hints when you forget the next key, and
+easier Home Row Mods.
+
+### Added
+
+- **Leader shortcuts.** Choose one Leader key, then type a short path such as
+  **Leader → E → C** for Copy. In **Settings → Rules → Sequences → Edit Tree…**
+  you can group shortcuts, search, move whole branches and undo. **Try It**
+  lets you practice a path without running anything.
+- **Next-key hints.** Pause in the middle of a path to see the keys you can
+  press next. Browse with the arrow keys, press Return to choose or Esc to
+  cancel. If you know the path, type straight through and the action runs at once.
+- **Home Row Mods presets.** Start with **Just Command**, **Shortcuts** or
+  **Full Home Row**, and switch later without losing your timing.
+- **Tune Typing** for Home Row Mods on US QWERTY. Practice a few prompts, compare
+  timings and apply the one that suits you. What you type stays on your Mac.
+- A shorter pause for Shift in Home Row Mods, for words such as iPhone, and an
+  option to repeat a letter when you tap it again and hold.
+- Karabiner-Elements import now brings in layers you hold, rules limited to one
+  app, and left Command shortcuts that type a different letter or number. The
+  import summary explains anything skipped or changed.
+- `keypath import karabiner --apply` imports a file and starts using it.
+- An optional 30-day history of remapping interruptions, off by default. It
+  never records key names or typed text.
+
+### Changed
+
+- **Sequences start with your Leader key.** With Right Control, Right Option or
+  Caps Lock as Leader, tap it and type the path. With Space, Tab or Backtick,
+  hold it and release it on its own first. A quick tap still types normally.
+- **Settings → General → On-Screen Hints** now controls both layer and shortcut
+  hints. If you had changed when the shortcut list appears, check it there.
+- Caps Lock keyboard options and Caps Word moved to **Settings → Rules**.
+- You can revoke approved scripts and links in **Settings → General → Advanced**.
+- Fast typing protection is separate for Home Row Mods and Home Row Layer Toggles.
+- KeyPath no longer suggests Home Row Mods timing changes from everyday typing,
+  because it can't tell which key you meant.
+- The remapping engine is now based on Kanata 1.13.
+
+### Fixed
+
+- Remapping restarts by itself after macOS briefly stops keyboard capture. After
+  repeated failures it stays off, your keyboard types normally and Status
+  explains what to do.
+- A held key no longer keeps repeating after your Mac catches up from a slowdown.
+- Looking up a QMK keyboard shows progress, and a clear message if the
+  connection fails.
+- Karabiner-Elements import reads the looser JSON that many real files use.
+
+### Going back to 1.5.2
+
+Version 1.5.2 can't read the new shortcut groups and may reset Sequences. Make a
+backup before updating if you might go back, and restore it afterwards.
+
 ## [1.5.2]
 
 ### Changed
