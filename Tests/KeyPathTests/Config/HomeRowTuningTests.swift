@@ -375,4 +375,51 @@ final class HomeRowTuningTests: XCTestCase {
         XCTAssertEqual(best.config.oppositeHandMode, .release)
         XCTAssertEqual(best.score.errors, 0)
     }
+
+    func testStageLightsTheNextKeyAndMarksFinishedOnes() throws {
+        func code(_ key: String) throws -> UInt16 {
+            try XCTUnwrap(LogicalKeymap.keyCode(forQwertyLabel: key))
+        }
+        let keys = HomeRowPracticeStage.highlights(.exercise(.copy, count: 1, held: ["j"]))
+        XCTAssertEqual(Set(keys.keys), try [code("j"), code("c")])
+        XCTAssertEqual(try keys[code("j")]?.role, .done)
+        XCTAssertEqual(try keys[code("c")]?.role, .next)
+        XCTAssertNil(try HomeRowPracticeStage.highlights(.exercise(.jet, count: 0, held: []))[code("j")]?.note)
+        XCTAssertTrue(HomeRowPracticeStage.highlights(.resting).isEmpty)
+        XCTAssertEqual(HomeRowPracticeStage.highlights(.homeRow).count, 8)
+
+        // Holding A past the P asks for it to come up before the next letter.
+        let hold = HomeRowPracticeStage.highlights(.exercise(.mixed, count: 3, held: ["a"]))
+        let tap = HomeRowPracticeStage.highlights(.exercise(.mixed, count: 1, held: []))
+        XCTAssertNotEqual(try hold[code("a")]?.note, try tap[code("a")]?.note)
+    }
+
+    func testStageStartsLitWithoutTheReveal() {
+        let entrance = KeyboardStageEntranceController(settled: true)
+        entrance.firstVisibleFramePresented(at: 1, reduceMotion: false)
+        XCTAssertFalse(entrance.presentation.hasPendingWork)
+        XCTAssertEqual(entrance.presentation.phase, .settled)
+    }
+
+    func testStagePressesTheKeysThatAreDown() throws {
+        let down = HomeRowPracticeStage.interaction(.exercise(.copy, count: 1, held: ["j"]))
+        XCTAssertEqual(down.heldKeyCodes, try [XCTUnwrap(LogicalKeymap.keyCode(forQwertyLabel: "j"))])
+        XCTAssertTrue(HomeRowPracticeStage.interaction(.homeRow).heldKeyCodes.isEmpty)
+    }
+
+    func testEveryKeyBelongsToExactlyOnePieceOfTheWord() {
+        for exercise in HomeRowExercise.allCases {
+            XCTAssertEqual(HomeRowGuidance.pieces(exercise).flatMap { Array($0.keys) }, Array(exercise.keys.indices))
+        }
+    }
+
+    func testOutcomeMentionsOnlyWhatChanges() {
+        let now = HomeRowScore(accidents: 0, missed: 2, capitals: 2, delay: 84)
+        let lines = HomeRowGuidance.outcome(now, .init(accidents: 0, missed: 0, capitals: 0, delay: 96)).split(separator: "\n")
+        XCTAssertEqual(lines.count, 2)
+        XCTAssertTrue(lines[0].contains("6") && lines[0].contains("2"))
+        XCTAssertTrue(lines[1].contains("12"))
+        XCTAssertEqual(HomeRowGuidance.outcome(now, .init(accidents: 0, missed: 2, capitals: 2, delay: 60)).split(separator: "\n").count, 1)
+        XCTAssertFalse(HomeRowGuidance.outcome(now, nil).isEmpty)
+    }
 }

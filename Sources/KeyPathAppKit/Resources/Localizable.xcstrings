@@ -612,16 +612,6 @@
         }
       }
     },
-    "%@ · %lld ms" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ · %2$lld ms"
-          }
-        }
-      }
-    },
     "%@ · tap / %@ · hold" : {
       "localizations" : {
         "ja" : {
@@ -2881,6 +2871,26 @@
         }
       }
     },
+    "%lld of 4 words would come out clean, instead of %lld." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of 4 words would come out clean, instead of %2$lld."
+          }
+        }
+      }
+    },
+    "%lld of 6 shortcuts and capitals would work, instead of %lld." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of 6 shortcuts and capitals would work, instead of %2$lld."
+          }
+        }
+      }
+    },
     "%lld overrides" : {
       "localizations" : {
         "ja" : {
@@ -4524,6 +4534,9 @@
         }
       }
     },
+    "A capital I: hold A and tap I." : {
+
+    },
     "A full numpad under your right hand — great alongside other layers." : {
       "localizations" : {
         "ja" : {
@@ -4538,6 +4551,7 @@
 
     },
     "A is your Shift key, so this is a capital I." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -6766,9 +6780,6 @@
         }
       }
     },
-    "Applied" : {
-
-    },
     "Applied and running." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -6799,9 +6810,6 @@
           }
         }
       }
-    },
-    "Apply" : {
-
     },
     "Apply cancelled" : {
       "localizations" : {
@@ -7476,9 +7484,6 @@
           }
         }
       }
-    },
-    "Before" : {
-
     },
     "Behavior" : {
       "localizations" : {
@@ -8204,16 +8209,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "キャンバス"
-          }
-        }
-      }
-    },
-    "Capital errors %lld/4 · Average delay %lld ms" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Capital errors %1$lld/4 · Average delay %2$lld ms"
           }
         }
       }
@@ -10937,7 +10932,7 @@
         }
       }
     },
-    "Comparing timing settings…" : {
+    "Comparing" : {
 
     },
     "Complements window snapping with Mission Control and desktop switching." : {
@@ -11637,6 +11632,7 @@
       }
     },
     "Continue Practice" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -11854,6 +11850,9 @@
           }
         }
       }
+    },
+    "Copy: hold J and tap C." : {
+
     },
     "Core Features" : {
       "comment" : "Help sidebar group",
@@ -13032,9 +13031,6 @@
         }
       }
     },
-    "Delay measures the first output for jet and air. Results are estimates for this practice session." : {
-
-    },
     "Delay:" : {
       "localizations" : {
         "en" : {
@@ -13050,9 +13046,6 @@
           }
         }
       }
-    },
-    "Delayed letters" : {
-
     },
     "delete" : {
       "comment" : "Very short Vim command hint shown on a keycap",
@@ -16809,7 +16802,11 @@
         }
       }
     },
+    "For the capital P, hold A and tap P." : {
+
+    },
     "For the capital P, hold A and tap P. Let go of A before you type h." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -16910,6 +16907,9 @@
           }
         }
       }
+    },
+    "Found a better fit" : {
+
     },
     "From config" : {
       "localizations" : {
@@ -17545,6 +17545,9 @@
           }
         }
       }
+    },
+    "Hands on the home row" : {
+
     },
     "Handwritten in keypath.kbd. Read-only here." : {
 
@@ -19733,6 +19736,9 @@
     "Index Fingers" : {
 
     },
+    "Index fingers on F and J." : {
+
+    },
     "Index-Finger Layer Toggles" : {
       "localizations" : {
         "ja" : {
@@ -20374,6 +20380,7 @@
       }
     },
     "J is your Command key, so this is Copy." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -23722,6 +23729,15 @@
         }
       }
     },
+    "Letters would appear %lld ms later." : {
+
+    },
+    "Letters would appear %lld ms sooner." : {
+
+    },
+    "Lift your hands" : {
+
+    },
     "line end" : {
       "comment" : "Vim action shown in the layer HUD",
       "localizations" : {
@@ -25529,6 +25545,9 @@
         }
       }
     },
+    "Needs QWERTY, A as Shift, J as Command, opposite-hand detection and shared timing." : {
+
+    },
     "Neovim" : {
       "localizations" : {
         "ja" : {
@@ -26363,6 +26382,9 @@
         }
       }
     },
+    "No other setting did clearly better with what you typed." : {
+
+    },
     "No output for chord" : {
       "localizations" : {
         "ja" : {
@@ -26753,6 +26775,9 @@
         }
       }
     },
+    "Not sure" : {
+
+    },
     "Not yet verified: %@. Retry setup to check current access." : {
       "localizations" : {
         "ja" : {
@@ -27130,9 +27155,6 @@
           }
         }
       }
-    },
-    "On Press decides when the other key goes down. On Release waits for it to come up. The timing window applies to all home row modifiers." : {
-
     },
     "On Release" : {
       "localizations" : {
@@ -28381,9 +28403,6 @@
         }
       }
     },
-    "Overall balance" : {
-
-    },
     "Overlay" : {
       "comment" : "Layer display option: show the keyboard overlay",
       "localizations" : {
@@ -28721,7 +28740,7 @@
         }
       }
     },
-    "Pausing remapping…" : {
+    "Paused" : {
 
     },
     "Payload too large: %@ bytes" : {
@@ -29050,6 +29069,9 @@
         }
       }
     },
+    "Pick one, then type what lights up for about a minute." : {
+
+    },
     "PID: %lld" : {
       "localizations" : {
         "ja" : {
@@ -29259,6 +29281,9 @@
           }
         }
       }
+    },
+    "Practice Again" : {
+
     },
     "Practice runs no actions. Press Esc to finish." : {
 
@@ -30910,9 +30935,6 @@
         }
       }
     },
-    "Release all keys to resume remapping…" : {
-
-    },
     "Release Before Timeout" : {
       "localizations" : {
         "ja" : {
@@ -31066,6 +31088,9 @@
         }
       }
     },
+    "Remapping comes back when every key is up." : {
+
+    },
     "Remapping could not start: %@" : {
       "localizations" : {
         "ja" : {
@@ -31107,6 +31132,7 @@
       }
     },
     "Remapping is paused while you practice, so nothing you type goes to other apps. Use a US QWERTY keyboard with Caps Lock off. Practice timings stay on this Mac, and only Home Row Mods is compared." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -31117,6 +31143,7 @@
       }
     },
     "Remapping is paused, so no letters appear. Press Escape to stop." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -31175,6 +31202,9 @@
           }
         }
       }
+    },
+    "Remapping may be off" : {
+
     },
     "Remapping paused. KeyPath will try again within a minute." : {
 
@@ -31615,6 +31645,9 @@
           }
         }
       }
+    },
+    "Replaying what you typed with other timings." : {
+
     },
     "Report a broken link" : {
       "localizations" : {
@@ -32228,6 +32261,7 @@
       }
     },
     "Retries don’t count against you." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -35661,6 +35695,9 @@
     "Skipped Rules" : {
 
     },
+    "Slow letters" : {
+
+    },
     "Slower" : {
       "localizations" : {
         "ja" : {
@@ -35753,6 +35790,9 @@
           }
         }
       }
+    },
+    "Something changed" : {
+
     },
     "Something it needs isn't available." : {
       "extractionState" : "stale",
@@ -36072,9 +36112,6 @@
           }
         }
       }
-    },
-    "Start Practice" : {
-
     },
     "Start remapping" : {
       "localizations" : {
@@ -36490,9 +36527,6 @@
         }
       }
     },
-    "Stop Practice" : {
-
-    },
     "Stopping Kanata Engine..." : {
       "localizations" : {
         "ja" : {
@@ -36587,9 +36621,6 @@
           }
         }
       }
-    },
-    "Suggested" : {
-
     },
     "Suggested keyboard" : {
       "localizations" : {
@@ -38788,9 +38819,6 @@
         }
       }
     },
-    "These exercises didn’t show a clear improvement. Keep your current settings." : {
-
-    },
     "These flags control experimental functionality. Changes may require app restart." : {
       "localizations" : {
         "ja" : {
@@ -40152,6 +40180,9 @@
         }
       }
     },
+    "Try it here" : {
+
+    },
     "Try it in Terminal:\n~/.local/bin/keypath-cli system inspect\n\nTo type just keypath-cli, add this line to ~/.zshrc (or ~/.bash_profile for bash), then open a new Terminal window:\n%@" : {
       "localizations" : {
         "ja" : {
@@ -40253,9 +40284,6 @@
           }
         }
       }
-    },
-    "Tune Home Row Mods" : {
-
     },
     "Tune Typing…" : {
 
@@ -41532,9 +41560,6 @@
         }
       }
     },
-    "Use QWERTY with A as Shift, J as Command, opposite-hand detection and shared timing." : {
-
-    },
     "Use Recommended" : {
       "localizations" : {
         "ja" : {
@@ -41634,6 +41659,9 @@
           }
         }
       }
+    },
+    "Use This Timing" : {
+
     },
     "Use vim for a few days and a chart will appear here." : {
       "localizations" : {
@@ -42440,6 +42468,9 @@
         }
       }
     },
+    "What gets in your way?" : {
+
+    },
     "What this shortcut does (optional)" : {
       "localizations" : {
         "ja" : {
@@ -42496,9 +42527,6 @@
           }
         }
       }
-    },
-    "What would you like to improve?" : {
-
     },
     "What You Can Build" : {
       "localizations" : {
@@ -42860,16 +42888,6 @@
         }
       }
     },
-    "Word errors %lld/4 · Missed shortcuts %lld/2" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Word errors %1$lld/4 · Missed shortcuts %2$lld/2"
-          }
-        }
-      }
-    },
     "word forward" : {
       "localizations" : {
         "ja" : {
@@ -43092,6 +43110,7 @@
       }
     },
     "You finished %lld of %lld exercises. Continue picks up at the next one." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -43244,6 +43263,7 @@
       }
     },
     "You’ll do ten short exercises, about a minute in all: type a word, or hold one key and tap another. The next key is always lit, and you can retry as often as you like." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -43651,6 +43671,9 @@
         }
       }
     },
+    "Your new timing is on. Hold A and tap I for a capital." : {
+
+    },
     "Your remappings will pause for a moment until KeyPath starts." : {
       "localizations" : {
         "ja" : {
@@ -43724,6 +43747,9 @@
       }
     },
     "Your shortcuts will appear here" : {
+
+    },
+    "Your timing already fits" : {
 
     }
   },

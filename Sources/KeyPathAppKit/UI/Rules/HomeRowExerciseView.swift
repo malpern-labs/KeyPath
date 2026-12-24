@@ -14,12 +14,24 @@ enum HomeRowGuidance {
         }
     }
 
+    /// What the exercise should produce, piece by piece, and the keys that make
+    /// each piece. In iPhone, A and P together make the capital P.
+    static func pieces(_ exercise: HomeRowExercise) -> [(text: String, keys: ClosedRange<Int>)] {
+        switch exercise {
+        case .jet: [("j", 0 ... 0), ("e", 1 ... 1), ("t", 2 ... 2)]
+        case .air: [("a", 0 ... 0), ("i", 1 ... 1), ("r", 2 ... 2)]
+        case .copy: [("⌘", 0 ... 0), ("C", 1 ... 1)]
+        case .capital: [("⇧", 0 ... 0), ("I", 1 ... 1)]
+        case .mixed: [("i", 0 ... 0), ("P", 1 ... 2), ("h", 3 ... 3), ("o", 4 ... 4), ("n", 5 ... 5), ("e", 6 ... 6)]
+        }
+    }
+
     static func detail(_ exercise: HomeRowExercise) -> String {
         switch exercise {
         case .jet, .air: String(localized: "Type it the way you normally would.")
-        case .copy: String(localized: "J is your Command key, so this is Copy.")
-        case .capital: String(localized: "A is your Shift key, so this is a capital I.")
-        case .mixed: String(localized: "For the capital P, hold A and tap P. Let go of A before you type h.")
+        case .copy: String(localized: "Copy: hold J and tap C.")
+        case .capital: String(localized: "A capital I: hold A and tap I.")
+        case .mixed: String(localized: "For the capital P, hold A and tap P.")
         }
     }
 
@@ -77,6 +89,28 @@ enum HomeRowGuidance {
         }
     }
 
+    /// What would have come out right, only where it differs.
+    static func outcome(_ now: HomeRowScore, _ next: HomeRowScore?) -> String {
+        guard let next else {
+            return String(localized: "No other setting did clearly better with what you typed.")
+        }
+        var lines: [String] = []
+        let caught = 6 - next.missed - next.capitals
+        let before = 6 - now.missed - now.capitals
+        if caught != before {
+            lines.append(String(localized: "\(caught) of 6 shortcuts and capitals would work, instead of \(before)."))
+        }
+        if next.accidents != now.accidents {
+            lines.append(String(localized: "\(4 - next.accidents) of 4 words would come out clean, instead of \(4 - now.accidents)."))
+        }
+        if next.delay != now.delay {
+            lines.append(next.delay < now.delay
+                ? String(localized: "Letters would appear \(now.delay - next.delay) ms sooner.")
+                : String(localized: "Letters would appear \(next.delay - now.delay) ms later."))
+        }
+        return lines.joined(separator: "\n")
+    }
+
     static func interruption(_ reason: HomeRowPractice.Interruption) -> String {
         switch reason {
         case .stopped: String(localized: "You stopped practice.")
@@ -95,10 +129,9 @@ enum HomeRowGuidance {
     }
 }
 
-/// One exercise: the keys in order, the next one lit, and one line saying what
-/// to do now. After a slip that line says what happened and how to restart.
+/// One exercise: the word, filling in as the keys land, and a single line under
+/// it. The line says what to do now, or what went wrong and how to restart.
 struct HomeRowExerciseView: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let trial: HomeRowTrial
     let slip: HomeRowSlip?
     var slips = 0
@@ -106,24 +139,19 @@ struct HomeRowExerciseView: View {
     let total: Int
 
     var body: some View {
-        VStack(spacing: 18) {
-            progress
-            VStack(spacing: 4) {
-                Text(HomeRowGuidance.title(trial.exercise)).font(.title.bold())
-                    .accessibilityAddTraits(.isHeader)
-                Text(HomeRowGuidance.detail(trial.exercise)).foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
+        VStack(spacing: 10) {
+            word
+            VStack(spacing: 3) {
+                Text(slip.map(HomeRowGuidance.problem) ?? line)
+                    .foregroundStyle(slip == nil ? Color.primary : Color.orange)
+                Text(slip.map { HomeRowGuidance.recovery($0, exercise: trial.exercise) } ?? " ")
+                    .foregroundStyle(.secondary)
             }
-            HStack(alignment: .top, spacing: 8) {
-                ForEach(Array(trial.exercise.keys.enumerated()), id: \.offset) { index, key in
-                    keycap(key, index: index)
-                }
-            }
-            .accessibilityHidden(true)
-            guidance
+            .font(.title3)
+            .multilineTextAlignment(.center)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("hrm-tune-guidance")
         }
-        .frame(maxWidth: .infinity)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: trial.count)
         .onChange(of: slips) { _, _ in
             guard let slip else { return }
             announce(HomeRowGuidance.problem(slip) + " " + HomeRowGuidance.recovery(slip, exercise: trial.exercise))
@@ -133,72 +161,46 @@ struct HomeRowExerciseView: View {
         }
     }
 
+    /// Explains a shortcut before it starts, then follows the fingers.
+    private var line: String {
+        trial.count == 0 ? HomeRowGuidance.detail(trial.exercise) : HomeRowGuidance.next(trial)
+    }
+
     private func announce(_ message: String) {
         AccessibilityNotification.Announcement(message).post()
     }
 
-    private var progress: some View {
-        HStack(spacing: 6) {
-            ForEach(0 ..< total, id: \.self) { index in
-                Capsule()
-                    .fill(index < finished ? Color.green : index == finished ? Color.accentColor : Color.primary.opacity(0.12))
-                    .frame(height: 4)
+    private var word: some View {
+        HStack(spacing: 4) {
+            ForEach(Array(HomeRowGuidance.pieces(trial.exercise).enumerated()), id: \.offset) { _, piece in
+                let done = trial.count > piece.keys.upperBound
+                let next = piece.keys.contains(trial.count)
+                Text(verbatim: piece.text)
+                    .foregroundStyle(done ? Color.primary : next ? Color.accentColor : Color.primary.opacity(0.22))
             }
-            Text("\(finished + 1) of \(total)").font(.caption).foregroundStyle(.secondary).monospacedDigit().fixedSize()
-                .padding(.leading, 4)
+        }
+        .font(.system(size: 76, weight: .semibold, design: .rounded))
+        .frame(height: 88)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(HomeRowGuidance.title(trial.exercise))
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Ten quiet dots, one per exercise.
+struct HomeRowPracticeProgress: View {
+    let finished: Int
+    let total: Int
+
+    var body: some View {
+        HStack(spacing: 7) {
+            ForEach(0 ..< total, id: \.self) { index in
+                Circle()
+                    .fill(index == finished ? Color.accentColor : Color.primary.opacity(index < finished ? 0.7 : 0.18))
+                    .frame(width: 6, height: 6)
+            }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Exercise \(finished + 1) of \(total)"))
-    }
-
-    private func keycap(_ key: String, index: Int) -> some View {
-        let isHold = trial.exercise.isChord && index == trial.exercise.chordIndex
-        let isTap = trial.exercise.isChord && index == trial.exercise.chordIndex + 1
-        let done = index < trial.count
-        let isDown = done && trial.held.contains(key)
-        let isNext = index == trial.count
-        let letGo = isHold && isDown && trial.count > index + 1
-        let tint: Color = done ? .green : isNext ? .accentColor : .secondary
-        return VStack(spacing: 5) {
-            Text(key.uppercased())
-                .font(.system(size: 22, weight: .semibold, design: .rounded))
-                .foregroundStyle(done || isNext ? .primary : .secondary)
-                .frame(width: 46, height: 46)
-                .background(RoundedRectangle(cornerRadius: 9).fill(tint.opacity(isDown ? 0.35 : done || isNext ? 0.16 : 0.06)))
-                .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(tint.opacity(isNext ? 1 : 0.35), lineWidth: isNext ? 2.5 : 1))
-                .overlay(alignment: .topTrailing) {
-                    if done, !isDown {
-                        Image(systemName: "checkmark.circle.fill").font(.system(size: 13))
-                            .foregroundStyle(.white, .green).offset(x: 5, y: -5)
-                    }
-                }
-            Text(isHold ? (letGo ? String(localized: "let go") : String(localized: "hold")) : isTap ? String(localized: "tap") : " ")
-                .font(.caption.weight(letGo ? .bold : .regular)).foregroundStyle(letGo ? .primary : .secondary)
-                .fixedSize()
-        }
-    }
-
-    /// Fixed height, so nothing jumps when a slip appears.
-    private var guidance: some View {
-        VStack(spacing: 4) {
-            if let slip {
-                Label {
-                    Text(HomeRowGuidance.problem(slip))
-                } icon: {
-                    Image(systemName: "arrow.counterclockwise").foregroundStyle(.orange)
-                }
-                .font(.headline)
-                Text(HomeRowGuidance.recovery(slip, exercise: trial.exercise))
-                Text("Retries don’t count against you.").font(.caption).foregroundStyle(.secondary)
-            } else {
-                Text(HomeRowGuidance.next(trial)).font(.headline)
-            }
-        }
-        .multilineTextAlignment(.center)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.horizontal, 12)
-        .frame(maxWidth: .infinity, minHeight: 86)
-        .background(RoundedRectangle(cornerRadius: 10).fill(slip == nil ? Color.primary.opacity(0.04) : Color.orange.opacity(0.12)))
-        .accessibilityIdentifier("hrm-tune-guidance")
     }
 }

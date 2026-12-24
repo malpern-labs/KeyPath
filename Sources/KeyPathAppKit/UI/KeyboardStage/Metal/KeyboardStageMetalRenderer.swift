@@ -877,7 +877,7 @@ final class KeyboardStageMetalRenderer: NSObject, MTKViewDelegate, @unchecked Se
         for role: KeyboardStageKeyRole
     ) -> KeyboardStageLegendAtlasDescriptor.Weight {
         switch role {
-        case .standard, .modifier, .recommended, .escape, .dimmed:
+        case .standard, .modifier, .recommended, .escape, .next, .done, .dimmed:
             .light
         case .deck, .hyper, .launcher, .installed:
             .medium

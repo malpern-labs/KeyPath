@@ -81,17 +81,19 @@ Once you've enabled home row mods, you can fine-tune how they feel. Open the rul
 Not sure which way to move the sliders? Do ten short exercises and let KeyPath
 compare timings for you. It takes about a minute.
 
-1. Open **Home Row Mods** in the **Pack Gallery**, turn it on and choose **Full Home Row**.
-2. Click **Tune Typing…** and pick what you want to improve, such as
-   **Accidental shortcuts** or **Delayed letters**.
-3. Click **Start Practice**. Type the word shown, or hold one key and tap another.
-   The next key is always lit.
-4. Compare **Before** with **Suggested**. Click **Apply** to use the new timing.
-   If it feels wrong, click **Undo** before you close the window.
+1. Open **Settings → Rules → Home Row Mods**, turn it on and choose **Full Home Row**.
+2. Click **Tune Typing…**, then click what gets in your way, such as
+   **Accidental shortcuts** or **Slow letters**. Practice starts right away.
+3. Rest your index fingers on F and J, then type what lights up. The next key is
+   blue. If you slip, KeyPath says what happened and you try that one again.
+4. When KeyPath finds a better fit, click **Use This Timing**, then try it in the
+   same window. If it feels wrong, click **Undo** before you click **Done**.
 
 Remapping pauses while you practice, so nothing you type reaches other apps. Your
-practice timings stay on your Mac. If the exercises don't show a clear improvement,
-KeyPath suggests keeping your current settings.
+practice timings stay on your Mac. If no other timing does clearly better, KeyPath
+says yours already fits.
+
+To tune for something else, click **Practice Again** and pick a different answer.
 
 **Is Tune Typing… dimmed?** It needs the QWERTY keymap, **A** as Shift, **J** as Command,
 opposite-hand activation and the same timing for every finger. **Just Command** and

@@ -155,7 +155,7 @@ private struct KeyboardStageKeyLegendOverlay: View {
             ? primarySize
             : max(6, min(14, frame.height * 0.20))
         let primaryWeight: Font.Weight = switch key.role {
-        case .standard, .modifier, .recommended, .escape, .dimmed: .light
+        case .standard, .modifier, .recommended, .escape, .next, .done, .dimmed: .light
         case .deck, .hyper, .launcher, .installed: .medium
         }
         VStack(spacing: max(1, frame.height * 0.025)) {
