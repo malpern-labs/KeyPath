@@ -1279,6 +1279,143 @@ mod tests {
         );
     }
 
+    #[test]
+    fn sequence_output_does_not_wait_for_the_subscriber_to_read() {
+        use std::io::{BufRead, BufReader, Write};
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../Tests/KeyPathTests/Integration/GoldenConfigs/sequences.kbd");
+        let cfg = CString::new(path.to_str().unwrap()).unwrap();
+        let fixture = ControlFixture::start_with(this_process(), None, cfg);
+        let mut stream = fixture.connect();
+        let mut lines = BufReader::new(stream.try_clone().unwrap()).lines();
+        let mut read = || lines.next().unwrap().unwrap();
+        assert!(read().contains("LayerChange"));
+        writeln!(stream, "{{\"Hello\":{{}}}}").unwrap();
+        let capabilities = read();
+        assert!(capabilities.contains("seq-state-next-keys-v1"));
+        assert!(capabilities.contains("seq-browse-v1"));
+        writeln!(stream, "{{\"Subscribe\":[\"SeqState\",\"LayerChange\"]}}").unwrap();
+        writeln!(stream, "{{\"RequestCurrentLayerName\":{{}}}}").unwrap();
+        assert!(read().contains("CurrentLayerName"));
+
+        // Queue Leader, N, H, H in one burst. The UI reads nothing while
+        // Kanata resolves the one-shot navigation layer and delivers both keys.
+        const LEADER: u32 = 0xe4; // Right Control
+        const H: u32 = 11;
+        const N: u32 = 17;
+        const F4: u32 = 61;
+        const DOWN: u32 = 81;
+        const UP: u32 = 82;
+        const LEFT: u32 = 80;
+        const RIGHT: u32 = 79;
+        const ENTER: u32 = 40;
+        const ESC: u32 = 41;
+        let send = |keys: &[u32]| {
+            let mut error = [0 as c_char; 512];
+            for &code in keys {
+                for value in [1, 0] {
+                    assert!(
+                        keypath_kanata_bridge_passthru_send_input(
+                            fixture.handle,
+                            value,
+                            7,
+                            code,
+                            error.as_mut_ptr(),
+                            error.len(),
+                        ),
+                        "{}",
+                        read_error_buffer(&error)
+                    );
+                }
+            }
+        };
+        let runtime = unsafe { &*fixture.handle.cast::<PassthruRuntime>() };
+        let expect_taps = |codes: &[u32]| {
+            for &code in codes {
+                for value in [1, 0] {
+                    loop {
+                        let event = runtime
+                            .output_rx
+                            .recv_timeout(Duration::from_secs(2))
+                            .unwrap();
+                        // Kanata can forward key-up for the suppressed N.
+                        if matches!((event.value, event.page, event.code), (0, 7, N)) {
+                            continue;
+                        }
+                        assert_eq!((event.value, event.page, event.code), (value, 7, code));
+                        break;
+                    }
+                }
+            }
+        };
+        send(&[LEADER, N, H, H]);
+        expect_taps(&[LEFT, H]);
+
+        for (phase, keys) in [("Started", r#"["n","p"]"#), ("Completed", "[]")] {
+            let line = read();
+            assert!(line.contains("\"SeqState\""), "{line}");
+            assert!(line.contains(&format!("\"phase\":\"{phase}\"")), "{line}");
+            assert!(line.contains(&format!("\"next_keys\":{keys}")), "{line}");
+        }
+        // The shortcut list needs completion before the destination layer,
+        // even when the next press consumes that layer in the same burst.
+        for layer in ["nav", "base"] {
+            let line = read();
+            assert!(line.contains("\"LayerChange\""), "{line}");
+            assert!(line.contains(&format!("\"new\":\"{layer}\"")), "{line}");
+        }
+
+        // The host explicitly opts in to menu controls. Queue complete paths
+        // again without letting the subscriber read any intermediate state.
+        writeln!(
+            stream,
+            "{{\"Subscribe\":[\"SeqState\",\"SeqBrowse\",\"LayerChange\"]}}"
+        )
+        .unwrap();
+        writeln!(stream, "{{\"RequestCurrentLayerName\":{{}}}}").unwrap();
+        assert!(read().contains("CurrentLayerName"));
+        let mut expect = |part: &str| {
+            let line = read();
+            assert!(line.contains(part), "expected {part} in {line}");
+        };
+        send(&[LEADER, N, H, H]);
+        expect_taps(&[LEFT, H]);
+        expect(r#""branches":[0]"#);
+        expect(r#""layer":"nav""#);
+        expect(r#""new":"nav""#);
+        expect(r#""phase":"Completed""#);
+        expect(r#""new":"base""#);
+
+        send(&[LEADER, DOWN, RIGHT, LEFT, RIGHT, ENTER, H]);
+        expect_taps(&[LEFT, H]);
+        expect("Started");
+        expect(r#""selected":0"#);
+        expect(r#""layer":"nav""#);
+        expect(r#""new":"nav""#);
+        expect(r#""selected":0"#);
+        expect(r#""new":"base""#);
+        expect(r#""layer":"nav""#);
+        expect(r#""new":"nav""#);
+        expect("Completed");
+        expect(r#""new":"base""#);
+
+        send(&[LEADER, UP, RIGHT, ENTER]);
+        expect_taps(&[F4]);
+        expect("Started");
+        expect(r#""selected":1"#);
+        expect(r#""selected":1"#);
+        expect("Completed");
+        send(&[LEADER, ESC, H, LEADER, N, ESC, H]);
+        expect_taps(&[H, H]);
+        expect("Started");
+        expect("Cancelled");
+        expect("Started");
+        expect(r#""layer":"nav""#);
+        expect(r#""new":"nav""#);
+        expect("Cancelled");
+        expect(r#""new":"base""#);
+    }
+
     /// A process with the owner's PID number but another PID version (the
     /// owner exited and the PID was reused) is closed before any byte.
     #[test]

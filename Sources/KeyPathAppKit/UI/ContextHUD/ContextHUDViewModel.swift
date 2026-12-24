@@ -13,11 +13,24 @@ final class ContextHUDViewModel {
         self.defaults = defaults
     }
 
-    /// Current layer name displayed in the HUD header
+    /// Layer identity for presentation and accessibility.
     var layerName: String = ""
+    var sequenceHint: KanataSequenceChange.Hint?
+    var page = ShortcutPage()
+    var goingBack = false
+
+    func present(_ hint: KanataSequenceChange.Hint, catalog: ShortcutCatalog, inTerminal: Bool = false) {
+        let next = catalog.page(for: hint, inTerminal: inTerminal)
+        if sequenceHint?.id != hint.id || sequenceHint?.prefix != hint.prefix {
+            goingBack = sequenceHint?.id == hint.id && next.depth < page.depth
+        }
+        sequenceHint = hint
+        page = next
+    }
+
     /// Content style determined by the content resolver
-    var style: HUDContentStyle = .defaultList
-    /// Grouped key entries for the default list view
+    var style: HUDContentStyle = .shortcuts
+    /// Mapping groups in the same order as the rule editor.
     var groups: [HUDKeyGroup] = []
     /// Flat list of all entries (for custom views that don't use grouping)
     var allEntries: [HUDKeyEntry] = []
@@ -41,17 +54,17 @@ final class ContextHUDViewModel {
     ///   - keyMap: Key code to LayerKeyInfo mapping from LayerKeyMapper
     ///   - collections: All enabled rule collections (for name/color lookup)
     ///   - style: The content style to use
-    ///   - launcherKeyMap: Optional launcher layer keyMap to show alongside the main layer
     func update(
         layerName: String,
         keyMap: [UInt16: LayerKeyInfo],
         collections: [RuleCollection],
         style: HUDContentStyle,
         holdLabels: [UInt16: String] = [:],
-        launcherKeyMap: [UInt16: LayerKeyInfo]? = nil,
         kindaVimState: KindaVimStateAdapter.StateSnapshot? = nil,
         kindaVimLeaderHUDMode: KindaVimLeaderHUDMode = .contextualCoach
     ) {
+        sequenceHint = nil
+        goingBack = false
         self.layerName = layerName
         self.style = style
 
@@ -124,10 +137,7 @@ final class ContextHUDViewModel {
                     for: $0,
                     style: VimKeyNameStyle.current(for: collectionId, defaults: defaults)
                 ) }
-                .flatMap { entry in
-                    let lines = [entry.shift, entry.ctrl].compactMap { $0 }.map { "\($0.label) \($0.title)" }
-                    return lines.isEmpty ? nil : lines.joined(separator: " · ")
-                }
+                .flatMap(\.shortcutDetail)
             } else if info.collectionId == RuleCollectionIdentifier.missionControl,
                       let description = missionControlMappingsByInput[Self.vimInput(for: keyCode)]?.description
             {
@@ -157,24 +167,7 @@ final class ContextHUDViewModel {
             )
         }.sorted { $0.keyCode < $1.keyCode }
 
-        // Build launcher entries as a separate list (all app/URL shortcuts)
-        let launcherEntries: [HUDKeyEntry] = launcherKeyMap?.compactMap { keyCode, info in
-            guard info.appLaunchIdentifier != nil || info.urlIdentifier != nil else { return nil }
-            let keycap = keycapLabel(for: keyCode)
-            let color = collectionColor(for: info.collectionId)
-            return HUDKeyEntry(
-                keycap: keycap,
-                action: info.displayLabel,
-                sfSymbol: nil,
-                appIdentifier: info.appLaunchIdentifier,
-                urlIdentifier: info.urlIdentifier,
-                holdAction: nil,
-                color: color,
-                keyCode: keyCode
-            )
-        }.sorted { $0.keyCode < $1.keyCode } ?? []
-
-        allEntries = entries + launcherEntries
+        allEntries = entries
 
         // Group by collection
         var groupMap: [UUID: (name: String, color: Color, entries: [HUDKeyEntry])] = [:]
@@ -186,18 +179,6 @@ final class ContextHUDViewModel {
             if groupMap[collectionId] == nil {
                 let collection = collectionLookup[collectionId]
                 let name = collection?.name ?? String(localized: "Keys", comment: "Layer HUD group name for keys without a collection")
-                let color = collectionColor(for: collectionId == defaultGroupId ? nil : collectionId)
-                groupMap[collectionId] = (name: name, color: color, entries: [])
-            }
-            groupMap[collectionId]?.entries.append(entry)
-        }
-
-        // Add launcher entries as their own group
-        for entry in launcherEntries {
-            let collectionId = launcherKeyMap?[entry.keyCode]?.collectionId ?? defaultGroupId
-            if groupMap[collectionId] == nil {
-                let collection = collectionLookup[collectionId]
-                let name = collection?.name ?? String(localized: "Quick Launch")
                 let color = collectionColor(for: collectionId == defaultGroupId ? nil : collectionId)
                 groupMap[collectionId] = (name: name, color: color, entries: [])
             }
@@ -287,6 +268,8 @@ final class ContextHUDViewModel {
             + vimSubGroups)
             .sorted { ($0.sortOrder, $0.name) < ($1.sortOrder, $1.name) }
 
+        if style == .shortcuts { page = ShortcutPage(layer: layerName, groups: groups) }
+
         if style == .kindaVimLearning {
             self.kindaVimState = kindaVimState
             self.kindaVimLeaderHUDMode = kindaVimLeaderHUDMode
@@ -298,8 +281,10 @@ final class ContextHUDViewModel {
 
     /// Clear all HUD data
     func clear() {
+        sequenceHint = nil
+        page = ShortcutPage()
         layerName = ""
-        style = .defaultList
+        style = .shortcuts
         groups = []
         allEntries = []
         kindaVimState = nil
@@ -311,7 +296,7 @@ final class ContextHUDViewModel {
     // MARK: - Private Helpers
 
     /// Kanata full names → short symbol names used in KeyMapping.input
-    private static let punctuationShortNames: [String: String] = [
+    static let punctuationShortNames: [String: String] = [
         "semicolon": ";",
         "apostrophe": "'",
         "comma": ",",

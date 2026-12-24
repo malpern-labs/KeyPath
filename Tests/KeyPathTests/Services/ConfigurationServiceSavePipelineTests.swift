@@ -527,25 +527,19 @@ final class ConfigurationServiceSavePipelineTests: KeyPathTestCase {
         XCTAssertEqual(configService.loadPreservedChordGroups().map(\.name), ["manual"])
     }
 
-    func testLoadPreservedSequences_ReturnsEmptyWhenNoConfig() {
-        let sequences = configService.loadPreservedSequences()
-        XCTAssertTrue(sequences.isEmpty)
+    func testLoadPreservedSequences_ReturnsEmptyWhenNoConfig() throws {
+        XCTAssertTrue(try configService.loadPreservedSequences().source.isEmpty)
     }
 
     func testLoadPreservedSequences_ParsesFromDiskWhenNoCachedConfig() throws {
         let configWithSequences = """
-        (defcfg process-unmapped-keys yes)
-        (defsrc a s d)
-        (deflayer base a s d)
+        (defvirtualkeys hello-seq tab)
         (defseq hello-seq (a s d))
         """
         let configPath = tempDirectory.appendingPathComponent("keypath.kbd")
         try configWithSequences.write(to: configPath, atomically: true, encoding: .utf8)
 
-        let sequences = configService.loadPreservedSequences()
-        XCTAssertEqual(sequences.count, 1)
-        XCTAssertEqual(sequences.first?.name, "hello-seq")
-        XCTAssertEqual(sequences.first?.keys, ["a", "s", "d"])
+        XCTAssertEqual(try configService.loadPreservedSequences().source, configWithSequences[...])
     }
 
     // MARK: - Neovim Terminal Exclusion Tests

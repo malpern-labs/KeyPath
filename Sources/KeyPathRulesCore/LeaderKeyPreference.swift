@@ -31,6 +31,27 @@ public struct LeaderKeyPreference: Codable, Equatable, Sendable {
     }
 }
 
+package extension LeaderKeyPreference {
+    /// A bare release can start a path or latch Navigation for one key.
+    /// Keep the selected mode intact so it applies again when paths are off.
+    func startsSequenceOnRelease(_ paths: SequencesConfig?) -> Bool {
+        enabled && !opensSequencesOnTap && paths?.sequences.isEmpty == false
+    }
+
+    func navigationMode(_ preferred: ContextHUDTriggerMode, sequences: SequencesConfig?) -> ContextHUDTriggerMode {
+        startsSequenceOnRelease(sequences) ? .holdToShow : preferred
+    }
+
+    /// Text keys must keep their tap for typing. A dedicated Leader can
+    /// enter the tree on tap and keep its normal hold for Navigation.
+    var opensSequencesOnTap: Bool {
+        switch KanataKeyConverter.convertToKanataKey(key) {
+        case "caps", "rctl", "ralt": true
+        default: false
+        }
+    }
+}
+
 public extension LeaderKeyPreference {
     /// Derive the leader-key preference implied by the enabled Leader Key collection's
     /// explicit `selectedOutput`, or `nil` if the collection expresses no opinion.
@@ -80,7 +101,7 @@ public extension LeaderKeyPreference {
     /// This deliberately leaves unrelated base-layer activators alone (e.g. Home Row Arrows on
     /// "f", Quick Launcher on "hyper") and chained sub-layer activators (`sourceLayer != .base`),
     /// which have their own activation keys. It mirrors
-    /// `RuleCollectionsManager.applyLeaderKeyToLeaderActivators` so the CLI apply path produces a
+    /// `RuleCollectionsManager.syncLeaderKeyPreference` so the CLI apply path produces a
     /// config identical to the in-process reconcile. Rewriting the leader activator (not just the
     /// system preference) matters because config rendering emits a `;; Input:` binding annotation
     /// per collection activator; leaving the Leader Key collection's activator on the stale key

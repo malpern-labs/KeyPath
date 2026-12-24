@@ -7,21 +7,27 @@ import SwiftUI
 
 extension ContextHUDController {
     func showForLayer(_ layerName: String) {
+        let delay = layerName.lowercased() == "launcher" || (isVisible && !isDismissing) ? 0 : preferences.hintDelay.rawValue
+        let revealAt = ContinuousClock.now + .milliseconds(delay)
+        guard !sequenceHints.isActive else { return }
         if isSuppressedForApp {
             suppressForApp()
             return
         }
-        dismissTask?.cancel()
-        dismissTask = nil
-
         layerMapTask?.cancel()
 
         layerMapTask = Task { [weak self] in
             guard let self else { return }
 
+            if revealAt > .now {
+                do { try await Task.sleep(until: revealAt, clock: .continuous) }
+                catch { return }
+                guard !Task.isCancelled, preferences.contextHUDDisplayMode.showsShortcutList, !isSuppressedForApp else { return }
+            }
+
             do {
                 let configPath = WizardSystemPaths.userConfigPath
-                let enabledCollections = await loadEnabledCollections()
+                guard let enabledCollections = await loadEnabledCollections() else { return }
 
                 let layoutId = UserDefaults.standard.string(forKey: LayoutPreferences.layoutIdKey) ?? LayoutPreferences.defaultLayoutId
                 let layout = PhysicalLayout.find(id: layoutId) ?? .macBookUS
@@ -35,13 +41,10 @@ extension ContextHUDController {
                     ? enabledCollections
                     : enabledCollections.filter { $0.id != RuleCollectionIdentifier.neovimTerminal }
 
-                let collectionLauncherKeyMap = buildLauncherKeyMap(from: scopedEnabledCollections)
-
                 let keyMap: [UInt16: LayerKeyInfo]
-                let launcherKeyMap: [UInt16: LayerKeyInfo]? = nil
 
                 if normalizedLayerName == "launcher" {
-                    keyMap = collectionLauncherKeyMap
+                    keyMap = buildLauncherKeyMap(from: scopedEnabledCollections)
                     await preloadLauncherIcons(keyMap: keyMap)
                 } else {
                     keyMap = try await layerKeyMapper.getMapping(
@@ -116,17 +119,19 @@ extension ContextHUDController {
 
                 guard !Task.isCancelled else { return }
 
+                guard preferences.contextHUDDisplayMode.showsShortcutList, !isSuppressedForApp,
+                      !sequenceHints.isActive, !cheatSheetVisible else { return }
                 viewModel.update(
                     layerName: layerName,
                     keyMap: effectiveKeyMap,
                     collections: scopedEnabledCollections,
                     style: style,
                     holdLabels: holdLabels,
-                    launcherKeyMap: launcherKeyMap,
                     kindaVimState: nil,
                     kindaVimLeaderHUDMode: .off
                 )
 
+                layerMapTask = nil
                 showWindow()
             } catch {
                 AppLogger.shared.error("🎯 [ContextHUD] Failed to build layer mapping: \(error)")
@@ -174,8 +179,16 @@ extension ContextHUDController {
 
     func precomputeNavLayer(debounce: Bool = false) {
         precomputeTask?.cancel()
+        guard preferences.contextHUDDisplayMode.showsShortcutList || preferences.sequenceHintsEnabled else {
+            precomputeTask = nil
+            return
+        }
         precomputeTask = Task { [weak self] in
-            guard let self else { return }
+            guard let self, !Task.isCancelled else { return }
+            // Sequence labels are cheap. Only layer previews need simulation
+            // and icon preloading, and those can wait until edits settle.
+            guard let enabledCollections = await loadEnabledCollections() else { return }
+            guard !Task.isCancelled, preferences.contextHUDDisplayMode.showsShortcutList else { return }
             if debounce {
                 try? await Task.sleep(for: .seconds(2))
                 guard !Task.isCancelled else { return }
@@ -184,7 +197,6 @@ extension ContextHUDController {
             AppLogger.shared.info("🎯 [ContextHUD] Background precompute starting")
 
             let configPath = WizardSystemPaths.userConfigPath
-            let enabledCollections = await loadEnabledCollections()
             let layoutId = UserDefaults.standard.string(forKey: LayoutPreferences.layoutIdKey) ?? LayoutPreferences.defaultLayoutId
             let layout = PhysicalLayout.find(id: layoutId) ?? .macBookUS
 

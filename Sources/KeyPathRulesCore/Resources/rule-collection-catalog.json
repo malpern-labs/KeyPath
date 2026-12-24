@@ -165,6 +165,18 @@
           "icon" : "character",
           "label" : "` Grave",
           "output" : "grv"
+        },
+        {
+          "description" : "Hold for Navigation. With sequences enabled, tap to start a path. This replaces Right Control as a modifier.",
+          "icon" : "control",
+          "label" : "⌃ Right Control",
+          "output" : "rctl"
+        },
+        {
+          "description" : "Hold for Navigation. With sequences enabled, tap to start a path. This replaces Right Option as a modifier.",
+          "icon" : "option",
+          "label" : "⌥ Right Option",
+          "output" : "ralt"
         }
       ],
       "selectedOutput" : "space",
@@ -178,7 +190,7 @@
 
     ],
     "name" : "Leader Key",
-    "summary" : "Your Leader key is the starting key for KeyPath layers and sequences. It is Space by default. Choose Space, Caps Lock, Tab, or Backtick.",
+    "summary" : "Your Leader key is the starting key for KeyPath layers. It is Space by default. The same key starts your sequences.",
     "tags" : [
       "leader",
       "layer",
@@ -1311,11 +1323,13 @@
 
     ],
     "name" : "Sequences",
-    "summary" : "Create multi-key sequences like 'Leader → w' to activate layers",
+    "summary" : "Build a tree of Leader shortcuts and practice the paths.",
     "tags" : [
       "sequences",
       "defseq",
       "leader",
+      "leader shortcuts",
+      "tree",
       "multi-key"
     ],
     "targetLayer" : "base"

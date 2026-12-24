@@ -10,7 +10,7 @@ package struct KanataGenerationInputs: Sendable {
     let navHoldDelayMs: Int
     let deviceGenerationInput: DeviceGenerationInput
     let chordGroups: [ChordGroupConfig]
-    let sequences: [KanataDefseqParser.ParsedSequence]
+    let sequences: HandwrittenSequences
     let appSpecificKeys: Set<String>
     let navigationKeyCodes: [UInt16]
 
@@ -20,7 +20,7 @@ package struct KanataGenerationInputs: Sendable {
         navHoldDelayMs: Int = 200,
         deviceGenerationInput: DeviceGenerationInput = DeviceGenerationInput(selections: [], connectedDevices: []),
         chordGroups: [ChordGroupConfig] = [],
-        sequences: [KanataDefseqParser.ParsedSequence] = [],
+        sequences: HandwrittenSequences = .empty,
         appSpecificKeys: Set<String> = [],
         navigationKeyCodes: [UInt16]
     ) {
@@ -106,9 +106,11 @@ public struct KanataConfiguration: Sendable {
             }
         }.max() ?? 0
 
+        let sequencesConfig = SequencesConfig.active(in: enabledCollections, leader: inputs.leaderKeyPreference)
         let (rawBlocks, aliasDefinitions, extraLayers, chordMappings, holdMarkers) = buildCollectionBlocks(
             from: enabledCollections,
             leaderKeyPreference: inputs.leaderKeyPreference,
+            sequences: sequencesConfig,
             navActivationMode: inputs.navActivationMode,
             navHoldDelayMs: inputs.navHoldDelayMs,
             connectedDevices: inputs.deviceGenerationInput.connectedDevices,
@@ -124,11 +126,14 @@ public struct KanataConfiguration: Sendable {
         // layer references is inert and absent from Kanata's parsed action tree,
         // so validating that tree would otherwise miss unsupported app outputs.
         let existingSources = Set(rawBlocks.flatMap { $0.entries.map { $0.sourceKey.lowercased() } })
-        let appOnlyEntries = inputs.appSpecificKeys.subtracting(existingSources).sorted().map { key in
+        let customPaths = sequencesConfig?.destinations.filter { !$0.bindings.isEmpty && $0.isValid } ?? []
+        let extraInputs = customPaths.isEmpty ? Set<String>() : Set(customPaths.flatMap(\.bindings.keys))
+            .subtracting(existingSources.union(inputs.appSpecificKeys).map(SequenceDefinition.normalizedToken))
+        let appOnlyEntries = inputs.appSpecificKeys.union(extraInputs).subtracting(existingSources).sorted().map { key in
             LayerEntry(sourceKey: key, baseOutput: key, layerOutputs: [:])
         }
         let appOnlyBlocks = appOnlyEntries.isEmpty ? [] : [CollectionBlock(
-            metadata: ["  ;; === App-Specific Inputs ==="], entries: appOnlyEntries
+            metadata: [extraInputs.isEmpty ? "  ;; === App-Specific Inputs ===" : "  ;; === Additional Inputs ==="], entries: appOnlyEntries
         )]
         let blocks = deduplicateBlocks(rawBlocks + appOnlyBlocks)
         let enabledNames = enabledCollections.map(\.name).joined(separator: ", ")
@@ -137,11 +142,6 @@ public struct KanataConfiguration: Sendable {
         let keyRepeatConfig = enabledCollections
             .compactMap(\.configuration.keyRepeatControlConfig)
             .first
-        let sequencesConfig = enabledCollections
-            .compactMap(\.configuration.sequencesConfig)
-            .first
-        let hasSequences = !inputs.sequences.isEmpty || !(sequencesConfig?.sequences.isEmpty ?? true)
-        let sequencePauseLimitMs = hasSequences ? sequencesConfig?.clampedPauseLimitMs : nil
 
         // All defcfg header construction flows through KanataDefcfg (single source of truth).
         // `concurrent-tap-hold` is required by kanata whenever defchordsv2 is emitted, which
@@ -153,7 +153,6 @@ public struct KanataConfiguration: Sendable {
         let defcfg = KanataDefcfg.standard(
             managedRepeatTiming: repeatTiming,
             requirePriorIdleMs: requirePriorIdleMs > 0 ? requirePriorIdleMs : nil,
-            sequenceTimeoutMs: sequencePauseLimitMs,
             hasChords: !chordMappings.isEmpty,
             deviceTargeting: macosDeviceTargeting
         )
@@ -198,14 +197,31 @@ public struct KanataConfiguration: Sendable {
         }
         let baseLayerBlock = renderLayerBlock(name: RuleCollectionLayer.base.kanataName, blocks: blocks, valueProvider: baseOutput)
         let hasCapsInput = blocks.contains { $0.entries.contains { $0.sourceKey == "caps" } }
+        // Read the fully resolved alias, including variants and device routing.
+        // A customized path gets its own one-shot layer. The original layer
+        // remains the target for a held Leader and any other linked paths.
         let additionalLayerBlocks = extraLayers.map { layer in
             renderLayerBlock(name: layer.kanataName, blocks: blocks) { entry in
-                if let output = entry.layerOutputs[layer] { return output }
-                // Generated layers fall back to the base action. Make that
-                // action explicit for managed Caps on every layer; unresolved
-                // transparency cannot prove the reserved F18 transport private.
-                if hasCapsInput { return baseOutput(for: entry) }
-                return "_"
+                entry.layerOutputs[layer] ?? fallback(for: entry)
+            }
+        }.joined(separator: "\n")
+        func fallback(for entry: LayerEntry) -> String {
+            // Explicit fallback is required for managed Caps on every layer.
+            hasCapsInput ? baseOutput(for: entry) : "_"
+        }
+        let pathBlocks = customPaths.compactMap { path -> String? in
+            guard let name = path.destinationLayer, let layer = path.targetLayer else { return nil }
+            let original = Dictionary(blocks.flatMap(\.entries).compactMap { entry in
+                entry.layerOutputs[layer].map { (SequenceDefinition.normalizedToken(entry.sourceKey), $0) }
+            }, uniquingKeysWith: { first, _ in first })
+            let changes = path.bindings
+            return renderLayerBlock(name: name, blocks: blocks) { entry in
+                switch changes[SequenceDefinition.normalizedToken(entry.sourceKey)] {
+                case let .perform(action): action.kanataOutput
+                case let .original(key): original[key] ?? fallback(for: entry)
+                case .omit: fallback(for: entry)
+                case nil: entry.layerOutputs[layer] ?? fallback(for: entry)
+                }
             }
         }.joined(separator: "\n")
         let heldLayerMarkersBlock = renderHeldLayerMarkersBlock(holdMarkers)
@@ -221,7 +237,7 @@ public struct KanataConfiguration: Sendable {
         let aliasBlock = renderAliasBlock(mergedAliasDefinitions)
         let chordsBlock = renderChordsBlock(chordMappings)
         let preservedChordGroupsBlock = renderChordGroupsBlock(inputs.chordGroups)
-        let preservedSequencesBlock = renderSequencesBlock(inputs.sequences)
+        let sequenceActions = renderSequenceActions(sequencesConfig)
         let uiChordGroupsBlock = renderUIChordGroupsBlock(uiChordGroupsConfig)
 
         // Include keypath-apps.kbd if there are app-specific keys
@@ -245,7 +261,7 @@ public struct KanataConfiguration: Sendable {
             return "(defrepeat\n\(entries)\n)"
         }()
 
-        return [
+        let generated = [
             header,
             safetyNotes,
             appIncludeBlock,
@@ -256,15 +272,17 @@ public struct KanataConfiguration: Sendable {
             aliasBlock, // Must come before layers that reference aliases (e.g., @kp-ac-spc)
             baseLayerBlock,
             additionalLayerBlocks,
+            pathBlocks,
             heldLayerMarkersBlock,
             physicalShiftCapsWordBlock,
             chordsBlock,
-            preservedSequencesBlock,
             preservedChordGroupsBlock,
-            uiChordGroupsBlock
+            uiChordGroupsBlock,
+            sequenceActions
         ]
         .filter { !$0.isEmpty }
         .joined(separator: "\n")
+        return inputs.sequences.appended(to: generated)
     }
 
     // MARK: - macOS Device Targeting (VirtualHID exclusion + per-device selection)

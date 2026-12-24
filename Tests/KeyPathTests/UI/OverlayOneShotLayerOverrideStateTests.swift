@@ -3,19 +3,6 @@ import XCTest
 
 @MainActor
 final class OverlayOneShotLayerOverrideStateTests: XCTestCase {
-    private let modifierKeys: Set<String> = [
-        "leftshift",
-        "rightshift",
-        "leftalt",
-        "rightalt",
-        "leftctrl",
-        "rightctrl",
-        "leftmeta",
-        "rightmeta",
-        "capslock",
-        "fn"
-    ]
-
     func testActivateKeepsLayerUntilCleared() {
         let state = OneShotLayerOverrideState(timeoutDuration: .seconds(1), sleep: Self.cancelAwareSleep)
 
@@ -30,7 +17,7 @@ final class OverlayOneShotLayerOverrideStateTests: XCTestCase {
         let state = OneShotLayerOverrideState(timeoutDuration: .seconds(1), sleep: Self.cancelAwareSleep)
 
         state.activate("nav")
-        let cleared = state.clearOnKeyPress("leftshift", modifierKeys: modifierKeys)
+        let cleared = state.clearOnKeyPress("leftshift")
 
         XCTAssertNil(cleared)
         XCTAssertEqual(state.currentLayer, "nav")
@@ -42,7 +29,7 @@ final class OverlayOneShotLayerOverrideStateTests: XCTestCase {
         let state = OneShotLayerOverrideState(timeoutDuration: .seconds(1), sleep: Self.cancelAwareSleep)
 
         state.activate("nav")
-        let cleared = state.clearOnKeyPress("a", modifierKeys: modifierKeys)
+        let cleared = state.clearOnKeyPress("a")
 
         XCTAssertEqual(cleared, "nav")
         XCTAssertNil(state.currentLayer)

@@ -13,6 +13,10 @@ final class PackDetailWindowController: NSObject {
     private(set) var openedFromOverlay = false
 
     func showWindow(pack: Pack, kanataManager: KanataViewModel, fromOverlay: Bool = false) {
+        if pack.associatedCollectionID == RuleCollectionIdentifier.sequences {
+            openPreferencesTab(.openSettingsRules, userInfo: [SettingsNavigationUserInfo.ruleCollectionTarget: SequencesEditState.navigationTarget])
+            return
+        }
         if let existingWindow = window, existingWindow.isVisible {
             if currentPackID == pack.id {
                 existingWindow.makeKeyAndOrderFront(nil)

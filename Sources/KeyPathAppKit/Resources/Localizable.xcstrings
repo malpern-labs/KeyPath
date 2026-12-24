@@ -381,6 +381,7 @@
 
     },
     "'%@' overlaps with '%@' - may cause timing issues" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -607,6 +608,16 @@
         }
       }
     },
+    "%@  ·  %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@  ·  %2$@"
+          }
+        }
+      }
+    },
     "%@ — Unsupported" : {
       "localizations" : {
         "ja" : {
@@ -745,6 +756,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ + %2$@"
+          }
+        }
+      }
+    },
+    "%@ already belongs to %@. Try another key." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ already belongs to %2$@. Try another key."
           }
         }
       }
@@ -941,22 +962,12 @@
         }
       }
     },
-    "%@ Choose Space, Caps Lock, Tab, or Backtick once, and every layer follows your choice." : {
+    "%@ Choose it once for your layers and sequences. For one-tap sequences, choose Caps Lock, Right Control, or Right Option." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Space、Caps Lock、Tab、Backtickのいずれかを一度選ぶと、すべてのレイヤーがその選択に従います。"
-          }
-        }
-      }
-    },
-    "%@ Choose Space, Caps Lock, Tab, or Backtick." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Space、Caps Lock、Tab、Backtickから選択してください。"
+            "value" : "%@ レイヤーとシーケンスに共通のキーを1つ選びます。タップでシーケンスを始めるには、Caps Lock、右Control、右Optionのいずれかを選んでください。"
           }
         }
       }
@@ -1041,6 +1052,7 @@
       }
     },
     "%@ display mode" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -1450,6 +1462,9 @@
         }
       }
     },
+    "%@ overlaps a handwritten shortcut. Choose a different path." : {
+
+    },
     "%@ overlaps with %@" : {
       "localizations" : {
         "en" : {
@@ -1583,6 +1598,22 @@
         }
       }
     },
+    "%@ starts with %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ starts with %2$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@は%@で始まります。"
+          }
+        }
+      }
+    },
     "%@ tap offset" : {
       "localizations" : {
         "ja" : {
@@ -1625,6 +1656,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ 以前の構成を復元できなかったため、最小限の安全なファイルを書き込みました。%2$@"
+          }
+        }
+      }
+    },
+    "%@ The same key starts your sequences." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 同じキーでシーケンスも始められます。"
           }
         }
       }
@@ -3232,6 +3273,7 @@
       }
     },
     "• Avoid overlapping sequences (e.g., 'a' and 'a b')" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -3241,17 +3283,8 @@
         }
       }
     },
-    "• Keep sequences short (2-3 keys) for faster activation" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "• すばやく実行できるようシーケンスは短く（2〜3キー）する"
-          }
-        }
-      }
-    },
     "• Leader key (Space) + letter is a common pattern" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -3261,12 +3294,35 @@
         }
       }
     },
-    "• Use memorable combinations like Space → W for windows" : {
+    "• Paths can share a start, like G → N and G → W. A complete path can’t start another one." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "• ウインドウならSpace → Wのように覚えやすい組み合わせを使う"
+            "value" : "• G → N と G → W のように、最初のキーは共通にできます。完結したパスを別のパスの先頭にすることはできません。"
+          }
+        }
+      }
+    },
+    "• Type the full path right away, or pause to see the next keys." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "• 続けて入力するか、少し待つと次に押せるキーが表示されます。"
+          }
+        }
+      }
+    },
+    "• Your Leader key also starts handwritten sequences in your config file." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "• 設定ファイルに手書きしたシーケンスもリーダーキーで始められます。"
           }
         }
       }
@@ -3519,6 +3575,7 @@
       }
     },
     "+ %lld more" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -3635,6 +3692,16 @@
         }
       }
     },
+    "⌃ Right Control" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌃ 右Control"
+          }
+        }
+      }
+    },
     "⌘ ⇧ ⌥ ⌃ + any key" : {
       "localizations" : {
         "en" : {
@@ -3661,12 +3728,25 @@
         }
       }
     },
+    "⌘F" : {
+
+    },
     "⌥ Option" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "⌥ Option"
+          }
+        }
+      }
+    },
+    "⌥ Right Option" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌥ 右Option"
           }
         }
       }
@@ -3849,6 +3929,7 @@
       }
     },
     "⚡ Activate Layer" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -4479,6 +4560,9 @@
         }
       }
     },
+    "A group can’t move inside itself." : {
+
+    },
     "A is your Shift key, so this is a capital I." : {
       "localizations" : {
         "ja" : {
@@ -4564,6 +4648,9 @@
           }
         }
       }
+    },
+    "A layer already uses this shortcut’s private name." : {
+
     },
     "A layer key that also does something else cannot be imported" : {
 
@@ -4857,7 +4944,11 @@
         }
       }
     },
+    "Actions for %@" : {
+
+    },
     "Activate %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -5147,6 +5238,12 @@
         }
       }
     },
+    "Add a shortcut to %@ before saving." : {
+
+    },
+    "Add a shortcut to %@ or remove the link." : {
+
+    },
     "Add action" : {
       "localizations" : {
         "ja" : {
@@ -5344,6 +5441,7 @@
       }
     },
     "Add key to sequence" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -5414,6 +5512,7 @@
       }
     },
     "Add new sequence" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -5435,6 +5534,7 @@
       }
     },
     "Add Preset" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -5461,6 +5561,7 @@
       }
     },
     "Add preset sequence" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -5517,6 +5618,7 @@
       }
     },
     "Add Sequence" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -5535,6 +5637,9 @@
           }
         }
       }
+    },
+    "Add Shortcut…" : {
+
     },
     "Add shortcuts below" : {
       "localizations" : {
@@ -5579,6 +5684,12 @@
         }
       }
     },
+    "Add to %@" : {
+
+    },
+    "Add to Group" : {
+
+    },
     "Add Triple Tap, etc." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -5595,6 +5706,9 @@
           }
         }
       }
+    },
+    "Add under Leader" : {
+
     },
     "Add URL" : {
       "localizations" : {
@@ -6073,6 +6187,7 @@
       }
     },
     "Allows longer pauses while learning, but incomplete sequences stay pending longer." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -6111,6 +6226,9 @@
           }
         }
       }
+    },
+    "Also used by…" : {
+
     },
     "alternate buffer" : {
       "comment" : "Vim command meaning, shown next to its keys",
@@ -6160,6 +6278,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "常にオン"
+          }
+        }
+      }
+    },
+    "An app shortcut or chord already uses your Leader key. Change it in Rules → Leader Key." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このリーダーキーはアプリのショートカットまたは同時押しですでに使用されています。「ルール」→「リーダーキー」で別のキーを選んでください。"
           }
         }
       }
@@ -6602,6 +6730,7 @@
       }
     },
     "Appears while holding, dismisses on release" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -7289,6 +7418,7 @@
       }
     },
     "Balances comfortable entry with a short wait after incomplete sequences." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -7894,6 +8024,7 @@
       }
     },
     "Build multi-key sequences like Leader → W → M that activate layers or run actions. Like chords, but ordered — keys are pressed in succession instead of together. Starts empty; add your own sequences in the editor." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -8024,6 +8155,7 @@
       }
     },
     "Cancel changes" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -8823,6 +8955,15 @@
         }
       }
     },
+    "Change Action" : {
+
+    },
+    "Change action (⌘K)" : {
+
+    },
+    "Change Action…" : {
+
+    },
     "Change in System Settings" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -8833,6 +8974,21 @@
           }
         }
       }
+    },
+    "Change key" : {
+
+    },
+    "Change Key" : {
+
+    },
+    "Change key for %@" : {
+
+    },
+    "Change Key…" : {
+
+    },
+    "Change linked layer" : {
+
     },
     "Change..." : {
       "localizations" : {
@@ -8971,6 +9127,9 @@
         }
       }
     },
+    "Check sequence names, keys and layers. Each path must be unique and cannot start with another complete path." : {
+
+    },
     "Check service health and permissions" : {
       "localizations" : {
         "ja" : {
@@ -9050,6 +9209,9 @@
           }
         }
       }
+    },
+    "Check the name, keys and action for %@." : {
+
     },
     "Check your current Home Row Mods settings and try again." : {
 
@@ -9210,6 +9372,26 @@
         }
       }
     },
+    "Choose a group that isn’t a linked layer." : {
+
+    },
+    "Choose a group." : {
+
+    },
+    "Choose a Key" : {
+
+    },
+    "Choose a key in the path" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パスのキーを選択"
+          }
+        }
+      }
+    },
     "Choose a key to swap with %@ on %@. Esc cancels." : {
 
     },
@@ -9279,6 +9461,9 @@
           }
         }
       }
+    },
+    "Choose a shortcut for this linked layer." : {
+
     },
     "Choose a shortcut to delete a word." : {
       "localizations" : {
@@ -9469,6 +9654,9 @@
         }
       }
     },
+    "Choose an application with a bundle identifier." : {
+
+    },
     "Choose an icon image" : {
       "localizations" : {
         "ja" : {
@@ -9478,6 +9666,9 @@
           }
         }
       }
+    },
+    "Choose another application." : {
+
     },
     "Choose App" : {
       "comment" : "Confirmation button in the onboarding application file picker.",
@@ -9639,6 +9830,9 @@
           }
         }
       }
+    },
+    "Choose one to add it to your tree. You can change any key before saving." : {
+
     },
     "Choose output" : {
       "localizations" : {
@@ -10504,6 +10698,7 @@
       }
     },
     "Close sequences modal" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -10792,6 +10987,7 @@
       }
     },
     "Compact view" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -11433,6 +11629,9 @@
         }
       }
     },
+    "Contains a handwritten shortcut. This group stays in place." : {
+
+    },
     "Context HUD List" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -11445,6 +11644,7 @@
       }
     },
     "Context HUD: %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -12106,6 +12306,9 @@
         }
       }
     },
+    "Create Group" : {
+
+    },
     "Create multi-key combinations for faster navigation and editing" : {
       "localizations" : {
         "ja" : {
@@ -12117,6 +12320,7 @@
       }
     },
     "Create multi-key sequences like 'Leader → w' to activate layers" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -12706,6 +12910,7 @@
       }
     },
     "Customize sequences" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -12740,6 +12945,9 @@
           }
         }
       }
+    },
+    "Customized" : {
+
     },
     "Cut" : {
       "comment" : "Key or shortcut label\nSystem action or shortcut name",
@@ -13214,6 +13422,7 @@
       }
     },
     "Delete sequence" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -13313,6 +13522,7 @@
       }
     },
     "Description (Optional)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -13731,6 +13941,12 @@
         }
       }
     },
+    "Discard Changes" : {
+
+    },
+    "Discard changes?" : {
+
+    },
     "Disconnected" : {
       "localizations" : {
         "ja" : {
@@ -14107,6 +14323,16 @@
         }
       }
     },
+    "During a sequence, type ahead or browse the choices with the arrow keys." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シーケンスをそのまま入力するか、矢印キーで候補を選べます。"
+          }
+        }
+      }
+    },
     "e.g. a, esc" : {
       "localizations" : {
         "ja" : {
@@ -14176,6 +14402,9 @@
           }
         }
       }
+    },
+    "Each key restarts the pause. When it runs out, the shortcut closes." : {
+
     },
     "Each opens an app, website or folder, or runs a script, when you press its key." : {
       "localizations" : {
@@ -14304,6 +14533,9 @@
         }
       }
     },
+    "Edit Leader shortcut tree" : {
+
+    },
     "Edit mapping for %@" : {
       "localizations" : {
         "ja" : {
@@ -14313,6 +14545,9 @@
           }
         }
       }
+    },
+    "Edit Quick Launcher in Rules" : {
+
     },
     "Edit rule %@ to %@" : {
       "localizations" : {
@@ -14360,6 +14595,9 @@
         }
       }
     },
+    "Edit Tree…" : {
+
+    },
     "Edit your configuration to add key remapping rules." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -14377,6 +14615,9 @@
         }
       }
     },
+    "Edit your Leader shortcut tree and practice key sequences" : {
+
+    },
     "Editing" : {
       "localizations" : {
         "ja" : {
@@ -14386,6 +14627,12 @@
           }
         }
       }
+    },
+    "Edits here only affect this path. Other ways to use the layer stay the same." : {
+
+    },
+    "Edits only affect this path." : {
+
     },
     "Either change the key assignments so they don't overlap, or disable one." : {
       "localizations" : {
@@ -14502,6 +14749,16 @@
         }
       }
     },
+    "Enable %@ in Rules to use the link at %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Enable %1$@ in Rules to use the link at %2$@."
+          }
+        }
+      }
+    },
     "Enable Activity Logging" : {
       "localizations" : {
         "ja" : {
@@ -14601,6 +14858,9 @@
           }
         }
       }
+    },
+    "Enable mappings on the %@ layer before using it in a sequence." : {
+
     },
     "Enable overlay labels via simulator" : {
       "extractionState" : "stale",
@@ -14740,6 +15000,9 @@
         }
       }
     },
+    "End of Line" : {
+
+    },
     "end of word" : {
       "localizations" : {
         "ja" : {
@@ -14759,6 +15022,9 @@
           }
         }
       }
+    },
+    "End Practice" : {
+
     },
     "end word" : {
       "comment" : "Vim action shown in the layer HUD",
@@ -16304,6 +16570,9 @@
         }
       }
     },
+    "Find a shortcut" : {
+
+    },
     "Find char" : {
       "localizations" : {
         "ja" : {
@@ -16715,6 +16984,16 @@
         }
       }
     },
+    "From config" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定ファイルから"
+          }
+        }
+      }
+    },
     "From config file" : {
       "localizations" : {
         "ja" : {
@@ -16769,6 +17048,7 @@
 
     },
     "Full keyboard" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -17339,6 +17619,9 @@
         }
       }
     },
+    "Handwritten in keypath.kbd. Read-only here." : {
+
+    },
     "Height" : {
       "localizations" : {
         "ja" : {
@@ -17579,7 +17862,7 @@
       }
     },
     "Hold" : {
-      "comment" : "Key behavior slot: what the key does when tapped, held, shifted, or pressed with another key\nLayer trigger mode: show while the key is held",
+      "comment" : "Key behavior slot: what the key does when tapped, held, shifted, or pressed with another key",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -17643,6 +17926,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@を押したままDeleteキーを押す"
+          }
+        }
+      }
+    },
+    "Hold %@ and release it, then type the keys below. A quick tap still types normally." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を長押しして離してから、下のキーを入力します。短く押すと通常どおり入力できます。"
           }
         }
       }
@@ -17814,6 +18108,22 @@
         }
       }
     },
+    "Hold and release %@ → W → %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Hold and release %1$@ → W → %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を長押しして離す → W → %@"
+          }
+        }
+      }
+    },
     "Hold and release %@, then press Delete" : {
       "localizations" : {
         "ja" : {
@@ -17833,6 +18143,9 @@
           }
         }
       }
+    },
+    "Hold and release %@, then type the path. A quick tap still types normally." : {
+
     },
     "Hold any symbol key slightly longer to type its shifted variant — no Shift key needed. Tap for the symbol, hold for the shifted version." : {
       "localizations" : {
@@ -18107,6 +18420,16 @@
         }
       }
     },
+    "Hold Leader for Navigation. Release it without pressing another key to start a sequence." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リーダーキーを長押しするとナビゲーションが使えます。他のキーを押さずに離すとシーケンスが始まります。"
+          }
+        }
+      }
+    },
     "Hold Leader for Neovim-style motions inside approved terminal apps: h/j/k/l arrows, w/b word jumps, 0/$ line ends, undo, yank, and put. App-scoped — it activates only in terminals and coexists with the other Navigation rules." : {
       "localizations" : {
         "ja" : {
@@ -18235,6 +18558,7 @@
       }
     },
     "Hold to Show" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -18245,6 +18569,7 @@
       }
     },
     "Hold trigger mode" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -18571,6 +18896,7 @@
     },
     "How long to hold the Leader key before KeyPath shows the Shortcut List. Default is Long (300 ms). Medium (200 ms) matches previous behavior." : {
       "comment" : "Explains the Leader hold delay and its default and compatibility presets.",
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -18582,6 +18908,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "KeyPathがショートカットリストを表示するまでリーダーキーを押し続ける時間。デフォルトは「長め」（300ミリ秒）です。「中」（200ミリ秒）は以前の動作と同じです。"
+          }
+        }
+      }
+    },
+    "How long to hold the Leader key to activate Navigation. The default is 300 ms." : {
+      "comment" : "Explains the Leader hold delay.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ナビゲーションが有効になるまでリーダーキーを押し続ける時間です。デフォルトは300ミリ秒です。"
           }
         }
       }
@@ -18699,6 +19036,7 @@
       }
     },
     "HUD Only" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -18949,6 +19287,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "このアプリでは無視"
+          }
+        }
+      }
+    },
+    "Immediately" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すぐに"
           }
         }
       }
@@ -20875,6 +21223,16 @@
         }
       }
     },
+    "Keep Navigation active" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ナビゲーションの有効期間"
+          }
+        }
+      }
+    },
     "Keep Off" : {
       "localizations" : {
         "ja" : {
@@ -20913,6 +21271,7 @@
       }
     },
     "Keep the overlay hidden on the base layer. Hold or toggle a layer to reveal it." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -21036,6 +21395,7 @@
       }
     },
     "Key %lld in sequence" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -21191,16 +21551,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "キーの選択"
-          }
-        }
-      }
-    },
-    "Key Sequence" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "キーシーケンス"
           }
         }
       }
@@ -21673,6 +22023,9 @@
           }
         }
       }
+    },
+    "KeyPath can’t safely read your handwritten shortcuts. Check the configuration file before saving." : {
+
     },
     "KeyPath cannot check newly connected keyboards for Caps Lock rules right now. Existing keyboard rules keep working; check Settings → Status → Caps Lock remapping." : {
 
@@ -22396,6 +22749,17 @@
         }
       }
     },
+    "Keys after Leader" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リーダーキーの後に押すキー"
+          }
+        }
+      }
+    },
     "Keys are shown by physical position using the selected keymap labels." : {
       "localizations" : {
         "ja" : {
@@ -23093,6 +23457,22 @@
         }
       }
     },
+    "Leader → %@ → %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Leader → %1$@ → %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リーダーキー → %@ → %@"
+          }
+        }
+      }
+    },
     "Leader → L" : {
       "localizations" : {
         "ja" : {
@@ -23140,6 +23520,9 @@
         }
       }
     },
+    "Leader Key in Rules" : {
+
+    },
     "Leader Key sets which key activates the nav layer — needs a nav provider like Vim Navigation" : {
       "localizations" : {
         "ja" : {
@@ -23169,6 +23552,9 @@
           }
         }
       }
+    },
+    "Leader Shortcuts" : {
+
     },
     "Learn More" : {
       "localizations" : {
@@ -23494,6 +23880,18 @@
         }
       }
     },
+    "Link %@" : {
+
+    },
+    "Link Layer" : {
+
+    },
+    "Linked layer" : {
+
+    },
+    "Linked Layer" : {
+
+    },
     "Links from other apps can only open web pages." : {
       "localizations" : {
         "ja" : {
@@ -23516,6 +23914,7 @@
     },
     "List" : {
       "comment" : "Layer display option: show a compact list",
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -24341,6 +24740,9 @@
         }
       }
     },
+    "Matched. Type another path to try again." : {
+
+    },
     "Matches your arrow key layout.\nTap F normally to type." : {
       "localizations" : {
         "ja" : {
@@ -24373,6 +24775,7 @@
       }
     },
     "Maximum 5 keys in a sequence" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -24832,6 +25235,9 @@
         }
       }
     },
+    "Move Down" : {
+
+    },
     "Move Escape to a closer key like Caps Lock or Backtick" : {
       "localizations" : {
         "ja" : {
@@ -24899,6 +25305,9 @@
         }
       }
     },
+    "Move Left" : {
+
+    },
     "Move right" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -24916,6 +25325,12 @@
         }
       }
     },
+    "Move Right" : {
+
+    },
+    "Move To" : {
+
+    },
     "Move to Trash" : {
       "localizations" : {
         "ja" : {
@@ -24925,6 +25340,9 @@
           }
         }
       }
+    },
+    "Move Up" : {
+
     },
     "Moving to Trash…" : {
       "localizations" : {
@@ -25311,6 +25729,12 @@
         }
       }
     },
+    "New Group" : {
+
+    },
+    "New Group…" : {
+
+    },
     "New Hold: Activate %@ layer" : {
 
     },
@@ -25353,6 +25777,9 @@
           }
         }
       }
+    },
+    "New Tab" : {
+
     },
     "next" : {
       "comment" : "Very short Vim command hint shown on a keycap",
@@ -25478,6 +25905,9 @@
           }
         }
       }
+    },
+    "Next Word" : {
+
     },
     "next/prev match" : {
       "comment" : "Vim command meaning, shown next to its keys",
@@ -26117,6 +26547,7 @@
       }
     },
     "No Sequence Selected" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -26127,6 +26558,7 @@
       }
     },
     "No sequences configured yet" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -26135,6 +26567,9 @@
           }
         }
       }
+    },
+    "No shortcut here. Try one of the keys above." : {
+
     },
     "No suggestions yet — keep using the pack and tips will appear here." : {
       "localizations" : {
@@ -26433,6 +26868,7 @@
     },
     "Nothing" : {
       "comment" : "Layer display option: show nothing",
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -26801,6 +27237,16 @@
         }
       }
     },
+    "On-Screen Hints" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画面上のヒント"
+          }
+        }
+      }
+    },
     "Onboarding step %lld of %lld" : {
       "localizations" : {
         "en" : {
@@ -26847,12 +27293,32 @@
         }
       }
     },
+    "One key" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次の1キー"
+          }
+        }
+      }
+    },
     "One Key, Multiple Actions" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "1つのキーで複数のアクション"
+          }
+        }
+      }
+    },
+    "One of the sequences '%@' and '%@' starts with the other. Change one of them." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "One of the sequences '%1$@' and '%2$@' starts with the other. Change one of them."
           }
         }
       }
@@ -26917,6 +27383,16 @@
         }
       }
     },
+    "Only changes when hints appear. Your shortcuts respond immediately." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ヒントが表示されるまでの時間のみを変更します。ショートカットはすぐに反応します。"
+          }
+        }
+      }
+    },
     "Only in %@" : {
       "localizations" : {
         "ja" : {
@@ -26956,6 +27432,9 @@
           }
         }
       }
+    },
+    "Only one Sequences collection can be active." : {
+
     },
     "Only run scripts from sources you trust." : {
       "extractionState" : "stale",
@@ -27067,6 +27546,9 @@
           }
         }
       }
+    },
+    "Open Application…" : {
+
     },
     "Open Backup Location" : {
       "extractionState" : "stale",
@@ -27437,6 +27919,9 @@
         }
       }
     },
+    "Open Shared Rule" : {
+
+    },
     "Open Simulator" : {
       "localizations" : {
         "ja" : {
@@ -27559,6 +28044,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@を開く"
+          }
+        }
+      }
+    },
+    "Opens a list" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リストを開きます"
           }
         }
       }
@@ -27748,6 +28243,9 @@
           }
         }
       }
+    },
+    "Or add a shortcut or group below." : {
+
     },
     "orange" : {
       "comment" : "Keycap accessibility: dot color",
@@ -27981,6 +28479,7 @@
       }
     },
     "Overlay + List" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -28001,6 +28500,7 @@
       }
     },
     "Overlay Only" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -28290,6 +28790,9 @@
           }
         }
       }
+    },
+    "Pause between keys" : {
+
     },
     "Pause recording" : {
       "localizations" : {
@@ -28840,6 +29343,9 @@
         }
       }
     },
+    "Practice runs no actions. Press Esc to finish." : {
+
+    },
     "Practice stopped because nothing was typed for a while." : {
       "localizations" : {
         "ja" : {
@@ -28969,6 +29475,9 @@
           }
         }
       }
+    },
+    "Press a key" : {
+
     },
     "Press a key with the other hand within this time. Otherwise, KeyPath types the letter." : {
       "localizations" : {
@@ -29100,6 +29609,7 @@
       }
     },
     "Press keys one after another to trigger layers and actions" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -29422,6 +29932,9 @@
           }
         }
       }
+    },
+    "Previous Word" : {
+
     },
     "print" : {
       "localizations" : {
@@ -29804,6 +30317,7 @@
       }
     },
     "Quick Launch" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -30028,6 +30542,9 @@
           }
         }
       }
+    },
+    "Read-only" : {
+
     },
     "Ready" : {
       "localizations" : {
@@ -30502,6 +31019,26 @@
     "Release Order" : {
 
     },
+    "Release the Leader key to leave Navigation." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リーダーキーを離すとナビゲーションが終了します。"
+          }
+        }
+      }
+    },
+    "Release the Leader key, then press one key in Navigation." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リーダーキーを離してから、ナビゲーションのキーを1つ押します。"
+          }
+        }
+      }
+    },
     "Releasing another key activates the hold action." : {
       "localizations" : {
         "ja" : {
@@ -30899,6 +31436,9 @@
         }
       }
     },
+    "Remove Group" : {
+
+    },
     "Remove Image" : {
       "localizations" : {
         "ja" : {
@@ -30910,6 +31450,7 @@
       }
     },
     "Remove key %lld" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -30959,6 +31500,9 @@
         }
       }
     },
+    "Remove this group?" : {
+
+    },
     "Removed %lld extra copies" : {
       "localizations" : {
         "ja" : {
@@ -30979,6 +31523,9 @@
         }
       }
     },
+    "Rename" : {
+
+    },
     "rename symbol" : {
       "comment" : "Vim command meaning, shown next to its keys",
       "localizations" : {
@@ -30989,6 +31536,9 @@
           }
         }
       }
+    },
+    "Rename…" : {
+
     },
     "Repair / Remove" : {
       "localizations" : {
@@ -31280,6 +31830,7 @@
       }
     },
     "Requires a quick rhythm and clears incomplete sequences sooner." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -31743,6 +32294,9 @@
         }
       }
     },
+    "Restore Linked Shortcuts" : {
+
+    },
     "Restore Previous" : {
       "localizations" : {
         "ja" : {
@@ -31772,6 +32326,9 @@
           }
         }
       }
+    },
+    "Restore the linked shortcuts before switching layers." : {
+
     },
     "Restore this backup through Settings so rules and runtime are updated together." : {
       "localizations" : {
@@ -32710,7 +33267,14 @@
         }
       }
     },
+    "Save or discard your edits before leaving the tree." : {
+
+    },
+    "Save or discard your edits before opening the shared rule." : {
+
+    },
     "Save sequences" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -33482,6 +34046,7 @@
       }
     },
     "Select a sequence from the sidebar or add a new one" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -33599,6 +34164,7 @@
       }
     },
     "Select layer to activate" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -33888,6 +34454,7 @@
       }
     },
     "Sequence description" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -33897,17 +34464,8 @@
         }
       }
     },
-    "Sequence key picker" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "シーケンスのキー選択"
-          }
-        }
-      }
-    },
     "Sequence layer picker" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -33918,6 +34476,7 @@
       }
     },
     "Sequence name" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -33928,6 +34487,7 @@
       }
     },
     "Sequence Name" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -33938,6 +34498,7 @@
       }
     },
     "Sequence pause limit" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -33947,7 +34508,11 @@
         }
       }
     },
+    "Sequence Timing" : {
+
+    },
     "Sequence: %@, keys: %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -34404,6 +34969,9 @@
         }
       }
     },
+    "Shortcut actions" : {
+
+    },
     "Shortcut letter" : {
       "comment" : "Accessibility label for the onboarding Quick Launcher shortcut field.\nLabel for the onboarding Quick Launcher shortcut letter field.",
       "localizations" : {
@@ -34417,6 +34985,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ショートカットの文字"
+          }
+        }
+      }
+    },
+    "Shortcut List" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ショートカットリスト"
           }
         }
       }
@@ -34566,6 +35144,7 @@
       }
     },
     "Show Both" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -34608,6 +35187,16 @@
     },
     "Show fewer labels on keys with multiple actions." : {
 
+    },
+    "Show hints after" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ヒントの表示までの時間"
+          }
+        }
+      }
     },
     "Show in Finder" : {
       "localizations" : {
@@ -34726,7 +35315,18 @@
         }
       }
     },
+    "Show next keys when I pause" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "入力を一時停止したときに次のキーを表示"
+          }
+        }
+      }
+    },
     "Show Nothing" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -34777,6 +35377,7 @@
       }
     },
     "Show Shortcut List" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -34817,6 +35418,7 @@
       }
     },
     "Show when a layer is active" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -34827,6 +35429,7 @@
       }
     },
     "Show while held" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -35510,6 +36113,9 @@
         }
       }
     },
+    "Start after Leader. Type the keys or use the arrows and Return." : {
+
+    },
     "Start failed: %@" : {
       "localizations" : {
         "ja" : {
@@ -35576,6 +36182,9 @@
           }
         }
       }
+    },
+    "Start of Line" : {
+
     },
     "Start or retry the keyboard service" : {
       "localizations" : {
@@ -35703,6 +36312,19 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@から始めてください"
+          }
+        }
+      }
+    },
+    "Start with a group" : {
+
+    },
+    "Start with your Leader key, then type a path. With the Navigation preset, press N then H to move left. Pause to see the next keys." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リーダーキーに続けてパスを入力します。ナビゲーションのプリセットでは、N、H の順に押すと左に移動します。少し待つと次に押せるキーが表示されます。"
           }
         }
       }
@@ -35885,6 +36507,7 @@
       }
     },
     "Stay out of the way" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -36717,7 +37340,7 @@
       }
     },
     "Tap" : {
-      "comment" : "Key behavior slot: what the key does when tapped, held, shifted, or pressed with another key\nLayer trigger mode: tap to toggle",
+      "comment" : "Key behavior slot: what the key does when tapped, held, shifted, or pressed with another key",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -36780,6 +37403,9 @@
         }
       }
     },
+    "Tap %@" : {
+
+    },
     "Tap %@ · Hold %@" : {
       "localizations" : {
         "en" : {
@@ -36790,28 +37416,22 @@
         }
       }
     },
-    "Tap %@ → W → %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Tap %1$@ → W → %2$@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ → W → %2$@をタップ"
-          }
-        }
-      }
-    },
     "Tap %@ multiple times to trigger different actions." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@を複数回タップすると、異なるアクションを実行できます。"
+          }
+        }
+      }
+    },
+    "Tap %@ to start a sequence" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@をタップしてシーケンスを開始"
           }
         }
       }
@@ -36864,6 +37484,20 @@
           }
         }
       }
+    },
+    "Tap %@, then type the keys below. Hold it for Navigation." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@をタップしてから下のキーを入力します。長押しするとナビゲーションが使えます。"
+          }
+        }
+      }
+    },
+    "Tap %@, then type the path. Hold it for Navigation." : {
+
     },
     "Tap %lld times" : {
       "comment" : "Keycap hover trigger for a tap dance step"
@@ -37163,6 +37797,7 @@
       }
     },
     "Tap to show, tap again or press Esc to dismiss" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -37173,6 +37808,7 @@
       }
     },
     "Tap to Toggle" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -37183,6 +37819,7 @@
       }
     },
     "Tap trigger mode" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -37525,6 +38162,9 @@
           }
         }
       }
+    },
+    "That move would exceed five keys." : {
+
     },
     "That prefix is Hyper" : {
       "localizations" : {
@@ -37939,6 +38579,16 @@
         }
       }
     },
+    "the Leader key" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リーダーキー"
+          }
+        }
+      }
+    },
     "The live keyboard overlay and hint panel auto-hide while these apps are frontmost. They restore when you switch away." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -38209,6 +38859,7 @@
       }
     },
     "The timer restarts after each matching key. If you pause longer than this, KeyPath clears the incomplete sequence." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -38436,6 +39087,9 @@
         }
       }
     },
+    "This group is empty" : {
+
+    },
     "This guide isn't available" : {
       "localizations" : {
         "ja" : {
@@ -38593,6 +39247,9 @@
         }
       }
     },
+    "This path is read-only." : {
+
+    },
     "This permanently deletes all locally-recorded command counts, mode dwell time, and other usage statistics. KeyPath has no copies of this data — it stays on your Mac and is never sent anywhere." : {
       "localizations" : {
         "ja" : {
@@ -38614,6 +39271,9 @@
       }
     },
     "This remap behavior cannot be preserved in an app-specific rule" : {
+
+    },
+    "This removes %@ and the shortcuts inside it from the tree. Shared rules stay unchanged." : {
 
     },
     "This removes the rule from Custom Rules but leaves preset collections untouched." : {
@@ -38639,6 +39299,9 @@
 
     },
     "This rule is off. The update takes effect when you turn it on." : {
+
+    },
+    "This shortcut belongs to a linked layer. Change its key within that layer." : {
 
     },
     "This shortcut runs a script, but script execution is currently off.\n\nAllow scripts to use this shortcut." : {
@@ -38973,6 +39636,7 @@
       }
     },
     "Tips" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -39167,6 +39831,7 @@
       }
     },
     "Toggle on/off" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -39542,6 +40207,9 @@
         }
       }
     },
+    "Try a shortcut" : {
+
+    },
     "Try again" : {
       "localizations" : {
         "en" : {
@@ -39607,6 +40275,9 @@
           }
         }
       }
+    },
+    "Try It" : {
+
     },
     "Try it again" : {
       "localizations" : {
@@ -39815,6 +40486,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@でKeyPathをオンにしてください。"
+          }
+        }
+      }
+    },
+    "Turn on Leader Key in Rules to use your sequences." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シーケンスを使うには「ルール」で「リーダーキー」をオンにしてください。"
           }
         }
       }
@@ -40863,6 +41544,15 @@
           }
         }
       }
+    },
+    "Use %@ for one key" : {
+
+    },
+    "Use a letter, number, Space or a punctuation key from the list." : {
+
+    },
+    "Use a name and a path of up to five keys, including the final shortcut." : {
+
     },
     "Use a single letter or number" : {
       "localizations" : {
@@ -41989,6 +42679,16 @@
         }
       }
     },
+    "When a layer is active" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "レイヤーが有効なとき"
+          }
+        }
+      }
+    },
     "When you are ready, a clean prefix plus one memorable letter can launch any app." : {
       "localizations" : {
         "en" : {
@@ -42022,11 +42722,22 @@
       }
     },
     "While a Layer Is Active" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "レイヤーがアクティブなとき"
+          }
+        }
+      }
+    },
+    "While held" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "押している間"
           }
         }
       }
@@ -42855,6 +43566,9 @@
         }
       }
     },
+    "Your configuration was preserved. KeyPath cannot safely regenerate these sequences or includes. Edit them in the configuration file." : {
+
+    },
     "Your configuration was preserved. The visual editor cannot safely reproduce %@. App-specific editing requires an explicit conversion with a backup first." : {
       "localizations" : {
         "ja" : {
@@ -43036,6 +43750,7 @@
       }
     },
     "Your Leader key is the starting key for KeyPath layers and sequences." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -43044,6 +43759,9 @@
           }
         }
       }
+    },
+    "Your Leader key is the starting key for KeyPath layers." : {
+
     },
     "Your local rules stay in place unless you select an update. Applying an update creates a restorable backup first." : {
       "extractionState" : "stale",
@@ -43147,6 +43865,9 @@
           }
         }
       }
+    },
+    "Your shortcuts will appear here" : {
+
     }
   },
   "version" : "1.0"

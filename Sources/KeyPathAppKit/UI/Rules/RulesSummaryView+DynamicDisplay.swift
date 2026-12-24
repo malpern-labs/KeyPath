@@ -25,7 +25,24 @@ extension RulesTabView {
 
     /// Format leader key for display in activator hints
     var currentLeaderKeyDisplay: String {
-        formatKeyWithSymbol(currentLeaderKey)
+        KeyDisplayFormatter.nameWithSymbol(currentLeaderKey)
+    }
+
+    var sequenceGesture: String {
+        let leader = services.preferences.leaderKeyPreference
+        guard leader.enabled else { return String(localized: "Off") }
+        let key = KeyDisplayFormatter.nameWithSymbol(leader.key)
+        return leader.opensSequencesOnTap ? String(localized: "Tap \(key)") : String(localized: "Hold and release \(key)")
+    }
+
+    var sequenceInstruction: String {
+        let leader = services.preferences.leaderKeyPreference
+        guard leader.enabled else { return String(localized: "Turn on Leader Key in Rules to use your sequences.") }
+        let key = KeyDisplayFormatter.nameWithSymbol(leader.key)
+        if leader.opensSequencesOnTap {
+            return String(localized: "Tap \(key), then type the path. Hold it for Navigation.")
+        }
+        return String(localized: "Hold and release \(key), then type the path. A quick tap still types normally.")
     }
 
     /// Generate a dynamic description for collections
@@ -35,6 +52,10 @@ extension RulesTabView {
             return FunctionKeyMode.mediaUnavailableReason == nil
                 ? String(localized: "Choose F1–F12 or media controls for the top row.")
                 : String(localized: "F1–F12 for app shortcuts. Media and brightness remapping is unavailable.")
+        }
+
+        if case .sequences = collection.configuration {
+            return sequenceInstruction
         }
 
         if case .launcherGrid = collection.configuration {
@@ -141,7 +162,7 @@ extension RulesTabView {
             return collection.name
         }
 
-        let inputDisplay = formatKeyWithSymbol(config.inputKey)
+        let inputDisplay = KeyDisplayFormatter.nameWithSymbol(config.inputKey)
 
         let effectiveEnabled: Bool = if let pendingToggle = pendingToggles[collection.id] {
             pendingToggle
@@ -183,29 +204,5 @@ extension RulesTabView {
             "lsft": "⇧", "rsft": "⇧",
         ]
         return displayNames[modifier] ?? modifier
-    }
-
-    /// Format a key name with its Mac symbol
-    func formatKeyWithSymbol(_ key: String) -> String {
-        let keySymbols: [String: String] = [
-            "caps": "⇪ Caps Lock",
-            "leader": "Leader",
-            "lmet": "⌘ Command",
-            "rmet": "⌘ Command",
-            "lalt": "⌥ Option",
-            "ralt": "⌥ Option",
-            "lctl": "⌃ Control",
-            "rctl": "⌃ Control",
-            "lsft": "⇧ Shift",
-            "rsft": "⇧ Shift",
-            "esc": "⎋ Escape",
-            "tab": "⇥ Tab",
-            "ret": "↩ Return",
-            "spc": "␣ Space",
-            "space": "␣ Space",
-            "bspc": "⌫ Delete",
-            "del": "⌦ Forward Delete",
-        ]
-        return keySymbols[key.lowercased()] ?? key.capitalized
     }
 }

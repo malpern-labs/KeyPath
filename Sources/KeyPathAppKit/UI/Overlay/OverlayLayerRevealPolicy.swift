@@ -6,34 +6,18 @@ import KeyPathRulesCore
 /// Pure state machine: the controller feeds it events and carries out the effects
 /// (timers, showing, hiding), so the rules are testable without windows.
 ///
-/// - Hold trigger: the overlay appears only after the layer has been held for
-///   `revealDelay` without a key being pressed. Quick moves (hold Space, tap j)
-///   never flash it; it shows up when you pause because you need it.
-/// - Tap trigger: tapping the layer key on is a request to see it, so it appears at once.
-/// - It leaves alone an overlay the user opened themselves.
-/// - "Show only while a layer is held" turns the reveal on whatever the
-///   "While a Layer Is Active" choice is: it is how that mode shows the overlay at all.
+/// Wait for a pause on a held or one-shot layer. Never acquire a keyboard
+/// that the user already opened, or let an automatic reveal persist as one.
 struct OverlayLayerRevealPolicy: Equatable {
     struct Configuration: Equatable {
         var isEnabled: Bool
         var revealDelay: TimeInterval
-        var cancelOnKeyPress: Bool
         var concealDelay: TimeInterval = 0.15
 
-        static let disabled = Configuration(isEnabled: false, revealDelay: 0, cancelOnKeyPress: false)
+        static let disabled = Configuration(isEnabled: false, revealDelay: 0)
 
-        static func make(
-            displayMode: ContextHUDDisplayMode,
-            triggerMode: ContextHUDTriggerMode,
-            showsOnlyWhileLayerHeld: Bool = false
-        ) -> Configuration {
-            let showsOverlay = showsOnlyWhileLayerHeld || displayMode == .overlayOnly || displayMode == .both
-            switch triggerMode {
-            case .holdToShow:
-                return Configuration(isEnabled: showsOverlay, revealDelay: 0.35, cancelOnKeyPress: true)
-            case .tapToToggle:
-                return Configuration(isEnabled: showsOverlay, revealDelay: 0, cancelOnKeyPress: false)
-            }
+        static func make(displayMode: ContextHUDDisplayMode, delay: HintDelay = .standard) -> Configuration {
+            Configuration(isEnabled: displayMode.showsKeyboard, revealDelay: Double(delay.rawValue) / 1000)
         }
     }
 
@@ -94,8 +78,10 @@ struct OverlayLayerRevealPolicy: Equatable {
         }
     }
 
-    mutating func keyPressed() -> [Effect] {
-        guard state == .pending, configuration.cancelOnKeyPress else { return [] }
+    mutating func keyPressed(_ key: String) -> [Effect] {
+        if KanataKeyCodeMap.keyCode(for: key) == 53 { return stopAutomaticReveal() }
+        guard !KanataKeyCodeMap.isModifier(key) else { return [] }
+        guard state == .pending else { return [] }
         state = .declined
         return [.cancelReveal]
     }
@@ -110,6 +96,12 @@ struct OverlayLayerRevealPolicy: Equatable {
         guard state == .revealed else { return [] }
         state = .idle
         return [.hide]
+    }
+
+    mutating func stopAutomaticReveal() -> [Effect] {
+        let wasRevealed = state == .revealed
+        let effects = userTookControl()
+        return wasRevealed ? effects + [.hide] : effects
     }
 
     /// The user showed or hid the overlay themselves; it is theirs again.

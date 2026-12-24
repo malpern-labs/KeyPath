@@ -25,8 +25,8 @@ struct GeneralSettingsTabView: View {
             VStack(alignment: .leading, spacing: SettingsDesign.sectionGap) {
                 LaunchAtLoginSettingsSection()
                 UpdatesSettingsSection()
-                // What appears while a layer is active (overlay, list, banner)
-                ContextHUDSettingsSection()
+                OnScreenHintsSettingsSection()
+                LeaderKeySettingsSection()
                 SettingsSection(title: String(localized: "Keyboard Appearance")) {
                     SettingsCard {
                         VStack(alignment: .leading, spacing: SettingsDesign.rowGap) {
@@ -81,18 +81,6 @@ struct GeneralSettingsTabView: View {
                                     set: { services.preferences.overlayFadesWhenIdle = $0 }
                                 ),
                                 identifier: "settings-overlay-fade-when-idle"
-                            )
-                            SettingsToggleRow(
-                                title: String(localized: "Show when a layer is active"),
-                                subtitle: String(localized: "Keep the overlay hidden on the base layer. Hold or toggle a layer to reveal it."),
-                                isOn: Binding(
-                                    get: { services.preferences.overlayShowsOnlyWhileLayerHeld },
-                                    set: {
-                                        services.preferences.overlayShowsOnlyWhileLayerHeld = $0
-                                        LiveKeyboardOverlayController.shared.overlayShowsOnlyWhileLayerHeldChanged($0)
-                                    }
-                                ),
-                                identifier: "settings-overlay-show-only-while-layer-held"
                             )
                             Divider()
                             SettingsToggleRow(

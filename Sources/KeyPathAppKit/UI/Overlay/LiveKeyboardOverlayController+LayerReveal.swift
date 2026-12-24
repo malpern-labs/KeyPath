@@ -1,8 +1,8 @@
 import AppKit
 import KeyPathCore
+import Observation
 
-/// Carries out OverlayLayerRevealPolicy: the overlay appears while a layer is active
-/// when Settings → "When you switch layers" includes the keyboard overlay.
+/// Automatic layer reveals never take ownership of a manually opened keyboard.
 extension LiveKeyboardOverlayController {
     func noteLayerForReveal(_ normalizedLayer: String) {
         // The launcher layer runs its own show/hide session.
@@ -10,9 +10,14 @@ extension LiveKeyboardOverlayController {
         let preferences = PreferencesService.shared
         layerReveal.configuration = .make(
             displayMode: preferences.contextHUDDisplayMode,
-            triggerMode: preferences.contextHUDTriggerMode,
-            showsOnlyWhileLayerHeld: preferences.overlayShowsOnlyWhileLayerHeld
+            delay: preferences.hintDelay
         )
+        // A sequence destination is a page of the current shortcut list.
+        // Don't flash a second window on the way to its last key.
+        if ContextHUDController.shared.sequenceHints.destination == normalizedLayer {
+            applyLayerRevealEffects(layerReveal.stopAutomaticReveal())
+            return
+        }
         let effects = layerReveal.layerChanged(
             isBase: normalizedLayer == "base",
             overlayAlreadyVisible: window?.isVisible ?? false
@@ -58,20 +63,25 @@ extension LiveKeyboardOverlayController {
         }
     }
 
-    /// "Show only while a layer is held" was switched on: put away an overlay the user
-    /// had open, and forget any pending restore, so it is hidden until a layer is held.
-    func overlayShowsOnlyWhileLayerHeldChanged(_ enabled: Bool) {
-        guard enabled else { return }
-        forgetPendingVisibilityRestores()
-        if isVisibleByChoice {
-            isVisible = false
+    func observeAutomaticLayerDisplay() {
+        let preferences = PreferencesService.shared
+        layerDisplayTask = Task { [weak self] in
+            let modes = Observations { preferences.contextHUDDisplayMode.showsKeyboard }
+            for await enabled in modes {
+                guard let self else { break }
+                if !enabled {
+                    applyLayerRevealEffects(layerReveal.stopAutomaticReveal())
+                }
+            }
         }
     }
 
     /// Shows the overlay without touching the saved visibility, the explicit-hide flag
     /// or app focus: an overlay revealed by a layer is not the user's open overlay.
     private func revealForLayer() {
-        guard !hasAutoHiddenForCurrentSettingsSession, !isAppSuppressed else {
+        guard PreferencesService.shared.contextHUDDisplayMode.showsKeyboard,
+              !hasAutoHiddenForCurrentSettingsSession, !isAppSuppressed
+        else {
             _ = layerReveal.userTookControl()
             return
         }

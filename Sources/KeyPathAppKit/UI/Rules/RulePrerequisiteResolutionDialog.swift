@@ -211,6 +211,8 @@ struct RulePrerequisiteDialogModel: Equatable, Sendable {
             String(localized: "a way to enter the \(displayName(layer.rawValue)) layer")
         case let .keyAlias(alias):
             switch alias {
+            case .leader:
+                String(localized: "the Leader key")
             case .hyper:
                 String(localized: "the Hyper key")
             }
@@ -288,7 +290,8 @@ struct RulePrerequisiteResolutionDialog: View {
     let onCancel: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        let compact = (NSScreen.main?.visibleFrame.height ?? 800) < 500
+        VStack(alignment: .leading, spacing: compact ? 8 : 20) {
             RulePrerequisiteDialogHeader(model: model)
 
             RulePrerequisiteRequirementsSection(rows: model.rows)
@@ -306,7 +309,7 @@ struct RulePrerequisiteResolutionDialog: View {
                 onCancel: onCancel
             )
         }
-        .padding(24)
+        .padding(compact ? 12 : 24)
         .frame(width: 540)
         .background(Color(NSColor.windowBackgroundColor))
         .accessibilityIdentifier("rule-prerequisite-resolution-dialog")

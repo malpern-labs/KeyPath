@@ -1,6 +1,8 @@
 # TCP Overlay Events - KeyPath Fork
 
-This document tracks the TCP events available for keyboard overlay visualization.
+The session worker uses Kanata’s event protocol on the
+[private engine socket](../adr/adr-046-session-engine-control-channel.md).
+The app never opens a TCP listener for these events.
 
 ## Implemented Events
 
@@ -13,6 +15,7 @@ This document tracks the TCP events available for keyboard overlay visualization
 | `OneShotActivated` | One-shot modifier activated | ✅ | ⏳ Future | ✅ |
 | `ChordResolved` | Chord/combo resolved to action | ✅ | ⏳ Future | ✅ |
 | `TapDanceResolved` | Tap-dance resolved to action | ✅ | ⏳ Future | ✅ |
+| `SeqState` | Valid next keys for an active sequence | ✅ | ✅ | ✅ |
 | `LayerChange` | Active layer changed | ✅ Upstream | ✅ Upstream | ✅ |
 
 **Legend:**
@@ -70,18 +73,69 @@ Sent when a tap-dance resolves to a specific action based on tap count.
 
 **Status:** Protocol defined, Swift handler ready. Kanata emission point in keyberon tap-dance logic not yet implemented.
 
+### SeqState
+
+```json
+{"SeqState":{"sequence_id":3,"prefix":"space","next_keys":["n","p"],"phase":"Advanced","remaining_ms":499}}
+```
+
+The existing keylogging permission applies. KeyPath subscribes to `SeqState`
+only when sequence hints are enabled for the current app and the engine
+advertises `subscribe` and `seq-state-next-keys-v1`. The ordinary layer
+display preference is independent. A settings change replaces the event
+subscription on the existing socket. Never send an unadvertised option
+because an unknown name can invalidate the whole subscription.
+
+Kanata executes the action even if the UI never reads a notification.
+The matcher probes the distinct configured key elements at the current
+standard and overlapping prefixes and reports the union of valid next
+keys. Work is independent of the number of matching paths. This
+notification and menu code compiles out without `tcp_server`.
+
+### Sequence browsing in the bundled session
+
+The restricted session host can also advertise `seq-browse-v1`. The app
+then adds `SeqBrowse` to the same subscription. Kanata requires `SeqState`,
+the private host policy and the host’s keylogging authorization.
+`SeqState` alone retains the passive protocol. There is no remote command
+for choosing a row or dispatching an action.
+
+```json
+{"SeqState":{"sequence_id":3,"prefix":"space","next_keys":["n","p"],"phase":"Advanced","remaining_ms":30000,"menu":{"selected":0,"branches":[0]}}}
+```
+
+`menu.selected` and `menu.branches` use zero-based indices into `next_keys`.
+`menu.layer` identifies a generated one-shot destination. Its shortcuts
+are read from the actual layer at subscription or reload. Kanata reports
+that last page as `Advanced` until the one-shot ends. Unsupported
+destinations and handwritten actions retain normal completion semantics.
+Cursor updates reuse the current choices. The app never reorders them.
+
+A new subscriber starts at `Started`. Each `Advanced` replaces the
+choices even when an overlap preserves the prefix. `Completed`, `Cancelled`
+and `TimedOut` end the session. Reload, disconnect, opting out and local
+expiry clear the presentation. See [the shortcut HUD](../features/shortcut-hud.md)
+for display timing and how typed input and browsing interact.
+
+The bridge test `sequence_output_does_not_wait_for_the_subscriber_to_read`
+queues complete paths from the [shared fixture](../../Tests/KeyPathTests/Integration/GoldenConfigs/sequences.kbd).
+It verifies output before reading progress, for passive and browsing
+subscriptions, including a trip back from a one-shot layer.
+
 ## Current Capabilities Advertised
 
-From `HelloOk` response:
+The session worker includes the following capabilities in `HelloOk`.
 ```json
 {
   "capabilities": [
     "reload",
-    "status",
-    "ready",
+    "subscribe",
+    "seq-state-next-keys-v1",
+    "seq-browse-v1",
     "hold-activated",
     "tap-activated",
-    "oneshot-activated",
+    "caps-word-changed",
+    "request-caps-word",
     "chord-resolved",
     "tap-dance-resolved",
     "key-input"

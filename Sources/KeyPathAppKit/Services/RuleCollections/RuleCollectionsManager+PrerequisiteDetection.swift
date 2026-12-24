@@ -54,6 +54,17 @@ extension RuleCollectionsManager {
             proposedCollections[index].isEnabled = false
         }
 
+        // A profile can contain only the rules the user added. Offer the
+        // catalog Leader when adding paths to such a profile. The normal
+        // confirmation flow installs it only if the user accepts.
+        if let paths = candidate.configuration.sequencesConfig, !paths.sequences.isEmpty,
+           !proposedCollections.contains(where: { $0.id == RuleCollectionIdentifier.leaderKey }),
+           var leader = RuleCollectionCatalog().defaultCollections().first(where: { $0.id == RuleCollectionIdentifier.leaderKey })
+        {
+            leader.isEnabled = false
+            proposedCollections.append(leader)
+        }
+
         let proposedGraph = adapter.build(
             collections: proposedCollections,
             customRules: customRules

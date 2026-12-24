@@ -21,96 +21,60 @@ extension ContextHUDController {
         }
     }
 
+    /// One non-activating window and hosting tree for the whole session.
+    /// A new frame supersedes an in-flight fade without resetting selection.
     func showWindow() {
-        if window == nil {
-            createWindow()
-        }
-
+        guard !isSuppressedForApp else { suppressForApp(); return }
+        if window == nil { createWindow() }
         guard let window else { return }
-
-        if let hostingView {
-            hostingView.rootView = ContextHUDView(viewModel: viewModel)
-            hostingView.needsLayout = true
-            hostingView.layoutSubtreeIfNeeded()
-        }
-
-        window.contentView?.alphaValue = 0
-
         presentationGeneration &+= 1
-        let generation = presentationGeneration
-        DispatchQueue.main.async { [weak self] in
-            guard let self, presentationGeneration == generation, let window = self.window else { return }
-            guard !isSuppressedForApp else {
-                suppressForApp()
-                return
-            }
-
-            if let hostingView {
-                hostingView.invalidateIntrinsicContentSize()
-                hostingView.layoutSubtreeIfNeeded()
-            }
-
-            positionWindow()
-
-            if let contentView = window.contentView {
-                contentView.wantsLayer = true
-                contentView.layer?.anchorPoint = CGPoint(x: 0.5, y: 0.5)
-                let bounds = contentView.bounds
-                contentView.layer?.position = CGPoint(x: bounds.midX, y: bounds.midY)
-
-                contentView.layer?.transform = CATransform3DMakeScale(0.95, 0.95, 1.0)
-                contentView.alphaValue = 0
-
-                window.orderFront(nil)
-
-                NSAnimationContext.runAnimationGroup { context in
-                    context.duration = 0.15
-                    context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                    contentView.animator().alphaValue = 1.0
-                    contentView.layer?.transform = CATransform3DIdentity
-                }
-            } else {
-                window.orderFront(nil)
-            }
-
-            AppLogger.shared.debug("🎯 [ContextHUD] Showing HUD for layer '\(viewModel.layerName)'")
+        let entering = !window.isVisible
+        let interrupting = isDismissing
+        isDismissing = false
+        positionWindow()
+        guard entering || interrupting else { return }
+        if entering {
+            window.alphaValue = 0
+            window.orderFront(nil)
+        }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.085
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            window.animator().alphaValue = 1
         }
     }
 
     func dismiss() {
-        presentationGeneration &+= 1
-        let generation = presentationGeneration
+        sequenceHintTask?.cancel()
+        sequenceHintTask = nil
+        sequenceHints = SequenceHintTimeline()
         layerMapTask?.cancel()
         layerMapTask = nil
-        dismissTask?.cancel()
-        dismissTask = nil
+        fadeOut()
+    }
 
-        guard let window, window.isVisible else { return }
-
-        if let contentView = window.contentView {
-            contentView.wantsLayer = true
-            contentView.layer?.anchorPoint = CGPoint(x: 0.5, y: 0.5)
-            let bounds = contentView.bounds
-            contentView.layer?.position = CGPoint(x: bounds.midX, y: bounds.midY)
-
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.12
-                context.timingFunction = CAMediaTimingFunction(name: .easeIn)
-                contentView.animator().alphaValue = 0
-                contentView.layer?.transform = CATransform3DMakeScale(0.95, 0.95, 1.0)
-            } completionHandler: { [weak self] in
-                Task { @MainActor in
-                    guard self?.presentationGeneration == generation else { return }
-                    window.orderOut(nil)
-                    contentView.alphaValue = 1.0
-                    contentView.layer?.transform = CATransform3DIdentity
-                }
-            }
-        } else {
-            window.orderOut(nil)
+    func fadeOut(timedOut: Bool = false) {
+        presentationGeneration &+= 1
+        let generation = presentationGeneration
+        guard let window, window.isVisible else {
+            viewModel.sequenceHint = nil
+            return
         }
-
-        AppLogger.shared.debug("🎯 [ContextHUD] Dismissed")
+        // Retain the outgoing rows through the fade. Clearing them here
+        // briefly exposes the preceding page or the last active layer.
+        isDismissing = true
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : (timedOut ? 0.160 : 0.074)
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            window.animator().alphaValue = 0
+        } completionHandler: { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self, presentationGeneration == generation else { return }
+                self.window?.orderOut(nil)
+                isDismissing = false
+                viewModel.sequenceHint = nil
+            }
+        }
     }
 
     // MARK: - Launcher KeyMap from Collections
@@ -167,7 +131,7 @@ extension ContextHUDController {
     func createWindow() {
         let hudView = ContextHUDView(viewModel: viewModel)
         let hosting = NSHostingView(rootView: hudView)
-        hosting.setFrameSize(NSSize(width: 400, height: 240))
+        hosting.sizingOptions = [.intrinsicContentSize]
 
         let newWindow = ContextHUDWindow(contentView: hosting)
         hostingView = hosting
@@ -186,17 +150,17 @@ extension ContextHUDController {
             let fittingSize = hostingView.fittingSize
             let horizontalMargin: CGFloat = 64
             let verticalMargin: CGFloat = 80
-            let maxWidth = max(600, screenFrame.width - horizontalMargin)
+            let maxWidth = max(237, screenFrame.width - horizontalMargin)
             let maxHeight = max(400, screenFrame.height - verticalMargin)
-            let width = min(max(fittingSize.width, 240), maxWidth)
-            let height = min(max(fittingSize.height, 100), maxHeight)
-            window.setContentSize(NSSize(width: width, height: height))
+            let width = min(ceil(fittingSize.width), maxWidth)
+            let height = min(ceil(fittingSize.height), maxHeight)
+            let frame = NSRect(
+                x: (screenFrame.midX - width / 2).rounded(),
+                y: (screenFrame.midY - height / 2).rounded(),
+                width: width, height: height
+            )
+            if frame != window.frame { window.setFrame(frame, display: true) }
         }
-
-        let windowFrame = window.frame
-        let x = screenFrame.midX - (windowFrame.width / 2)
-        let y = screenFrame.midY - (windowFrame.height / 2)
-        window.setFrameOrigin(NSPoint(x: x, y: y))
     }
 
     // MARK: - Backtick Cheat Sheet
@@ -221,7 +185,8 @@ extension ContextHUDController {
     }
 
     func showKindaVimCheatSheet() {
-        guard !isSuppressedForApp else { return }
+        guard !isSuppressedForApp, !sequenceHints.isActive else { return }
+        stopLayerHints()
         cheatSheetVisible = true
 
         if !hasStartedKindaVimStateMonitoring {
@@ -235,7 +200,6 @@ extension ContextHUDController {
             collections: [],
             style: .kindaVimLearning,
             holdLabels: [:],
-            launcherKeyMap: [:],
             kindaVimState: kindaVimStateAdapter.state,
             kindaVimLeaderHUDMode: .cheatSheetOnly
         )

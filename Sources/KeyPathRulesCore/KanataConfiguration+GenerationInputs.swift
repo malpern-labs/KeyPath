@@ -8,7 +8,7 @@ package extension KanataGenerationInputs {
         navHoldDelayMs: Int = 200,
         deviceGenerationInput: DeviceGenerationInput = DeviceGenerationInput(selections: [], connectedDevices: []),
         chordGroups: [ChordGroupConfig] = [],
-        sequences: [KanataDefseqParser.ParsedSequence] = [],
+        sequences: HandwrittenSequences = .empty,
         appSpecificKeys: Set<String> = [],
         physicalLayout: PhysicalLayout = .macBookUS
     ) {
@@ -43,7 +43,7 @@ extension KanataConfiguration {
         navHoldDelayMs: Int = 200,
         deviceGenerationInput: DeviceGenerationInput? = nil,
         chordGroups: [ChordGroupConfig] = [],
-        sequences: [KanataDefseqParser.ParsedSequence] = [],
+        sequences: HandwrittenSequences = .empty,
         appSpecificKeys: Set<String> = []
     ) -> String {
         generateFromCollections(

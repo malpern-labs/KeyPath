@@ -609,7 +609,7 @@ public enum PackRegistry {
     /// activates the navigation layer (the "Leader") for every other
     /// nav-based pack you have on — Vim Navigation, Window Snapping,
     /// Mission Control, Numpad, Symbol, Function, Delete Enhancement.
-    /// Default is Space; alternatives are Caps Lock, Tab, or Backtick.
+    /// The same key starts sequences when configured.
     ///
     /// This pack doesn't add new mappings of its own — it changes a global
     /// preference that the config generator reads when it emits the nav
@@ -628,7 +628,7 @@ public enum PackRegistry {
         quickSettings: [],
         bindings: [],
         associatedCollectionID: RuleCollectionIdentifier.leaderKey,
-        suggestedForKeys: ["spc", "caps", "tab", "grv"],
+        suggestedForKeys: ["spc", "caps", "tab", "grv", "rctl", "ralt"],
         dependencies: [
             PackDependency(
                 packID: "com.keypath.pack.vim-navigation",
@@ -776,10 +776,10 @@ public enum PackRegistry {
         id: "com.keypath.pack.sequences",
         version: "1.0.0",
         name: String(localized: "Sequences"),
-        tagline: String(localized: "Press keys one after another to trigger layers and actions"),
+        tagline: String(localized: "Edit your Leader shortcut tree and practice key sequences"),
         shortDescription:
         String(
-            localized: "Build multi-key sequences like Leader → W → M that activate layers or run actions. Like chords, but ordered — keys are pressed in succession instead of together. Starts empty; add your own sequences in the editor."
+            localized: "Start with your Leader key, then type a path. With the Navigation preset, press N then H to move left. Pause to see the next keys."
         ),
         longDescription: "",
         category: String(localized: "Productivity"),

@@ -343,6 +343,8 @@ final class RuleCollectionDependencyExtractorTests: XCTestCase {
             ))
         )
 
+        XCTAssertTrue(extractor.contribution(for: configured).provides.contains(.keyAlias(.leader)))
+        XCTAssertFalse(extractor.contribution(for: unconfigured).provides.contains(.keyAlias(.leader)))
         XCTAssertTrue(
             extractor.contribution(for: configured)
                 .provides.contains(.layerActivation(layer("nav")))
@@ -357,7 +359,7 @@ final class RuleCollectionDependencyExtractorTests: XCTestCase {
         let valid = SequenceDefinition(
             name: "Launcher",
             keys: ["space", "l"],
-            action: .activateLayer(.custom(" LAUNCHER "))
+            action: .activateLayer(.custom("launcher"))
         )
         let invalid = SequenceDefinition(
             name: "",
@@ -371,6 +373,7 @@ final class RuleCollectionDependencyExtractorTests: XCTestCase {
 
         let contribution = extractor.contribution(for: collection)
 
+        XCTAssertTrue(contribution.requirements.contains { $0.capability == .keyAlias(.leader) })
         XCTAssertTrue(contribution.provides.contains(.layerActivation(layer("launcher"))))
         XCTAssertFalse(contribution.provides.contains(.layerActivation(layer("nav"))))
     }

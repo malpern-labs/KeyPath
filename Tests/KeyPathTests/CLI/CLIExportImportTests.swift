@@ -215,7 +215,6 @@ final class CLIExportImportTests: XCTestCase {
             mappings: [],
             configuration: .sequences(SequencesConfig(
                 sequences: [sequence],
-                activeSequenceID: sequence.id,
                 globalTimeout: 1750
             ))
         )
@@ -230,7 +229,7 @@ final class CLIExportImportTests: XCTestCase {
             return
         }
         XCTAssertEqual(restoredConfig.sequences, [sequence])
-        XCTAssertEqual(restoredConfig.activeSequenceID, sequence.id)
+        XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("triggerKey"))
         XCTAssertEqual(restoredConfig.globalTimeout, 1750)
     }
 }

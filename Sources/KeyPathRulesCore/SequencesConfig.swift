@@ -16,20 +16,18 @@ public struct SequencesConfig: Codable, Equatable, Sendable {
     public static let defaultPauseLimitMs = 500
     public static let pauseLimitStepMs = 50
 
+    /// Only the keys after Leader belong to a path.
     public var sequences: [SequenceDefinition]
-    public var activeSequenceID: UUID?
 
     /// Maximum pause in milliseconds after the most recent sequence key.
-    /// The persisted name is retained for configuration compatibility.
+    /// Shared by all paths entered through Leader.
     public var globalTimeout: Int
 
     public init(
         sequences: [SequenceDefinition] = [],
-        activeSequenceID: UUID? = nil,
         globalTimeout: Int = Self.defaultPauseLimitMs
     ) {
         self.sequences = sequences
-        self.activeSequenceID = activeSequenceID
         self.globalTimeout = globalTimeout
     }
 
@@ -44,6 +42,20 @@ public struct SequencesConfig: Codable, Equatable, Sendable {
     /// Safe value for runtime generation when persisted or imported data predates validation.
     public var clampedPauseLimitMs: Int {
         min(max(globalTimeout, Self.minimumPauseLimitMs), Self.maximumPauseLimitMs)
+    }
+
+    /// The same Leader that owns the base key starts every managed path.
+    /// Turning it off leaves the paths editable without reserving another key.
+    package static func active(in collections: [RuleCollection], leader: LeaderKeyPreference?) -> Self? {
+        guard leader?.enabled == true,
+              let config = collections.lazy.filter(\.isEnabled).compactMap(\.configuration.sequencesConfig).first,
+              !config.destinations.isEmpty else { return nil }
+        return config
+    }
+
+    /// Named branches are editor metadata. Only completed paths go to Kanata.
+    package var destinations: [SequenceDefinition] {
+        sequences.filter { $0.action != .group }
     }
 
     // MARK: - Preset Factory
@@ -65,6 +77,7 @@ public struct SequencesConfig: Codable, Equatable, Sendable {
     /// Detect conflicts between sequences
     public func detectConflicts() -> [SequenceConflict] {
         var conflicts: [SequenceConflict] = []
+        let paths = sequences.map(\.kanataKeys)
 
         for i in 0 ..< sequences.count {
             for j in (i + 1) ..< sequences.count {
@@ -72,13 +85,15 @@ public struct SequencesConfig: Codable, Equatable, Sendable {
                 let seq2 = sequences[j]
 
                 // Same keys → conflict
-                if seq1.keys == seq2.keys {
+                if paths[i] == paths[j] {
                     conflicts.append(SequenceConflict(
                         sequence1: seq1,
                         sequence2: seq2,
                         type: .sameKeys
                     ))
-                } else if seq1.keys.starts(with: seq2.keys) || seq2.keys.starts(with: seq1.keys) {
+                } else if paths[i].starts(with: paths[j]) && seq2.action != .group
+                    || paths[j].starts(with: paths[i]) && seq1.action != .group
+                {
                     // Prefix overlap (one is prefix of another) - only check if not identical
                     conflicts.append(SequenceConflict(
                         sequence1: seq1,
@@ -104,9 +119,17 @@ public struct SequencesConfig: Codable, Equatable, Sendable {
 public struct SequenceDefinition: Codable, Equatable, Sendable, Identifiable {
     public let id: UUID
     public var name: String
-    public var keys: [String] // e.g., ["space", "w"]
+    public var keys: [String] // e.g., ["w"]
     public var action: SequenceAction
     public var description: String?
+
+    /// An unmodified layer stays linked. A customized one inherits the
+    /// original mapping for every slot not mentioned here.
+    private var overrides: [String: SequenceOverride]?
+    package var bindings: [String: SequenceOverride] {
+        get { overrides ?? [:] }
+        set { overrides = newValue.isEmpty ? nil : newValue }
+    }
 
     public init(
         id: UUID = UUID(),
@@ -124,9 +147,72 @@ public struct SequenceDefinition: Codable, Equatable, Sendable, Identifiable {
 
     // MARK: - Validation
 
-    /// Whether the sequence is valid (non-empty name, 1-5 keys)
+    public static let keyChoices = ["space"] + "abcdefghijklmnopqrstuvwxyz0123456789;,./[]-=".map(String.init)
+    private static let choicesByKey = Dictionary(uniqueKeysWithValues: keyChoices.map { (sourceKey($0), $0) })
+
+    /// Layer mappings can use a literal or the equivalent Kanata token.
+    /// Compare both spellings as the same key, including in defsrc.
+    static func normalizedToken(_ input: String) -> String {
+        switch input {
+        case "-": "min"
+        case "=": "eql"
+        default: input
+        }
+    }
+
+    package static func sourceKey(_ input: String) -> String {
+        normalizedToken(KanataKeyConverter.convertToKanataKey(input))
+    }
+
+    package static func keyChoice(for key: String) -> String {
+        choicesByKey[sourceKey(key)] ?? key
+    }
+
+    package var kanataKeys: [String] {
+        keys.map(Self.sourceKey)
+    }
+
+    var virtualKey: String {
+        "kp-seq-" + id.uuidString.lowercased()
+    }
+
+    public var targetLayer: RuleCollectionLayer? {
+        guard case let .activateLayer(layer) = action else { return nil }
+        return RuleCollectionLayer(kanataName: layer.kanataName)
+    }
+
+    private static let pathPrefix = "kp-path-"
+
+    /// These one-shot layers are private to a shortcut. Only the engine
+    /// should see their identifier, including when it reports a layer change.
+    package static func isPathLayer(_ name: String) -> Bool {
+        name.lowercased().hasPrefix(pathPrefix) && UUID(uuidString: String(name.dropFirst(pathPrefix.count))) != nil
+    }
+
+    package var destinationLayer: String? {
+        guard let targetLayer else { return nil }
+        return bindings.isEmpty ? targetLayer.kanataName : Self.pathPrefix + id.uuidString.lowercased()
+    }
+
     public var isValid: Bool {
-        !keys.isEmpty && keys.count <= 5 && !name.isEmpty
+        guard (1 ... 5).contains(keys.count), !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              kanataKeys.allSatisfy({ Self.choicesByKey[$0] != nil }) else { return false }
+        switch action {
+        case .group: return keys.count < 5 && bindings.isEmpty
+        case let .perform(action): return bindings.isEmpty && LeaderAction.allows(action)
+        case .activateLayer: break
+        }
+        guard let layer = targetLayer?.kanataName, layer != "launcher" || bindings.isEmpty else { return false }
+        return layer != "base" && !layer.isEmpty
+            && layer.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }
+            && bindings.allSatisfy { key, edit in
+                guard Self.choicesByKey[key] != nil else { return false }
+                switch edit {
+                case .omit: return true
+                case let .original(source): return Self.choicesByKey[source] != nil
+                case let .perform(action): return LeaderAction.allows(action)
+                }
+            }
     }
 
     /// Human-readable key sequence (e.g., "Space → W")
@@ -136,34 +222,34 @@ public struct SequenceDefinition: Codable, Equatable, Sendable, Identifiable {
 
     // MARK: - Presets
 
-    /// Preset: Window Management (Space → W)
+    /// Preset: Window Management (Leader → W)
     public static var windowManagementPreset: SequenceDefinition {
         SequenceDefinition(
             id: UUID(uuidString: "5EEE0000-0000-0000-0000-000000000001")!,
             name: "Window Management",
-            keys: ["space", "w"],
+            keys: ["w"],
             action: .activateLayer(.custom("window")),
             description: "Activate window snapping layer"
         )
     }
 
-    /// Preset: Navigation (Space → N)
+    /// Preset: Navigation (Leader → N)
     public static var navigationPreset: SequenceDefinition {
         SequenceDefinition(
             id: UUID(uuidString: "5EEE0000-0000-0000-0000-000000000003")!,
             name: "Navigation",
-            keys: ["space", "n"],
+            keys: ["n"],
             action: .activateLayer(.navigation),
             description: "Activate Vim navigation layer"
         )
     }
 
-    /// Preset: App Launcher (Space → A)
+    /// Preset: App Launcher (Leader → A)
     public static var appLauncherPreset: SequenceDefinition {
         SequenceDefinition(
             id: UUID(uuidString: "5EEE0000-0000-0000-0000-000000000002")!,
             name: "App Launcher",
-            keys: ["space", "a"],
+            keys: ["a"],
             action: .activateLayer(.custom("launcher")),
             description: "Activate app launcher layer"
         )
@@ -175,29 +261,43 @@ public struct SequenceDefinition: Codable, Equatable, Sendable, Identifiable {
 /// Action triggered by sequence completion
 public enum SequenceAction: Codable, Equatable, Sendable {
     case activateLayer(RuleCollectionLayer)
-    // Future: case actionURI(String), case macro([String])
+    case group
+    case perform(KeyAction)
 
     /// Human-readable action description
     public var displayName: String {
         switch self {
         case let .activateLayer(layer):
-            String(localized: "Activate \(layer.displayName)")
+            String(localized: "Use \(layer.displayName) for one key")
+        case .group: String(localized: "Group")
+        case let .perform(action): LeaderAction.title(for: action)
         }
     }
+}
+
+/// A moved key references the original, generated expression so Shift,
+/// device overrides and tap/hold behavior survive a change of key.
+package enum SequenceOverride: Codable, Equatable, Sendable {
+    case omit
+    case original(String)
+    case perform(KeyAction)
 }
 
 // MARK: - SequenceConflict
 
 /// Conflict between two sequences
 public struct SequenceConflict: Identifiable {
-    public let id = UUID()
+    public var id: [UUID] {
+        [sequence1.id, sequence2.id]
+    }
+
     public let sequence1: SequenceDefinition
     public let sequence2: SequenceDefinition
     public let type: ConflictType
 
     public enum ConflictType {
         case sameKeys // Exact same key sequence
-        case prefixOverlap // One is prefix of another (timing conflict)
+        case prefixOverlap // One complete path starts another
     }
 
     /// Human-readable conflict description
@@ -206,7 +306,7 @@ public struct SequenceConflict: Identifiable {
         case .sameKeys:
             String(localized: "'\(sequence1.name)' and '\(sequence2.name)' use the same keys: \(sequence1.prettyKeys)")
         case .prefixOverlap:
-            String(localized: "'\(sequence1.name)' overlaps with '\(sequence2.name)' - may cause timing issues")
+            String(localized: "One of the sequences '\(sequence1.name)' and '\(sequence2.name)' starts with the other. Change one of them.")
         }
     }
 }

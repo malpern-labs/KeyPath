@@ -1,6 +1,6 @@
 import Foundation
 
-/// Hold-duration presets for triggering the Shortcut List/navigation layer.
+/// Hold-duration presets for activating Navigation with the Leader key.
 public enum ContextHUDHoldDelayPreset: String, CaseIterable, Sendable {
     case short
     case medium
@@ -17,7 +17,7 @@ public enum ContextHUDHoldDelayPreset: String, CaseIterable, Sendable {
     }
 }
 
-/// The three shortcut-list values that affect generated Kanata configuration.
+/// Leader key settings that change the generated Kanata configuration.
 /// A mutation captures this immutable candidate before it writes any defaults.
 package struct ShortcutListGenerationInput: Sendable, Equatable {
     package static let defaultTriggerMode = ContextHUDTriggerMode.holdToShow

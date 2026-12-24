@@ -9,6 +9,15 @@ extension RulesTabView {
         PackRegistry.starterKit.first { $0.associatedCollectionID == collection.id }
     }
 
+    func detailAction(for collection: RuleCollection) -> (() -> Void)? {
+        // Sequences is a pack, so an editor in the expandable content is unreachable.
+        if collection.displayStyle == .sequences {
+            return { sequencesEditState = SequencesEditState(collection: collection) }
+        }
+        guard let pack = packForCollection(collection) else { return nil }
+        return { PackDetailWindowController.shared.showWindow(pack: pack, kanataManager: kanataManager) }
+    }
+
     @ViewBuilder
     func collectionRow(
         for collection: RuleCollection,
@@ -23,9 +32,7 @@ extension RulesTabView {
                 collection.id == RuleCollectionIdentifier.macFunctionKeys
         )
         let needsCollection = style == .singleKeyPicker || style == .homeRowMods || style == .homeRowLayerToggles || style == .tapHoldPicker || style == .layerPresetPicker || style == .launcherGrid ||
-            style == .chordGroups ||
-            style ==
-            .sequences || style == .autoShiftSymbols || isSpecializedTable
+            style == .chordGroups || style == .autoShiftSymbols || isSpecializedTable
         ExpandableCollectionRow(
             collectionId: collection.id.uuidString,
             name: dynamicCollectionName(for: collection),
@@ -41,9 +48,7 @@ extension RulesTabView {
             },
             onEditMapping: nil,
             onDeleteMapping: nil,
-            onTapRow: packForCollection(collection).map { pack in
-                { PackDetailWindowController.shared.showWindow(pack: pack, kanataManager: kanataManager) }
-            },
+            onTapRow: detailAction(for: collection),
             description: dynamicCollectionDescription(for: collection),
             unavailableReason: RuleCollectionCatalog.driverlessUnavailableReason(for: collection.id),
             layerActivator: collection.momentaryActivator,
@@ -115,13 +120,6 @@ extension RulesTabView {
             } : nil,
             onOpenChordGroupsModal: style == .chordGroups ? {
                 chordGroupsEditState = ChordGroupsEditState(collection: collection)
-            } : nil,
-            onUpdateSequencesConfig: style == .sequences ? { config in
-                pendingToggles[collection.id] = true
-                Task { await kanataManager.updateSequencesConfig(collectionId: collection.id, config: config) }
-            } : nil,
-            onOpenSequencesModal: style == .sequences ? {
-                sequencesEditState = SequencesEditState(collection: collection)
             } : nil,
             onSelectLayerPreset: style == .layerPresetPicker ? { presetId in
                 Task { await kanataManager.updateCollectionLayerPreset(collection.id, presetId: presetId) }

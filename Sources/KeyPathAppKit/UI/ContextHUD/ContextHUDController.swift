@@ -1,6 +1,7 @@
 import AppKit
 import KeyPathCore
 import KeyPathRulesCore
+import Observation
 import SwiftUI
 
 /// Singleton controller for the Context HUD floating window.
@@ -13,14 +14,14 @@ final class ContextHUDController {
     var window: ContextHUDWindow?
     var hostingView: NSHostingView<ContextHUDView>?
     let preferences: PreferencesService
-    let viewModel = ContextHUDViewModel()
+    let viewModel: ContextHUDViewModel
     let layerKeyMapper = LayerKeyMapper.shared
     let kindaVimStateAdapter = KindaVimStateAdapter.shared
     var hasStartedKindaVimStateMonitoring = false
 
     var kindaVimPackInstalled = false
 
-    var dismissTask: Task<Void, Never>?
+    var isDismissing = false
     // Invalidate queued presentation and animation callbacks on each show or dismissal.
     var presentationGeneration: UInt64 = 0
     var frontmostBundleID: () -> String? = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
@@ -28,21 +29,24 @@ final class ContextHUDController {
     private var layerObserver: NotificationCenter.ObservationToken?
     private var keyInputObserver: NotificationCenter.ObservationToken?
     private var holdObserver: NotificationCenter.ObservationToken?
+    private var sequenceObserver: NotificationCenter.ObservationToken?
+    var sequenceHintTask: Task<Void, Never>?
+    var sequenceHints = SequenceHintTimeline()
+    var canShowSequenceHints: Bool {
+        preferences.sequenceHintsEnabled && !isSuppressedForApp
+    }
+
     private var previousLayer: String = "base"
     private var previousLayerSource: KanataLayerChange.Source?
 
     var holdLabelCache: [String: [UInt16: String]] = [:]
     var cachedEnabledCollections: [RuleCollection]?
+    var shortcutCatalog = ShortcutCatalog()
+    var catalogGeneration = 0
 
     private let oneShotOverride = OneShotLayerOverrideState(
         timeoutDuration: .seconds(5)
     )
-
-    static let modifierKeys: Set<String> = [
-        "leftshift", "rightshift", "leftalt", "rightalt",
-        "leftctrl", "rightctrl", "leftmeta", "rightmeta",
-        "capslock", "fn"
-    ]
 
     var precomputeTask: Task<Void, Never>?
 
@@ -55,7 +59,9 @@ final class ContextHUDController {
 
     private init() {
         preferences = .shared
+        viewModel = ContextHUDViewModel(defaults: preferences.persistenceDefaults)
         setupNotificationObservers()
+        observeHintPreferences()
         Task { @MainActor in await self.refreshKindaVimPackInstalled() }
         startBacktickMonitor()
         AppLogger.shared.log("🎯 [ContextHUD] Controller initialized")
@@ -64,6 +70,7 @@ final class ContextHUDController {
     /// Test-only initializer that skips notification observers
     init(testMode: Bool, preferences: PreferencesService) {
         self.preferences = preferences
+        viewModel = ContextHUDViewModel(defaults: preferences.persistenceDefaults)
         if testMode { frontmostBundleID = { nil } }
         if !testMode {
             setupNotificationObservers()
@@ -86,21 +93,20 @@ final class ContextHUDController {
         }
 
         layerObserver = NotificationCenter.default.addObserver(for: KanataLayerChange.self) { [weak self] change in
-            Task { @MainActor [weak self] in
-                self?.handleLayerChange(change.layerName, source: change.source)
-            }
+            self?.handleLayerChange(change.layerName, source: change.source)
         }
 
         keyInputObserver = NotificationCenter.default.addObserver(for: KanataObservedKeyInput.self) { [weak self] observation in
-            Task { @MainActor [weak self] in
-                self?.handleKeyInput(key: observation.key, action: observation.action.rawValue)
-            }
+            self?.handleKeyInput(key: observation.key, action: observation.action.rawValue)
+        }
+
+        // Deliver these in engine order, including completion in the same read.
+        sequenceObserver = NotificationCenter.default.addObserver(for: KanataSequenceChange.self) { [weak self] change in
+            self?.handleSequenceChange(change)
         }
 
         holdObserver = NotificationCenter.default.addObserver(for: KanataHoldActivation.self) { [weak self] activation in
-            Task { @MainActor [weak self] in
-                self?.handleHoldActivated(key: activation.key, action: activation.action)
-            }
+            self?.handleHoldActivated(key: activation.key, action: activation.action)
         }
 
         NotificationCenter.default.addObserver(
@@ -111,11 +117,23 @@ final class ContextHUDController {
             Task { @MainActor in
                 guard let self else { return }
                 AppLogger.shared.info("🎯 [ContextHUD] Config changed - invalidating cache")
-                self.holdLabelCache.removeAll()
-                self.cachedEnabledCollections = nil
+                self.clearSequenceHints()
+                self.invalidateShortcutCatalog()
                 await self.layerKeyMapper.invalidateCache()
                 // Re-precompute after debounce to avoid thrashing
                 self.precomputeNavLayer(debounce: true)
+            }
+        }
+
+        NotificationCenter.default.addObserver(
+            forName: .vimKeyNameStyleChanged,
+            object: nil,
+            queue: NotificationObserverManager.mainOperationQueue
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, let collections = self.cachedEnabledCollections else { return }
+                self.shortcutCatalog = ShortcutCatalog(collections: collections, defaults: self.preferences.persistenceDefaults)
+                if let hint = self.sequenceHints.visible { self.presentHint(hint, refreshLabels: true) }
             }
         }
 
@@ -126,26 +144,62 @@ final class ContextHUDController {
         ) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
-                self.cachedEnabledCollections = nil
+                self.invalidateShortcutCatalog()
+                self.precomputeNavLayer(debounce: true)
+            }
+        }
+    }
+
+    private func observeHintPreferences() {
+        let preferences = preferences
+        Task { [weak self] in
+            let changes = Observations {
+                (preferences.contextHUDDisplayMode.showsShortcutList, preferences.sequenceHintsEnabled)
+            }
+            for await (showsLayers, showsSequences) in changes {
+                guard let self else { return }
+                if !showsSequences { clearSequenceHints() }
+                if showsLayers || (showsSequences && cachedEnabledCollections == nil) {
+                    precomputeNavLayer()
+                } else if !showsLayers {
+                    precomputeTask?.cancel()
+                    precomputeTask = nil
+                }
+                if !showsLayers { stopLayerHints() }
             }
         }
     }
 
     // MARK: - Layer Change Handling
 
+    /// Layer preferences never own a sequence or the backtick cheat sheet.
+    func stopLayerHints() {
+        guard previousLayer != "base" || layerMapTask != nil else { return }
+        previousLayer = "base"
+        previousLayerSource = nil
+        oneShotOverride.clear()
+        layerMapTask?.cancel()
+        layerMapTask = nil
+        if !sequenceHints.isActive, !cheatSheetVisible { fadeOut() }
+    }
+
     func handleLayerChange(_ layerName: String, source: KanataLayerChange.Source?) {
         let normalized = layerName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let triggerMode = preferences.contextHUDTriggerMode
         AppLogger.shared.debug("🎯 [ContextHUD] handleLayerChange: '\(layerName)' normalized='\(normalized)' source=\(source?.rawValue ?? "nil") prev='\(previousLayer)'")
 
+        // An active sequence owns this window through its final one-shot.
+        // Layer changes can arrive on the way into or out of any page.
+        guard !sequenceHints.isActive else { return }
+
         // Check display mode preference
-        let displayMode = preferences.contextHUDDisplayMode
-        guard displayMode == .hudOnly || displayMode == .both else {
+        guard preferences.contextHUDDisplayMode.showsShortcutList else {
             return
         }
 
-        // Handle one-shot override to avoid flicker
+        // Until the current rules arrive, honor engine changes without
+        // assuming that the saved one-key preference is active.
         if let source {
+            let triggerMode = cachedEnabledCollections.map { preferences.navigationMode(in: $0) } ?? .holdToShow
             switch source {
             case .push:
                 // One-shot override is only needed in tap-to-toggle mode.
@@ -200,18 +254,25 @@ final class ContextHUDController {
                 viewModel.pressedKeyCodes.insert(keyCode)
             } else if action == "release" {
                 viewModel.pressedKeyCodes.remove(keyCode)
-                viewModel.activeHoldLabels.removeValue(forKey: keyCode)
+                if viewModel.activeHoldLabels.removeValue(forKey: keyCode) != nil { resizeForBadges() }
             }
         }
 
-        guard action == "press" else { return }
+        guard action == "press", !sequenceHints.isActive else { return }
+
+        // The user already knows this shortcut. Never show a late list after
+        // a fast press or while a cold layer map is still loading.
+        if !KanataKeyCodeMap.isModifier(key), previousLayer.lowercased() != "launcher" {
+            layerMapTask?.cancel()
+            layerMapTask = nil
+        }
 
         // Clear one-shot override on non-modifier key press
-        if let overrideLayer = oneShotOverride.clearOnKeyPress(key, modifierKeys: Self.modifierKeys) {
+        if let overrideLayer = oneShotOverride.clearOnKeyPress(key) {
             AppLogger.shared.debug("🎯 [ContextHUD] Clearing one-shot override '\(overrideLayer)' on key press: \(key)")
         }
 
-        if Self.isEscapeKeyName(key) {
+        if KanataKeyCodeMap.keyCode(for: key) == 53 {
             // Let the next legacy announcement of this layer trigger the HUD again.
             if previousLayerSource == .push {
                 previousLayer = "base"
@@ -226,6 +287,13 @@ final class ContextHUDController {
         guard let keyCode = KeyboardVisualizationViewModel.kanataNameToKeyCode(key) else { return }
         let displayLabel = KeyboardVisualizationViewModel.actionToDisplayLabel(action)
         viewModel.activeHoldLabels[keyCode] = displayLabel
+        resizeForBadges()
+    }
+
+    private func resizeForBadges() {
+        if isVisible, !isDismissing, viewModel.sequenceHint == nil, viewModel.style == .shortcuts {
+            positionWindow()
+        }
     }
 
     /// Whether the HUD window is currently visible (internal for testing)
@@ -245,14 +313,15 @@ final class ContextHUDController {
 
     /// Reset state for testing
     func resetForTesting() {
+        clearSequenceHints()
         previousLayer = "base"
         previousLayerSource = nil
         holdLabelCache.removeAll()
         cachedEnabledCollections = nil
         precomputeTask?.cancel()
         precomputeTask = nil
-        dismissTask?.cancel()
-        dismissTask = nil
+        presentationGeneration &+= 1
+        isDismissing = false
         layerMapTask?.cancel()
         layerMapTask = nil
         if hasStartedKindaVimStateMonitoring {
@@ -267,22 +336,32 @@ final class ContextHUDController {
 
     // MARK: - Collection Cache
 
-    func loadEnabledCollections() async -> [RuleCollection] {
+    func invalidateShortcutCatalog() {
+        oneShotOverride.clear()
+        layerMapTask?.cancel()
+        layerMapTask = nil
+        catalogGeneration &+= 1
+        holdLabelCache.removeAll()
+        cachedEnabledCollections = nil
+        shortcutCatalog = ShortcutCatalog()
+    }
+
+    func loadEnabledCollections() async -> [RuleCollection]? {
         if let cached = cachedEnabledCollections {
             return cached
         }
-        let all = await RuleCollectionStore.shared.loadCollections()
+        let generation = catalogGeneration
+        let rules = await RuleCollectionStore.shared.loadCollections()
+        let custom = await CustomRulesStore.shared.loadRules()
+        let all = rules + custom.asRuleCollections()
+        guard !Task.isCancelled, generation == catalogGeneration else { return nil }
         let enabled = all.filter(\.isEnabled)
         cachedEnabledCollections = enabled
-        return enabled
-    }
-
-    private static func isEscapeKeyName(_ key: String) -> Bool {
-        if let keyCode = KeyboardVisualizationViewModel.kanataNameToKeyCode(key) {
-            return keyCode == 53
+        shortcutCatalog = ShortcutCatalog(collections: enabled, defaults: preferences.persistenceDefaults)
+        if let hint = sequenceHints.visible {
+            presentHint(hint, refreshLabels: true)
         }
-        let normalized = key.lowercased()
-        return normalized == "esc" || normalized == "escape"
+        return enabled
     }
 
     // MARK: - Background Precompute

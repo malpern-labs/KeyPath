@@ -14,7 +14,7 @@ package enum KeyboardConceptCopy {
     }
 
     package static let leaderMeaning =
-        String(localized: "Your Leader key is the starting key for KeyPath layers and sequences.")
+        String(localized: "Your Leader key is the starting key for KeyPath layers.")
 
     package static let leaderDefinition =
         String(localized: "\(leaderMeaning) It is Space by default.")
@@ -28,13 +28,13 @@ package enum KeyboardConceptCopy {
         String(localized: "Hyper combines all four modifiers, creating clean shortcuts apps rarely use.")
 
     package static let leaderCatalogSummary =
-        String(localized: "\(leaderDefinition) Choose Space, Caps Lock, Tab, or Backtick.")
+        String(localized: "\(leaderDefinition) The same key starts your sequences.")
 
     package static let launcherCatalogSummary =
         String(localized: "\(hyperDefinition) Use it with a shortcut key to launch an app or website.")
 
     package static let leaderPackDescription =
-        String(localized: "\(leaderDefinition) Choose Space, Caps Lock, Tab, or Backtick once, and every layer follows your choice.")
+        String(localized: "\(leaderDefinition) Choose it once for your layers and sequences. For one-tap sequences, choose Caps Lock, Right Control, or Right Option.")
 
     package static let launcherPackDescription =
         String(localized: "\(hyperDefinition) Hold your Hyper key and press a shortcut key, or switch Quick Launcher to Leader → L activation.")

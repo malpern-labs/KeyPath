@@ -77,10 +77,6 @@ struct ExpandableCollectionRow: View {
     var onUpdateChordGroupsConfig: ((ChordGroupsConfig) -> Void)?
     /// For chordGroups style: callback to open modal
     var onOpenChordGroupsModal: (() -> Void)?
-    /// For sequences style: callback to update config
-    var onUpdateSequencesConfig: ((SequencesConfig) -> Void)?
-    /// For sequences style: callback to open modal
-    var onOpenSequencesModal: (() -> Void)?
     /// For layerPresetPicker style: callback to select a layer preset
     var onSelectLayerPreset: ((String) -> Void)?
     /// For windowSnapping: callback to change key convention
@@ -316,6 +312,13 @@ struct ExpandableCollectionRow: View {
             .accessibilityLabel(onTapRow != nil ? String(localized: "Open \(name) settings") : (isExpanded ? String(localized: "Collapse \(name)") : String(localized: "Expand \(name)")))
             .accessibilityHint(activationAccessibilityHint ?? "")
             .accessibilityValue(effectiveEnabled ? "on" : "off")
+
+            if displayStyle == .sequences, let onTapRow {
+                Button("Edit Tree…", action: onTapRow)
+                    .settingsAction()
+                    .accessibilityIdentifier("sequences-customize-button")
+                    .accessibilityLabel("Edit Leader shortcut tree")
+            }
 
             if let onReviewCatalogUpdate {
                 Button("Review change", action: onReviewCatalogUpdate)
@@ -557,53 +560,6 @@ struct ExpandableCollectionRow: View {
                             onOpenChordGroupsModal?()
                         }
                     )
-                    .padding(.top, 8)
-                    .padding(.bottom, 12)
-                    .padding(.horizontal, 16)
-                } else if displayStyle == .sequences, let coll = collection {
-                    // Sequences: Multi-key sequences that trigger layers
-                    let config = coll.configuration.sequencesConfig ?? SequencesConfig()
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Create multi-key sequences like 'Leader → w' to activate layers")
-                            .font(.subheadline)
-                            .foregroundColor(.secondary)
-
-                        if config.sequences.isEmpty {
-                            Text("No sequences configured yet")
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                        } else {
-                            VStack(alignment: .leading, spacing: 4) {
-                                ForEach(config.sequences.prefix(3)) { sequence in
-                                    HStack {
-                                        Text(sequence.prettyKeys)
-                                            .font(.caption)
-                                            .foregroundColor(.primary)
-                                        Image(systemName: "arrow.right")
-                                            .font(.caption)
-                                            .foregroundColor(.secondary)
-                                        Text(sequence.action.displayName)
-                                            .font(.caption)
-                                            .foregroundColor(.secondary)
-                                    }
-                                }
-                                if config.sequences.count > 3 {
-                                    Text("+ \(config.sequences.count - 3) more")
-                                        .font(.caption)
-                                        .foregroundColor(.secondary)
-                                }
-                            }
-                        }
-
-                        Button {
-                            onOpenSequencesModal?()
-                        } label: {
-                            Label("Customize...", systemImage: "arrow.right.arrow.left.circle")
-                        }
-                        .buttonStyle(.bordered)
-                        .accessibilityIdentifier("sequences-customize-button")
-                        .accessibilityLabel("Customize sequences")
-                    }
                     .padding(.top, 8)
                     .padding(.bottom, 12)
                     .padding(.horizontal, 16)

@@ -379,6 +379,9 @@ actor KanataEventListener {
     private var hrmTraceHandler: (@Sendable (KanataHrmTraceEvent) async -> Void)?
     private var capabilitiesUpdatedHandler: (@Sendable ([String]) async -> Void)?
     private var capsWordChangedHandler: (@Sendable (Bool) async -> Void)?
+    private var sequenceHandler: (@Sendable (KanataSequenceChange) async -> Void)?
+    private var sequenceHintsEnabled = false
+    private var sequences = KanataSequenceStream()
     /// Capabilities advertised by Kanata in HelloOk (normalized to dash-case, e.g. "hold-activated").
     private var capabilities: Set<String> = []
     private var activeConnection: NWConnection?
@@ -404,6 +407,7 @@ actor KanataEventListener {
     ///   - onHrmTrace: Called when an HRM trace decision event is received
     ///   - onCapabilitiesUpdated: Called when HelloOk capabilities are received
     ///   - onCapsWordChanged: Called when Caps Word turns on or off (#1658)
+    ///   - onSequenceChange: Next-key hints or a dismissal from the current engine session.
     func start(
         endpoint: KanataEngineEndpoint = .session,
         onLayerChange: @escaping @Sendable (String) async -> Void,
@@ -417,7 +421,9 @@ actor KanataEventListener {
         onTapDanceResolved: (@Sendable (KanataTapDanceResolution) async -> Void)? = nil,
         onHrmTrace: (@Sendable (KanataHrmTraceEvent) async -> Void)? = nil,
         onCapabilitiesUpdated: (@Sendable ([String]) async -> Void)? = nil,
-        onCapsWordChanged: (@Sendable (Bool) async -> Void)? = nil
+        onCapsWordChanged: (@Sendable (Bool) async -> Void)? = nil,
+        onSequenceChange: (@Sendable (KanataSequenceChange) async -> Void)? = nil,
+        sequenceHintsEnabled: Bool = true
     ) async {
         if self.endpoint == endpoint, listenTask != nil { return }
         await stop()
@@ -435,6 +441,8 @@ actor KanataEventListener {
         hrmTraceHandler = onHrmTrace
         capabilitiesUpdatedHandler = onCapabilitiesUpdated
         capsWordChangedHandler = onCapsWordChanged
+        sequenceHandler = onSequenceChange
+        self.sequenceHintsEnabled = sequenceHintsEnabled
         AppLogger.shared.log("🌐 [EventListener] Starting event listener on \(endpoint)")
         listenTask = Task(priority: .background) { [weak self] in
             guard let self else { return }
@@ -461,12 +469,18 @@ actor KanataEventListener {
         hrmTraceHandler = nil
         capabilitiesUpdatedHandler = nil
         capsWordChangedHandler = nil
+        let previousSequenceHandler = sequenceHandler
+        sequenceHandler = nil
+        sequenceHintsEnabled = false
         capabilities.removeAll()
         isHrmTraceSubscribed = false
         isAwaitingHrmTraceSubscribeAck = false
         activeConnection?.cancel()
         activeConnection = nil
         currentSessionID = nil
+        if let change = sequences.reset() {
+            await previousSequenceHandler?(change)
+        }
     }
 
     private func listenLoop() async {
@@ -475,6 +489,8 @@ actor KanataEventListener {
             do {
                 try await connectAndStream(endpoint: endpoint)
             } catch {
+                guard !Task.isCancelled else { return }
+                await resetSequenceHints()
                 guard !Task.isCancelled else { return }
                 await capsWordChangedHandler?(false)
                 AppLogger.shared.log("🌐 [EventListener] Stream ended: \(error.localizedDescription), reconnecting in 1s...")
@@ -669,6 +685,17 @@ actor KanataEventListener {
 
         // The message's JSON field names, not a key press.
         AppLogger.shared.debug("🌐 [EventListener] Parsed JSON keys: \(json.keys.joined(separator: ", "))")
+
+        if json["SeqState"] != nil {
+            if wantsSequenceHints, let change = sequences.receive(data) {
+                await sequenceHandler?(change)
+            }
+            return
+        }
+        if json["ConfigFileReload"] != nil {
+            await resetSequenceHints()
+            return
+        }
 
         // Handle LayerChange events
         if let layer = json["LayerChange"] as? [String: Any], let new = layer["new"] as? String {
@@ -965,11 +992,36 @@ actor KanataEventListener {
         "HoldActivated", "TapActivated", "KeyInput", "ChordResolved", "TapDanceResolved",
     ]
 
+    private var wantsSequenceHints: Bool {
+        sequenceHintsEnabled && sequenceHandler != nil && capabilities.contains("subscribe")
+            && capabilities.contains(KanataSequenceStream.capability)
+    }
+
+    private func resetSequenceHints() async {
+        if let change = sequences.reset() {
+            await sequenceHandler?(change)
+        }
+    }
+
+    func setSequenceHintsEnabled(_ enabled: Bool) async {
+        guard !Task.isCancelled, sequenceHintsEnabled != enabled else { return }
+        let wasSubscribed = wantsSequenceHints
+        sequenceHintsEnabled = enabled
+        guard wasSubscribed != wantsSequenceHints else { return }
+        if !enabled { await resetSequenceHints() }
+        await subscribeToEventsIfSupported()
+    }
+
     private func subscribeToEventsIfSupported() async {
         guard capabilities.contains("subscribe") else { return }
         guard let activeConnection else { return }
         // An engine refuses the whole subscription if one option is unknown.
-        let events = Self.subscribedEvents + (capabilities.contains("caps-word-changed") ? ["CapsWordChanged"] : [])
+        var events = Self.subscribedEvents
+        if capabilities.contains("caps-word-changed") { events.append("CapsWordChanged") }
+        if wantsSequenceHints {
+            events.append("SeqState")
+            if capabilities.contains(KanataSequenceStream.browseCapability) { events.append("SeqBrowse") }
+        }
         do {
             try await send(jsonObject: ["Subscribe": events], over: activeConnection)
         } catch {

@@ -158,6 +158,8 @@ class KanataViewModel {
         let collection = ruleCollections.first { $0.id == id }
         let collectionName = collection?.name ?? String(localized: "Collection", comment: "Fallback name in a toast")
 
+        if enabled, showMissingLeaderHint(for: collection?.configuration.sequencesConfig) { return }
+
         // Special handling for macOS Function Keys
         if id == RuleCollectionIdentifier.macFunctionKeys {
             if enabled {
@@ -333,12 +335,23 @@ class KanataViewModel {
         }
     }
 
-    func updateSequencesConfig(collectionId: UUID, config: SequencesConfig) async {
-        let wasNewlyEnabled = await manager.updateSequencesConfig(collectionId: collectionId, config: config)
-        if wasNewlyEnabled {
+    /// “Save Anyway” and “Turn On Anyway” keep the paths, but only Leader can start them.
+    private func showMissingLeaderHint(for config: SequencesConfig?) -> Bool {
+        guard let config, !config.sequences.isEmpty,
+              !manager.ruleCollectionsManager.preferencesService.leaderKeyPreference.enabled else { return false }
+        showToast(String(localized: "Turn on Leader Key in Rules to use your sequences."), type: .info)
+        return true
+    }
+
+    func updateSequencesConfig(collectionId: UUID, config: SequencesConfig) async -> Bool {
+        let wasEnabled = ruleCollections.contains { $0.id == collectionId && $0.isEnabled }
+        guard await manager.updateSequencesConfig(collectionId: collectionId, config: config) else { return false }
+        if showMissingLeaderHint(for: config) { return true }
+        if !wasEnabled {
             let name = ruleCollections.first(where: { $0.id == collectionId })?.name ?? String(localized: "Collection", comment: "Fallback name in a toast")
             showToast(String(localized: "Turned on \(name)"), type: .success)
         }
+        return true
     }
 
     func updateLauncherConfig(_ collectionId: UUID, config: LauncherGridConfig) async {

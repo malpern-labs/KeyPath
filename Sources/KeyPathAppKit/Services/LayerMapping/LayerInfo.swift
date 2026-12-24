@@ -1,4 +1,5 @@
 import Foundation
+import KeyPathRulesCore
 
 /// Utility for resolving layer information (icons, display names) from layer identifiers.
 ///
@@ -42,6 +43,7 @@ enum LayerInfo {
     /// - Parameter layerName: The layer identifier (e.g., "nav", "numpad")
     /// - Returns: Formatted display name (e.g., "Navigation", "Numpad")
     static func displayName(for layerName: String) -> String {
+        if SequenceDefinition.isPathLayer(layerName) { return String(localized: "Leader Shortcuts") }
         let lower = layerName.lowercased()
 
         switch lower {

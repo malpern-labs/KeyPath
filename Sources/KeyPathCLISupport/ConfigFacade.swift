@@ -141,27 +141,20 @@ public struct ConfigFacade: Sendable {
             )
         }
 
-        if let reconcile {
-            let preferenceChange = try RecoverableRuleWrite.PreferenceChange.leader(
+        let changes = try reconcile.map { leader in
+            try [RecoverableRuleWrite.PreferenceChange.leader(
                 before: previousData,
-                after: JSONEncoder().encode(reconcile)
-            )
-            try await service.saveConfiguration(
-                ruleCollections: reconciledCollections,
-                customRules: customRules,
-                leaderKeyPreference: reconcile,
-                preferenceDefaults: preferenceDefaults,
-                preferenceChanges: [preferenceChange],
-                mutationPermit: permit
-            )
-        } else {
-            try await service.saveConfiguration(
-                ruleCollections: reconciledCollections,
-                customRules: customRules,
-                mutationPermit: permit,
-                preferenceDefaults: preferenceDefaults
-            )
-        }
+                after: JSONEncoder().encode(leader)
+            )]
+        } ?? []
+        try await service.saveConfiguration(
+            ruleCollections: reconciledCollections,
+            customRules: customRules,
+            mutationPermit: permit,
+            preferenceDefaults: preferenceDefaults,
+            leaderKeyPreference: reconcile,
+            preferenceChanges: changes
+        )
 
         let reloadSuccess = await reloadRuntime()
 

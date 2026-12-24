@@ -2,6 +2,7 @@ import Foundation
 import KeyPathCore
 import KeyPathPermissions
 import KeyPathRulesCore
+import Observation
 
 extension RuleCollectionsManager {
     // MARK: - Event Monitoring
@@ -16,8 +17,8 @@ extension RuleCollectionsManager {
         }
 
         eventMonitoringTask?.cancel()
-        eventMonitoringTask = Task.detached(priority: .background) { [weak self] in
-            guard let self else { return }
+        eventMonitoringTask = Task(priority: .background) { [weak self, eventListener, preferencesService] in
+            guard !Task.isCancelled else { return }
             await eventListener.start(
                 onLayerChange: { [weak self] layer in
                     guard let self else { return }
@@ -87,8 +88,26 @@ extension RuleCollectionsManager {
                     await MainActor.run {
                         NotificationCenter.default.post(KanataCapsWordChange(active: active))
                     }
-                }
+                },
+                onSequenceChange: { change in
+                    await MainActor.run {
+                        NotificationCenter.default.post(change)
+                    }
+                },
+                sequenceHintsEnabled: preferencesService.sequenceHintsEnabled
             )
+
+            await Self.followSequenceHintPreference(preferencesService, on: eventListener)
+        }
+    }
+
+    /// Sequence preferences and app exclusions update the same connection without
+    /// keeping the rule manager alive for the lifetime of the subscription.
+    static func followSequenceHintPreference(_ preferences: PreferencesService, on listener: KanataEventListener) async {
+        let modes = Observations { preferences.sequenceHintsEnabled }
+        for await enabled in modes {
+            guard !Task.isCancelled else { return }
+            await listener.setSequenceHintsEnabled(enabled)
         }
     }
 

@@ -142,7 +142,7 @@ final class RuleCollectionStorePersistenceTests: XCTestCase {
                 action: .activateLayer(.custom("window"))
             )
             collections[idx].isEnabled = true
-            collections[idx].configuration = .sequences(SequencesConfig(sequences: [sequence], activeSequenceID: sequence.id, globalTimeout: 750))
+            collections[idx].configuration = .sequences(SequencesConfig(sequences: [sequence], globalTimeout: 750))
         }
 
         if let idx = collections.firstIndex(where: { $0.id == RuleCollectionIdentifier.symbolLayer }) {

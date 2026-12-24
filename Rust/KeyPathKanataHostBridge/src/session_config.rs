@@ -4,7 +4,7 @@ use kanata_keyberon::action::{
 };
 use kanata_keyberon::key_code::KeyCode;
 use kanata_parser::cfg::Cfg;
-use kanata_parser::custom_action::{CustomAction, UnmodMods};
+use kanata_parser::custom_action::{CustomAction, SequenceInputMode, UnmodMods};
 use kanata_parser::keys::{OsCode, PageCode};
 
 fn key_supported(key: KeyCode, usages: &[u32]) -> bool {
@@ -69,6 +69,10 @@ fn custom_supported(action: &CustomAction) -> bool {
             | CustomAction::CancelMacroOnRelease
             | CustomAction::CancelMacroOnNextPress(_)
             | CustomAction::SequenceCancel
+            // Hidden suppression consumes the path. A match taps a virtual
+            // action checked below like every other virtual row. Other modes
+            // can replay keys or synthesize backspaces on their own.
+            | CustomAction::SequenceLeader(_, SequenceInputMode::HiddenSuppressed)
             // Caps Word only adds lsft to keys that already pass through the
             // engine; it emits nothing outside the session key map.
             | CustomAction::CapsWord(_)
@@ -535,6 +539,30 @@ mod tests {
     /// Keyboard-page usages the Swift host passes (SessionKeyMap minus Caps):
     /// letters, F1, F12, Home, Delete Forward. Enough to pin the rule.
     const HOST: &[u32] = &[4, 58, 69, 74, 76];
+
+    #[test]
+    fn sequences_require_hidden_suppression_and_supported_virtual_outputs() {
+        for (mode, destination, ordinary, caps) in [
+            ("hidden-suppressed", "b", true, true),
+            ("hidden-suppressed", "f18", true, false),
+            ("hidden-suppressed", "calc", false, false),
+            ("hidden-delay-type", "b", false, false),
+            ("visible-backspaced", "b", false, false),
+        ] {
+            let text = format!(
+                "(defsrc a)(deflayer base (sequence 500 {mode}))\
+                 (defvirtualkeys target {destination})(defseq target (a b))"
+            );
+            let cfg = kanata_parser::cfg::new_from_str(&text, Default::default()).unwrap();
+            let usages = &[4, 5, 109];
+            assert_eq!(supported(&cfg, usages), ordinary, "{text}");
+            let with_caps = text.replace(
+                "(defsrc a)(deflayer base",
+                "(defsrc caps a)(deflayer base esc",
+            );
+            assert_eq!(managed(&with_caps), caps, "{with_caps}");
+        }
+    }
 
     #[test]
     fn function_key_collection_keeps_native_modifiers() {

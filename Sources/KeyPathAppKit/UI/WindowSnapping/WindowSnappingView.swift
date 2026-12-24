@@ -13,6 +13,8 @@ struct WindowSnappingView: View {
     @State private var changingActivation = false
     @State private var preview: SnapZone = .left
     @FocusState private var focusedZone: SnapZone?
+    @Environment(\.services) private var services
+    @Environment(KanataViewModel.self) private var kanataManager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let zones: [SnapZone] = [.left, .right, .maximize, .center, .topLeft, .topRight, .bottomLeft, .bottomRight]
@@ -23,11 +25,11 @@ struct WindowSnappingView: View {
 
     private func activationDescription(action: String) -> String {
         if activationMode == .quickLauncher { return String(localized: "Hold Hyper → W → \(action)") }
-        let preference = PreferencesService.shared.leaderKeyPreference
-        let key = ["space", "spc"].contains(preference.key) ? String(localized: "Space", comment: "Key name: the space bar") : preference.key.uppercased()
-        return PreferencesService.shared.contextHUDTriggerMode == .holdToShow
+        let preferences = services.preferences
+        let key = KeyDisplayFormatter.nameWithSymbol(preferences.leaderKeyPreference.key)
+        return preferences.navigationMode(in: kanataManager.ruleCollections) == .holdToShow
             ? String(localized: "Hold \(key) → W → \(action)")
-            : String(localized: "Tap \(key) → W → \(action)")
+            : String(localized: "Hold and release \(key) → W → \(action)")
     }
 
     var body: some View {

@@ -33,6 +33,41 @@ runtime recovery remains incomplete for global collection and pack operations.
   preserved chords/sequences, and physical layout before calling the renderer;
   the renderer does not read disk, mutable caches, or `UserDefaults`.
 
+## Key sequences
+
+An enabled Leader and a nonempty, enabled Sequences collection share the
+existing Leader binding. Only the keys after Leader go into `defseq`.
+The [gesture](../features/shortcut-hud.md) starts Kanata’s hidden,
+suppressed sequence mode with the configured pause limit. Disabling
+either rule leaves the saved paths dormant. The generator never reserves
+another physical key for them.
+Each path names a stable virtual key by UUID. A match taps the destination,
+so layer actions use a one-shot press with a five-second timeout. A missing
+layer, conflicting Leader binding or ambiguous path stops the save. The session
+bridge checks the actual actions in every virtual row before a write.
+
+The editor owns only the generated pair of virtual keys and paths. The
+generator marks that pair with a fingerprint. On regeneration,
+`HandwrittenSequences` reads balanced source ranges from the current file
+and keeps a trailing group of handwritten `defseq` and matching
+`defvirtualkeys` or `deffakekeys` forms verbatim. The parsed key list is
+for inspection. Rebuilding the source from those keys would lose comments
+and can change overlapping or modified groups. A missing file or a removed
+path must never be repopulated from the cached configuration.
+
+Both kinds of paths use the same Kanata sequence table. Kanata validates
+them together. Edits to the generated pair, interleaved definitions, indirect
+paths and unknown includes stop regeneration before any rule stores change.
+Direct saves without committed stores require a standalone fragment or a
+matching fingerprint for the generated portion. Editing the handwritten
+suffix does not change that fingerprint. Both CLI save paths snapshot the
+file before validation and reject a newer revision at commit time.
+Backup restoration still checks the entire file. A fingerprint for the
+generated portion alone cannot authorize replacing a handwritten suffix.
+See the
+[sequence generation regression](../bugs/2026-12-23-sequence-generation.md)
+for the failure modes and end-to-end checks.
+
 ## Save result boundary
 
 `SaveCoordinator` returns the original `ReloadResult` in `SaveResult.reloadResult`

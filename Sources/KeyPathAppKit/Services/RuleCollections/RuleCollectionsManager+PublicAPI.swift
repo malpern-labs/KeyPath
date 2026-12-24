@@ -361,19 +361,14 @@ extension RuleCollectionsManager {
 
                 AppLogger.shared.log("🔀 [RuleCollections] After toggle - collections: \(ruleCollections.map { "\($0.name) (enabled: \($0.isEnabled))" }.joined(separator: ", "))")
 
-                // Special handling: If Leader Key collection is toggled off, reset all momentary activators to default (space)
-                if id == RuleCollectionIdentifier.leaderKey {
-                    if isEnabled {
-                        let key = leaderKeyOutput(from: candidate) ?? leaderPreferenceSnapshot.value.key
-                        syncLeaderKeyPreference(key: key, enabled: true)
-                    } else {
-                        syncLeaderKeyPreference(enabled: false)
-                        applyLeaderKeyToMomentaryActivators("space")
-                    }
+                let changesLeader = id == RuleCollectionIdentifier.leaderKey
+                    || prerequisiteProviderIDs.contains(RuleCollectionIdentifier.leaderKey)
+                if changesLeader {
+                    stageLeaderSelection()
                 }
 
                 let result = await commitRuleMutationResult(snapshot: snapshot, skipReload: skipReload, failureContext: candidate.name,
-                                                            leaderPreferenceBefore: id == RuleCollectionIdentifier.leaderKey ? leaderPreferenceSnapshot : nil,
+                                                            leaderPreferenceBefore: changesLeader ? leaderPreferenceSnapshot : nil,
                                                             packRecord: packRecord, reloadHandler: reloadHandler, mutationPermit: permit)
                 guard result.success else { return result }
 
@@ -571,7 +566,6 @@ extension RuleCollectionsManager {
             if let index = ruleCollections.firstIndex(where: { $0.id == id }) { ruleCollections[index] = candidate }
             else { ruleCollections.append(candidate) }
             if id == RuleCollectionIdentifier.leaderKey {
-                applyLeaderKeyToMomentaryActivators(output)
                 syncLeaderKeyPreference(key: output, enabled: true)
             }
             dedupeRuleCollectionsInPlace()
@@ -686,12 +680,18 @@ extension RuleCollectionsManager {
         }
     }
 
-    /// Update sequences configuration
-    /// - Returns: `true` if the collection was newly enabled (was disabled before this call)
+    /// Return whether the edit was committed, including edits to active paths.
+    /// A cancelled prerequisite or failed write must keep the draft editable.
     @discardableResult
     func updateSequencesConfig(id: UUID, config: SequencesConfig) async -> Bool {
-        await updateCollectionSettings(id: id) { rule in
-            rule.configuration.updateSequencesConfig(config)
+        await withRuleMutation(failure: false) { [self] permit in
+            guard await recoverAndSnapshotRuleState(mutationPermit: permit) != nil,
+                  var candidate = ruleCollections.first(where: { $0.id == id })
+                  ?? RuleCollectionCatalog().defaultCollections().first(where: { $0.id == id }) else { return false }
+            candidate.configuration.updateSequencesConfig(config)
+            candidate.isEnabled = true
+            let applied = await applyProposedCollectionWithPrerequisites(candidate, mutationPermit: permit)
+            return applied != nil
         }
     }
 
@@ -851,14 +851,13 @@ extension RuleCollectionsManager {
         await IconResolverService.shared.preloadLayerIcons(from: [collection])
     }
 
-    /// Update the leader key for all collections that use momentary activation
+    /// Update the Leader without rewriting chained layers or independent shortcuts.
     func updateLeaderKey(_ newKey: String, mutationPermit: ConfigurationOperationGate.Permit? = nil) async {
         await withRuleMutation(using: mutationPermit, failure: ()) { [self] permit in
             AppLogger.shared.log("🔑 [RuleCollections] Updating leader key to '\(newKey)'")
             guard let snapshot = await recoverAndSnapshotRuleState(mutationPermit: permit) else { return }
             let leaderPreferenceSnapshot = snapshotLeaderPreference()
 
-            applyLeaderKeyToMomentaryActivators(newKey)
             syncLeaderKeyPreference(key: newKey, enabled: true)
             dedupeRuleCollectionsInPlace()
             refreshLayerIndicatorState()
@@ -867,48 +866,11 @@ extension RuleCollectionsManager {
         }
     }
 
-    private func applyLeaderKeyToMomentaryActivators(_ newKey: String) {
-        // Update all collections that have a momentary activator
-        for index in ruleCollections.indices {
-            if let oldActivator = ruleCollections[index].momentaryActivator {
-                ruleCollections[index].momentaryActivator = MomentaryActivator(
-                    input: newKey,
-                    targetLayer: oldActivator.targetLayer,
-                    sourceLayer: oldActivator.sourceLayer
-                )
-                AppLogger.shared.log(
-                    "🔑 [RuleCollections] Updated '\(ruleCollections[index].name)' activator to '\(newKey)'"
-                )
-            }
-        }
-    }
-
-    /// Rewrite the input of only the *leader* activators — those that transition from the
-    /// base layer into the leader's target layer (e.g. base → nav). Unlike
-    /// `applyLeaderKeyToMomentaryActivators`, this deliberately leaves unrelated base-layer
-    /// activators alone (e.g. Home Row Arrows on "f", Quick Launcher on "hyper") and
-    /// chained sub-layer activators (sourceLayer != .base, e.g. nav → window), which have
-    /// their own activation keys. Used by the passive reconcile path, which fires on every
-    /// headless load where the preference diverges — the broad rewrite would stomp those
-    /// unrelated features (and, for Quick Launcher's "hyper", collide two base-layer
-    /// bindings onto the same key). See issue #889.
-    private func applyLeaderKeyToLeaderActivators(_ newKey: String, targetLayer: RuleCollectionLayer) {
-        // Shared pure transform (same one the CLI apply path uses) keeps the two reconcile
-        // sites in agreement. Logging stays here for the in-process load-path trace.
-        for index in ruleCollections.indices
-            where ruleCollections[index].momentaryActivator.map({
-                $0.sourceLayer == .base && $0.targetLayer == targetLayer
-            }) == true
-        {
-            AppLogger.shared.log(
-                "🔑 [RuleCollections] Reconciled leader activator on '\(ruleCollections[index].name)' to '\(newKey)'"
-            )
-        }
-        ruleCollections = LeaderKeyPreference.reconcileLeaderActivators(
-            in: ruleCollections,
-            key: newKey,
-            targetLayer: targetLayer
-        )
+    /// Include the actual Leader binding in the same save as its rule,
+    /// including when the user enables it from the prerequisites dialog.
+    func stageLeaderSelection() {
+        guard let leader = ruleCollections.first(where: { $0.id == RuleCollectionIdentifier.leaderKey }) else { return }
+        syncLeaderKeyPreference(key: leader.isEnabled ? leaderKeyOutput(from: leader) : nil, enabled: leader.isEnabled)
     }
 
     private func leaderKeyOutput(from collection: RuleCollection) -> String? {
@@ -922,6 +884,13 @@ extension RuleCollectionsManager {
             preference.key = key
         }
         preference.enabled = enabled
+        // Only the base → Navigation activators follow Leader. A branch
+        // such as Navigation → W and the launcher keep their own keys.
+        ruleCollections = LeaderKeyPreference.reconcileLeaderActivators(
+            in: ruleCollections,
+            key: enabled ? preference.key : LeaderKeyPreference.default.key,
+            targetLayer: preference.targetLayer
+        )
         if persistImmediately { preferencesService.leaderKeyPreference = preference }
         else { pendingLeaderKeyPreference = preference }
     }
@@ -967,7 +936,6 @@ extension RuleCollectionsManager {
         AppLogger.shared.log(
             "🔑 [RuleCollections] Reconciling leader key from collection selectedOutput: '\(reconciled.key)' (was '\(current.key)', enabled=\(current.enabled))"
         )
-        applyLeaderKeyToLeaderActivators(reconciled.key, targetLayer: current.targetLayer)
         syncLeaderKeyPreference(key: reconciled.key, enabled: true, persistImmediately: persistImmediately)
         return true
     }
@@ -1260,8 +1228,7 @@ extension RuleCollectionsManager {
             }
         }
         if selected.contains(RuleCollectionIdentifier.leaderKey) {
-            let leader = ruleCollections.first { $0.id == RuleCollectionIdentifier.leaderKey }
-            syncLeaderKeyPreference(key: leader.flatMap { leaderKeyOutput(from: $0) } ?? leaderSnapshot.value.key, enabled: true)
+            stageLeaderSelection()
         }
         return await commitRuleMutationResult(snapshot: snapshot, skipReload: skipReload,
                                               failureContext: candidate.name,
