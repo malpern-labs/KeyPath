@@ -39,6 +39,7 @@ KeyPath now has comprehensive accessibility identifiers across all major screens
 |-----|------------|-------|
 | Status | `settings-tab-status` | Status |
 | Rules | `settings-tab-rules` | Rules |
+| On Screen | `settings-tab-on-screen` | On Screen |
 | General | `settings-tab-general` | General |
 | Repair/Remove | `settings-tab-repair` | Repair/Remove |
 

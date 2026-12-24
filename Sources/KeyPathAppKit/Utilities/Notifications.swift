@@ -16,6 +16,7 @@ extension Notification.Name {
 
     // Settings navigation
     static let openSettingsGeneral = Notification.Name("KeyPath.Settings.General")
+    static let openSettingsOnScreen = Notification.Name("KeyPath.Settings.OnScreen")
     static let openSettingsStatus = Notification.Name("KeyPath.Settings.Status")
     static let openCapsWord = Notification.Name("KeyPath.Settings.CapsWord")
     static let openCapsKeyboards = Notification.Name("KeyPath.Settings.CapsKeyboards")

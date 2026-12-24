@@ -1430,6 +1430,9 @@
         }
       }
     },
+    "%@ options" : {
+
+    },
     "%@ or %@" : {
       "localizations" : {
         "en" : {
@@ -5967,6 +5970,9 @@
         }
       }
     },
+    "All labels" : {
+      "comment" : "Overlay keys with several actions: show every label"
+    },
     "All Layers" : {
 
     },
@@ -6682,6 +6688,9 @@
           }
         }
       }
+    },
+    "Appears after" : {
+
     },
     "Appears while holding, dismisses on release" : {
       "extractionState" : "stale",
@@ -9647,9 +9656,6 @@
           }
         }
       }
-    },
-    "Choose Apps…" : {
-
     },
     "Choose Config File" : {
       "localizations" : {
@@ -12877,6 +12883,9 @@
         }
       }
     },
+    "Customize…" : {
+
+    },
     "Customized" : {
 
     },
@@ -13362,6 +13371,9 @@
           }
         }
       }
+    },
+    "delete tab" : {
+      "comment" : "Key label style example: words printed on the keys"
     },
     "delete tab caps shift return — classic US style" : {
       "localizations" : {
@@ -14255,6 +14267,7 @@
       }
     },
     "During a sequence, type ahead or browse the choices with the arrow keys." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -14263,6 +14276,9 @@
           }
         }
       }
+    },
+    "During a sequence, type ahead or browse the choices with the arrow keys. Works even when the list is off for layers." : {
+
     },
     "e.g. a, esc" : {
       "localizations" : {
@@ -16372,6 +16388,9 @@
         }
       }
     },
+    "Fewer" : {
+      "comment" : "Overlay keys with several actions: show fewer labels"
+    },
     "Fewer misfires" : {
       "localizations" : {
         "ja" : {
@@ -17674,6 +17693,9 @@
         }
       }
     },
+    "Hidden apps, shortcuts and alerts" : {
+
+    },
     "Hide" : {
       "localizations" : {
         "ja" : {
@@ -17703,9 +17725,6 @@
           }
         }
       }
-    },
-    "Hide detailed key legends" : {
-
     },
     "Hide Details" : {
       "localizations" : {
@@ -21565,6 +21584,7 @@
       }
     },
     "Keyboard Appearance" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -21666,6 +21686,9 @@
           }
         }
       }
+    },
+    "Keyboard overlay and shortcut list" : {
+
     },
     "Keyboard overlay, %@, layer %@" : {
       "localizations" : {
@@ -22745,6 +22768,12 @@
         }
       }
     },
+    "Keys this layer doesn’t use" : {
+
+    },
+    "Keys with several actions" : {
+
+    },
     "Keystroke" : {
       "comment" : "Chord output type",
       "localizations" : {
@@ -23364,6 +23393,9 @@
           }
         }
       }
+    },
+    "Layout, keycaps and colors" : {
+
     },
     "Leader" : {
       "localizations" : {
@@ -25082,6 +25114,9 @@
         }
       }
     },
+    "More…" : {
+
+    },
     "Most of those could be `h` and `l`. Force yourself to use them for a few days — it stops feeling forced fast." : {
       "localizations" : {
         "ja" : {
@@ -26714,6 +26749,7 @@
       }
     },
     "Not selected" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -27144,6 +27180,9 @@
           }
         }
       }
+    },
+    "On Screen" : {
+      "comment" : "Settings tab: keyboard overlay and shortcut list"
     },
     "On some macOS versions the automatic prompt doesn't appear. You can add KeyPath to %@ yourself:" : {
       "localizations" : {
@@ -34152,6 +34191,7 @@
       }
     },
     "Selected" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -35057,10 +35097,8 @@
         }
       }
     },
-    "Show fewer labels on keys with multiple actions." : {
-
-    },
     "Show hints after" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -41140,6 +41178,7 @@
       }
     },
     "Unmapped keys on layers" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -42566,6 +42605,9 @@
           }
         }
       }
+    },
+    "When you hold a layer key, show" : {
+
     },
     "Which keys?" : {
       "localizations" : {

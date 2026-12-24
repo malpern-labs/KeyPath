@@ -27,6 +27,7 @@ struct CommandPaletteCoverageTests {
         let expectedMappings: [SettingsTab: String] = [
             .status: "settings-status",
             .rules: "settings-rules",
+            .onScreen: "settings-on-screen",
             .general: "settings-general",
             .advanced: "settings-advanced",
         ]

@@ -50,17 +50,17 @@ chords directly.
 
 ## Control when hints appear
 
-Go to **Settings → General → On-Screen Hints**. You can also turn hints
+Go to **Settings → On Screen** and click the **Shortcut List** picture. You can also turn hints
 on or off in the menu bar under **On-Screen Hints**.
 
 - **Show next keys when I pause** is on by default. Turn it off to type
   sequences without the HUD or arrow navigation.
-- **Show hints after** controls how soon the list appears. The default
+- **Appears after** controls how soon the list appears. The default
   is 220 ms. Choose **Immediately** to see it as soon as you start.
   Once the list is visible, each new group appears right away.
-- **When a layer is active** controls a separate display. Choose **Keyboard**,
-  **Shortcut List**, **Both** or **Off**. You can leave it **Off** and
-  still get next-key hints for sequences.
+- The switches under **Keyboard** and **Shortcut List** control what
+  appears while a layer is active. You can leave both off and still get
+  next-key hints for sequences.
 
 ## If something feels off
 

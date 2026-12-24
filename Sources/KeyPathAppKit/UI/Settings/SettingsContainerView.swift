@@ -7,6 +7,7 @@ import SwiftUI
 enum SettingsTab: Hashable, CaseIterable {
     case status
     case rules
+    case onScreen
     case general
     case advanced
 
@@ -15,6 +16,7 @@ enum SettingsTab: Hashable, CaseIterable {
         case .general: String(localized: "General", comment: "Settings tab")
         case .status: String(localized: "Status", comment: "Settings tab")
         case .rules: String(localized: "Rules", comment: "Settings tab")
+        case .onScreen: String(localized: "On Screen", comment: "Settings tab: keyboard overlay and shortcut list")
         case .advanced: String(localized: "Repair/Remove", comment: "Settings tab")
         }
     }
@@ -24,6 +26,7 @@ enum SettingsTab: Hashable, CaseIterable {
         case .general: "gearshape"
         case .status: "gauge.with.dots.needle.bottom.50percent"
         case .rules: "list.bullet"
+        case .onScreen: "keyboard.badge.eye"
         case .advanced: "wrench.and.screwdriver"
         }
     }
@@ -56,6 +59,13 @@ struct SettingsContainerView: View {
                         .accessibilityIdentifier("settings-tab-rules")
                 }
                 .tag(SettingsTab.rules)
+
+            OnScreenSettingsTabView()
+                .tabItem {
+                    Label("On Screen", systemImage: "keyboard.badge.eye")
+                        .accessibilityIdentifier("settings-tab-on-screen")
+                }
+                .tag(SettingsTab.onScreen)
 
             GeneralSettingsTabView()
                 .tabItem {
@@ -127,6 +137,10 @@ struct SettingsContainerView: View {
             selection = .general
             SettingsNavigationCoordinator.shared.clearIfMatches(.openSettingsGeneral)
         }
+        .onReceive(NotificationCenter.default.publisher(for: .openSettingsOnScreen)) { _ in
+            selection = .onScreen
+            SettingsNavigationCoordinator.shared.clearIfMatches(.openSettingsOnScreen)
+        }
         .onReceive(NotificationCenter.default.publisher(for: .openSettingsStatus)) { _ in
             selection = .status
             SettingsNavigationCoordinator.shared.clearIfMatches(.openSettingsStatus)
@@ -171,11 +185,14 @@ struct SettingsContainerView: View {
             Button("") { selection = .rules }
                 .keyboardShortcut("2", modifiers: .command)
                 .accessibilityIdentifier("settings-shortcut-rules-button")
-            Button("") { selection = .general }
+            Button("") { selection = .onScreen }
                 .keyboardShortcut("3", modifiers: .command)
+                .accessibilityIdentifier("settings-shortcut-on-screen-button")
+            Button("") { selection = .general }
+                .keyboardShortcut("4", modifiers: .command)
                 .accessibilityIdentifier("settings-shortcut-general-button")
             Button("") { selection = .advanced }
-                .keyboardShortcut("4", modifiers: .command)
+                .keyboardShortcut("5", modifiers: .command)
                 .accessibilityIdentifier("settings-shortcut-repair-button")
         }
         .frame(width: 0, height: 0)
@@ -189,6 +206,8 @@ struct SettingsContainerView: View {
         switch request.notification {
         case .openSettingsGeneral, .openSettingsLogs:
             selection = .general
+        case .openSettingsOnScreen:
+            selection = .onScreen
         case .openCapsWord:
             selection = .rules
             showingCapsWord = true
@@ -211,6 +230,7 @@ extension SettingsTab {
         switch self {
         case .status: "status"
         case .rules: "rules"
+        case .onScreen: "on-screen"
         case .general: "general"
         case .advanced: "repair"
         }

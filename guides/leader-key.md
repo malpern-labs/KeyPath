@@ -80,7 +80,7 @@ has its own grid and activation settings.
 ## Fine-tune the timing
 
 - If holding Space takes too long, change **Settings → General → Leader Key → Leader hold delay**.
-- If the list appears too soon or too late, change **General → On-Screen Hints → Show hints after**.
+- If the list appears too soon or too late, change **On Screen → Appears after**.
 - If you need more time to type the next letter, use the timer button in
   **Edit Tree…** to change **Pause between keys**.
 

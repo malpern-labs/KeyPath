@@ -1,56 +1,6 @@
 import KeyPathRulesCore
 import SwiftUI
 
-struct OnScreenHintsSettingsSection: View {
-    @Environment(\.services) private var services
-
-    var body: some View {
-        @Bindable var preferences = services.preferences
-        SettingsSection(title: String(localized: "On-Screen Hints")) {
-            SettingsCard {
-                VStack(alignment: .leading, spacing: SettingsDesign.rowGap) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("When a layer is active").font(.body.weight(.medium))
-                        Picker("When a layer is active", selection: $preferences.contextHUDDisplayMode) {
-                            ForEach(ContextHUDDisplayMode.allCases, id: \.self) { mode in
-                                Text(mode.displayName).tag(mode)
-                            }
-                        }
-                        .labelsHidden()
-                        .pickerStyle(.segmented)
-                        .accessibilityIdentifier("settings-layer-display")
-                    }
-                    Divider()
-                    SettingsToggleRow(
-                        title: String(localized: "Show next keys when I pause"),
-                        subtitle: String(localized: "During a sequence, type ahead or browse the choices with the arrow keys."),
-                        isOn: $preferences.showSequenceHints,
-                        identifier: "settings-sequence-hints"
-                    )
-                    if preferences.showSequenceHints || preferences.contextHUDDisplayMode != .none {
-                        SettingsControlRow(
-                            title: String(localized: "Show hints after"),
-                            icon: "timer",
-                            help: String(localized: "Only changes when hints appear. Your shortcuts respond immediately.")
-                        ) {
-                            Picker("Show hints after", selection: $preferences.hintDelay) {
-                                ForEach(HintDelay.allCases, id: \.self) { delay in
-                                    Text(delay.displayName).tag(delay)
-                                }
-                            }
-                            .labelsHidden()
-                            .frame(width: 140)
-                            .accessibilityIdentifier("settings-hint-delay")
-                        }
-                    }
-                    Divider()
-                    LayerIndicatorToggle()
-                }
-            }
-        }
-    }
-}
-
 /// These controls change the generated key bindings. Commit each candidate
 /// with its configuration before displaying the new value.
 struct LeaderKeySettingsSection: View {
