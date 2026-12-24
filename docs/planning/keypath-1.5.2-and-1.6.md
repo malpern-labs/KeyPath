@@ -40,6 +40,7 @@ Update this table in every batch. Link the PRs, record the revision actually tes
 | 27 · Retired runtime cleanup | [#1764](https://github.com/malpern-labs/KeyPath/pull/1764) merged and deployed on the Air. | Signed candidate passed virtual remapping through relaunch on macOS 27.3. |
 | 28 · Physical remapping and importer | Signed build with Kanata `07380743` passed 5/5 ESP32 checks, including remapping after cold relaunch. | The isolated Kanata 1.13 experiment passed save and cold bootstrap. Production admission remains off. |
 | 29 · Resource allocation | Track per-run grades and avoid expensive probes on overloaded Macs. | Finish the upgrade launch check and keep experimental importer verification separate. |
+| 30 · [Leader shortcuts and hints](#leader-shortcuts-and-hints) | [Generation](https://github.com/malpern-labs/KeyPath/pull/1819), [next keys](https://github.com/malpern-labs/KeyPath/pull/1820), [HUD](https://github.com/malpern-labs/KeyPath/pull/1821) and [one Leader](https://github.com/malpern-labs/KeyPath/pull/1822). Merged through `35cd4d655`. On `76fb0610e`, local tests and PR CI passed. The signed macOS 27 guest verified fast and paused paths with virtual Right Control and Right Option. Caps Lock was simulated. | Test the tree editor and first pause, verify physical typing and investigate suppressed key releases. |
 
 ### Batch 29 · December 19 · Resource allocation and Settings
 
@@ -628,3 +629,56 @@ Prototype the visible menu, assignment list and scoped removal first. Next valid
 **Attribution evidence (moved from 1.6 discovery).** Follow [#1646](https://github.com/malpern-labs/KeyPath/issues/1646) and [ADR-048](https://github.com/malpern-labs/KeyPath/blob/master/docs/adr/adr-048-opt-in-per-keyboard-rules.md) before enabling per-keyboard actions. Use the ESP32 and a second keyboard for overlapping presses, same-key holds and reconnects. Record missed, wrong and ambiguous matches and latency separately. Require safe fallback on ambiguity and investigate every wrong-device action before proceeding.
 
 **Decision.** Record the UX and runtime results separately. Complete [attribution research](https://github.com/malpern-labs/KeyPath/issues/1646) before [engine support](https://github.com/malpern-labs/KeyPath/issues/1647) and [Settings](https://github.com/malpern-labs/KeyPath/issues/1648). If reliability remains unresolved, retain app-only scope and consider [Option label previews](https://github.com/malpern-labs/KeyPath/issues/293) independently.
+
+## Leader shortcuts and hints
+
+**Next design priority — show the whole path where you edit it.** In the
+[current editor](../../guides/sequences.md), the Navigation preset binds **N** to a
+layer. To find out what **H** does, you have to open Vim Navigation
+in a different rule. These follow-ups have no committed release date.
+
+- [ ] **Edit the tree in one place.** Start with an expandable preview of
+  **Leader → N → H → Move left**. Show the configured gesture and let
+  people jump to the rule that owns H. Then support adding a sibling and
+  editing an action from the tree. Show other paths that share the same
+  mapping. Flag ambiguous paths before Save. Check Cancel, Undo and
+  relaunch. Label handwritten entries **From config** and preserve their
+  source. Keep Quick Launcher separate.
+- [ ] **Make the first path easy to discover.** Ask a first-time user to
+  choose a Leader, add Navigation, use H and change its action without
+  coaching. Show the gesture beside the chosen key. For Right Control,
+  explain how to start with a tap. For Space, show how to hold and
+  release it alone. Try a short practice prompt in the editor that
+  teaches arrow browsing, going back and Esc. Keep instructions, the
+  Leader key and the timer out of the HUD.
+- [ ] **Try a longer first pause.** Compare 500 ms with one second for
+  the first key after releasing Leader. Leave later timeouts unchanged.
+  With the standard 220 ms delay, that leaves at most 280 ms versus
+  780 ms to read the list. Compare first-try success, timeouts and
+  swallowed letters after a mistake. Check whether people discover
+  that an arrow gives them 30 seconds to browse. Keep the current
+  default until the trial shows a benefit.
+- [ ] **Try real keyboards over several days.** Exercise physical Caps
+  Lock, Right Control and Right Option, including relaunch and reconnect.
+  Compare Space, Tab and Backtick during ordinary typing, double taps,
+  overlapping presses and long holds. Count accidental activations and
+  missed paths without recording typed text. Check repeated navigation
+  and return to normal typing. Verify selection, list transitions, Esc
+  and timeout fades in light and dark appearances.
+- [ ] **Investigate unmatched releases in Kanata.** A guest app received
+  releases for suppressed N and P without corresponding presses. Reproduce
+  with a minimal handwritten config and compare upstream. Check completion,
+  cancellation and timeout with another modifier held. Verify that each
+  output press has one release, suppressed keys produce neither event and
+  the modifier stays down until released. The guest produced no extra
+  characters or stuck keys.
+
+Keep [matching and execution in Kanata](../features/shortcut-hud.md).
+Show only valid next keys. Verify that fast paths finish without a flash
+or delay with hints on, hints off and a slow UI.
+
+**Release check.** The [published walkthrough at `678140e40`](https://github.com/malpern-labs/KeyPath/blob/678140e401ed84c66b5aceacf7c3cbfe9a72e9b7/guides/sequences.md)
+still describes a separate F17 trigger. When the single Leader ships,
+verify that the site and bundled Help both follow the [Leader](../../guides/leader-key.md)
+and [Sequences](../../guides/sequences.md) guides. Try the example on the
+released build with both Right Control and Space.
