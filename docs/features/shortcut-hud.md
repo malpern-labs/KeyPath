@@ -1,4 +1,9 @@
-# Shortcut hints
+# Leader shortcut tree and hints
+
+The user guides cover [choosing a Leader](../../guides/leader-key.md),
+[editing the tree](../../guides/sequences.md) and [browsing the HUD](../../guides/shortcut-hud.md).
+
+## Editing and practice
 
 The [sequence editor](../../guides/sequences.md) projects one draft of
 SequencesConfig into an outline. A named group labels a shared prefix.

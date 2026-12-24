@@ -1,139 +1,92 @@
 ---
 layout: default
 title: "Choose Your Leader Key"
-description: "Choose one key for navigation and shortcut paths."
+description: "Choose one key to start shortcuts, learn when to tap or hold it, and see the next keys when you pause."
 theme: parchment
 header_image: header-leader-key.jpg
 permalink: /guides/leader-key/
 ---
 
-
 # Choose Your Leader Key
 
-Choose one key for Navigation and [shortcut paths]({{ '/guides/sequences/' | relative_url }}).
-Leader is off until you enable it in **Settings → Rules → Leader Key**.
-Space is the initial choice.
+A **Leader** is one key you choose to start shortcuts. For example, you
+can use **Leader → E → C** for Copy and **Leader → E → V** for Paste.
+You only have to remember **E** for Editing. Pause there and KeyPath
+shows you the choices.
 
-## How to use it
+## Choose a key
 
-With Vim Navigation enabled, **hold Leader and press H** to move the
-cursor left. You can also reach a deeper layer, such as **S** for symbols
-or **F** for function keys.
+Open **Settings → Rules → Leader Key**. Turn it on and choose a key.
+KeyPath starts with **Space** selected. You can change it later without
+rebuilding any shortcuts.
 
-Prefer one key at a time? Open **Sequences → Edit Tree…** and add **Navigation**.
-Tap a dedicated Leader such as Right Control, then type **N → H**.
-If you use Space, Tab or Backtick instead, hold it and release it on its
-own to start the path. This keeps quick taps available for typing.
-Expand **N** to see and edit **H**. Changing this path leaves the
-shortcut you use while holding Leader alone.
+| If you want to… | Choose | To start a shortcut |
+| --- | --- | --- |
+| Keep a thumb on Space | **Space** | Hold it until Navigation activates, then release it on its own. A quick tap types a space. |
+| Leave Space alone | **Tab** or **Backtick** | Hold and release it on its own. A quick tap still types Tab or a backtick. |
+| Start with a single tap | **Right Control**, **Right Option** or **Caps Lock** | Tap and release it. This takes over that key’s usual function. |
 
-Leader opens a layer.
-Hyper combines Control, Option, Command, and Shift into one modifier. Apps
-rarely use all four together, so Hyper creates clean shortcuts that are unlikely
-to conflict. Caps Lock Remap usually provides Hyper when you hold Caps Lock. A
-rule may offer Leader or Hyper as its activation method.
+If you use **Caps Lock Remap** for Escape or Hyper, choose another
+Leader. The two rules need the same physical key.
 
----
+## Try Copy, Paste and Undo
 
-## Your Options
+1. In **Settings → Rules**, find **Sequences** and click **Edit Tree…**
+   to open **Leader Shortcuts**.
+2. In an empty tree, choose **Editing**. Expand **E** and select **C**.
+   The preview on the right highlights **Copy**. If you already have a tree,
+   [add a group or shortcut]({{ '/guides/sequences/' | relative_url }}) instead.
+3. Click **Try It**. Type **E** and then **C** without pressing Leader.
+   Practice starts just after Leader and leaves your clipboard alone.
+   Press **Esc** to finish.
+4. Click **Save** and make sure **Sequences** is on. In a document,
+   select some text, start with your Leader and type **E**, then **C**.
 
-| Key | Why you'd pick it |
-|-----|-------------------|
-| **␣ Space** (default) | Easiest thumb access. Tap for space, hold for layers. Most people start here. |
-| **⇪ Caps Lock** | Tap to start a path if you have sequences. This replaces Caps Lock. |
-| **⌃ Right Control** | Tap to start a path. Left Control stays available as a modifier. |
-| **⌥ Right Option** | Tap to start a path. Left Option stays available for typing special characters. |
-| **⇥ Tab** | Left pinky access. Tap for Tab, hold for layers. Good for Vim users who want Space untouched. |
-| **` Backtick** | Upper-left corner. Rarely used in normal typing. Tap for backtick, hold for layers. |
+![Screenshot of the Leader Shortcuts tree with Editing expanded, Copy selected and the matching preview on the right]({{ '/images/help/leader-tree-editing.png' | relative_url }})
 
----
+The example also has Navigation and Window Management linked below
+Editing. You can use the Editing shortcuts on their own.
 
-## Changing It
+## Type from memory or pause for help
 
-1. Open KeyPath and click the gear icon to open the inspector panel
-2. Go to the **Rules** tab
-3. Find **Leader Key** in the list (look for the hand icon)
-4. Enable **Leader Key** and choose your preferred key
+**Leader starts the path.** There’s no separate sequence key to press.
+With Space, hold it, release it, then type **E → C**. With Right Control,
+tap it and type **E → C**. Press the letters one at a time.
 
-The change takes effect immediately — all layers that use the Leader key update automatically. No need to individually reconfigure each pack.
+Pause after **E** to see the shortcut list, also called the HUD.
+Press **C** to copy, **V** to paste or **Z** to undo. You can also use
+**↑** and **↓** to select a row, **Return** to choose it or **Esc** to cancel.
 
----
+<img src="{{ '/images/help/leader-hud-editing.png' | relative_url }}" width="237" alt="Screenshot of the shortcut HUD after E, with Copy selected above Paste and Undo">
 
-## How It Affects Other Packs
+When you know the path, type straight through. The action runs immediately.
+A fast shortcut can finish before the list appears.
 
-If you choose Caps Lock, these shortcuts follow it wherever you’ve enabled their rules.
+## Use a layer while holding Leader
 
-- **Vim Navigation**: Hold Caps Lock + H/J/K/L for arrows (instead of Space)
-- **Window Snapping**: Hold Caps Lock → W → window actions
-- **Numpad**: Hold Caps Lock → ; → number entry
-- **Symbol**: Hold Caps Lock → S → programming symbols
-- **Function**: Hold Caps Lock → F → F-keys and media
-- **Delete Enhancement**: Hold Caps Lock + Delete for forward-delete
-- **Mission Control**: Hold Caps Lock → shortcuts for Exposé, desktops
+With [Vim Navigation]({{ '/guides/vim-navigation/' | relative_url }}) enabled,
+hold Leader **while pressing H** to move left. Release Leader to resume typing.
+With Space, Tab or Backtick, using a shortcut during the hold also prevents
+a new sequence from starting when you let go.
 
----
+For a one-handed alternative, [link Navigation to N]({{ '/guides/sequences/' | relative_url }}).
+Then start a path and type **N → H**. You can change what **N → H** does
+without changing what happens when you hold Leader and press **H**.
 
-## Which Should You Pick?
+**Hyper** combines Control, Option, Command and Shift. You hold it like a
+modifier. [Quick Launcher]({{ '/guides/quick-launcher/' | relative_url }})
+has its own grid and activation settings.
 
-### Space (default) — best for most people
+## Fine-tune the timing
 
-Pros: Your strongest finger (thumb) does the work. Natural to hold while other fingers move.
+- If holding Space takes too long, change **Settings → General → Leader Key → Leader hold delay**.
+- If the list appears too soon or too late, change **General → On-Screen Hints → Show hints after**.
+- If you need more time to type the next letter, use the timer button in
+  **Edit Tree…** to change **Pause between keys**.
 
-Cons: Adds a tiny delay to typing spaces (the tap/hold threshold). Most people don't notice after a day.
+## Related guides
 
-### Caps Lock — best if you've already remapped it
-
-Pros: Zero conflict with typing. Feels natural if you're used to Caps Lock as a modifier (Ctrl or Hyper). Dedicated key that you never accidentally press.
-
-Cons: Left pinky does all the work. Slightly less ergonomic for extended layer use.
-
-### Tab — best for Vim purists
-
-Pros: Keeps Space completely normal. Left hand activates, right hand navigates. Familiar if you've used Leader in Vim/Neovim.
-
-Cons: Tab key now needs a tap/hold distinction. Can conflict with tab-completion in some apps.
-
-### Backtick — best for minimal disruption
-
-Pros: Rarely used in normal typing (markdown/code aside). No conflict with common shortcuts.
-
-Cons: Awkward reach from the home row. You'll need to hold an unusual key.
-
----
-
-## Avoid overlapping shortcuts
-
-Choose either **Caps Lock Remap** or **Caps Lock** as Leader. Each needs
-the same physical key. To keep Caps Lock for Escape or Hyper, choose a
-different Leader. Likewise, choosing Right Control or Right Option for
-sequences replaces that key’s modifier function.
-
----
-
-## Troubleshooting
-
-### Changing the Leader doesn't seem to work
-
-1. Make sure the Leader Key pack is **enabled** (toggled on)
-2. Verify KeyPath's service reloaded (check for the green indicator)
-3. Try disabling and re-enabling one of the dependent packs (like Vim Navigation)
-
-### Space feels laggy after enabling
-
-In **Settings → General → Leader Key**, **Leader hold delay** sets how long to hold the key to activate Navigation. Try **Medium** (200 ms) if **Long** (the 300 ms default) feels slow.
-
-To see the shortcuts sooner, adjust **Show hints after** in **On-Screen Hints**. This leaves your typing speed and Leader timing alone.
-
-### I want a key that's not in the list
-
-Choose from Space, Caps Lock, Tab, Backtick, Right Control and Right Option in Rules.
-
----
-
-## Next Steps
-
-- **[Navigate Text Like a Keyboard Ninja]({{ '/guides/vim-navigation/' | relative_url }})** — The foundation layer that Leader activates
-- **[Shortcuts Without Reaching]({{ '/guides/home-row-mods/' | relative_url }})** — Combine Leader layers with home row modifiers
-- **[One Key, Multiple Actions]({{ '/guides/tap-hold/' | relative_url }})** — A glossary of KeyPath timing controls
-- **[Keyboard Concepts]({{ '/guides/concepts/' | relative_url }})** — Background on layers and momentary activation
-- **[Back to Docs](https://malpern.github.io/KeyPath/docs)**
+- [Build a Leader Shortcut Tree]({{ '/guides/sequences/' | relative_url }})
+- [Browse Leader Shortcuts with Hints]({{ '/guides/shortcut-hud/' | relative_url }})
+- [One Key, Multiple Actions]({{ '/guides/tap-hold/' | relative_url }})
+- [Keyboard Concepts]({{ '/guides/concepts/' | relative_url }})

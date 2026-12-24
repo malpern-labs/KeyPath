@@ -22,6 +22,11 @@ struct HelpManifest: Codable, Sendable {
         }
     }
 
+    /// A development build can add guides before the next version bump.
+    func coversArticles(in baseline: HelpManifest) -> Bool {
+        baseline.files.keys.allSatisfy { !$0.hasPrefix("articles/") || files[$0] != nil }
+    }
+
     static func isHash(_ value: String) -> Bool {
         value.count == 64 && value.utf8.allSatisfy { (48 ... 57).contains($0) || (97 ... 102).contains($0) }
     }
@@ -103,8 +108,7 @@ actor OfflineHelpStore {
             guard data.count <= 256 * 1024 else { throw HelpContentError.invalidPackage }
             let manifest = try JSONDecoder().decode(HelpManifest.self, from: data)
             try manifest.validate(for: appVersion)
-            let required = Set(baseline.files.keys.filter { $0.hasPrefix("articles/") })
-            guard required.isSubset(of: Set(manifest.files.keys)) else { throw HelpContentError.invalidPackage }
+            guard manifest.coversArticles(in: baseline) else { throw HelpContentError.invalidPackage }
             if manifest.revision == (current?.1.revision ?? baseline.revision) {
                 lastRefreshSucceeded = true
                 return
@@ -149,15 +153,19 @@ actor OfflineHelpStore {
         didLoad = true
         // Verify the signed baseline before touching any versioned cache or update URL.
         baseline = try? readManifest(bundledRoot)
-        guard baseline != nil else { return }
+        guard let baseline else { return }
         if let name = try? String(contentsOf: storageRoot.appendingPathComponent("current"), encoding: .utf8),
            UUID(uuidString: name) != nil
         {
             let root = storageRoot.appendingPathComponent(name)
-            if let manifest = try? readManifest(root), manifest.files.allSatisfy({ path, hash in
-                guard let data = try? Data(contentsOf: root.appendingPathComponent(path)) else { return false }
-                return Self.hash(data) == hash
-            }) { current = (root, manifest) }
+            if let manifest = try? readManifest(root) {
+                // Leave an older build’s otherwise valid cache available for that build.
+                guard manifest.coversArticles(in: baseline) else { return }
+                if manifest.files.allSatisfy({ path, hash in
+                    guard let data = try? Data(contentsOf: root.appendingPathComponent(path)) else { return false }
+                    return Self.hash(data) == hash
+                }) { current = (root, manifest) }
+            }
         }
         // Only prune at first use in a new process, before any WebKit page has opened.
         for old in (try? fm.contentsOfDirectory(at: storageRoot, includingPropertiesForKeys: nil)) ?? [] {

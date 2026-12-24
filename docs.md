@@ -35,11 +35,13 @@ theme: parchment
 
 <div class="docs-card">
 <h3><a href="{{ '/guides/home-row-mods/' | relative_url }}">Core Features</a></h3>
-<p>The essential features most people start with — home row mods, navigation layers, tap-hold, and quick tweaks.</p>
+<p>Choose a Leader key, organize shortcuts into groups and see which keys come next. Explore home row mods, navigation and tap-hold.</p>
 <ul class="docs-card-links">
 <li><a href="{{ '/guides/home-row-mods/' | relative_url }}">Shortcuts Without Reaching</a></li>
 <li><a href="{{ '/guides/vim-navigation/' | relative_url }}">Vim Navigation</a></li>
-<li><a href="{{ '/guides/leader-key/' | relative_url }}">Leader Key</a></li>
+<li><a href="{{ '/guides/leader-key/' | relative_url }}">Choose Your Leader Key</a></li>
+<li><a href="{{ '/guides/sequences/' | relative_url }}">Build a Leader Shortcut Tree</a></li>
+<li><a href="{{ '/guides/shortcut-hud/' | relative_url }}">Browse Leader Shortcuts with Hints</a></li>
 <li><a href="{{ '/guides/tap-hold/' | relative_url }}">One Key, Multiple Actions</a></li>
 <li><a href="{{ '/guides/conflict-resolution/' | relative_url }}">Make Rules Work Together</a></li>
 <li><a href="{{ '/guides/simple-packs/' | relative_url }}">Quick Tweaks</a></li>
@@ -58,7 +60,6 @@ theme: parchment
 <li><a href="{{ '/guides/quick-launcher/' | relative_url }}">Quick Launcher</a></li>
 <li><a href="{{ '/guides/action-uri/' | relative_url }}">Launching Apps</a></li>
 <li><a href="{{ '/guides/chords/' | relative_url }}">Chords</a></li>
-<li><a href="{{ '/guides/sequences/' | relative_url }}">Memorable Shortcut Paths</a></li>
 <li><a href="{{ '/guides/auto-shift/' | relative_url }}">Auto-Shift Symbols</a></li>
 <li><a href="{{ '/guides/alternative-layouts/' | relative_url }}">Match Labels to Your Input Source</a></li>
 <li><a href="{{ '/guides/keyboard-layouts/' | relative_url }}">Choose Your Physical Keyboard</a></li>

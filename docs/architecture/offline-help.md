@@ -5,6 +5,9 @@ Keep one authoring source: `guides/*.md`, `migration/*.md`, and
 `installation-wizard` guide, not the older getting-started article. An internal
 cross-link can open any bundled guide, even one not listed in the landing cards.
 External websites still open in the browser and require connectivity.
+List a guide in `HelpTopic.allTopics` for a sidebar entry and a landing card.
+Search matches article titles, group names and words in guide filenames.
+For example, “Sequences” finds the Leader tree and “HUD” finds its hint guide.
 
 ## Build and publish
 
@@ -41,6 +44,13 @@ Cache and feed use the exact same version as the signed baseline. Sharing
 a major.minor feed let a different patch replace bundled guidance because
 revision hashes identify content without ordering it. The app never consults
 a shared minor feed or imports earlier caches.
+
+A downloaded generation must contain every bundled article. Check this on
+restart as well as during refresh. A development build can add a guide before
+the version changes. For example, a cache without the HUD article also has
+older Leader instructions. Use the whole bundled set in that case and leave
+the cache available to the earlier build. Revision hashes cannot order updates
+with identical article sets.
 
 Updates live under `~/Library/Application Support/KeyPath/Help/<version>`;
 existing session uninstall cleanup already includes that parent directory.
