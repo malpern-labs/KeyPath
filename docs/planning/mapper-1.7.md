@@ -4,7 +4,7 @@ December 13, 2026 · Implementation proposal based on [KeyPath at 56e841c50](htt
 
 **Ship the smallest complete interaction first.** Select F, choose **Add Behavior → Hold**, then record or find Control in the existing output keycap. The new Hold row is selected immediately. Tap remains visible, including an unchanged F or a previously assigned Escape. Removing Hold preserves Tap. Undo restores both. The same two keycaps edit every supported row.
 
-See the [settings roadmap](settings-roadmap.md) for shortcut editing, contextual tips and the conditions for retiring the separate capture experiment.
+See the [settings roadmap](settings-roadmap.md) for shortcut editing, contextual tips and the conditions for retiring the separate capture experiment. The [overlay plan](overlay-1.7.md) covers drawing speed and the side panel.
 
 ## What actually changes
 
