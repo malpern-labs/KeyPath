@@ -8739,6 +8739,7 @@
     },
     "Capture" : {
       "comment" : "Recording setting: how keys are captured",
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -28978,6 +28979,7 @@
       }
     },
     "Physical keys" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -29005,6 +29007,7 @@
       }
     },
     "Physical keys pauses your mappings while recording. With mappings includes KeyPath’s remapped output." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -30623,6 +30626,7 @@
       }
     },
     "Record keys one after another, or a combination pressed together." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -30663,6 +30667,7 @@
       }
     },
     "Recording behavior" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -42782,6 +42787,7 @@
       }
     },
     "With mappings" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {

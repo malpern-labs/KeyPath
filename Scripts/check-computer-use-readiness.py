@@ -76,8 +76,6 @@ REQUIRED_SNIPPETS: dict[str, list[str]] = {
         '"settings-key-label-text"',
         '"settings-unmapped-layer-keys-base"',
         '"settings-unmapped-layer-keys-dimmed"',
-        '"settings-capture-mode-picker"',
-        '"settings-recording-behavior-picker"',
         '"settings-open-keypath-log-button"',
         '"settings-layer-indicator-toggle"',
         '"settings-verbose-logging-toggle"',

@@ -17,7 +17,6 @@ Open KeyPath → Settings → General.
   - **Global shortcuts** lets you toggle the overlay (⌥⌘K), reset and center it (⌥⌘L), and toggle the inspector (⌥⌘D) while other apps are active. Turn it off to use those shortcuts only in KeyPath. Remapping continues when you close the last window.
   - **Choose Apps…** lets you hide the keyboard and shortcut hints and mute KeyPath sounds in selected apps. Your remaps still work there. KeyPath always hides the keyboard and shortcut hints in System Settings and macOS authentication prompts.
   - Turn on **Hide detailed key legends** to use the simpler keycap layout. You can still hover over a key on the overlay to see its actions.
-- **Recording:** choose sequences or combinations, and whether recording captures physical keys or includes your mappings.
 - **Advanced:** choose **Details…** beside Logs & Diagnostics or **Inspect…** beside Virtual Keys. Choose **Done** to return. In **Scripts & Links**, you can forget approvals even when the feature is off. Development builds also expose Experimental settings.
 
 To investigate intermittent remapping problems, open **Advanced → Logs & Diagnostics → Details…** and turn on **Keep incident history for 30 days**. This is off by default on each Mac. KeyPath saves timestamps, event categories and counts in `~/Library/Logs/KeyPath/Incidents/history.json`. You can see when Secure Input paused remapping, when a queue limit stopped output and whether a restart succeeded. A blocked deletion burst does not tell you how much text an app deleted.
@@ -36,7 +35,7 @@ A Karabiner key that turns rules on while you hold it becomes a KeyPath layer. T
 
 A Karabiner rule limited to an app is imported when the file names one app by its bundle ID, such as `com.apple.finder`. It then applies in that app only. In Karabiner the same text also matches apps whose bundle ID contains it, such as a beta version, and the import summary says so. Patterns with wildcards or alternatives are skipped.
 
-Appearance previews change only how keys are displayed. Recording choices apply to new recordings.
+Appearance previews change only how keys are displayed.
 
 The keyboard overlay temporarily hides while you use System Settings or a macOS authentication dialog, then returns when you leave.
 

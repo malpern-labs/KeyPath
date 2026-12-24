@@ -103,41 +103,6 @@ struct GeneralSettingsTabView: View {
                     }
                 }
 
-                SettingsSection(title: String(localized: "Recording")) {
-                    SettingsCard {
-                        VStack(spacing: SettingsDesign.rowGap) {
-                            SettingsControlRow(
-                                title: String(localized: "Capture", comment: "Recording setting: how keys are captured"),
-                                icon: "record.circle",
-                                help: String(localized: "Record keys one after another, or a combination pressed together.")
-                            ) {
-                                Picker("Capture", selection: Binding(get: { services.preferences.isSequenceMode }, set: { services.preferences.isSequenceMode = $0 })) {
-                                    Text("Sequences").tag(true)
-                                    Text("Combos").tag(false)
-                                }
-                                .pickerStyle(.segmented).labelsHidden().frame(width: SettingsDesign.optionWidth)
-                                .accessibilityIdentifier("settings-capture-mode-picker")
-                            }
-                            Divider()
-                            SettingsControlRow(
-                                title: String(localized: "Record", comment: "Recording setting: which keys are recorded"),
-                                icon: "keyboard",
-                                help: String(localized: "Physical keys pauses your mappings while recording. With mappings includes KeyPath’s remapped output.")
-                            ) {
-                                Picker(
-                                    "Recording behavior",
-                                    selection: Binding(get: { services.preferences.applyMappingsDuringRecording }, set: { services.preferences.applyMappingsDuringRecording = $0 })
-                                ) {
-                                    Text("Physical keys").tag(false)
-                                    Text("With mappings").tag(true)
-                                }
-                                .pickerStyle(.segmented).labelsHidden().frame(width: SettingsDesign.optionWidth)
-                                .accessibilityIdentifier("settings-recording-behavior-picker")
-                            }
-                        }
-                    }
-                }
-
                 SettingsSection(title: String(localized: "Advanced")) {
                     SettingsCard {
                         VStack(alignment: .leading, spacing: SettingsDesign.rowGap) {
