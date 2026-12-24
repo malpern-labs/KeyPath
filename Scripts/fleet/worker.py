@@ -28,6 +28,15 @@ def passed(line):
     return bool(re.match(r"✅ (Swift test succeeded|All tests passed) \([1-9]", line))
 
 
+def power():
+    """"ac", "battery", or None when macOS gives no clear answer."""
+    try:
+        source = re.search(r"drawing from '([^']+)'", output("pmset", "-g", "batt"))
+    except (OSError, sp.SubprocessError):
+        return None
+    return {"AC Power": "ac", "Battery Power": "battery"}.get(source[1]) if source else None
+
+
 def pressure():
     cores = os.cpu_count() or 1
     load = round(os.getloadavg()[0] / cores, 2)
@@ -43,12 +52,14 @@ def pressure():
         processes = output("ps", "-U", str(os.getuid()),
                            "-o", "command=")
         slots, busy, queued = occupancy(status, processes)
+        source = power()
     else:
         mem = dict(re.findall(r"^(MemTotal|MemAvailable):\s+(\d+)", Path("/proc/meminfo").read_text(), re.M))
         free = 100 * int(mem["MemAvailable"]) // int(mem["MemTotal"])
         level, idle, slots, busy, queued = 1, None, None, None, None
+        source = None
     return dict(load=load, idle=idle, memoryFree=free, pressure=level,
-                slots=slots, busy=busy, queuedEstimate=queued)
+                slots=slots, busy=busy, queuedEstimate=queued, power=source)
 
 
 def run(job, sha, ref, pattern):

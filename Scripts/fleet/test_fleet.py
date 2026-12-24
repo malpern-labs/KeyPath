@@ -29,7 +29,8 @@ class SchedulingTests(unittest.TestCase):
             yield SimpleNamespace(stdout=["slot_wait_seconds=2"], wait=lambda: -9)
         with TemporaryDirectory() as directory:
             ledger = Path(directory) / "events"
-            args = SimpleNamespace(wait=0, implemented=1, filter="")
+            args = SimpleNamespace(wait=0, implemented=1, filter="", controller="air",
+                                   allow_battery=False)
             from contextlib import redirect_stderr
             from io import StringIO
             for sample, expected in [({"unavailable": True}, 75),
@@ -79,7 +80,7 @@ class SchedulingTests(unittest.TestCase):
         self.assertEqual(evaluate.grades(run)["issueGrade"], "B")
 
     def test_pressure_and_queue(self):
-        ok = dict(load=.2, idle=75, memoryFree=50, pressure=1, slots=3, busy=0, queuedEstimate=0)
+        ok = dict(load=.2, idle=75, memoryFree=50, pressure=1, slots=3, busy=0, queuedEstimate=0, power="ac")
         for key, value in dict(load=6, idle=5, memoryFree=10, pressure=2, busy=3, queuedEstimate=2).items():
             hot = dict(ok, **{key: value})
             self.assertEqual(fleet.choose("focused", dict(air=hot, mini=ok)), "mini")
@@ -95,6 +96,71 @@ class SchedulingTests(unittest.TestCase):
                                 event(3, 9), event(3, 12, "finished", 0)])
         self.assertEqual((row["firstVerifiedSeconds"], row["failures"],
                           row["incomplete"], row["retries"]), (12, 1, 1, 2))
+
+
+class ControllerTests(unittest.TestCase):
+    ready = dict(load=.2, idle=75, memoryFree=50, pressure=1, slots=3, busy=0, queuedEstimate=0)
+
+    def test_only_a_known_mac_can_schedule(self):
+        self.assertEqual(fleet.controller("air\n"), "air")
+        self.assertEqual(fleet.controller("Mini"), "mini")
+        for name in ("", "linux", "macbook-air", "air-2"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                fleet.controller(name)
+
+    def test_only_the_other_mac_is_reached_over_ssh(self):
+        for local, other, address in [("air", "mini", "malpern@mini"), ("mini", "air", "air")]:
+            with self.subTest(controller=local):
+                self.assertNotIn("ssh", fleet.command(local, local, "status"))
+                for host, target in [(other, address), ("linux", "linux")]:
+                    remote = fleet.command(host, local, "status")
+                    self.assertEqual(remote[0], "ssh")
+                    self.assertIn("-oBatchMode=yes", remote)
+                    self.assertIn(target, remote)
+
+    def test_air_needs_mains_power_unless_overridden(self):
+        busy = dict(self.ready, busy=3, power="ac")
+        for source in ("battery", None):
+            air = dict(self.ready, power=source)
+            for job in ("full", "focused"):
+                with self.subTest(power=source, job=job):
+                    self.assertIsNone(fleet.choose(job, dict(air=air, mini=busy)))
+                    self.assertEqual(fleet.choose(job, dict(air=air, mini=busy), True), "air")
+        self.assertIsNone(fleet.choose("full", dict(air=self.ready)))  # Field missing entirely.
+        self.assertEqual(fleet.choose("full", dict(air=dict(self.ready, power="ac"))), "air")
+        self.assertEqual(fleet.choose("full", dict(mini=dict(self.ready, power=None))), "mini")
+
+    def test_override_keeps_every_other_limit(self):
+        air = dict(self.ready, power="battery")
+        for key, value in dict(load=6, idle=5, memoryFree=10, pressure=2, busy=3, queuedEstimate=2).items():
+            with self.subTest(key=key):
+                self.assertIsNone(fleet.choose("full", dict(air=dict(air, **{key: value})), True))
+
+    def test_skipped_air_is_explained_and_recorded(self):
+        from contextlib import redirect_stderr
+        from io import StringIO
+        for source, why in [("battery", "on battery"), (None, "power state unknown")]:
+            readings = dict(air=dict(self.ready, power=source), mini={"unavailable": "high-load"})
+            args = SimpleNamespace(wait=0, implemented=1, filter="", controller="mini", allow_battery=False)
+            errors = StringIO()
+            with self.subTest(power=source), TemporaryDirectory() as directory, redirect_stderr(errors):
+                ledger = Path(directory) / "events"
+                self.assertEqual(fleet.dispatch("full", args, "a" * 40, "branch", ledger, "batch",
+                                                readings.get, self.fail), 75)
+                events = {e["stage"]: e for e in map(json.loads, ledger.read_text().splitlines())}
+            self.assertIn(f"air: {why}, skipped", errors.getvalue())
+            self.assertEqual(events["sample"]["held"], {"air": why})
+            self.assertEqual(events["requested"]["controller"], "mini")
+
+    def test_power_reading(self):
+        from unittest.mock import patch
+        for text, expected in [("Now drawing from 'AC Power'\n -InternalBattery-0 100%", "ac"),
+                               ("Now drawing from 'Battery Power'", "battery"),
+                               ("Now drawing from 'UPS Power'", None), ("", None)]:
+            with self.subTest(text=text), patch.object(worker, "output", return_value=text):
+                self.assertEqual(worker.power(), expected)
+        with patch.object(worker, "output", side_effect=OSError):
+            self.assertIsNone(worker.power())
 
 
 class FixtureTests(unittest.TestCase):

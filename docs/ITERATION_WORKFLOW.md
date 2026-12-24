@@ -8,7 +8,9 @@
 
 ## Scheduling a committed change
 
-From the Air, commit and push your trusted task branch, then run the following in its clean worktree.
+Focused tests and `./Scripts/pre-push-check.py` are enough before most PRs. GitHub runs the full suite on the PR and again in the merge queue. Run the full gate yourself for the [riskier changes AGENTS.md lists](../AGENTS.md#1-inner-loop-local-development).
+
+From the Air or the Mini, commit and push your trusted task branch, then run the following in its clean worktree.
 
 ```sh
 python3 -B Scripts/fleet/fleet.py status
@@ -16,13 +18,15 @@ python3 -B Scripts/fleet/fleet.py verify --wait 180
 python3 -B Scripts/fleet/evaluate.py
 ```
 
+The Mac you run it from does its share locally and reaches the other over SSH. It recognizes the Macs by their local hostnames, `air` and `mini`, and refuses to run anywhere else. The Air takes no automatic work on battery, or when its power state can't be read. The command says so and uses the Mini when that has room. Add `--allow-battery` to use the Air anyway. Every other limit still applies. Power is checked before a job starts, so unplugging the Air later does not stop a running job.
+
 `verify` runs the Linux portable checks and full safe Mac test gate concurrently. Both must succeed. Use `portable`, `full` or `focused --filter MyTests` for a single job. Keep uncommitted iterations local under build-slot. The scheduler uses fresh detached worktrees, so an incremental local check is often faster for small edits. Only use trusted source branches. Each destination fetches from its own origin and checks the requested commit. Authenticate SSH and Git on each machine first. No credentials or uncommitted changes are copied.
 
 The Air and Mini report system load per CPU, idle CPU, memory pressure, free memory, active build slots and an estimate of additional build-slot processes from the same account across projects. CI under clawd contributes to system load but has separate slots. Hosts with pressure, under 20% free memory, load of 1.5 or higher per core, under 15% idle CPU, queued wrappers or no spare slots sit out the next scheduling decision. The Mini is preferred for full runs at similar load. Slot acquisition still happens on the chosen Mac. Linux uses normalized load and available memory. These thresholds are starting points. Exit 75 means admission was unavailable when the wait expired. After interruption or SSH loss, a remote worker may still be running. Inspect its build-slot status and worktree before rerunning it. No automatic retry occurs after dispatch.
 
 The Linux lane checks generated keyboard data, portable Python and shell tests, Bash syntax, the pinned Rust simulator, keypad events and modifier matrices. The two overlap traces are diagnostic. Compare timeline hashes across matching revisions. The per-pin Cargo target reuses dependencies, though new worktree paths can recompile local crates. Keep a signed Mac comparison for engine changes.
 
-The independent evaluator reads `~/.local/state/keypath-fleet/runs.jsonl` on the Air. It reports commit-to-first-success and request-to-first-success per SHA, lane and filter. Commit time approximates implementation completion. Repeated requests count as retries. Scheduling includes probes, slot wait excludes checkout, total includes setup and cleanup. Missing completion records stay incomplete. The report covers dispatched local development jobs and excludes CI, lab and review. Use the separate lab stage timings for guest work.
+The independent evaluator reads `~/.local/state/keypath-fleet/runs.jsonl` on the Mac that scheduled the jobs. The Air and the Mini each keep their own. It reports commit-to-first-success and request-to-first-success per SHA, lane and filter. Commit time approximates implementation completion. Repeated requests count as retries. Scheduling includes probes, slot wait excludes checkout, total includes setup and cleanup. Missing completion records stay incomplete. The report covers dispatched local development jobs and excludes CI, lab and review. Use the separate lab stage timings for guest work.
 
 ### Reusing a signed archive and reserving the ESP32
 
@@ -45,7 +49,7 @@ Start with one lead and up to two other agents. Use fewer when work depends on a
 2. **Isolate the work.** Give each writer a dedicated worktree from freshly fetched `origin/master`, a private build directory and isolated test fixtures. Reserve shared files such as the string catalog for one writer at a time. Pause and tell the lead when scope crosses a boundary. Never edit another agent's checkout during implementation.
 3. **Overlap waiting with useful work.** While one change runs through CI or the VM, another can be implemented or reviewed. Check `build-slot status` before allocating builds and use `build-slot` for every Swift or Xcode build and test. Stop Poltergeist before parallel work. Break implementation into small independent changes and run filtered tests as each is complete. If resources fill up, switch to review or documentation.
 4. **Assign verification explicitly.** The lead or a designated QA agent owns the VM lease, build identity and evidence. Use a warm guest for routine remaps and a fresh one for consent, installation or release checks. Give the ESP32 one operator. Verify the assignment, guest keyboard, focus and release state before authorized input. Stop on uncertainty. Detach and verify host return, then close only the lease you own. A routing probe proves no keystroke behavior.
-5. **Review across owners.** Someone other than the author checks the diff, failure paths and evidence. Return defects to the owner. Run the repository review gate and required full checks for each PR. The lead resolves dependencies, verifies the merge queue and coordinates one deployment owner. Recheck the combined revision when changes interact. Use Developer ID signing for internal builds. Reserve notarization for distribution, release candidates and trust checks.
+5. **Review across owners.** Someone other than the author checks the diff, failure paths and evidence. Return defects to the owner. Run the repository review gate and the [checks the change needs](../AGENTS.md#1-inner-loop-local-development) for each PR. The lead resolves dependencies, verifies the merge queue and coordinates one deployment owner. Recheck the combined revision when changes interact. Use Developer ID signing for internal builds. Reserve notarization for distribution, release candidates and trust checks.
 
 For every assignment record the issue or hypothesis, owner, branch and base SHA, allowed files, dependencies, shared resources, expected outcome and stopping condition. Hand back the tested commit, checks and results, evidence location, elapsed and blocked time, remaining risk and cleanup status. Distinguish local, CI, installed and live verification.
 
