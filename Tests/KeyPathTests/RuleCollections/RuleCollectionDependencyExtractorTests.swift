@@ -343,6 +343,8 @@ final class RuleCollectionDependencyExtractorTests: XCTestCase {
             ))
         )
 
+        XCTAssertTrue(extractor.contribution(for: configured).provides.contains(.keyAlias(.leader)))
+        XCTAssertFalse(extractor.contribution(for: unconfigured).provides.contains(.keyAlias(.leader)))
         XCTAssertTrue(
             extractor.contribution(for: configured)
                 .provides.contains(.layerActivation(layer("nav")))
@@ -366,11 +368,12 @@ final class RuleCollectionDependencyExtractorTests: XCTestCase {
         )
         let collection = makeCollection(
             id: RuleCollectionIdentifier.sequences,
-            configuration: .sequences(SequencesConfig(sequences: [valid, invalid], triggerKey: "f17"))
+            configuration: .sequences(SequencesConfig(sequences: [valid, invalid]))
         )
 
         let contribution = extractor.contribution(for: collection)
 
+        XCTAssertTrue(contribution.requirements.contains { $0.capability == .keyAlias(.leader) })
         XCTAssertTrue(contribution.provides.contains(.layerActivation(layer("launcher"))))
         XCTAssertFalse(contribution.provides.contains(.layerActivation(layer("nav"))))
     }

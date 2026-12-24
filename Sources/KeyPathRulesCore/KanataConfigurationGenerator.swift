@@ -106,9 +106,11 @@ public struct KanataConfiguration: Sendable {
             }
         }.max() ?? 0
 
+        let sequencesConfig = SequencesConfig.active(in: enabledCollections, leader: inputs.leaderKeyPreference)
         let (rawBlocks, aliasDefinitions, extraLayers, chordMappings, holdMarkers) = buildCollectionBlocks(
             from: enabledCollections,
             leaderKeyPreference: inputs.leaderKeyPreference,
+            sequences: sequencesConfig,
             navActivationMode: inputs.navActivationMode,
             navHoldDelayMs: inputs.navHoldDelayMs,
             connectedDevices: inputs.deviceGenerationInput.connectedDevices,
@@ -136,9 +138,6 @@ public struct KanataConfiguration: Sendable {
         let macosDeviceTargeting = renderMacOSDeviceTargetingForDefcfg(inputs.deviceGenerationInput)
         let keyRepeatConfig = enabledCollections
             .compactMap(\.configuration.keyRepeatControlConfig)
-            .first
-        let sequencesConfig = enabledCollections
-            .compactMap(\.configuration.sequencesConfig)
             .first
 
         // All defcfg header construction flows through KanataDefcfg (single source of truth).

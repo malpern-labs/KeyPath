@@ -35,13 +35,15 @@ runtime recovery remains incomplete for global collection and pack operations.
 
 ## Key sequences
 
-Presets stay inactive until the user chooses a trigger. The editor requires
-that choice to save any paths. The configured Sequences collection owns
-one dedicated base key. Its mapping starts
-Kanata’s hidden, suppressed sequence mode with a per-trigger pause limit.
+An enabled Leader and a nonempty, enabled Sequences collection share the
+existing Leader binding. Only the keys after Leader go into `defseq`.
+The [gesture](../features/shortcut-hud.md) starts Kanata’s hidden,
+suppressed sequence mode with the configured pause limit. Disabling
+either rule leaves the saved paths dormant. The generator never reserves
+another physical key for them.
 Each path names a stable virtual key by UUID. A match taps the destination,
 so layer actions use a one-shot press with a five-second timeout. A missing
-layer, conflicting trigger or ambiguous path stops the save. The session
+layer, conflicting Leader binding or ambiguous path stops the save. The session
 bridge checks the actual actions in every virtual row before a write.
 
 The editor owns only the generated pair of virtual keys and paths. The

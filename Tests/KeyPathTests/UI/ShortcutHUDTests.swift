@@ -24,7 +24,7 @@ final class ShortcutHUDTests: XCTestCase {
         ]
         return ShortcutCatalog(collections: [
             RuleCollection(name: "Sequences", summary: "", category: .navigation, mappings: [],
-                           configuration: .sequences(.init(sequences: definitions, triggerKey: "f17"))),
+                           configuration: .sequences(.init(sequences: definitions))),
             RuleCollection(name: "Move", summary: "", category: .navigation, mappings: [
                 KeyMapping(input: "h", action: .keystroke(key: "left"), description: "Move left"),
                 KeyMapping(input: "j", action: .keystroke(key: "down"), description: "Move down"),
@@ -53,8 +53,8 @@ final class ShortcutHUDTests: XCTestCase {
         var vim = try XCTUnwrap(RuleCollectionCatalog().defaultCollections().first { $0.id == RuleCollectionIdentifier.vimNavigation })
         vim.isEnabled = true
         let sequences = RuleCollection(name: "Sequences", summary: "", category: .navigation, mappings: [],
-                                       configuration: .sequences(.init(sequences: [.navigationPreset], triggerKey: "f17")))
-        let destination = progress(prefix: "space n", keys: ["y"], layer: "nav")
+                                       configuration: .sequences(.init(sequences: [.navigationPreset])))
+        let destination = progress(prefix: "n", keys: ["y"], layer: "nav")
         for (style, title) in [(VimKeyNameStyle.plain, "Copy"), (.vim, "Yank")] {
             fixture.defaults.set([vim.id.uuidString: style.rawValue], forKey: VimKeyNameStyle.defaultsKey)
             let catalog = ShortcutCatalog(collections: [sequences, vim], defaults: fixture.defaults)

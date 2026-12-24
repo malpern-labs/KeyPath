@@ -138,7 +138,13 @@ extension RuleCollectionsManager {
                 providerIDs: providerIDs
             )
 
-            guard await commitRuleMutation(snapshot: snapshot, skipReload: skipReload, failureContext: candidate.name, mutationPermit: permit) else {
+            let leaderSnapshot = providerIDs.contains(RuleCollectionIdentifier.leaderKey) ? snapshotLeaderPreference() : nil
+            if leaderSnapshot != nil {
+                stageLeaderSelection()
+            }
+            guard await commitRuleMutation(snapshot: snapshot, skipReload: skipReload, failureContext: candidate.name,
+                                           leaderPreferenceBefore: leaderSnapshot, mutationPermit: permit)
+            else {
                 return nil
             }
 

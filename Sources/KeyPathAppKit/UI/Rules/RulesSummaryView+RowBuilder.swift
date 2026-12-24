@@ -116,10 +116,6 @@ extension RulesTabView {
             onOpenChordGroupsModal: style == .chordGroups ? {
                 chordGroupsEditState = ChordGroupsEditState(collection: collection)
             } : nil,
-            onUpdateSequencesConfig: style == .sequences ? { config in
-                pendingToggles[collection.id] = true
-                Task { await kanataManager.updateSequencesConfig(collectionId: collection.id, config: config) }
-            } : nil,
             onOpenSequencesModal: style == .sequences ? {
                 sequencesEditState = SequencesEditState(collection: collection)
             } : nil,

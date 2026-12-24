@@ -153,15 +153,19 @@ final class ConfigGoldenFileTests: KeyPathTestCase {
             isEnabled: true, targetLayer: .navigation
         )
         let sequences = RuleCollection(
-            id: RuleCollectionIdentifier.sequences, name: "Sequences", summary: "Sequence trigger", category: .productivity,
+            id: RuleCollectionIdentifier.sequences, name: "Sequences", summary: "Leader shortcuts", category: .productivity,
             mappings: [], isEnabled: true,
-            configuration: .sequences(SequencesConfig(sequences: [.navigationPreset], triggerKey: "f17"))
+            configuration: .sequences(SequencesConfig(sequences: [.navigationPreset]))
         )
         let config = try KanataConfiguration.generateFromCollections(
             [navigation, sequences],
-            leaderKeyPreference: LeaderKeyPreference(key: "space", targetLayer: .navigation, enabled: true),
-            navActivationMode: .holdToShow,
-            sequences: HandwrittenSequences.read(";; My shortcut\n(defvirtualkeys personal f4)\n(defseq personal (spc p))")
+            inputs: KanataGenerationInputs(
+                leaderKeyPreference: .init(key: "rctl", targetLayer: .navigation, enabled: true),
+                navActivationMode: .holdToShow,
+                sequences: HandwrittenSequences.read(";; My shortcut\n(defvirtualkeys personal f4)\n(defseq personal (p))"),
+                // Only the path and cancellation keys used in the bridge fixture.
+                navigationKeyCodes: [45, 35, 12, 53] // N, P, Q, Escape
+            )
         )
         assertGoldenConfig(config, named: "sequences", normalizeIDs: false)
     }

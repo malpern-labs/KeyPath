@@ -4,6 +4,29 @@ The [sequence editor](../../guides/sequences.md) saves complete paths and
 one-shot destinations. Shared prefixes form the branches. The destination
 rule owns its key mappings. The HUD has no editable copy of this tree.
 
+## Entering the tree
+
+The generator binds a single Leader. When there are active editor paths,
+Caps Lock, Right Control and Right Option start matching on tap. Their
+hold action still enters Navigation. Space, Tab and Backtick retain their
+literal tap. On a deliberate hold, Navigation stays active while held and
+a nested `tap-hold-press` starts matching on release only if no other key
+was pressed. Its maximum hold time disarms that release after 65,535 ms.
+An immediate second press after a literal tap can still become a hold.
+This takes precedence over keeping Navigation active for one more key,
+which would otherwise intercept the first path key.
+
+The separate trigger from the pre-release editor is retired. Its stored
+value is ignored. No migration strips a leading Space or changes any other
+path key. A saved Space followed by N still requires both keys after Leader.
+Ordinary F17 mappings and handwritten bindings remain independent.
+
+Kanata resolves both gestures inline with the rest of its event queue.
+`LeaderSequenceRuntimeTests` exercises typing rolls, queued paths, repeated
+navigation, prior-idle protection and chord processing in the simulator.
+The [save pipeline](../architecture/configuration-save-pipeline.md) keeps
+handwritten paths intact.
+
 ## Where the choices come from
 
 - `ShortcutCatalog` indexes names and enabled mappings when rules change.

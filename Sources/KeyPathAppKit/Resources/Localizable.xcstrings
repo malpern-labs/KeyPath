@@ -926,22 +926,12 @@
         }
       }
     },
-    "%@ Choose Space, Caps Lock, Tab, or Backtick once, and every layer follows your choice." : {
+    "%@ Choose it once for your layers and sequences. For one-tap sequences, choose Caps Lock, Right Control, or Right Option." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Space、Caps Lock、Tab、Backtickのいずれかを一度選ぶと、すべてのレイヤーがその選択に従います。"
-          }
-        }
-      }
-    },
-    "%@ Choose Space, Caps Lock, Tab, or Backtick." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Space、Caps Lock、Tab、Backtickから選択してください。"
+            "value" : "%@ レイヤーとシーケンスに共通のキーを1つ選びます。タップでシーケンスを始めるには、Caps Lock、右Control、右Optionのいずれかを選んでください。"
           }
         }
       }
@@ -1569,6 +1559,22 @@
         }
       }
     },
+    "%@ starts with %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ starts with %2$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@は%@で始まります。"
+          }
+        }
+      }
+    },
     "%@ tap offset" : {
       "localizations" : {
         "ja" : {
@@ -1611,6 +1617,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ 以前の構成を復元できなかったため、最小限の安全なファイルを書き込みました。%2$@"
+          }
+        }
+      }
+    },
+    "%@ The same key starts your sequences." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 同じキーでシーケンスも始められます。"
           }
         }
       }
@@ -3228,19 +3244,6 @@
         }
       }
     },
-    "• For a shorter path, remove Space from the Navigation preset and just type N after the starting key." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "• 操作を短くするには、ナビゲーションのプリセットからSpaceを削除し、開始キーのあとにNだけを押します。"
-          }
-        }
-      }
-    },
-    "• Keys can share a start, like Space → N and Space → W. A complete sequence can’t start another one." : {
-
-    },
     "• Leader key (Space) + letter is a common pattern" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -3252,22 +3255,32 @@
         }
       }
     },
-    "• The same key starts handwritten sequences in your config file." : {
+    "• Paths can share a start, like G → N and G → W. A complete path can’t start another one." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "• 設定ファイルに手書きしたシーケンスも同じキーで開始できます。"
+            "value" : "• G → N と G → W のように、最初のキーは共通にできます。完結したパスを別のパスの先頭にすることはできません。"
           }
         }
       }
     },
-    "• Use memorable combinations like Space → W for windows" : {
+    "• Type the full path right away, or pause to see the next keys." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "• ウインドウならSpace → Wのように覚えやすい組み合わせを使う"
+            "value" : "• 続けて入力するか、少し待つと次に押せるキーが表示されます。"
+          }
+        }
+      }
+    },
+    "• Your Leader key also starts handwritten sequences in your config file." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "• 設定ファイルに手書きしたシーケンスもリーダーキーで始められます。"
           }
         }
       }
@@ -3636,6 +3649,16 @@
         }
       }
     },
+    "⌃ Right Control" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌃ 右Control"
+          }
+        }
+      }
+    },
     "⌘ ⇧ ⌥ ⌃ + any key" : {
       "localizations" : {
         "en" : {
@@ -3668,6 +3691,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "⌥ Option"
+          }
+        }
+      }
+    },
+    "⌥ Right Option" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌥ 右Option"
           }
         }
       }
@@ -6133,6 +6166,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "常にオン"
+          }
+        }
+      }
+    },
+    "An app shortcut or chord already uses your Leader key. Change it in Rules → Leader Key." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このリーダーキーはアプリのショートカットまたは同時押しですでに使用されています。「ルール」→「リーダーキー」で別のキーを選んでください。"
           }
         }
       }
@@ -9191,14 +9234,15 @@
         }
       }
     },
-    "Choose a dedicated trigger key in Sequences." : {
-
-    },
-    "Choose a dedicated trigger key, then enter a sequence to use a layer for your next key press. Start with the Navigation preset to move the cursor without holding a key." : {
-
-    },
-    "Choose a key" : {
-
+    "Choose a key in the path" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パスのキーを選択"
+          }
+        }
+      }
     },
     "Choose a key to swap with %@ on %@. Esc cancels." : {
 
@@ -17637,6 +17681,16 @@
         }
       }
     },
+    "Hold %@ and release it, then type the keys below. A quick tap still types normally." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を長押しして離してから、下のキーを入力します。短く押すと通常どおり入力できます。"
+          }
+        }
+      }
+    },
     "Hold %@ in %@ to open %@" : {
       "localizations" : {
         "en" : {
@@ -17790,6 +17844,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@を長押ししてから放す"
+          }
+        }
+      }
+    },
+    "Hold and release %@ → W → %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Hold and release %1$@ → W → %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を長押しして離す → W → %@"
           }
         }
       }
@@ -18083,6 +18153,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Jを押したままCをタップ"
+          }
+        }
+      }
+    },
+    "Hold Leader for Navigation. Release it without pressing another key to start a sequence." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リーダーキーを長押しするとナビゲーションが使えます。他のキーを押さずに離すとシーケンスが始まります。"
           }
         }
       }
@@ -21211,16 +21291,6 @@
         }
       }
     },
-    "Key Sequence" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "キーシーケンス"
-          }
-        }
-      }
-    },
     "Key sequences" : {
 
     },
@@ -22412,6 +22482,16 @@
         }
       }
     },
+    "Keys after Leader" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リーダーキーの後に押すキー"
+          }
+        }
+      }
+    },
     "Keys are shown by physical position using the selected keymap labels." : {
       "localizations" : {
         "ja" : {
@@ -23108,6 +23188,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "リーダー"
+          }
+        }
+      }
+    },
+    "Leader → %@ → %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Leader → %1$@ → %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リーダーキー → %@ → %@"
           }
         }
       }
@@ -32033,9 +32129,6 @@
         }
       }
     },
-    "Right Control" : {
-
-    },
     "Right Half" : {
       "localizations" : {
         "ja" : {
@@ -32114,9 +32207,6 @@
           }
         }
       }
-    },
-    "Right Option" : {
-
     },
     "Right Option → Left Option" : {
       "localizations" : {
@@ -33952,16 +34042,6 @@
         }
       }
     },
-    "Sequence key picker" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "シーケンスのキー選択"
-          }
-        }
-      }
-    },
     "Sequence layer picker" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -35601,16 +35681,6 @@
         }
       }
     },
-    "Start all sequences with" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "すべてのシーケンスの開始キー"
-          }
-        }
-      }
-    },
     "Start failed: %@" : {
       "localizations" : {
         "ja" : {
@@ -35804,6 +35874,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@から始めてください"
+          }
+        }
+      }
+    },
+    "Start with your Leader key, then type a path. With the Navigation preset, press N then H to move left. Pause to see the next keys." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リーダーキーに続けてパスを入力します。ナビゲーションのプリセットでは、N、H の順に押すと左に移動します。少し待つと次に押せるキーが表示されます。"
           }
         }
       }
@@ -36892,28 +36972,22 @@
         }
       }
     },
-    "Tap %@ → W → %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Tap %1$@ → W → %2$@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ → W → %2$@をタップ"
-          }
-        }
-      }
-    },
     "Tap %@ multiple times to trigger different actions." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@を複数回タップすると、異なるアクションを実行できます。"
+          }
+        }
+      }
+    },
+    "Tap %@ to start a sequence" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@をタップしてシーケンスを開始"
           }
         }
       }
@@ -36967,6 +37041,16 @@
         }
       }
     },
+    "Tap %@, then type the keys below. Hold it for Navigation." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@をタップしてから下のキーを入力します。長押しするとナビゲーションが使えます。"
+          }
+        }
+      }
+    },
     "Tap %lld times" : {
       "comment" : "Keycap hover trigger for a tap dance step"
     },
@@ -36996,16 +37080,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "タップと長押しは別々のタイマーを使用します。"
-          }
-        }
-      }
-    },
-    "Tap and release this key, then type the keys below. You don’t need to hold the Leader key. This replaces the selected key’s usual action." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このキーを押して離し、下のキーを順に押します。リーダーキーを押し続ける必要はありません。選んだキーの元の動作は置き換わります。"
           }
         }
       }
@@ -37243,9 +37317,6 @@
           }
         }
       }
-    },
-    "Tap the trigger, then enter a sequence to use a layer for one key press." : {
-
     },
     "Tap to %@" : {
       "localizations" : {
@@ -38060,6 +38131,16 @@
     "The layer ends after one key press or five seconds, whichever comes first." : {
 
     },
+    "the Leader key" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リーダーキー"
+          }
+        }
+      }
+    },
     "The live keyboard overlay and hint panel auto-hide while these apps are frontmost. They restore when you switch away." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -38268,9 +38349,6 @@
           }
         }
       }
-    },
-    "The sequence trigger is already used by a shortcut or chord. Choose another key." : {
-
     },
     "The session did not restart in the required Caps runtime mode" : {
       "localizations" : {
@@ -39930,6 +40008,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@でKeyPathをオンにしてください。"
+          }
+        }
+      }
+    },
+    "Turn on Leader Key in Rules to use your sequences." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シーケンスを使うには「ルール」で「リーダーキー」をオンにしてください。"
           }
         }
       }

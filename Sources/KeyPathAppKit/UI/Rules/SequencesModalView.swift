@@ -20,6 +20,7 @@ import SwiftUI
 struct SequencesModalView: View {
     // MARK: - State
 
+    let leaderInstruction: String
     let availableLayers: Set<RuleCollectionLayer>
     @State private var localConfig: SequencesConfig
     @State private var selectedSequenceID: UUID?
@@ -38,11 +39,13 @@ struct SequencesModalView: View {
 
     init(
         config: SequencesConfig,
+        leaderInstruction: String,
         availableLayers: Set<RuleCollectionLayer>,
         onSave: @escaping (SequencesConfig) -> Void,
         onCancel: @escaping () -> Void
     ) {
         _localConfig = State(initialValue: config)
+        self.leaderInstruction = leaderInstruction
         self.availableLayers = availableLayers
         self.onSave = onSave
         self.onCancel = onCancel
@@ -226,20 +229,6 @@ struct SequencesModalView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Picker("Start all sequences with", selection: $localConfig.triggerKey) {
-                            Text("Choose a key").tag(String?.none)
-                            ForEach(SequencesConfig.triggerKeys, id: \.self) { key in
-                                Text(SequencesConfig.triggerLabel(key)).tag(Optional(key))
-                            }
-                        }
-                        .fixedSize()
-                        .accessibilityIdentifier("sequences-modal-trigger-picker")
-                        Text("Tap and release this key, then type the keys below. You don’t need to hold the Leader key. This replaces the selected key’s usual action.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-
                     // Key Sequence Builder
                     sequenceBuilder(for: sequence)
 
@@ -266,7 +255,7 @@ struct SequencesModalView: View {
 
     private var canSave: Bool {
         localConfig.sequences.isEmpty || (
-            localConfig.hasTrigger && conflicts.isEmpty &&
+            conflicts.isEmpty &&
                 localConfig.sequences.allSatisfy { $0.isValid && availableLayers.contains($0.targetLayer) }
         )
     }
@@ -295,8 +284,11 @@ struct SequencesModalView: View {
 
     private func sequenceBuilder(for sequence: Binding<SequenceDefinition>) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Key Sequence")
+            Text("Keys after Leader")
                 .font(.headline)
+            Text(leaderInstruction)
+                .font(.callout)
+                .foregroundStyle(.secondary)
 
             HStack(spacing: 8) {
                 ForEach(keyIDs(for: sequence.wrappedValue), id: \.self) { id in
@@ -343,7 +335,7 @@ struct SequencesModalView: View {
                 if sequence.keys.wrappedValue.count < 5 {
                     Button {
                         var keys = sequence.keys.wrappedValue
-                        keys.append("space")
+                        keys.append("a")
                         sequence.keys.wrappedValue = keys
                         sequenceKeyIDs[sequence.wrappedValue.id, default: []].append(UUID())
                     } label: {
@@ -501,10 +493,9 @@ struct SequencesModalView: View {
             }
 
             VStack(alignment: .leading, spacing: 8) {
-                Text("• For a shorter path, remove Space from the Navigation preset and just type N after the starting key.")
-                Text("• Use memorable combinations like Space → W for windows")
-                Text("• Keys can share a start, like Space → N and Space → W. A complete sequence can’t start another one.")
-                Text("• The same key starts handwritten sequences in your config file.")
+                Text("• Type the full path right away, or pause to see the next keys.")
+                Text("• Paths can share a start, like G → N and G → W. A complete path can’t start another one.")
+                Text("• Your Leader key also starts handwritten sequences in your config file.")
             }
             .font(.caption)
             .foregroundColor(.secondary)
@@ -538,7 +529,9 @@ struct SequencesModalView: View {
         let defaultLayer = availableLayers.contains(.navigation) ? .navigation : availableLayers.min { $0.kanataName < $1.kanataName }
         let newSequence = SequenceDefinition(
             name: "New Sequence",
-            keys: ["space"],
+            keys: [SequenceDefinition.keyChoices.first { key in
+                key != "space" && !localConfig.sequences.contains { $0.keys.first == key }
+            } ?? "a"],
             action: .activateLayer(defaultLayer ?? .navigation),
             description: nil
         )
@@ -561,7 +554,6 @@ struct SequencesModalView: View {
         localConfig.sequences.removeAll { $0.id == id }
         sequenceKeyIDs[id] = nil
         selectedSequenceID = localConfig.sequences.first?.id
-        if localConfig.sequences.isEmpty { localConfig.triggerKey = nil }
     }
 
     private func keyIDs(for sequence: SequenceDefinition) -> [UUID] {
@@ -597,6 +589,6 @@ private struct KeyPicker: View {
         .labelsHidden()
         .frame(width: 72)
         .accessibilityIdentifier("sequences-key-picker")
-        .accessibilityLabel("Sequence key picker")
+        .accessibilityLabel("Choose a key in the path")
     }
 }

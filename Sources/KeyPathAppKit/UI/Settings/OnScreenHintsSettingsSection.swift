@@ -60,26 +60,34 @@ struct LeaderKeySettingsSection: View {
 
     var body: some View {
         let input = services.preferences.shortcutListGenerationInput
+        let leader = services.preferences.leaderKeyPreference
+        let sequences = SequencesConfig.active(in: kanataManager.ruleCollections, leader: leader)
         SettingsSection(title: String(localized: "Leader Key")) {
             SettingsCard {
                 VStack(alignment: .leading, spacing: SettingsDesign.rowGap) {
-                    SettingsControlRow(
-                        title: String(localized: "Keep Navigation active"),
-                        icon: "arrowkeys",
-                        help: input.triggerMode.description
-                    ) {
-                        Picker("Keep Navigation active", selection: Binding(
-                            get: { input.triggerMode },
-                            set: { apply(triggerMode: $0) }
-                        )) {
-                            ForEach(ContextHUDTriggerMode.allCases, id: \.self) { mode in
-                                Text(mode.displayName).tag(mode)
+                    if leader.startsSequenceOnRelease(sequences) {
+                        Text("Hold Leader for Navigation. Release it without pressing another key to start a sequence.")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        SettingsControlRow(
+                            title: String(localized: "Keep Navigation active"),
+                            icon: "arrowkeys",
+                            help: input.triggerMode.description
+                        ) {
+                            Picker("Keep Navigation active", selection: Binding(
+                                get: { input.triggerMode },
+                                set: { apply(triggerMode: $0) }
+                            )) {
+                                ForEach(ContextHUDTriggerMode.allCases, id: \.self) { mode in
+                                    Text(mode.displayName).tag(mode)
+                                }
                             }
+                            .pickerStyle(.segmented)
+                            .labelsHidden()
+                            .frame(width: 200)
+                            .accessibilityIdentifier("settings-leader-trigger")
                         }
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
-                        .frame(width: 200)
-                        .accessibilityIdentifier("settings-leader-trigger")
                     }
                     SettingsControlRow(
                         title: String(localized: TimingCopy.leaderHoldDelay),

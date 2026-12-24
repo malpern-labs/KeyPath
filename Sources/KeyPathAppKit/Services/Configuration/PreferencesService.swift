@@ -385,6 +385,11 @@ final class PreferencesService: Sendable {
         contextHUDHoldDelayPreset.milliseconds ?? contextHUDHoldDelayCustomMs
     }
 
+    func navigationMode(in collections: [RuleCollection], leader: LeaderKeyPreference? = nil) -> ContextHUDTriggerMode {
+        let leader = leader ?? leaderKeyPreference
+        return leader.navigationMode(contextHUDTriggerMode, sequences: SequencesConfig.active(in: collections, leader: leader))
+    }
+
     var shortcutListGenerationInput: ShortcutListGenerationInput {
         ShortcutListGenerationInput(
             triggerMode: contextHUDTriggerMode,

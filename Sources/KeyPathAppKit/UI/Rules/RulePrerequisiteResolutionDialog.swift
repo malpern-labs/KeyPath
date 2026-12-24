@@ -211,6 +211,8 @@ struct RulePrerequisiteDialogModel: Equatable, Sendable {
             String(localized: "a way to enter the \(displayName(layer.rawValue)) layer")
         case let .keyAlias(alias):
             switch alias {
+            case .leader:
+                String(localized: "the Leader key")
             case .hyper:
                 String(localized: "the Hyper key")
             }

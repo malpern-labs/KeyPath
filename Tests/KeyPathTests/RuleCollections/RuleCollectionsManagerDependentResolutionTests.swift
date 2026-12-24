@@ -225,7 +225,12 @@ final class RuleCollectionsManagerDependentResolutionTests: XCTestCase {
     }
 
     func testFailedDisableRestoresProviderAndDependentState() async throws {
-        let manager = try makeManager()
+        // Disabling Leader leaves unrelated activators intact. Fail the save
+        // explicitly instead of relying on an accidental key collision.
+        let manager = try makeManager(synchronizePreferences: { _ in false })
+        manager.preferencesService.leaderKeyPreference = .init(key: "space", targetLayer: .navigation, enabled: true)
+        var failures: [String] = []
+        manager.onError = { failures.append($0) }
 
         var leader = try XCTUnwrap(
             RuleCollectionCatalog().defaultCollections().first {
@@ -279,8 +284,10 @@ final class RuleCollectionsManagerDependentResolutionTests: XCTestCase {
         XCTAssertEqual(
             regenerationCount,
             1,
-            "Validation failure must not regenerate a rollback revision"
+            "A failed save must not regenerate a rollback revision"
         )
+        XCTAssertFalse(failures.isEmpty)
+        XCTAssertTrue(manager.preferencesService.leaderKeyPreference.enabled)
         XCTAssertTrue(manager.ruleCollections[id: leader.id]?.isEnabled == true)
         XCTAssertEqual(
             manager.ruleCollections[id: dependent.id]?.momentaryActivator?.input,
@@ -291,7 +298,9 @@ final class RuleCollectionsManagerDependentResolutionTests: XCTestCase {
         )
     }
 
-    private func makeManager() throws -> RuleCollectionsManager {
+    private func makeManager(
+        synchronizePreferences: @escaping @Sendable (RecoverableRuleWrite.PreferenceDefaults) -> Bool = { $0.value.synchronize() }
+    ) throws -> RuleCollectionsManager {
         let directory = URL(fileURLWithPath: NSTemporaryDirectory())
             .appendingPathComponent("dependent-resolution-\(UUID().uuidString)")
         try FileManager.default.createDirectory(
@@ -319,7 +328,8 @@ final class RuleCollectionsManagerDependentResolutionTests: XCTestCase {
             configurationService: ConfigurationService.sessionTestService(
                 configDirectory: directory.path,
                 ruleCollectionStore: collectionStore,
-                customRulesStore: customRulesStore
+                customRulesStore: customRulesStore,
+                synchronizePreferences: synchronizePreferences
             ),
             keymapPreferences: defaults,
             preferencesService: PreferencesService(leaderDefaults: defaults, defaults: defaults),

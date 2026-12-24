@@ -12,6 +12,31 @@ import Foundation
 /// let display = KeyDisplayFormatter.format("lctl") // "⌃"
 /// ```
 public enum KeyDisplayFormatter {
+    /// Format a key name with its Mac symbol
+    static func nameWithSymbol(_ key: String) -> String {
+        let keySymbols: [String: String] = [
+            "caps": "⇪ Caps Lock",
+            "leader": "Leader",
+            "lmet": "⌘ Command",
+            "rmet": "⌘ Command",
+            "lalt": "⌥ Option",
+            "ralt": String(localized: "⌥ Right Option"),
+            "lctl": "⌃ Control",
+            "rctl": String(localized: "⌃ Right Control"),
+            "grv": String(localized: "Backtick"),
+            "lsft": "⇧ Shift",
+            "rsft": "⇧ Shift",
+            "esc": "⎋ Escape",
+            "tab": "⇥ Tab",
+            "ret": "↩ Return",
+            "spc": "␣ Space",
+            "space": "␣ Space",
+            "bspc": "⌫ Delete",
+            "del": "⌦ Forward Delete",
+        ]
+        return keySymbols[key.lowercased()] ?? key.capitalized
+    }
+
     static let capsWordGlyph = "⇪W"
 
     // MARK: - Primary Symbols

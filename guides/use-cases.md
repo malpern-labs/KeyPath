@@ -101,13 +101,13 @@ Especially helpful on a MacBook where the arrow keys are tiny.
 
 ## Memorable Shortcut Sequences
 
-Use a layer for a single key press without holding a modifier. With Vim
-navigation enabled and F17 chosen as the sequence trigger, tap **F17 → Space
-→ N**. Press **H** to move left. Press **H** again to type the letter.
+With **Right Control** as your Leader, enable Vim Navigation and
+add the **Navigation** preset under **Rules → Sequences → Customize…**.
+Tap **Right Control → N → H** to move left. Press **H** again to type
+the letter.
 
-Turn on **Sequences** in the **Rules** tab, then click **Customize…**.
 [Type Memorable Shortcut Paths]({{ '/guides/sequences/' | relative_url }})
-shows how to choose a trigger and adjust the time between keys.
+shows how to choose the keys after Leader and adjust the time between them.
 
 ---
 

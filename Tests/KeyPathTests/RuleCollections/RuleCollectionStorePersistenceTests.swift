@@ -142,7 +142,7 @@ final class RuleCollectionStorePersistenceTests: XCTestCase {
                 action: .activateLayer(.custom("window"))
             )
             collections[idx].isEnabled = true
-            collections[idx].configuration = .sequences(SequencesConfig(sequences: [sequence], triggerKey: "f17", globalTimeout: 750))
+            collections[idx].configuration = .sequences(SequencesConfig(sequences: [sequence], globalTimeout: 750))
         }
 
         if let idx = collections.firstIndex(where: { $0.id == RuleCollectionIdentifier.symbolLayer }) {
@@ -217,7 +217,6 @@ final class RuleCollectionStorePersistenceTests: XCTestCase {
 
         let sequences = try XCTUnwrap(reloaded.first { $0.id == RuleCollectionIdentifier.sequences })
         XCTAssertEqual(sequences.configuration.sequencesConfig?.sequences.first?.keys, ["space", "w"])
-        XCTAssertEqual(sequences.configuration.sequencesConfig?.triggerKey, "f17")
         XCTAssertEqual(sequences.configuration.sequencesConfig?.globalTimeout, 750)
 
         let symbol = try XCTUnwrap(reloaded.first { $0.id == RuleCollectionIdentifier.symbolLayer })

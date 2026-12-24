@@ -560,13 +560,19 @@ struct RulesTabView: View {
         .sheet(item: $sequencesEditState) { editState in
             let collection = kanataManager.ruleCollections.first { $0.id == editState.collection.id } ?? editState.collection
             SequencesModalView(
-                config: collection.configuration.sequencesConfig ?? SequencesConfig(),
+                config: editState.draft ?? collection.configuration.sequencesConfig ?? SequencesConfig(),
+                leaderInstruction: sequenceInstruction,
                 availableLayers: KanataConfiguration.sequenceLayers(in: kanataManager.ruleCollections + kanataManager.customRules.asRuleCollections()),
                 onSave: { newConfig in
-                    Task {
-                        await kanataManager.updateSequencesConfig(collectionId: editState.collection.id, config: newConfig)
-                    }
+                    // The prerequisite dialog uses this same sheet host.
+                    // If it is cancelled, reopen the unsaved draft.
                     sequencesEditState = nil
+                    Task {
+                        let saved = await kanataManager.updateSequencesConfig(collectionId: editState.collection.id, config: newConfig)
+                        if !saved, !Task.isCancelled, sequencesEditState == nil {
+                            sequencesEditState = SequencesEditState(collection: editState.collection, draft: newConfig)
+                        }
+                    }
                 },
                 onCancel: {
                     sequencesEditState = nil

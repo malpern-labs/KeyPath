@@ -345,7 +345,7 @@ final class PerRuleOptionCoverageTests: XCTestCase {
         assertContains(sequenceConfig, "(defseq window-leader (spc w))", "preserved sequence")
     }
 
-    func testSequencePauseLimitIsLocalToItsTriggerAndPreservesManualSequences() throws {
+    func testSequencePauseLimitIsLocalToLeaderAndPreservesManualSequences() throws {
         let manual = "(defvirtualkeys custom f3)\n(defseq custom (spc w))"
         let preserved = try HandwrittenSequences.read(manual)
         var nav = try catalogCollection(RuleCollectionIdentifier.vimNavigation)
@@ -355,19 +355,21 @@ final class PerRuleOptionCoverageTests: XCTestCase {
                 id: RuleCollectionIdentifier.sequences,
                 name: "Sequences",
                 configuration: .sequences(SequencesConfig(
-                    sequences: [.navigationPreset], triggerKey: "f17", globalTimeout: stored
+                    sequences: [.navigationPreset], globalTimeout: stored
                 ))
             )
-            let config = KanataConfiguration.generateFromCollections([nav, sequences], sequences: preserved)
+            let config = KanataConfiguration.generateFromCollections(
+                [nav, sequences], leaderKeyPreference: .init(key: "caps", targetLayer: .navigation, enabled: true), sequences: preserved
+            )
             assertContains(config, "(sequence \(expected) hidden-suppressed)", "sequence pause limit")
             XCTAssertFalse(config.contains("sequence-timeout"))
             XCTAssertTrue(config.hasSuffix(manual))
             assertContains(config, "(one-shot-press 5000 (layer-while-held nav))", "virtual destination")
-            assertContains(config, "(spc n)", "canonical path")
+            assertContains(config, "(n)", "keys after Leader")
         }
     }
 
-    func testEmptyAndDisabledCollectionsLeaveManualSequencesAndTriggerAlone() throws {
+    func testEmptyAndDisabledCollectionsLeaveManualSequencesAndLeaderAlone() throws {
         let manual = "(defvirtualkeys custom f3)\n(defseq custom (spc w))"
         let preserved = try HandwrittenSequences.read(manual)
         for enabled in [false, true] {
@@ -375,11 +377,14 @@ final class PerRuleOptionCoverageTests: XCTestCase {
                 id: RuleCollectionIdentifier.sequences,
                 name: "Sequences",
                 configuration: .sequences(SequencesConfig(
-                    sequences: enabled ? [] : [.navigationPreset], triggerKey: "f17"
+                    sequences: enabled ? [] : [.navigationPreset]
                 ))
             )
             sequences.isEnabled = enabled
-            let config = KanataConfiguration.generateFromCollections([sequences], sequences: preserved)
+            let config = KanataConfiguration.generateFromCollections(
+                [sequences], leaderKeyPreference: .init(key: "space", targetLayer: .navigation, enabled: true), sequences: preserved
+            )
+            assertContains(config, "(one-shot-press 65000 (layer-while-held nav))", "ordinary Navigation latch")
             XCTAssertFalse(config.contains("sequence-timeout"))
             XCTAssertFalse(config.contains("(sequence "))
             XCTAssertFalse(config.contains("kp-seq-"))

@@ -185,7 +185,6 @@ final class ContextHUDController {
 
     func handleLayerChange(_ layerName: String, source: KanataLayerChange.Source?) {
         let normalized = layerName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let triggerMode = preferences.contextHUDTriggerMode
         AppLogger.shared.debug("🎯 [ContextHUD] handleLayerChange: '\(layerName)' normalized='\(normalized)' source=\(source?.rawValue ?? "nil") prev='\(previousLayer)'")
 
         // An active sequence owns this window through its final one-shot.
@@ -197,8 +196,10 @@ final class ContextHUDController {
             return
         }
 
-        // Handle one-shot override to avoid flicker
+        // Until the current rules arrive, honor engine changes without
+        // assuming that the saved one-key preference is active.
         if let source {
+            let triggerMode = cachedEnabledCollections.map { preferences.navigationMode(in: $0) } ?? .holdToShow
             switch source {
             case .push:
                 // One-shot override is only needed in tap-to-toggle mode.
@@ -336,6 +337,7 @@ final class ContextHUDController {
     // MARK: - Collection Cache
 
     func invalidateShortcutCatalog() {
+        oneShotOverride.clear()
         layerMapTask?.cancel()
         layerMapTask = nil
         catalogGeneration &+= 1

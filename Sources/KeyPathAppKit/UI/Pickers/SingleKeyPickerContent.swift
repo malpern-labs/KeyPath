@@ -35,9 +35,37 @@ struct SingleKeyPickerContent: View {
             && !selectedOutput.isEmpty
     }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            // Segmented picker
+    private func chooseCustomKey() {
+        customKeyInput = isCustomSelection ? selectedOutput : ""
+        showingCustomPopover = true
+    }
+
+    @ViewBuilder
+    private var keyPicker: some View {
+        if collection.id == RuleCollectionIdentifier.leaderKey {
+            // Keep full key names legible in narrow rule cards.
+            Picker("Leader Key", selection: Binding(
+                get: { selectedPreset?.output ?? "" },
+                set: { key in
+                    guard !key.isEmpty else {
+                        chooseCustomKey()
+                        return
+                    }
+                    selectedOutput = key
+                    onSelectOutput(key)
+                }
+            )) {
+                ForEach(config?.presetOptions ?? []) { preset in
+                    Text(preset.label).tag(preset.output)
+                }
+                Divider()
+                Text("Custom").tag("")
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .fixedSize()
+            .accessibilityIdentifier("rules-leader-key-picker")
+        } else {
             HStack(spacing: 0) {
                 ForEach(config?.presetOptions ?? []) { preset in
                     PickerSegment(
@@ -58,9 +86,16 @@ struct SingleKeyPickerContent: View {
                     isFirst: false,
                     isLast: true
                 ) {
-                    customKeyInput = isCustomSelection ? selectedOutput : ""
-                    showingCustomPopover = true
+                    chooseCustomKey()
                 }
+            }
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            keyPicker
+                .padding(.horizontal, 4)
                 .popover(isPresented: $showingCustomPopover, arrowEdge: .bottom) {
                     CustomKeyPopover(
                         keyInput: $customKeyInput,
@@ -77,8 +112,6 @@ struct SingleKeyPickerContent: View {
                         }
                     )
                 }
-            }
-            .padding(.horizontal, 4)
 
             // Description that updates based on selection
             if let preset = selectedPreset {

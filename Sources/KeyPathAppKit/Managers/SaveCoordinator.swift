@@ -74,6 +74,7 @@ final class SaveCoordinator {
     // MARK: - Dependencies
 
     private let configurationService: ConfigurationService
+    private let preferences: PreferencesService
     private weak var configFileWatcher: ConfigFileWatcher?
 
     // MARK: - Properties
@@ -93,8 +94,10 @@ final class SaveCoordinator {
 
     init(
         configurationService: ConfigurationService,
-        configFileWatcher: ConfigFileWatcher? = nil
+        configFileWatcher: ConfigFileWatcher? = nil,
+        preferences: PreferencesService = .shared
     ) {
+        self.preferences = preferences
         self.configurationService = configurationService
         self.configFileWatcher = configFileWatcher
     }
@@ -124,7 +127,9 @@ final class SaveCoordinator {
                 do {
                     try await recoverBeforeEditing(appStore: store, mutationPermit: permit,
                                                    runtimeDidApply: runtimeDidApply, reloadHandler: reloadHandler)
-                    staged = try await configurationService.stageAppKeymapChange(store: store, mutationPermit: permit, mutate: mutate)
+                    staged = try await configurationService.stageAppKeymapChange(
+                        store: store, preferenceDefaults: preferences.persistenceDefaults, mutationPermit: permit, mutate: mutate
+                    )
                     try Task.checkCancellation()
                     let result = await reloadHandler()
                     reload = result
@@ -326,9 +331,10 @@ final class SaveCoordinator {
         runtimeDidApply: @escaping @MainActor @Sendable () async -> Void,
         reloadHandler: @escaping () async -> ReloadResult
     ) async throws -> Error? {
-        try await configurationService.recoverPendingRuleWrite(mutationPermit: mutationPermit)
+        let defaults = preferences.persistenceDefaults
+        try await configurationService.recoverPendingRuleWrite(mutationPermit: mutationPermit, preferenceDefaults: defaults)
         try await configurationService.recoverPendingAppKeymapWrite(store: appStore, mutationPermit: mutationPermit)
-        PreferencesService.shared.reloadLeaderKeyPreference()
+        preferences.reloadLeaderKeyPreference(from: defaults)
         do {
             let recovery = try await configurationService.applyRecoveredRuntimeIfNeeded(mutationPermit: mutationPermit, reloadHandler: reloadHandler)
             if recovery?.disposition == .applied {

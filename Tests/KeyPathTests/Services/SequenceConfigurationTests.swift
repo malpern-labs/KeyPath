@@ -28,6 +28,7 @@ final class SequenceConfigurationTests: KeyPathTestCase {
     override func setUp() async throws {
         try await super.setUp()
         try SessionBridgeTestFixture.requireAvailable()
+        try selectLeader("rctl")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     }
 
@@ -38,10 +39,15 @@ final class SequenceConfigurationTests: KeyPathTestCase {
         try await super.tearDown()
     }
 
-    private func editor(_ paths: [SequenceDefinition] = [.navigationPreset], trigger: String? = "f17") -> RuleCollection {
+    private func selectLeader(_ key: String, enabled: Bool = true) throws {
+        let leader = LeaderKeyPreference(key: key, targetLayer: .navigation, enabled: enabled)
+        try defaults.set(JSONEncoder().encode(leader), forKey: PreferencesService.leaderKeyPreferenceKey)
+    }
+
+    private func editor(_ paths: [SequenceDefinition] = [.navigationPreset]) -> RuleCollection {
         RuleCollection(
             id: RuleCollectionIdentifier.sequences, name: "Sequences", summary: "", category: .productivity, mappings: [],
-            configuration: .sequences(SequencesConfig(sequences: paths, triggerKey: trigger))
+            configuration: .sequences(SequencesConfig(sequences: paths))
         )
     }
 
@@ -54,7 +60,7 @@ final class SequenceConfigurationTests: KeyPathTestCase {
         return try String(contentsOf: file, encoding: .utf8)
     }
 
-    func testCatalogPresetsShareOneTriggerAndResolveToEnabledLayers() async throws {
+    func testCatalogPresetsShareOneLeaderAndResolveToEnabledLayers() async throws {
         var rules = RuleCollectionCatalog().defaultCollections()
         let destinations = [RuleCollectionIdentifier.windowSnapping, RuleCollectionIdentifier.launcher, RuleCollectionIdentifier.vimNavigation]
         for index in rules.indices {
@@ -73,13 +79,17 @@ final class SequenceConfigurationTests: KeyPathTestCase {
         }
     }
 
-    func testSessionAcceptsEveryOfferedTriggerAndPathKey() async throws {
+    func testSessionAcceptsEveryOfferedLeaderAndPathKey() async throws {
         let paths = SequenceDefinition.keyChoices.map {
             SequenceDefinition(name: $0, keys: [$0], action: .activateLayer(.navigation))
         }
-        for key in SequencesConfig.triggerKeys {
+        let leader = try XCTUnwrap(RuleCollectionCatalog().defaultCollections().first { $0.id == RuleCollectionIdentifier.leaderKey })
+        let choices = try XCTUnwrap(leader.configuration.singleKeyPickerConfig?.presetOptions)
+        XCTAssertEqual(Set(choices.map(\.output)), ["space", "tab", "grv", "caps", "rctl", "ralt"])
+        for key in choices.map(\.output) {
+            try selectLeader(key)
             let candidate = try await service.generateConfiguration(
-                ruleCollections: [nav, editor(paths, trigger: key)], customRules: [], preferenceDefaults: defaults
+                ruleCollections: [nav, editor(paths)], customRules: [], preferenceDefaults: defaults
             )
             let validation = await service.validateConfiguration(candidate.content)
             XCTAssertTrue(validation.isValid, "\(key) \(validation.errors)")
@@ -105,9 +115,9 @@ final class SequenceConfigurationTests: KeyPathTestCase {
         let custom = [CustomRule(input: "c", action: .keystroke(key: "d"))]
         let mixed = try await save([nav, editor()], custom: custom)
         XCTAssertTrue(mixed.utf8.suffix(manual.utf8.count).elementsEqual(manual.utf8))
-        XCTAssertTrue(mixed.contains("kp-seq-5eee0000-0000-0000-0000-000000000003 (spc n)"))
+        XCTAssertTrue(mixed.contains("kp-seq-5eee0000-0000-0000-0000-000000000003 (n)"))
         let loaded = try await makeService().reload()
-        XCTAssertEqual(loaded.sequences.map(\.keys), [["spc", "n"], ["O-(a b)", "z"], ["S-(x y)", ";"]])
+        XCTAssertEqual(loaded.sequences.map(\.keys), [["n"], ["O-(a b)", "z"], ["S-(x y)", ";"]])
         let repeated = try await save([nav, editor()], custom: custom)
         XCTAssertEqual(Data(mixed.utf8), Data(repeated.utf8))
 
@@ -117,7 +127,7 @@ final class SequenceConfigurationTests: KeyPathTestCase {
         renamed.keys = ["n", "1"]
         let edited = try await save([nav, editor([renamed])])
         XCTAssertTrue(edited.contains("\(renamed.virtualKey) (n 1)"))
-        XCTAssertFalse(edited.contains("(spc n)"))
+        XCTAssertFalse(edited.contains("(n)"))
         XCTAssertTrue(edited.hasSuffix(manual))
 
         var disabled = editor([renamed])
@@ -136,7 +146,8 @@ final class SequenceConfigurationTests: KeyPathTestCase {
         let manual = "\r\n;; My shortcut 🎹\r\n(defvirtualkeys mine f3)\r\n(defseq mine (O-(a b) z))\r\n"
         try (generated + manual).write(to: file, atomically: true, encoding: .utf8)
         let apps = AppKeymapStore(fileURL: directory.appendingPathComponent("AppKeymaps.json"))
-        let coordinator = SaveCoordinator(configurationService: service)
+        let preferences = PreferencesService(leaderDefaults: defaults, defaults: defaults, notificationCenter: NotificationCenter())
+        let coordinator = SaveCoordinator(configurationService: service, preferences: preferences)
         let app = AppKeymap(bundleIdentifier: suite, displayName: "Test app", overrides: [
             AppKeyOverride(inputKey: "c", action: .keystroke(key: "d"))
         ])
@@ -257,15 +268,14 @@ final class SequenceConfigurationTests: KeyPathTestCase {
         XCTAssertFalse(updated.contains("extra"))
     }
 
-    func testPathOrTriggerConflictLeavesBothStoresAndCurrentConfigUntouched() async throws {
+    func testPathOrLeaderConflictLeavesBothStoresAndCurrentConfigUntouched() async throws {
         let valid = try await save([nav, editor()])
-        let custom = CustomRule(input: "f17", action: .keystroke(key: "esc"))
-        let alias = SequenceDefinition(name: "Alias", keys: ["spc", "N"], action: .activateLayer(.navigation))
-        let prefix = SequenceDefinition(name: "Short", keys: ["spc"], action: .activateLayer(.navigation))
+        let custom = CustomRule(input: "rctl", action: .keystroke(key: "esc"))
+        let alias = SequenceDefinition(name: "Alias", keys: ["N"], action: .activateLayer(.navigation))
+        let prefix = SequenceDefinition(name: "Longer", keys: ["n", "a"], action: .activateLayer(.navigation))
         for (rules, overrides) in [
-            ([nav, editor(trigger: "space")], []),
             ([nav, editor()], [custom]),
-            ([nav, editor()], [CustomRule(input: "f17 a", action: .keystroke(key: "esc"))]),
+            ([nav, editor()], [CustomRule(input: "rctl a", action: .keystroke(key: "esc"))]),
             ([nav, editor([.navigationPreset, alias])], []),
             ([nav, editor([prefix, .navigationPreset])], []),
             ([nav, editor([.windowManagementPreset])], [])
@@ -284,41 +294,74 @@ final class SequenceConfigurationTests: KeyPathTestCase {
         }
     }
 
-    func testUnboundPresetsClaimNoKeyOrLayerUntilConfigured() async throws {
-        let unbound = editor(SequencesConfig.defaultPresets.sequences, trigger: nil)
-        _ = try await save([unbound])
-        let unrelated = try await save([unbound, nav])
-        XCTAssertFalse(unrelated.contains("(sequence "))
-        XCTAssertFalse(unrelated.contains("(defseq"))
-        let configured = try await save([nav, editor()])
-        XCTAssertTrue(configured.contains("(sequence 500 hidden-suppressed)"))
-        XCTAssertTrue(configured.contains(SequenceDefinition.navigationPreset.virtualKey))
+    func testStagedLeaderWinsThenTheProfileWinsOverAnUnrelatedFallback() async throws {
+        let generator = ConfigurationService(configDirectory: directory.path, fallbackLeaderPreference: {
+            LeaderKeyPreference(key: "space", targetLayer: .navigation, enabled: true)
+        })
+        let staged = LeaderKeyPreference(key: "ralt", targetLayer: .navigation, enabled: true)
+        let rules = [nav, editor()]
+        let preview = try await generator.generateConfiguration(
+            ruleCollections: rules, leaderKeyPreference: staged, preferenceDefaults: defaults
+        )
+        XCTAssertTrue(preview.content.contains("layer_nav_ralt (tap-hold 0"))
+        let saved = try await generator.generateConfiguration(ruleCollections: rules, preferenceDefaults: defaults)
+        XCTAssertTrue(saved.content.contains("layer_nav_rctl (tap-hold 0"))
+        XCTAssertFalse(saved.content.contains("layer_nav_spc"))
     }
 
-    func testBaseMappingInAnotherCollectionReportsBothTriggerOwnersBeforeGeneration() async throws {
+    func testChangingLeaderMovesTheTreeWithoutClaimingAnotherKey() async throws {
+        let rules = [nav, editor()]
+        let custom = [CustomRule(input: "f17", action: .keystroke(key: "esc"))]
+        let content = try await save(rules, custom: custom)
+        XCTAssertTrue(content.contains("(tap-hold 0 "))
+        XCTAssertTrue(content.contains("layer_nav_rctl"))
+        XCTAssertTrue(content.contains("(sequence 500 hidden-suppressed)"))
+        let manual = "\n;; Leave this alone\n(defvirtualkeys personal f4)\n(defseq personal (spc p))"
+        try (content + manual).write(to: file, atomically: true, encoding: .utf8)
+
+        try selectLeader("space")
+        let moved = try await save(rules, custom: custom)
+        XCTAssertTrue(moved.contains("layer_nav_spc"))
+        XCTAssertFalse(moved.contains("layer_nav_rctl"))
+        XCTAssertTrue(moved.contains("(tap-hold-press 0 65535 (sequence 500 hidden-suppressed) XX)"))
+        XCTAssertFalse(moved.contains("(one-shot-press 65000"))
+        XCTAssertEqual(KanataDefseqParser.parseSequences(from: moved).map(\.keys), [["n"], ["spc", "p"]])
+        XCTAssertTrue(moved.hasSuffix(manual))
+
+        try selectLeader("space", enabled: false)
+        let off = try await save(rules, custom: custom)
+        XCTAssertFalse(off.contains("(sequence "))
+        XCTAssertFalse(off.contains("kp-seq-"))
+        XCTAssertTrue(off.hasSuffix(manual))
+        let stored = try await collections.loadForMutation()
+        XCTAssertEqual(stored, rules)
+    }
+
+    func testBaseMappingInAnotherCollectionReportsBothLeaderOwnersBeforeGeneration() async throws {
         let other = RuleCollection(
             name: "Other", summary: "", category: .custom,
-            mappings: [KeyMapping(input: "F17", action: .keystroke(key: "esc"))]
+            mappings: [KeyMapping(input: "RCTL", action: .keystroke(key: "esc"))]
         )
         do {
             _ = try await service.generateConfiguration(
                 ruleCollections: [nav, editor(), other], customRules: [], preferenceDefaults: defaults
             )
-            XCTFail("Accepted a shadowed trigger")
+            XCTFail("Accepted a shadowed Leader")
         } catch let KeyPathError.configuration(.mappingConflicts(conflicts)) {
             let conflict = try XCTUnwrap(conflicts.first)
-            XCTAssertEqual(conflict.inputKey, "f17")
-            XCTAssertEqual(Set(conflict.conflictingCollections), ["Sequences", "Other"])
+            XCTAssertEqual(conflict.inputKey, "rctl")
+            XCTAssertEqual(Set(conflict.conflictingCollections), ["Leader Key", "Other"])
         }
     }
 
-    func testAnAppShortcutCannotShadowTheTriggerThroughAnAlias() async throws {
+    func testAnAppShortcutCannotShadowLeaderThroughAnAlias() async throws {
+        try selectLeader("ralt")
         do {
             _ = try await service.generateConfiguration(
-                ruleCollections: [nav, editor(trigger: "ralt")], customRules: [],
+                ruleCollections: [nav, editor()], customRules: [],
                 appSpecificKeys: ["Right Option"], preferenceDefaults: defaults
             )
-            XCTFail("Accepted an app-specific mapping on the sequence trigger")
+            XCTFail("Accepted an app-specific mapping on Leader")
         } catch is KeyPathError {}
         XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
     }
@@ -330,10 +373,10 @@ final class SequenceConfigurationTests: KeyPathTestCase {
             original + "\n(defvirtualkeys \(SequenceDefinition.navigationPreset.virtualKey) f3)(defseq \(SequenceDefinition.navigationPreset.virtualKey) (a))",
             original + "\nstray (defvirtualkeys personal f3)(defseq personal (b))",
             original + "\n(include user.kbd)",
-            original + "\n(defvirtualkeys personal f3)(defseq personal (spc n z))",
-            original + "\n(defvirtualkeys personal f3)(defseq personal (spc n))",
+            original + "\n(defvirtualkeys personal f3)(defseq personal (n z))",
+            original + "\n(defvirtualkeys personal f3)(defseq personal (n))",
             original + "\n(defseq invalid (O-(a b) x)",
-            original.replacingOccurrences(of: "(spc n)", with: "(spc k)"),
+            original.replacingOccurrences(of: "(n)", with: "(k)"),
             "(defsrc f13)(deflayer base sldr)(defvirtualkeys personal f3)(defseq personal (a))"
         ] {
             try source.write(to: file, atomically: true, encoding: .utf8)
