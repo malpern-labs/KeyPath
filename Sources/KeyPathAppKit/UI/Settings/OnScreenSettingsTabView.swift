@@ -8,15 +8,18 @@ struct OnScreenSettingsTabView: View {
     enum Display: Hashable { case keyboard, list }
 
     @Environment(\.services) private var services
-    @State private var selected: Display
+    @State private var choice: Display?
     @State private var preview: OnScreenPreview
     private let loadsPreview: Bool
 
     init(selected: Display? = nil, preview: OnScreenPreview? = nil) {
-        let mode = PreferencesService.shared.contextHUDDisplayMode
-        _selected = State(initialValue: selected ?? (mode == .hudOnly ? .list : .keyboard))
+        _choice = State(initialValue: selected)
         _preview = State(initialValue: preview ?? .sample)
         loadsPreview = preview == nil
+    }
+
+    private var selected: Display {
+        choice ?? (services.preferences.contextHUDDisplayMode == .hudOnly ? .list : .keyboard)
     }
 
     var body: some View {
@@ -29,7 +32,7 @@ struct OnScreenSettingsTabView: View {
                     OnScreenDisplayCard(
                         title: String(localized: "Keyboard"), identifier: "settings-on-screen-keyboard",
                         isOn: $preferences.contextHUDDisplayMode.showing(keyboard: true),
-                        isSelected: selected == .keyboard, select: { selected = .keyboard }
+                        isSelected: selected == .keyboard, select: { choice = .keyboard }
                     ) {
                         OnScreenKeyboardPicture(keys: preview.keys)
                             .opacity(preferences.overlayOpacity)
@@ -37,7 +40,7 @@ struct OnScreenSettingsTabView: View {
                     OnScreenDisplayCard(
                         title: String(localized: "Shortcut List"), identifier: "settings-on-screen-list",
                         isOn: $preferences.contextHUDDisplayMode.showing(keyboard: false),
-                        isSelected: selected == .list, select: { selected = .list }
+                        isSelected: selected == .list, select: { choice = .list }
                     ) {
                         ShortcutHUDView(page: preview.page, previewSize: CGSize(width: 1000, height: 700))
                             .fixedSize()

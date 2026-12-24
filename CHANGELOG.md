@@ -55,7 +55,8 @@ shortcuts, a tree to keep them in, and a HUD for when your mind goes blank.
 - **Settings → On Screen** is new. Two live pictures, the keyboard and the
   shortcut list, each have a switch for what appears while you hold a layer key.
   Click one for its options. If you had changed when the shortcut list appears,
-  check **Appears after** there.
+  check **Appears after** there. On Screen is ⌘3, so General is now ⌘4 and
+  Repair/Remove is ⌘5.
 - Caps Lock keyboard options and Caps Word moved to **Settings → Rules**.
 - You can revoke approved scripts and links in **Settings → General → Advanced**.
 - Fast typing protection is separate for Home Row Mods and Home Row Layer Toggles.

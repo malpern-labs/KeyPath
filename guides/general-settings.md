@@ -13,7 +13,7 @@ Open KeyPath → Settings → General.
 
 ## Choose what appears on screen
 
-Open KeyPath → Settings → **On Screen**. The two pictures show your own Navigation layer. Use the switch under each one to choose what appears when you hold a layer key. Click a picture to see its options.
+Open KeyPath → Settings → **On Screen**. The two pictures show your own Navigation layer, or sample arrow keys until KeyPath has read it. Use the switch under each one to choose what appears when you hold a layer key. Click a picture to see its options.
 
 - **Keyboard** shows the full layout. Choose symbols or words for **Key labels**, and whether **Keys this layer doesn’t use** stay normal or dim. **Keys with several actions** can show **All labels** or **Fewer**; you can still hover over a key on the overlay to see its actions. **Overlay opacity** and **Fade when idle** help you see your work behind it. **Customize…** opens the overlay’s own panel for layout, keycaps and colors.
 - **Shortcut List** shows a compact reference. **Show next keys when I pause** is on by default for [sequences]({{ '/guides/sequences/' | relative_url }}). It works even with the list switched off for layers. [See how to browse the list]({{ '/guides/shortcut-hud/' | relative_url }}).
