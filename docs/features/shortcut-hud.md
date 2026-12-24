@@ -7,12 +7,11 @@ or a one-shot link to an enabled layer. The editor and HUD use the same
 ShortcutCatalog for labels and ShortcutHUDView for the preview. Practice
 only changes local selection and never invokes actions.
 
-When a command reuses a suppressed path key, Kanata can still count the
-key as down in the matching tick. For example, binding W C to Copy can
-emit Command alone. In this case the generator uses a single-action
-tap dance on the virtual destination. It resolves on the next engine
-tick and emits the whole chord before the next queued letter. A macro
-would let other input arrive before the modifier releases.
+Kanata tracks the keys it withholds during a hidden sequence. It keeps
+them available for matching, skips their releases and repeats, and lets
+a destination reuse a consumed key immediately. For example, W C can
+send ⌘C directly. The generator writes the action as a virtual key without
+an extra tap dance. See [hidden sequence events](../bugs/2026-12-23-hidden-sequence-releases.md).
 
 A linked layer inherits its original mappings. The first local edit causes
 the generator to emit a private one-shot layer for this path. It reuses the

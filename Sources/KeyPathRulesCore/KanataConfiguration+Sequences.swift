@@ -10,17 +10,7 @@ extension KanataConfiguration {
         guard let config, !config.destinations.isEmpty, config.sequences.allSatisfy(\.isValid) else { return "" }
         let destinations = config.destinations.compactMap { path -> String? in
             if case let .perform(action) = path.action {
-                let output = action.kanataOutput
-                // Kanata still counts suppressed path keys as down in the
-                // matching tick. W C → M-c would otherwise send Command
-                // alone. A single tap resolves on the next engine tick,
-                // keeping the entire chord ahead of the next queued key.
-                if case .keystroke = action, let key = output.split(separator: "-").last,
-                   path.kanataKeys.contains(String(key))
-                {
-                    return "  \(path.virtualKey) (tap-dance 1 (\(output)))"
-                }
-                return "  \(path.virtualKey) \(output)"
+                return "  \(path.virtualKey) \(action.kanataOutput)"
             }
             guard let layer = path.destinationLayer else { return nil }
             return "  \(path.virtualKey) (one-shot-press 5000 (layer-while-held \(layer)))"
