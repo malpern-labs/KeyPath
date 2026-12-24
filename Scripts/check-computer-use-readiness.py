@@ -84,10 +84,12 @@ REQUIRED_SNIPPETS: dict[str, list[str]] = {
         '"settings-sequence-hints"',
         '"settings-hint-delay"',
     ],
+    "Sources/KeyPathAppKit/UI/Status/ExtraAppCopiesView.swift": [
+        '"settings-remove-duplicates-button"',
+    ],
     "Sources/KeyPathAppKit/UI/Settings/AdvancedSettingsTabView.swift": [
         '"settings-uninstall-keypath-button"',
         '"settings-open-simulator-button"',
-        '"settings-remove-duplicates-button"',
         '"settings-restore-backup-\\(index)"',
     ],
     "Sources/KeyPathAppKit/UI/Settings/SettingsView+ScriptExecution.swift": [

@@ -2480,6 +2480,7 @@
       }
     },
     "%lld copies found. Review them in Repair/Remove." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -15549,6 +15550,7 @@
       }
     },
     "Extra copies can confuse macOS permissions. Keep only the one in Applications." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -15557,6 +15559,9 @@
           }
         }
       }
+    },
+    "Extra copies of KeyPath" : {
+
     },
     "F · tap / Arrows · hold" : {
       "localizations" : {
@@ -16922,6 +16927,7 @@
       }
     },
     "Found %lld copies of KeyPath. If permissions stop working, review the extra copies in Repair/Remove." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -22239,6 +22245,9 @@
         }
       }
     },
+    "KeyPath isn’t in Applications. Move the copy you want to keep there, then open it." : {
+
+    },
     "KeyPath keeps up to 5 recent rule and configuration backups. Older config-only backups can be opened for manual recovery." : {
       "localizations" : {
         "ja" : {
@@ -25222,6 +25231,7 @@
       }
     },
     "Move Extras to Trash" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -25294,6 +25304,9 @@
         }
       }
     },
+    "Move to Trash…" : {
+
+    },
     "Move Up" : {
 
     },
@@ -25364,6 +25377,7 @@
       }
     },
     "Multiple KeyPath copies" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -28257,6 +28271,7 @@
       }
     },
     "Other App Copies" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -28267,6 +28282,7 @@
       }
     },
     "Other Copies of KeyPath" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -34981,6 +34997,7 @@
       }
     },
     "Show" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -35379,6 +35396,9 @@
         }
       }
     },
+    "Shows this copy in Finder" : {
+
+    },
     "Shows your current Vim mode in the overlay header. Requires " : {
       "localizations" : {
         "ja" : {
@@ -35763,6 +35783,9 @@
           }
         }
       }
+    },
+    "Some copies couldn’t be moved. Remove them in Finder." : {
+
     },
     "Some items failed to import: %@" : {
       "localizations" : {
@@ -38243,6 +38266,7 @@
       }
     },
     "The copy in Applications stays. You can restore the others from the Trash." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -38900,6 +38924,9 @@
         }
       }
     },
+    "They can confuse macOS permissions." : {
+
+    },
     "THIRD WIN" : {
       "comment" : "Eyebrow above the Quick Launcher onboarding lesson.",
       "localizations" : {
@@ -38976,6 +39003,9 @@
           }
         }
       }
+    },
+    "This copy of KeyPath and your rules stay. You can restore the others from the Trash." : {
+
     },
     "This editor is not connected to the requested configuration file." : {
       "localizations" : {
@@ -39056,6 +39086,9 @@
           }
         }
       }
+    },
+    "This isn’t the copy in Applications. Quit it and open that one." : {
+
     },
     "this key" : {
       "localizations" : {

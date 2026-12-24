@@ -97,4 +97,21 @@ final class DuplicateAppDetectorTests: XCTestCase {
         XCTAssertEqual(DuplicateAppDetector.displayLocation(forAppAt: "/Volumes/Backup/KeyPath.app", home: home),
                        "Volumes \u{203A} Backup")
     }
+
+    func testRemovableCopiesNeverIncludeTheInstalledOrRunningCopy() {
+        let installed = "/Applications/KeyPath.app"
+        let home = "/Users/me/Applications/KeyPath.app"
+        let old = "/Users/me/Downloads/KeyPath.app"
+        XCTAssertEqual(DuplicateAppDetector.removableCopies([installed, home, old], running: installed), [home, old])
+        XCTAssertEqual(DuplicateAppDetector.removableCopies([installed, home, old], running: home), [old])
+        // Nothing in Applications: the running copy is the one to keep.
+        XCTAssertEqual(DuplicateAppDetector.removableCopies([home, old], running: home), [old])
+        // The scan can miss the installed copy that is running.
+        XCTAssertEqual(DuplicateAppDetector.removableCopies([home, old], running: installed), [home, old])
+        // Opened straight from Downloads, macOS hides which copy is running.
+        let translocated = "/private/var/folders/x/AppTranslocation/1/d/KeyPath.app"
+        XCTAssertEqual(DuplicateAppDetector.removableCopies([installed, old], running: translocated), [])
+        // Neither is listed, so there is no copy known to be safe to keep.
+        XCTAssertEqual(DuplicateAppDetector.removableCopies([home, old], running: "/tmp/Other.app"), [])
+    }
 }

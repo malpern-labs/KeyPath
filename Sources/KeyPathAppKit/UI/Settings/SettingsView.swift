@@ -224,6 +224,10 @@ struct StatusSettingsTabView: View {
                                     }
                                 )
                             }
+
+                            if duplicateAppCopies.count > 1 {
+                                ExtraAppCopiesView(copies: $duplicateAppCopies, toasts: settingsToastManager)
+                            }
                         }
                         .padding(SettingsDesign.cardInset)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -466,8 +470,7 @@ struct StatusSettingsTabView: View {
         SettingsStatusSummaryRows.rows(
             runtimeRunning: effectiveServiceRunning,
             capsManaged: capsManaged,
-            launchAtLogin: launchAtLogin.hasLoaded ? launchAtLogin.status : nil,
-            appCopies: duplicateAppCopies.count
+            launchAtLogin: launchAtLogin.hasLoaded ? launchAtLogin.status : nil
         )
     }
 

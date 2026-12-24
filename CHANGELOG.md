@@ -65,6 +65,8 @@ shortcuts, a tree to keep them in, and a HUD for when your mind goes blank.
 - The remapping engine is now based on Kanata 1.13.
 - Settings → General no longer has a Recording section. Its two choices had
   stopped doing anything.
+- If your Mac has extra copies of KeyPath, Status lists them and can move them
+  to the Trash right there.
 
 ### Fixed
 
