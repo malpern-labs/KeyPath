@@ -8,6 +8,10 @@ import sys
 import time
 import uuid
 
+# Percent of a Mac's CPU that must be idle to take a job. Load average cannot say this: two
+# simulators start hundreds of short-lived processes, so the Mini read 250 while half idle.
+MIN_IDLE = 25
+
 
 def output(*cmd):
     return sp.check_output(cmd, text=True, timeout=15).strip()
@@ -40,14 +44,14 @@ def power():
 def pressure():
     cores = os.cpu_count() or 1
     load = round(os.getloadavg()[0] / cores, 2)
-    # Already ineligible. Avoid a slow process census on a saturated Mac.
-    if sys.platform == "darwin" and load >= 1.5:
-        return dict(unavailable="high-load", load=load)
     if sys.platform == "darwin":
+        idle = float(re.search(r"([\d.]+)% idle", output("top", "-l", "1", "-n", "0"))[1])
+        # Already ineligible. Avoid a slow process census on a saturated Mac.
+        if idle < MIN_IDLE:
+            return dict(unavailable="low-idle", idle=idle, load=load)
         status = output("build-slot", "status")
         level = int(output("sysctl", "-n", "kern.memorystatus_vm_pressure_level"))
         free = int(re.search(r"free percentage: (\d+)%", output("memory_pressure", "-Q"))[1])
-        idle = float(re.search(r"([\d.]+)% idle", output("top", "-l", "1", "-n", "0"))[1])
         # Wrapper processes include holders. Count only wrappers, never their children.
         processes = output("ps", "-U", str(os.getuid()),
                            "-o", "command=")

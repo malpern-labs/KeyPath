@@ -50,8 +50,10 @@ class SchedulingTests(unittest.TestCase):
                 patch.object(worker, "output") as output:
             system.cpu_count.return_value = 10
             system.getloadavg.return_value = (15, 0, 0)
+            output.return_value = "CPU usage: 70.0% user, 10.0% sys, 20.0% idle"
             hot = worker.pressure()
-            output.assert_not_called()
+            output.assert_called_once()
+        self.assertEqual(hot["unavailable"], "low-idle")
         self.assertIsNone(fleet.choose("full", {"air": hot}))
         run = dict(dispatch=dict(host="mini", elapsed=1), finished=dict(exit=0, elapsed=100, slotWait=0),
                    sample=dict(readings=dict(air=hot)))
@@ -81,11 +83,15 @@ class SchedulingTests(unittest.TestCase):
 
     def test_pressure_and_queue(self):
         ok = dict(load=.2, idle=75, memoryFree=50, pressure=1, slots=3, busy=0, queuedEstimate=0, power="ac")
-        for key, value in dict(load=6, idle=5, memoryFree=10, pressure=2, busy=3, queuedEstimate=2).items():
+        for key, value in dict(idle=24, memoryFree=10, pressure=2, busy=3, queuedEstimate=2).items():
             hot = dict(ok, **{key: value})
             self.assertEqual(fleet.choose("focused", dict(air=hot, mini=ok)), "mini")
             self.assertIsNone(fleet.choose("full", dict(air=hot, mini={"unavailable": "ssh"})))
         self.assertEqual(fleet.choose("full", dict(air=ok, mini=ok)), "mini")
+        # A high load average alone, as simulators cause, does not rule a Mac out or down.
+        self.assertEqual(fleet.choose("full", dict(air=ok, mini=dict(ok, load=18, idle=45))), "mini")
+        self.assertEqual(fleet.choose("full", dict(air=ok, mini=dict(ok, idle=26))), "air")
+        self.assertIsNone(fleet.choose("portable", dict(linux=dict(ok, load=1.5))))
         self.assertEqual(fleet.choose("portable", dict(air=ok, linux=ok)), "linux")
         self.assertIsNone(fleet.choose("full", dict(linux=ok)))
 
@@ -132,7 +138,7 @@ class ControllerTests(unittest.TestCase):
 
     def test_override_keeps_every_other_limit(self):
         air = dict(self.ready, power="battery")
-        for key, value in dict(load=6, idle=5, memoryFree=10, pressure=2, busy=3, queuedEstimate=2).items():
+        for key, value in dict(idle=24, memoryFree=10, pressure=2, busy=3, queuedEstimate=2).items():
             with self.subTest(key=key):
                 self.assertIsNone(fleet.choose("full", dict(air=dict(air, **{key: value})), True))
 
@@ -140,7 +146,7 @@ class ControllerTests(unittest.TestCase):
         from contextlib import redirect_stderr
         from io import StringIO
         for source, why in [("battery", "on battery"), (None, "power state unknown")]:
-            readings = dict(air=dict(self.ready, power=source), mini={"unavailable": "high-load"})
+            readings = dict(air=dict(self.ready, power=source), mini={"unavailable": "low-idle"})
             args = SimpleNamespace(wait=0, implemented=1, filter="", controller="mini", allow_battery=False)
             errors = StringIO()
             with self.subTest(power=source), TemporaryDirectory() as directory, redirect_stderr(errors):
