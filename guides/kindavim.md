@@ -51,7 +51,7 @@ Download KindaVim from [kindavim.app ↗](https://kindavim.app). KeyPath's Kinda
 
 ### 2. Install the KindaVim pack in KeyPath
 
-Open the **Gallery** in KeyPath, find the **KindaVim Mode Display** pack, and turn it on. The pack:
+Open **Settings → Rules**, find **KindaVim** and turn it on. The pack:
 
 - Adds zero kanata remappings (KindaVim handles all the keystrokes)
 - Just enables KeyPath's visual layer to track and display KindaVim's state

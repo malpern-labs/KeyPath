@@ -42,7 +42,7 @@ Every keyboard shortcut requires a modifier — Command, Shift, Control, Option.
 
 On the default US layout, pause after typing, hold **J** with your right hand and tap **C** with your left to copy. Release **J**. To paste, hold **J** and tap **V**.
 
-Install **Home Row Mods** from the Pack Gallery. See the [Home Row Mods guide]({{ '/guides/home-row-mods/' | relative_url }}).
+Turn on **Home Row Mods** in **Settings → Rules**. See the [Home Row Mods guide]({{ '/guides/home-row-mods/' | relative_url }}).
 
 ---
 

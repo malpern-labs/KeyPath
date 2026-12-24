@@ -75,6 +75,7 @@ shortcuts, a tree to keep them in, and a HUD for when your mind goes blank.
 - Remapping restarts by itself after macOS briefly stops keyboard capture. After
   repeated failures it stays off, your keyboard types normally and Status
   explains what to do.
+- Changing a rule while Caps Lock Remap is on no longer interrupts remapping.
 - A held key no longer keeps repeating after your Mac catches up from a slowdown.
 - Looking up a QMK keyboard shows progress, and a clear message if the
   connection fails.

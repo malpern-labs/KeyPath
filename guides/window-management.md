@@ -15,7 +15,7 @@ Tile two windows side by side, move a window to another display or undo the last
 
 ## Try Window Snapping
 
-1. Open the **Pack Gallery** and install **Window Snapping**.
+1. Open **Settings → Rules** and turn on **Window Snapping**.
 2. Check **Activation** in the pack settings. Enable [Vim Navigation]({{ '/guides/vim-navigation/' | relative_url }}) for **Leader Key** mode or [Quick Launcher]({{ '/guides/quick-launcher/' | relative_url }}) for **Quick Launcher** mode.
 3. Open a resizable TextEdit window. Follow the activation hint to enter the window layer. For example, with Space as your Leader key in hold mode, hold Space and press W.
 4. With the **Standard** shortcuts, press L to move the window to the left half of the screen. Release any held keys.

@@ -51,7 +51,7 @@ On the default US layout, pause after typing, hold **J** with your right hand an
 
 ## Getting started with defaults
 
-1. Open the **Pack Gallery** and select **Home Row Mods**.
+1. Open **Settings → Rules** and click **Home Row Mods**.
 2. Use the menu below the keyboard to choose your active keys. You can do this before turning the pack on.
    - **Just Command** enables F and J on US QWERTY.
    - **Shortcuts** enables S, D, F, J, K and L. Use the regular Shift keys to capitalize.

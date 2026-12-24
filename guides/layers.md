@@ -67,7 +67,7 @@ This means you can define a layer with just the keys you care about. Letters you
 
 ## The layers that ship with KeyPath
 
-KeyPath includes several layer packs you can install from the Pack Gallery. Each one gives you a purpose-built layer activated by a trigger key.
+KeyPath includes several layer packs you can turn on in **Settings → Rules**. Each one gives you a purpose-built layer activated by a trigger key.
 
 ### Hold a key to use your own layer
 
@@ -96,11 +96,11 @@ These use a two-step activation: hold Space (the Leader key) to enter the naviga
 | **Window Snapping** | Space + W | Tile windows to halves, corners, screens |
 | **Mission Control** | Space + M | Expose, desktops, notification center |
 
-### Installing a layer pack
+### Turning on a layer pack
 
-1. Open the **Pack Gallery**
+1. Open **Settings → Rules**
 2. Find the layer pack you want (e.g., Numpad)
-3. Click **Install**
+3. Turn on its switch
 
 The layer is immediately available. Hold the trigger keys to activate it.
 

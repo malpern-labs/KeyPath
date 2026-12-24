@@ -197,13 +197,13 @@ The first time each script runs, KeyPath asks:
   └─────────────────────────────────────────────────┘
 ```
 
-**Always Allow** remembers that one script, with its current contents, in your Keychain. If the script changes, KeyPath asks again. To make every script ask again, use **Settings > Script Execution > Forget Approved Scripts**.
+**Always Allow** remembers that one script, with its current contents, in your Keychain. If the script changes, KeyPath asks again. To make every script ask again, use **Settings → General → Advanced → Scripts & Links → Forget Approved Scripts**.
 
 A `keypath://script/…` link opened by another app does not start a script.
 
 ### 3. Execution log
 
-KeyPath logs every script execution — path, timestamp, success/failure, and any errors. View the log in **Settings > Script Execution > View Execution Log**.
+KeyPath logs every script execution — path, timestamp, success/failure, and any errors. View the log in **Settings → General → Advanced → Scripts & Links → View Execution Log**.
 
 ### What scripts can't do
 
