@@ -13,6 +13,22 @@ KeyPath includes tools for understanding what's happening under the hood — how
 
 ---
 
+## Keyboard capture stopped
+
+If keyboard capture times out, becomes inactive or stops because the output
+queue overflowed, KeyPath tries to restart remapping. If it happens again
+within a minute, KeyPath waits out the rest of that minute and checks access
+again. Turning remapping off cancels the pending restart.
+
+After three automatic restart attempts in ten minutes, another capture failure
+leaves remapping off until you restart it manually. Each attempt waits up to
+five seconds for you to release your keys and for a safe session. If remapping
+stays off, release your keys and turn it back on in Settings → Status.
+A timeout alone does not mean you need to change permissions.
+
+The debug log records the cause, worker ID, startup access status, event counts and
+restart decision under “Capture lost”. The entry excludes typed text and key names.
+
 ## HRM Analytics
 
 Home row mods are the most timing-sensitive feature in KeyPath. The HRM Analytics panel shows you how Kanata is resolving your tap-hold decisions in real time:
@@ -38,6 +54,8 @@ Home row mods are the most timing-sensitive feature in KeyPath. The HRM Analytic
 ```
 
 Use this data to tune your hold timing. If your misfire rate is high, increase the hold timeout. If holds feel sluggish, decrease it. The analytics take the guesswork out of timing adjustments.
+
+A **Release Order** decision means another key was pressed and released while the tap-hold key was still down, causing it to resolve as a hold.
 
 HRM Analytics are shown in KeyPath.app; `keypath status` reports only whether remapping is running.
 

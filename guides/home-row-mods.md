@@ -52,7 +52,14 @@ On the default US layout, pause after typing, hold **J** with your right hand an
 ## Getting started with defaults
 
 1. Open the **Pack Gallery** and select **Home Row Mods**.
-2. Install the pack and check the modifier assignments.
+2. Use the menu below the keyboard to choose your active keys. You can do this before turning the pack on.
+   - **Just Command** enables F and J on US QWERTY.
+   - **Shortcuts** enables S, D, F, J, K and L. Use the regular Shift keys to capitalize.
+   - **Full Home Row** enables all eight keys in the table above.
+
+   The menu shows letters for your current layout. Changing sets keeps your timing and custom modifiers, even on keys you turn off. If your index fingers have different assignments, the first option reads **Index Fingers**. Use **Undo** beside the menu to restore the previous set before making another edit. The menu is available for independent modifier setups. Vallack manages its own top-row keys.
+
+   Turn on the pack and check your assignments. KeyPath checks for conflicts when you turn it on and when you change active keys.
 3. In a text editor, select a word and try the Copy and Paste shortcuts above.
 
 The defaults use the CAGS layout shown above. Practice for a few days — occasional misfires during fast typing are normal at first and improve as you adjust.
@@ -71,28 +78,15 @@ Once you've enabled home row mods, you can fine-tune how they feel. Open the rul
 
 ### Typing Feel slider
 
-KeyPath provides a slider to adjust the tap-hold threshold:
+Try Copy after a short pause. Hold J, tap C, then release J. If you get “jc” when you wanted Copy, move the slider toward **Prefer modifiers**. If you trigger shortcuts while typing, try **Prefer letters**.
 
+- **On Press** gives you a window to press C while holding J. The default is 150 ms.
+- **On Release** waits for you to release C while J is still down. Finish the tap within the window. This can delay the result slightly.
+- **Off** lets a held key become a modifier on its own. Moving toward **Prefer modifiers** shortens that delay. In the two opposite-hand modes, it gives your other hand more time instead.
 
-![Screenshot]({{ '/images/help/hrm-typing-feel-slider.png' | relative_url }})
-Screenshot — Typing Feel slider in rule settings:
-```
-  ┌─────────────────────────────────────────────────────┐
-  │  Typing Feel                                        │
-  │                                                     │
-  │  More Letters ────────●──────────── More Modifiers   │
-  │                       ↑                             │
-  │                     200 ms                          │
-  │                                                     │
-  │  Tap timeout:  [ 200 ms ]                           │
-  │  Hold timeout: [ 200 ms ]                           │
-  └─────────────────────────────────────────────────────┘
-```
+With opposite-hand activation, the letter wins when the window expires. For example, if you start C after 140 ms and release it 25 ms later, a 100 ms window gives you “jc” and a 200 ms window gives you Copy. Keep J held until C is up.
 
-- With **Opposite-hand activation** off, slide toward **"More Letters"** for a longer tap window (fewer accidental modifiers), or toward **"More Modifiers"** for quicker modifier activation.
-- With **Opposite-hand activation** on, the same control changes the **Opposite-hand decision window** instead. That is the one timer Kanata uses in this mode: shorter feels more immediate; longer gives you more time before a cross-hand press becomes a modifier.
-
-The rule settings name the active timer so you can tell what you are adjusting: **Hold activation delay** for ordinary tap-hold behavior, or **Opposite-hand decision window** for opposite-hand behavior. Controls that do not affect the selected mode, including Quick tap, stay out of the way.
+Open **Details…** to adjust the timer separately. Switching to raw values and back preserves your settings.
 
 ### Per-finger sensitivity
 
@@ -151,27 +145,15 @@ This uses Kanata's native `tap-hold-opposite-hand` with a global hand definition
 
 ### Stop accidental modifiers during fast typing
 
-When you're typing quickly, the last thing you want is for "fd" to become Ctrl+D. Fast typing protection solves this: keys pressed shortly after your last keystroke produce the letter immediately — no hold detection, no waiting state.
+If you miss the capital P in **iPhone**, try **Half** in **Shift pause**. A 150 ms pause becomes 75 ms for keys assigned Shift, including custom positions. **No pause** lets you use Shift immediately. If ordinary words start picking up capitals, return to **Same as other modifiers**. Other modifiers and layers keep their own timing. For acronyms and identifiers, try Caps Word.
 
+**Fast typing protection** sets the pause you need *before* starting a shortcut. By default, pressing a home row key within 150 ms of the previous key press types its letter. If Copy works after a pause but fails in the middle of a sentence, try a shorter pause. If ordinary typing triggers shortcuts, try a longer one.
 
-![Screenshot]({{ '/images/help/hrm-fast-typing.png' | relative_url }})
-Screenshot — Fast typing protection in rule settings:
-```
-  ┌─────────────────────────────────────────────────────┐
-  │  [x] Fast typing protection                        │
-  │                                                     │
-  │  Strict ──────────●──────────── Forgiving           │
-  │                    ↑                                │
-  │                  150 ms                             │
-  │                                                     │
-  │  Keys pressed within 150ms of your last keystroke   │
-  │  skip hold detection entirely.                      │
-  └─────────────────────────────────────────────────────┘
-```
+Changing Typing Feel leaves this pause alone. Home Row Mods and Home Row Layer Toggles each use their own pause. You can turn off fast typing protection in one without changing the other.
 
-This is enabled by default at 150ms. Adjust the slider to match your typing speed — faster typists may want a lower value (strict), while slower typists can use a higher value (forgiving).
+### Repeat a letter
 
-The same **Fast typing protection** is available for Home Row Layer Toggles. It keeps a key pressed shortly after normal typing as its letter, rather than unexpectedly activating its layer.
+With opposite-hand activation, turn on **Tap again and hold to repeat** if you want the second letter to appear immediately. Tap **J**, then quickly press **J** again and keep it down. Start the second press less than 200 ms after the first press. macOS still controls the repeat rate, and some apps show an accent menu when you hold a letter.
 
 ### Per-finger timing
 

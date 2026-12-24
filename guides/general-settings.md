@@ -18,10 +18,23 @@ Open KeyPath → Settings → General.
   - **Choose Apps…** lets you hide the keyboard and shortcut hints and mute KeyPath sounds in selected apps. Your remaps still work there. KeyPath always hides the keyboard and shortcut hints in System Settings and macOS authentication prompts.
   - Turn on **Hide detailed key legends** to use the simpler keycap layout. You can still hover over a key on the overlay to see its actions.
 - **Recording:** choose sequences or combinations, and whether recording captures physical keys or includes your mappings.
-- **Caps Lock rules** apply to all compatible keyboards by default. You can exclude keyboards or choose just one. See [Caps Lock and F18]({{ '/guides/driverless-caps-lock/' | relative_url }}) for details.
-- **Advanced:** choose **Details…** beside Logs & Diagnostics or **Inspect…** beside Virtual Keys. Choose **Done** to return. Development builds also expose Experimental settings.
+- **Advanced:** choose **Details…** beside Logs & Diagnostics or **Inspect…** beside Virtual Keys. Choose **Done** to return. In **Scripts & Links**, you can forget approvals even when the feature is off. Development builds also expose Experimental settings.
+
+To investigate intermittent remapping problems, open **Advanced → Logs & Diagnostics → Details…** and turn on **Keep incident history for 30 days**. This is off by default on each Mac. KeyPath saves timestamps, event categories and counts in `~/Library/Logs/KeyPath/Incidents/history.json`. You can see when Secure Input paused remapping, when a queue limit stopped output and whether a restart succeeded. A blocked deletion burst does not tell you how much text an app deleted.
+
+KeyPath keeps the newest records for up to 30 days, with a limit of 2,048 records and 256 KiB. A `historyTruncated` entry marks the point where older records were dropped. History excludes key names and typed text. KeyPath prunes old entries on launch, on each update and hourly while running. Turning the switch off clears incident history. The separate debug log keeps its usual rotation.
+
+Open **Settings → Rules** to configure **Caps Word** or choose **Keyboard Options** in [Caps Lock Remap]({{ '/guides/driverless-caps-lock/' | relative_url }}).
 
 To import Karabiner-Elements rules, go to **Settings → Rules → Import**.
+
+Rules that need a held modifier are skipped, with one exception: a rule for left Command plus a letter or number that produces another letter or number, and lists Shift as optional. KeyPath imports it and hides Command for that key press. With Control, Option or right Command also held, your original shortcut still runs. The rule is skipped if the same file also remaps that key, or remaps or produces Command, Control or Option. The import summary lists every rule it skipped and why.
+
+A Karabiner rule that lists no optional modifiers applies only while no modifier is held. KeyPath imports it, but applies it while modifiers are held too: a rule that turns H into Left Arrow also turns Command-H into Command-Left Arrow. The import summary names each rule this affects.
+
+A Karabiner key that turns rules on while you hold it becomes a KeyPath layer. The key appears with your other imported rules, and the rules it turns on appear as "Karabiner layer" followed by the name the file used. The layer turns on as soon as you press another key while holding it. Layers started by two keys together, layers inside other layers, and layer rules limited to one app are skipped.
+
+A Karabiner rule limited to an app is imported when the file names one app by its bundle ID, such as `com.apple.finder`. It then applies in that app only. In Karabiner the same text also matches apps whose bundle ID contains it, such as a beta version, and the import summary says so. Patterns with wildcards or alternatives are skipped.
 
 Appearance previews change only how keys are displayed. Recording choices apply to new recordings.
 
