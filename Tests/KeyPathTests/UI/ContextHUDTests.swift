@@ -807,6 +807,19 @@ final class ContextHUDControllerTests: XCTestCase {
 
     // MARK: - One-Shot Override
 
+    func testUnknownLeaderModeNeverSuppressesAnEngineLayerChange() {
+        preferenceFixture.preferences.contextHUDDisplayMode = .hudOnly
+        preferenceFixture.preferences.contextHUDTriggerMode = .tapToToggle
+        controller.cachedEnabledCollections = []
+        controller.handleLayerChange("nav", source: .push)
+        controller.handleLayerChange("window", source: .kanata)
+        XCTAssertEqual(controller.currentPreviousLayer, "nav")
+        controller.invalidateShortcutCatalog()
+        controller.handleLayerChange("nav", source: .push)
+        controller.handleLayerChange("window", source: .kanata)
+        XCTAssertEqual(controller.currentPreviousLayer, "window")
+    }
+
     func testPushSourceActivatesOneShot() {
         preferenceFixture.preferences.contextHUDDisplayMode = .both
 

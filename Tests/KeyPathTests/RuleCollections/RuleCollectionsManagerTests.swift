@@ -749,7 +749,7 @@ final class RuleCollectionsManagerTests: XCTestCase {
     }
 
     @MainActor
-    func testToggleLeaderKeyOffResetsMomentaryActivatorsToSpace() async throws {
+    func testChangingAndDisablingLeaderKeepsLauncherAndNestedLayerKeys() async throws {
         let (manager, _) = try await createTestManager()
 
         manager.preferencesService.leaderKeyPreference = .default
@@ -765,17 +765,179 @@ final class RuleCollectionsManagerTests: XCTestCase {
             return collection
         }
         await manager.replaceCollections(collections)
-        await manager.updateLeaderKey("tab")
+        func activators(leader: Bool) -> [UUID: String] {
+            Dictionary(uniqueKeysWithValues: manager.ruleCollections.compactMap { collection in
+                guard let activator = collection.momentaryActivator,
+                      (activator.sourceLayer == .base && activator.targetLayer == .navigation) == leader
+                else { return nil }
+                return (collection.id, activator.input)
+            })
+        }
 
-        let beforeInputs = manager.ruleCollections.compactMap(\.momentaryActivator?.input)
-        XCTAssertFalse(beforeInputs.isEmpty)
-        XCTAssertTrue(beforeInputs.allSatisfy { $0 == "tab" })
+        let independent = activators(leader: false)
+        XCTAssertFalse(independent.isEmpty)
+        XCTAssertFalse(activators(leader: true).isEmpty)
+        await manager.updateLeaderKey("tab")
+        XCTAssertEqual(Set(activators(leader: true).values), ["tab"])
+        XCTAssertEqual(activators(leader: false), independent)
+
+        await manager.updateCollectionOutput(id: RuleCollectionIdentifier.leaderKey, output: "rctl")
+        XCTAssertEqual(Set(activators(leader: true).values), ["rctl"])
+        XCTAssertEqual(activators(leader: false), independent)
 
         await manager.toggleCollection(id: RuleCollectionIdentifier.leaderKey, isEnabled: false, bypassOwnershipCheck: true)
+        XCTAssertEqual(Set(activators(leader: true).values), ["space"])
+        XCTAssertEqual(activators(leader: false), independent)
+    }
 
-        let afterInputs = manager.ruleCollections.compactMap(\.momentaryActivator?.input)
-        XCTAssertFalse(afterInputs.isEmpty)
-        XCTAssertTrue(afterInputs.allSatisfy { $0 == "space" })
+    func testFirstPathCanEnableItsChosenLeaderInTheSameSave() async throws {
+        let (manager, directory) = try await createTestManager()
+        let catalog = RuleCollectionCatalog().defaultCollections()
+        var leader = try XCTUnwrap(catalog.first { $0.id == RuleCollectionIdentifier.leaderKey })
+        leader.configuration.updateSelectedOutput("rctl")
+        leader.isEnabled = false
+        let nav = RuleCollection(
+            name: "Navigation", summary: "", category: .navigation,
+            mappings: [KeyMapping(input: "h", action: .keystroke(key: "left"))],
+            targetLayer: .navigation
+        )
+        await manager.replaceCollections([leader, nav])
+        let paths = SequencesConfig(sequences: [.navigationPreset])
+        manager.onPrerequisiteResolution = { context in
+            XCTAssertEqual(context.recommendedProviderIDs, [RuleCollectionIdentifier.leaderKey])
+            return nil
+        }
+        let cancelled = await manager.updateSequencesConfig(id: RuleCollectionIdentifier.sequences, config: paths)
+        XCTAssertFalse(cancelled)
+        XCTAssertFalse(manager.preferencesService.leaderKeyPreference.enabled)
+        XCTAssertFalse(manager.ruleCollections.contains { $0.id == RuleCollectionIdentifier.sequences && $0.isEnabled })
+
+        manager.onPrerequisiteResolution = { _ in .enableRequiredProvidersAndApply }
+        let saved = await manager.updateSequencesConfig(id: RuleCollectionIdentifier.sequences, config: paths)
+        XCTAssertTrue(saved)
+        XCTAssertTrue(manager.ruleCollections.contains { $0.id == RuleCollectionIdentifier.leaderKey && $0.isEnabled })
+        XCTAssertEqual(manager.preferencesService.leaderKeyPreference, LeaderKeyPreference(key: "rctl", targetLayer: .navigation, enabled: true))
+        let config = try String(contentsOf: directory.appendingPathComponent("keypath.kbd"), encoding: .utf8)
+        XCTAssertTrue(config.contains("layer_nav_rctl (tap-hold 0"))
+        XCTAssertTrue(config.contains("(sequence 500 hidden-suppressed)"))
+        XCTAssertFalse(config.contains("f17"))
+
+        var warning: RuleDependentResolutionDialogModel?
+        manager.onDependentResolution = { context in
+            warning = RuleDependentResolutionDialogModel(context: context)
+            return nil
+        }
+        let disabled = await manager.toggleCollection(id: leader.id, isEnabled: false, bypassOwnershipCheck: true)
+        XCTAssertFalse(disabled)
+        let sequenceRow = try XCTUnwrap(warning?.rows.first {
+            $0.id.dependentID == RuleCollectionIdentifier.sequences && $0.id.capability == .keyAlias(.leader)
+        })
+        XCTAssertTrue(sequenceRow.usageSummary.contains(leader.name))
+        XCTAssertTrue(manager.preferencesService.leaderKeyPreference.enabled)
+        XCTAssertEqual(try String(contentsOf: directory.appendingPathComponent("keypath.kbd"), encoding: .utf8), config)
+
+        let revised = SequencesConfig(sequences: [.navigationPreset], globalTimeout: 700)
+        let updated = await manager.updateSequencesConfig(id: RuleCollectionIdentifier.sequences, config: revised)
+        XCTAssertTrue(updated, "An edit to active paths is still a successful save")
+        XCTAssertEqual(manager.ruleCollections.first { $0.id == RuleCollectionIdentifier.sequences }?.configuration.sequencesConfig, revised)
+    }
+
+    func testEnablingSavedPathsFromRulesCommitsTheSelectedLeaderOnce() async throws {
+        let (manager, directory) = try await createTestManager()
+        let catalog = RuleCollectionCatalog().defaultCollections()
+        var leader = try XCTUnwrap(catalog.first { $0.id == RuleCollectionIdentifier.leaderKey })
+        leader.configuration.updateSelectedOutput("rctl")
+        leader.isEnabled = false
+        var editor = try XCTUnwrap(catalog.first { $0.id == RuleCollectionIdentifier.sequences })
+        editor.configuration.updateSequencesConfig(.init(sequences: [.navigationPreset]))
+        editor.isEnabled = false
+        let nav = RuleCollection(
+            name: "Navigation", summary: "", category: .navigation,
+            mappings: [KeyMapping(input: "h", action: .keystroke(key: "left"))],
+            targetLayer: .navigation
+        )
+        await manager.replaceCollections([leader, nav, editor])
+        manager.onPrerequisiteResolution = { context in
+            XCTAssertEqual(context.operation, .enable)
+            XCTAssertEqual(context.recommendedProviderIDs, [RuleCollectionIdentifier.leaderKey])
+            return .enableRequiredProvidersAndApply
+        }
+        var writes = 0
+        manager.onBeforeSave = { writes += 1 }
+        let applied = await manager.toggleCollection(id: editor.id, isEnabled: true, bypassOwnershipCheck: true)
+        XCTAssertTrue(applied)
+        XCTAssertEqual(writes, 1)
+        let selected = LeaderKeyPreference(key: "rctl", targetLayer: .navigation, enabled: true)
+        XCTAssertEqual(manager.preferencesService.leaderKeyPreference, selected)
+        let data = preferences.defaults.data(forKey: PreferencesService.leaderKeyPreferenceKey)
+        XCTAssertEqual(LeaderKeyPreference(persistedData: data), selected)
+        let config = try String(contentsOf: directory.appendingPathComponent("keypath.kbd"), encoding: .utf8)
+        XCTAssertTrue(config.contains("layer_nav_rctl (tap-hold 0"))
+        XCTAssertTrue(config.contains("(sequence 500 hidden-suppressed)"))
+        XCTAssertFalse(config.contains("f17"))
+    }
+
+    func testSaveAnywayKeepsPathsWithoutArmingLeaderOrReservingAKey() async throws {
+        let (manager, directory) = try await createTestManager()
+        let nav = RuleCollection(
+            name: "Navigation", summary: "", category: .navigation,
+            mappings: [KeyMapping(input: "h", action: .keystroke(key: "left"))],
+            targetLayer: .navigation
+        )
+        await manager.replaceCollections([nav])
+        let editorID = RuleCollectionIdentifier.sequences
+        let draft = SequencesConfig(sequences: [.navigationPreset])
+        var asked = false
+        manager.onPrerequisiteResolution = { context in
+            asked = true
+            XCTAssertEqual(context.recommendedProviderIDs, [RuleCollectionIdentifier.leaderKey])
+            return .applyWithoutProviders
+        }
+        let saved = await manager.updateSequencesConfig(id: editorID, config: draft)
+        XCTAssertTrue(saved)
+        XCTAssertTrue(asked)
+        XCTAssertFalse(manager.preferencesService.leaderKeyPreference.enabled)
+        let editor = try XCTUnwrap(manager.committedRuleCollections.first { $0.id == editorID })
+        XCTAssertTrue(editor.isEnabled)
+        XCTAssertEqual(editor.configuration.sequencesConfig, draft)
+        let config = try String(contentsOf: directory.appendingPathComponent("keypath.kbd"), encoding: .utf8)
+        XCTAssertFalse(config.contains("(sequence "))
+        XCTAssertFalse(config.contains("(defseq"))
+        XCTAssertFalse(config.contains("f17"))
+    }
+
+    func testFirstPathInEnabledEditorOffersAbsentLeaderAndWaitsForConfirmation() async throws {
+        let (manager, _) = try await createTestManager()
+        let catalog = RuleCollectionCatalog().defaultCollections()
+        var editor = try XCTUnwrap(catalog.first { $0.id == RuleCollectionIdentifier.sequences })
+        let saved = SequencesConfig(globalTimeout: 700)
+        editor.isEnabled = true
+        editor.configuration.updateSequencesConfig(saved)
+        let nav = RuleCollection(
+            name: "Navigation", summary: "", category: .navigation,
+            mappings: [KeyMapping(input: "h", action: .keystroke(key: "left"))],
+            targetLayer: .navigation
+        )
+        await manager.replaceCollections([nav, editor])
+        var asked = false
+        manager.onPrerequisiteResolution = { context in
+            asked = true
+            XCTAssertEqual(context.recommendedProviderIDs, [RuleCollectionIdentifier.leaderKey])
+            return nil
+        }
+        let draft = SequencesConfig(sequences: [.navigationPreset])
+        let applied = await manager.updateSequencesConfig(id: editor.id, config: draft)
+        XCTAssertTrue(asked)
+        XCTAssertFalse(applied)
+        XCTAssertEqual(manager.ruleCollections.first { $0.id == editor.id }?.configuration.sequencesConfig, saved)
+        XCTAssertFalse(manager.ruleCollections.contains { $0.id == RuleCollectionIdentifier.leaderKey })
+
+        manager.onPrerequisiteResolution = { _ in .enableRequiredProvidersAndApply }
+        let accepted = await manager.updateSequencesConfig(id: editor.id, config: draft)
+        XCTAssertTrue(accepted)
+        XCTAssertTrue(manager.ruleCollections.contains { $0.id == RuleCollectionIdentifier.leaderKey && $0.isEnabled })
+        XCTAssertTrue(manager.preferencesService.leaderKeyPreference.enabled)
+        XCTAssertEqual(manager.ruleCollections.first { $0.id == editor.id }?.configuration.sequencesConfig, draft)
     }
 
     /// Issue #889: a headless mutation of the Leader Key collection's

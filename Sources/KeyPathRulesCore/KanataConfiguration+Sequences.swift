@@ -7,7 +7,7 @@ extension KanataConfiguration {
     /// Kanata taps the virtual destination. A momentary layer would disappear
     /// immediately. Consume it on the next press, with a finite escape timeout.
     static func renderSequenceActions(_ config: SequencesConfig?) -> String {
-        guard let config, config.hasTrigger, !config.sequences.isEmpty, config.sequences.allSatisfy(\.isValid) else { return "" }
+        guard let config, !config.sequences.isEmpty, config.sequences.allSatisfy(\.isValid) else { return "" }
         let destinations = config.sequences.map {
             "  \($0.virtualKey) (one-shot-press 5000 (layer-while-held \($0.targetLayer.kanataName)))"
         }
@@ -28,26 +28,22 @@ extension KanataConfiguration {
 
     /// The editor handles exact paths only. The session parser remains the
     /// authority for handwritten groups, aliases and conflicts in the shared trie.
-    static func validateSequences(_ collections: [RuleCollection], appSpecificKeys: Set<String>) throws {
+    static func validateSequences(_ collections: [RuleCollection], leader: LeaderKeyPreference, appSpecificKeys: Set<String>) throws {
         let enabled = collections.filter(\.isEnabled)
         let owners = enabled.filter { $0.configuration.sequencesConfig != nil }
-        guard let owner = owners.first, let config = owner.configuration.sequencesConfig else { return }
-        guard owners.count == 1 else {
+        guard owners.count <= 1 else {
             throw sequenceError(String(localized: "Only one Sequences collection can be active."))
         }
-        // Presets without a trigger are unbound. As in rendering and
-        // dependency discovery, they neither claim a key nor require a layer.
-        guard config.triggerKey != nil, !config.sequences.isEmpty else { return }
-        guard owner.targetLayer == .base, let trigger = config.triggerMapping(id: owner.id)?.input else {
-            throw sequenceError(String(localized: "Choose a dedicated trigger key in Sequences."))
-        }
-        guard !appSpecificKeys.contains(where: { KanataKeyConverter.convertToKanataKey($0) == trigger }),
-              !owner.mappings.contains(where: { KanataKeyConverter.convertToKanataKey($0.input) == trigger }),
+        guard let config = SequencesConfig.active(in: enabled, leader: leader) else { return }
+        // AdmissionEngine already checks the Leader's base slot. Chords
+        // and app overrides can also intercept that key before it resolves.
+        let key = KanataKeyConverter.convertToKanataKey(leader.key)
+        guard !appSpecificKeys.contains(where: { KanataKeyConverter.convertToKanataKey($0) == key }),
               !enabled.flatMap({ effectiveMappings(for: $0) }).contains(where: {
-                  KanataKeyConverter.chordKeys(in: $0.input)?.map(KanataKeyConverter.convertToKanataKey).contains(trigger) == true
+                  KanataKeyConverter.chordKeys(in: $0.input)?.map(KanataKeyConverter.convertToKanataKey).contains(key) == true
               })
         else {
-            throw sequenceError(String(localized: "The sequence trigger is already used by a shortcut or chord. Choose another key."))
+            throw sequenceError(String(localized: "An app shortcut or chord already uses your Leader key. Change it in Rules → Leader Key."))
         }
         guard config.sequences.allSatisfy(\.isValid),
               Set(config.sequences.map(\.id)).count == config.sequences.count, !config.hasConflicts

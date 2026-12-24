@@ -44,6 +44,7 @@ final class RuleSetupSession: Identifiable {
 struct RuleSetupSheet: View {
     let session: RuleSetupSession
     @Environment(\.services) private var services
+    @Environment(KanataViewModel.self) private var kanataManager
     @State private var selections: [Int: UUID]
     @State private var saving = false
     @State private var error: String?
@@ -190,14 +191,12 @@ struct RuleSetupSheet: View {
             return provider.activationHint ?? provider.summary
         }
 
-        let key = switch input.lowercased() {
-        case "space", "spc": String(localized: "Space")
-        case "caps", "capslock": String(localized: "Caps Lock")
-        case "tab": String(localized: "Tab")
-        case "grv", "grave": String(localized: "Backtick")
-        default: KeyDisplayFormatter.format(input)
+        let key = KeyDisplayFormatter.nameWithSymbol(input)
+        let leader = LeaderKeyPreference(key: input, targetLayer: .navigation, enabled: true)
+        if candidateID == RuleCollectionIdentifier.sequences {
+            return leader.opensSequencesOnTap ? String(localized: "Tap \(key) to start a sequence") : String(localized: "Hold and release \(key)")
         }
-        let hold = services.preferences.contextHUDTriggerMode == .holdToShow
+        let hold = services.preferences.navigationMode(in: kanataManager.ruleCollections, leader: leader) == .holdToShow
         switch candidateID {
         case RuleCollectionIdentifier.deleteRemap:
             return deleteShortcut(activationKey: key, whileHeld: hold)

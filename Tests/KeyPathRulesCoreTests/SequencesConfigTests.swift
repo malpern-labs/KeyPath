@@ -12,11 +12,22 @@ import XCTest
 final class SequencesConfigTests: XCTestCase {
     // MARK: - Initialization Tests
 
+    func testNavigationKeepsItsSavedModeUnlessLeaderReleaseStartsAPath() {
+        let paths = SequencesConfig(sequences: [.navigationPreset])
+        for key in ["spc", "tab", "grv", "caps", "rctl", "ralt"] {
+            let leader = LeaderKeyPreference(key: key, targetLayer: .navigation, enabled: true)
+            XCTAssertEqual(leader.navigationMode(.tapToToggle, sequences: nil), .tapToToggle)
+            XCTAssertEqual(leader.navigationMode(.tapToToggle, sequences: .init()), .tapToToggle)
+            XCTAssertEqual(leader.navigationMode(.holdToShow, sequences: paths), .holdToShow)
+            let expected: ContextHUDTriggerMode = ["spc", "tab", "grv"].contains(key) ? .holdToShow : .tapToToggle
+            XCTAssertEqual(leader.navigationMode(.tapToToggle, sequences: paths), expected, key)
+        }
+    }
+
     func testDefaultInit() {
         let config = SequencesConfig()
 
         XCTAssertEqual(config.sequences.count, 0, "Default config should have no sequences")
-        XCTAssertNil(config.triggerKey, "No physical key is reserved by default")
         XCTAssertEqual(
             config.globalTimeout,
             SequencesConfig.defaultPauseLimitMs,
@@ -33,7 +44,7 @@ final class SequencesConfigTests: XCTestCase {
         // Verify window management preset
         let windowSeq = config.sequences.first { $0.name == "Window Management" }
         XCTAssertNotNil(windowSeq, "Should have Window Management preset")
-        XCTAssertEqual(windowSeq?.keys, ["space", "w"], "Window preset should have space → w keys")
+        XCTAssertEqual(windowSeq?.keys, ["w"], "Window preset should start with w after Leader")
         if case let .activateLayer(layer) = windowSeq?.action {
             XCTAssertEqual(layer, .custom("window"), "Window preset should activate window layer")
         } else {
@@ -43,12 +54,12 @@ final class SequencesConfigTests: XCTestCase {
         // Verify app launcher preset
         let appSeq = config.sequences.first { $0.name == "App Launcher" }
         XCTAssertNotNil(appSeq, "Should have App Launcher preset")
-        XCTAssertEqual(appSeq?.keys, ["space", "a"], "App preset should have space → a keys")
+        XCTAssertEqual(appSeq?.keys, ["a"], "App preset should start with a after Leader")
 
         // Verify navigation preset
         let navSeq = config.sequences.first { $0.name == "Navigation" }
         XCTAssertNotNil(navSeq, "Should have Navigation preset")
-        XCTAssertEqual(navSeq?.keys, ["space", "n"], "Nav preset should have space → n keys")
+        XCTAssertEqual(navSeq?.keys, ["n"], "Nav preset should start with n after Leader")
     }
 
     // MARK: - Conflict Detection Tests
@@ -150,7 +161,8 @@ final class SequencesConfigTests: XCTestCase {
         XCTAssertEqual(SequenceDefinition.keyChoice(for: "N"), "n")
         let imported = SequenceDefinition(name: "Window", keys: ["w"], action: .activateLayer(.custom("Window")))
         XCTAssertEqual(imported.targetLayer, .custom("window"))
-        let first = SequenceDefinition.navigationPreset
+        var first = SequenceDefinition.navigationPreset
+        first.keys = ["space", "n"]
         var other = SequenceDefinition.windowManagementPreset
         other.keys = ["spc", "N"]
         let duplicate = SequencesConfig(sequences: [first, other])

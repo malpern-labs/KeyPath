@@ -165,6 +165,18 @@
           "icon" : "character",
           "label" : "` Grave",
           "output" : "grv"
+        },
+        {
+          "description" : "Hold for Navigation. With sequences enabled, tap to start a path. This replaces Right Control as a modifier.",
+          "icon" : "control",
+          "label" : "⌃ Right Control",
+          "output" : "rctl"
+        },
+        {
+          "description" : "Hold for Navigation. With sequences enabled, tap to start a path. This replaces Right Option as a modifier.",
+          "icon" : "option",
+          "label" : "⌥ Right Option",
+          "output" : "ralt"
         }
       ],
       "selectedOutput" : "space",
@@ -178,7 +190,7 @@
 
     ],
     "name" : "Leader Key",
-    "summary" : "Your Leader key is the starting key for KeyPath layers. It is Space by default. Choose Space, Caps Lock, Tab, or Backtick.",
+    "summary" : "Your Leader key is the starting key for KeyPath layers. It is Space by default. The same key starts your sequences.",
     "tags" : [
       "leader",
       "layer",
@@ -1311,7 +1323,7 @@
 
     ],
     "name" : "Sequences",
-    "summary" : "Tap a trigger and type a short sequence to use a layer for one key press.",
+    "summary" : "Start with your Leader key, then type a path to use a layer for one key press.",
     "tags" : [
       "sequences",
       "defseq",

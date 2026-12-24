@@ -1298,10 +1298,9 @@ mod tests {
         writeln!(stream, "{{\"RequestCurrentLayerName\":{{}}}}").unwrap();
         assert!(read().contains("CurrentLayerName"));
 
-        // Queue F17, Space, N, H, H in one burst. The UI reads nothing while
+        // Queue Leader, N, H, H in one burst. The UI reads nothing while
         // Kanata resolves the one-shot navigation layer and delivers both keys.
-        const F17: u32 = 108;
-        const SPACE: u32 = 44;
+        const LEADER: u32 = 0xe4; // Right Control
         const H: u32 = 11;
         const N: u32 = 17;
         const F4: u32 = 61;
@@ -1339,8 +1338,8 @@ mod tests {
                             .output_rx
                             .recv_timeout(Duration::from_secs(2))
                             .unwrap();
-                        // Kanata can forward key-up for the suppressed Space and N.
-                        if matches!((event.value, event.page, event.code), (0, 7, SPACE | N)) {
+                        // Kanata can forward key-up for the suppressed N.
+                        if matches!((event.value, event.page, event.code), (0, 7, N)) {
                             continue;
                         }
                         assert_eq!((event.value, event.page, event.code), (value, 7, code));
@@ -1349,14 +1348,10 @@ mod tests {
                 }
             }
         };
-        send(&[F17, SPACE, N, H, H]);
+        send(&[LEADER, N, H, H]);
         expect_taps(&[LEFT, H]);
 
-        for (phase, keys) in [
-            ("Started", r#"["space"]"#),
-            ("Advanced", r#"["n","p"]"#),
-            ("Completed", "[]"),
-        ] {
+        for (phase, keys) in [("Started", r#"["n","p"]"#), ("Completed", "[]")] {
             let line = read();
             assert!(line.contains("\"SeqState\""), "{line}");
             assert!(line.contains(&format!("\"phase\":\"{phase}\"")), "{line}");
@@ -1383,20 +1378,18 @@ mod tests {
             let line = read();
             assert!(line.contains(part), "expected {part} in {line}");
         };
-        send(&[F17, SPACE, N, H, H]);
+        send(&[LEADER, N, H, H]);
         expect_taps(&[LEFT, H]);
-        expect(r#""branches":[0]"#);
         expect(r#""branches":[0]"#);
         expect(r#""layer":"nav""#);
         expect(r#""new":"nav""#);
         expect(r#""phase":"Completed""#);
         expect(r#""new":"base""#);
 
-        send(&[F17, DOWN, RIGHT, RIGHT, LEFT, RIGHT, ENTER, H]);
+        send(&[LEADER, DOWN, RIGHT, LEFT, RIGHT, ENTER, H]);
         expect_taps(&[LEFT, H]);
         expect("Started");
         expect(r#""selected":0"#);
-        expect(r#""next_keys":["n","p"]"#);
         expect(r#""layer":"nav""#);
         expect(r#""new":"nav""#);
         expect(r#""selected":0"#);
@@ -1406,19 +1399,17 @@ mod tests {
         expect("Completed");
         expect(r#""new":"base""#);
 
-        send(&[F17, SPACE, UP, RIGHT, ENTER]);
+        send(&[LEADER, UP, RIGHT, ENTER]);
         expect_taps(&[F4]);
         expect("Started");
-        expect("Advanced");
         expect(r#""selected":1"#);
         expect(r#""selected":1"#);
         expect("Completed");
-        send(&[F17, ESC, H, F17, SPACE, N, ESC, H]);
+        send(&[LEADER, ESC, H, LEADER, N, ESC, H]);
         expect_taps(&[H, H]);
         expect("Started");
         expect("Cancelled");
         expect("Started");
-        expect("Advanced");
         expect(r#""layer":"nav""#);
         expect(r#""new":"nav""#);
         expect("Cancelled");

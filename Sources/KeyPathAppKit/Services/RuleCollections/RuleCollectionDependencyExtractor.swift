@@ -45,7 +45,11 @@ struct RuleCollectionDependencyExtractor {
             )
 
         case let .sequences(config):
-            guard config.hasTrigger else { break }
+            guard !config.sequences.isEmpty else { break }
+            requirements.insert(RuleRequirement(
+                capability: .keyAlias(.leader),
+                evidence: [.configuration(field: "sequences", value: "leader")]
+            ))
             for sequence in config.sequences where sequence.isValid {
                 provides.insert(.layerActivation(RuleLayerIdentifier(sequence.targetLayer)))
             }
@@ -67,6 +71,7 @@ struct RuleCollectionDependencyExtractor {
         if collection.id == RuleCollectionIdentifier.leaderKey,
            configuredLeaderKey(in: collection) != nil
         {
+            provides.insert(.keyAlias(.leader))
             provides.insert(.layerActivation(RuleLayerIdentifier(.navigation)))
         }
 

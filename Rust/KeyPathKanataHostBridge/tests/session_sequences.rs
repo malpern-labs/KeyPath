@@ -5,7 +5,7 @@ use kanata_state_machine::{Kanata, OsCode, ValidatedArgs};
 // Each test binary has its own Kanata capture table. This read-only fixture is
 // generated and checked by ConfigGoldenFileTests.testSequences_Golden.
 #[test]
-fn generated_and_handwritten_sequences_share_a_trigger() {
+fn generated_and_handwritten_sequences_share_the_leader() {
     use OsCode::*;
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../Tests/KeyPathTests/Integration/GoldenConfigs/sequences.kbd");
@@ -36,46 +36,42 @@ fn generated_and_handwritten_sequences_share_a_trigger() {
             .map(|e| e.code)
             .collect::<Vec<_>>()
     };
-    let prefix = || {
-        tap(KEY_F17);
-        tap(KEY_SPACE);
-    };
     const LEFT: u32 = 80;
     const H: u32 = 11;
     const N: u32 = 17;
     const F4: u32 = 61;
 
-    prefix();
+    tap(KEY_RIGHTCTRL);
     tap(KEY_N);
     tap(KEY_H);
     tap(KEY_H);
     assert_eq!(presses(), [LEFT, H]);
 
-    prefix();
+    tap(KEY_RIGHTCTRL);
     tap(KEY_P);
     assert_eq!(presses(), [F4]);
 
-    prefix();
+    tap(KEY_RIGHTCTRL);
     tap(KEY_Q);
     tap(KEY_H);
     assert_eq!(presses(), [H]);
 
-    prefix();
+    tap(KEY_RIGHTCTRL);
     wait(600);
     tap(KEY_N);
     tap(KEY_H);
     assert_eq!(presses(), [N, H]);
 
-    prefix();
+    tap(KEY_RIGHTCTRL);
     tap(KEY_N);
     wait(5100);
     tap(KEY_H);
     assert_eq!(presses(), [H]);
 
-    input(KEY_SPACE, KeyValue::Press);
+    input(KEY_RIGHTCTRL, KeyValue::Press);
     wait(225);
     tap(KEY_H);
-    input(KEY_SPACE, KeyValue::Release);
+    input(KEY_RIGHTCTRL, KeyValue::Release);
     tap(KEY_H);
     assert_eq!(presses(), [LEFT, H]);
     assert_eq!(runtime.lock().layout.b().keycodes().count(), 0);

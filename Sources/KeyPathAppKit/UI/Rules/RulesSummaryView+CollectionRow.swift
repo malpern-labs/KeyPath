@@ -77,8 +77,6 @@ struct ExpandableCollectionRow: View {
     var onUpdateChordGroupsConfig: ((ChordGroupsConfig) -> Void)?
     /// For chordGroups style: callback to open modal
     var onOpenChordGroupsModal: (() -> Void)?
-    /// For sequences style: callback to update config
-    var onUpdateSequencesConfig: ((SequencesConfig) -> Void)?
     /// For sequences style: callback to open modal
     var onOpenSequencesModal: (() -> Void)?
     /// For layerPresetPicker style: callback to select a layer preset
@@ -564,10 +562,6 @@ struct ExpandableCollectionRow: View {
                     // Sequences: Multi-key sequences that trigger layers
                     let config = coll.configuration.sequencesConfig ?? SequencesConfig()
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("Tap the trigger, then enter a sequence to use a layer for one key press.")
-                            .font(.subheadline)
-                            .foregroundColor(.secondary)
-
                         if config.sequences.isEmpty {
                             Text("No sequences configured yet")
                                 .font(.caption)
@@ -576,7 +570,7 @@ struct ExpandableCollectionRow: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 ForEach(config.sequences.prefix(3)) { sequence in
                                     HStack {
-                                        Text(config.shortcutLabel(for: sequence))
+                                        Text(sequence.prettyKeys)
                                             .font(.caption)
                                             .foregroundColor(.primary)
                                         Image(systemName: "arrow.right")

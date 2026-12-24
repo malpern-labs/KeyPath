@@ -1,7 +1,7 @@
 ---
 layout: default
 title: "Choose Your Leader Key"
-description: "Choose Space, Caps Lock, Tab, or Backtick to enter your navigation layer."
+description: "Choose one key for navigation and shortcut paths."
 theme: parchment
 header_image: header-leader-key.jpg
 permalink: /guides/leader-key/
@@ -10,22 +10,21 @@ permalink: /guides/leader-key/
 
 # Choose Your Leader Key
 
-Your Leader key is the starting key for KeyPath layers. It is
-Space by default. If Space doesn't feel right, you can switch to Caps Lock, Tab,
-or Backtick. One change here updates navigation, numpad, symbols, function keys,
-window snapping, and every other Leader-based layer at once.
+Choose one key for Navigation and [shortcut paths]({{ '/guides/sequences/' | relative_url }}).
+Leader is off until you enable it in **Settings → Rules → Leader Key**.
+Space is the initial choice.
 
----
+## How to use it
 
-## What Is the Leader Key?
+With Vim Navigation enabled, **hold Leader and press H** to move the
+cursor left. You can also reach a deeper layer, such as **S** for symbols
+or **F** for function keys.
 
-The Leader key is the single key you hold to enter the navigation layer. From there, you either use navigation directly (H/J/K/L for arrows) or press a second key to reach a deeper layer (S for symbols, F for function keys, ; for numpad).
-
-Think of it as the front door to all your keyboard shortcuts. Every layer pack that says "Hold Space →" is really saying "Hold your Leader key →."
-
-Prefer pressing one key at a time? [Sequences]({{ '/guides/sequences/' | relative_url }})
-let you tap a dedicated key, release it, then type a shortcut. You can use
-either gesture on its own. You never have to press both starting keys.
+Prefer one key at a time? Add the Navigation preset in **Sequences**.
+Tap a dedicated Leader such as Right Control, then type **N → H**.
+If you use Space, Tab or Backtick instead, hold it and release it on its
+own to start the path. This keeps quick taps available for typing.
+You only enter **N** in the sequence editor. **H** comes from Navigation.
 
 Leader opens a layer.
 Hyper combines Control, Option, Command, and Shift into one modifier. Apps
@@ -40,7 +39,9 @@ rule may offer Leader or Hyper as its activation method.
 | Key | Why you'd pick it |
 |-----|-------------------|
 | **␣ Space** (default) | Easiest thumb access. Tap for space, hold for layers. Most people start here. |
-| **⇪ Caps Lock** | Dedicated modifier — no conflict with typing. Great if you never use Caps Lock anyway. |
+| **⇪ Caps Lock** | Tap to start a path if you have sequences. This replaces Caps Lock. |
+| **⌃ Right Control** | Tap to start a path. Left Control stays available as a modifier. |
+| **⌥ Right Option** | Tap to start a path. Left Option stays available for typing special characters. |
 | **⇥ Tab** | Left pinky access. Tap for Tab, hold for layers. Good for Vim users who want Space untouched. |
 | **` Backtick** | Upper-left corner. Rarely used in normal typing. Tap for backtick, hold for layers. |
 
@@ -51,7 +52,7 @@ rule may offer Leader or Hyper as its activation method.
 1. Open KeyPath and click the gear icon to open the inspector panel
 2. Go to the **Rules** tab
 3. Find **Leader Key** in the list (look for the hand icon)
-4. Select your preferred key from the picker
+4. Enable **Leader Key** and choose your preferred key
 
 The change takes effect immediately — all layers that use the Leader key update automatically. No need to individually reconfigure each pack.
 
@@ -59,7 +60,7 @@ The change takes effect immediately — all layers that use the Leader key updat
 
 ## How It Affects Other Packs
 
-The Leader key setting is global. Changing it from Space to Caps Lock means:
+If you choose Caps Lock, these shortcuts follow it wherever you’ve enabled their rules.
 
 - **Vim Navigation**: Hold Caps Lock + H/J/K/L for arrows (instead of Space)
 - **Window Snapping**: Hold Caps Lock → W → window actions
@@ -99,14 +100,12 @@ Cons: Awkward reach from the home row. You'll need to hold an unusual key.
 
 ---
 
-## Combining with Caps Lock Remap
+## Avoid overlapping shortcuts
 
-If you set Leader to **Caps Lock**, you probably also want the **Caps Lock Remap** pack configured with a tap action (like Escape or Backspace). That way:
-
-- **Tap Caps Lock** → Escape (or your chosen action)
-- **Hold Caps Lock** → Leader key (activates all layers)
-
-This is the "Caps Lock does everything" setup that many keyboard enthusiasts use.
+Choose either **Caps Lock Remap** or **Caps Lock** as Leader. Each needs
+the same physical key. To keep Caps Lock for Escape or Hyper, choose a
+different Leader. Likewise, choosing Right Control or Right Option for
+sequences replaces that key’s modifier function.
 
 ---
 
@@ -126,7 +125,7 @@ To see the shortcuts sooner, adjust **Show hints after** in **On-Screen Hints**.
 
 ### I want a key that's not in the list
 
-Currently the four options (Space, Caps Lock, Tab, Backtick) are the supported leaders. These were chosen for ergonomics and compatibility with the layer system.
+Choose from Space, Caps Lock, Tab, Backtick, Right Control and Right Option in Rules.
 
 ---
 

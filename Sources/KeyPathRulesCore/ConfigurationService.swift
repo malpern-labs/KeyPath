@@ -624,11 +624,12 @@ public final class ConfigurationService {
     @MainActor
     package func stageAppKeymapChange(
         store: AppKeymapStore,
+        preferenceDefaults: UserDefaults = RecoverableRuleWrite.PreferenceDefaults.canonical,
         mutationPermit: ConfigurationOperationGate.Permit,
         mutate: @MainActor @Sendable (inout [AppKeymap]) throws -> Void
     ) async throws -> AppKeymapWrite {
         try await operationGate.withOperation(using: mutationPermit) { @MainActor [self] permit in
-            try await recoverPendingRuleWrite(collectionStore: ruleCollectionStore, customStore: customRulesStore, mutationPermit: permit)
+            try await recoverPendingRuleWrite(collectionStore: ruleCollectionStore, customStore: customRulesStore, mutationPermit: permit, preferenceDefaults: preferenceDefaults)
             try await recoverPendingAppKeymapWrite(store: store, mutationPermit: permit)
             let files = await appKeymapWriteFiles(store: store)
             let before = try await snapshotRuleFiles(files)
@@ -644,9 +645,9 @@ public final class ConfigurationService {
                 throw AppConfigError.validationFailed(errors: [String(localized: "Rule collections could not be read completely; repair them before saving app-specific rules")])
             }
             let rules = try await customRulesStore.loadForMutation()
-            let leaderKeyPreference = persistedLeaderPreference(in: RecoverableRuleWrite.PreferenceDefaults.canonical)
+            let leaderKeyPreference = persistedLeaderPreference(in: preferenceDefaults)
             let persistedInputs = try await persistedGlobalRuleGenerationInputs(
-                preferenceDefaults: RecoverableRuleWrite.PreferenceDefaults.canonical
+                preferenceDefaults: preferenceDefaults
             )
             // Refuse a lossy regeneration, including manual edits to a generated file.
             // A generated header alone does not prove that the visual editor owns it.
@@ -1091,6 +1092,7 @@ public final class ConfigurationService {
 
         // Resolve the leader before checking conflicts; it participates in admission.
         let leaderKeyPref = leaderKeyPreference
+            ?? persistedLeaderPreference(in: preferenceDefaults)
             ?? fallbackLeaderPreference?()
             ?? persistedLeaderPreference(in: RecoverableRuleWrite.PreferenceDefaults.canonical)
             ?? .default
@@ -1109,7 +1111,7 @@ public final class ConfigurationService {
         let combinedCollections = RuleCollectionDeduplicator.dedupe(collectionsForConfig)
         let mappings = combinedCollections.enabledMappings()
         let preservedChordGroups = loadPreservedChordGroups()
-        try KanataConfiguration.validateSequences(combinedCollections, appSpecificKeys: generationInputs.appSpecificKeys)
+        try KanataConfiguration.validateSequences(combinedCollections, leader: leaderKeyPref, appSpecificKeys: generationInputs.appSpecificKeys)
         let preservedSequences = try loadPreservedSequences()
 
         let layoutID = UserDefaults.standard.string(forKey: LayoutPreferences.layoutIdKey)

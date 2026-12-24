@@ -43,6 +43,7 @@ extension KanataConfiguration {
     package static func buildCollectionBlocks(
         from collections: [RuleCollection],
         leaderKeyPreference: LeaderKeyPreference?,
+        sequences: SequencesConfig? = nil,
         navActivationMode: ContextHUDTriggerMode = .tapToToggle,
         navHoldDelayMs: Int = 200,
         connectedDevices: [ConnectedDevice] = [],
@@ -60,10 +61,16 @@ extension KanataConfiguration {
         let oneShotPauseMs = 10
         let navHoldTimeoutToken = navHoldDelayMs == 200 ? "$hold-timeout" : "\(navHoldDelayMs)"
 
+        let leaderMode = leaderKeyPreference?.navigationMode(navActivationMode, sequences: sequences) ?? navActivationMode
+
         // Generate primary leader key alias from system preference (independent of collections)
         if let pref = leaderKeyPreference, pref.enabled {
             let tapKey = KanataKeyConverter.convertToKanataKey(pref.key)
-            let tapOutput = tapKey
+            let sequence = sequences.map { "(sequence \($0.clampedPauseLimitMs) hidden-suppressed)" }
+            let tapOutput = pref.opensSequencesOnTap ? (sequence ?? tapKey) : tapKey
+            // A quick re-press must still be able to hold Leader after a
+            // literal tap, even when typing and entering a path back to back.
+            let tapTimeout = sequence == nil ? "$tap-timeout" : "0"
             let layerName = pref.targetLayer.kanataName
             let aliasName = aliasSafeName(layer: pref.targetLayer, key: tapKey)
 
@@ -82,24 +89,30 @@ extension KanataConfiguration {
             // Inserted as trailing option inside the tap-hold, before the closing paren.
             let idleSuffix = globalRequirePriorIdleMs > 0 ? "\n    (require-prior-idle 0)" : ""
 
-            let definition = if pref.targetLayer == .navigation {
-                switch navActivationMode {
-                case .holdToShow:
-                    // Hold-to-show: layer deactivates on key release (standard layer-while-held)
-                    "(tap-hold $tap-timeout \(navHoldTimeoutToken) \(tapOutput)\n    (layer-while-held \(layerName))\(idleSuffix))"
-                case .tapToToggle:
-                    // Tap-to-toggle: layer stays active until next key (one-shot)
-                    "(tap-hold $tap-timeout \(navHoldTimeoutToken) \(tapOutput)\n    (multi\n      (one-shot-pause-processing \(oneShotPauseMs))\n      (one-shot-press \(oneShotTimeoutMs) (layer-while-held \(layerName))))\(idleSuffix))"
-                }
+            let delay = pref.targetLayer == .navigation ? navHoldTimeoutToken : "$hold-timeout"
+            let hold: String
+            let comment: String
+            if pref.startsSequenceOnRelease(sequences), let sequence {
+                // The outer tap-hold protects normal typing rolls. Once held,
+                // Navigation is immediate. A second key commits to Navigation
+                // and cancels the release action. A bare release starts the
+                // sequence in the same event queue, even in a type-ahead burst.
+                // 65535 is Kanata's longest hold and safely disarms on expiry.
+                hold = "(multi (layer-while-held \(layerName))\n      (tap-hold-press 0 65535 \(sequence) XX\(idleSuffix)))"
+                comment = "tap: \(tapKey)  hold: \(pref.targetLayer.configName) layer  release alone: sequences"
             } else {
-                // Standard tap-hold for primary leader key (always from base layer)
-                "(tap-hold $tap-timeout $hold-timeout \(tapOutput)\n    (layer-while-held \(layerName))\(idleSuffix))"
+                if pref.targetLayer == .navigation, leaderMode == .tapToToggle {
+                    hold = "(multi\n      (one-shot-pause-processing \(oneShotPauseMs))\n      (one-shot-press \(oneShotTimeoutMs) (layer-while-held \(layerName))))"
+                } else {
+                    hold = "(layer-while-held \(layerName))"
+                }
+                comment = "tap: \(sequence == nil ? tapKey : "sequences")  hold: \(pref.targetLayer.configName) layer"
             }
 
             aliasDefinitions.append(AliasDefinition(
                 aliasName: aliasName,
-                definition: definition,
-                comment: "tap: \(tapOutput)  hold: \(pref.targetLayer.configName) layer"
+                definition: "(tap-hold \(tapTimeout) \(delay) \(tapOutput)\n    \(hold)\(idleSuffix))",
+                comment: comment
             ))
 
             let entry = LayerEntry(
@@ -119,7 +132,7 @@ extension KanataConfiguration {
         let activationPlan = makeLayerActivationPlan(
             collections: collections,
             leaderKeyPreference: leaderKeyPreference,
-            navActivationMode: navActivationMode
+            navActivationMode: leaderMode
         )
         let activatorKeysBySourceLayer = activationPlan.activatorKeysBySourceLayer
         let hyperLinkedLayerInfos = activationPlan.hyperLinkedLayerInfos
@@ -202,7 +215,7 @@ extension KanataConfiguration {
                 // This allows quick entry to nested layers without requiring hold
                 let definition = if activator.sourceLayer == .base {
                     if activator.targetLayer == .navigation {
-                        switch navActivationMode {
+                        switch leaderMode {
                         case .holdToShow:
                             // Hold-to-show: layer deactivates on key release (standard layer-while-held)
                             "(tap-hold $tap-timeout \(navHoldTimeoutToken) \(tapOutput)\n    (layer-while-held \(layerName)))"
@@ -250,6 +263,8 @@ extension KanataConfiguration {
 
             // Handle special display styles: generate mappings from config
             let effectiveMappings = effectiveMappings(for: collection, globalRequirePriorIdleMs: globalRequirePriorIdleMs)
+            // Sequence actions live in defseq and on Leader, with no base key of their own.
+            if case .sequences = collection.configuration, effectiveMappings.isEmpty { continue }
 
             var regularMappings: [KeyMapping] = []
             let chordCountBefore = chordMappings.count
@@ -557,8 +572,6 @@ extension KanataConfiguration {
             generateHomeRowLayerTogglesMappings(from: config, priorIdleOverrideMs: idleOverride(config.timing))
         case let .chordGroups(config):
             generateChordGroupsMappings(from: config)
-        case let .sequences(config):
-            collection.mappings + [config.triggerMapping(id: collection.id)].compactMap { $0 }
         case .tapHoldPicker:
             generateTapHoldPickerMappings(from: collection)
         case .layerPresetPicker:
@@ -571,7 +584,7 @@ extension KanataConfiguration {
             config.perKeyOverrides.map { override in
                 KeyMapping(input: override.key, action: .keystroke(key: override.key))
             }
-        case .list, .table, .singleKeyPicker:
+        case .list, .table, .singleKeyPicker, .sequences:
             collection.mappings
         }
     }

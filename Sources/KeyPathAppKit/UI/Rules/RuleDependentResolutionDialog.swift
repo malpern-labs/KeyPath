@@ -74,6 +74,8 @@ struct RuleDependentResolutionDialogModel: Equatable, Sendable {
             String(localized: "\(consumerName) uses \(providerName) to enter the \(RulePrerequisiteDialogModel.displayName(layer.rawValue)) layer.")
         case let .keyAlias(alias):
             switch alias {
+            case .leader:
+                String(localized: "\(consumerName) starts with \(providerName).")
             case .hyper:
                 String(localized: "\(consumerName) uses \(providerName) for the Hyper key.")
             }

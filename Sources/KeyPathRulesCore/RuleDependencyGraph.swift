@@ -31,6 +31,7 @@ public struct RuleLayerIdentifier: RawRepresentable, Hashable, Sendable {
 /// Named aliases that one rule can expose for another rule to consume.
 public enum RuleKeyAlias: String, Hashable, Sendable {
     case hyper
+    case leader
 }
 
 /// A typed unit of rule behavior that can be provided or required.

@@ -57,4 +57,5 @@ struct ChordGroupsEditState: Identifiable {
 struct SequencesEditState: Identifiable {
     let id = UUID()
     let collection: RuleCollection
+    var draft: SequencesConfig?
 }
