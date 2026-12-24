@@ -56,6 +56,14 @@ enum DuplicateAppDetector {
         return paths
     }
 
+    /// The copies that are safe to remove. The one in Applications stays, or the
+    /// running one when there is none there; the running copy is never offered.
+    static func removableCopies(_ copies: [String], running: String = Bundle.main.bundlePath) -> [String] {
+        let installed = "/Applications/KeyPath.app"
+        guard copies.contains(installed) || copies.contains(running) else { return [] }
+        return copies.filter { $0 != installed && $0 != running }
+    }
+
     private static func spotlightAppCopies(
         runner: any SubprocessRunning,
         fallbackPaths: @Sendable () -> [String]

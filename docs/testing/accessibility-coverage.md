@@ -61,6 +61,7 @@ KeyPath now has comprehensive accessibility identifiers across all major screens
 | Fix It Button | `status-fix-it-button` | Fix system issues |
 | Service Toggle | `status-service-toggle` | Kanata Service |
 | Status Action Buttons | `status-action-[action-name]` | [Action title] |
+| Move Extra Copies to Trash | `settings-remove-duplicates-button` | Move extra copies to Trash |
 
 #### Rules Tab
 | Element | Identifier | Label |
@@ -77,7 +78,6 @@ KeyPath now has comprehensive accessibility identifiers across all major screens
 | Cleanup & Repair Button | `settings-cleanup-repair-button` | Cleanup and Repair |
 | Uninstall Helper Button | `settings-uninstall-helper-button` | Uninstall Privileged Helper |
 | Reset Everything Button | `settings-reset-everything-button` | Reset Everything |
-| Remove Duplicates Button | `settings-remove-duplicates-button` | Remove Extra Copies |
 
 ### ✅ Keyboard Overlay
 

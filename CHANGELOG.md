@@ -60,6 +60,8 @@ shortcuts, a tree to keep them in, and a HUD for when your mind goes blank.
 - KeyPath no longer suggests Home Row Mods timing changes from everyday typing,
   because it can't tell which key you meant.
 - The remapping engine is now based on Kanata 1.13.
+- If your Mac has extra copies of KeyPath, Status lists them and can move them
+  to the Trash right there.
 
 ### Fixed
 
