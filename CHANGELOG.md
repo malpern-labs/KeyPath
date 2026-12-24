@@ -39,6 +39,9 @@ easier Home Row Mods.
 - **Sequences start with your Leader key.** With Right Control, Right Option or
   Caps Lock as Leader, tap it and type the path. With Space, Tab or Backtick,
   hold it and release it on its own first. A quick tap still types normally.
+- **Sequences saved in 1.5.2 now work.** They had no effect before. A Space at
+  the start is replaced by your Leader key, so Space, W becomes Leader → W. A
+  sequence that opens a layer you turned off waits until you turn it back on.
 - **Settings → General → On-Screen Hints** now controls both layer and shortcut
   hints. If you had changed when the shortcut list appears, check it there.
 - Caps Lock keyboard options and Caps Word moved to **Settings → Rules**.
