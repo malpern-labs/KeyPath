@@ -93,8 +93,9 @@ five seconds unless you start browsing with the arrows.
 
 Changes under **N** apply only to this path. Holding Leader and pressing
 **H** still uses the original mapping. Select the link and choose
-**Restore Linked Shortcuts** to remove its local changes. To turn a
-linked layer off, change or remove its link first.
+**Restore Linked Shortcuts** to remove its local changes. If you
+turn the linked layer off, its shortcuts wait until you turn it back on.
+Your other shortcuts keep working.
 
 [Quick Launcher]({{ '/guides/quick-launcher/' | relative_url }}) keeps its
 own editor and grid. To put a single app in a group, use **Add Shortcut**
