@@ -139,8 +139,9 @@ Start with **500 ms**. The timer starts when you release Leader and
 restarts after each matching key. Click the timer in the editor to
 adjust **Pause between keys** from 300 ms to 2 seconds.
 An unmatched key or a pause beyond the limit cancels the incomplete
-sequence. The keys you entered stay out of the current app. Start again
-with Leader.
+sequence. The app won’t receive those keys, even if you hold one past
+the timeout. Release the key to type it normally again, or tap Leader
+to start a new sequence.
 
 ## Keep handwritten shortcuts
 
