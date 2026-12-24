@@ -55,8 +55,9 @@ This takes precedence over keeping Navigation active for one more key,
 which would otherwise intercept the first path key.
 
 The separate trigger from the pre-release editor is retired. Its stored
-value is ignored. No migration strips a leading Space or changes any other
-path key. A saved Space followed by N still requires both keys after Leader.
+value is ignored. Paths saved by 1.5.2 lose the leading Space that stood for
+Leader, unless the shorter path would clash with another. Paths saved since then
+keep every key. See [updating from 1.5.2](../bugs/2026-12-23-sequence-generation.md#updating-from-152).
 Ordinary F17 mappings and handwritten bindings remain independent.
 
 Kanata resolves both gestures inline with the rest of its event queue.

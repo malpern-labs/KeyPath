@@ -9,18 +9,26 @@ Versioning once public release tags are established.
 
 ## [1.6.0]
 
-One Leader key for all your shortcuts, hints when you forget the next key, and
-easier Home Row Mods.
+You only have so many keys, and even fewer spare brain cells for remembering
+what they do. This release helps with both: one Leader key to start your
+shortcuts, a tree to keep them in, and a HUD for when your mind goes blank.
 
 ### Added
 
-- **Leader shortcuts.** Choose one Leader key, then type a short path such as
-  **Leader → E → C** for Copy. In **Settings → Rules → Sequences → Edit Tree…**
-  you can group shortcuts, search, move whole branches and undo. **Try It**
-  lets you practice a path without running anything.
-- **Next-key hints.** Pause in the middle of a path to see the keys you can
-  press next. Browse with the arrow keys, press Return to choose or Esc to
-  cancel. If you know the path, type straight through and the action runs at once.
+- **Leader shortcuts.** Choose one Leader key, then spell out what you want.
+  Add the ready-made Editing group and **Leader → E → C** copies, while
+  **Leader → E → V** pastes. E is for Editing, so there's a fighting chance
+  you'll remember it.
+- **The shortcut HUD.** Forgot the next key? Just hesitate. A small list shows
+  the keys you can press next. Browse with the arrow keys, press Return to
+  choose, or press Esc and pretend it never happened. If you know the path, type
+  straight through. The action runs without waiting for the list.
+- **The tree editor.** See every Leader shortcut in one place, with a preview of
+  the HUD beside it. Group shortcuts, search by name or path, change a key by
+  pressing the new one, or drag a whole branch somewhere better. You can link a
+  layer such as Navigation and adjust its keys for that path alone. Undo has your
+  back, and **Try It** lets you rehearse without running anything, so practicing
+  Paste won't paste. Open **Settings → Rules → Sequences → Edit Tree…**
 - **Home Row Mods presets.** Start with **Just Command**, **Shortcuts** or
   **Full Home Row**, and switch later without losing your timing.
 - **Tune Typing** for Home Row Mods on US QWERTY. Practice a few prompts, compare
