@@ -1323,11 +1323,13 @@
 
     ],
     "name" : "Sequences",
-    "summary" : "Start with your Leader key, then type a path to use a layer for one key press.",
+    "summary" : "Build a tree of Leader shortcuts and practice the paths.",
     "tags" : [
       "sequences",
       "defseq",
       "leader",
+      "leader shortcuts",
+      "tree",
       "multi-key"
     ],
     "targetLayer" : "base"

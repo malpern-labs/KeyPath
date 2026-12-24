@@ -173,6 +173,15 @@ final class ShortcutHUDTests: XCTestCase {
         }
     }
 
+    func testShortPracticePreviewPagesThroughOneChoiceAtATime() {
+        let rows = referencePage().rows
+        for index in rows.indices {
+            let layout = ShortcutLayout(rows: rows, screen: CGSize(width: 420, height: 96), isPreview: true, focus: index)
+            XCTAssertEqual(layout.columns, [index ..< (index + 1)])
+            XCTAssertEqual(layout.sheetCount, rows.count)
+        }
+    }
+
     func testHostingViewResizesWithTheCurrentPage() throws {
         let fixture = try ContextHUDPreferenceFixture()
         defer { fixture.remove() }

@@ -6,6 +6,8 @@ struct ShortcutHUDView: View {
     var pressed: Set<UInt16> = []
     var badges: [String] = []
     var embedded = false
+    var previewSize: CGSize?
+    var onChoose: ((Int) -> Void)?
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceTransparency) private var opaque
@@ -15,7 +17,8 @@ struct ShortcutHUDView: View {
     var body: some View {
         let geometry = ShortcutLayout(
             rows: page.rows,
-            screen: NSScreen.main?.visibleFrame.size ?? CGSize(width: 1280, height: 800),
+            screen: previewSize ?? NSScreen.main?.visibleFrame.size ?? CGSize(width: 1280, height: 800),
+            isPreview: previewSize != nil,
             focus: page.selection ?? page.rows.firstIndex { $0.keyCode.map(pressed.contains) == true }
         )
         let shape = RoundedRectangle(cornerRadius: 15, style: .continuous)
@@ -39,7 +42,16 @@ struct ShortcutHUDView: View {
                                     .padding(.horizontal, 10)
                                     .frame(height: 23)
                             }
-                            shortcut(row, selected: page.selection == index, geometry: geometry)
+                            if let onChoose {
+                                Button { onChoose(index) } label: {
+                                    shortcut(row, selected: page.selection == index, geometry: geometry)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("leader-preview-\(row.key)")
+                            } else {
+                                shortcut(row, selected: page.selection == index, geometry: geometry)
+                            }
                         }
                     }
                     .frame(width: geometry.columnWidth, alignment: .leading)
@@ -185,9 +197,10 @@ struct ShortcutLayout {
         compact ? 9 : 16
     }
 
-    init(rows: [ShortcutPage.Row], screen: CGSize, focus: Int? = nil) {
+    init(rows: [ShortcutPage.Row], screen: CGSize, isPreview: Bool = false, focus: Int? = nil) {
         let width = max(225, screen.width - 80)
-        let height = max(80, screen.height - 144)
+        // The in-editor preview only needs margins for padding, shadow and pagination.
+        let height = isPreview ? max(45, screen.height - 64) : max(80, screen.height - 144)
         compact = rows.count > 20
         keyWidth = min(80, max(32, CGFloat(rows.map(\.key.count).max() ?? 1) * 9 + 12))
         let labelWidth = rows.map { max(CGFloat($0.title.count) * 8.7, CGFloat($0.detail?.count ?? 0) * 5.7) }.max() ?? 0

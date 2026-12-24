@@ -125,7 +125,10 @@ extension LiveKeyboardOverlayView {
         .onChange(of: isEditingLayer, initial: true) { _, editing in
             assignmentSwapSource = nil
             assignmentFeedback = nil
-            viewModel.selectEditingLayer(editing ? viewModel.currentLayerName : nil)
+            let layer = viewModel.currentLayerName
+            // Customizations to a temporary layer belong to the tree editor.
+            let editableLayer = SequenceDefinition.isPathLayer(layer) ? "base" : layer
+            viewModel.selectEditingLayer(editing ? editableLayer : nil)
         }
     }
 

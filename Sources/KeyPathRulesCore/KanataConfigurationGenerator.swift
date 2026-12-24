@@ -126,11 +126,14 @@ public struct KanataConfiguration: Sendable {
         // layer references is inert and absent from Kanata's parsed action tree,
         // so validating that tree would otherwise miss unsupported app outputs.
         let existingSources = Set(rawBlocks.flatMap { $0.entries.map { $0.sourceKey.lowercased() } })
-        let appOnlyEntries = inputs.appSpecificKeys.subtracting(existingSources).sorted().map { key in
+        let customPaths = sequencesConfig?.destinations.filter { !$0.bindings.isEmpty && $0.isValid } ?? []
+        let extraInputs = customPaths.isEmpty ? Set<String>() : Set(customPaths.flatMap(\.bindings.keys))
+            .subtracting(existingSources.union(inputs.appSpecificKeys).map(SequenceDefinition.normalizedToken))
+        let appOnlyEntries = inputs.appSpecificKeys.union(extraInputs).subtracting(existingSources).sorted().map { key in
             LayerEntry(sourceKey: key, baseOutput: key, layerOutputs: [:])
         }
         let appOnlyBlocks = appOnlyEntries.isEmpty ? [] : [CollectionBlock(
-            metadata: ["  ;; === App-Specific Inputs ==="], entries: appOnlyEntries
+            metadata: [extraInputs.isEmpty ? "  ;; === App-Specific Inputs ===" : "  ;; === Additional Inputs ==="], entries: appOnlyEntries
         )]
         let blocks = deduplicateBlocks(rawBlocks + appOnlyBlocks)
         let enabledNames = enabledCollections.map(\.name).joined(separator: ", ")
@@ -194,14 +197,31 @@ public struct KanataConfiguration: Sendable {
         }
         let baseLayerBlock = renderLayerBlock(name: RuleCollectionLayer.base.kanataName, blocks: blocks, valueProvider: baseOutput)
         let hasCapsInput = blocks.contains { $0.entries.contains { $0.sourceKey == "caps" } }
+        // Read the fully resolved alias, including variants and device routing.
+        // A customized path gets its own one-shot layer. The original layer
+        // remains the target for a held Leader and any other linked paths.
         let additionalLayerBlocks = extraLayers.map { layer in
             renderLayerBlock(name: layer.kanataName, blocks: blocks) { entry in
-                if let output = entry.layerOutputs[layer] { return output }
-                // Generated layers fall back to the base action. Make that
-                // action explicit for managed Caps on every layer; unresolved
-                // transparency cannot prove the reserved F18 transport private.
-                if hasCapsInput { return baseOutput(for: entry) }
-                return "_"
+                entry.layerOutputs[layer] ?? fallback(for: entry)
+            }
+        }.joined(separator: "\n")
+        func fallback(for entry: LayerEntry) -> String {
+            // Explicit fallback is required for managed Caps on every layer.
+            hasCapsInput ? baseOutput(for: entry) : "_"
+        }
+        let pathBlocks = customPaths.compactMap { path -> String? in
+            guard let name = path.destinationLayer, let layer = path.targetLayer else { return nil }
+            let original = Dictionary(blocks.flatMap(\.entries).compactMap { entry in
+                entry.layerOutputs[layer].map { (SequenceDefinition.normalizedToken(entry.sourceKey), $0) }
+            }, uniquingKeysWith: { first, _ in first })
+            let changes = path.bindings
+            return renderLayerBlock(name: name, blocks: blocks) { entry in
+                switch changes[SequenceDefinition.normalizedToken(entry.sourceKey)] {
+                case let .perform(action): action.kanataOutput
+                case let .original(key): original[key] ?? fallback(for: entry)
+                case .omit: fallback(for: entry)
+                case nil: entry.layerOutputs[layer] ?? fallback(for: entry)
+                }
             }
         }.joined(separator: "\n")
         let heldLayerMarkersBlock = renderHeldLayerMarkersBlock(holdMarkers)
@@ -252,6 +272,7 @@ public struct KanataConfiguration: Sendable {
             aliasBlock, // Must come before layers that reference aliases (e.g., @kp-ac-spc)
             baseLayerBlock,
             additionalLayerBlocks,
+            pathBlocks,
             heldLayerMarkersBlock,
             physicalShiftCapsWordBlock,
             chordsBlock,

@@ -55,6 +55,16 @@ struct ChordGroupsEditState: Identifiable {
 
 /// State for sequences editing modal
 struct SequencesEditState: Identifiable {
+    static let navigationTarget = "leader-shortcuts"
+
+    /// A pack or a direct settings link can arrive before the Rules tab appears.
+    static func requested(from userInfo: [AnyHashable: Any]?, collections: [RuleCollection]) -> Self? {
+        guard userInfo?[SettingsNavigationUserInfo.ruleCollectionTarget] as? String == navigationTarget else { return nil }
+        let id = RuleCollectionIdentifier.sequences
+        let collection = collections.first { $0.id == id } ?? RuleCollectionCatalog().defaultCollections().first { $0.id == id }
+        return collection.map { Self(collection: $0) }
+    }
+
     let id = UUID()
     let collection: RuleCollection
     var draft: SequencesConfig?

@@ -42,6 +42,7 @@ struct ShortcutPage: Equatable {
         case "window", "windows", "snap": ("rectangle.on.rectangle", .purple)
         case "media": ("music.note", .pink)
         case "symbols", "symbol", "sym": ("curlybraces", .orange)
+        case "launcher": ("square.grid.2x2", .teal)
         default: ("square.stack", .indigo)
         }
     }
@@ -52,8 +53,13 @@ struct ShortcutPage: Equatable {
         case "right", "move right", "→": "arrow.right"
         case "up", "move up", "↑": "arrow.up"
         case "down", "move down", "↓": "arrow.down"
-        case "home", "start of line": "arrow.left.to.line"
-        case "end", "end of line": "arrow.right.to.line"
+        case "home", "start of line", "line start": "arrow.left.to.line"
+        case "end", "end of line", "line end": "arrow.right.to.line"
+        case "top of document", "first line": "arrow.up.to.line"
+        case "find", "search": "magnifyingglass"
+        case "append": "text.append"
+        case "new line below", "open line below": "return"
+        case "window management": "rectangle.on.rectangle"
         case "page up", "pgup": "arrow.up.to.line"
         case "page down", "pgdn": "arrow.down.to.line"
         case "left half": "rectangle.lefthalf.filled"
@@ -66,7 +72,7 @@ struct ShortcutPage: Equatable {
         case "volume up": "speaker.wave.3.fill"
         case "volume down": "speaker.wave.1.fill"
         case "mute": "speaker.slash.fill"
-        default: fallback
+        default: KeycapSymbols.sfSymbolForAction(title) ?? fallback
         }
     }
 }
@@ -90,25 +96,43 @@ struct ShortcutCatalog {
     private struct Label {
         let title: String
         let layer: String
+        let symbol: String?
+        let branch: Bool
     }
 
-    private struct ActionLabel {
+    struct ActionLabel {
         let title: String
-        var keycap: String?
-        var detail: String?
+        var shift: String?
+        var ctrl: String?
+        var symbol: String?
+        var owner: String?
+        var ownerID: UUID?
+        var action: KeyAction?
+
+        func detail(for key: String) -> String? {
+            [shift.map { "⇧\(key) \($0)" }, ctrl.map { "⌃\(key) \($0)" }].compactMap { $0 }.nilIfEmptyJoined
+        }
     }
 
     private var paths: [String: Label] = [:]
     private var titles: [String: [String: ActionLabel]] = [:]
     private var terminalTitles: [String: [String: ActionLabel]] = [:]
+    private var originalLayers: [String: String] = [:]
 
-    init(collections: [RuleCollection] = [], defaults: UserDefaults = .standard) {
+    init(collections: [RuleCollection] = [], editing: SequencesConfig? = nil, defaults: UserDefaults = .standard) {
         let enabled = collections.filter(\.isEnabled)
-        let definitions = enabled.flatMap { $0.configuration.sequencesConfig?.sequences ?? [] }
-        let targets = Set(definitions.map(\.targetLayer.kanataName))
+        let definitions = editing?.sequences ?? enabled.flatMap { $0.configuration.sequencesConfig?.sequences ?? [] }
+        let targets = Set(definitions.compactMap { $0.targetLayer?.kanataName })
         for definition in definitions {
             let path = definition.keys.map(Self.normalized).joined(separator: " ")
-            paths[path] = Label(title: definition.name, layer: definition.targetLayer.kanataName)
+            switch definition.action {
+            case .group:
+                paths[path] = Label(title: definition.name, layer: "", symbol: "folder", branch: true)
+            case let .perform(action):
+                paths[path] = Label(title: definition.name, layer: "", symbol: Self.symbol(for: action), branch: false)
+            case let .activateLayer(layer):
+                paths[path] = Label(title: definition.name, layer: layer.kanataName, symbol: nil, branch: layer.kanataName != "launcher")
+            }
         }
         for collection in enabled where targets.contains(collection.targetLayer.kanataName) {
             let layer = collection.targetLayer.kanataName
@@ -117,18 +141,22 @@ struct ShortcutCatalog {
             let vimStyle = (isTerminal || collection.id == RuleCollectionIdentifier.vimNavigation)
                 ? VimKeyNameStyle.current(for: collection.id, defaults: defaults) : nil
             for mapping in KanataConfiguration.effectiveMappings(for: collection) {
+                guard KanataKeyConverter.chordKeys(in: mapping.input) == nil else { continue }
                 let key = Self.normalized(mapping.input)
-                let label: ActionLabel
+                var label: ActionLabel
                 if let vimStyle, let ref = VimLayerReference.presentation(forInput: key, style: vimStyle) {
                     let entry = VimLayerReference.entry(for: mapping, style: vimStyle)
-                    label = ActionLabel(title: ref.title, keycap: ref.keyLabel, detail: entry.shortcutDetail)
+                    // A Vim mnemonic like gg is not the physical key to press.
+                    label = ActionLabel(title: ref.title, shift: entry.shift?.title, ctrl: entry.ctrl?.title)
                 } else if let description = mapping.description, !description.isEmpty {
                     label = ActionLabel(title: description)
                 } else if case .rawKanata = mapping.action {
-                    continue
+                    label = ActionLabel(title: String(localized: "From config"))
                 } else {
                     label = ActionLabel(title: mapping.action.displayName)
                 }
+                label.owner = collection.name
+                label.ownerID = collection.id
                 if isTerminal {
                     terminalTitles[layer, default: [:]][key] = label
                 } else {
@@ -136,6 +164,38 @@ struct ShortcutCatalog {
                 }
             }
         }
+        for definition in definitions where !definition.bindings.isEmpty {
+            guard let layer = definition.destinationLayer, let base = definition.targetLayer?.kanataName else { continue }
+            originalLayers[layer] = base
+            var rows = titles[base, default: [:]]
+            var terminal = terminalTitles[base, default: [:]]
+            for (input, edit) in definition.bindings {
+                let key = Self.normalized(input)
+                terminal[key] = nil
+                switch edit {
+                case .omit:
+                    rows[key] = nil
+                case let .perform(action):
+                    rows[key] = ActionLabel(title: LeaderAction.title(for: action), symbol: Self.symbol(for: action), action: action)
+                case let .original(source):
+                    let old = Self.normalized(source)
+                    rows[key] = titles[base]?[old]
+                    terminal[key] = terminalTitles[base]?[old]
+                }
+            }
+            titles[layer] = rows
+            terminalTitles[layer] = terminal
+        }
+    }
+
+    func actions(for layer: String) -> [String: ActionLabel] {
+        titles[layer, default: [:]]
+    }
+
+    static func symbol(for action: KeyAction) -> String {
+        if case .launchApp = action { return "app" }
+        let choice = LeaderAction.choices.first { $0.action == action }
+        return ShortcutPage.icon(for: choice?.title ?? action.displayName, fallback: choice?.symbol ?? "bolt")
     }
 
     func page(for hint: KanataSequenceChange.Hint, inTerminal: Bool = false) -> ShortcutPage {
@@ -148,23 +208,22 @@ struct ShortcutCatalog {
         let branches = Set(hint.menu?.branches ?? [])
         page.rows = hint.nextKeys.enumerated().map { index, raw in
             let key = Self.normalized(raw)
-            var cap = Self.label(raw)
+            let cap = Self.label(raw)
             var detail: String?
             let path = paths[(prefix + [key]).joined(separator: " ")]
-            let opensList = branches.contains(index) || (hint.menu == nil && path != nil)
-            let category = ShortcutPage.category(layer ?? path?.layer ?? "")
+            let opensList = branches.contains(index) || (hint.menu == nil && path?.branch == true)
+            let category = ShortcutPage.category(layer.flatMap { originalLayers[$0] } ?? layer ?? path?.layer ?? "")
             let title: String
             let symbol: String
             if let layer {
                 let terminal = inTerminal ? terminalTitles[layer]?[key] : nil
                 let label = terminal ?? titles[layer]?[key]
                 title = label?.title ?? String(localized: "From config")
-                cap = label?.keycap ?? cap
-                detail = label?.detail
-                symbol = ShortcutPage.icon(for: title, fallback: category.symbol)
+                detail = label?.detail(for: cap)
+                symbol = label?.symbol ?? ShortcutPage.icon(for: title, fallback: category.symbol)
             } else if let path {
                 title = path.title
-                symbol = category.symbol
+                symbol = path.symbol ?? category.symbol
             } else if opensList {
                 title = String(localized: "Shortcuts")
                 symbol = "folder"
@@ -177,7 +236,7 @@ struct ShortcutCatalog {
         return page
     }
 
-    private static func normalized(_ key: String) -> String {
+    static func normalized(_ key: String) -> String {
         let name = LayerKeyMapper.normalizeKeyName(key)
         return ContextHUDViewModel.punctuationShortNames[name] ?? name
     }

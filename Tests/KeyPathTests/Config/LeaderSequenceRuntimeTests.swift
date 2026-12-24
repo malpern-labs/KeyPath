@@ -8,7 +8,8 @@ final class LeaderSequenceRuntimeTests: XCTestCase {
     private func output(
         _ key: String, _ script: String, mode: ContextHUDTriggerMode = .tapToToggle,
         withHomeRowAndChords: Bool = false,
-        managedPaths: [SequenceDefinition] = [.navigationPreset]
+        managedPaths: [SequenceDefinition] = [.navigationPreset],
+        includeModifierReleases: Bool = false
     ) async throws -> [String] {
         let simulator = try SimulatorService.forTesting(simulatorPath: SimulatorFixture.requirePath())
         let nav = RuleCollection(
@@ -44,8 +45,10 @@ final class LeaderSequenceRuntimeTests: XCTestCase {
         }
         let result = try await simulator.simulateRaw(simContent: script + " t:100", configPath: simulatorConfig(config))
         return result.events.compactMap { event -> String? in
-            guard case let .output(_, .press, key) = event else { return nil }
-            return key
+            guard case let .output(_, action, key) = event else { return nil }
+            if action == .press { return key }
+            if includeModifierReleases, action == .release, ["lmet", "lsft"].contains(key) { return "release \(key)" }
+            return nil
         }
     }
 
@@ -121,6 +124,61 @@ final class LeaderSequenceRuntimeTests: XCTestCase {
         d:spc t:350 u:spc t:50 d:h u:h d:n u:n d:h u:h
         """, managedPaths: [])
         XCTAssertEqual(events, ["left", "n", "h"])
+    }
+
+    func testPathEditsKeepHeldNavigationOtherLinksAndHandwrittenActionsIndependent() async throws {
+        var edited = SequenceDefinition.navigationPreset
+        edited.bindings = ["h": .perform(.keystroke(key: "right")), "j": .omit, "k": .original("j")]
+        let other = SequenceDefinition(name: "Other", keys: ["o"], action: .activateLayer(.navigation))
+        // K enters defsrc only for this link. It must still type normally
+        // on the base layer, even immediately after the one-shot action.
+        let events = try await output("rctl", """
+        d:k u:k t:80
+        d:rctl u:rctl d:n u:n d:h u:h t:80
+        d:rctl u:rctl d:n u:n d:k u:k d:k u:k t:80
+        d:rctl u:rctl d:n u:n d:j u:j t:80
+        d:rctl u:rctl d:o u:o d:h u:h t:80
+        d:rctl t:340 d:h t:20 u:h t:20 u:rctl t:80
+        d:rctl u:rctl d:g u:g d:p u:p
+        """, managedPaths: [edited, other])
+        XCTAssertEqual(events, ["k", "right", "down", "k", "j", "left", "left", "f4"])
+    }
+
+    func testNamedGroupsResolveFastNestedActionsWithoutWaitingForTheHUD() async throws {
+        let events = try await output("rctl", """
+        d:rctl u:rctl d:w u:w d:t u:t d:2 u:2
+        d:rctl u:rctl d:w u:w d:h u:h
+        d:rctl u:rctl d:g u:g d:p u:p
+        """, managedPaths: [
+            .init(name: "Windows", keys: ["w"], action: .group),
+            .init(name: "Thirds", keys: ["w", "t"], action: .group),
+            .init(name: "Up", keys: ["w", "t", "2"], action: .perform(.keystroke(key: "up"))),
+            .init(name: "Left", keys: ["w", "h"], action: .perform(.keystroke(key: "left"))),
+        ])
+        XCTAssertEqual(events, ["up", "left", "f4"])
+    }
+
+    func testEditingChordsCanReuseSuppressedKeysWithoutModifyingTheNextLetter() async throws {
+        // No idle time after each command. The last path still has C held
+        // when the matcher consumes P.
+        let events = try await output("rctl", """
+        d:rctl u:rctl d:w u:w d:c u:c d:v u:v
+        d:rctl u:rctl d:w u:w d:v u:v d:k u:k
+        d:rctl u:rctl d:w u:w d:z u:z d:k u:k
+        d:rctl u:rctl d:c d:p u:c u:p d:k u:k
+        """, managedPaths: [
+            .init(name: "Work", keys: ["w"], action: .group),
+            .init(name: "Copy", keys: ["w", "c"], action: .perform(.keystroke(key: "M-c"))),
+            .init(name: "Paste", keys: ["w", "v"], action: .perform(.keystroke(key: "M-v"))),
+            .init(name: "Redo", keys: ["w", "z"], action: .perform(.keystroke(key: "M-S-z"))),
+            .init(name: "Other Copy", keys: ["c", "p"], action: .perform(.keystroke(key: "M-c"))),
+        ], includeModifierReleases: true)
+        XCTAssertEqual(events, [
+            "lmet", "c", "release lmet", "v",
+            "lmet", "v", "release lmet", "k",
+            "lmet", "lsft", "z", "release lmet", "release lsft", "k",
+            "lmet", "c", "release lmet", "k",
+        ])
     }
 
     func testTimeoutStartsWhenLeaderIsReleased() async throws {

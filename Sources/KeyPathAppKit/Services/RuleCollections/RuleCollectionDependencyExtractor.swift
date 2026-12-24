@@ -45,13 +45,15 @@ struct RuleCollectionDependencyExtractor {
             )
 
         case let .sequences(config):
-            guard !config.sequences.isEmpty else { break }
+            guard !config.destinations.isEmpty else { break }
             requirements.insert(RuleRequirement(
                 capability: .keyAlias(.leader),
                 evidence: [.configuration(field: "sequences", value: "leader")]
             ))
             for sequence in config.sequences where sequence.isValid {
-                provides.insert(.layerActivation(RuleLayerIdentifier(sequence.targetLayer)))
+                if let layer = sequence.targetLayer {
+                    provides.insert(.layerActivation(RuleLayerIdentifier(layer)))
+                }
             }
 
         case let .tapHoldPicker(config):

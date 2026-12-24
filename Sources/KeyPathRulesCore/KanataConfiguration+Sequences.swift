@@ -7,11 +7,25 @@ extension KanataConfiguration {
     /// Kanata taps the virtual destination. A momentary layer would disappear
     /// immediately. Consume it on the next press, with a finite escape timeout.
     static func renderSequenceActions(_ config: SequencesConfig?) -> String {
-        guard let config, !config.sequences.isEmpty, config.sequences.allSatisfy(\.isValid) else { return "" }
-        let destinations = config.sequences.map {
-            "  \($0.virtualKey) (one-shot-press 5000 (layer-while-held \($0.targetLayer.kanataName)))"
+        guard let config, !config.destinations.isEmpty, config.sequences.allSatisfy(\.isValid) else { return "" }
+        let destinations = config.destinations.compactMap { path -> String? in
+            if case let .perform(action) = path.action {
+                let output = action.kanataOutput
+                // Kanata still counts suppressed path keys as down in the
+                // matching tick. W C → M-c would otherwise send Command
+                // alone. A single tap resolves on the next engine tick,
+                // keeping the entire chord ahead of the next queued key.
+                if case .keystroke = action, let key = output.split(separator: "-").last,
+                   path.kanataKeys.contains(String(key))
+                {
+                    return "  \(path.virtualKey) (tap-dance 1 (\(output)))"
+                }
+                return "  \(path.virtualKey) \(output)"
+            }
+            guard let layer = path.destinationLayer else { return nil }
+            return "  \(path.virtualKey) (one-shot-press 5000 (layer-while-held \(layer)))"
         }
-        let paths = config.sequences.map {
+        let paths = config.destinations.map {
             "  \($0.virtualKey) (\($0.kanataKeys.joined(separator: " ")))"
         }
         let body = (["(defvirtualkeys"] + destinations + [")", "(defseq"] + paths + [")"]).joined(separator: "\n")
@@ -52,9 +66,14 @@ extension KanataConfiguration {
         }
         let layers = sequenceLayers(in: enabled)
         for sequence in config.sequences {
-            let layer = sequence.targetLayer
+            guard let layer = sequence.targetLayer else { continue }
             guard layers.contains(layer) else {
                 throw sequenceError(String(localized: "Enable mappings on the \(layer.displayName) layer before using it in a sequence."))
+            }
+            if let name = sequence.destinationLayer, !sequence.bindings.isEmpty,
+               layers.contains(where: { $0.kanataName == name })
+            {
+                throw sequenceError(String(localized: "A layer already uses this shortcut’s private name."))
             }
         }
     }
@@ -80,6 +99,10 @@ package struct HandwrittenSequences: Sendable {
     }
 
     package static let empty = Self(source: "")
+
+    package var paths: [KanataDefseqParser.ParsedSequence] {
+        KanataDefseqParser.parseSequences(from: String(source))
+    }
 
     func appended(to generated: String) -> String {
         guard !source.isEmpty else { return generated }

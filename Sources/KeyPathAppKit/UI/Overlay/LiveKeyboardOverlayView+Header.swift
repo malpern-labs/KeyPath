@@ -228,7 +228,7 @@ struct OverlayDragHeader: View {
 
     private var layerDisplayName: String {
         if isLauncherMode { return String(localized: "Launcher") }
-        return currentLayerName.lowercased() == "base" ? String(localized: "Base") : currentLayerName.capitalized
+        return LayerInfo.displayName(for: currentLayerName)
     }
 
     /// Whether we're in a non-base layer (including launcher mode)
@@ -412,8 +412,10 @@ struct OverlayDragHeader: View {
                 }
             }
 
-            // Also include current layer if not in list (e.g., from TCP)
-            layers.insert(currentLayerName.lowercased())
+            // A Leader shortcut's temporary path is never a selectable layer.
+            if !SequenceDefinition.isPathLayer(currentLayerName) {
+                layers.insert(currentLayerName.lowercased())
+            }
 
             await MainActor.run {
                 availableLayers = layers.sorted { a, b in

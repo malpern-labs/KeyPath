@@ -20,11 +20,12 @@ With Vim Navigation enabled, **hold Leader and press H** to move the
 cursor left. You can also reach a deeper layer, such as **S** for symbols
 or **F** for function keys.
 
-Prefer one key at a time? Add the Navigation preset in **Sequences**.
+Prefer one key at a time? Open **Sequences → Edit Tree…** and add **Navigation**.
 Tap a dedicated Leader such as Right Control, then type **N → H**.
 If you use Space, Tab or Backtick instead, hold it and release it on its
 own to start the path. This keeps quick taps available for typing.
-You only enter **N** in the sequence editor. **H** comes from Navigation.
+Expand **N** to see and edit **H**. Changing this path leaves the
+shortcut you use while holding Leader alone.
 
 Leader opens a layer.
 Hyper combines Control, Option, Command, and Shift into one modifier. Apps

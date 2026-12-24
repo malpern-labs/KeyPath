@@ -49,8 +49,13 @@ public struct SequencesConfig: Codable, Equatable, Sendable {
     package static func active(in collections: [RuleCollection], leader: LeaderKeyPreference?) -> Self? {
         guard leader?.enabled == true,
               let config = collections.lazy.filter(\.isEnabled).compactMap(\.configuration.sequencesConfig).first,
-              !config.sequences.isEmpty else { return nil }
+              !config.destinations.isEmpty else { return nil }
         return config
+    }
+
+    /// Named branches are editor metadata. Only completed paths go to Kanata.
+    package var destinations: [SequenceDefinition] {
+        sequences.filter { $0.action != .group }
     }
 
     // MARK: - Preset Factory
@@ -86,7 +91,9 @@ public struct SequencesConfig: Codable, Equatable, Sendable {
                         sequence2: seq2,
                         type: .sameKeys
                     ))
-                } else if paths[i].starts(with: paths[j]) || paths[j].starts(with: paths[i]) {
+                } else if paths[i].starts(with: paths[j]) && seq2.action != .group
+                    || paths[j].starts(with: paths[i]) && seq1.action != .group
+                {
                     // Prefix overlap (one is prefix of another) - only check if not identical
                     conflicts.append(SequenceConflict(
                         sequence1: seq1,
@@ -116,6 +123,14 @@ public struct SequenceDefinition: Codable, Equatable, Sendable, Identifiable {
     public var action: SequenceAction
     public var description: String?
 
+    /// An unmodified layer stays linked. A customized one inherits the
+    /// original mapping for every slot not mentioned here.
+    private var overrides: [String: SequenceOverride]?
+    package var bindings: [String: SequenceOverride] {
+        get { overrides ?? [:] }
+        set { overrides = newValue.isEmpty ? nil : newValue }
+    }
+
     public init(
         id: UUID = UUID(),
         name: String,
@@ -133,34 +148,71 @@ public struct SequenceDefinition: Codable, Equatable, Sendable, Identifiable {
     // MARK: - Validation
 
     public static let keyChoices = ["space"] + "abcdefghijklmnopqrstuvwxyz0123456789;,./[]-=".map(String.init)
-    private static let choicesByKey = Dictionary(uniqueKeysWithValues: keyChoices.map {
-        (KanataKeyConverter.convertToKanataKey($0), $0)
-    })
+    private static let choicesByKey = Dictionary(uniqueKeysWithValues: keyChoices.map { (sourceKey($0), $0) })
 
-    package static func keyChoice(for key: String) -> String {
-        choicesByKey[KanataKeyConverter.convertToKanataKey(key)] ?? key
+    /// Layer mappings can use a literal or the equivalent Kanata token.
+    /// Compare both spellings as the same key, including in defsrc.
+    static func normalizedToken(_ input: String) -> String {
+        switch input {
+        case "-": "min"
+        case "=": "eql"
+        default: input
+        }
     }
 
-    var kanataKeys: [String] {
-        keys.map(KanataKeyConverter.convertToKanataKey)
+    package static func sourceKey(_ input: String) -> String {
+        normalizedToken(KanataKeyConverter.convertToKanataKey(input))
+    }
+
+    package static func keyChoice(for key: String) -> String {
+        choicesByKey[sourceKey(key)] ?? key
+    }
+
+    package var kanataKeys: [String] {
+        keys.map(Self.sourceKey)
     }
 
     var virtualKey: String {
         "kp-seq-" + id.uuidString.lowercased()
     }
 
-    public var targetLayer: RuleCollectionLayer {
-        switch action {
-        case let .activateLayer(layer): RuleCollectionLayer(kanataName: layer.kanataName)
-        }
+    public var targetLayer: RuleCollectionLayer? {
+        guard case let .activateLayer(layer) = action else { return nil }
+        return RuleCollectionLayer(kanataName: layer.kanataName)
+    }
+
+    private static let pathPrefix = "kp-path-"
+
+    /// These one-shot layers are private to a shortcut. Only the engine
+    /// should see their identifier, including when it reports a layer change.
+    package static func isPathLayer(_ name: String) -> Bool {
+        name.lowercased().hasPrefix(pathPrefix) && UUID(uuidString: String(name.dropFirst(pathPrefix.count))) != nil
+    }
+
+    package var destinationLayer: String? {
+        guard let targetLayer else { return nil }
+        return bindings.isEmpty ? targetLayer.kanataName : Self.pathPrefix + id.uuidString.lowercased()
     }
 
     public var isValid: Bool {
-        let layer = targetLayer.kanataName
-        return (1 ... 5).contains(keys.count) && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && kanataKeys.allSatisfy { Self.choicesByKey[$0] != nil }
-            && layer != "base" && !layer.isEmpty
+        guard (1 ... 5).contains(keys.count), !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              kanataKeys.allSatisfy({ Self.choicesByKey[$0] != nil }) else { return false }
+        switch action {
+        case .group: return keys.count < 5 && bindings.isEmpty
+        case let .perform(action): return bindings.isEmpty && LeaderAction.allows(action)
+        case .activateLayer: break
+        }
+        guard let layer = targetLayer?.kanataName, layer != "launcher" || bindings.isEmpty else { return false }
+        return layer != "base" && !layer.isEmpty
             && layer.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }
+            && bindings.allSatisfy { key, edit in
+                guard Self.choicesByKey[key] != nil else { return false }
+                switch edit {
+                case .omit: return true
+                case let .original(source): return Self.choicesByKey[source] != nil
+                case let .perform(action): return LeaderAction.allows(action)
+                }
+            }
     }
 
     /// Human-readable key sequence (e.g., "Space → W")
@@ -209,14 +261,26 @@ public struct SequenceDefinition: Codable, Equatable, Sendable, Identifiable {
 /// Action triggered by sequence completion
 public enum SequenceAction: Codable, Equatable, Sendable {
     case activateLayer(RuleCollectionLayer)
+    case group
+    case perform(KeyAction)
 
     /// Human-readable action description
     public var displayName: String {
         switch self {
         case let .activateLayer(layer):
             String(localized: "Use \(layer.displayName) for one key")
+        case .group: String(localized: "Group")
+        case let .perform(action): LeaderAction.title(for: action)
         }
     }
+}
+
+/// A moved key references the original, generated expression so Shift,
+/// device overrides and tap/hold behavior survive a change of key.
+package enum SequenceOverride: Codable, Equatable, Sendable {
+    case omit
+    case original(String)
+    case perform(KeyAction)
 }
 
 // MARK: - SequenceConflict

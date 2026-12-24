@@ -74,8 +74,97 @@ final class SequenceConfigurationTests: KeyPathTestCase {
         XCTAssertEqual(content.components(separatedBy: "(sequence 500 hidden-suppressed)").count, 2)
         let rows = KanataDefseqParser.parseSequences(from: content)
         for path in SequencesConfig.defaultPresets.sequences {
-            XCTAssertTrue(content.contains("\(path.virtualKey) (one-shot-press 5000 (layer-while-held \(path.targetLayer.kanataName)))"))
+            let layer = try XCTUnwrap(path.targetLayer)
+            XCTAssertTrue(content.contains("\(path.virtualKey) (one-shot-press 5000 (layer-while-held \(layer.kanataName)))"))
             XCTAssertTrue(rows.contains(.init(name: path.virtualKey, keys: path.kanataKeys)))
+        }
+    }
+
+    func testAllTreeActionsAndCustomLinksRoundTripBesideHandwrittenPaths() async throws {
+        let manual = ";; My edits\n(defvirtualkeys personal f4)\n(defseq personal (g p))\n"
+        try manual.write(to: file, atomically: true, encoding: .utf8)
+        let choices = LeaderAction.choices.map(\.action) + [.launchApp(name: "Fixture", bundleId: "example.fixture")]
+        XCTAssertTrue(choices.contains { if case .systemAction = $0 { true } else { false } })
+        XCTAssertTrue(choices.contains { if case .windowAction = $0 { true } else { false } })
+        XCTAssertEqual(Set(choices).count, choices.count)
+        let direct = choices.enumerated().map { index, action in
+            SequenceDefinition(name: action.displayName, keys: ["w", String(index / 10), String(index % 10)], action: .perform(action))
+        }
+        var link = SequenceDefinition.navigationPreset
+        link.bindings = ["k": .original("h"), "h": .perform(.keystroke(key: "right"))]
+        let paths = [link, .init(name: "Group", keys: ["w"], action: .group)] + direct
+        let roundTrip = try JSONDecoder().decode([SequenceDefinition].self, from: JSONEncoder().encode(paths))
+        XCTAssertEqual(roundTrip, paths)
+        let content = try await save([nav, editor(roundTrip)])
+        XCTAssertTrue(content.hasSuffix(manual))
+        XCTAssertEqual(try HandwrittenSequences.read(content).paths, [.init(name: "personal", keys: ["g", "p"])])
+        XCTAssertEqual(KanataDefseqParser.parseSequences(from: content).count, direct.count + 2)
+        let replaced = try await save([nav, editor()])
+        XCTAssertFalse(replaced.contains("kp-path-"))
+        XCTAssertTrue(replaced.hasSuffix(manual))
+    }
+
+    func testSavedTreeReopensWithGroupsLocalEditsAndHandwrittenNeighbors() async throws {
+        let manual = ";; Personal\n(defvirtualkeys personal b)\n(defseq personal (g p))\n"
+        try manual.write(to: file, atomically: true, encoding: .utf8)
+        let tree = LeaderTree(config: .init(sequences: [.navigationPreset]), collections: [nav], defaults: defaults)
+        try tree.showHandwritten(HandwrittenSequences.read(manual).paths)
+        XCTAssertNil(tree.add(.group, name: "Windows", key: "w", under: []))
+        XCTAssertNil(tree.add(.group, name: "Tools", key: "t", under: ["w"]))
+        XCTAssertNil(tree.add(.perform(.keystroke(key: "up")), name: "Up", key: "2", under: ["w", "t"]))
+        XCTAssertNil(tree.add(.perform(.keystroke(key: "M-c")), name: "Copy", key: "c", under: ["w"]))
+        tree.assign(["n", "h"], to: .keystroke(key: "right"))
+        XCTAssertNil(tree.problem)
+        let content = try await save([nav, editor(tree.config.sequences)])
+        XCTAssertTrue(content.hasSuffix(manual))
+
+        let fresh = RuleCollectionStore.testStore(at: directory.appendingPathComponent("RuleCollections.json"))
+        let saved = try await fresh.loadForMutation()
+        let config = try XCTUnwrap(saved.compactMap(\.configuration.sequencesConfig).first)
+        let reopened = LeaderTree(config: config, collections: saved, defaults: defaults)
+        try reopened.showHandwritten(HandwrittenSequences.read(content).paths)
+        XCTAssertEqual(reopened.config, tree.config)
+        XCTAssertEqual(reopened.nodes[["w", "t"]]?.row.title, "Tools")
+        XCTAssertEqual(reopened.nodes[["w", "t", "2"]]?.action, .keystroke(key: "up"))
+        XCTAssertEqual(reopened.nodes[["w", "c"]]?.action, .keystroke(key: "M-c"))
+        XCTAssertEqual(reopened.nodes[["n", "h"]]?.action, .keystroke(key: "right"))
+        XCTAssertEqual(reopened.nodes[["g", "p"]]?.handwritten, true)
+        XCTAssertFalse(reopened.dirty)
+        XCTAssertNil(reopened.problem)
+    }
+
+    func testEditedPunctuationDoesNotAddDuplicatePhysicalInputs() async throws {
+        var layer = nav
+        layer.mappings += [
+            KeyMapping(input: "-", action: .keystroke(key: "right")),
+            KeyMapping(input: "equal", action: .keystroke(key: "up")),
+        ]
+        var link = SequenceDefinition.navigationPreset
+        link.bindings = ["min": .perform(.keystroke(key: "left")), "eql": .original("min")]
+        let content = try await save([layer, editor([link])])
+        XCTAssertTrue(try content.contains(XCTUnwrap(link.destinationLayer)))
+        let forms = try XCTUnwrap(KanataConfigTokenizer.expressions(in: content[...]))
+        let source = try XCTUnwrap(forms.first { KanataConfigTokenizer.head(of: $0) == "defsrc" })
+        let inputs = try XCTUnwrap(KanataConfigTokenizer.expressions(in: source.dropFirst().dropLast()))
+            .dropFirst().map { SequenceDefinition.sourceKey(String($0)) }
+        XCTAssertEqual(inputs.filter { $0 == "min" }.count, 1)
+        XCTAssertEqual(inputs.filter { $0 == "eql" }.count, 1)
+        XCTAssertEqual(inputs.count, Set(inputs).count)
+        let direct = SequenceDefinition(name: "Minus", keys: ["-"], action: .perform(.keystroke(key: "left")))
+        let alias = SequenceDefinition(name: "Alias", keys: ["min"], action: .perform(.keystroke(key: "up")))
+        XCTAssertTrue(SequencesConfig(sequences: [direct, alias]).hasConflicts)
+    }
+
+    func testImportedActionsCannotInjectKanataSyntax() {
+        for action in [KeyAction.rawKanata("(cmd example)"), .keystroke(key: "(multi a b)"),
+                       .launchApp(name: "App", bundleId: "x\") (cmd example)"), .systemAction(id: "test-injected")]
+        {
+            let leaf = SequenceDefinition(name: "Example", keys: ["a"], action: .perform(action))
+            XCTAssertFalse(leaf.isValid)
+            var link = SequenceDefinition.navigationPreset
+            link.bindings = ["h": .perform(action)]
+            XCTAssertFalse(link.isValid)
+            XCTAssertEqual(KanataConfiguration.renderSequenceActions(.init(sequences: [link, leaf])), "")
         }
     }
 

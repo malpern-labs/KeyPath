@@ -632,24 +632,19 @@ Prototype the visible menu, assignment list and scoped removal first. Next valid
 
 ## Leader shortcuts and hints
 
-**Next design priority — show the whole path where you edit it.** In the
-[current editor](../../guides/sequences.md), the Navigation preset binds **N** to a
-layer. To find out what **H** does, you have to open Vim Navigation
-in a different rule. These follow-ups have no committed release date.
+The remaining follow-ups have no committed release date.
 
-- [ ] **Edit the tree in one place.** Start with an expandable preview of
-  **Leader → N → H → Move left**. Show the configured gesture and let
-  people jump to the rule that owns H. Then support adding a sibling and
-  editing an action from the tree. Show other paths that share the same
-  mapping. Flag ambiguous paths before Save. Check Cancel, Undo and
-  relaunch. Label handwritten entries **From config** and preserve their
-  source. Keep Quick Launcher separate.
+- [x] **Edit the tree in one place.** The [tree editor](../../guides/sequences.md)
+  shows the Leader gesture, nested shortcuts, a live preview and a practice
+  mode. Edit **Leader → N → H** locally, find other uses or open the shared
+  rule. Add and move branches, check conflicts and undo changes. Handwritten
+  paths stay read-only. Quick Launcher keeps its own grid and editor.
 - [ ] **Make the first path easy to discover.** Ask a first-time user to
   choose a Leader, add Navigation, use H and change its action without
   coaching. Show the gesture beside the chosen key. For Right Control,
   explain how to start with a tap. For Space, show how to hold and
-  release it alone. Try a short practice prompt in the editor that
-  teaches arrow browsing, going back and Esc. Keep instructions, the
+  release it alone. Check whether **Try It** teaches arrow browsing,
+  going back and Esc. Keep instructions, the
   Leader key and the timer out of the HUD.
 - [ ] **Try a longer first pause.** Compare 500 ms with one second for
   the first key after releasing Leader. Leave later timeouts unchanged.
