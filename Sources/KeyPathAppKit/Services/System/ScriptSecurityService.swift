@@ -10,11 +10,15 @@ import Observation
 @MainActor
 public protocol ScriptApprovalStore: AnyObject {
     func isApproved(path: String, digest: String) -> Bool
+    /// Replaces any approval of the same file's earlier contents.
     /// Returns false when the approval could not be saved.
     func approve(path: String, digest: String) -> Bool
+    /// Returns false when the approval could not be removed.
+    func remove(path: String) -> Bool
     /// Returns false when the approvals could not be removed.
     func removeAll() -> Bool
-    var count: Int { get }
+    /// The approved scripts' paths, or nil when they could not be read.
+    var paths: Set<String>? { get }
 }
 
 /// Keeps approvals in an in-memory set. Used by tests and previews.
@@ -29,7 +33,12 @@ public final class InMemoryScriptApprovalStore: ScriptApprovalStore {
     }
 
     public func approve(path: String, digest: String) -> Bool {
-        approvals.insert(ScriptApproval.key(path: path, digest: digest))
+        ScriptApproval.replace(path: path, with: digest, in: &approvals)
+        return true
+    }
+
+    public func remove(path: String) -> Bool {
+        ScriptApproval.replace(path: path, with: nil, in: &approvals)
         return true
     }
 
@@ -38,8 +47,8 @@ public final class InMemoryScriptApprovalStore: ScriptApprovalStore {
         return true
     }
 
-    public var count: Int {
-        approvals.count
+    public var paths: Set<String>? {
+        Set(approvals.map(ScriptApproval.path))
     }
 }
 
@@ -61,21 +70,34 @@ public final class KeychainScriptApprovalStore: ScriptApprovalStore {
     }
 
     public func approve(path: String, digest: String) -> Bool {
-        items.insert(ScriptApproval.key(path: path, digest: digest))
+        items.change { ScriptApproval.replace(path: path, with: digest, in: &$0) }
+    }
+
+    public func remove(path: String) -> Bool {
+        items.change { ScriptApproval.replace(path: path, with: nil, in: &$0) }
     }
 
     public func removeAll() -> Bool {
         items.removeAll()
     }
 
-    public var count: Int {
-        items.members.count
+    public var paths: Set<String>? {
+        items.readableMembers.map { Set($0.map(ScriptApproval.path)) }
     }
 }
 
 enum ScriptApproval {
     static func key(path: String, digest: String) -> String {
         "\(digest) \(path)"
+    }
+
+    static func path(inKey key: String) -> String {
+        String(key.drop { $0 != " " }.dropFirst())
+    }
+
+    static func replace(path: String, with digest: String?, in keys: inout Set<String>) {
+        keys = keys.filter { self.path(inKey: $0) != path }
+        if let digest { keys.insert(key(path: path, digest: digest)) }
     }
 
     /// Scripts larger than this are not run; reading them would stall the main thread.
@@ -131,9 +153,19 @@ public final class ScriptSecurityService {
         }
     }
 
-    /// Number of scripts the user has chosen to always allow. Read from the
-    /// Keychain only when Settings asks (`refreshApprovedScriptCount`), never at launch.
-    public private(set) var approvedScriptCount = 0
+    /// A script that runs without asking, or did until its file changed.
+    public struct ApprovedScript: Identifiable, Equatable {
+        public enum Status { case unchanged, changed, missing }
+        public let path: String
+        public let status: Status
+        public var id: String {
+            path
+        }
+    }
+
+    /// The scripts the user has chosen to always allow, or nil when the Keychain
+    /// could not be read. Read only when Settings asks (`refreshApprovedScripts`), never at launch.
+    public private(set) var approvedScripts: [ApprovedScript]? = []
 
     // MARK: - Initialization
 
@@ -145,9 +177,18 @@ public final class ScriptSecurityService {
         self.defaults.removeObject(forKey: Keys.retiredBypassFirstRunDialog)
     }
 
-    /// Re-reads how many scripts are always allowed, for Settings.
-    public func refreshApprovedScriptCount() {
-        approvedScriptCount = approvals.count
+    /// Re-reads which scripts are always allowed, for Settings.
+    public func refreshApprovedScripts() {
+        approvedScripts = approvals.paths?.sorted().map { path in
+            let status: ApprovedScript.Status = if !Foundation.FileManager().fileExists(atPath: path) {
+                .missing
+            } else if let digest = ScriptApproval.digest(ofFileAt: path), approvals.isApproved(path: path, digest: digest) {
+                .unchanged
+            } else {
+                .changed
+            }
+            return ApprovedScript(path: path, status: status)
+        }
     }
 
     // MARK: - Security Checks
@@ -195,9 +236,19 @@ public final class ScriptSecurityService {
     @discardableResult
     public func alwaysAllow(path: String, digest: String) -> Bool {
         let saved = approvals.approve(path: path, digest: digest)
-        approvedScriptCount = approvals.count
+        refreshApprovedScripts()
         AppLogger.shared.log("🔐 [ScriptSecurity] Always allow \(saved ? "saved" : "NOT saved"): \(path)")
         return saved
+    }
+
+    /// Forget one "Always Allow" choice, so that script asks again.
+    /// Returns false when the Keychain refused; the approval then still applies.
+    @discardableResult
+    public func forgetApprovedScript(at path: String) -> Bool {
+        let removed = approvals.remove(path: path)
+        refreshApprovedScripts()
+        AppLogger.shared.log("🔐 [ScriptSecurity] Forget approved script \(removed ? "done" : "FAILED"): \(path)")
+        return removed
     }
 
     /// Forget every "Always Allow" choice, so each script asks again.
@@ -205,7 +256,7 @@ public final class ScriptSecurityService {
     @discardableResult
     public func forgetApprovedScripts() -> Bool {
         let removed = approvals.removeAll()
-        approvedScriptCount = approvals.count
+        refreshApprovedScripts()
         AppLogger.shared.log("🔐 [ScriptSecurity] Forget approved scripts: \(removed ? "done" : "FAILED")")
         return removed
     }
@@ -227,7 +278,7 @@ public final class ScriptSecurityService {
             log = Array(log.suffix(100))
         }
 
-        defaults.set(log, forKey: Keys.scriptExecutionLog)
+        withMutation(keyPath: \.executionLog) { defaults.set(log, forKey: Keys.scriptExecutionLog) }
 
         if success {
             AppLogger.shared.log("✅ [ScriptSecurity] Executed: \(path)")
@@ -236,9 +287,14 @@ public final class ScriptSecurityService {
         }
     }
 
-    /// Get execution log entries
+    /// Get execution log entries. Settings redraws when they change.
     public var executionLog: [[String: Any]] {
-        defaults.array(forKey: Keys.scriptExecutionLog) as? [[String: Any]] ?? []
+        access(keyPath: \.executionLog)
+        return defaults.array(forKey: Keys.scriptExecutionLog) as? [[String: Any]] ?? []
+    }
+
+    public func clearExecutionLog() {
+        withMutation(keyPath: \.executionLog) { defaults.removeObject(forKey: Keys.scriptExecutionLog) }
     }
 
     // MARK: - Helper Methods
@@ -272,7 +328,7 @@ public final class ScriptSecurityService {
     public func resetAllSettings() -> Bool {
         isScriptExecutionEnabled = false
         let forgot = forgetApprovedScripts()
-        defaults.removeObject(forKey: Keys.scriptExecutionLog)
+        clearExecutionLog()
         AppLogger.shared.log("🔐 [ScriptSecurity] All settings reset")
         return forgot
     }

@@ -49,21 +49,30 @@ final class KeychainStringSet {
         load()
     }
 
+    /// The members, or nil when the Keychain could not be read.
+    var readableMembers: Set<String>? {
+        loadForWrite()
+    }
+
     /// Adds a member. Returns false, and changes nothing, when the Keychain refuses the write.
     @discardableResult
     func insert(_ member: String) -> Bool {
-        // Writing after a failed read would replace the stored set with one member.
-        guard var next = loadForWrite() else { return false }
-        guard next.insert(member).inserted else { return true }
-        return save(next)
+        change { $0.insert(member) }
     }
 
     /// Removes a member. Returns false, and changes nothing, when the Keychain refuses the write.
     @discardableResult
     func remove(_ member: String) -> Bool {
-        guard var next = loadForWrite() else { return false }
-        guard next.remove(member) != nil else { return true }
-        return save(next)
+        change { $0.remove(member) }
+    }
+
+    /// Saves several changes at once. Returns false, and changes nothing, when the Keychain refuses.
+    func change(_ edit: (inout Set<String>) -> Void) -> Bool {
+        // Writing after a failed read would lose the stored members.
+        guard let current = loadForWrite() else { return false }
+        var next = current
+        edit(&next)
+        return next == current || save(next)
     }
 
     /// Removes the item. Returns false, and keeps the cached members, when the Keychain refuses.

@@ -28,11 +28,11 @@ final class ScriptApprovalLifecycleTests: XCTestCase {
             _ = dispatcher.dispatch(action)
             try XCTUnwrap(always)()
             await dispatcher.scriptTask?.value
-            XCTAssertEqual(security.approvedScriptCount, 1)
+            XCTAssertEqual(security.approvedScripts?.map(\.path), [path])
             security.isScriptExecutionEnabled = false
             XCTAssertTrue(security.forgetApprovedScripts())
             XCTAssertFalse(security.isScriptExecutionEnabled)
-            XCTAssertEqual(security.approvedScriptCount, 0)
+            XCTAssertEqual(security.approvedScripts, [])
             security.isScriptExecutionEnabled = true
             var prompted = false
             dispatcher.onScriptConfirmationNeeded = {
@@ -43,6 +43,28 @@ final class ScriptApprovalLifecycleTests: XCTestCase {
             await dispatcher.scriptTask?.value
             XCTAssertTrue(prompted)
             XCTAssertEqual(executed.paths, [path])
+        }
+    }
+
+    func testRemovingOneApprovalMakesOnlyThatScriptAskAgain() async throws {
+        try await withFixture { _, security, path, _ in
+            let other = path + ".other.sh"
+            try Data("#!/bin/sh\n".utf8).write(to: URL(fileURLWithPath: other))
+            defer { try? FileManager.default.removeItem(atPath: other) }
+            for script in [path, other] {
+                guard case let .needsConfirmation(asked, digest) = security.checkExecution(at: script) else { return XCTFail(script) }
+                XCTAssertTrue(security.alwaysAllow(path: asked, digest: digest))
+            }
+            XCTAssertTrue(security.forgetApprovedScript(at: path))
+            guard case .needsConfirmation = security.checkExecution(at: path) else { return XCTFail("It must ask again") }
+            guard case .allowed = security.checkExecution(at: other) else { return XCTFail("The other one stays allowed") }
+
+            try Data("#!/bin/sh\necho edited\n".utf8).write(to: URL(fileURLWithPath: other))
+            security.refreshApprovedScripts()
+            XCTAssertEqual(security.approvedScripts, [.init(path: other, status: .changed)])
+            try FileManager.default.removeItem(atPath: other)
+            security.refreshApprovedScripts()
+            XCTAssertEqual(security.approvedScripts, [.init(path: other, status: .missing)])
         }
     }
 
@@ -130,8 +152,8 @@ final class ScriptApprovalLifecycleTests: XCTestCase {
             try XCTUnwrap(always)()
             await dispatcher.scriptTask?.value
             XCTAssertTrue(executed.paths.isEmpty)
-            security.refreshApprovedScriptCount()
-            XCTAssertEqual(security.approvedScriptCount, 0, "Nothing is remembered for changed contents")
+            security.refreshApprovedScripts()
+            XCTAssertEqual(security.approvedScripts, [], "Nothing is remembered for changed contents")
             XCTAssertTrue(errors.contains(where: { $0.contains("changed") }))
         }
     }

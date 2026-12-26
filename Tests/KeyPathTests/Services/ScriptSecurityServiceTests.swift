@@ -1,5 +1,6 @@
 import Foundation
 @testable import KeyPathAppKit
+import Observation
 import XCTest
 
 @MainActor
@@ -64,7 +65,7 @@ final class ScriptSecurityServiceTests: XCTestCase {
         XCTAssertEqual(path, "/bin/bash")
 
         service.alwaysAllow(path: path, digest: digest)
-        XCTAssertEqual(service.approvedScriptCount, 1)
+        XCTAssertEqual(service.approvedScripts?.map(\.status), [.unchanged])
         guard case let .allowed(allowedDigest) = service.checkExecution(at: "/bin/bash") else {
             return XCTFail("An approved script with unchanged contents runs without asking")
         }
@@ -219,6 +220,19 @@ final class ScriptSecurityServiceTests: XCTestCase {
         XCTAssertEqual(lastEntry["path"] as? String, "/test/script109.sh")
     }
 
+    /// Settings kept showing "0 entries" while scripts ran, and old entries after clearing.
+    func testWatchersHearWhenTheLogChanges() {
+        func isHeard(_ change: () -> Void) -> Bool {
+            let heard = expectation(description: "log changed")
+            withObservationTracking { _ = service.executionLog } onChange: { heard.fulfill() }
+            change()
+            return XCTWaiter.wait(for: [heard], timeout: 0) == .completed
+        }
+        XCTAssertTrue(isHeard { service.logExecution(path: "/test.sh", success: true, error: nil) })
+        XCTAssertTrue(isHeard { service.clearExecutionLog() })
+        XCTAssertTrue(service.executionLog.isEmpty)
+    }
+
     // MARK: - Reset Tests
 
     func testResetAllSettings() {
@@ -229,7 +243,7 @@ final class ScriptSecurityServiceTests: XCTestCase {
         service.resetAllSettings()
 
         XCTAssertFalse(service.isScriptExecutionEnabled)
-        XCTAssertEqual(service.approvedScriptCount, 0)
+        XCTAssertEqual(service.approvedScripts, [])
         XCTAssertTrue(service.executionLog.isEmpty)
     }
 }

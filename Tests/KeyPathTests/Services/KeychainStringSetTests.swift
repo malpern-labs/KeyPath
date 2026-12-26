@@ -32,7 +32,18 @@ final class KeychainStringSetTests: XCTestCase {
         XCTAssertTrue(store.approve(path: "/tmp/x.sh", digest: "d1"))
         XCTAssertTrue(store.isApproved(path: "/tmp/x.sh", digest: "d1"))
         XCTAssertFalse(store.isApproved(path: "/tmp/x.sh", digest: "d2"))
-        XCTAssertEqual(store.count, 1)
+        XCTAssertTrue(store.approve(path: "/tmp/x.sh", digest: "d2"))
+        XCTAssertFalse(store.isApproved(path: "/tmp/x.sh", digest: "d1"), "Allowing an edited script ends the old approval")
+        XCTAssertTrue(store.approve(path: "/tmp/a folder/y.sh", digest: "d3"))
+        XCTAssertEqual(store.paths, ["/tmp/x.sh", "/tmp/a folder/y.sh"])
+        XCTAssertTrue(store.remove(path: "/tmp/a folder/y.sh"))
+        XCTAssertEqual(store.paths, ["/tmp/x.sh"])
+        memory.writeStatus = errSecInteractionNotAllowed
+        XCTAssertFalse(store.remove(path: "/tmp/x.sh"))
+        XCTAssertTrue(store.isApproved(path: "/tmp/x.sh", digest: "d2"), "A refused removal must not look done")
+        memory.readStatus = errSecInteractionNotAllowed
+        let locked = KeychainScriptApprovalStore(items: KeychainStringSet(account: "isolated", access: memory.access))
+        XCTAssertNil(locked.paths, "Unreadable is not the same as none")
     }
 
     func testFailedReadCannotOverwriteStoredApprovals() throws {
@@ -119,6 +130,6 @@ final class KeychainStringSetIntegrationTests: XCTestCase {
         guard store.approve(path: "/tmp/x.sh", digest: "d1") else { throw XCTSkip("The Keychain refused the write here") }
         XCTAssertTrue(store.isApproved(path: "/tmp/x.sh", digest: "d1"))
         XCTAssertFalse(store.isApproved(path: "/tmp/x.sh", digest: "d2"))
-        XCTAssertEqual(store.count, 1)
+        XCTAssertEqual(store.paths, ["/tmp/x.sh"])
     }
 }

@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Settings section for Script Execution in Quick Launcher
 struct ScriptExecutionSettingsSection: View {
-    @Bindable private var securityService = ScriptSecurityService.shared
+    @Bindable var securityService: ScriptSecurityService = .shared
     @State private var showingExecutionLog = false
     @State private var showingEnableConfirmation = false
     @State private var feedback: String?
@@ -34,21 +34,13 @@ struct ScriptExecutionSettingsSection: View {
             }
 
             Group {
-                HStack {
-                    Text("Each script asks before its first run. \"Always Allow\" remembers it until the script changes.")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                    Spacer()
-                    Button("Forget Approved Scripts") {
-                        if securityService.forgetApprovedScripts() {
-                            feedback = String(localized: "KeyPath will ask again before running a script.")
-                        } else {
-                            feedback = String(localized: "KeyPath couldn’t remove approvals from the Keychain. They still apply.")
-                        }
-                    }
-                    .accessibilityIdentifier("settings-script-forget-approvals-button")
-                }
-                .padding(.leading, 24)
+                Text("Each script asks before its first run. \"Always Allow\" remembers it until the script changes.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .padding(.leading, 24)
+
+                approvedScripts
+                    .padding(.leading, 24)
 
                 if let feedback {
                     Text(feedback).font(.caption).foregroundStyle(.secondary)
@@ -91,10 +83,71 @@ struct ScriptExecutionSettingsSection: View {
             ScriptExecutionLogView()
         }
         .onAppear {
+            securityService.refreshApprovedScripts()
             linksPressVirtualKeys = KeychainLinkGrantStore.shared.allowsVirtualKeys
         }
         .onChange(of: securityService.isScriptExecutionEnabled) { _, _ in
             feedback = nil
+        }
+    }
+
+    /// Everything that runs without asking, each with its own way to stop that.
+    @ViewBuilder private var approvedScripts: some View {
+        if let scripts = securityService.approvedScripts {
+            if !scripts.isEmpty {
+                VStack(alignment: .leading, spacing: SettingsDesign.optionGap) {
+                    HStack {
+                        Text("Always Allowed").font(.body.weight(.medium))
+                        Spacer()
+                        if scripts.count > 1 {
+                            Button("Stop Allowing All") { report(securityService.forgetApprovedScripts()) }
+                                .settingsAction()
+                                .accessibilityIdentifier("settings-script-forget-approvals-button")
+                        }
+                    }
+                    ForEach(scripts) { script in
+                        let name = (script.path as NSString).lastPathComponent
+                        HStack {
+                            VStack(alignment: .leading, spacing: SettingsDesign.labelGap) {
+                                Text(verbatim: name).lineLimit(1).truncationMode(.middle)
+                                Text(verbatim: (script.path as NSString).abbreviatingWithTildeInPath)
+                                    .font(.caption).foregroundStyle(.secondary)
+                                    .lineLimit(1).truncationMode(.middle).help(script.path)
+                                if let note = script.status.note {
+                                    Label { Text(verbatim: note).foregroundStyle(.secondary) } icon: {
+                                        Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
+                                    }
+                                    .font(.caption)
+                                }
+                            }
+                            .accessibilityElement(children: .combine)
+                            Spacer()
+                            Button("Stop Allowing") { report(securityService.forgetApprovedScript(at: script.path)) }
+                                .settingsAction()
+                                .accessibilityLabel(Text("Stop allowing \(name)"))
+                                .accessibilityIdentifier("settings-script-forget-\(name)")
+                        }
+                    }
+                }
+            }
+        } else {
+            Text("KeyPath couldn’t read your approved scripts from the Keychain.").font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private func report(_ removed: Bool) {
+        feedback = removed
+            ? String(localized: "KeyPath will ask again before running a script you stopped allowing.")
+            : String(localized: "KeyPath couldn’t remove approvals from the Keychain. They still apply.")
+    }
+}
+
+extension ScriptSecurityService.ApprovedScript.Status {
+    var note: String? {
+        switch self {
+        case .unchanged: nil
+        case .changed: String(localized: "Changed since you allowed it, so it will ask again.")
+        case .missing: String(localized: "The file is no longer there.")
         }
     }
 }
@@ -205,7 +258,7 @@ private struct ScriptExecutionLogView: View {
             titleVisibility: .visible
         ) {
             Button("Clear Log", role: .destructive) {
-                clearLog()
+                securityService.clearExecutionLog()
             }
             .accessibilityIdentifier("settings-script-clear-log-confirm")
             Button("Cancel", role: .cancel) {}
@@ -223,9 +276,5 @@ private struct ScriptExecutionLogView: View {
         displayFormatter.dateStyle = .short
         displayFormatter.timeStyle = .medium
         return displayFormatter.string(from: date)
-    }
-
-    private func clearLog() {
-        UserDefaults.standard.removeObject(forKey: "KeyPath.Security.ScriptExecutionLog")
     }
 }
