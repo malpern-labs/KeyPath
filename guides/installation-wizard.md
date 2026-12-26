@@ -52,7 +52,7 @@ KeyPath checks for updates once a day and installs them when you quit; choose
 kept. After an update, **What’s New** appears only when KeyPath has notes for
 that exact version. It stays out of the way on first launch.
 
-Use **Settings → Repair/Remove → Uninstall KeyPath** to back up your settings
+Use **Settings → Advanced → Uninstall KeyPath** to back up your settings
 to Downloads, remove your rules and preferences, disable launch at login, and
 move the app to the Trash. Reinstalling after this starts onboarding again.
 Moving only the app to the Trash leaves your rules and preferences behind.

@@ -89,7 +89,7 @@ extension RuleCollectionsManager {
                 reloadHandler: onRulesChanged
             )
             guard result.success else {
-                reportFailure(result.error, context: String(localized: "Shortcut List"))
+                reportFailure(result.error, context: String(localized: "Leader Key"))
                 return false
             }
             preferencesService.reloadShortcutListGenerationInput(from: defaults)

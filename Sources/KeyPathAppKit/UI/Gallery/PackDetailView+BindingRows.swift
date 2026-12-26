@@ -71,6 +71,9 @@ extension PackDetailView {
                     }
                 )
             }
+            if pack.associatedCollectionID == RuleCollectionIdentifier.leaderKey {
+                LeaderNavigationOptions()
+            }
         } else if let pickerConfig = associatedPickerConfig {
             // Phase 2: for packs that map onto an existing RuleCollection's
             // tap-hold picker (e.g. Caps Lock Remap), embed the same picker

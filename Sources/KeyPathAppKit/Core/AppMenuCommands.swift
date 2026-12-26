@@ -43,7 +43,7 @@ struct AppMenuCommands: Commands {
                     openPreferencesTab(.openSettingsAdvanced)
                 },
                 label: {
-                    Label("Repair/Remove\u{2026}", systemImage: "wrench.and.screwdriver")
+                    Label("Advanced\u{2026}", systemImage: "wrench.and.screwdriver")
                 }
             )
 

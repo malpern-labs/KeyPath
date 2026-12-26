@@ -72,7 +72,6 @@ REQUIRED_SNIPPETS: dict[str, list[str]] = {
         '"status-service-toggle"',
     ],
     "Sources/KeyPathAppKit/UI/Settings/SettingsView+General.swift": [
-        '"settings-open-keypath-log-button"',
         '"settings-layer-indicator-toggle"',
         '"settings-verbose-logging-toggle"',
     ],
@@ -90,6 +89,7 @@ REQUIRED_SNIPPETS: dict[str, list[str]] = {
     "Sources/KeyPathAppKit/UI/Settings/AdvancedSettingsTabView.swift": [
         '"settings-uninstall-keypath-button"',
         '"settings-open-simulator-button"',
+        '"settings-open-keypath-log-button"',
         '"settings-restore-backup-\\(index)"',
     ],
     "Sources/KeyPathAppKit/UI/Settings/SettingsView+ScriptExecution.swift": [

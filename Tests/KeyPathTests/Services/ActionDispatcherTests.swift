@@ -268,6 +268,24 @@ struct ActionDispatcherRoutingTests {
         #expect(receivedNotification == .openSettingsStatus)
     }
 
+    @Test("Settings links open the tab that has the setting", arguments: [
+        ("general", Notification.Name.openSettingsGeneral),
+        ("logs", .openSettingsLogs),
+        ("advanced", .openSettingsAdvanced),
+        ("repair", .openSettingsAdvanced),
+        ("remove", .openSettingsAdvanced),
+    ])
+    @MainActor
+    func settingsLinksOpenTheirTab(target: String, expected: Notification.Name) throws {
+        var received: Notification.Name?
+        dispatcher.onSettingsAction = { received = $0 }
+        defer { dispatcher.onSettingsAction = nil }
+
+        let uri = try #require(KeyPathActionURI(string: "keypath://settings/\(target)"))
+        #expect(dispatcher.dispatch(uri) == .success)
+        #expect(received == expected)
+    }
+
     @Test("Dispatches settings rule target action")
     @MainActor
     func dispatchesSettingsRuleTargetAction() throws {

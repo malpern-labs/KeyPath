@@ -953,7 +953,7 @@ final class ContextHUDPreferencesTests: XCTestCase {
     }
 
     func testTriggerModeDisplayNames() {
-        XCTAssertEqual(ContextHUDTriggerMode.holdToShow.displayName, "While held")
-        XCTAssertEqual(ContextHUDTriggerMode.tapToToggle.displayName, "One key")
+        XCTAssertEqual(ContextHUDTriggerMode.holdToShow.displayName, "While I hold it")
+        XCTAssertEqual(ContextHUDTriggerMode.tapToToggle.displayName, "For one key")
     }
 }

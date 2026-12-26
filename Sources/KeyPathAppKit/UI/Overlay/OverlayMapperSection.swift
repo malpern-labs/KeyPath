@@ -59,6 +59,8 @@ struct OverlayMapperSection: View {
     /// Animation state for input keycap bounce when switching behavior slots
     @State var inputKeycapBounce = false
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         bodyView
     }
@@ -123,168 +125,185 @@ struct OverlayMapperSection: View {
 
     private var mapperMainContent: some View {
         GeometryReader { scrollProxy in
-            ScrollView {
-                VStack(spacing: 0) {
-                    Spacer(minLength: 20)
+            ScrollViewReader { reader in
+                ScrollView {
+                    VStack(spacing: 0) {
+                        Spacer(minLength: 20)
 
-                    // Custom keycap layout with labels on top
-                    GeometryReader { proxy in
-                        let availableWidth = max(1, proxy.size.width - 8)
-                        let keycapWidth: CGFloat = 100
-                        let arrowWidth: CGFloat = 20
-                        let spacing: CGFloat = 16
-                        let baseWidth = keycapWidth * 2 + spacing * 2 + arrowWidth
-                        let scale = min(1, availableWidth / baseWidth)
+                        // Custom keycap layout with labels on top
+                        GeometryReader { proxy in
+                            let availableWidth = max(1, proxy.size.width - 8)
+                            let keycapWidth: CGFloat = 100
+                            let arrowWidth: CGFloat = 20
+                            let spacing: CGFloat = 16
+                            let baseWidth = keycapWidth * 2 + spacing * 2 + arrowWidth
+                            let scale = min(1, availableWidth / baseWidth)
 
-                        VStack(spacing: 8) {
-                            // Keycap row — vertically centered, fixed height
-                            HStack(alignment: .center, spacing: spacing) {
-                                // Input keycap
-                                ZStack(alignment: .top) {
-                                    MapperInputKeycap(
-                                        label: viewModel.inputLabel,
-                                        keyCode: viewModel.inputKeyCode,
-                                        isRecording: viewModel.isRecordingInput,
-                                        fadeAmount: fadeAmount,
-                                        customShiftSymbol: viewModel.isShiftedOutputDefault ? nil : viewModel.shiftedOutputLabel,
-                                        onTap: { viewModel.toggleInputRecording() }
-                                    )
-                                    .scaleEffect(inputKeycapBounce ? 1.05 : 1.0)
-                                    .scaleEffect(inputKeycapScale)
-
-                                    if let inputModifierLabel {
-                                        Text(inputModifierLabel)
-                                            .font(.caption.weight(.medium))
-                                            .foregroundStyle(Color.accentColor)
-                                            .offset(y: -18)
-                                            .opacity(showBehaviorLabel ? 1 : 0)
-                                            .scaleEffect(showBehaviorLabel ? 1 : 0.8)
-                                    }
-                                }
-                                .frame(width: keycapWidth)
-
-                                // Arrow
-                                Image(systemName: "arrow.right")
-                                    .font(.title3)
-                                    .foregroundColor(.secondary)
-                                    .modifier(TextGlowModifier(fadeAmount: fadeAmount))
-                                    .frame(width: arrowWidth)
-
-                                // Output keycap
-                                ZStack(alignment: .top) {
-                                    if selectedBehaviorSlot == .tap, selectedTapCount == 1 {
-                                        MapperKeycapView(
-                                            label: activeTapOutputLabel,
-                                            isRecording: activeTapIsRecording,
-                                            maxWidth: keycapWidth,
-                                            appInfo: selectedTapOutputMode == .default ? viewModel.selectedApp : nil,
-                                            systemActionInfo: selectedTapOutputMode == .default ? viewModel.selectedSystemAction : nil,
-                                            urlFavicon: selectedTapOutputMode == .default ? viewModel.selectedURLFavicon : nil,
-                                            folderInfo: selectedTapOutputMode == .default ? viewModel.selectedFolder : nil,
-                                            scriptInfo: selectedTapOutputMode == .default ? viewModel.selectedScript : nil,
+                            VStack(spacing: 8) {
+                                // Keycap row — vertically centered, fixed height
+                                HStack(alignment: .center, spacing: spacing) {
+                                    // Input keycap
+                                    ZStack(alignment: .top) {
+                                        MapperInputKeycap(
+                                            label: viewModel.inputLabel,
+                                            keyCode: viewModel.inputKeyCode,
+                                            isRecording: viewModel.isRecordingInput,
                                             fadeAmount: fadeAmount,
-                                            onTap: { toggleRecordingForCurrentSlot() }
+                                            customShiftSymbol: viewModel.isShiftedOutputDefault ? nil : viewModel.shiftedOutputLabel,
+                                            onTap: { viewModel.toggleInputRecording() }
                                         )
+                                        .scaleEffect(inputKeycapBounce ? 1.05 : 1.0)
+                                        .scaleEffect(inputKeycapScale)
+
+                                        if let inputModifierLabel {
+                                            Text(inputModifierLabel)
+                                                .font(.caption.weight(.medium))
+                                                .foregroundStyle(Color.accentColor)
+                                                .offset(y: -18)
+                                                .opacity(showBehaviorLabel ? 1 : 0)
+                                                .scaleEffect(showBehaviorLabel ? 1 : 0.8)
+                                        }
+                                    }
+                                    .frame(width: keycapWidth)
+
+                                    // Arrow
+                                    Image(systemName: "arrow.right")
+                                        .font(.title3)
+                                        .foregroundColor(.secondary)
+                                        .modifier(TextGlowModifier(fadeAmount: fadeAmount))
+                                        .frame(width: arrowWidth)
+
+                                    // Output keycap
+                                    ZStack(alignment: .top) {
+                                        if selectedBehaviorSlot == .tap, selectedTapCount == 1 {
+                                            MapperKeycapView(
+                                                label: activeTapOutputLabel,
+                                                isRecording: activeTapIsRecording,
+                                                maxWidth: keycapWidth,
+                                                appInfo: selectedTapOutputMode == .default ? viewModel.selectedApp : nil,
+                                                systemActionInfo: selectedTapOutputMode == .default ? viewModel.selectedSystemAction : nil,
+                                                urlFavicon: selectedTapOutputMode == .default ? viewModel.selectedURLFavicon : nil,
+                                                folderInfo: selectedTapOutputMode == .default ? viewModel.selectedFolder : nil,
+                                                scriptInfo: selectedTapOutputMode == .default ? viewModel.selectedScript : nil,
+                                                fadeAmount: fadeAmount,
+                                                onTap: { toggleRecordingForCurrentSlot() }
+                                            )
+                                        } else {
+                                            let slotName = selectedTapCount > 1
+                                                ? String(localized: "\(selectedTapCount)× Tap")
+                                                : selectedBehaviorSlot.label
+                                            BehaviorSlotKeycap(
+                                                label: currentSlotOutputLabel,
+                                                isConfigured: currentSlotIsConfigured,
+                                                isRecording: isRecordingForCurrentSlot,
+                                                slotName: slotName,
+                                                layerIcon: selectedBehaviorSlot == .hold
+                                                    ? currentHoldLegend?.targetLayer.map { LayerInfo.iconName(for: $0) }
+                                                    : nil,
+                                                appIcon: selectedBehaviorKind.addedBehavior.flatMap {
+                                                    MapperBehaviorRows.appIcon(for: viewModel.addedAction(for: $0))
+                                                },
+                                                fadeAmount: fadeAmount,
+                                                onTap: { toggleRecordingForCurrentSlot() },
+                                                onClear: { clearCurrentSlot() }
+                                            )
+                                        }
+                                    }
+                                    .frame(width: keycapWidth)
+                                }
+
+                                // Controls row — centered under keycaps
+                                HStack(spacing: spacing) {
+                                    appConditionDropdown
+                                        .frame(width: keycapWidth, alignment: .center)
+
+                                    if tapHasNonIdentityMapping || currentSlotIsConfigured {
+                                        Button {
+                                            showingResetDialog = true
+                                        } label: {
+                                            Image(systemName: "arrow.counterclockwise")
+                                                .font(.caption)
+                                                .foregroundColor(.secondary)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .help("Clear mapping")
+                                        .accessibilityIdentifier("overlay-mapper-reset-trigger")
+                                        .accessibilityLabel("Clear mapping")
+                                        .frame(width: arrowWidth)
                                     } else {
-                                        let slotName = selectedTapCount > 1
-                                            ? String(localized: "\(selectedTapCount)× Tap")
-                                            : selectedBehaviorSlot.label
-                                        BehaviorSlotKeycap(
-                                            label: currentSlotOutputLabel,
-                                            isConfigured: currentSlotIsConfigured,
-                                            isRecording: isRecordingForCurrentSlot,
-                                            slotName: slotName,
-                                            layerIcon: selectedBehaviorSlot == .hold
-                                                ? currentHoldLegend?.targetLayer.map { LayerInfo.iconName(for: $0) }
-                                                : nil,
-                                            appIcon: selectedBehaviorKind.addedBehavior.flatMap {
-                                                MapperBehaviorRows.appIcon(for: viewModel.addedAction(for: $0))
-                                            },
-                                            fadeAmount: fadeAmount,
-                                            onTap: { toggleRecordingForCurrentSlot() },
-                                            onClear: { clearCurrentSlot() }
-                                        )
+                                        Color.clear
+                                            .frame(width: arrowWidth, height: 1)
                                     }
+
+                                    outputTypeDropdown
+                                        .frame(width: keycapWidth, alignment: .center)
                                 }
-                                .frame(width: keycapWidth)
+                                .saturation(Double(1 - fadeAmount))
+                                .opacity(Double(1 - fadeAmount * 0.5))
                             }
-
-                            // Controls row — centered under keycaps
-                            HStack(spacing: spacing) {
-                                appConditionDropdown
-                                    .frame(width: keycapWidth, alignment: .center)
-
-                                if tapHasNonIdentityMapping || currentSlotIsConfigured {
-                                    Button {
-                                        showingResetDialog = true
-                                    } label: {
-                                        Image(systemName: "arrow.counterclockwise")
-                                            .font(.caption)
-                                            .foregroundColor(.secondary)
-                                    }
-                                    .buttonStyle(.plain)
-                                    .help("Clear mapping")
-                                    .accessibilityIdentifier("overlay-mapper-reset-trigger")
-                                    .accessibilityLabel("Clear mapping")
-                                    .frame(width: arrowWidth)
-                                } else {
-                                    Color.clear
-                                        .frame(width: arrowWidth, height: 1)
-                                }
-
-                                outputTypeDropdown
-                                    .frame(width: keycapWidth, alignment: .center)
-                            }
-                            .saturation(Double(1 - fadeAmount))
-                            .opacity(Double(1 - fadeAmount * 0.5))
+                            .border(showDebugBorders ? Color.blue : Color.clear, width: 1)
+                            .frame(width: baseWidth, height: proxy.size.height, alignment: .center)
+                            .scaleEffect(scale, anchor: .center)
+                            .frame(width: availableWidth, height: proxy.size.height, alignment: .center)
                         }
-                        .border(showDebugBorders ? Color.blue : Color.clear, width: 1)
-                        .frame(width: baseWidth, height: proxy.size.height, alignment: .center)
-                        .scaleEffect(scale, anchor: .center)
-                        .frame(width: availableWidth, height: proxy.size.height, alignment: .center)
-                    }
-                    .frame(height: 132)
+                        .frame(height: 132)
 
-                    // The overlay saves on capture, so a refusal or a declined save
-                    // must be said here; otherwise the mapping just seems to vanish.
-                    MapperStatusLine(
-                        message: viewModel.statusMessage,
-                        isError: viewModel.statusIsError,
-                        onUndo: viewModel.statusWaitsForAnswer ? viewModel.undoLastRemap : nil,
-                        onDismiss: viewModel.statusWaitsForAnswer ? { viewModel.dismissStatus() } : nil
-                    )
+                        // The overlay saves on capture, so a refusal or a declined save
+                        // must be said here; otherwise the mapping just seems to vanish.
+                        MapperStatusLine(
+                            message: viewModel.statusMessage,
+                            isError: viewModel.statusIsError,
+                            practice: viewModel.isPracticing ? viewModel.tryIt : nil,
+                            onTryIt: viewModel.isPracticing ? nil : viewModel.tryIt.map { tryIt in { viewModel.startPractice(tryIt) } },
+                            onUndo: viewModel.statusWaitsForAnswer && viewModel.statusOffersUndo ? viewModel.undoLastRemap : nil,
+                            onDismiss: viewModel.statusWaitsForAnswer ? { viewModel.dismissStatus() } : nil
+                        )
+                        .id(Self.statusID)
 
-                    behaviorRowsSection
-                        .saturation(Double(1 - fadeAmount))
-                        .opacity(Double(1 - fadeAmount * 0.5))
-
-                    appMappingIndicators
-                        .saturation(Double(1 - fadeAmount))
-                        .opacity(Double(1 - fadeAmount * 0.5))
-
-                    packSuggestionsForSelectedKey
-                        .saturation(Double(1 - fadeAmount))
-                        .opacity(Double(1 - fadeAmount * 0.5))
-
-                    if selectedBehaviorSlot == .hold, !viewModel.holdAction.isEmpty {
-                        holdVariantButton
+                        behaviorRowsSection
                             .saturation(Double(1 - fadeAmount))
                             .opacity(Double(1 - fadeAmount * 0.5))
-                    }
 
-                    if viewModel.showAdvanced {
-                        AdvancedBehaviorContent(viewModel: viewModel)
-                            .transition(.opacity.combined(with: .move(edge: .top)))
+                        appMappingIndicators
                             .saturation(Double(1 - fadeAmount))
                             .opacity(Double(1 - fadeAmount * 0.5))
-                    }
 
-                    Spacer(minLength: 0)
+                        packSuggestionsForSelectedKey
+                            .saturation(Double(1 - fadeAmount))
+                            .opacity(Double(1 - fadeAmount * 0.5))
+
+                        if selectedBehaviorSlot == .hold, !viewModel.holdAction.isEmpty {
+                            holdVariantButton
+                                .saturation(Double(1 - fadeAmount))
+                                .opacity(Double(1 - fadeAmount * 0.5))
+                        }
+
+                        if viewModel.showAdvanced {
+                            AdvancedBehaviorContent(viewModel: viewModel)
+                                .transition(.opacity.combined(with: .move(edge: .top)))
+                                .saturation(Double(1 - fadeAmount))
+                                .opacity(Double(1 - fadeAmount * 0.5))
+                        }
+
+                        Spacer(minLength: 0)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: scrollProxy.size.height, alignment: .leading)
                 }
-                .frame(maxWidth: .infinity, minHeight: scrollProxy.size.height, alignment: .leading)
+                // The panel is short, so a message with buttons, and practice most of all,
+                // could open below its edge. Scroll only as far as needed to show all of it.
+                .onChange(of: viewModel.statusWaitsForAnswer ? viewModel.statusMessage : nil) { _, waiting in
+                    guard waiting != nil else { return }
+                    Task { @MainActor in
+                        withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) {
+                            reader.scrollTo(Self.statusID)
+                        }
+                    }
+                }
             }
         }
     }
+
+    private static let statusID = "overlay-mapper-status-line"
 
     private var multiTapPanelContent: some View {
         MultiTapSlideOverView(viewModel: viewModel, sourceKey: viewModel.inputLabel, onClear: { removeBehavior(.multiTap($0)) })

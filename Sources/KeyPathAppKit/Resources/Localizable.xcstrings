@@ -5808,6 +5808,36 @@
         }
       }
     },
+    "Backs up your rules first" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先にルールをバックアップします"
+          }
+        }
+      }
+    },
+    "Backups" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バックアップ"
+          }
+        }
+      }
+    },
+    "Advanced…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "詳細…"
+          }
+        }
+      }
+    },
     "Advanced hold duration" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -5815,16 +5845,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "長押し時間の詳細設定"
-          }
-        }
-      }
-    },
-    "Advanced virtual keyboard testing for key behaviors, app context, and timing." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "キーの動作、アプリのコンテキスト、タイミングを仮想キーボードで詳細にテストします。"
           }
         }
       }
@@ -5868,6 +5888,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "タップするたびに受付時間が再び始まります。時間が切れると、KeyPathがタップ回数を確定します。"
+          }
+        }
+      }
+    },
+    "After I hold %@, Navigation stays on" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を長押しした後のナビゲーション"
           }
         }
       }
@@ -7329,16 +7359,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "バックアップしてアンインストール"
-          }
-        }
-      }
-    },
-    "Back up your rules and settings, then remove KeyPath. Reinstalling starts fresh." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ルールと設定をバックアップしてから、KeyPathを削除します。再インストールすると最初からやり直しになります。"
           }
         }
       }
@@ -11134,16 +11154,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "設定ファイルの検証サービスを利用できません"
-          }
-        }
-      }
-    },
-    "Configuration Backups" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "設定のバックアップ"
           }
         }
       }
@@ -16846,6 +16856,16 @@
         }
       }
     },
+    "For one key" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次の1キーだけ有効"
+          }
+        }
+      }
+    },
     "For the capital P, hold A and tap P." : {
 
     },
@@ -17145,6 +17165,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "一般"
+          }
+        }
+      }
+    },
+    "For tracking down a problem" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "問題の原因を調べるときに使います"
+          }
+        }
+      }
+    },
+    "Go back to earlier rules" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以前のルールに戻します"
           }
         }
       }
@@ -17859,6 +17899,16 @@
         }
       }
     },
+    "Hold %@ for Navigation. Release it without pressing another key to start a sequence." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を長押しするとナビゲーションが使えます。他のキーを押さずに離すとシーケンスが始まります。"
+          }
+        }
+      }
+    },
     "Hold %@ → W → %@" : {
       "localizations" : {
         "en" : {
@@ -18375,16 +18425,6 @@
         }
       }
     },
-    "Hold Leader for Navigation. Release it without pressing another key to start a sequence." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "リーダーキーを長押しするとナビゲーションが使えます。他のキーを押さずに離すとシーケンスが始まります。"
-          }
-        }
-      }
-    },
     "Hold Leader for Neovim-style motions inside approved terminal apps: h/j/k/l arrows, w/b word jumps, 0/$ line ends, undo, yank, and put. App-scoped — it activates only in terminals and coexists with the other Navigation rules." : {
       "localizations" : {
         "ja" : {
@@ -18629,6 +18669,16 @@
         }
       }
     },
+    "Holds down %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を押したままにします"
+          }
+        }
+      }
+    },
     "Home" : {
       "localizations" : {
         "ja" : {
@@ -18819,6 +18869,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "仕組み"
+          }
+        }
+      }
+    },
+    "How long before %@ turns Navigation on." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を押してからナビゲーションが有効になるまでの時間です。"
           }
         }
       }
@@ -21172,16 +21232,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "現在の設定を維持"
-          }
-        }
-      }
-    },
-    "Keep Navigation active" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ナビゲーションの有効期間"
           }
         }
       }
@@ -27389,16 +27439,6 @@
         }
       }
     },
-    "One key" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "次の1キー"
-          }
-        }
-      }
-    },
     "One Key, Multiple Actions" : {
       "localizations" : {
         "ja" : {
@@ -27994,6 +28034,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "シミュレータを開く"
+          }
+        }
+      }
+    },
+    "Open…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開く…"
           }
         }
       }
@@ -29420,6 +29470,26 @@
     "Practice Again" : {
 
     },
+    "Practice key %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "練習用キー %@"
+          }
+        }
+      }
+    },
+    "Practice only. Nothing is sent." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "練習用です。実際には何も送られません。"
+          }
+        }
+      }
+    },
     "Practice runs no actions. Press Esc to finish." : {
 
     },
@@ -29599,6 +29669,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ショートカットを押してください"
+          }
+        }
+      }
+    },
+    "Press and hold this key. Then try a quick tap." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このキーを長押しします。次に、短くタップしてみてください。"
           }
         }
       }
@@ -31032,16 +31112,6 @@
         }
       }
     },
-    "Reinstall components or uninstall" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コンポーネントを再インストールまたはアンインストール"
-          }
-        }
-      }
-    },
     "Reinstall KeyPath" : {
       "localizations" : {
         "ja" : {
@@ -31634,16 +31704,6 @@
     "Rename…" : {
 
     },
-    "Repair / Remove" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "修復/削除"
-          }
-        }
-      }
-    },
     "Repair completed. Approve KeyPath in System Settings → Login Items to continue." : {
       "localizations" : {
         "ja" : {
@@ -31690,27 +31750,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "AIで修復"
-          }
-        }
-      }
-    },
-    "Repair/Remove" : {
-      "comment" : "Settings tab",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "修復/削除"
-          }
-        }
-      }
-    },
-    "Repair/Remove…" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "修復/削除…"
           }
         }
       }
@@ -32337,6 +32376,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "復元"
+          }
+        }
+      }
+    },
+    "Restore…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "復元…"
           }
         }
       }
@@ -35621,6 +35670,36 @@
         }
       }
     },
+    "Trigger keys from other apps" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "他のアプリからキーを実行します"
+          }
+        }
+      }
+    },
+    "Test keys without typing" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実際に入力せずにキーを試します"
+          }
+        }
+      }
+    },
+    "Simulator, logs, backups and uninstall" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シミュレータ、ログ、バックアップ、アンインストール"
+          }
+        }
+      }
+    },
     "Simulator + Virtual Keys" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -37797,6 +37876,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Shiftを押しているときの出力をキャプチャするには、出力のキーキャップをタップしてください。"
+          }
+        }
+      }
+    },
+    "Tap this key %lld times, quickly. Then try one tap." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このキーをすばやく%lld回タップします。次に、1回だけタップしてみてください。"
+          }
+        }
+      }
+    },
+    "Tap this key twice, quickly. Then try one tap." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このキーをすばやく2回タップします。次に、1回だけタップしてみてください。"
           }
         }
       }
@@ -40303,7 +40402,14 @@
       }
     },
     "Try It" : {
-
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "試す"
+          }
+        }
+      }
     },
     "Try it again" : {
       "localizations" : {
@@ -40696,6 +40802,16 @@
         }
       }
     },
+    "Turns on the %@ layer" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@レイヤーを有効にします"
+          }
+        }
+      }
+    },
     "Type" : {
       "localizations" : {
         "ja" : {
@@ -41009,6 +41125,16 @@
         }
       }
     },
+    "Uninstall…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アンインストール…"
+          }
+        }
+      }
+    },
     "Uninstall KeyPath?" : {
       "localizations" : {
         "en" : {
@@ -41021,22 +41147,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "KeyPathをアンインストールしますか?"
-          }
-        }
-      }
-    },
-    "Uninstall KeyPath…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uninstall KeyPath…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "KeyPathをアンインストール…"
           }
         }
       }
@@ -42062,9 +42172,6 @@
         }
       }
     },
-    "View Backups…" : {
-
-    },
     "View Current Anthropic Pricing →" : {
       "localizations" : {
         "ja" : {
@@ -42311,6 +42418,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "仮想キー"
+          }
+        }
+      }
+    },
+    "What shortcuts may run" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ショートカットが実行できるもの"
           }
         }
       }
@@ -42762,22 +42879,22 @@
         }
       }
     },
-    "While held" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "押している間"
-          }
-        }
-      }
-    },
     "While Held" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "長押し中"
+          }
+        }
+      }
+    },
+    "While I hold it" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "押している間だけ有効"
           }
         }
       }
@@ -43104,6 +43221,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "処理中..."
+          }
+        }
+      }
+    },
+    "Would do: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実際の動作：%@"
+          }
+        }
+      }
+    },
+    "Would open %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実際には%@を開きます"
+          }
+        }
+      }
+    },
+    "Would run %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実際には%@を実行します"
           }
         }
       }

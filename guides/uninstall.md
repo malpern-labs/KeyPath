@@ -9,7 +9,7 @@ permalink: /guides/uninstall/
 
 These steps apply to the session-runtime build. For the system service and helper installed by **KeyPath 1.0.1**, see [Move from KeyPath 1.0.1 to the new runtime]({{ '/guides/upgrading-from-1-0-1/' | relative_url }}).
 
-Open **Settings → Repair/Remove → Uninstall KeyPath…**, then choose **Back Up and Uninstall**.
+Open **Settings → Advanced → Uninstall…**, then choose **Back Up and Uninstall**.
 
 KeyPath stops remapping and restores keyboard mappings it owns. It saves your rules,
 preferences, and app data in a private **KeyPath-Uninstall-Backup-…** folder in
