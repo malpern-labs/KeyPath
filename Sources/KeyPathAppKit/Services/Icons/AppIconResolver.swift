@@ -65,8 +65,9 @@ enum AppIconResolver {
         guard case let .launchApp(name, bundleId) = action else { return nil }
         let identifier = bundleId ?? name
         if let cached = nameCache[identifier] { return cached }
-        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: identifier) else { return name }
-        let resolved = url.deletingPathExtension().lastPathComponent
+        // Misses are cached too: views ask on every redraw.
+        let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: identifier)
+        let resolved = url?.deletingPathExtension().lastPathComponent ?? name
         nameCache[identifier] = resolved
         return resolved
     }
