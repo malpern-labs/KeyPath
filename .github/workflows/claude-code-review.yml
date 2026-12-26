@@ -74,11 +74,24 @@ jobs:
           # This prompt is passed through action inputs/env before Claude runs.
           # Keep it well below the runner argv/env limit so broad refactors with
           # many import-only changes still get a review instead of failing to
-          # start with "Argument list too long".
-          max_diff_bytes=60000
+          # start with "Argument list too long". Linux allows 131072 bytes for one
+          # variable, and the instructions and file summary need some of that.
+          max_diff_bytes=110000
 
           git diff --no-ext-diff --stat "$base_ref" HEAD > "$stat_file"
-          git diff --no-ext-diff --find-renames --no-color "$base_ref" HEAD > "$diff_file"
+          # App code first, then other code and tests. Documents come last, so they are cut first.
+          documents=(':(glob)**/*.md' ':(glob)_includes/**' ':(glob)docs/**' ':(glob)**/*.xcstrings')
+          code_diff() { git diff --no-ext-diff --find-renames --no-color "$base_ref" HEAD -- "$@"; }
+          {
+            code_diff Sources "${documents[@]/#:(glob)/:(exclude,glob)}"
+            code_diff . ':(exclude)Sources' "${documents[@]/#:(glob)/:(exclude,glob)}"
+          } > "$diff_file"
+          code_bytes="$(wc -c < "$diff_file" | tr -d ' ')"
+          if [ "$code_bytes" -gt "$max_diff_bytes" ]; then
+            echo "::error::The code in this pull request is ${code_bytes} bytes. The review reads ${max_diff_bytes}, so some code would go unreviewed. Split it."
+            exit 1
+          fi
+          code_diff "${documents[@]}" >> "$diff_file"
 
           diff_bytes="$(wc -c < "$diff_file" | tr -d ' ')"
 
@@ -110,7 +123,7 @@ jobs:
             if [ "$diff_bytes" -gt "$max_diff_bytes" ]; then
               head -c "$max_diff_bytes" "$diff_file"
               echo
-              echo "[Diff truncated after ${max_diff_bytes} bytes; review only the supplied portion and mention the truncation.]"
+              echo "[Diff truncated after ${max_diff_bytes} bytes; only documents were cut. Review what is here.]"
             else
               cat "$diff_file"
             fi
