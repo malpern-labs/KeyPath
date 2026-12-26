@@ -26,7 +26,7 @@ The [1.7 release plan](keypath-1.7.md) sets the order and what can be cut.
 2. **Moved to 1.9.** Put Learning Tips in context. Explain one relevant action, offer Until Learned and allow a reset. Verify the tip does not interrupt recording or return after dismissal.
 3. Reconcile Quick Launcher script approvals with the shared controls. Show what is approved, support individual revocation and retain review history. A changed script must ask again.
 4. **Built:** the Input Capture Experiment is gone. It existed only in debug builds and saved nothing. [What it showed that the Mapper doesn't](mapper-1.7-testing.md): dropping an app or file onto the capture area.
-5. **Built:** AI Config Generation is gone. Nothing used the key it asked for. Someone who saved one sees it under Experimental, with a button to remove it. Still open: retire generic plugin management while Insights is the only concrete use.
+5. **Built:** AI Config Generation is gone. Nothing used the key it asked for. It showed only in debug builds, so no public user has a saved key. Still open: retire generic plugin management while Insights is the only concrete use.
 
 ### Move Leader Key and the advanced tools out of General
 

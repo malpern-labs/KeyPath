@@ -22341,9 +22341,6 @@
     "KeyPath couldn’t remove approvals from the Keychain. They still apply." : {
 
     },
-    "KeyPath couldn't remove it from your Keychain. Try again." : {
-
-    },
     "KeyPath couldn't remove the approved scripts from the Keychain. They still apply." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -22669,9 +22666,6 @@
           }
         }
       }
-    },
-    "KeyPath no longer uses this key." : {
-
     },
     "KeyPath now updates itself. You'll be notified when new versions are available." : {
       "localizations" : {
@@ -31888,9 +31882,6 @@
         }
       }
     },
-    "Remove saved Claude API key" : {
-
-    },
     "Remove Saved Key" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -33678,9 +33669,6 @@
           }
         }
       }
-    },
-    "Saved Claude API Key" : {
-
     },
     "Saved settings do not match this pack; no changes were made" : {
       "localizations" : {

@@ -90,29 +90,4 @@ final class KeychainService {
             return false
         }
     }
-
-    // MARK: - Retired AI Key
-
-    /// Earlier versions asked for a Claude API key that nothing used. KeyPath no
-    /// longer reads it; these only find and delete a key someone saved.
-    private var retiredAIKeyQuery: [String: Any] {
-        [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: serviceName,
-            kSecAttrAccount as String: "claude-api-key"
-        ]
-    }
-
-    /// Finds the item without reading the key itself.
-    var hasRetiredAIKey: Bool {
-        SecItemCopyMatching(retiredAIKeyQuery as CFDictionary, nil) == errSecSuccess
-    }
-
-    func deleteRetiredAIKey() throws {
-        let status = SecItemDelete(retiredAIKeyQuery as CFDictionary)
-        guard status == errSecSuccess || status == errSecItemNotFound else {
-            throw KeyPathError.permission(.keychainDeleteFailed(status: Int(status)))
-        }
-        AppLogger.shared.log("🔐 [Keychain] Retired AI key deleted")
-    }
 }

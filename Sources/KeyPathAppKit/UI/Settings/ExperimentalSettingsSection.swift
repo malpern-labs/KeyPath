@@ -11,31 +11,9 @@ struct ExperimentalSettingsSection: View {
     @State private var learningTipsMode = FeatureFlags.learningTipsMode
     @State private var keyboardAttributionEnabled = KeyboardAttributionMonitor.isEnabled()
     @State private var accessibilityTestMode = PreferencesService.shared.accessibilityTestMode
-    @State private var hasRetiredAIKey = KeychainService.shared.hasRetiredAIKey
-    @State private var couldNotRemoveAIKey = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: SettingsDesign.sectionGap) {
-            if hasRetiredAIKey {
-                SettingsCard {
-                    HStack(spacing: 12) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Saved Claude API Key")
-                                .font(.body)
-                                .fontWeight(.medium)
-                            Text(couldNotRemoveAIKey ? "KeyPath couldn't remove it from your Keychain. Try again." : "KeyPath no longer uses this key.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Button("Remove", action: removeRetiredAIKey)
-                            .settingsAction()
-                            .accessibilityLabel("Remove saved Claude API key")
-                            .accessibilityIdentifier("settings-remove-retired-ai-key")
-                    }
-                }
-            }
-
             // Plugins Section
             if !PluginManager.shared.plugins.isEmpty {
                 ForEach(PluginManager.shared.plugins.map(PluginWrapper.init)) { wrapper in
@@ -73,16 +51,6 @@ struct ExperimentalSettingsSection: View {
                     featureFlagsSection
                 }
             }
-        }
-    }
-
-    private func removeRetiredAIKey() {
-        do {
-            try KeychainService.shared.deleteRetiredAIKey()
-            hasRetiredAIKey = false
-        } catch {
-            AppLogger.shared.warn("⚠️ [Settings] Couldn't delete the retired AI key: \(error.localizedDescription)")
-            couldNotRemoveAIKey = true
         }
     }
 
