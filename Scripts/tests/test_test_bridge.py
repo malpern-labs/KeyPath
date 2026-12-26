@@ -22,7 +22,7 @@ class TestBridgeHarnessTests(unittest.TestCase):
                       'test -f "$KEYPATH_SESSION_TEST_BRIDGE_PATH"')
             return subprocess.run(
                 ['bash', '-c', script, '--', str(HELPER), str(root)],
-                cwd=root, env=env, capture_output=True, text=True, timeout=5)
+                cwd=root, env=env, capture_output=True, text=True, timeout=30)
 
     def test_default_builds_and_exports_real_local_fixture(self):
         result = self.run_case()

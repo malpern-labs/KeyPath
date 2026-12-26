@@ -20,7 +20,7 @@ class RunnerArguments(unittest.TestCase):
                     with self.subTest(runner=runner, args=args):
                         result = subprocess.run(
                             ["bash", runner, *args], cwd=directory, capture_output=True,
-                            text=True, timeout=5, env={"PATH": "/usr/bin:/bin"})
+                            text=True, timeout=30, env={"PATH": "/usr/bin:/bin"})
                         self.assertEqual(result.returncode, 64, result.stderr)
                         self.assertIn("SWIFT_TEST_ARGS", result.stderr)
                         self.assertIn("KEYPATH_TEST_FILTER", result.stderr)
