@@ -112,13 +112,6 @@ final class KanataViewModelTests: KeyPathTestCase {
         XCTAssertEqual(answer, true)
     }
 
-    func testRefusedEditTellsEditorsToReload() async {
-        let manager = RuntimeCoordinator()
-        let viewModel = KanataViewModel(manager: manager)
-        await viewModel.updateCollectionOutput(UUID(), output: "a")
-        XCTAssertEqual(viewModel.refusedEdits, 1)
-    }
-
     func testRuleSetupSessionIsObservedAndCancellationReturnsToSave() async throws {
         _ = NSApplication.shared
         var requestedSettingsTab: Notification.Name?
