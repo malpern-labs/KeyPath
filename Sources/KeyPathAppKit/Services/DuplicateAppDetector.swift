@@ -70,6 +70,33 @@ enum DuplicateAppDetector {
         return copies.filter { $0 != installed && $0 != running }
     }
 
+    /// Moves copies to the Trash off the main thread: macOS can ask for access to
+    /// a folder such as Downloads, and the move blocks until that is answered.
+    static func moveToTrash(
+        _ paths: [String],
+        trash: @escaping @Sendable (URL) throws -> Void = {
+            try Foundation.FileManager().trashItem(at: $0, resultingItemURL: nil)
+        }
+    ) async -> (removed: Int, failed: [URL]) {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                var removed = 0
+                var failed: [URL] = []
+                for path in paths where Foundation.FileManager().fileExists(atPath: path) {
+                    let url = URL(fileURLWithPath: path)
+                    do {
+                        try trash(url)
+                        removed += 1
+                    } catch {
+                        AppLogger.shared.log("⚠️ [DuplicateAppDetector] Could not trash \(path): \(error)")
+                        failed.append(url)
+                    }
+                }
+                continuation.resume(returning: (removed, failed))
+            }
+        }
+    }
+
     private static func spotlightAppCopies(
         runner: any SubprocessRunning,
         fallbackPaths: @Sendable () -> [String]
