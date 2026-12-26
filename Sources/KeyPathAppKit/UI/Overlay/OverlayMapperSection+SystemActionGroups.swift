@@ -58,7 +58,8 @@ extension OverlayMapperSection {
                 .transition(.move(edge: .trailing))
             }
         }
-        .frame(width: outputPickerWidth, height: outputPickerHeight, alignment: .top)
+        .frame(width: outputPickerWidth, alignment: .top)
+        .windowAnchoredPopoverHeight(outputPickerHeight)
         .pickerPopoverChrome()
         .onAppear {
             // Always open at the root list; the selected type is shown with a
