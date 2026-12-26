@@ -101,8 +101,7 @@ final class KanataDefcfgTests: XCTestCase {
                 deviceTargeting: ""
             ),
             .minimalSafe,
-            .validationWrapper,
-            .repairFallback
+            .validationWrapper
         ]
         for profile in profiles {
             XCTAssertFalse(profile.render().contains("danger-enable-cmd"))
@@ -130,18 +129,9 @@ final class KanataDefcfgTests: XCTestCase {
     }
 
     func testMinimalProfilesShareOutputByDesign() {
-        // Identical today by design. If one diverges (e.g. repairFallback gains an
+        // Identical today by design. If one diverges (e.g. validationWrapper gains an
         // option), this assertion should be updated deliberately — it guards against
         // accidental convergence/divergence in either direction.
         XCTAssertEqual(KanataDefcfg.minimalSafe, KanataDefcfg.validationWrapper)
-        XCTAssertEqual(KanataDefcfg.minimalSafe, KanataDefcfg.repairFallback)
-    }
-
-    // MARK: - Call-site splice equivalence
-
-    func testRepairFallbackSpliceShape() {
-        // ConfigurationService injects the block followed by a blank line.
-        let spliced = KanataDefcfg.repairFallback.render() + "\n\n"
-        XCTAssertEqual(spliced, "(defcfg\n  process-unmapped-keys yes\n)\n\n")
     }
 }

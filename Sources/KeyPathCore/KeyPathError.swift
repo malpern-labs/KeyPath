@@ -42,7 +42,6 @@ public enum KeyPathError: Error, LocalizedError {
         case parseError(line: Int?, message: String)
         case backupNotFound
         case corruptedFormat(details: String)
-        case repairFailed(reason: String)
         /// Multiple rule collections map the same key in the same layer
         case mappingConflicts(conflicts: [MappingConflictInfo])
     }
@@ -304,8 +303,6 @@ public enum KeyPathError: Error, LocalizedError {
             String(localized: "No backup configuration found")
         case let .corruptedFormat(details):
             String(localized: "Configuration file is corrupted: \(details)")
-        case let .repairFailed(reason):
-            String(localized: "Failed to repair configuration: \(reason)")
         case let .mappingConflicts(conflicts):
             conflicts.map(\.userExplanation).joined(separator: "\n\n")
         }

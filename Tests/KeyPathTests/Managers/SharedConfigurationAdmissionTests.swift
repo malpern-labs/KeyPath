@@ -312,9 +312,7 @@ final class SharedConfigurationAdmissionTests: KeyPathTestCase {
                 ("collections", { try await service.saveConfiguration(ruleCollections: []) }),
                 ("legacy mapping", { try await service.saveConfiguration(input: "a", output: "c") }),
                 ("raw restore", { try await service.writeConfigurationContent(replacement) }),
-                ("repair", { try await service.saveRepairedConfig(replacement) }),
                 ("safe fallback", { _ = try await service.backupFailedConfigAndApplySafe(failedConfig: content, mappings: []) }),
-                ("backup", { _ = try await service.backupConfigBeforeAIRepair() }),
                 ("initial creation", { try await service.createInitialConfigIfNeeded() }),
                 ("journal recovery", {
                     try await service.recoverPendingRuleWrite(collectionStore: manager.ruleCollectionStore, customStore: manager.customRulesStore)

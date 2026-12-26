@@ -2643,6 +2643,7 @@
       }
     },
     "%lld input + %lld output tokens" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3709,6 +3710,7 @@
       }
     },
     "~$%@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -3729,6 +3731,7 @@
       }
     },
     "⌘ ⇧ ⌥ ⌃ + any key" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3922,6 +3925,7 @@
       }
     },
     "⚠️ These are estimates based on token usage. Actual costs may vary. Check your Anthropic dashboard for exact charges." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -4138,6 +4142,7 @@
       }
     },
     "$%@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -5285,6 +5290,7 @@
       }
     },
     "Add App" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5731,6 +5737,7 @@
 
     },
     "Add URL" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5951,6 +5958,7 @@
       }
     },
     "AI Config Generation" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -5961,6 +5969,7 @@
       }
     },
     "AI repair requires an API key. Add one in Settings → General → AI Configuration." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -5971,6 +5980,7 @@
       }
     },
     "AI Usage History" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -6544,6 +6554,7 @@
       }
     },
     "API Calls" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -6554,6 +6565,7 @@
       }
     },
     "API error (%@): %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6570,6 +6582,7 @@
       }
     },
     "API error: %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -6580,6 +6593,7 @@
       }
     },
     "API key appears to be incomplete" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -6590,6 +6604,7 @@
       }
     },
     "API key doesn't have required permissions." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -6600,6 +6615,7 @@
       }
     },
     "API key should start with 'sk-ant-'" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -6610,6 +6626,7 @@
       }
     },
     "API request failed (%@): %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7190,6 +7207,7 @@
       }
     },
     "Authentication cancelled" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -7200,6 +7218,7 @@
       }
     },
     "Authentication failed: %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -10131,6 +10150,7 @@
       }
     },
     "Claude API Key" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -10203,6 +10223,7 @@
       }
     },
     "Clear all captured inputs" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -10313,6 +10334,7 @@
       }
     },
     "Clear History" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -11460,6 +11482,7 @@
       }
     },
     "Confirm before using API" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -12254,6 +12277,7 @@
       }
     },
     "Couldn't save to Keychain: %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -15473,6 +15497,7 @@
       }
     },
     "Experiment: Testing visual input capture" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -16002,6 +16027,7 @@
       }
     },
     "Failed to parse Claude API response" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -16058,6 +16084,7 @@
       }
     },
     "Failed to repair configuration: %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -17295,6 +17322,7 @@
       }
     },
     "Get API Key from Anthropic →" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -19355,6 +19383,7 @@
       }
     },
     "If saving keeps failing, set the ANTHROPIC_API_KEY environment variable instead, then relaunch KeyPath." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -19999,6 +20028,7 @@
       }
     },
     "Input Capture Experiment" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -20052,6 +20082,7 @@
       }
     },
     "Input: %lld tokens • Output: %lld tokens" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -20303,6 +20334,7 @@
       }
     },
     "Invalid API key" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -20313,6 +20345,7 @@
       }
     },
     "Invalid API key. Please check your key and try again." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -20444,6 +20477,7 @@
       }
     },
     "Invalid response" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -20454,6 +20488,7 @@
       }
     },
     "Invalid response from API" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -22306,6 +22341,9 @@
     "KeyPath couldn’t remove approvals from the Keychain. They still apply." : {
 
     },
+    "KeyPath couldn't remove it from your Keychain. Try again." : {
+
+    },
     "KeyPath couldn't remove the approved scripts from the Keychain. They still apply." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -22631,6 +22669,9 @@
           }
         }
       }
+    },
+    "KeyPath no longer uses this key." : {
+
     },
     "KeyPath now updates itself. You'll be notified when new versions are available." : {
       "localizations" : {
@@ -24140,6 +24181,7 @@
       }
     },
     "Listening for keys..." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -26292,6 +26334,7 @@
       }
     },
     "No AI generations yet" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -26423,6 +26466,7 @@
       }
     },
     "No Claude API key configured. Add one in Settings → Experimental → AI Config Generation." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -28520,6 +28564,7 @@
       }
     },
     "Optional for complex mappings" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -29975,6 +30020,7 @@
       }
     },
     "Press keys or drag items here" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -29985,6 +30031,7 @@
       }
     },
     "Press keys, drag apps, or drop files" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -31069,6 +31116,7 @@
       }
     },
     "Record Keys" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -31840,7 +31888,11 @@
         }
       }
     },
+    "Remove saved Claude API key" : {
+
+    },
     "Remove Saved Key" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -32122,6 +32174,7 @@
       }
     },
     "Require %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -33626,6 +33679,9 @@
         }
       }
     },
+    "Saved Claude API Key" : {
+
+    },
     "Saved settings do not match this pack; no changes were made" : {
       "localizations" : {
         "ja" : {
@@ -34124,6 +34180,7 @@
       }
     },
     "Search apps..." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -36082,6 +36139,7 @@
       }
     },
     "sk-ant-..." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -37039,6 +37097,7 @@
       }
     },
     "Stored in Keychain" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -38641,6 +38700,7 @@
       }
     },
     "The ANTHROPIC_API_KEY environment variable always takes precedence over a key saved here." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -39837,6 +39897,7 @@
 
     },
     "This will use your Anthropic API quota (a small per-request cost). Authenticate to proceed?" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -40099,6 +40160,7 @@
       }
     },
     "To store a key in KeyPath instead, unset the variable and relaunch KeyPath." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -40443,6 +40505,7 @@
       }
     },
     "Total Estimated Cost" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -41340,6 +41403,7 @@
       }
     },
     "Unexpected error: %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -41952,6 +42016,7 @@
       }
     },
     "Usage will appear here after you create complex mappings with AI" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -42318,6 +42383,7 @@
       }
     },
     "Using ANTHROPIC_API_KEY (overrides your saved key)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -42328,6 +42394,7 @@
       }
     },
     "Using ANTHROPIC_API_KEY environment variable" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -42481,6 +42548,7 @@
       }
     },
     "View Current Anthropic Pricing →" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -44349,6 +44417,7 @@
 
     },
     "Your saved Keychain key is kept but unused. To use it, unset the variable and relaunch KeyPath." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
