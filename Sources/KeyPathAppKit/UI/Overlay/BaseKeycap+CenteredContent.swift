@@ -20,7 +20,12 @@ extension BaseKeycap {
                     .foregroundStyle(foregroundColor)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let wordLabel = navigationWordLabel {
-                navigationWordContent(wordLabel)
+                if keyLabelStyle == .symbols, wordLabel.count == 1 {
+                    labelText(wordLabel, isHoldLabel: false).foregroundStyle(foregroundColor)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    navigationWordContent(wordLabel)
+                }
             } else if key.label == "Fn" {
                 fnKeyContent
             } else if let navSymbol = navOverlaySymbol {

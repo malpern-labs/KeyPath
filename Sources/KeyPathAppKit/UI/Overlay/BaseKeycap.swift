@@ -9,6 +9,7 @@ import SwiftUI
 /// Extracted from OverlayKeycapView to reduce view complexity.
 struct BaseKeycap: View {
     @Environment(\.services) var services
+    @Environment(\.keyLabelStyle) var keyLabelStyle
     let key: PhysicalKey
     let baseLabel: String
     let scale: CGFloat

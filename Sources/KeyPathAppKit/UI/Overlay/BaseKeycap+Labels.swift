@@ -140,6 +140,7 @@ extension BaseKeycap {
 
     var navigationWordLabel: String? {
         let label = key.label.lowercased()
+        if keyLabelStyle == .symbols, let symbol = keyLabelStyle?.label(for: label) { return symbol }
         switch label {
         case "home": return "home"
         case "end": return "end"
@@ -164,7 +165,7 @@ extension BaseKeycap {
         case "adjust", "adj": return "adjust"
         default: break
         }
-        guard services.preferences.keyLabelStyle == .text else { return nil }
+        guard keyLabelStyle == .text else { return nil }
         switch label {
         case "\u{232B}": return "delete"
         case "\u{21A9}": return "return"

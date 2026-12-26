@@ -64,7 +64,9 @@ struct FloatingLabelVisibilityTests {
 
     @Test("special labels are hidden")
     func specialLabelsHidden() {
-        let vis = Self.base(labelToKeyCode: ["ESC": 53, "⌫": 51, "⇧": 56, "F1": 122])
+        let vis = Self.base(labelToKeyCode: ["ESC": 53, "⌫": 51, "⇧": 56, "F1": 122, "LOWER": 65535, "": 49])
+        #expect(!vis.isVisible("LOWER"), "The key prints its own word")
+        #expect(!vis.isVisible(""))
         #expect(!vis.isVisible("ESC"))
         #expect(!vis.isVisible("⌫"))
         #expect(!vis.isVisible("⇧"))

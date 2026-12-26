@@ -458,7 +458,6 @@ struct RulesTabView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(maxHeight: 500)
         .settingsBackground()
         .withToasts(settingsToastManager)
         .overlay(alignment: .top) {

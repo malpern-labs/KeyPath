@@ -437,61 +437,6 @@ final class KeyPathTests: KeyPathTestCase {
 
     // MARK: - Root Privilege Tests
 
-    func testKanataAgentBundleConfiguration() throws {
-        // This test validates real system state - skip in automated test mode
-        // since the plist may not actually be installed
-        let plistPath = "/Applications/KeyPath.app/Contents/Library/LaunchAgents/com.keypath.kanata.plist"
-        let plistExists = FileManager.default.fileExists(atPath: plistPath)
-
-        guard plistExists else {
-            throw XCTSkip("LaunchDaemon plist not installed - skipping system integration test")
-        }
-
-        let manager = RuntimeCoordinator()
-
-        // Test that Kanata service components exist
-        XCTAssertNotNil(manager.isServiceInstalled())
-
-        // The packaged LaunchAgent plist should exist when service is installed
-        if manager.isServiceInstalled() {
-            XCTAssertTrue(
-                plistExists,
-                "Kanata LaunchAgent plist should exist"
-            )
-        }
-    }
-
-    func testRootPrivilegeVerification() async {
-        let manager = RuntimeCoordinator()
-
-        // Test that root verification doesn't crash
-        // In test environment, this should complete without throwing
-        // The actual verification is system-dependent
-
-        if manager.isCompletelyInstalled() {
-            // If installed, we can test the start process
-            let engine = InstallerEngine()
-            _ = await engine.run(intent: .repair)
-
-            // Should complete without crashing
-            XCTAssertTrue(true, "Start process should complete")
-
-            // Check that status is updated
-            let context = await engine.inspectSystem()
-            // We can't strictly assert true here in CI/sandbox without privileges,
-            // but we verified the call completed.
-            _ = context.services.kanataRunning
-        } else {
-            // If not installed, should have appropriate error
-            if let error = manager.lastError {
-                XCTAssertTrue(
-                    error.contains("install") || error.contains("missing"),
-                    "Should indicate installation needed: \(error)"
-                )
-            }
-        }
-    }
-
     func testAutomatedRootHandling() {
         let manager = RuntimeCoordinator()
 

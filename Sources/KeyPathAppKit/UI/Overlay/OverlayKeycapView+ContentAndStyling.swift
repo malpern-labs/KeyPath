@@ -424,7 +424,6 @@ extension OverlayKeycapView {
         // Utility keys (tab, esc, shift, modifiers, arrows, etc.) keep base-layer rendering
         else if isLauncherMode, !preservesBaseInLauncher {
             LauncherModeKeycap(
-                keyCode: key.keyCode,
                 baseLabel: baseLabel,
                 holdLabel: holdLabel,
                 scale: scale,

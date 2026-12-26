@@ -357,7 +357,8 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
         ruleCollectionsManager.onError = { [weak self] error in
             AppLogger.shared.debug("🚨 [RuntimeCoordinator] onError callback received: \(error)")
             guard let self else { return }
-            lastError = error
+            // `lastError` explains a stopped engine, which a refused edit doesn't stop.
+            if ruleCollectionsManager.isLoadingRules { lastError = error }
             ruleFailure = ReportedError(message: error)
             self.ruleQuestions.showFailure(error, ruleCollectionsManager.isLoadingRules)
         }

@@ -167,9 +167,10 @@ package enum RecoverableRuleWrite {
         }
 
         package static var canonical: UserDefaults {
-            TestEnvironment.isRunningTests
-                ? testDefaults
-                : canonical(using: UserDefaults(suiteName: KeyPathConstants.Bundle.bundleID))
+            guard !TestEnvironment.isRunningTests else { return testDefaults }
+            // Inside KeyPath.app these are the standard settings, and macOS rejects asking for them by name.
+            guard Bundle.main.bundleIdentifier != KeyPathConstants.Bundle.bundleID else { return .standard }
+            return canonical(using: UserDefaults(suiteName: KeyPathConstants.Bundle.bundleID))
         }
 
         /// Keep early launch usable if the application suite is unavailable.

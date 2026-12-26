@@ -124,11 +124,11 @@ class KanataViewModel {
     // MARK: - Rule Collection Actions
 
     private func edit<Result>(_ change: () async -> Result) async -> Result {
-        let (before, saves, failure) = (ruleCollections, manager.ruleCollectionsManager.ruleSaves, ruleFailure)
+        let (saves, failure) = (manager.ruleCollectionsManager.ruleSaves, ruleFailure)
         let result = await change()
-        // Saving the same value again, or after another edit put it back, isn't a refusal.
-        let unsaved = manager.ruleCollectionsManager.ruleSaves == saves && ruleCollections == before
-        if unsaved || ruleFailure != failure { refusedEdits += 1 }
+        // Count saves, not differences: the same value can be saved again, and an
+        // edit first picks up rules that were changed elsewhere.
+        if manager.ruleCollectionsManager.ruleSaves == saves || ruleFailure != failure { refusedEdits += 1 }
         return result
     }
 

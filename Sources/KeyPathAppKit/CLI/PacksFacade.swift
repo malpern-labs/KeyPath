@@ -338,6 +338,12 @@ public struct PacksFacade: Sendable {
             throw CLIPackNotFound(query: nameOrId)
         }
         let collection = manager.ruleCollections[index]
+        // The rule a pack turned on goes by its pack, whichever name was given.
+        if let owner = await installedPackTracker.packManagingCollection(collection.id),
+           PackRegistry.pack(id: owner.packID)?.associatedCollectionID == collection.id
+        {
+            return Target(id: owner.packID, name: owner.packName, isOn: true, collection: collection)
+        }
         return Target(id: collection.id.uuidString, name: collection.name, isOn: collection.isEnabled, collection: collection)
     }
 

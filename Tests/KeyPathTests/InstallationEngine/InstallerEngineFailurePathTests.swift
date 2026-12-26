@@ -43,16 +43,14 @@ final class InstallerEngineFailurePathTests: KeyPathAsyncTestCase {
 
     // MARK: - Recipe Execution Failure Tests
 
-    func testExecute_StopsOnFirstRecipeFailure() async throws {
+    func testExecute_StopsOnFirstRecipeFailure() async {
         let context = SystemContextBuilder.cleanInstall()
         let deterministicEngine = InstallerEngine(services: InstallerServices(
             systemValidator: StubSystemValidator(context: context)
         ))
         let plan = await deterministicEngine.makePlan(for: .install, context: context)
 
-        guard plan.status == .ready else {
-            throw XCTSkip("Plan is blocked — cannot test recipe execution")
-        }
+        XCTAssertEqual(plan.status, .ready)
 
         let report = await deterministicEngine.execute(plan: plan)
 
@@ -64,13 +62,11 @@ final class InstallerEngineFailurePathTests: KeyPathAsyncTestCase {
         XCTAssertNotNil(failedRecipes.first?.error)
     }
 
-    func testExecute_FailedRecipeIncludesErrorDescription() async throws {
+    func testExecute_FailedRecipeIncludesErrorDescription() async {
         let context = SystemContextBuilder.cleanInstall()
         let plan = await engine.makePlan(for: .install, context: context)
 
-        guard plan.status == .ready else {
-            throw XCTSkip("Plan is blocked")
-        }
+        XCTAssertEqual(plan.status, .ready)
 
         let report = await engine.execute(plan: plan)
 
@@ -107,13 +103,11 @@ final class InstallerEngineFailurePathTests: KeyPathAsyncTestCase {
 
     // MARK: - Report Structure Tests
 
-    func testReport_FailureReasonIncludesRecipeID() async throws {
+    func testReport_FailureReasonIncludesRecipeID() async {
         let context = SystemContextBuilder.cleanInstall()
         let plan = await engine.makePlan(for: .install, context: context)
 
-        guard plan.status == .ready else {
-            throw XCTSkip("Plan is blocked")
-        }
+        XCTAssertEqual(plan.status, .ready)
 
         let report = await engine.execute(plan: plan)
 
@@ -125,13 +119,11 @@ final class InstallerEngineFailurePathTests: KeyPathAsyncTestCase {
         }
     }
 
-    func testReport_RecipeDurationsAreNonNegative() async throws {
+    func testReport_RecipeDurationsAreNonNegative() async {
         let context = SystemContextBuilder.cleanInstall()
         let plan = await engine.makePlan(for: .install, context: context)
 
-        guard plan.status == .ready else {
-            throw XCTSkip("Plan is blocked")
-        }
+        XCTAssertEqual(plan.status, .ready)
 
         let report = await engine.execute(plan: plan)
 
@@ -154,13 +146,11 @@ final class InstallerEngineFailurePathTests: KeyPathAsyncTestCase {
 
     // MARK: - Recipe Logs Tests
 
-    func testReport_FailedRecipeHasLogs() async throws {
+    func testReport_FailedRecipeHasLogs() async {
         let context = SystemContextBuilder.cleanInstall()
         let plan = await engine.makePlan(for: .install, context: context)
 
-        guard plan.status == .ready else {
-            throw XCTSkip("Plan is blocked")
-        }
+        XCTAssertEqual(plan.status, .ready)
 
         let report = await engine.execute(plan: plan)
 
@@ -173,13 +163,12 @@ final class InstallerEngineFailurePathTests: KeyPathAsyncTestCase {
         )
     }
 
-    func testReport_AggregatedLogsIncludeAllRecipes() async throws {
+    func testReport_AggregatedLogsIncludeAllRecipes() async {
         let context = SystemContextBuilder.cleanInstall()
         let plan = await engine.makePlan(for: .install, context: context)
 
-        guard plan.status == .ready, !plan.recipes.isEmpty else {
-            throw XCTSkip("Need non-empty plan")
-        }
+        XCTAssertEqual(plan.status, .ready)
+        XCTAssertFalse(plan.recipes.isEmpty)
 
         let report = await engine.execute(plan: plan)
 

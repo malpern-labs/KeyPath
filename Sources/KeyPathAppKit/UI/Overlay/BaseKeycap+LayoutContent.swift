@@ -12,7 +12,6 @@ extension BaseKeycap {
             Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             let physicalMetadata = LabelMetadata.forLabel(key.label)
-            let useSymbols = services.preferences.keyLabelStyle == .symbols
             let wordLabel: String = {
                 if let holdLabel {
                     return holdLabel
@@ -27,23 +26,21 @@ extension BaseKeycap {
                 if currentLayerName.lowercased() != "base" {
                     return physicalMetadata.wordLabel ?? key.label
                 }
-                if useSymbols {
-                    return metadata.wordLabel ?? key.label
-                }
                 return metadata.wordLabel ?? physicalMetadata.wordLabel ?? key.label
             }()
             let isRight = key.isRightSideKey
             let isHold = holdLabel != nil
+            let label = isHold ? wordLabel : keyLabelStyle?.label(for: wordLabel) ?? wordLabel
 
             VStack {
                 Spacer(minLength: 0)
                 HStack {
                     if !isRight {
-                        labelText(wordLabel, isHoldLabel: isHold)
+                        labelText(label, isHoldLabel: isHold)
                         Spacer(minLength: 0)
                     } else {
                         Spacer(minLength: 0)
-                        labelText(wordLabel, isHoldLabel: isHold)
+                        labelText(label, isHoldLabel: isHold)
                     }
                 }
                 .padding(.leading, 4 * scale)
@@ -59,7 +56,7 @@ extension BaseKeycap {
 
     @ViewBuilder
     func labelText(_ text: String, isHoldLabel: Bool) -> some View {
-        if isHoldLabel {
+        if isHoldLabel || (text.count == 1 && text.first?.isLetter == false) {
             Text(text)
                 .font(.system(size: 12 * scale, weight: .semibold))
         } else if isSmallSize {
@@ -177,11 +174,22 @@ extension BaseKeycap {
         let fontSize = baseFontSize * adjustments.fontScale
         let offset = adjustments.verticalOffset * scale
 
-        Text(key.label)
-            .font(.system(size: fontSize, weight: .light))
-            .offset(y: offset)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .foregroundStyle(foregroundColor)
+        let label = keyLabelStyle?.label(for: key.label) ?? key.label
+
+        if label.count > 1, keyLabelStyle == .text {
+            labelText(label, isHoldLabel: false)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .padding(.horizontal, 2 * scale)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .foregroundStyle(foregroundColor)
+        } else {
+            Text(label)
+                .font(.system(size: fontSize, weight: .light))
+                .offset(y: offset)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .foregroundStyle(foregroundColor)
+        }
     }
 
     // MARK: - Function Key Content
