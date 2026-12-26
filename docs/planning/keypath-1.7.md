@@ -36,6 +36,9 @@ Grade each batch with the [rubric](../ITERATION_WORKFLOW.md#evaluating-a-run), i
 
 - [ ] Mapper tried on a physical keyboard, including Hold, Double Tap and Triple Tap.
 - [ ] A short physical-keyboard session after each day of work.
-- [ ] Reference pictures refreshed on a Mac for every changed screen. The PR checks do not compare them.
+- [ ] Leader Key page tried on a Mac (#1863): click both pictures and change the delay, by keyboard and with VoiceOver, and once with a sequence turned on.
+- [ ] Every row in Advanced opened and closed again on a Mac (#1863), including the Uninstall prompt without confirming it.
+- [ ] Reference pictures refreshed for every changed screen. The PR checks do not compare them; add the `pictures` label to [see them](../testing/pictures.md).
+- [ ] The four out-of-date overlay pictures re-recorded on a Mac. They are [listed here](../testing/pictures.md#pictures-that-already-differ), and the release check compares them.
 - [ ] Features frozen before the last day, which is only for signed checks, guides and release notes.
 - [ ] Guides name the new locations of Leader Key and Advanced.
