@@ -39,15 +39,15 @@ KeyPath app, you can remove that link with `sudo rm /usr/local/bin/keypath-cli`.
 
 ## From the command line
 
-`keypath uninstall` does the same thing. On its own it only shows what it would do;
+`keypath-cli uninstall` does the same thing. On its own it only shows what it would do;
 add `--yes` to uninstall. Add `--reset-permissions` to also clear KeyPath's
 privacy permission entries, so a reinstall asks for the remapping
 permission again.
 
 ```bash
-keypath uninstall                        # show the plan; changes nothing
-keypath uninstall --yes                  # back up and uninstall
-keypath uninstall --yes --reset-permissions
+keypath-cli uninstall                        # show the plan; changes nothing
+keypath-cli uninstall --yes                  # back up and uninstall
+keypath-cli uninstall --yes --reset-permissions
 ```
 
 With `--yes`, KeyPath still shows a dialog and does nothing until you click

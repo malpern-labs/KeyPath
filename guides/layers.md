@@ -166,15 +166,15 @@ The layer packs cover the most common use cases, but you can create custom layer
 
 ```bash
 # Create a layer
-keypath layer create media
+keypath-cli layer create media
 
 # Add keys to it
-keypath rule add j --action '{"keystroke":{"key":"vold"}}' --layer media
-keypath rule add k --action '{"keystroke":{"key":"volu"}}' --layer media
-keypath rule add l --action '{"keystroke":{"key":"pp"}}' --layer media
+keypath-cli rule add j --action '{"keystroke":{"key":"vold"}}' --layer media
+keypath-cli rule add k --action '{"keystroke":{"key":"volu"}}' --layer media
+keypath-cli rule add l --action '{"keystroke":{"key":"pp"}}' --layer media
 
 # List your layers
-keypath layer list
+keypath-cli layer list
 ```
 
 ### What makes a good custom layer?

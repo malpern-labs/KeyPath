@@ -57,7 +57,7 @@ Use this data to tune your hold timing. If your misfire rate is high, increase t
 
 A **Release Order** decision means another key was pressed and released while the tap-hold key was still down, causing it to resolve as a hold.
 
-HRM Analytics are shown in KeyPath.app; `keypath status` reports only whether remapping is running.
+HRM Analytics are shown in KeyPath.app; `keypath-cli status` reports only whether remapping is running.
 
 ---
 
@@ -104,7 +104,7 @@ The Keystroke History pack is display-only — it doesn't change any key behavio
 The simulator lets you test key sequences against your current config without actually pressing keys. Type a sequence, and KeyPath shows you what Kanata would output:
 
 ```bash
-keypath simulate "caps h"
+keypath-cli simulate "caps h"
 # Output: esc left  (caps=escape via remap, h=left via nav layer)
 ```
 

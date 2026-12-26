@@ -159,7 +159,7 @@ These three are designed to work as a system. Installing the pack enables all th
 Or from the command line:
 
 ```bash
-keypath pack install vallack-system
+keypath-cli pack install vallack-system
 ```
 
 ---
