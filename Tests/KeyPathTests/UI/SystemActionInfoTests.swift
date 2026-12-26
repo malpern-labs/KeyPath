@@ -272,6 +272,27 @@ final class SystemActionInfoTests: XCTestCase {
         XCTAssertEqual(chords.first { $0.keys == ["e", "r"] }?.action, .rawKanata("M-z"))
     }
 
+    func testSavedPresetChordsMoveToCommandAndOtherControlShortcutsStay() throws {
+        var saved = ChordGroupsConfig.benVallackPreset
+        let own = ChordDefinition(id: UUID(), keys: ["w", "e"], action: .rawKanata("C-x"))
+        for group in saved.groups.indices {
+            for chord in saved.groups[group].chords.indices {
+                switch saved.groups[group].chords[chord].action {
+                case .rawKanata("M-x"): saved.groups[group].chords[chord].action = .rawKanata("C-x")
+                case .rawKanata("M-z"): saved.groups[group].chords[chord].action = .rawKanata("C-z")
+                default: break
+                }
+            }
+        }
+        saved.groups[1].chords.append(own)
+
+        let loaded = try JSONDecoder().decode(ChordGroupsConfig.self, from: JSONEncoder().encode(saved))
+
+        var expected = ChordGroupsConfig.benVallackPreset
+        expected.groups[1].chords.append(own)
+        XCTAssertEqual(loaded, expected)
+    }
+
     // MARK: - All Actions Coverage
 
     func testAllActions_containsExpectedCount() {
