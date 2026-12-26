@@ -62,6 +62,7 @@ package struct CLIPackCatalog: Sendable {
 
         let exactMatches = allPacks.filter {
             $0.name.caseInsensitiveCompare(nameOrId) == .orderedSame
+                || RuleCollectionLookup.slug(for: $0.name) == nameOrId.lowercased()
         }
         if exactMatches.count == 1 { return exactMatches[0] }
         if exactMatches.count > 1 {

@@ -92,7 +92,7 @@ extension AppSettings {
             choice("on-screen-display", "What appears while a layer is active", in: preferences, \.contextHUDDisplayMode,
                    [("keyboard", .overlayOnly), ("shortcut-list", .hudOnly), ("both", .both), ("off", .none)]),
             choice("key-labels", "How special keys are labeled on the on-screen keyboard", in: preferences, \.keyLabelStyle,
-                   [("symbols", .symbols), ("words", .text)]),
+                   [("automatic", .automatic), ("symbols", .symbols), ("words", .text)]),
             choice("unused-keys", "How keys the layer doesn't use look", in: preferences, \.unmappedLayerKeyStyle,
                    [("normal", .baseLayer), ("dimmed", .dimmed)]),
             choice("action-labels", "Labels on keys with several actions", in: preferences, \.overlayHidesActionLegends,

@@ -6,6 +6,8 @@ import Observation
 /// Key label display style for modifier and action keys on the keyboard visualization.
 /// Controls whether keys like Delete, Tab, Caps Lock, Shift, Return show symbols or text.
 public enum KeyLabelStyle: String, CaseIterable, Sendable {
+    /// Words on the US English MacBook, which prints them. Elsewhere, each key as its keyboard prints it.
+    case automatic
     /// Unicode symbols: ⌫ ⇥ ⇪ ⇧ ↩ (matches 2026+ MacBooks and international keyboards)
     case symbols
     /// Text labels: delete, tab, caps lock, shift, return (matches pre-2026 US keyboards)
@@ -13,6 +15,7 @@ public enum KeyLabelStyle: String, CaseIterable, Sendable {
 
     public var displayName: String {
         switch self {
+        case .automatic: String(localized: "Automatic")
         case .symbols: String(localized: "Symbols")
         case .text: String(localized: "Text")
         }
@@ -20,6 +23,7 @@ public enum KeyLabelStyle: String, CaseIterable, Sendable {
 
     public var description: String {
         switch self {
+        case .automatic: String(localized: "Matches your keyboard")
         case .symbols: String(localized: "⌫ ⇥ ⇪ ⇧ ↩ — matches 2026+ MacBooks")
         case .text: String(localized: "delete tab caps shift return — classic US style")
         }
@@ -407,14 +411,6 @@ final class PreferencesService: Sendable {
         suppressShortcutListPersistence = false
     }
 
-    /// Presentation mode for KindaVim in leader-hold HUD/key list.
-    var kindaVimLeaderHUDMode: KindaVimLeaderHUDMode {
-        didSet {
-            defaults.set(kindaVimLeaderHUDMode.rawValue, forKey: Keys.kindaVimLeaderHUDMode)
-            AppLogger.shared.log("🎯 [Preferences] kindaVimLeaderHUDMode = \(kindaVimLeaderHUDMode.rawValue)")
-        }
-    }
-
     /// Selected educational Neovim topics shown in leader-hold quick reference.
     /// Stores raw values from `NeovimTerminalCategory`.
     var neovimReferenceTopics: Set<String> {
@@ -442,7 +438,6 @@ final class PreferencesService: Sendable {
         static let contextHUDTriggerMode = RecoverableRuleWrite.PreferenceRole.contextHUDTriggerMode.key
         static let contextHUDHoldDelayPreset = RecoverableRuleWrite.PreferenceRole.contextHUDHoldDelayPreset.key
         static let contextHUDHoldDelayCustomMs = RecoverableRuleWrite.PreferenceRole.contextHUDHoldDelayCustomMs.key
-        static let kindaVimLeaderHUDMode = "KeyPath.KindaVim.LeaderHUDMode"
         static let neovimReferenceTopics = "KeyPath.Neovim.ReferenceTopics"
         static let neovimReferenceTopicsVersion = "KeyPath.Neovim.ReferenceTopicsVersion"
         static let keyLabelStyle = "KeyPath.Display.KeyLabelStyle"
@@ -467,7 +462,7 @@ final class PreferencesService: Sendable {
         #else
             static let verboseKanataLogging = false // Release builds favor smaller logs
         #endif
-        static let keyLabelStyle = KeyLabelStyle.symbols
+        static let keyLabelStyle = KeyLabelStyle.automatic
         static let unmappedLayerKeyStyle = UnmappedLayerKeyStyle.baseLayer
         static let overlayOpacity = 1.0
         static let overlayFadesWhenIdle = true
@@ -478,7 +473,6 @@ final class PreferencesService: Sendable {
         static let contextHUDTriggerMode = ShortcutListGenerationInput.defaultTriggerMode
         static let contextHUDHoldDelayPreset = ShortcutListGenerationInput.defaultHoldDelayPreset
         static let contextHUDHoldDelayCustomMs = ShortcutListGenerationInput.defaultCustomHoldDelayMs
-        static let kindaVimLeaderHUDMode = KindaVimLeaderHUDMode.off
         static let neovimReferenceTopics = NeovimTerminalCategory.defaultRawValues
         static let neovimReferenceTopicsVersion = 2
         /// Figma uses hold-Space for pan/navigate; the overlay's hold-Space
@@ -579,11 +573,6 @@ final class PreferencesService: Sendable {
         if storedCustomDelay != nil, sanitizedCustomDelay != rawCustomDelay {
             leaderDefaults.set(sanitizedCustomDelay, forKey: Keys.contextHUDHoldDelayCustomMs)
         }
-
-        let kindaVimHUDModeString = defaults.string(forKey: Keys.kindaVimLeaderHUDMode)
-            ?? Defaults.kindaVimLeaderHUDMode.rawValue
-        kindaVimLeaderHUDMode = KindaVimLeaderHUDMode(rawValue: kindaVimHUDModeString)
-            ?? Defaults.kindaVimLeaderHUDMode
 
         let storedNeovimTopics = Set(defaults.stringArray(forKey: Keys.neovimReferenceTopics) ?? [])
         let validNeovimTopics = Set(NeovimTerminalCategory.allCases.map(\.rawValue))

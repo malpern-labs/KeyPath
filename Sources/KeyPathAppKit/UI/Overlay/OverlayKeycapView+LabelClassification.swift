@@ -46,46 +46,6 @@ extension OverlayKeycapView {
         return specialLabels.contains(effectiveLabel)
     }
 
-    /// Word labels for navigation/system keys (like ESC style).
-    var navigationWordLabel: String? {
-        let label = key.label.lowercased()
-        switch label {
-        case "home": return "home"
-        case "end": return "end"
-        case "pgup": return "pg up"
-        case "pgdn": return "pg dn"
-        case "ins": return "insert"
-        case "del", "⌦": return "del"
-        case "prt": return "print screen"
-        case "scr": return "scroll"
-        case "pse": return "pause"
-        case "clr": return "clear"
-        case "☰", "▤": return "menu"
-        case "lyr": return "layer"
-        case "fn": return "fn"
-        case "mod": return "mod"
-        case "shift": return "shift"
-        case "control", "ctrl": return "ctrl"
-        case "option", "alt": return "opt"
-        case "command", "cmd": return "cmd"
-        case "lower", "lwr": return "lower"
-        case "raise", "rse": return "raise"
-        case "adjust", "adj": return "adjust"
-        default: break
-        }
-        guard services.preferences.keyLabelStyle == .text else { return nil }
-        switch label {
-        case "⌫": return "delete"
-        case "↩": return "return"
-        case "⏎", "⌅": return "enter"
-        case "⇧": return "shift"
-        case "⌃": return "ctrl"
-        case "⌥": return "opt"
-        case "⌘": return "cmd"
-        default: return nil
-        }
-    }
-
     /// SF Symbol for special keys (some use icons instead of text)
     var navigationSFSymbol: String? {
         nil

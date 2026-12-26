@@ -32,23 +32,21 @@ final class KanataViewModelTests: KeyPathTestCase {
         }, from: true, to: false)
     }
 
-    func testRepeatedRuntimeErrorCanPresentAgainWithoutClearingStatus() throws {
+    func testRepeatedRuleFailureIsReportedAgain() throws {
         let manager = RuntimeCoordinator()
         let viewModel = KanataViewModel(manager: manager)
         let message = "Could not write configuration"
 
         manager.ruleCollectionsManager.onError?(message)
-        let first = try XCTUnwrap(viewModel.reportedError)
+        let first = try XCTUnwrap(viewModel.ruleFailure)
         XCTAssertEqual(first.message, message)
-        XCTAssertEqual(viewModel.lastError, message)
 
-        let changed = observeChange { viewModel.reportedError }
+        let changed = observeChange { viewModel.ruleFailure }
         manager.ruleCollectionsManager.onError?(message)
         XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 0), .completed)
-        let retry = try XCTUnwrap(viewModel.reportedError)
+        let retry = try XCTUnwrap(viewModel.ruleFailure)
         XCTAssertNotEqual(retry, first)
         XCTAssertEqual(retry.message, message)
-        XCTAssertEqual(viewModel.lastError, message)
     }
 
     func testWarningsReachToastOncePerChangeAndCanRepeatAfterClear() {
@@ -87,6 +85,7 @@ final class KanataViewModelTests: KeyPathTestCase {
         XCTAssertEqual(choice, .keepNew)
         manager.ruleCollectionsManager.onError?("Disk full")
         XCTAssertEqual(failures, ["Disk full"])
+        XCTAssertNil(manager.lastError, "A refused edit isn't why remapping stopped")
         let shown = manager.ruleFailure
         manager.lastError = "The engine stopped"
         XCTAssertEqual(manager.ruleFailure, shown, "A service error must not pass for a rule failure somebody saw")
@@ -111,13 +110,6 @@ final class KanataViewModelTests: KeyPathTestCase {
         reply?(true)
         let answer = await question.value
         XCTAssertEqual(answer, true)
-    }
-
-    func testRefusedEditTellsEditorsToReload() async {
-        let manager = RuntimeCoordinator()
-        let viewModel = KanataViewModel(manager: manager)
-        await viewModel.updateCollectionOutput(UUID(), output: "a")
-        XCTAssertEqual(viewModel.refusedEdits, 1)
     }
 
     func testRuleSetupSessionIsObservedAndCancellationReturnsToSave() async throws {

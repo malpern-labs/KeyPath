@@ -128,6 +128,22 @@ final class CollectionMembershipRecoveryTests: KeyPathTestCase {
         XCTAssertNotNil(viewModel.toastMessage)
     }
 
+    func testRefusedEditTellsEditorsToReloadEvenWhenRulesChangedElsewhere() async throws {
+        let runtime = RuntimeCoordinator(
+            injectedConfigurationService: manager.configurationService, injectedRuleCollectionsManager: manager
+        )
+        let viewModel = KanataViewModel(manager: runtime)
+        let shown = manager.ruleCollections
+        manager.ruleCollections = shown + [collection("Added by keypath-cli")]
+        try await persistFixture()
+        manager.ruleCollections = shown
+
+        await viewModel.updateCollectionOutput(UUID(), output: "a")
+
+        XCTAssertEqual(viewModel.ruleCollections.count, shown.count + 1)
+        XCTAssertEqual(viewModel.refusedEdits, 1)
+    }
+
     func testViewModelToggleReportsReloadRejectionAndKeepsPreviousRules() async throws {
         var failures: [String] = []
         let runtime = RuntimeCoordinator(
@@ -145,7 +161,7 @@ final class CollectionMembershipRecoveryTests: KeyPathTestCase {
 
         XCTAssertEqual(viewModel.ruleCollections, previousCollections)
         XCTAssertEqual(runtime.keyMappings, manager.enabledMappings())
-        XCTAssertTrue(runtime.lastError?.contains("injected rejected") == true)
+        XCTAssertTrue(runtime.ruleFailure?.message.contains("injected rejected") == true)
         XCTAssertEqual(failures.count, 1)
         XCTAssertTrue(failures.first?.contains("injected rejected") == true)
         XCTAssertNil(viewModel.toastMessage, "Said once, in its own window")

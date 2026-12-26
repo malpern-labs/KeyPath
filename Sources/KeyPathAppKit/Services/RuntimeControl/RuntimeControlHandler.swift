@@ -285,7 +285,8 @@ enum RuntimeControlHandler {
         case .unknown: state = .unknown
         }
         if pausedForPassword, state != .running {
-            failure = "Paused because an app has a password field active. Remapping resumes when it closes."
+            let pause = "Paused because an app has a password field active. Remapping resumes when it closes."
+            failure = failure.map { "\($0) \(pause)" } ?? pause
         }
         return RuntimeControl.Response(
             ok: ok, operation: operation, state: state, workerPID: workerPID, failure: failure,

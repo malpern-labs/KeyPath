@@ -118,7 +118,7 @@ final class ContextHUDViewModel {
             // Look up hold label; filter out cases where hold == tap (not a real tap-hold key)
             let holdLabel: String? = {
                 guard let label = holdLabels[keyCode], label != info.displayLabel else { return nil }
-                return label
+                return Self.actionName(label)
             }()
 
             // For VIM entries: use lowercase keycap (vim is case-sensitive),
@@ -150,7 +150,7 @@ final class ContextHUDViewModel {
                 }
                 action = Self.vimHUDDescriptions[vimLabel] ?? vimLabel
             } else {
-                action = info.displayLabel
+                action = Self.actionName(info.displayLabel)
             }
 
             return HUDKeyEntry(
@@ -366,8 +366,18 @@ final class ContextHUDViewModel {
         "e": String(localized: "end word", comment: "Vim action shown in the layer HUD"),
     ]
 
+    /// A list has room for the word where a keycap has only the symbol.
+    private static func actionName(_ label: String) -> String {
+        switch label {
+        case "✦": String(localized: "Hyper")
+        case "◆", "◇": String(localized: "Meh")
+        default: label
+        }
+    }
+
     /// Convert key code to a display label for the keycap
     private func keycapLabel(for keyCode: UInt16) -> String {
+        if keyCode == 57 { return String(localized: "Caps Lock") }
         let name = OverlayKeyboardView.keyCodeToKanataName(keyCode)
         let upper = name.uppercased()
         // Show symbol for punctuation keys

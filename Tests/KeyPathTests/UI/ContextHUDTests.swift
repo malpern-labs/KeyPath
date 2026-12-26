@@ -490,7 +490,8 @@ final class ContextHUDViewModelTests: XCTestCase {
         vm.update(layerName: "nav", keyMap: keyMap, collections: [], style: .shortcuts, holdLabels: holdLabels)
 
         let capsEntry = vm.allEntries.first { $0.keyCode == 57 }
-        XCTAssertEqual(capsEntry?.holdAction, "✦")
+        XCTAssertEqual(capsEntry?.holdAction, "Hyper", "A list has room for the word")
+        XCTAssertEqual(capsEntry?.keycap, "Caps Lock")
 
         let otherEntry = vm.allEntries.first { $0.keyCode == 4 }
         XCTAssertNil(otherEntry?.holdAction)

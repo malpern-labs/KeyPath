@@ -228,7 +228,7 @@ package enum QMKLayoutParser {
                 }
 
                 // Use empty string for missing labels rather than crashing
-                let safeLabel = label.isEmpty ? "?" : label
+                let safeLabel = label.isEmpty && keyCode != 49 ? "?" : label // The space bar prints nothing.
 
                 let key = PhysicalKey(
                     keyCode: keyCode,

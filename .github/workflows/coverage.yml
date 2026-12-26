@@ -150,11 +150,13 @@ jobs:
 
       # Use the same engine revision as the branch under test. CI runners share
       # a Homebrew prefix, so a machine-wide simulator can be stale or absent.
-      - name: Build the pinned simulator for coverage
+      - name: Build the pinned engine and simulator for coverage
         run: |
           export PATH="$HOME/.cargo/bin:$PATH"
           SKIP_CODESIGN=1 ./Scripts/build-kanata-simulator.sh
           ./build/kanata-simulator --version
+          (cd External/kanata && cargo build --locked --release --target aarch64-apple-darwin)
+          ./External/kanata/target/aarch64-apple-darwin/release/kanata --version
 
       - name: Generate full-suite coverage
         timeout-minutes: 30
@@ -167,6 +169,7 @@ jobs:
           # manager tests that pass in ci.yml. Same settings as ci.yml's test lane.
           KEYPATH_TEST_COVERAGE: "1"
           KEYPATH_BUNDLED_SIMULATOR_OVERRIDE: ${{ github.workspace }}/build/kanata-simulator
+          KEYPATH_KANATA_PATH: ${{ github.workspace }}/External/kanata/target/aarch64-apple-darwin/release/kanata
           KEYPATH_ALLOW_TEST_RUNNER_CRASH_SUCCESS: "1"
           KEYPATH_TEST_RESET_MODULE_CACHE: "0"
           KEYPATH_SWIFT_BUILD_JOBS: "4"

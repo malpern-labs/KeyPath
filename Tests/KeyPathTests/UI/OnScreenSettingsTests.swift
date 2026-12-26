@@ -62,14 +62,21 @@ struct OnScreenSettingsTests {
             await Task.detached { zip(first, second).count { abs(Int($0) - Int($1)) > 25 } }.value
         }
         let corne = try #require(PhysicalLayout.all.first { $0.id == "corne" })
-        // Key labels only differ where the keyboard prints symbols on its keys, as split keyboards do.
+        let iso = try #require(PhysicalLayout.all.first { $0.id == "macbook-iso" })
         let settings: [(String, String, PhysicalLayout, () -> Void)] = [
-            ("Key labels", "base", corne, { preferences.keyLabelStyle = preferences.keyLabelStyle == .text ? .symbols : .text }),
+            ("Symbols on a US MacBook", "base", .macBookUS, { preferences.keyLabelStyle = .symbols }),
+            ("Words on a split keyboard", "base", corne, { preferences.keyLabelStyle = .text }),
+            ("Symbols on a European MacBook", "base", iso, { preferences.keyLabelStyle = .symbols }),
             ("Keys this layer doesn’t use", "nav", .macBookUS, {
                 preferences.unmappedLayerKeyStyle = preferences.unmappedLayerKeyStyle == .dimmed ? .baseLayer : .dimmed
             }),
             ("Keys with several actions", "nav", .macBookUS, { preferences.overlayHidesActionLegends.toggle() })
         ]
+        #expect(PhysicalLayout.all.flatMap(\.keys).allSatisfy { $0.keyCode != 49 || $0.label != "?" }, "The space bar is blank")
+        for layout in PhysicalLayout.all {
+            let words: KeyLabelStyle? = layout.id == PhysicalLayout.macBookUS.id ? .text : nil
+            #expect(KeyLabelStyle.automatic.resolved(for: layout.id) == words, "Only the US MacBook starts with words: \(layout.id)")
+        }
         for (name, layer, layout, change) in settings {
             let before = try await picture(layer, layout)
             #expect(try await difference(before, picture(layer, layout)) == 0, "\(name) has no steady picture to compare")
