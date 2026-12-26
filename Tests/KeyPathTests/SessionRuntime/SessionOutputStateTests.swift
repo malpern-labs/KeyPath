@@ -317,6 +317,23 @@ final class SessionOutputStateTests: XCTestCase {
         XCTAssertFalse(native.expectsReplays)
     }
 
+    func testModifiersPressedOrReleasedTogetherAreReportedTogether() {
+        let option: UInt32 = 226
+        let command: UInt32 = 227
+        var native = SessionNativeIdentityModifiers()
+        for usage in [option, command] {
+            XCTAssertTrue(native.passNatively(usage: usage, isDown: true, owners: 0, engineSettled: true, engineHolds: false))
+        }
+        XCTAssertEqual(native.systemHolds([]), [option, command], "Neither replay has arrived")
+        for usage in [option, command] {
+            XCTAssertTrue(native.dropsReplay(usage: usage, isDown: true))
+        }
+        XCTAssertTrue(native.passNatively(usage: option, isDown: false, owners: 1, engineSettled: true, engineHolds: true))
+        XCTAssertEqual(native.systemHolds([option, command]), [command])
+        XCTAssertTrue(native.passNatively(usage: command, isDown: false, owners: 1, engineSettled: true, engineHolds: true))
+        XCTAssertEqual(native.systemHolds([option, command]), [], "Option stayed held until the next key press")
+    }
+
     func testOwedReplaysAreStaleOnlyOnceTheEngineShowsThemProcessedOrNotIdentity() {
         typealias Native = SessionNativeIdentityModifiers
         XCTAssertFalse(Native.replaysAreStale(owed: [true], owners: 0), "press may still be in the channel")
