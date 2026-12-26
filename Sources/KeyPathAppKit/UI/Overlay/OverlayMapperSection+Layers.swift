@@ -51,10 +51,12 @@ extension OverlayMapperSection {
 
     /// Button for a layer in the list
     private func layerRow(_ layer: String) -> some View {
-        let isHold = selectedBehaviorSlot == .hold
-        let isSelected = isHold
-            ? currentHoldLegend?.targetLayer == layer
-            : viewModel.selectedLayerOutput == layer
+        let isHold = viewModel.outputPickerTarget == .hold
+        let isSelected = switch viewModel.outputPickerTarget {
+        case .hold: currentHoldLegend?.targetLayer == layer
+        case .tap: viewModel.selectedLayerOutput == layer
+        case .multiTap: pickerAddedAction == KeyAction.activateLayer(name: layer).kanataOutput
+        }
         let layerIdentifier = layer
             .lowercased()
             .replacingOccurrences(of: " ", with: "-")
@@ -89,10 +91,11 @@ extension OverlayMapperSection {
 
     /// Select a layer as the output action
     func selectLayerOutput(_ layer: String) {
-        if selectedBehaviorSlot == .hold {
+        if viewModel.outputPickerTarget == .hold {
             selectHeldLayer(layer)
             return
         }
+        if applyToAddedRow(KeyAction.activateLayer(name: layer).kanataOutput) { return }
         viewModel.selectedLayerOutput = layer
         viewModel.selectedApp = nil
         viewModel.selectedSystemAction = nil
@@ -195,6 +198,7 @@ extension OverlayMapperSection {
                   RuleCollectionLayer(kanataName: viewModel.currentLayer) == assignment.rule.targetLayer else { return }
             if result.saved {
                 viewModel.loadBehaviorFromExistingRule(kanataManager: manager)
+                selectBehavior(.hold)
                 viewModel.showTransientStatus(String(localized: "✓ Saved"))
                 SoundManager.shared.playGlassSound()
             } else {
@@ -215,6 +219,7 @@ extension OverlayMapperSection {
         var customRule = kanataManager.makeCustomRule(input: inputKey, output: outputKanata, layer: source)
         customRule.notes = "Switch to \(layer) layer"
         customRule.shiftedOutput = nil
+        viewModel.keepAddedBehavior(in: &customRule, kanataManager: kanataManager)
 
         let success = await kanataManager.saveCustomRule(customRule, skipReload: false)
         if success {
@@ -288,9 +293,7 @@ extension OverlayMapperSection {
             let icon = NSWorkspace.shared.icon(forFile: url.path)
             icon.size = NSSize(width: 32, height: 32)
             let bundleId = Bundle(url: url)?.bundleIdentifier ?? url.lastPathComponent
-            viewModel.selectedApp = AppLaunchInfo(name: displayName, bundleIdentifier: bundleId, icon: icon)
-            viewModel.clearShiftedOutput()
-            isSystemActionPickerOpen = false
+            selectKnownOutputApp(AppLaunchInfo(name: displayName, bundleIdentifier: bundleId, icon: icon))
         }
     }
 

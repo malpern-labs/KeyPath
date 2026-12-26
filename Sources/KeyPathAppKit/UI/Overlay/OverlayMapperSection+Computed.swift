@@ -11,16 +11,14 @@ extension OverlayMapperSection {
         switch selectedBehaviorSlot {
         case .tap:
             if selectedTapCount > 1 {
-                let action = viewModel.multiTapAction(for: selectedTapCount) ?? ""
-                return action.isEmpty ? "" : KeyDisplayFormatter.format(action)
+                return MapperBehaviorRows.label(for: viewModel.addedAction(for: .multiTap(selectedTapCount)))
             }
             return activeTapOutputLabel
         case .hold:
             if let layer = currentHoldLegend?.targetLayer {
                 return LayerInfo.displayName(for: layer)
             }
-            let action = viewModel.holdAction
-            return action.isEmpty ? "" : KeyDisplayFormatter.format(action)
+            return MapperBehaviorRows.label(for: viewModel.holdAction)
         case .shift:
             return viewModel.shiftedOutputLabel ?? ""
         case .combo:
@@ -70,9 +68,7 @@ extension OverlayMapperSection {
         viewModel.isRecordingInput ||
             viewModel.isRecordingOutput ||
             viewModel.isRecordingShiftedOutput ||
-            viewModel.isRecordingHold ||
-            viewModel.isRecordingDoubleTap ||
-            viewModel.isRecordingComboOutput
+            viewModel.advancedBehavior.isAnyRecording
     }
 
     /// Cancel all active recording modes

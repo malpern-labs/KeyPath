@@ -314,7 +314,7 @@ final class RuleCollectionConfigurationTests: XCTestCase {
 
         // Without custom name - should derive from path
         let actionNoName = KeyAction.openFolder(path: "~/Documents", name: nil)
-        XCTAssertEqual(actionNoName.displayName, "Folder")
+        XCTAssertEqual(actionNoName.displayName, "Documents")
     }
 
     func testKeyActionScriptDisplayName() {

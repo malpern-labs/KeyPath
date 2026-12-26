@@ -171,6 +171,7 @@ extension MapperViewModel {
         var customRule = kanataManager.makeCustomRule(input: inputKanata, output: app.kanataOutput, layer: targetLayer)
         customRule.notes = "Launch \(app.name) [\(currentLayer) layer]"
         customRule.targetLayer = targetLayer
+        keepAddedBehavior(in: &customRule, kanataManager: kanataManager)
 
         if let deviceCondition = selectedDeviceCondition {
             let overrideAction = customRule.action
@@ -262,6 +263,7 @@ extension MapperViewModel {
         var customRule = kanataManager.makeCustomRule(input: inputKanata, output: action.kanataOutput, layer: targetLayer)
         customRule.notes = "\(action.name) [\(currentLayer) layer]"
         customRule.targetLayer = targetLayer
+        keepAddedBehavior(in: &customRule, kanataManager: kanataManager)
 
         if let deviceCondition = selectedDeviceCondition {
             let overrideAction = customRule.action
@@ -303,6 +305,12 @@ extension MapperViewModel {
         guard !trimmed.isEmpty, !trimmed.contains(" "), trimmed != "https://", trimmed != "http://" else {
             statusMessage = String(localized: "Invalid URL")
             statusIsError = true
+            return
+        }
+
+        if let behavior = outputPickerTarget.addedBehavior {
+            showingURLDialog = false
+            setAddedAction(KeyAction.openURL(trimmed).kanataOutput, for: behavior)
             return
         }
 
@@ -364,6 +372,7 @@ extension MapperViewModel {
         var customRule = kanataManager.makeCustomRule(input: inputKanata, output: outputKanata, layer: targetLayer)
         customRule.notes = "Open \(url) [\(currentLayer) layer]"
         customRule.targetLayer = targetLayer
+        keepAddedBehavior(in: &customRule, kanataManager: kanataManager)
 
         if let deviceCondition = selectedDeviceCondition {
             let overrideAction = customRule.action
@@ -438,6 +447,7 @@ extension MapperViewModel {
         customRule.action = action
         customRule.notes = "Open \(folder.name ?? folder.path) [\(currentLayer) layer]"
         customRule.targetLayer = targetLayer
+        keepAddedBehavior(in: &customRule, kanataManager: kanataManager)
 
         if let deviceCondition = selectedDeviceCondition {
             let overrideAction = customRule.action
@@ -463,6 +473,25 @@ extension MapperViewModel {
     }
 
     // MARK: - Script Mapping
+
+    struct PickedScript: Identifiable, Equatable {
+        let path: String
+        let name: String
+        var id: String {
+            path
+        }
+    }
+
+    /// Scripts are off until the user allows them, and a key mapped to one would
+    /// do nothing. Hold the pick and ask first. Returns false when already allowed.
+    func holdUntilScriptsAllowed(
+        _ script: PickedScript,
+        security: ScriptSecurityService = .shared
+    ) -> Bool {
+        guard !security.isScriptExecutionEnabled else { return false }
+        scriptAwaitingPermission = script
+        return true
+    }
 
     /// Select a script for the output
     func selectScript(path: String, name: String?) {
@@ -502,6 +531,7 @@ extension MapperViewModel {
         customRule.action = action
         customRule.notes = "Run \(script.name ?? script.path) [\(currentLayer) layer]"
         customRule.targetLayer = targetLayer
+        keepAddedBehavior(in: &customRule, kanataManager: kanataManager)
 
         if let deviceCondition = selectedDeviceCondition {
             let overrideAction = customRule.action

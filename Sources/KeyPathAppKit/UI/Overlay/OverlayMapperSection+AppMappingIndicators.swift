@@ -347,6 +347,11 @@ extension OverlayMapperSection {
 
     /// Toggle recording for the currently selected behavior slot
     func toggleRecordingForCurrentSlot() {
+        if selectedBehaviorKind != .tap, viewModel.selectedAppCondition != nil {
+            viewModel.statusMessage = MapperViewModel.addedBehaviorScopeRefusal
+            viewModel.statusIsError = true
+            return
+        }
         switch selectedBehaviorSlot {
         case .tap:
             if selectedTapCount > 1 {
@@ -371,17 +376,20 @@ extension OverlayMapperSection {
             .log(
                 "🧹 [OverlayMapper] clearCurrentSlot: slot=\(selectedBehaviorSlot), tapCount=\(selectedTapCount), tapMode=\(selectedTapOutputMode), input=\(viewModel.inputLabel), hasManager=\(viewModel.kanataManager != nil)"
             )
+        // Hold and multi-tap live in the saved rule, so clearing one is a save of its own.
+        if selectedBehaviorKind != .tap {
+            removeBehavior(selectedBehaviorKind)
+            return
+        }
         switch selectedBehaviorSlot {
         case .tap:
-            if selectedTapCount > 1 {
-                viewModel.clearMultiTapAction(for: selectedTapCount)
-            } else if selectedTapOutputMode == .shifted {
+            if selectedTapOutputMode == .shifted {
                 viewModel.clearShiftedOutput()
             } else {
                 viewModel.revertToKeystroke()
             }
         case .hold:
-            viewModel.advancedBehavior.holdAction = ""
+            return
         case .shift:
             viewModel.clearShiftedOutput()
             // Revert to system default if available

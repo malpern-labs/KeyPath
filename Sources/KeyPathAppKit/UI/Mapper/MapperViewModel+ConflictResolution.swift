@@ -20,12 +20,7 @@ extension MapperViewModel {
 
         if field == "hold" {
             // Now safe to record hold
-            stopRecording()
-            isRecordingHold = true
-            startSimpleKeyCapture { [weak self] keyName in
-                self?.holdAction = keyName
-                self?.isRecordingHold = false
-            }
+            startHoldCapture()
         }
     }
 

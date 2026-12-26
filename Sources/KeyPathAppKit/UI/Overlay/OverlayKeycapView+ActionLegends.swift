@@ -121,7 +121,12 @@ extension OverlayKeycapView {
         let triggerIsTap = legend.trigger == .tap
         let fontSize = max(triggerIsTap ? 10 : 8, size * scale)
         return Group {
-            if labelOverride == nil, let symbol = legend.symbol {
+            if case .launchApp = legend.action, let icon = AppIconResolver.icon(for: legend.action) {
+                Image(nsImage: icon)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: fontSize * 1.4, height: fontSize * 1.4)
+            } else if labelOverride == nil, let symbol = legend.symbol {
                 Image(systemName: symbol)
             } else {
                 Text(labelOverride ?? legend.glyph)

@@ -4,6 +4,7 @@ import SwiftUI
 struct MultiTapSlideOverView: View {
     var viewModel: MapperViewModel
     let sourceKey: String
+    let onClear: (Int) -> Void
 
     private let tapCounts = [2, 3, 4]
 
@@ -19,7 +20,7 @@ struct MultiTapSlideOverView: View {
                     action: viewModel.multiTapAction(for: count) ?? "",
                     isRecording: viewModel.isRecordingMultiTap(for: count),
                     onRecord: { viewModel.toggleMultiTapRecording(for: count) },
-                    onClear: { viewModel.clearMultiTapAction(for: count) }
+                    onClear: { onClear(count) }
                 )
             }
 

@@ -38,7 +38,7 @@ extension OverlayMapperSection {
                 outputPickerSubPage(title: String(localized: "System Action")) {
                     SystemActionGridView(
                         groups: OutputActionGrouping.detailed,
-                        selectedActionID: viewModel.selectedSystemAction?.id,
+                        selectedActionID: pickerSelection.system?.id,
                         style: .iconTile,
                         onSelect: { action in
                             chooseOutputAction(.systemAction(id: action.id))
@@ -58,7 +58,8 @@ extension OverlayMapperSection {
                 .transition(.move(edge: .trailing))
             }
         }
-        .frame(width: outputPickerWidth, height: outputPickerHeight, alignment: .top)
+        .frame(width: outputPickerWidth, alignment: .top)
+        .windowAnchoredPopoverHeight(outputPickerHeight)
         .pickerPopoverChrome()
         .onAppear {
             // Always open at the root list; the selected type is shown with a
@@ -73,14 +74,91 @@ extension OverlayMapperSection {
         }
     }
 
+    /// The action saved on the added row the picker was opened for; empty for Tap.
+    var pickerAddedAction: String {
+        viewModel.outputPickerTarget.addedBehavior.map { viewModel.addedAction(for: $0) } ?? ""
+    }
+
+    /// What the row being edited does now, for the picker's checkmarks.
+    private struct PickerSelection {
+        var key: String?
+        var system: SystemActionInfo?
+        var app: AppLaunchInfo?
+        var url: String?
+        var folder: String?
+        var script: String?
+        var layer: String?
+
+        var isKeystroke: Bool {
+            system == nil && app == nil && url == nil && folder == nil && script == nil && layer == nil
+        }
+    }
+
+    private var pickerSelection: PickerSelection {
+        func name(_ path: String) -> String {
+            URL(fileURLWithPath: path).lastPathComponent
+        }
+        var selection = PickerSelection()
+        guard viewModel.outputPickerTarget != .tap else {
+            selection.key = viewModel.outputSequence?.keys.first?.baseKey
+            selection.system = viewModel.selectedSystemAction
+            selection.app = viewModel.selectedApp
+            selection.url = viewModel.selectedURL
+            selection.folder = viewModel.selectedFolder.map { $0.name ?? name($0.path) }
+            selection.script = viewModel.selectedScript.map { $0.name ?? name($0.path) }
+            selection.layer = viewModel.selectedLayerOutput
+            return selection
+        }
+        if viewModel.outputPickerTarget == .hold, let layer = currentHoldLegend?.targetLayer {
+            selection.layer = layer
+            return selection
+        }
+        let action = pickerAddedAction
+        guard !action.isEmpty else { return selection }
+        if let system = SystemActionInfo.find(byOutput: action) {
+            selection.system = system
+            return selection
+        }
+        switch KanataBehaviorRenderer.parseActionString(action) {
+        case let .keystroke(key): selection.key = key
+        case let .launchApp(app, bundleId): selection.app = viewModel.appLaunchInfo(for: bundleId ?? app)
+        case let .openURL(url): selection.url = url
+        case let .openFolder(path, _): selection.folder = name(path)
+        case let .runScript(path, _): selection.script = name(path)
+        case let .activateLayer(layer): selection.layer = layer
+        default: break
+        }
+        return selection
+    }
+
+    /// Keystroke: an added row records its key; Tap goes back to the key itself.
+    private func chooseKeystroke() {
+        isSystemActionPickerOpen = false
+        let kind = viewModel.outputPickerTarget
+        if kind != .tap {
+            selectBehavior(kind)
+            toggleRecordingForCurrentSlot()
+            return
+        }
+        viewModel.selectedLayerOutput = nil
+        if viewModel.advancedBehavior.hasAdvancedConfig, let key = viewModel.inputSequence?.keys.first?.baseKey {
+            // Reverting deletes the whole rule, and Hold or multi-tap with it.
+            viewModel.selectOutputKeystroke(key)
+        } else {
+            viewModel.revertToKeystroke()
+        }
+    }
+
     private func chooseOutputAction(_ action: KeyAction) {
         switch action {
         case let .keystroke(key):
+            if applyToAddedRow(key) { return }
             viewModel.selectOutputKeystroke(key)
         case let .systemAction(id):
             guard let action = SystemActionInfo.allActions.first(where: { $0.id == id }),
                   action.isSupportedInDriverlessSession
             else { return }
+            if applyToAddedRow(action.kanataOutput) { return }
             viewModel.stopRecording(replacingOutput: true)
             viewModel.selectedLayerOutput = nil
             viewModel.selectSystemAction(action)
@@ -96,16 +174,11 @@ extension OverlayMapperSection {
     // MARK: - Root Page
 
     private var outputPickerRootPage: some View {
-        let isKeystrokeSelected = viewModel.selectedSystemAction == nil
-            && viewModel.selectedApp == nil
-            && viewModel.selectedLayerOutput == nil
-            && viewModel.selectedURL == nil
-            && viewModel.selectedFolder == nil
-            && viewModel.selectedScript == nil
+        let selection = pickerSelection
 
         return ScrollView {
             VStack(spacing: 0) {
-                KeystrokePresetGridView(selectedKey: viewModel.outputSequence?.keys.first?.baseKey) { key in
+                KeystrokePresetGridView(selectedKey: selection.key) { key in
                     chooseOutputAction(.keystroke(key: key))
                 }
                 .padding(6)
@@ -115,12 +188,10 @@ extension OverlayMapperSection {
                 outputTypeLeafRow(
                     title: String(localized: "Keystroke"),
                     icon: "keyboard",
-                    isSelected: isKeystrokeSelected,
+                    isSelected: selection.isKeystroke,
                     accessibilityID: "overlay-mapper-output-keystroke"
                 ) {
-                    viewModel.selectedLayerOutput = nil
-                    viewModel.revertToKeystroke()
-                    isSystemActionPickerOpen = false
+                    chooseKeystroke()
                 }
 
                 PopoverListDivider()
@@ -128,8 +199,8 @@ extension OverlayMapperSection {
                 outputTypeNavRow(
                     title: String(localized: "System Action"),
                     icon: "gearshape",
-                    isSelected: viewModel.selectedSystemAction != nil,
-                    detail: viewModel.selectedSystemAction?.name,
+                    isSelected: selection.system != nil,
+                    detail: selection.system?.name,
                     accessibilityID: "overlay-mapper-output-system-action"
                 ) {
                     viewModel.outputPickerPage = .systemActions
@@ -140,9 +211,9 @@ extension OverlayMapperSection {
                 outputTypeNavRow(
                     title: String(localized: "Launch App"),
                     icon: "app.fill",
-                    customIcon: viewModel.selectedApp?.icon,
-                    isSelected: viewModel.selectedApp != nil,
-                    detail: viewModel.selectedApp?.name,
+                    customIcon: selection.app?.icon,
+                    isSelected: selection.app != nil,
+                    detail: selection.app?.name,
                     accessibilityID: "overlay-mapper-output-launch-app"
                 ) {
                     viewModel.outputPickerPage = .launchApps
@@ -153,8 +224,8 @@ extension OverlayMapperSection {
                 outputTypeLeafRow(
                     title: String(localized: "Open URL"),
                     icon: "link",
-                    isSelected: viewModel.selectedURL != nil,
-                    detail: viewModel.selectedURL.map { KeyMappingFormatter.extractDomain(from: $0) },
+                    isSelected: selection.url != nil,
+                    detail: selection.url.map { KeyMappingFormatter.extractDomain(from: $0) },
                     accessibilityID: "overlay-mapper-output-url"
                 ) {
                     isSystemActionPickerOpen = false
@@ -166,8 +237,8 @@ extension OverlayMapperSection {
                 outputTypeLeafRow(
                     title: String(localized: "Open Folder"),
                     icon: "folder.fill",
-                    isSelected: viewModel.selectedFolder != nil,
-                    detail: viewModel.selectedFolder.map { $0.name ?? URL(fileURLWithPath: $0.path).lastPathComponent },
+                    isSelected: selection.folder != nil,
+                    detail: selection.folder,
                     accessibilityID: "overlay-mapper-output-folder"
                 ) {
                     isSystemActionPickerOpen = false
@@ -179,8 +250,8 @@ extension OverlayMapperSection {
                 outputTypeLeafRow(
                     title: String(localized: "Run Script"),
                     icon: "terminal.fill",
-                    isSelected: viewModel.selectedScript != nil,
-                    detail: viewModel.selectedScript.map { $0.name ?? URL(fileURLWithPath: $0.path).lastPathComponent },
+                    isSelected: selection.script != nil,
+                    detail: selection.script,
                     accessibilityID: "overlay-mapper-output-script"
                 ) {
                     isSystemActionPickerOpen = false
@@ -192,8 +263,8 @@ extension OverlayMapperSection {
                 outputTypeNavRow(
                     title: String(localized: "Go to Layer"),
                     icon: "square.stack.3d.up",
-                    isSelected: viewModel.selectedLayerOutput != nil,
-                    detail: viewModel.selectedLayerOutput?.capitalized,
+                    isSelected: selection.layer != nil,
+                    detail: selection.layer?.capitalized,
                     accessibilityID: "overlay-mapper-output-go-to-layer"
                 ) {
                     Task { await viewModel.refreshAvailableLayers() }
@@ -360,6 +431,7 @@ extension OverlayMapperSection {
             url.path
         }
 
+        if applyToAddedRow(KeyAction.openFolder(path: path, name: nil).kanataOutput) { return }
         viewModel.selectFolder(path: path, name: url.lastPathComponent)
     }
 
@@ -382,6 +454,14 @@ extension OverlayMapperSection {
         }
 
         let name = url.deletingPathExtension().lastPathComponent
-        viewModel.selectScript(path: path, name: name)
+        let script = MapperViewModel.PickedScript(path: path, name: name)
+        if viewModel.holdUntilScriptsAllowed(script) { return }
+        applyScript(script)
+    }
+
+    /// Save a picked script on the row the picker was opened for.
+    func applyScript(_ script: MapperViewModel.PickedScript) {
+        if applyToAddedRow(KeyAction.runScript(path: script.path, name: nil).kanataOutput) { return }
+        viewModel.selectScript(path: script.path, name: script.name)
     }
 }

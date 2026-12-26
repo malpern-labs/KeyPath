@@ -53,6 +53,25 @@ public extension View {
     func windowAnchoredPopoverHost() -> some View {
         modifier(WindowAnchoredPopoverHostModifier())
     }
+
+    /// Gives scrolling popover content a height, reduced when the host window is
+    /// shorter. The host clips, so taller content could never show its last rows.
+    internal func windowAnchoredPopoverHeight(_ height: CGFloat) -> some View {
+        modifier(WindowAnchoredPopoverHeightModifier(height: height))
+    }
+}
+
+private struct WindowAnchoredPopoverHeightModifier: ViewModifier {
+    let height: CGFloat
+    @Environment(\.windowAnchoredPopoverMaxHeight) private var maxHeight
+
+    func body(content: Content) -> some View {
+        content.frame(height: min(height, maxHeight), alignment: .top)
+    }
+}
+
+private extension EnvironmentValues {
+    @Entry var windowAnchoredPopoverMaxHeight: CGFloat = .infinity
 }
 
 // MARK: - Internal Entry
@@ -257,6 +276,7 @@ private struct WindowAnchoredPopoverContent: View {
         let center = position(for: edge, size: size)
 
         entry.content
+            .environment(\.windowAnchoredPopoverMaxHeight, max(0, hostSize.height - 2 * Self.inset))
             .background(
                 GeometryReader { proxy in
                     Color.clear.preference(
@@ -274,6 +294,9 @@ private struct WindowAnchoredPopoverContent: View {
             .opacity(isMeasured ? 1 : 0)
             .position(center)
     }
+
+    /// Space kept between the popover and the host's edges.
+    private static let inset: CGFloat = 8
 
     private var fallbackSize: CGSize {
         CGSize(width: 280, height: 220)
@@ -327,18 +350,16 @@ private struct WindowAnchoredPopoverContent: View {
     }
 
     private func clampVertical(centerY: CGFloat, size: CGSize) -> CGFloat {
-        let inset: CGFloat = 8
         let half = size.height / 2
-        let minCenter = half + inset
-        let maxCenter = max(minCenter, hostSize.height - half - inset)
+        let minCenter = half + Self.inset
+        let maxCenter = max(minCenter, hostSize.height - half - Self.inset)
         return min(maxCenter, max(minCenter, centerY))
     }
 
     private func clampHorizontal(centerX: CGFloat, size: CGSize) -> CGFloat {
-        let inset: CGFloat = 8
         let half = size.width / 2
-        let minCenter = half + inset
-        let maxCenter = max(minCenter, hostSize.width - half - inset)
+        let minCenter = half + Self.inset
+        let maxCenter = max(minCenter, hostSize.width - half - Self.inset)
         return min(maxCenter, max(minCenter, centerX))
     }
 }

@@ -39,6 +39,8 @@ struct OverlayMapperSection: View {
     @State var showMultiTapSlideOver = false
     /// Selected tap count (1 = single, 2 = double, 3 = triple)
     @State var selectedTapCount: Int = 1
+    /// The row to return to when a new row is cancelled before it has an action
+    @State var behaviorBeforeDraft: MapperBehaviorRows.Kind = .tap
     /// Cached set of installed pack IDs (for green dot on visual-only packs)
     @State var installedPackIDs: Set<String> = []
 
@@ -195,6 +197,9 @@ struct OverlayMapperSection: View {
                                             layerIcon: selectedBehaviorSlot == .hold
                                                 ? currentHoldLegend?.targetLayer.map { LayerInfo.iconName(for: $0) }
                                                 : nil,
+                                            appIcon: selectedBehaviorKind.addedBehavior.flatMap {
+                                                MapperBehaviorRows.appIcon(for: viewModel.addedAction(for: $0))
+                                            },
                                             fadeAmount: fadeAmount,
                                             onTap: { toggleRecordingForCurrentSlot() },
                                             onClear: { clearCurrentSlot() }
@@ -244,6 +249,10 @@ struct OverlayMapperSection: View {
                     // must be said here; otherwise the mapping just seems to vanish.
                     MapperStatusLine(message: viewModel.statusMessage, isError: viewModel.statusIsError)
 
+                    behaviorRowsSection
+                        .saturation(Double(1 - fadeAmount))
+                        .opacity(Double(1 - fadeAmount * 0.5))
+
                     appMappingIndicators
                         .saturation(Double(1 - fadeAmount))
                         .opacity(Double(1 - fadeAmount * 0.5))
@@ -273,7 +282,7 @@ struct OverlayMapperSection: View {
     }
 
     private var multiTapPanelContent: some View {
-        MultiTapSlideOverView(viewModel: viewModel, sourceKey: viewModel.inputLabel)
+        MultiTapSlideOverView(viewModel: viewModel, sourceKey: viewModel.inputLabel, onClear: { removeBehavior(.multiTap($0)) })
     }
 
     /// App condition dropdown - plain text with hover chevron

@@ -43,6 +43,8 @@ class MapperViewModel {
     var selectedURLFavicon: NSImage?
     /// Whether the URL input dialog is visible
     var showingURLDialog = false
+    /// A picked script waiting for the user to allow scripts at all.
+    var scriptAwaitingPermission: PickedScript?
     /// Text input for URL dialog
     var urlInputText = ""
     /// Selected folder path for folder-open mapping (nil = normal key output)
@@ -74,6 +76,9 @@ class MapperViewModel {
     }
 
     var outputPickerPage: OutputPickerPage = .root
+    /// The row the output picker edits, fixed when it opens. A URL, folder or
+    /// script is chosen after the picker has closed, so this outlives it.
+    var outputPickerTarget: MapperBehaviorRows.Kind = .tap
     /// Selected layer name for "Go to Layer" output (nil = not a layer output).
     var selectedLayerOutput: String?
     /// Filter text for the Launch App sub-page's known-apps list. Lives here
@@ -108,6 +113,10 @@ class MapperViewModel {
             }
         }
     }
+
+    /// Counts finished Hold and multi-tap captures. Views save when it changes;
+    /// a cancelled capture leaves it alone, so cancelling never writes.
+    var committedBehaviorCaptures = 0
 
     // MARK: - Advanced Behavior (Delegated to AdvancedBehaviorManager)
 
@@ -240,6 +249,7 @@ class MapperViewModel {
     @ObservationIgnored var multiTapUpdateHandler: ((String) -> Void)?
     @ObservationIgnored var multiTapFinalizeHandler: ((String) -> Void)?
     @ObservationIgnored var multiTapStopHandler: (() -> Void)?
+    @ObservationIgnored var multiTapCancelHandler: (() -> Void)?
     @ObservationIgnored var kanataManager: RuntimeCoordinator?
     var rulesManager: RuleCollectionsManager? {
         kanataManager?.rulesManager
@@ -349,17 +359,12 @@ class MapperViewModel {
             isRecordingHold = false
             stopSimpleKeyCapture()
         } else {
-            // Stop any other recording
-            stopRecording()
-            isRecordingHold = true
-            startSimpleKeyCapture { [weak self] keyName in
-                self?.holdAction = keyName
-                self?.isRecordingHold = false
-            }
+            startHoldCapture()
         }
     }
 
     func toggleDoubleTapRecording() {
+        let previousMacro = macroBehavior
         // Clear macro if needed
         if macroBehavior?.isValid == true {
             macroBehavior = nil
@@ -381,12 +386,18 @@ class MapperViewModel {
             stopRecording()
             stopAllRecording()
             isRecordingDoubleTap = true
+            let previousAction = doubleTapAction
             startMultiTapSequenceCapture(
                 onUpdate: { [weak self] action in
                     self?.doubleTapAction = action
                 },
                 onFinalize: { [weak self] action in
                     self?.doubleTapAction = action
+                    self?.committedBehaviorCaptures += 1
+                },
+                onCancel: { [weak self] in
+                    self?.doubleTapAction = previousAction
+                    self?.macroBehavior = previousMacro
                 },
                 onStop: { [weak self] in
                     self?.isRecordingDoubleTap = false

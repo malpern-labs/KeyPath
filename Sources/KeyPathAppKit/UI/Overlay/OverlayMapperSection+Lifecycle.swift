@@ -100,21 +100,30 @@ extension OverlayMapperSection {
 
         // Output and shifted-output capture are saved by finalizeCapture().
         // Saving again when their recording flag changes races the same rule creation.
-        let withDoubleTapAutoSave = withSetAppCondition.onChange(of: viewModel.isRecordingDoubleTap) { wasRecording, isRecording in
-            guard wasRecording, !isRecording else { return }
+        // Hold and multi-tap save on a finished capture only. Watching their recording
+        // flags instead saved cancelled captures and missed Triple Tap.
+        let withBehaviorAutoSave = withSetAppCondition.onChange(of: viewModel.committedBehaviorCaptures) { _, _ in
             guard !shouldShowHealthGate else { return }
-            guard !viewModel.doubleTapAction.isEmpty else { return }
-            autosaveCurrentMapping()
+            // An app-only rule holds a replacement and nothing else.
+            guard viewModel.selectedAppCondition == nil else {
+                viewModel.statusMessage = MapperViewModel.addedBehaviorScopeRefusal
+                viewModel.statusIsError = true
+                return
+            }
+            autosaveCurrentMapping(keepingStoredTap: true)
         }
 
-        let withHoldAutoSave = withDoubleTapAutoSave.onChange(of: viewModel.isRecordingHold) { wasRecording, isRecording in
-            guard wasRecording, !isRecording else { return }
-            guard !shouldShowHealthGate else { return }
-            guard !viewModel.holdAction.isEmpty else { return }
-            autosaveCurrentMapping()
+        let withDraftCancel = withBehaviorAutoSave.onChange(of: isRecordingForCurrentSlot) { wasRecording, isRecording in
+            guard wasRecording, !isRecording, !isSystemActionPickerOpen else { return }
+            discardEmptyDraft()
         }
 
-        let withOutputChange = withHoldAutoSave.onChange(of: viewModel.outputLabel) { _, _ in
+        let withPickerClose = withDraftCancel.onChange(of: isSystemActionPickerOpen) { _, isOpen in
+            guard !isOpen, !isRecordingForCurrentSlot else { return }
+            discardEmptyDraft()
+        }
+
+        let withOutputChange = withPickerClose.onChange(of: viewModel.outputLabel) { _, _ in
             updateConfiguredBehaviorSlots()
         }
 
@@ -216,12 +225,25 @@ extension OverlayMapperSection {
         let withURLSheet = withLayerMapRefresh.sheet(isPresented: $viewModel.showingURLDialog) {
             URLInputDialog(
                 urlText: $viewModel.urlInputText,
-                onSubmit: { viewModel.submitURL() },
+                onSubmit: {
+                    viewModel.submitURL()
+                    if !viewModel.showingURLDialog { selectBehavior(viewModel.outputPickerTarget) }
+                },
                 onCancel: { viewModel.showingURLDialog = false }
             )
         }
 
-        return withURLSheet.sheet(isPresented: $showingAppPickerSheet) {
+        let withScriptPermission = withURLSheet.sheet(item: $viewModel.scriptAwaitingPermission) { script in
+            ScriptEnableConfirmationView(
+                onAllow: {
+                    viewModel.scriptAwaitingPermission = nil
+                    applyScript(script)
+                },
+                onCancel: { viewModel.scriptAwaitingPermission = nil }
+            )
+        }
+
+        return withScriptPermission.sheet(isPresented: $showingAppPickerSheet) {
             let vm = viewModel
             AppConditionPickerSheet(
                 onSelect: { condition in
@@ -241,10 +263,10 @@ extension OverlayMapperSection {
         }
     }
 
-    private func autosaveCurrentMapping() {
+    private func autosaveCurrentMapping(keepingStoredTap: Bool = false) {
         guard let manager = kanataViewModel?.underlyingManager else { return }
         Task {
-            await viewModel.save(kanataManager: manager)
+            await viewModel.save(kanataManager: manager, keepingStoredTap: keepingStoredTap)
             updateConfiguredBehaviorSlots()
         }
     }

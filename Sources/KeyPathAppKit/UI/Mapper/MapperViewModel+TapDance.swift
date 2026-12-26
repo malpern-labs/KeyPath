@@ -16,6 +16,7 @@ extension MapperViewModel {
     /// Toggle recording for tap-dance step at index
     func toggleTapDanceRecording(at index: Int) {
         guard index >= 0, index < tapDanceSteps.count else { return }
+        let previousMacro = macroBehavior
 
         // Clear macro if needed
         if macroBehavior?.isValid == true {
@@ -38,6 +39,7 @@ extension MapperViewModel {
             stopRecording()
             stopAllRecording()
             tapDanceSteps[index].isRecording = true
+            let previousAction = tapDanceSteps[index].action
             startMultiTapSequenceCapture(
                 onUpdate: { [weak self] action in
                     guard let self, index < tapDanceSteps.count else { return }
@@ -46,6 +48,12 @@ extension MapperViewModel {
                 onFinalize: { [weak self] action in
                     guard let self, index < tapDanceSteps.count else { return }
                     tapDanceSteps[index].action = action
+                    committedBehaviorCaptures += 1
+                },
+                onCancel: { [weak self] in
+                    guard let self, index < tapDanceSteps.count else { return }
+                    tapDanceSteps[index].action = previousAction
+                    macroBehavior = previousMacro
                 },
                 onStop: { [weak self] in
                     guard let self, index < tapDanceSteps.count else { return }

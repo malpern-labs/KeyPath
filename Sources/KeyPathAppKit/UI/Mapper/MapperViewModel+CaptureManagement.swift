@@ -11,7 +11,15 @@ extension MapperViewModel {
         stopSimpleKeyCapture()
         let token = UUID()
         simpleKeyCaptureToken = token
-        simpleKeyCaptureMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+        var loneModifier = LoneModifierCapture()
+        simpleKeyCaptureMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { [weak self] event in
+            if event.type == .flagsChanged {
+                guard let name = loneModifier.flagsChanged(keyCode: event.keyCode, flags: event.modifierFlags) else { return event }
+                onCapture(name)
+                self?.stopSimpleKeyCapture()
+                return event
+            }
+
             // Escape cancels recording
             if event.keyCode == 53 {
                 self?.stopAllRecording()
@@ -38,11 +46,13 @@ extension MapperViewModel {
     func startMultiTapSequenceCapture(
         onUpdate: @escaping (String) -> Void,
         onFinalize: @escaping (String) -> Void,
+        onCancel: @escaping () -> Void = {},
         onStop: @escaping () -> Void
     ) {
         stopMultiTapSequenceCapture(finalize: false)
         multiTapUpdateHandler = onUpdate
         multiTapFinalizeHandler = onFinalize
+        multiTapCancelHandler = onCancel
         multiTapStopHandler = onStop
         multiTapPendingSequence = nil
 
@@ -61,7 +71,13 @@ extension MapperViewModel {
             let viewModel = self
 
             Task { @MainActor [weak viewModel] in
-                guard let viewModel else { return }
+                // A key delivered after the capture ended belongs to nothing.
+                guard let viewModel, viewModel.multiTapUpdateHandler != nil else { return }
+                // Escape cancels, as it does for Hold. The output picker can still assign it.
+                if let key = sequence.keys.last, key.keyCode == 53, key.modifiers.isEmpty {
+                    viewModel.stopMultiTapSequenceCapture(finalize: false)
+                    return
+                }
                 viewModel.multiTapPendingSequence = sequence
                 let action = viewModel.convertSequenceToKanataFormat(sequence)
                 viewModel.multiTapUpdateHandler?(action)
@@ -89,6 +105,7 @@ extension MapperViewModel {
         defer {
             multiTapUpdateHandler = nil
             multiTapFinalizeHandler = nil
+            multiTapCancelHandler = nil
             multiTapStopHandler = nil
             multiTapPendingSequence = nil
         }
@@ -112,9 +129,11 @@ extension MapperViewModel {
         multiTapFinalizeTimer?.invalidate()
         multiTapFinalizeTimer = nil
         keyboardCapture?.stopCapture()
+        multiTapCancelHandler?()
         multiTapStopHandler?()
         multiTapUpdateHandler = nil
         multiTapFinalizeHandler = nil
+        multiTapCancelHandler = nil
         multiTapStopHandler = nil
         multiTapPendingSequence = nil
     }
@@ -576,6 +595,7 @@ extension MapperViewModel {
 
     func stopKeyCapture() {
         stopRecording()
+        if advancedBehavior.isAnyRecording { stopAllRecording() }
         keyboardCapture = nil
     }
 }

@@ -44,8 +44,9 @@ struct KeycapActionLegend: Equatable, Sendable {
         return String(tokens[1])
     }
 
+    @MainActor
     var hoverLine: String {
-        "\(triggerName) — \(actionName)"
+        "\(triggerName) — \(AppIconResolver.appName(for: action) ?? actionName)"
     }
 
     var triggerName: String {

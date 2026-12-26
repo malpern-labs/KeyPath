@@ -130,9 +130,17 @@ struct KeyActionTests {
             #expect(KeyAction.openFolder(path: "/Users/me/Documents", name: "Docs").displayName == "Docs")
         }
 
-        @Test("openFolder shows Folder when name is nil")
+        @Test("openFolder derives name from path when name is nil")
         func openFolderWithoutName() {
-            #expect(KeyAction.openFolder(path: "/Users/me/Documents", name: nil).displayName == "Folder")
+            #expect(KeyAction.openFolder(path: "~/Documents/", name: nil).displayName == "Documents")
+            #expect(KeyAction.openFolder(path: "/", name: nil).displayName == "Folder")
+            #expect(KeyAction.openFolder(path: "~", name: nil).displayName == "Folder")
+        }
+
+        @Test("keycap labels use the same folder and script names")
+        func keycapLabels() {
+            #expect(KeyAction.openFolder(path: "~/Work", name: nil).commonDisplayInfo?.label == "Work")
+            #expect(KeyAction.runScript(path: "~/bin/deploy.sh", name: nil).commonDisplayInfo?.label == "deploy")
         }
 
         @Test("runScript shows name when provided")
