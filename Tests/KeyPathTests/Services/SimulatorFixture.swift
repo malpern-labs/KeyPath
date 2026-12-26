@@ -33,6 +33,34 @@ enum SimulatorFixture {
     }
 }
 
+/// The engine that checks a config, for every test that runs `kanata --check`.
+enum KanataFixture {
+    static func requirePath() throws -> String {
+        let files = FileManager.default
+        if let path = ProcessInfo.processInfo.environment["KEYPATH_KANATA_PATH"], !path.isEmpty {
+            // Never pass against a different binary when CI specified one.
+            guard files.isExecutableFile(atPath: path) else {
+                throw NSError(domain: "KanataFixture", code: 1, userInfo: [
+                    NSLocalizedDescriptionKey: "KEYPATH_KANATA_PATH is not executable at \(path)"
+                ])
+            }
+            return path
+        }
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent().path
+        let candidates = [
+            "\(root)/External/kanata/target/aarch64-apple-darwin/release/kanata",
+            "/Applications/KeyPath.app/Contents/Library/KeyPath/Kanata Engine.app/Contents/MacOS/kanata",
+            "/opt/homebrew/bin/kanata"
+        ]
+        guard let path = candidates.first(where: { files.isExecutableFile(atPath: $0) }) else {
+            throw XCTSkip("Build External/kanata or set KEYPATH_KANATA_PATH")
+        }
+        return path
+    }
+}
+
 extension XCTestCase {
     func simulatorConfig(_ content: String) throws -> String {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

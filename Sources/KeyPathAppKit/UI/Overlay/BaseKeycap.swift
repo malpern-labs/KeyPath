@@ -8,6 +8,7 @@ import SwiftUI
 /// Renders base-layer keycap content (everything except launcher mode, layer mode, and touchId).
 /// Extracted from OverlayKeycapView to reduce view complexity.
 struct BaseKeycap: View {
+    @Environment(\.services) var services
     let key: PhysicalKey
     let baseLabel: String
     let scale: CGFloat

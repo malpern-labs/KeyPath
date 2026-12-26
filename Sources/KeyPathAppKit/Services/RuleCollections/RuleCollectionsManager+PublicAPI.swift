@@ -261,6 +261,11 @@ extension RuleCollectionsManager {
                     candidate.configuration = .homeRowMods(HomeRowModsConfig())
                 }
 
+                // The pack's page shows these chords, so turning it on has to give them.
+                if isEnabled, candidate.configuration.chordGroupsConfig?.groups.isEmpty == true {
+                    candidate.configuration.updateChordGroupsConfig(.benVallackPreset)
+                }
+
                 if isEnabled, let onPrerequisiteSetup {
                     let missing = prerequisites(for: candidate, disablingCollectionIDs: additionalCollectionIDsToDisable)
                     if !missing.isEmpty {
@@ -275,7 +280,7 @@ extension RuleCollectionsManager {
                 }
 
                 let capsRemapIndex = ruleCollections.firstIndex { $0.id == RuleCollectionIdentifier.capsLockRemap }
-                let replacesCapsWord = id == RuleCollectionIdentifier.backupCapsLock && isEnabled
+                let replacesCapsWord = candidate.turnsOnCapsLockWithBothShifts
                     && capsRemapIndex.map { ruleCollections[$0].configuration.tapHoldPickerConfig?.capsWord?.bothShiftTrigger == true } == true
                 if replacesCapsWord {
                     let context = RuleConflictContext(
@@ -548,6 +553,21 @@ extension RuleCollectionsManager {
         }
     }
 
+    /// Backup Caps Lock's choice is what you press, not what it sends.
+    private static func backupCapsLockMapping(pressing choice: String, description: String) -> KeyMapping {
+        let caps = KeyAction.keystroke(key: "caps")
+        switch choice {
+        case "both-shifts":
+            return KeyMapping(input: "lsft rsft", action: caps, description: description)
+        case "double-tap-esc":
+            let escape = KeyAction.keystroke(key: "esc")
+            return KeyMapping(input: "esc", action: escape, description: description,
+                              behavior: .tapOrTapDance(.tapDance(.twoStep(singleTap: escape, doubleTap: caps))))
+        default:
+            return KeyMapping(input: choice, action: caps, description: description)
+        }
+    }
+
     /// Update a single-key picker collection's selected output and regenerate its mapping
     func updateCollectionOutput(id: UUID, output: String) async {
         await withRuleMutation(failure: ()) { [self] permit in
@@ -556,12 +576,25 @@ extension RuleCollectionsManager {
                 ?? RuleCollectionCatalog().defaultCollections().first(where: { $0.id == id })
             else { return }
             let leaderSnapshot = snapshotLeaderPreference()
+            let turnsOn = !candidate.isEnabled
+            let keysBefore = Set(candidate.mappings.map(\.input))
             candidate.configuration.updateSelectedOutput(output)
             candidate.isEnabled = true
             if let config = candidate.configuration.singleKeyPickerConfig, config.inputKey != "leader" {
                 let description = config.presetOptions.first { $0.output == output }?.label ?? "Custom"
                 let action: KeyAction = output.hasPrefix("(") ? .rawKanata(output) : .keystroke(key: output)
-                candidate.mappings = [KeyMapping(input: config.inputKey, action: action, description: description)]
+                candidate.mappings = id == RuleCollectionIdentifier.backupCapsLock
+                    ? [Self.backupCapsLockMapping(pressing: output, description: description)]
+                    : [KeyMapping(input: config.inputKey, action: action, description: description)]
+            }
+            if turnsOn || Set(candidate.mappings.map(\.input)) != keysBefore {
+                // Offers the Leader key when the rule needs it, and asks about clashes,
+                // which a choice that moves the rule to other keys can also cause.
+                _ = await toggleCollectionResult(
+                    id: id, isEnabled: true, bypassOwnershipCheck: true, configurationOverride: candidate.configuration,
+                    mappingsOverride: candidate.mappings, mutationPermit: permit
+                )
+                return
             }
             if let index = ruleCollections.firstIndex(where: { $0.id == id }) { ruleCollections[index] = candidate }
             else { ruleCollections.append(candidate) }
@@ -597,8 +630,19 @@ extension RuleCollectionsManager {
 
     /// Update a layer preset picker collection's selected preset
     func updateCollectionLayerPreset(id: UUID, presetId: String) async {
-        _ = await updateCollectionSettings(id: id) { rule in
-            rule.configuration.updateSelectedPreset(presetId)
+        await withRuleMutation(failure: ()) { [self] permit in
+            guard await recoverAndSnapshotRuleState(mutationPermit: permit) != nil else { return }
+            let rule = ruleCollections.first { $0.id == id } ?? RuleCollectionCatalog().defaultCollections().first { $0.id == id }
+            if var configuration = rule?.configuration, rule?.isEnabled == false {
+                configuration.updateSelectedPreset(presetId)
+                _ = await toggleCollectionResult(
+                    id: id, isEnabled: true, bypassOwnershipCheck: true, configurationOverride: configuration, mutationPermit: permit
+                )
+                return
+            }
+            _ = await updateCollectionSettings(id: id, mutationPermit: permit) { rule in
+                rule.configuration.updateSelectedPreset(presetId)
+            }
         }
     }
 

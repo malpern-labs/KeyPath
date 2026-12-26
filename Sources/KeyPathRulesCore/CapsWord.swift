@@ -63,3 +63,10 @@ public struct CapsWordOptions: Codable, Equatable, Sendable {
         return "(caps-word-custom-toggle \(timeout) (\(shifted.joined(separator: " "))) (\(kept.joined(separator: " "))))"
     }
 }
+
+public extension RuleCollection {
+    /// Backup Caps Lock can also use a double-tap of Esc, which leaves both Shifts to Caps Word.
+    var turnsOnCapsLockWithBothShifts: Bool {
+        isEnabled && id == RuleCollectionIdentifier.backupCapsLock && mappings.contains { $0.input == "lsft rsft" }
+    }
+}

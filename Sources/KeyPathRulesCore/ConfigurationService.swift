@@ -438,7 +438,7 @@ public final class ConfigurationService {
                 preferenceDefaults: preferenceDefaults,
                 inputs: persistedInputs
             )
-            if ruleCollections.contains(where: { $0.id == RuleCollectionIdentifier.backupCapsLock && $0.isEnabled }),
+            if ruleCollections.contains(where: \.turnsOnCapsLockWithBothShifts),
                ruleCollections.first(where: { $0.id == RuleCollectionIdentifier.capsLockRemap })?
                .configuration.tapHoldPickerConfig?.capsWord?.bothShiftTrigger == true
             {

@@ -133,25 +133,33 @@ package actor SimulatorService {
         process.standardOutput = stdout
         process.standardError = stderr
 
-        return try await withCheckedThrowingContinuation { continuation in
-            process.terminationHandler = { proc in
-                let data = stdout.fileHandleForReading.readDataToEndOfFile()
-                if proc.terminationStatus == 0 {
-                    continuation.resume(returning: data)
-                } else {
-                    let errorData = stderr.fileHandleForReading.readDataToEndOfFile()
-                    let errorOutput = String(data: errorData, encoding: .utf8) ?? ""
-                    continuation.resume(throwing: SimulatorError.processFailedWithCode(
-                        Int(proc.terminationStatus),
-                        errorOutput.isEmpty ? "No error output" : errorOutput
-                    ))
-                }
-            }
+        // Not waitUntilExit: it can hang when an await has moved us to another thread.
+        let (exits, exited) = AsyncStream.makeStream(of: Int32.self)
+        process.terminationHandler = {
+            exited.yield($0.terminationStatus)
+            exited.finish()
+        }
+        try process.run()
+        // Read while it runs: a full pipe would stop the engine from ever finishing.
+        async let output = Self.readToEnd(stdout.fileHandleForReading)
+        async let errors = Self.readToEnd(stderr.fileHandleForReading)
+        let (data, errorData) = await (output, errors)
+        let status = await exits.first { _ in true } ?? -1
 
-            do {
-                try process.run()
-            } catch {
-                continuation.resume(throwing: error)
+        guard status == 0 else {
+            let errorOutput = String(data: errorData, encoding: .utf8) ?? ""
+            throw SimulatorError.processFailedWithCode(
+                Int(status),
+                errorOutput.isEmpty ? "No error output" : errorOutput
+            )
+        }
+        return data
+    }
+
+    private static func readToEnd(_ handle: FileHandle) async -> Data {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                continuation.resume(returning: handle.readDataToEndOfFile())
             }
         }
     }

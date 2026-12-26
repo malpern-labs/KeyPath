@@ -39598,12 +39598,12 @@
         }
       }
     },
-    "This will load 2 chord groups with 7 total chords:\n\n• Navigation (250 ms): s+d → Esc, d+f → Enter, j+k → Up, k+l → Down\n• Editing (400 ms): a+s → Backspace, s+d+f → Cut, e+r → Undo\n\nThese are Ben Vallack's home row chord combinations for fast navigation and editing." : {
+    "This will load 7 chords:\n\n• Navigation: s+d → Esc, d+f → Enter, j+k → Up, k+l → Down\n• Editing: a+s → Backspace, s+d+f → Cut, e+r → Undo\n\nThese are Ben Vallack's home row chord combinations for fast navigation and editing." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "2つのコードグループ（合計7つのコード）を読み込みます:\n\n• ナビゲーション（250 ms）: s+d → Esc、d+f → Enter、j+k → 上、k+l → 下\n• 編集（400 ms）: a+s → Backspace、s+d+f → カット、e+r → 取り消す\n\nこれらは、すばやいナビゲーションと編集のためのBen Vallack氏によるホームロウのコードの組み合わせです。"
+            "value" : "7つのコードを読み込みます:\n\n• ナビゲーション: s+d → Esc、d+f → Enter、j+k → 上、k+l → 下\n• 編集: a+s → Backspace、s+d+f → カット、e+r → 取り消す\n\nこれらは、すばやいナビゲーションと編集のためのBen Vallack氏によるホームロウのコードの組み合わせです。"
           }
         }
       }

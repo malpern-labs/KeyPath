@@ -1403,50 +1403,7 @@ class ConfigurationServiceTests: KeyPathTestCase {
     /// valid Kanata config. This catches syntax errors introduced in catalog mappings
     /// during the build process, before they reach users.
     func testDefaultCatalogGeneratesValidKanataConfig() async throws {
-        // Find kanata binary - try multiple locations
-        let kanataBinary = try findKanataBinary()
-        try await validateCatalogConfig(withBinary: kanataBinary)
-    }
-
-    /// Find the kanata binary, checking fork-aware locations before PATH.
-    private func findKanataBinary() throws -> String {
-        let candidates = [
-            ProcessInfo.processInfo.environment["KEYPATH_KANATA_PATH"],
-            URL(fileURLWithPath: #filePath)
-                .deletingLastPathComponent() // Services
-                .deletingLastPathComponent() // KeyPathTests
-                .deletingLastPathComponent() // Tests
-                .deletingLastPathComponent() // repo root
-                .appendingPathComponent("External/kanata/target/aarch64-apple-darwin/release/kanata")
-                .path,
-            "/Applications/KeyPath.app/Contents/Library/KeyPath/Kanata Engine.app/Contents/MacOS/kanata",
-            "/Applications/KeyPath.app/Contents/Library/KeyPath/kanata",
-            "/opt/homebrew/bin/kanata",
-            findPathKanata()
-        ].compactMap { $0 }
-
-        for candidate in candidates {
-            if FileManager.default.isExecutableFile(atPath: candidate) {
-                return candidate
-            }
-        }
-
-        throw XCTSkip("Kanata binary not found in PATH or known locations")
-    }
-
-    private func findPathKanata() -> String? {
-        let which = Process()
-        which.executableURL = URL(fileURLWithPath: "/usr/bin/which")
-        which.arguments = ["kanata"]
-        let pipe = Pipe()
-        which.standardOutput = pipe
-        try? which.run()
-        which.waitUntilExit()
-        guard which.terminationStatus == 0 else { return nil }
-
-        let path = String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)?
-            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return path.isEmpty ? nil : path
+        try await validateCatalogConfig(withBinary: KanataFixture.requirePath())
     }
 
     private func validateCatalogConfig(withBinary kanataBinary: String) async throws {

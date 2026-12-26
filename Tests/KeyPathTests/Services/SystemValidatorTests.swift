@@ -100,7 +100,8 @@ struct SystemValidatorTests {
     @Test("Canonical capture returns completed evidence before its deadline")
     func canonicalCaptureCompletes() async {
         let expected = SystemSnapshot.unavailable(captureStatus: .failed, source: "test-result")
-        let snapshot = await SystemValidator.boundedCapture(timeout: 1) { expected }
+        // Returns at once. The long deadline keeps a busy machine from reaching it.
+        let snapshot = await SystemValidator.boundedCapture(timeout: 60) { expected }
 
         #expect(snapshot.id == expected.id)
         #expect(snapshot.captureStatus == .failed)
@@ -109,7 +110,7 @@ struct SystemValidatorTests {
     @Test("Cancelling canonical capture returns cancelled evidence")
     func canonicalCaptureCancellation() async {
         let capture = Task { @MainActor in
-            await SystemValidator.boundedCapture(timeout: 1) {
+            await SystemValidator.boundedCapture(timeout: 60) {
                 while !Task.isCancelled {
                     await Task.yield()
                 }

@@ -620,6 +620,8 @@ struct MainAppStateControllerBehaviorTests {
             var permissionProbes = 0
             var healthProbes = 0
             controller.configureStartupGateTestingState(
+                // A still clock: a busy machine cannot use up the grace period.
+                nowOverride: { Date(timeIntervalSince1970: 1000) },
                 permissionsOverride: {
                     permissionProbes += 1
                     return permissionProbes == 1 ? sessionPermissions(runtimeKeyAccess: initialStatus) : permissions

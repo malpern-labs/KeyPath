@@ -73,7 +73,7 @@ extension OverlayKeycapView {
         case "adjust", "adj": return "adjust"
         default: break
         }
-        guard PreferencesService.shared.keyLabelStyle == .text else { return nil }
+        guard services.preferences.keyLabelStyle == .text else { return nil }
         switch label {
         case "⌫": return "delete"
         case "↩": return "return"

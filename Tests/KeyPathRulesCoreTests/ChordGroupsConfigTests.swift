@@ -16,11 +16,11 @@ final class ChordGroupsConfigTests: XCTestCase {
     func testBenVallackPreset() {
         let config = ChordGroupsConfig.benVallackPreset
 
-        // Should have at least navigation and editing groups
-        XCTAssertGreaterThan(config.groups.count, 0)
+        // A key in two groups makes the engine refuse the whole config.
+        XCTAssertTrue(config.detectCrossGroupConflicts().isEmpty)
 
-        let navGroup = config.groups.first { $0.name == "Navigation" }
-        XCTAssertNotNil(navGroup, "Navigation group should exist")
+        let navGroup = config.groups.first
+        XCTAssertEqual(navGroup?.chords.count, 7)
         XCTAssertEqual(navGroup?.timeout, 250, "Navigation should use fast timeout")
         XCTAssertEqual(navGroup?.category, .navigation)
 
@@ -33,11 +33,6 @@ final class ChordGroupsConfigTests: XCTestCase {
         let dfChord = navGroup?.chords.first { Set($0.keys) == Set(["d", "f"]) }
         XCTAssertNotNil(dfChord, "DF→Enter chord should exist")
         XCTAssertEqual(dfChord?.action.kanataOutput, "enter")
-
-        // Check editing group
-        let editGroup = config.groups.first { $0.name == "Editing" }
-        XCTAssertNotNil(editGroup, "Editing group should exist")
-        XCTAssertEqual(editGroup?.timeout, 400, "Editing should use moderate timeout (400ms)")
 
         // Active group should be set to navigation
         XCTAssertEqual(config.activeGroupID, navGroup?.id)

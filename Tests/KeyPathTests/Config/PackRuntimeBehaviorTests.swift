@@ -12,13 +12,7 @@ import XCTest
 /// the config *parses*. These tests guarantee it *behaves*. A pack whose
 /// headline promise silently regresses (e.g. Caps Lock Remap sending the
 /// wrong key on tap) would pass --check but fail here.
-///
-/// Skips gracefully if the simulator binary isn't available.
 final class PackRuntimeBehaviorTests: XCTestCase {
-    private var simulatorURL: URL? {
-        findBinary("kanata_simulated_input")
-    }
-
     // MARK: - Starter-kit headline behaviors
 
     /// Caps Lock Remap's default mapping is Hyper-on-tap and Hyper-on-hold
@@ -244,9 +238,7 @@ final class PackRuntimeBehaviorTests: XCTestCase {
     }
 
     private func simulateFull(collectionIDs: [UUID], script: String) throws -> SimResult {
-        guard let simulator = simulatorURL else {
-            throw XCTSkip("kanata_simulated_input binary not available")
-        }
+        let simulator = try URL(fileURLWithPath: SimulatorFixture.requirePath())
         let catalog = RuleCollectionCatalog().defaultCollections()
         let collections = collectionIDs.compactMap { id in
             catalog.first(where: { $0.id == id }).map { collection -> RuleCollection in
@@ -307,23 +299,5 @@ final class PackRuntimeBehaviorTests: XCTestCase {
             }
         }
         return result
-    }
-
-    private func findBinary(_ name: String) -> URL? {
-        let candidates: [String] = [
-            ProcessInfo.processInfo.environment["KEYPATH_KANATA_BIN_DIR"]
-                .map { "\($0)/\(name)" },
-            URL(fileURLWithPath: #filePath)
-                .deletingLastPathComponent() // Config
-                .deletingLastPathComponent() // KeyPathTests
-                .deletingLastPathComponent() // Tests
-                .deletingLastPathComponent() // repo root
-                .appendingPathComponent("External/kanata/target/aarch64-apple-darwin/release/\(name)")
-                .path
-        ].compactMap { $0 }
-
-        return candidates
-            .map { URL(fileURLWithPath: $0) }
-            .first { FileManager.default.isExecutableFile(atPath: $0.path) }
     }
 }

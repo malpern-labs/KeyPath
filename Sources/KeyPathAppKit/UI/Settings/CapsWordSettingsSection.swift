@@ -11,7 +11,7 @@ struct CapsWordTriggers {
         let picker = remap?.configuration.tapHoldPickerConfig
         options = picker?.capsWord ?? CapsWordOptions()
         capsLockTap = remap?.isEnabled == true && picker?.selectedTapOutput == CapsWordOptions.tapOutput
-        backupCapsLock = collections.contains { $0.id == RuleCollectionIdentifier.backupCapsLock && $0.isEnabled }
+        backupCapsLock = collections.contains(where: \.turnsOnCapsLockWithBothShifts)
     }
 
     var bothShifts: Bool {

@@ -11,38 +11,13 @@ import XCTest
 ///
 /// Cost: ~10-40ms per `--check` invocation. The suite stays under ~2s.
 ///
-/// If the bundled kanata binary isn't available (fresh checkout without a
-/// Rust build), the test skips rather than fails — CI environments that
-/// need this coverage should build kanata first.
+/// Without a built engine (a fresh checkout) these skip. CI names its engine in
+/// `KEYPATH_KANATA_PATH`, and they fail there if it is missing.
 final class RuleCollectionKanataValidationTests: XCTestCase {
-    /// Resolve the kanata binary. CI should set `KEYPATH_KANATA_PATH` to an
-    /// explicit location; locally we prefer the repo or app-bundled fork.
-    private var kanataURL: URL? {
-        let candidates: [String] = [
-            ProcessInfo.processInfo.environment["KEYPATH_KANATA_PATH"],
-            // Repo-relative fallback (works from any checkout location).
-            URL(fileURLWithPath: #filePath)
-                .deletingLastPathComponent() // Config
-                .deletingLastPathComponent() // KeyPathTests
-                .deletingLastPathComponent() // Tests
-                .deletingLastPathComponent() // repo root
-                .appendingPathComponent("External/kanata/target/aarch64-apple-darwin/release/kanata")
-                .path,
-            "/Applications/KeyPath.app/Contents/Library/KeyPath/Kanata Engine.app/Contents/MacOS/kanata",
-            "/opt/homebrew/bin/kanata"
-        ].compactMap { $0 }
-
-        return candidates
-            .map { URL(fileURLWithPath: $0) }
-            .first { FileManager.default.isExecutableFile(atPath: $0.path) }
-    }
-
     // MARK: - Per-collection
 
     func testEveryCatalogCollectionValidates() throws {
-        guard let kanata = kanataURL else {
-            throw XCTSkip("kanata binary not available (set KEYPATH_KANATA_PATH or build External/kanata)")
-        }
+        let kanata = try URL(fileURLWithPath: KanataFixture.requirePath())
 
         let catalog = RuleCollectionCatalog().defaultCollections()
         XCTAssertFalse(catalog.isEmpty, "catalog should not be empty")
@@ -88,9 +63,7 @@ final class RuleCollectionKanataValidationTests: XCTestCase {
     /// collections (activator collisions, defcfg option clashes, chord/
     /// tap-hold interactions, etc.) that per-collection tests miss.
     func testEveryCatalogCollectionEnabledAtOnce() throws {
-        guard let kanata = kanataURL else {
-            throw XCTSkip("kanata binary not available (set KEYPATH_KANATA_PATH or build External/kanata)")
-        }
+        let kanata = try URL(fileURLWithPath: KanataFixture.requirePath())
         let catalog = RuleCollectionCatalog().defaultCollections()
         let allEnabled = catalog.map { $0.withIsEnabled(true) }
         let config = KanataConfiguration.generateFromCollections(allEnabled)
@@ -100,9 +73,7 @@ final class RuleCollectionKanataValidationTests: XCTestCase {
     // MARK: - Helpers
 
     private func validateCombo(named label: String, ids: [UUID]) throws {
-        guard let kanata = kanataURL else {
-            throw XCTSkip("kanata binary not available (set KEYPATH_KANATA_PATH or build External/kanata)")
-        }
+        let kanata = try URL(fileURLWithPath: KanataFixture.requirePath())
         let catalog = RuleCollectionCatalog().defaultCollections()
         let collections: [RuleCollection] = ids.compactMap { id in
             catalog.first(where: { $0.id == id })?.withIsEnabled(true)

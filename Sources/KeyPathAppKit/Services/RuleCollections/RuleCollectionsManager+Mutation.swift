@@ -220,9 +220,10 @@ extension RuleCollectionsManager {
     /// Preserve the editor's existing enable policy while sharing preparation and
     /// settlement. The Boolean means newly enabled AND committed, not applied.
     func updateCollectionSettings(id: UUID, enableExisting: Bool = true,
+                                  mutationPermit: ConfigurationOperationGate.Permit? = nil,
                                   update: @escaping @MainActor @Sendable (inout RuleCollection) -> Void) async -> Bool
     {
-        await withRuleMutation(failure: false) { [self] permit in
+        await withRuleMutation(using: mutationPermit, failure: false) { [self] permit in
             guard let snapshot = await recoverAndSnapshotRuleState(mutationPermit: permit) else { return false }
             let existing = ruleCollections.first(where: { $0.id == id })
             guard var candidate = existing ?? RuleCollectionCatalog().defaultCollections().first(where: { $0.id == id }) else { return false }

@@ -12,11 +12,7 @@ enum KanataCheckHelper {
     }
 
     static func runCheck(_ config: String) async throws -> Result {
-        guard let binary = findKanataBinary() else {
-            throw XCTSkip("Kanata binary not found — skipping CLI validation")
-        }
-
-        return try await runCheck(config, binary: binary)
+        try await runCheck(config, binary: KanataFixture.requirePath())
     }
 
     static func runCheck(_ config: String, binary: String) async throws -> Result {
@@ -48,23 +44,6 @@ enum KanataCheckHelper {
                 context.fail(error)
             }
         }
-    }
-
-    private static func findKanataBinary() -> String? {
-        let candidates: [String] = [
-            ProcessInfo.processInfo.environment["KEYPATH_KANATA_PATH"],
-            URL(fileURLWithPath: #filePath)
-                .deletingLastPathComponent() // Integration
-                .deletingLastPathComponent() // KeyPathTests
-                .deletingLastPathComponent() // Tests
-                .deletingLastPathComponent() // repo root
-                .appendingPathComponent("External/kanata/target/aarch64-apple-darwin/release/kanata")
-                .path,
-            "/Applications/KeyPath.app/Contents/Library/KeyPath/Kanata Engine.app/Contents/MacOS/kanata",
-            "/opt/homebrew/bin/kanata",
-        ].compactMap { $0 }
-
-        return candidates.first { FileManager.default.isExecutableFile(atPath: $0) }
     }
 }
 
