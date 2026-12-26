@@ -148,7 +148,37 @@ final class CLISmokeTests: XCTestCase {
 
     func testRemapShortcutParses() throws {
         let cmd = try KeyPathCLI.parseAsRoot(["remap", "caps", "esc"]) as! RemapShortcut
-        XCTAssertEqual(cmd.input, "caps")
-        XCTAssertEqual(cmd.output, "esc")
+        XCTAssertEqual(cmd.rule.input, "caps")
+        XCTAssertEqual(cmd.rule.output, "esc")
+    }
+
+    /// Reading an option that parsing never set stops the process, so read all of them.
+    func testRemapShortcutSetsEveryRuleAddOption() throws {
+        var cmd = try KeyPathCLI.parseAsRoot(["remap", "caps", "esc", "--dry-run"]) as! RemapShortcut
+        XCTAssertTrue(cmd.rule.globals.dryRun)
+        XCTAssertEqual(cmd.rule.tapTimeout, 200)
+        XCTAssertFalse(cmd.rule.apply)
+        for option in [cmd.rule.action, cmd.rule.behavior, cmd.rule.tap, cmd.rule.hold,
+                       cmd.rule.shifted, cmd.rule.layer, cmd.rule.title, cmd.rule.notes]
+        {
+            XCTAssertNil(option)
+        }
+        cmd = try KeyPathCLI.parseAsRoot(["remap", "caps", "--tap", "esc", "--hold", "lctl", "--apply"]) as! RemapShortcut
+        XCTAssertEqual(cmd.rule.tap, "esc")
+        XCTAssertEqual(cmd.rule.hold, "lctl")
+        XCTAssertTrue(cmd.rule.apply)
+    }
+
+    func testRemapShortcutKeepsRuleAddValidation() {
+        XCTAssertThrowsError(try KeyPathCLI.parseAsRoot(["remap", "caps"]))
+        XCTAssertThrowsError(try KeyPathCLI.parseAsRoot(["remap", "caps", "--tap", "esc"]))
+    }
+
+    func testUnmapAndLogsShortcutsParse() throws {
+        let unmap = try KeyPathCLI.parseAsRoot(["unmap", "caps", "--quiet"]) as! UnmapShortcut
+        XCTAssertEqual(unmap.rule.input, "caps")
+        XCTAssertTrue(unmap.rule.globals.quiet)
+        let logs = try KeyPathCLI.parseAsRoot(["logs", "--lines", "5"]) as! LogsShortcut
+        XCTAssertEqual(logs.logs.lines, 5)
     }
 }

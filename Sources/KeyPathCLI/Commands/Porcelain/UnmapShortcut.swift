@@ -8,16 +8,10 @@ struct UnmapShortcut: AsyncParsableCommand {
         shouldDisplay: false
     )
 
-    @OptionGroup var globals: GlobalOptions
-
-    @Argument(help: "Input key to unmap")
-    var input: String
+    @OptionGroup var rule: RuleRemove
 
     mutating func run() async throws {
-        var cmd = RuleRemove()
-        cmd.globals = globals
-        cmd.input = input
-        cmd.apply = true
-        try await cmd.run()
+        rule.apply = true
+        try await rule.run()
     }
 }
