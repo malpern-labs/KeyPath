@@ -87,9 +87,8 @@ extension RulesTabView {
                         collectionId: collection.id,
                         config: config
                     )
-                    await MainActor.run {
-                        completion(persistedConfig)
-                    }
+                    pendingToggles.removeValue(forKey: collection.id)
+                    completion(persistedConfig)
                 }
             } : nil,
             homeRowAvailableLayers: style == .homeRowMods ? availableHomeRowLayers(for: collection) : [],
@@ -106,7 +105,10 @@ extension RulesTabView {
             } : nil,
             onUpdateHomeRowLayerTogglesConfig: style == .homeRowLayerToggles ? { config in
                 pendingToggles[collection.id] = true
-                Task { await kanataManager.updateHomeRowLayerTogglesConfig(collectionId: collection.id, config: config) }
+                Task {
+                    await kanataManager.updateHomeRowLayerTogglesConfig(collectionId: collection.id, config: config)
+                    pendingToggles.removeValue(forKey: collection.id)
+                }
             } : nil,
             onOpenHomeRowLayerTogglesModal: style == .homeRowLayerToggles ? {
                 homeRowLayerTogglesEditState = HomeRowLayerTogglesEditState(collection: collection, selectedKey: nil)
@@ -116,7 +118,10 @@ extension RulesTabView {
             } : nil,
             onUpdateChordGroupsConfig: style == .chordGroups ? { config in
                 pendingToggles[collection.id] = true
-                Task { await kanataManager.updateChordGroupsConfig(collectionId: collection.id, config: config) }
+                Task {
+                    await kanataManager.updateChordGroupsConfig(collectionId: collection.id, config: config)
+                    pendingToggles.removeValue(forKey: collection.id)
+                }
             } : nil,
             onOpenChordGroupsModal: style == .chordGroups ? {
                 chordGroupsEditState = ChordGroupsEditState(collection: collection)
@@ -143,11 +148,15 @@ extension RulesTabView {
             windowSnappingActive: isWindowSnappingOnLauncher,
             onAutoShiftConfigChanged: collection.id == RuleCollectionIdentifier.autoShiftSymbols ? { config in
                 pendingToggles[collection.id] = true
-                Task { await kanataManager.updateAutoShiftSymbolsConfig(collectionId: collection.id, config: config) }
+                Task {
+                    await kanataManager.updateAutoShiftSymbolsConfig(collectionId: collection.id, config: config)
+                    pendingToggles.removeValue(forKey: collection.id)
+                }
             } : nil,
             onHelpTapped: collection.id == RuleCollectionIdentifier.homeRowMods ? {
                 showingHomeRowModsHelp = true
             } : nil,
+            refusedEdits: kanataManager.refusedEdits,
             scrollID: "collection-\(collection.id.uuidString)",
             scrollProxy: scrollProxy
         )

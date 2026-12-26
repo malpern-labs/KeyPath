@@ -15,6 +15,7 @@ extension PackDetailView {
     ) -> some View {
         InsetBackPlane {
             content()
+                .id(editorReloads)
                 .padding(.top, 8)
                 .padding(.bottom, 12)
                 .padding(.horizontal, horizontalPadding)

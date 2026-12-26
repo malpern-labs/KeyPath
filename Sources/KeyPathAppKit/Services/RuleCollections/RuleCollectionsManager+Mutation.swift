@@ -88,7 +88,10 @@ extension RuleCollectionsManager {
                 shortcutListGenerationInput: input,
                 reloadHandler: onRulesChanged
             )
-            guard result.success else { return false }
+            guard result.success else {
+                reportFailure(result.error, context: String(localized: "Shortcut List"))
+                return false
+            }
             preferencesService.reloadShortcutListGenerationInput(from: defaults)
             return true
         }
@@ -120,10 +123,12 @@ extension RuleCollectionsManager {
                 deviceSelections: selections,
                 reloadHandler: reloadHandler
             )
-            if result.success {
-                NotificationCenter.default.post(name: .kanataConfigChanged, object: nil)
+            guard result.success else {
+                reportFailure(result.error, context: String(localized: "keyboard selection"))
+                return false
             }
-            return result.success
+            NotificationCenter.default.post(name: .kanataConfigChanged, object: nil)
+            return true
         }
     }
 
@@ -251,6 +256,14 @@ extension RuleCollectionsManager {
                                        mutationPermit: mutationPermit).success
     }
 
+    /// Every change that didn't happen says so. Cancelling is the person's own choice.
+    func reportFailure(_ error: Error?, context: String?, detail: String = "") {
+        guard let error, !(error is CancellationError) else { return }
+        let message = context.map { String(localized: "Could not save \($0): \(error.localizedDescription)") } ?? error.localizedDescription
+        onError?(message + detail)
+        SoundManager.shared.playErrorSound()
+    }
+
     /// The save owner restores files/runtime; the manager restores its in-memory
     /// candidate without regenerating over the recovered or externally edited files.
     @discardableResult
@@ -273,6 +286,10 @@ extension RuleCollectionsManager {
             }
         } catch {
             pendingLeaderKeyPreference = nil
+            ruleCollections = snapshot.collections
+            customRules = snapshot.customRules
+            refreshLayerIndicatorState()
+            reportFailure(error, context: failureContext)
             return .failure(error)
         }
         let result = await SaveCoordinator(configurationService: configurationService).saveRuleState(
@@ -302,11 +319,7 @@ extension RuleCollectionsManager {
                 )
             }
             refreshLayerIndicatorState()
-            if let error = result.error, !(error is CancellationError) {
-                let message = failureContext.map { String(localized: "Could not save \($0): \(error.localizedDescription)") } ?? error.localizedDescription
-                onError?(message + preferenceRecoveryDetail)
-                SoundManager.shared.playErrorSound()
-            }
+            reportFailure(result.error, context: failureContext, detail: preferenceRecoveryDetail)
             return result
         }
         if leaderPreferenceBefore != nil {

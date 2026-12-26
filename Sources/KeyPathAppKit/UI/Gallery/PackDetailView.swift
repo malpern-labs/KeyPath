@@ -84,6 +84,8 @@ struct PackDetailView: View {
     @State var managingPackID: String?
     @State var showManagedAlert = false
     @State var refreshTask: Task<Void, Never>?
+    /// Rebuilds the editors, which keep their own copy of a choice, after a refused edit.
+    @State var editorReloads = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -122,6 +124,12 @@ struct PackDetailView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .ruleCollectionsChanged)) { _ in
             debouncedRefresh()
+        }
+        .onChange(of: kanataManager.refusedEdits) { _, _ in
+            Task {
+                await refreshInstallState()
+                editorReloads += 1
+            }
         }
         .overlay(toastOverlay, alignment: .bottom)
         .task(id: undoBanner.current?.id) { [id = undoBanner.current?.id] in
@@ -183,7 +191,12 @@ struct PackDetailView: View {
                 Button("Turn Off \(managingPackName)", role: .destructive) {
                     Task {
                         let manager = kanataManager.underlyingManager.ruleCollectionsManager
-                        try? await PackInstaller.shared.uninstall(packID: managingPackID, manager: manager)
+                        let reported = kanataManager.reportedError
+                        do {
+                            try await PackInstaller.shared.uninstall(packID: managingPackID, manager: manager)
+                        } catch {
+                            showRefusal(error, unlessReportedSince: reported)
+                        }
                         await refreshInstallState()
                     }
                 }

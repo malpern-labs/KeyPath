@@ -89,14 +89,6 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
     var keyMappings: [KeyMapping] = []
     var currentLayerName: String = RuleCollectionLayer.base.displayName
 
-    // Conflict resolution state
-    var pendingRuleConflict: RuleConflictContext?
-    var conflictResolutionContinuation: CheckedContinuation<RuleConflictChoice?, Never>?
-
-    // Save-time mapping conflict resolution state (#460)
-    var pendingMappingConflict: MappingConflictContext?
-    var mappingConflictContinuation: CheckedContinuation<UUID?, Never>?
-
     // Forward prerequisite resolution state (#869)
     var pendingRuleSetup: RuleSetupSession?
     var pendingPrerequisiteResolution: RulePrerequisiteDialogModel?
@@ -168,6 +160,7 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
     @ObservationIgnored var configFileWatcher: ConfigFileWatcher?
     let configHotReloadService = ConfigHotReloadService.shared
     @ObservationIgnored private let preferencesTabOpener: (Notification.Name, [AnyHashable: Any]?) -> Void
+    @ObservationIgnored private let ruleQuestions: RuleQuestions
 
     var configPath: String {
         configurationManager.configPath
@@ -179,7 +172,8 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
         configRepairService: ConfigRepairService? = nil,
         preferencesTabOpener: @escaping (Notification.Name, [AnyHashable: Any]?) -> Void = { name, userInfo in
             openPreferencesTab(name, userInfo: userInfo)
-        }
+        },
+        ruleQuestions: RuleQuestions? = nil
     ) {
         self.preferencesTabOpener = preferencesTabOpener
         AppLogger.shared.log("🏗️ [RuntimeCoordinator] init() called")
@@ -189,6 +183,7 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
         isHeadlessMode =
             ProcessInfo.processInfo.arguments.contains("--headless")
                 || ProcessInfo.processInfo.environment["KEYPATH_HEADLESS"] == "1"
+        self.ruleQuestions = ruleQuestions ?? (isHeadlessMode || TestEnvironment.isRunningTests ? .unanswered : .windows)
 
         // Initialize TCP server grace period timestamp at app startup
         // This prevents immediate admin requests on launch
@@ -360,6 +355,7 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
         ruleCollectionsManager.onError = { [weak self] error in
             AppLogger.shared.debug("🚨 [RuntimeCoordinator] onError callback received: \(error)")
             self?.lastError = error
+            self?.ruleQuestions.showFailure(error)
         }
         ruleCollectionsManager.onWarning = { [weak self] warning in
             self?.lastWarning = warning
@@ -372,10 +368,10 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
             }
         }
         ruleCollectionsManager.onConflictResolution = { [weak self] context in
-            await self?.promptForConflictResolution(context)
+            await self?.ruleQuestions.ruleConflict(context)
         }
         ruleCollectionsManager.onMappingConflictResolution = { [weak self] context in
-            await self?.promptForMappingConflict(context)
+            await self?.ruleQuestions.mappingConflict(context)
         }
         ruleCollectionsManager.onPrerequisiteSetup = { [weak self] context, apply in
             guard let self else { return .failure(CancellationError()) }
@@ -1117,66 +1113,7 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
         }
     }
 
-    // MARK: - Conflict Resolution
-
-    /// Prompt the user to resolve a rule conflict via the UI
-    @MainActor
-    func promptForConflictResolution(_ context: RuleConflictContext) async -> RuleConflictChoice? {
-        // Cancel any pending resolution to avoid continuation leak
-        conflictResolutionContinuation?.resume(returning: nil)
-        conflictResolutionContinuation = nil
-
-        pendingRuleConflict = context
-
-        return await withTaskCancellationHandler {
-            await withCheckedContinuation { continuation in
-                conflictResolutionContinuation = continuation
-            }
-        } onCancel: {
-            Task { @MainActor in
-                self.conflictResolutionContinuation?.resume(returning: nil)
-                self.conflictResolutionContinuation = nil
-                self.pendingRuleConflict = nil
-            }
-        }
-    }
-
-    /// Called by ViewModel when user makes a choice in the conflict resolution dialog
-    func resolveConflict(with choice: RuleConflictChoice?) {
-        pendingRuleConflict = nil
-        conflictResolutionContinuation?.resume(returning: choice)
-        conflictResolutionContinuation = nil
-    }
-
-    /// Prompt the user to resolve a save-time mapping conflict by disabling a
-    /// collection (#460). Returns the collection id to disable, or nil to cancel.
-    @MainActor
-    func promptForMappingConflict(_ context: MappingConflictContext) async -> UUID? {
-        // Cancel any pending resolution to avoid continuation leak
-        mappingConflictContinuation?.resume(returning: nil)
-        mappingConflictContinuation = nil
-
-        pendingMappingConflict = context
-
-        return await withTaskCancellationHandler {
-            await withCheckedContinuation { continuation in
-                mappingConflictContinuation = continuation
-            }
-        } onCancel: {
-            Task { @MainActor in
-                self.mappingConflictContinuation?.resume(returning: nil)
-                self.mappingConflictContinuation = nil
-                self.pendingMappingConflict = nil
-            }
-        }
-    }
-
-    /// Called by ViewModel when the user resolves (or dismisses) a mapping conflict.
-    func resolveMappingConflict(disabling collectionID: UUID?) {
-        pendingMappingConflict = nil
-        mappingConflictContinuation?.resume(returning: collectionID)
-        mappingConflictContinuation = nil
-    }
+    // MARK: - Rule Questions
 
     /// Prompts before applying an enable or save that introduces an unmet
     /// requirement. The dialog receives a prepared presentation snapshot.

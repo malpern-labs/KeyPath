@@ -26,6 +26,7 @@ extension PackDetailView {
         isWorking = true
         undoBanner.current = nil
         errorMessage = nil
+        let reported = kanataManager.reportedError
         do {
             let manager = kanataManager.underlyingManager.ruleCollectionsManager
             let summary = await PackInstaller.shared.admissionPreview(for: pack, manager: manager).summaryLines
@@ -53,11 +54,11 @@ extension PackDetailView {
                     conflictingPacks: conflicts
                 )
             } else {
-                showTemporaryError(error.localizedDescription)
+                showRefusal(error, unlessReportedSince: reported)
             }
         } catch {
             await refreshInstallState()
-            showTemporaryError(error.localizedDescription)
+            showRefusal(error, unlessReportedSince: reported)
         }
         isWorking = false
     }
@@ -66,6 +67,7 @@ extension PackDetailView {
         isWorking = true
         undoBanner.current = nil
         errorMessage = nil
+        let reported = kanataManager.reportedError
         do {
             let manager = kanataManager.underlyingManager.ruleCollectionsManager
             let settings = quickSettingValues
@@ -76,7 +78,7 @@ extension PackDetailView {
             }
         } catch {
             await refreshInstallState()
-            withAnimation { errorMessage = error.localizedDescription }
+            showRefusal(error, unlessReportedSince: reported)
         }
         isWorking = false
     }
@@ -95,13 +97,14 @@ extension PackDetailView {
 
     func resolveConflictAndInstall(_ conflict: PackConflictState) async {
         let manager = kanataManager.underlyingManager.ruleCollectionsManager
+        let reported = kanataManager.reportedError
         do {
             for conflicting in conflict.conflictingPacks {
                 try await PackInstaller.shared.uninstall(packID: conflicting.id, manager: manager)
             }
             await install()
         } catch {
-            showTemporaryError(error.localizedDescription)
+            showRefusal(error, unlessReportedSince: reported)
         }
     }
 

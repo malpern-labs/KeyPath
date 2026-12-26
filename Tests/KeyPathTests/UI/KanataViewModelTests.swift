@@ -2,6 +2,7 @@ import AppKit
 @testable import KeyPathAppKit
 import KeyPathRulesCore
 import Observation
+import SwiftUI
 @preconcurrency import XCTest
 
 @MainActor
@@ -70,49 +71,47 @@ final class KanataViewModelTests: KeyPathTestCase {
         XCTAssertEqual(viewModel.toastMessage, warning)
     }
 
-    func testRuleConflictChoiceClosesObservedSheetAndResumesRequest() async {
-        let manager = RuntimeCoordinator()
-        let viewModel = KanataViewModel(manager: manager)
+    /// The question used to be a sheet on the launch window, which is closed by then.
+    func testQuestionsAndFailuresOpenTheirOwnWindow() async throws {
         let context = RuleConflictContext(
             newRule: .init(name: "New", icon: "keyboard", summary: "", mappings: []),
             existingRule: .init(name: "Existing", icon: "keyboard", summary: "", mappings: []),
             conflictingKeys: ["a"]
         )
-        let opened = observeChange { viewModel.showRuleConflictDialog }
-        let request = Task { await manager.promptForConflictResolution(context) }
-        defer { request.cancel() }
-        let presentation = await XCTWaiter.fulfillment(of: [opened], timeout: 2)
-        guard presentation == .completed else { return XCTFail("Rule conflict did not present") }
-        XCTAssertEqual(viewModel.pendingRuleConflict, context)
-
-        assertObserved({ viewModel.showRuleConflictDialog }, changing: {
-            viewModel.resolveRuleConflict(with: .keepNew)
-        }, from: true, to: false)
-        guard viewModel.pendingRuleConflict == nil else { return XCTFail("Rule conflict was not resolved") }
-        let choice = await request.value
+        var failures: [String] = []
+        let manager = RuntimeCoordinator(ruleQuestions: RuleQuestions(
+            ruleConflict: { $0 == context ? .keepNew : nil }, mappingConflict: { _ in nil },
+            showFailure: { failures.append($0) }
+        ))
+        let choice = await manager.ruleCollectionsManager.onConflictResolution?(context)
         XCTAssertEqual(choice, .keepNew)
+        manager.ruleCollectionsManager.onError?("Disk full")
+        XCTAssertEqual(failures, ["Disk full"])
+
+        _ = NSApplication.shared
+        var panel: NSPanel?
+        var reply: (@MainActor (Bool?) -> Void)?
+        let opened = XCTestExpectation(description: "Window opened")
+        let question = Task {
+            await RuleQuestionWindow.ask(title: "Question", present: { panel = $0; opened.fulfill() }) { answer in
+                let _ = reply = answer
+                Text("Which one?")
+            }
+        }
+        await fulfillment(of: [opened], timeout: 10)
+        let window = try XCTUnwrap(panel)
+        XCTAssertNil(window.parent)
+        XCTAssertGreaterThan(window.frame.height, 0)
+        reply?(true)
+        let answer = await question.value
+        XCTAssertEqual(answer, true)
     }
 
-    func testDismissingMappingConflictCancelsPendingSave() async {
+    func testRefusedEditTellsEditorsToReload() async {
         let manager = RuntimeCoordinator()
         let viewModel = KanataViewModel(manager: manager)
-        let context = MappingConflictContext(
-            explanation: "Two collections claim A",
-            options: [.init(id: UUID(), name: "Existing", icon: "keyboard")]
-        )
-        let opened = observeChange { viewModel.showMappingConflictDialog }
-        let request = Task { await manager.promptForMappingConflict(context) }
-        defer { request.cancel() }
-        let presentation = await XCTWaiter.fulfillment(of: [opened], timeout: 2)
-        guard presentation == .completed else { return XCTFail("Mapping conflict did not present") }
-        XCTAssertEqual(viewModel.pendingMappingConflict, context)
-
-        assertObserved({ viewModel.showMappingConflictDialog }, changing: {
-            viewModel.showMappingConflictDialog = false
-        }, from: true, to: false)
-        guard viewModel.pendingMappingConflict == nil else { return XCTFail("Mapping conflict was not cancelled") }
-        let choice = await request.value
-        XCTAssertNil(choice)
+        await viewModel.updateCollectionOutput(UUID(), output: "a")
+        XCTAssertEqual(viewModel.refusedEdits, 1)
     }
 
     func testRuleSetupSessionIsObservedAndCancellationReturnsToSave() async throws {
