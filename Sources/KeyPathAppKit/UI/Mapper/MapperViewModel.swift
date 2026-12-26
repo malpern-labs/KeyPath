@@ -74,6 +74,9 @@ class MapperViewModel {
     }
 
     var outputPickerPage: OutputPickerPage = .root
+    /// The row the output picker edits, fixed when it opens. A URL, folder or
+    /// script is chosen after the picker has closed, so this outlives it.
+    var outputPickerTarget: MapperBehaviorRows.Kind = .tap
     /// Selected layer name for "Go to Layer" output (nil = not a layer output).
     var selectedLayerOutput: String?
     /// Filter text for the Launch App sub-page's known-apps list. Lives here

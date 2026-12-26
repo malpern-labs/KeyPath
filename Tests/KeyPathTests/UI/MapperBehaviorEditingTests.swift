@@ -239,4 +239,103 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
         XCTAssertTrue(vm.tapDanceSteps.isEmpty)
         XCTAssertNil(vm.multiTapAction(for: 2))
     }
+
+    // MARK: - Choosing an action from the picker
+
+    func testAPickedHoldActionLeavesTapAloneAndReloads() async throws {
+        try await withBridge {
+            let vm = mapper()
+            await vm.save(kanataManager: coordinator)
+            let open = KeyAction.openURL("https://example.com").kanataOutput
+
+            vm.setAddedAction(open, for: .hold)
+            XCTAssertEqual(vm.committedBehaviorCaptures, 1)
+            await vm.save(kanataManager: coordinator, keepingStoredTap: true)
+
+            XCTAssertEqual(rules.count, 1, vm.statusMessage ?? "")
+            XCTAssertEqual(rules.first?.action, .keystroke(key: "esc"))
+            XCTAssertTrue(config.contains(open), config)
+            vm.holdAction = ""
+            vm.reloadStoredBehavior(kanataManager: coordinator)
+            XCTAssertEqual(vm.holdAction, open)
+        }
+    }
+
+    func testAPickedURLGoesToTheRowThePickerWasOpenedFor() {
+        let vm = mapper()
+        vm.outputPickerTarget = .multiTap(2)
+        vm.showURLInputDialog()
+        vm.urlInputText = "https://example.com"
+        vm.submitURL()
+
+        XCTAssertFalse(vm.showingURLDialog)
+        XCTAssertNil(vm.selectedURL)
+        XCTAssertEqual(vm.outputSequence?.keys.first?.baseKey, "esc")
+        XCTAssertEqual(vm.addedAction(for: .multiTap(2)), KeyAction.openURL("https://example.com").kanataOutput)
+    }
+
+    func testAnActionTapKeepsItsActionWhenHoldIsAdded() async throws {
+        try await withBridge {
+            let vm = mapper()
+            vm.selectedFolder = (path: "/Applications", name: nil)
+            vm.outputSequence = nil
+            await vm.saveFolderMapping(kanataManager: coordinator)
+            let open = KeyAction.openFolder(path: "/Applications", name: nil).kanataOutput
+
+            vm.setAddedAction("lctl", for: .hold)
+            await vm.save(kanataManager: coordinator, keepingStoredTap: true)
+
+            guard case let .dualRole(dualRole) = rules.first?.behavior else {
+                return XCTFail(vm.statusMessage ?? "no hold saved")
+            }
+            XCTAssertEqual(dualRole.tapAction.kanataOutput, open)
+            XCTAssertEqual(dualRole.holdAction, .keystroke(key: "lctl"))
+        }
+    }
+
+    func testChangingTapToAnActionKeepsHoldAndMultiTap() async throws {
+        try await withBridge {
+            for behavior in [AddedBehavior.hold, .multiTap(2)] {
+                let vm = mapper()
+                vm.setAddedAction(behavior == .hold ? "lctl" : "tab", for: behavior)
+                await vm.save(kanataManager: coordinator)
+                XCTAssertNotNil(rules.first?.behavior, vm.statusMessage ?? "")
+
+                vm.selectedURL = "https://example.com"
+                vm.outputSequence = nil
+                await vm.saveURLMapping(kanataManager: coordinator)
+
+                XCTAssertEqual(rules.count, 1)
+                let saved = try XCTUnwrap(rules.first?.behavior)
+                XCTAssertEqual(saved.tapAction, .openURL("https://example.com"))
+                vm.reloadStoredBehavior(kanataManager: coordinator)
+                XCTAssertEqual(vm.addedAction(for: behavior), behavior == .hold ? "lctl" : "tab")
+                await coordinator.clearAllCustomRules()
+            }
+        }
+    }
+
+    func testPickedActionsReadByName() {
+        XCTAssertEqual(MapperBehaviorRows.label(for: ""), "")
+        XCTAssertEqual(MapperBehaviorRows.label(for: "lctl"), "⌃")
+        XCTAssertFalse(MapperBehaviorRows.label(for: KeyAction.openURL("https://example.com").kanataOutput).contains("push-msg"))
+    }
+
+    func testEscapeCancelsAMultiTapCapture() async {
+        let vm = mapper()
+        let capture = StubCapture()
+        vm.keyboardCapture = capture
+        vm.doubleTapAction = "tab"
+        vm.toggleMultiTapRecording(for: 2)
+        XCTAssertTrue(vm.isRecordingDoubleTap)
+
+        capture.deliver?(KeySequence(keys: [KeyPress(baseKey: "escape", modifiers: [], keyCode: 53)], captureMode: .single))
+        for _ in 0 ..< 100 where vm.isRecordingDoubleTap {
+            await Task.yield()
+        }
+
+        XCTAssertFalse(vm.isRecordingDoubleTap)
+        XCTAssertEqual(vm.doubleTapAction, "tab")
+        XCTAssertEqual(vm.committedBehaviorCaptures, 0)
+    }
 }

@@ -1,3 +1,4 @@
+import KeyPathRulesCore
 import SwiftUI
 
 extension OverlayMapperSection {
@@ -10,7 +11,7 @@ extension OverlayMapperSection {
             text: currentType.label,
             sfSymbol: currentType.icon,
             accessibilityIdentifier: "overlay-mapper-output-type",
-            action: { isSystemActionPickerOpen = true }
+            action: { openOutputPicker() }
         )
         .accessibilityLabel("Select output action type")
         .windowAnchoredPopover(isPresented: $isSystemActionPickerOpen) {
@@ -22,6 +23,8 @@ extension OverlayMapperSection {
     private var outputTypeDisplayInfo: (label: String, icon: String, isDefault: Bool) {
         if selectedBehaviorSlot == .hold, currentHoldLegend?.targetLayer != nil {
             (String(localized: "Go to Layer"), "square.stack.3d.up", false)
+        } else if let behavior = selectedBehaviorKind.addedBehavior {
+            addedOutputDisplayInfo(viewModel.addedAction(for: behavior))
         } else if viewModel.selectedApp != nil {
             (String(localized: "Launch App"), "app.fill", false)
         } else if viewModel.selectedSystemAction != nil {
@@ -38,6 +41,20 @@ extension OverlayMapperSection {
             (String(localized: "Keystroke + ⇧"), "keyboard", false)
         } else {
             (String(localized: "Keystroke"), "keyboard", true)
+        }
+    }
+
+    private func addedOutputDisplayInfo(_ action: String) -> (label: String, icon: String, isDefault: Bool) {
+        if !action.isEmpty, let system = SystemActionInfo.find(byOutput: action) {
+            return (system.name, "gearshape", false)
+        }
+        return switch KanataBehaviorRenderer.parseActionString(action) {
+        case .launchApp: (String(localized: "Launch App"), "app.fill", false)
+        case .openURL: (String(localized: "Open URL"), "link", false)
+        case .openFolder: (String(localized: "Open Folder"), "folder.fill", false)
+        case .runScript: (String(localized: "Run Script"), "terminal.fill", false)
+        case .activateLayer: (String(localized: "Go to Layer"), "square.stack.3d.up", false)
+        default: (String(localized: "Keystroke"), "keyboard", true)
         }
     }
 }

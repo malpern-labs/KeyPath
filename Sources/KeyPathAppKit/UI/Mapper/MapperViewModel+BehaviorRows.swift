@@ -26,6 +26,49 @@ extension MapperViewModel {
         committedBehaviorCaptures += 1
     }
 
+    /// Use a picked action for one added behavior. Tap and the other rows stay.
+    func setAddedAction(_ action: String, for behavior: AddedBehavior) {
+        stopRecording()
+        stopAllRecording()
+        guard selectedAppCondition == nil else {
+            refuse(Self.addedBehaviorScopeRefusal)
+            return
+        }
+        switch behavior {
+        case .hold: holdAction = action
+        case let .multiTap(count): setMultiTapAction(action, for: count)
+        }
+        committedBehaviorCaptures += 1
+    }
+
+    /// The saved Hold or multi-tap action, empty when the row has none yet.
+    func addedAction(for behavior: AddedBehavior) -> String {
+        switch behavior {
+        case .hold: holdAction
+        case let .multiTap(count): multiTapAction(for: count) ?? ""
+        }
+    }
+
+    /// Put the key's saved Hold or multi-tap back on a rule rebuilt for a new tap.
+    func keepAddedBehavior(in rule: inout CustomRule, kanataManager: RuntimeCoordinator) {
+        guard selectedDeviceCondition == nil, let stored = storedRule(kanataManager: kanataManager) else { return }
+        rule.behavior = stored.behavior?.replacingTap(with: KanataBehaviorRenderer.parseActionString(rule.action.kanataOutput))
+    }
+
+    /// What a single tap sends now. Editing another row passes the saved tap
+    /// through untouched: the editor cannot show every kind of tap action.
+    func tapOutput(keepingStoredTap: Bool, kanataManager: RuntimeCoordinator) -> String? {
+        if keepingStoredTap, let stored = storedRule(kanataManager: kanataManager), stored.deviceOverrides?.isEmpty != false {
+            return (stored.behavior?.tapAction ?? stored.action).kanataOutput
+        }
+        if let outputSequence {
+            return outputSequence.isEmpty ? nil : convertSequenceToKanataFormat(outputSequence)
+        }
+        if let selectedApp { return selectedApp.kanataOutput }
+        if let selectedSystemAction { return selectedSystemAction.kanataOutput }
+        return selectedURL.map { KeyAction.openURL($0).kanataOutput }
+    }
+
     /// Remove one added behavior from the saved rule, keeping Tap and the rest.
     /// Returns false when nothing changed; the status line then says why.
     @discardableResult
@@ -107,7 +150,7 @@ extension MapperViewModel {
     }
 
     /// The rule the editor loaded for this key, by either name the key can be saved under.
-    private func storedRule(kanataManager: RuntimeCoordinator) -> CustomRule? {
+    func storedRule(kanataManager: RuntimeCoordinator) -> CustomRule? {
         let layer = layerFromString(currentLayer)
         let names = [inputKeyCode.map { OverlayKeyboardView.keyCodeToKanataName($0) }, currentInputKanataString()]
         for name in names.compactMap({ $0 }) {

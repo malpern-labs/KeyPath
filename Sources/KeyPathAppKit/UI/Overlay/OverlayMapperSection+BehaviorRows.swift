@@ -113,6 +113,14 @@ struct MapperBehaviorRows: Equatable {
     }
 }
 
+extension MapperBehaviorRows {
+    /// How a saved action reads on a row: a key's symbol, or an app, site or layer by name.
+    static func label(for action: String) -> String {
+        guard !action.isEmpty else { return "" }
+        return KeycapActionLegend(trigger: .tap, action: KanataBehaviorRenderer.parseActionString(action)).actionName
+    }
+}
+
 extension MapperBehaviorRows.Kind {
     /// The saved behavior this row stands for. Tap is the rule itself, not an addition.
     var addedBehavior: AddedBehavior? {
@@ -155,16 +163,14 @@ extension OverlayMapperSection {
     var behaviorRows: MapperBehaviorRows {
         let holdLabel: String = if let layer = currentHoldLegend?.targetLayer {
             LayerInfo.displayName(for: layer)
-        } else if viewModel.holdAction.isEmpty {
-            ""
         } else {
-            KeyDisplayFormatter.format(viewModel.holdAction)
+            MapperBehaviorRows.label(for: viewModel.holdAction)
         }
         return MapperBehaviorRows(
             tap: viewModel.outputLabel,
             hold: holdLabel,
-            doubleTap: viewModel.multiTapAction(for: 2).map(KeyDisplayFormatter.format) ?? "",
-            tripleTap: viewModel.multiTapAction(for: 3).map(KeyDisplayFormatter.format) ?? "",
+            doubleTap: MapperBehaviorRows.label(for: viewModel.addedAction(for: .multiTap(2))),
+            tripleTap: MapperBehaviorRows.label(for: viewModel.addedAction(for: .multiTap(3))),
             selected: selectedBehaviorKind,
             isAppScoped: viewModel.selectedAppCondition != nil,
             hasMacroOrCombo: viewModel.macroBehavior?.isValid == true || viewModel.advancedBehavior.hasValidCombo
@@ -193,6 +199,24 @@ extension OverlayMapperSection {
         if !isRecordingForCurrentSlot {
             toggleRecordingForCurrentSlot()
         }
+    }
+
+    /// Open the output picker for the selected row. Recording stops, so a search is not captured.
+    func openOutputPicker() {
+        viewModel.outputPickerTarget = selectedBehaviorKind
+        isSystemActionPickerOpen = true
+        cancelAllRecording()
+    }
+
+    /// Give a picked action to the added row the picker was opened for.
+    /// Returns false when that row is Tap, which has its own save paths.
+    func applyToAddedRow(_ action: String) -> Bool {
+        let kind = viewModel.outputPickerTarget
+        guard let behavior = kind.addedBehavior else { return false }
+        isSystemActionPickerOpen = false
+        viewModel.setAddedAction(action, for: behavior)
+        selectBehavior(kind)
+        return true
     }
 
     /// A new row that ends its capture with no action goes away again.

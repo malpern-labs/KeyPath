@@ -110,15 +110,20 @@ extension OverlayMapperSection {
                 viewModel.statusIsError = true
                 return
             }
-            autosaveCurrentMapping()
+            autosaveCurrentMapping(keepingStoredTap: true)
         }
 
         let withDraftCancel = withBehaviorAutoSave.onChange(of: isRecordingForCurrentSlot) { wasRecording, isRecording in
-            guard wasRecording, !isRecording else { return }
+            guard wasRecording, !isRecording, !isSystemActionPickerOpen else { return }
             discardEmptyDraft()
         }
 
-        let withOutputChange = withDraftCancel.onChange(of: viewModel.outputLabel) { _, _ in
+        let withPickerClose = withDraftCancel.onChange(of: isSystemActionPickerOpen) { _, isOpen in
+            guard !isOpen, !isRecordingForCurrentSlot else { return }
+            discardEmptyDraft()
+        }
+
+        let withOutputChange = withPickerClose.onChange(of: viewModel.outputLabel) { _, _ in
             updateConfiguredBehaviorSlots()
         }
 
@@ -220,7 +225,10 @@ extension OverlayMapperSection {
         let withURLSheet = withLayerMapRefresh.sheet(isPresented: $viewModel.showingURLDialog) {
             URLInputDialog(
                 urlText: $viewModel.urlInputText,
-                onSubmit: { viewModel.submitURL() },
+                onSubmit: {
+                    viewModel.submitURL()
+                    if !viewModel.showingURLDialog { selectBehavior(viewModel.outputPickerTarget) }
+                },
                 onCancel: { viewModel.showingURLDialog = false }
             )
         }
@@ -245,10 +253,10 @@ extension OverlayMapperSection {
         }
     }
 
-    private func autosaveCurrentMapping() {
+    private func autosaveCurrentMapping(keepingStoredTap: Bool = false) {
         guard let manager = kanataViewModel?.underlyingManager else { return }
         Task {
-            await viewModel.save(kanataManager: manager)
+            await viewModel.save(kanataManager: manager, keepingStoredTap: keepingStoredTap)
             updateConfiguredBehaviorSlots()
         }
     }

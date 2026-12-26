@@ -11,7 +11,15 @@ extension MapperViewModel {
         stopSimpleKeyCapture()
         let token = UUID()
         simpleKeyCaptureToken = token
-        simpleKeyCaptureMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+        var loneModifier = LoneModifierCapture()
+        simpleKeyCaptureMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { [weak self] event in
+            if event.type == .flagsChanged {
+                guard let name = loneModifier.flagsChanged(keyCode: event.keyCode, flags: event.modifierFlags) else { return event }
+                onCapture(name)
+                self?.stopSimpleKeyCapture()
+                return event
+            }
+
             // Escape cancels recording
             if event.keyCode == 53 {
                 self?.stopAllRecording()
@@ -65,6 +73,11 @@ extension MapperViewModel {
             Task { @MainActor [weak viewModel] in
                 // A key delivered after the capture ended belongs to nothing.
                 guard let viewModel, viewModel.multiTapUpdateHandler != nil else { return }
+                // Escape cancels, as it does for Hold. The output picker can still assign it.
+                if let key = sequence.keys.last, key.keyCode == 53, key.modifiers.isEmpty {
+                    viewModel.stopMultiTapSequenceCapture(finalize: false)
+                    return
+                }
                 viewModel.multiTapPendingSequence = sequence
                 let action = viewModel.convertSequenceToKanataFormat(sequence)
                 viewModel.multiTapUpdateHandler?(action)

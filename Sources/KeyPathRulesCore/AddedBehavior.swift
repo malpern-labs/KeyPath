@@ -59,3 +59,29 @@ public extension CustomRule {
         return KanataKeyConverter.convertToKanataKey(key) == KanataKeyConverter.convertToKanataKey(input)
     }
 }
+
+public extension MappingBehavior {
+    /// The single tap of a Hold or multi-tap behavior; nil for macros and combos.
+    var tapAction: KeyAction? {
+        switch self {
+        case let .dualRole(dualRole): dualRole.tapAction
+        case let .tapOrTapDance(.tapDance(dance)): dance.steps.first?.action
+        default: nil
+        }
+    }
+
+    /// The same Hold or multi-tap behavior with another single tap; nil for macros and combos.
+    func replacingTap(with action: KeyAction) -> MappingBehavior? {
+        switch self {
+        case var .dualRole(dualRole):
+            dualRole.tapAction = action
+            return .dualRole(dualRole)
+        case let .tapOrTapDance(.tapDance(dance)):
+            guard let first = dance.steps.first else { return nil }
+            let steps = [TapDanceStep(label: first.label, action: action)] + dance.steps.dropFirst()
+            return .tapOrTapDance(.tapDance(TapDanceBehavior(windowMs: dance.windowMs, steps: steps)))
+        default:
+            return nil
+        }
+    }
+}

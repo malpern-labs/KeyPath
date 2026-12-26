@@ -28,11 +28,9 @@ extension MapperViewModel {
         return nil
     }
 
-    func save(kanataManager: RuntimeCoordinator) async {
-        guard let inputSeq = inputSequence,
-              let outputSeq = outputSequence,
-              !inputSeq.isEmpty,
-              !outputSeq.isEmpty
+    func save(kanataManager: RuntimeCoordinator, keepingStoredTap: Bool = false) async {
+        guard let inputSeq = inputSequence, !inputSeq.isEmpty,
+              let outputKanata = tapOutput(keepingStoredTap: keepingStoredTap, kanataManager: kanataManager)
         else {
             AppLogger.shared.log("🚫 [MapperViewModel] Save declined: input or output not captured")
             statusMessage = String(localized: "Capture both input and output first")
@@ -44,7 +42,7 @@ extension MapperViewModel {
         // Also skip if user hasn't changed anything from defaults
         // Exception: device-scoped mappings ARE identity for the default case but have overrides
         let inputKey = convertSequenceToKanataFormat(inputSeq).lowercased()
-        let outputKey = convertSequenceToKanataFormat(outputSeq).lowercased()
+        let outputKey = outputKanata.lowercased()
         let hasAdvancedBehavior = advancedBehavior.hasAdvancedConfig
         let hasShiftedOutput = canUseShiftedOutput && currentShiftedOutputKanataString() != nil
         let hasDeviceCondition = selectedDeviceCondition != nil
@@ -85,7 +83,6 @@ extension MapperViewModel {
         // Check if this is an app-specific mapping
         if let appCondition = selectedAppCondition {
             let inputKanata = convertSequenceToKanataFormat(inputSeq)
-            let outputKanata = convertSequenceToKanataFormat(outputSeq)
 
             let success = await saveAppSpecificMapping(
                 inputKey: inputKanata,
@@ -97,7 +94,7 @@ extension MapperViewModel {
             if success {
                 showTransientStatus(String(localized: "✓ Saved"))
                 SoundPlayer.shared.playSuccessSound()
-                AppLogger.shared.log("✅ [MapperViewModel] Saved app-specific mapping: \(inputSeq.displayString) → \(outputSeq.displayString) [only in \(appCondition.displayName)]")
+                AppLogger.shared.log("✅ [MapperViewModel] Saved app-specific mapping: \(inputSeq.displayString) → \(outputKanata) [only in \(appCondition.displayName)]")
             } else {
                 AppLogger.shared.log("🚫 [MapperViewModel] App-specific save failed: \(inputKanata) → \(outputKanata) for \(appCondition.bundleIdentifier)")
                 statusMessage = String(localized: "Failed to save app-specific rule")
@@ -111,7 +108,6 @@ extension MapperViewModel {
         // Global mapping — save as CustomRule and let regenerateConfigFromCollections
         // build the full kanata config (handles forks, tap-hold, tap-dance, chords, macros, etc.)
         let inputKanata = convertSequenceToKanataFormat(inputSeq)
-        let outputKanata = convertSequenceToKanataFormat(outputSeq)
         let shiftedOutputKanata = canUseShiftedOutput ? currentShiftedOutputKanataString() : nil
 
         // Convert currentLayer string to RuleCollectionLayer
@@ -215,7 +211,7 @@ extension MapperViewModel {
             } else {
                 showTransientStatus(String(localized: "✓ Saved"))
             }
-            AppLogger.shared.log("✅ [MapperViewModel] Saved mapping: \(inputSeq.displayString) → \(outputSeq.displayString) [layer: \(currentLayer)] (ruleID: \(customRule.id))")
+            AppLogger.shared.log("✅ [MapperViewModel] Saved mapping: \(inputSeq.displayString) → \(outputKanata) [layer: \(currentLayer)] (ruleID: \(customRule.id))")
         } else {
             statusMessage = String(localized: "Rule save failed — config could not be applied")
             statusIsError = true

@@ -53,12 +53,15 @@ Found while reading the capture and save paths:
 
 What changed: views save on a finished capture (`committedBehaviorCaptures`), never on a stopped one. Removing a behavior is one write that keeps the tap, the other behaviors, notes and Shift output, deletes the rule when only the plain key is left, and registers the existing Undo. Double Tap cannot be removed before Triple Tap. App-only rules and keys with a macro or combo offer no additions, with the reason shown.
 
+Fixed December 25, with tests:
+
+- A modifier pressed and released alone can be recorded as a Hold, left and right told apart.
+- The output picker edits the row it was opened for, and its checkmarks show that row's action.
+- Adding a behavior keeps the saved tap whatever it does, and changing Tap to an app, URL, folder, script, system action or layer keeps Hold and multi-tap.
+- Escape cancels a multi-tap capture. The picker can still assign Escape.
+
 Still open:
 
-- Hold capture listens for key-down only, so pressing Control alone cannot be recorded as a Hold. The first milestone (F, Hold, Control) needs this or a picker choice.
-- The output picker always edits Tap, whichever row is selected, apart from held layers.
-- A key whose tap launches an app, opens a URL or runs a system action cannot save an added behavior yet.
-- Escape during a multi-tap capture may be recorded as the action; check on a Mac.
 - Signed check: add, cancel, remove and undo each behavior, then relaunch.
 
 ## Input Capture Experiment

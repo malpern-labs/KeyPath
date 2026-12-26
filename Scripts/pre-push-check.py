@@ -46,7 +46,9 @@ def stale_sources(root, modules):
     """Swift files the last Debug build did not compile in their current form."""
     stale = []
     for module in modules:
-        built = {path.stem: path.stat().st_mtime
+        # The compiler leaves .stringsdata alone when an edit changed no text, but
+        # rewrites the .d file beside it each time it compiles the source.
+        built = {path.stem: max(file.stat().st_mtime for file in (path, path.with_suffix(".d")) if file.exists())
                  for path in (root / DEBUG / f"{module}-t.build").rglob("*.stringsdata")}
         stale += [str(path.relative_to(root))
                   for path in sorted((root / "Sources" / module).rglob("*.swift"))
