@@ -22084,6 +22084,16 @@
         }
       }
     },
+    "KeyPath couldn’t load your rules" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ルールを読み込めませんでした"
+          }
+        }
+      }
+    },
     "KeyPath couldn't read a keypath:// link from another app." : {
       "localizations" : {
         "ja" : {

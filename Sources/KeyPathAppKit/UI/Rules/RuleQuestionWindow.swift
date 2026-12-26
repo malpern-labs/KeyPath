@@ -6,7 +6,7 @@ import SwiftUI
 struct RuleQuestions {
     var ruleConflict: @MainActor (RuleConflictContext) async -> RuleConflictChoice?
     var mappingConflict: @MainActor (MappingConflictContext) async -> UUID?
-    var showFailure: @MainActor (String) -> Void
+    var showFailure: @MainActor (_ message: String, _ whileLoading: Bool) -> Void
 
     @MainActor static let windows = RuleQuestions(
         ruleConflict: RuleQuestionWindow.ruleConflict,
@@ -16,7 +16,7 @@ struct RuleQuestions {
 
     /// Nobody is there to answer, so nothing is replaced.
     @MainActor static let unanswered = RuleQuestions(
-        ruleConflict: { _ in nil }, mappingConflict: { _ in nil }, showFailure: { _ in }
+        ruleConflict: { _ in nil }, mappingConflict: { _ in nil }, showFailure: { _, _ in }
     )
 }
 
@@ -84,11 +84,12 @@ final class RuleQuestionWindow {
     private static var failure: Task<Void, Never>?
 
     /// A newer failure replaces the one on screen.
-    static func showFailure(_ message: String) {
+    static func showFailure(_ message: String, whileLoading: Bool) {
+        let title = whileLoading ? String(localized: "KeyPath couldn’t load your rules") : String(localized: "Your change wasn’t saved")
         failure?.cancel()
         failure = Task {
-            _ = await ask(title: RuleFailureView.title) { answer in
-                RuleFailureView(message: message) { answer(true) }
+            _ = await ask(title: title) { answer in
+                RuleFailureView(title: title, message: message) { answer(true) }
             }
         }
     }
@@ -96,8 +97,7 @@ final class RuleQuestionWindow {
 
 /// Says that a rule change didn't happen, and why.
 struct RuleFailureView: View {
-    static let title = String(localized: "Your change wasn’t saved")
-
+    let title: String
     let message: String
     let onDismiss: () -> Void
 
@@ -107,7 +107,7 @@ struct RuleFailureView: View {
                 .font(.largeTitle)
                 .foregroundStyle(.yellow)
                 .accessibilityHidden(true)
-            Text(Self.title)
+            Text(title)
                 .font(.headline)
             Text(message)
                 .foregroundStyle(.secondary)

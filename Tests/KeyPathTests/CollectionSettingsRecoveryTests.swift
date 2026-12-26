@@ -38,6 +38,23 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
         try await super.tearDown()
     }
 
+    /// Editors reload after a refusal, and must not while someone is dragging a slider.
+    func testOnlyRefusedEditsMakeEditorsReload() async {
+        let runtime = RuntimeCoordinator(injectedConfigurationService: manager.configurationService,
+                                         injectedRuleCollectionsManager: manager)
+        let viewModel = KanataViewModel(manager: runtime)
+        var disposition = ReloadDisposition.applied
+        manager.onRulesChanged = { Self.reload(disposition) }
+        let id = RuleCollectionIdentifier.autoShiftSymbols
+        for timeout in [280, 280, 300] {
+            await viewModel.updateAutoShiftSymbolsConfig(collectionId: id, config: AutoShiftSymbolsConfig(timeoutMs: timeout))
+        }
+        XCTAssertEqual(viewModel.refusedEdits, 0)
+        disposition = .rejected
+        await viewModel.updateAutoShiftSymbolsConfig(collectionId: id, config: AutoShiftSymbolsConfig(timeoutMs: 320))
+        XCTAssertEqual(viewModel.refusedEdits, 1)
+    }
+
     private func persistFixture() async throws {
         try await manager.configurationService.saveRuleState(ruleCollections: manager.ruleCollections, customRules: manager.customRules,
                                                              collectionStore: manager.ruleCollectionStore, customStore: manager.customRulesStore)

@@ -191,7 +191,7 @@ struct PackDetailView: View {
                 Button("Turn Off \(managingPackName)", role: .destructive) {
                     Task {
                         let manager = kanataManager.underlyingManager.ruleCollectionsManager
-                        let reported = kanataManager.reportedError
+                        let reported = kanataManager.ruleFailure
                         do {
                             try await PackInstaller.shared.uninstall(packID: managingPackID, manager: manager)
                         } catch {

@@ -87,7 +87,7 @@ extension RulesTabView {
                         collectionId: collection.id,
                         config: config
                     )
-                    pendingToggles.removeValue(forKey: collection.id)
+                    settlePendingEdit(collection.id)
                     completion(persistedConfig)
                 }
             } : nil,
@@ -107,7 +107,7 @@ extension RulesTabView {
                 pendingToggles[collection.id] = true
                 Task {
                     await kanataManager.updateHomeRowLayerTogglesConfig(collectionId: collection.id, config: config)
-                    pendingToggles.removeValue(forKey: collection.id)
+                    settlePendingEdit(collection.id)
                 }
             } : nil,
             onOpenHomeRowLayerTogglesModal: style == .homeRowLayerToggles ? {
@@ -120,7 +120,7 @@ extension RulesTabView {
                 pendingToggles[collection.id] = true
                 Task {
                     await kanataManager.updateChordGroupsConfig(collectionId: collection.id, config: config)
-                    pendingToggles.removeValue(forKey: collection.id)
+                    settlePendingEdit(collection.id)
                 }
             } : nil,
             onOpenChordGroupsModal: style == .chordGroups ? {
@@ -150,7 +150,7 @@ extension RulesTabView {
                 pendingToggles[collection.id] = true
                 Task {
                     await kanataManager.updateAutoShiftSymbolsConfig(collectionId: collection.id, config: config)
-                    pendingToggles.removeValue(forKey: collection.id)
+                    settlePendingEdit(collection.id)
                 }
             } : nil,
             onHelpTapped: collection.id == RuleCollectionIdentifier.homeRowMods ? {

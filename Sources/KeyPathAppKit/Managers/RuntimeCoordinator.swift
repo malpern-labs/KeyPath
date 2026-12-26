@@ -68,6 +68,8 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
     }
 
     private(set) var reportedError: ReportedError?
+    /// The last rule failure shown in its own window. Service errors don't count.
+    private(set) var ruleFailure: ReportedError?
     public var lastError: String? {
         get { reportedError?.message }
         // A retry can fail with the same message and still needs a new alert.
@@ -354,8 +356,10 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
         }
         ruleCollectionsManager.onError = { [weak self] error in
             AppLogger.shared.debug("🚨 [RuntimeCoordinator] onError callback received: \(error)")
-            self?.lastError = error
-            self?.ruleQuestions.showFailure(error)
+            guard let self else { return }
+            lastError = error
+            ruleFailure = ReportedError(message: error)
+            self.ruleQuestions.showFailure(error, ruleCollectionsManager.isLoadingRules)
         }
         ruleCollectionsManager.onWarning = { [weak self] warning in
             self?.lastWarning = warning

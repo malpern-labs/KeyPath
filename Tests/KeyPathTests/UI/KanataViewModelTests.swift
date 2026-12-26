@@ -81,12 +81,18 @@ final class KanataViewModelTests: KeyPathTestCase {
         var failures: [String] = []
         let manager = RuntimeCoordinator(ruleQuestions: RuleQuestions(
             ruleConflict: { $0 == context ? .keepNew : nil }, mappingConflict: { _ in nil },
-            showFailure: { failures.append($0) }
+            showFailure: { failures.append($1 ? "Loading: \($0)" : $0) }
         ))
         let choice = await manager.ruleCollectionsManager.onConflictResolution?(context)
         XCTAssertEqual(choice, .keepNew)
         manager.ruleCollectionsManager.onError?("Disk full")
         XCTAssertEqual(failures, ["Disk full"])
+        let shown = manager.ruleFailure
+        manager.lastError = "The engine stopped"
+        XCTAssertEqual(manager.ruleFailure, shown, "A service error must not pass for a rule failure somebody saw")
+        manager.ruleCollectionsManager.isLoadingRules = true
+        manager.ruleCollectionsManager.onError?("Unreadable")
+        XCTAssertEqual(failures, ["Disk full", "Loading: Unreadable"])
 
         _ = NSApplication.shared
         var panel: NSPanel?

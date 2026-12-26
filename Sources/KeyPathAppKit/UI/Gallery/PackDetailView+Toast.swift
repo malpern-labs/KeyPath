@@ -102,7 +102,7 @@ extension PackDetailView {
 
     /// Failed saves show their own window. This covers the refusals that don't.
     func showRefusal(_ error: Error, unlessReportedSince before: RuntimeCoordinator.ReportedError?) {
-        guard !(error is CancellationError), kanataManager.reportedError == before else { return }
+        guard !(error is CancellationError), kanataManager.ruleFailure == before else { return }
         showTemporaryError(error.localizedDescription)
     }
 

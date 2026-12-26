@@ -26,7 +26,7 @@ extension PackDetailView {
         isWorking = true
         undoBanner.current = nil
         errorMessage = nil
-        let reported = kanataManager.reportedError
+        let reported = kanataManager.ruleFailure
         do {
             let manager = kanataManager.underlyingManager.ruleCollectionsManager
             let summary = await PackInstaller.shared.admissionPreview(for: pack, manager: manager).summaryLines
@@ -67,7 +67,7 @@ extension PackDetailView {
         isWorking = true
         undoBanner.current = nil
         errorMessage = nil
-        let reported = kanataManager.reportedError
+        let reported = kanataManager.ruleFailure
         do {
             let manager = kanataManager.underlyingManager.ruleCollectionsManager
             let settings = quickSettingValues
@@ -97,7 +97,7 @@ extension PackDetailView {
 
     func resolveConflictAndInstall(_ conflict: PackConflictState) async {
         let manager = kanataManager.underlyingManager.ruleCollectionsManager
-        let reported = kanataManager.reportedError
+        let reported = kanataManager.ruleFailure
         do {
             for conflicting in conflict.conflictingPacks {
                 try await PackInstaller.shared.uninstall(packID: conflicting.id, manager: manager)

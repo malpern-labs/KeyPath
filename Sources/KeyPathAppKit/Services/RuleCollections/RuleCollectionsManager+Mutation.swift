@@ -322,6 +322,7 @@ extension RuleCollectionsManager {
             reportFailure(result.error, context: failureContext, detail: preferenceRecoveryDetail)
             return result
         }
+        ruleSaves += 1
         if leaderPreferenceBefore != nil {
             preferencesService.reloadLeaderKeyPreference(from: preferencesService.persistenceDefaults)
         }

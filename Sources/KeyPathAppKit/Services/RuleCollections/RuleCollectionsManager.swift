@@ -184,6 +184,11 @@ final class RuleCollectionsManager {
     /// Callback for reporting errors
     var onError: ((String) -> Void)?
 
+    /// A failure while this is true isn't about a change the person just made.
+    @ObservationIgnored var isLoadingRules = false
+    /// Counts rule saves that succeeded, including ones that changed nothing.
+    @ObservationIgnored var ruleSaves = 0
+
     /// Callback for reporting warnings (non-blocking)
     var onWarning: ((String) -> Void)?
 

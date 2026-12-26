@@ -19,6 +19,10 @@ class KanataViewModel {
         manager.reportedError
     }
 
+    var ruleFailure: RuntimeCoordinator.ReportedError? {
+        manager.ruleFailure
+    }
+
     var ruleCollections: [RuleCollection] {
         manager.ruleCollectionsManager.committedRuleCollections
     }
@@ -120,15 +124,17 @@ class KanataViewModel {
     // MARK: - Rule Collection Actions
 
     private func edit<Result>(_ change: () async -> Result) async -> Result {
-        let before = ruleCollections
+        let (before, saves, failure) = (ruleCollections, manager.ruleCollectionsManager.ruleSaves, ruleFailure)
         let result = await change()
-        if ruleCollections == before { refusedEdits += 1 }
+        // Saving the same value again, or after another edit put it back, isn't a refusal.
+        let unsaved = manager.ruleCollectionsManager.ruleSaves == saves && ruleCollections == before
+        if unsaved || ruleFailure != failure { refusedEdits += 1 }
         return result
     }
 
     /// Failed saves show their own window. This covers the refusals that don't.
     private func showRefusal(_ error: Error?, unlessReportedSince before: RuntimeCoordinator.ReportedError?) {
-        guard let error, !(error is CancellationError), reportedError == before else { return }
+        guard let error, !(error is CancellationError), ruleFailure == before else { return }
         showToast(error.localizedDescription, type: .error)
     }
 
@@ -145,7 +151,7 @@ class KanataViewModel {
     }
 
     func toggleRuleCollection(_ id: UUID, enabled: Bool) async {
-        let reported = reportedError
+        let reported = ruleFailure
         let result = await manager.ruleCollectionsManager.toggleCollectionResult(id: id, isEnabled: enabled)
         manager.refreshRuleMappings()
 
@@ -235,7 +241,7 @@ class KanataViewModel {
     }
 
     func toggleCustomRule(_ id: UUID, enabled: Bool) async {
-        let reported = reportedError
+        let reported = ruleFailure
         let result = await manager.ruleCollectionsManager.toggleCustomRule(id: id, isEnabled: enabled)
         manager.refreshRuleMappings()
         guard let result else { return }

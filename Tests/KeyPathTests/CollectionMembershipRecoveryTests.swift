@@ -133,7 +133,7 @@ final class CollectionMembershipRecoveryTests: KeyPathTestCase {
         let runtime = RuntimeCoordinator(
             injectedConfigurationService: manager.configurationService, injectedRuleCollectionsManager: manager,
             ruleQuestions: RuleQuestions(ruleConflict: { _ in nil }, mappingConflict: { _ in nil },
-                                         showFailure: { failures.append("\($0)") })
+                                         showFailure: { message, _ in failures.append(message) })
         )
         let viewModel = KanataViewModel(manager: runtime)
         let id = try XCTUnwrap(viewModel.ruleCollections.first?.id)
@@ -161,7 +161,7 @@ final class CollectionMembershipRecoveryTests: KeyPathTestCase {
         let runtime = RuntimeCoordinator(
             injectedConfigurationService: manager.configurationService, injectedRuleCollectionsManager: manager,
             ruleQuestions: RuleQuestions(ruleConflict: { _ in nil }, mappingConflict: { _ in nil },
-                                         showFailure: { failures.append("\($0)") })
+                                         showFailure: { message, _ in failures.append(message) })
         )
         let viewModel = KanataViewModel(manager: runtime)
         manager.onRulesChanged = {
