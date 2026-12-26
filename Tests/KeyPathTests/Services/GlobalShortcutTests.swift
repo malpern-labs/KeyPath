@@ -52,6 +52,8 @@ final class GlobalShortcutTests: XCTestCase {
         next.startMonitoring()
         next.isEnabled = true
         XCTAssertEqual(claimed, changed)
+        next.set(GlobalHotkeyAction.toggleOverlay.usual, for: .toggleOverlay)
+        XCTAssertNil(defaults.string(forKey: "KeyPath.GlobalHotkey.toggleOverlay"), "The usual keys are not a choice")
         next.restoreUsual()
         XCTAssertEqual(Set(claimed.values), Set(usual))
         XCTAssertTrue(GlobalHotkeyService(defaults: defaults, system: system).areUsual)

@@ -88,7 +88,8 @@ final class GlobalHotkeyService {
 
     func set(_ shortcut: GlobalShortcut?, for action: GlobalHotkeyAction) {
         shortcuts[action] = shortcut
-        defaults.set(shortcut?.text ?? "none", forKey: Self.key(action))
+        // Only a choice is saved, so better usual keys can still reach everyone else.
+        defaults.set(shortcut == action.usual ? nil : shortcut?.text ?? "none", forKey: Self.key(action))
         refresh()
     }
 
