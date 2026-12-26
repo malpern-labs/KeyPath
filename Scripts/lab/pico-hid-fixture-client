@@ -169,6 +169,10 @@ class FixtureClient:
     def abort(self) -> dict[str, object]:
         return json.loads(self.request("POST", "/v1/abort", b""))
 
+    def unplug(self, milliseconds: int) -> dict[str, object]:
+        """Leave USB with whatever is held still held, then reconnect."""
+        return json.loads(self.request("POST", "/v1/unplug", str(milliseconds).encode("ascii")))
+
     def present(self, presentation: dict[str, object]) -> dict[str, object]:
         body = json.dumps(presentation, separators=(",", ":")).encode("ascii")
         return json.loads(self.request("POST", "/v1/presentation", body, "application/json"))
@@ -325,6 +329,8 @@ def parser() -> argparse.ArgumentParser:
     start_command.add_argument("run_id")
     start_command.add_argument("--delay-ms", type=int, default=2000)
     commands.add_parser("abort")
+    unplug_command = commands.add_parser("unplug", help="leave USB for a while, as if the cable were pulled")
+    unplug_command.add_argument("milliseconds", type=int)
     update_command = commands.add_parser("update-firmware", help="install and verify an authenticated OTA image")
     update_command.add_argument("firmware", type=pathlib.Path)
     update_command.add_argument("--expected-build", required=True)
@@ -397,6 +403,7 @@ def main() -> int:
     elif arguments.command == "arm": print_json(client.arm(arguments.run_id))
     elif arguments.command == "start": print_json(client.start(arguments.run_id, arguments.delay_ms))
     elif arguments.command == "abort": print_json(client.abort())
+    elif arguments.command == "unplug": print_json(client.unplug(arguments.milliseconds))
     elif arguments.command == "update-firmware":
         print_json(client.update_firmware(arguments.firmware.read_bytes(), arguments.expected_build,
                                           arguments.wait_seconds))

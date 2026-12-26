@@ -383,6 +383,7 @@ The fixture advertises `keypath-hid-fixture.local` over mDNS on port 8080. Every
 | POST | `/v1/arm` | Run ID |
 | POST | `/v1/start` | `RUN_ID DELAY_MS` |
 | POST | `/v1/abort` | Empty |
+| POST | `/v1/unplug` | Milliseconds off the USB bus (100–30000); a held key is not released first |
 | GET | `/v1/trace?from=N&limit=8` | — |
 | POST | `/v1/presentation` | Bounded JSON phase, result, progress, labels, and metrics |
 | POST | `/v1/firmware` | Binary ESP32 application image plus SHA-256 and HMAC headers |
