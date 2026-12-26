@@ -33,7 +33,7 @@ final class ConfigFacadeTests: XCTestCase {
         try createSymlinkedConfig(link: configLink, target: liveTarget)
         try "original".write(to: liveTarget.appendingPathComponent("RuleCollections.json"), atomically: true, encoding: .utf8)
 
-        let archive = ConfigurationArchive(configDirectory: configLink.path)
+        let archive = ConfigurationArchive(configDirectory: configLink.path, preferenceDefaults: defaults)
         let result = try await archive.backupConfig(outputPath: backup.path)
 
         XCTAssertEqual(result.sourcePath, configLink.path)
@@ -54,7 +54,7 @@ final class ConfigFacadeTests: XCTestCase {
         try createSymlinkedConfig(link: configLink, target: liveTarget)
         try "original".write(to: liveTarget.appendingPathComponent("RuleCollections.json"), atomically: true, encoding: .utf8)
 
-        let archive = ConfigurationArchive(configDirectory: configLink.path)
+        let archive = ConfigurationArchive(configDirectory: configLink.path, preferenceDefaults: defaults)
         _ = try await archive.backupConfig(outputPath: backup.path)
 
         try "mutated".write(to: liveTarget.appendingPathComponent("RuleCollections.json"), atomically: true, encoding: .utf8)
@@ -75,7 +75,7 @@ final class ConfigFacadeTests: XCTestCase {
         try "rules".write(to: configDir.appendingPathComponent("RuleCollections.json"), atomically: true, encoding: .utf8)
         try "kbd".write(to: configDir.appendingPathComponent("keypath.kbd"), atomically: true, encoding: .utf8)
 
-        let archive = ConfigurationArchive(configDirectory: configDir.path)
+        let archive = ConfigurationArchive(configDirectory: configDir.path, preferenceDefaults: defaults)
         _ = try await archive.backupConfig(outputPath: backup.path)
 
         // Post-backup drift: one mutation, one new file that isn't in the backup.
@@ -94,31 +94,70 @@ final class ConfigFacadeTests: XCTestCase {
     }
 
     /// Restoring an old record of which process holds each keyboard stopped remapping for good.
-    func testBackupAndRestoreLeaveLiveStateAlone() async throws {
-        let config = tempRoot.appendingPathComponent("config", isDirectory: true)
-        let journals = SessionCapsRuntimeSupport.journalDirectory(configPath: config.appendingPathComponent("keypath.kbd").path)
-        let live = [journals.appendingPathComponent("record.json"), config.appendingPathComponent(".keypath-rule-write.lock")]
-        try FileManager.default.createDirectory(at: journals, withIntermediateDirectories: true)
-        let rules = config.appendingPathComponent("CustomRules.json")
-        for file in live + [rules] {
-            try "before".write(to: file, atomically: true, encoding: .utf8)
-        }
-        let archive = ConfigurationArchive(configDirectory: config.path)
-        let backup = tempRoot.appendingPathComponent("backup", isDirectory: true)
-        let copied = try await archive.backupConfig(outputPath: backup.path).copiedItems
-        XCTAssertEqual(copied, ["CustomRules.json"])
+    /// Restoring rules without the Leader setting left Space acting as a Leader shown as off.
+    @MainActor
+    func testRestoreReturnsRulesAndSettingsTogetherAndLeavesLiveStateAlone() async throws {
+        let hudKey = RecoverableRuleWrite.PreferenceRole.contextHUDTriggerMode.key
+        let on = LeaderKeyPreference(key: "tab", targetLayer: .navigation, enabled: true)
+        let off = LeaderKeyPreference.default
+        for (name, saved, now) in [("off", off, on), ("on", on, off)] {
+            let root = tempRoot.appendingPathComponent(name, isDirectory: true)
+            let config = root.appendingPathComponent("config", isDirectory: true)
+            let journals = SessionCapsRuntimeSupport.journalDirectory(configPath: config.appendingPathComponent("keypath.kbd").path)
+            let live = [journals.appendingPathComponent("record.json"), config.appendingPathComponent(".keypath-rule-write.lock")]
+            try FileManager.default.createDirectory(at: journals, withIntermediateDirectories: true)
+            let rules = config.appendingPathComponent("RuleCollections.json")
 
-        // A backup made by an earlier version has the live state in it.
-        let earlier = tempRoot.appendingPathComponent("earlier", isDirectory: true)
-        try FileManager.default.copyItem(at: config, to: earlier)
-        for source in [backup, earlier] {
-            for file in live + [rules] {
-                try "now".write(to: file, atomically: true, encoding: .utf8)
+            func write(_ leader: LeaderKeyPreference, trigger: ContextHUDTriggerMode) async throws -> Data {
+                for file in live {
+                    try Data(trigger.rawValue.utf8).write(to: file)
+                }
+                let collections = leaderKeyCollections(selectedOutput: "tab").map { collection in
+                    var collection = collection
+                    if collection.id == RuleCollectionIdentifier.leaderKey { collection.isEnabled = leader.enabled }
+                    return collection
+                }
+                try await RuleCollectionStore(fileURL: rules).saveCollections(collections)
+                try storeLeaderPreference(leader)
+                defaults.set(trigger.rawValue, forKey: hudKey)
+                return try Data(contentsOf: rules)
             }
-            _ = try await archive.restoreConfig(from: source.path, reload: false)
-            XCTAssertEqual(try String(contentsOf: rules, encoding: .utf8), "before")
-            for file in live {
-                XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "now", "\(source.lastPathComponent): \(file.lastPathComponent)")
+
+            let savedRules = try await write(saved, trigger: .holdToShow)
+            let archive = ConfigurationArchive(configDirectory: config.path, preferenceDefaults: defaults)
+            let backup = root.appendingPathComponent("backup", isDirectory: true)
+            let copied = try await archive.backupConfig(outputPath: backup.path).copiedItems
+            XCTAssertEqual(copied, ["RuleCollections.json"])
+
+            // A backup made by an earlier version has the live state in it, and no settings.
+            let earlier = root.appendingPathComponent("earlier", isDirectory: true)
+            try FileManager.default.copyItem(at: config, to: earlier)
+            let unsaved = ConfigurationArchive(
+                configDirectory: config.path, preferenceDefaults: defaults, synchronizePreferences: { _ in false }
+            )
+            for source in [backup, earlier] {
+                let label = "Leader \(name), \(source.lastPathComponent)"
+                let currentRules = try await write(now, trigger: .tapToToggle)
+                let entries = try FileManager.default.contentsOfDirectory(atPath: config.path).sorted()
+
+                do {
+                    _ = try await unsaved.restoreConfig(from: source.path, reload: false)
+                    XCTFail("\(label): settings that cannot be saved must fail the restore")
+                } catch {}
+                XCTAssertEqual(try Data(contentsOf: rules), currentRules, label)
+                XCTAssertEqual(try storedLeaderPreference(), now, label)
+                XCTAssertEqual(defaults.string(forKey: hudKey), ContextHUDTriggerMode.tapToToggle.rawValue, label)
+
+                _ = try await archive.restoreConfig(from: source.path, reload: false)
+                XCTAssertEqual(try Data(contentsOf: rules), savedRules, label)
+                XCTAssertEqual(try storedLeaderPreference().enabled, saved.enabled, label)
+                if saved.enabled { XCTAssertEqual(try storedLeaderPreference().key, saved.key, label) }
+                let trigger: ContextHUDTriggerMode = source == backup ? .holdToShow : .tapToToggle
+                XCTAssertEqual(defaults.string(forKey: hudKey), trigger.rawValue, label)
+                XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: config.path).sorted(), entries, label)
+                for file in live {
+                    XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), ContextHUDTriggerMode.tapToToggle.rawValue, label)
+                }
             }
         }
     }
@@ -143,7 +182,7 @@ final class ConfigFacadeTests: XCTestCase {
         defer { try? fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: unreadable.path) }
         try XCTSkipIf(fileManager.isReadableFile(atPath: unreadable.path), "Requires an unprivileged test runner")
 
-        let archive = ConfigurationArchive(configDirectory: configDir.path)
+        let archive = ConfigurationArchive(configDirectory: configDir.path, preferenceDefaults: defaults)
         do {
             _ = try await archive.restoreConfig(from: backup.path, reload: false)
             XCTFail("Expected restore to reject the unreadable backup item")
@@ -176,7 +215,7 @@ final class ConfigFacadeTests: XCTestCase {
         try XCTSkipUnless(chflags(locked.path, UInt32(UF_IMMUTABLE)) == 0, "Requires support for user-immutable files")
         defer { _ = chflags(locked.path, 0) }
 
-        let archive = ConfigurationArchive(configDirectory: configDir.path)
+        let archive = ConfigurationArchive(configDirectory: configDir.path, preferenceDefaults: defaults)
         do {
             _ = try await archive.restoreConfig(from: backup.path, reload: false)
             XCTFail("Expected the immutable entry to prevent restore")
@@ -198,7 +237,7 @@ final class ConfigFacadeTests: XCTestCase {
 
         try "rules".write(to: configDir.appendingPathComponent("RuleCollections.json"), atomically: true, encoding: .utf8)
 
-        let archive = ConfigurationArchive(configDirectory: configDir.path)
+        let archive = ConfigurationArchive(configDirectory: configDir.path, preferenceDefaults: defaults)
         _ = try await archive.backupConfig(outputPath: backup.path)
 
         // The #881 trigger: a transient validation temp file appears in the
@@ -230,7 +269,7 @@ final class ConfigFacadeTests: XCTestCase {
             atomically: true, encoding: .utf8
         )
 
-        let archive = ConfigurationArchive(configDirectory: configDir.path)
+        let archive = ConfigurationArchive(configDirectory: configDir.path, preferenceDefaults: defaults)
         let result = try await archive.backupConfig(outputPath: backup.path)
 
         XCTAssertEqual(result.copiedItems, ["RuleCollections.json"], "Backups should not capture transient validation temp files")
@@ -242,7 +281,7 @@ final class ConfigFacadeTests: XCTestCase {
 
         try createSymlinkedConfig(link: configLink, target: liveTarget)
 
-        let archive = ConfigurationArchive(configDirectory: configLink.path)
+        let archive = ConfigurationArchive(configDirectory: configLink.path, preferenceDefaults: defaults)
         do {
             _ = try await archive.restoreConfig(from: liveTarget.path, reload: false)
             XCTFail("Expected restore to reject backup paths that resolve to the active config directory.")

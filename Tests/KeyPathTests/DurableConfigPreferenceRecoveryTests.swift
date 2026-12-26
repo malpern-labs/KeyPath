@@ -375,6 +375,11 @@ final class DurableConfigPreferenceRecoveryTests: KeyPathTestCase {
         manager.ruleCollections = try leaderCollections()
         let newer = LeaderKeyPreference(key: "f17", targetLayer: .navigation, enabled: true)
         try defaults.set(JSONEncoder().encode(newer), forKey: PreferencesService.leaderKeyPreferenceKey)
+        defaults.set(ContextHUDTriggerMode.tapToToggle.rawValue, forKey: RecoverableRuleWrite.PreferenceRole.contextHUDTriggerMode.key)
+        // What a reload does after another process, such as a CLI restore, changed them.
+        _ = await manager.refreshExternallyAppliedRules()
+        XCTAssertEqual(manager.preferencesService.leaderKeyPreference, newer)
+        XCTAssertEqual(manager.preferencesService.contextHUDTriggerMode, .tapToToggle)
         manager.onRulesChanged = {
             ReloadResult(success: false, response: nil, errorMessage: "rejected", disposition: .rejected)
         }

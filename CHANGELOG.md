@@ -27,6 +27,8 @@ Versioning once public release tags are established.
 - **Remapping comes back sooner after a password field**, and after any other
   restart. Most of the wait was KeyPath waiting for work that had finished.
 - **KeyPath uses less power when you aren't typing.**
+- **Restoring a backup from the command line puts Leader Key back too.** Before,
+  Space could go on acting as Leader while KeyPath showed it as off.
 - **The on-screen keyboard no longer leaves a key lit** if you were holding it
   when remapping paused or restarted.
 

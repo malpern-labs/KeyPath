@@ -4,11 +4,13 @@ import KeyPathRulesCore
 
 extension RuleCollectionsManager {
     /// Publish source changes written by a separate KeyPath process after its
-    /// configuration operation has settled.
+    /// configuration operation has settled. Recovery already rereads the Leader
+    /// setting; a restored backup can change the shortcut list settings too.
     func refreshExternallyAppliedRules() async -> Bool {
         await withRuleMutation(failure: false) { [self] permit in
             let before = snapshotRuleState()
             guard let refreshed = await recoverAndSnapshotRuleState(mutationPermit: permit) else { return false }
+            preferencesService.reloadShortcutListGenerationInput()
             return refreshed != before
         }
     }
