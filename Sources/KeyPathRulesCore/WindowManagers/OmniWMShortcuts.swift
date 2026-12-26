@@ -135,7 +135,8 @@ package enum OmniWMShortcuts {
 
     // MARK: Actions
 
-    /// Actions every window manager shares, and the ones that need a word that fits on a keycap.
+    /// Actions every window manager shares, and plain names for the rest of OmniWM's own shortcuts.
+    /// Its "primary span" is a width and its "secondary span" a height, unless the strip is vertical.
     private static let actions: [String: Action] = [
         "workspaceBackAndForth": WindowManagerShortcut.lastWorkspace,
         "switchWorkspace.next": WindowManagerShortcut.goToWorkspace("next"),
@@ -150,6 +151,24 @@ package enum OmniWMShortcuts {
         "toggleFullscreen": WindowManagerShortcut.fullScreen,
         "toggleFocusedWindowFloating": WindowManagerShortcut.float,
         "toggleColumnTabbed": Action(.layout, String(localized: "Tabbed column"), shortName: String(localized: "Tabs")),
+        "moveWindowToWorkspaceUp": Action(.sendToWorkspace, String(localized: "Send to workspace above"), shortName: String(localized: "Up")),
+        "moveWindowToWorkspaceDown": Action(.sendToWorkspace, String(localized: "Send to workspace below"), shortName: String(localized: "Down")),
+        "moveColumnToWorkspaceUp": Action(.sendToWorkspace, String(localized: "Send column to workspace above"), shortName: String(localized: "Up")),
+        "moveColumnToWorkspaceDown": Action(.sendToWorkspace, String(localized: "Send column to workspace below"), shortName: String(localized: "Down")),
+        "moveColumnToFirst": Action(.move, String(localized: "Move column to start"), shortName: String(localized: "Start")),
+        "moveColumnToLast": Action(.move, String(localized: "Move column to end"), shortName: String(localized: "End")),
+        "resizeWindowSecondarySpan.shrink": Action(.resize, String(localized: "Make window shorter"), shortName: String(localized: "Shorter")),
+        "resizeWindowSecondarySpan.grow": Action(.resize, String(localized: "Make window taller"), shortName: String(localized: "Taller")),
+        "resetWindowSecondarySpan": Action(.resize, String(localized: "Reset window height"), shortName: String(localized: "Reset")),
+        "cycleSizeForward": Action(.resize, String(localized: "Next size"), shortName: String(localized: "Next")),
+        "cycleSizeBackward": Action(.resize, String(localized: "Previous size"), shortName: String(localized: "Prev")),
+        "toggleContainerFullPrimarySpan": Action(.resize, String(localized: "Full-width column"), shortName: String(localized: "Full")),
+        "expandContainerToAvailablePrimarySpan": Action(.resize, String(localized: "Widen column to fill space"), shortName: String(localized: "Fill")),
+        "raiseAllFloatingWindows": Action(.float, String(localized: "Bring floating windows to front"), shortName: String(localized: "Front")),
+        "toggleQuakeTerminal": Action(.other, String(localized: "Quake terminal"), shortName: String(localized: "Quake")),
+        "toggleOverview": Action(.other, String(localized: "Overview"), shortName: String(localized: "Overview")),
+        "openCommandPalette": Action(.other, String(localized: "Command palette"), shortName: String(localized: "Palette")),
+        "openMenuAnywhere": Action(.other, String(localized: "Menu anywhere"), shortName: String(localized: "Menu")),
         "toggleWorkspaceLayout": Action(.layout, String(localized: "Switch layout"), shortName: String(localized: "Layout")),
     ]
 

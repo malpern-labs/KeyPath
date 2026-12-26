@@ -7955,6 +7955,9 @@
         }
       }
     },
+    "Bring floating windows to front" : {
+
+    },
     "Bring your existing rules into KeyPath" : {
       "localizations" : {
         "ja" : {
@@ -10972,6 +10975,9 @@
           }
         }
       }
+    },
+    "Command palette" : {
+
     },
     "Command Palette" : {
       "localizations" : {
@@ -16500,6 +16506,9 @@
         }
       }
     },
+    "Fill" : {
+
+    },
     "Filtered custom rules" : {
       "localizations" : {
         "ja" : {
@@ -17097,6 +17106,12 @@
         }
       }
     },
+    "Front" : {
+
+    },
+    "Full" : {
+
+    },
     "Full Home Row" : {
 
     },
@@ -17123,6 +17138,9 @@
           }
         }
       }
+    },
+    "Full-width column" : {
+
     },
     "Fun" : {
       "localizations" : {
@@ -24715,6 +24733,12 @@
         }
       }
     },
+    "Make window shorter" : {
+
+    },
+    "Make window taller" : {
+
+    },
     "Makes overlay discoverable by automation tools (Peekaboo). Takes effect immediately." : {
       "localizations" : {
         "ja" : {
@@ -25091,6 +25115,12 @@
           }
         }
       }
+    },
+    "Menu" : {
+
+    },
+    "Menu anywhere" : {
+
     },
     "Migrate Existing Kanata Config" : {
       "localizations" : {
@@ -25474,6 +25504,12 @@
           }
         }
       }
+    },
+    "Move column to end" : {
+
+    },
+    "Move column to start" : {
+
     },
     "Move down" : {
 
@@ -26118,6 +26154,9 @@
           }
         }
       }
+    },
+    "Next size" : {
+
     },
     "Next Tab" : {
       "comment" : "System action or shortcut name",
@@ -28754,6 +28793,9 @@
         }
       }
     },
+    "Overview" : {
+
+    },
     "Pack change could not be committed" : {
       "localizations" : {
         "ja" : {
@@ -28863,6 +28905,9 @@
           }
         }
       }
+    },
+    "Palette" : {
+
     },
     "Panel Content" : {
       "localizations" : {
@@ -30173,6 +30218,9 @@
         }
       }
     },
+    "Previous size" : {
+
+    },
     "Previous Tab" : {
       "comment" : "System action or shortcut name",
       "localizations" : {
@@ -30549,6 +30597,12 @@
           }
         }
       }
+    },
+    "Quake" : {
+
+    },
+    "Quake terminal" : {
+
     },
     "Quick access to brackets, operators, and symbols for coding." : {
       "localizations" : {
@@ -32301,6 +32355,9 @@
           }
         }
       }
+    },
+    "Reset window height" : {
+
     },
     "Reset. Allow KeyPath when macOS asks, then turn it on in System Settings." : {
       "localizations" : {
@@ -34604,6 +34661,12 @@
         }
       }
     },
+    "Send column to workspace above" : {
+
+    },
+    "Send column to workspace below" : {
+
+    },
     "Send KeyPath Action" : {
       "localizations" : {
         "ja" : {
@@ -34633,6 +34696,12 @@
 
     },
     "Send to workspace %@ and follow" : {
+
+    },
+    "Send to workspace above" : {
+
+    },
+    "Send to workspace below" : {
 
     },
     "sends" : {
@@ -35309,6 +35378,9 @@
       }
     },
     "Shorten the pause for mid-word capitals. A shorter pause can cause accidental capitals." : {
+
+    },
+    "Shorter" : {
 
     },
     "Shorter delay" : {
@@ -37594,6 +37666,9 @@
           }
         }
       }
+    },
+    "Taller" : {
+
     },
     "tap" : {
       "localizations" : {
@@ -43085,6 +43160,9 @@
           }
         }
       }
+    },
+    "Widen column to fill space" : {
+
     },
     "Width" : {
       "localizations" : {

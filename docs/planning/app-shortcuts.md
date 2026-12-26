@@ -52,7 +52,7 @@ From each project's documentation, and from the copies on the Mini where noted.
 - A new app is one more `WindowManagerReader` and its parser.
 - OmniWM's reader comes from its documentation and source, not a running copy. OmniWM is GPL-2.0, so KeyPath uses its
   action IDs, key names and file format, and none of its code. An action KeyPath has no shared name for is listed by
-  its ID in words: `toggleQuakeTerminal` is "Toggle quake terminal".
+  its ID in words: `toggleSplit` is "Toggle split". Names say width and height as for OmniWM's usual horizontal strip.
 - With OmniWM's own shortcuts the menu has 65 actions on 41 lines. Four are not shown: next and last display
   (Control-Command), and undo and redo (Option-Command).
 
