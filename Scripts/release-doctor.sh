@@ -305,10 +305,10 @@ else
         fail "Committed Sparkle appcast is unsigned or has an invalid signature"
     fi
 
-    if command -v create-dmg >/dev/null 2>&1; then
-        pass "create-dmg available"
+    if (source "$PROJECT_DIR/Scripts/lib/dmgbuild.sh" && kp_dmgbuild --version) >/dev/null 2>&1; then
+        pass "dmgbuild available for the installer window"
     else
-        warn "create-dmg missing; build-and-sign.sh will create a plain fallback DMG"
+        fail "dmgbuild unavailable; install uv (brew install uv) so package-dmg.sh can draw the installer window"
     fi
 fi
 

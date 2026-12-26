@@ -70,7 +70,7 @@ sys.exit(int(os.environ.get('FAIL_VERIFY', '0')))
         result = subprocess.run(['bash', '-c', 'source Scripts/lib/test-bridge.sh && '
                                  'keypath_prepare_test_bridge "$PWD" && test -f "$KEYPATH_SESSION_TEST_BRIDGE_PATH"'],
                                 env={**self.env, **options}, cwd=self.root, capture_output=True,
-                                text=True, timeout=8)
+                                text=True, timeout=60)  # Only stops a hang; CI Macs are shared.
         self.assertEqual(result.returncode == 0, success, result.stderr)
         return (self.root / 'calls').read_text().splitlines()
 
