@@ -32,7 +32,8 @@ enum RuntimeControlHandler {
             }
             let status = await manager.currentRuntimeStatusInternal()
             return response(ok: ok, operation: request.operation, status: status, lastError: manager.lastError,
-                            pausedForPassword: manager.serviceLifecycleCoordinator.secureInputPause != nil)
+                            pausedForPassword: manager.serviceLifecycleCoordinator.secureInputPause != nil,
+                            waitingToStart: manager.serviceLifecycleCoordinator.isRecoveringFromSystemWake)
         case .doctor:
             return await doctor(operation: .doctor, ok: true, message: nil, manager: manager)
         case .repair:
@@ -139,7 +140,8 @@ enum RuntimeControlHandler {
         }
         let status = await manager.currentRuntimeStatusInternal()
         var result = response(ok: ok, operation: operation, status: status, lastError: manager.lastError,
-                              pausedForPassword: manager.serviceLifecycleCoordinator.secureInputPause != nil)
+                              pausedForPassword: manager.serviceLifecycleCoordinator.secureInputPause != nil,
+                              waitingToStart: manager.serviceLifecycleCoordinator.isRecoveringFromSystemWake)
         result.ready = SystemFacade.isOperational(context) && status.isRunning
         result.issues = issues
         result.message = message
@@ -268,16 +270,23 @@ enum RuntimeControlHandler {
     }
 
     static func response(ok: Bool, operation: RuntimeControl.Operation,
-                         status: RuntimeStatus, lastError: String?, pausedForPassword: Bool = false) -> RuntimeControl.Response
+                         status: RuntimeStatus, lastError: String?, pausedForPassword: Bool = false,
+                         waitingToStart: Bool = false) -> RuntimeControl.Response
     {
         let state: RuntimeControl.State
         var workerPID: Int?
         var failure: String?
+        let waiting = waitingToStart && !pausedForPassword
         switch status {
         case let .running(pid):
             state = .running
             workerPID = pid
         case .starting: state = .starting
+        // A start that finds a key held waits for its release, then goes on by
+        // itself. "Stopped" read as a failure, and the caller gave up on it.
+        case .stopped where waiting, .failed where waiting:
+            state = .starting
+            failure = "Waiting for the keyboard: release any key you are holding. Remapping then starts by itself."
         case .stopped: state = .stopped
         case let .failed(reason):
             state = .failed

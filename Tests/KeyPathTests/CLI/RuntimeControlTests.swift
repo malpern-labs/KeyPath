@@ -139,6 +139,9 @@ final class RuntimeControlTests: XCTestCase {
             let paused = RuntimeControlHandler.response(ok: true, operation: .status, status: status, lastError: nil, pausedForPassword: true)
             XCTAssertEqual(paused.failure?.contains("password field") ?? false, state != .running)
             if let failure { XCTAssertTrue(paused.failure?.contains(failure) == true, "The pause must not hide a failure") }
+            // A restart with a key held waits, so the command must wait too.
+            let waiting = RuntimeControlHandler.response(ok: false, operation: .restart, status: status, lastError: nil, waitingToStart: true)
+            XCTAssertEqual(waiting.state, [.stopped, .failed].contains(state) ? .starting : state)
         }
     }
 }
