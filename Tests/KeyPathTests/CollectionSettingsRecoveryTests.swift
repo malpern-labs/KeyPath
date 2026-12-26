@@ -38,6 +38,23 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
         try await super.tearDown()
     }
 
+    /// Editors reload after a refusal, and must not while someone is dragging a slider.
+    func testOnlyRefusedEditsMakeEditorsReload() async {
+        let runtime = RuntimeCoordinator(injectedConfigurationService: manager.configurationService,
+                                         injectedRuleCollectionsManager: manager)
+        let viewModel = KanataViewModel(manager: runtime)
+        var disposition = ReloadDisposition.applied
+        manager.onRulesChanged = { Self.reload(disposition) }
+        let id = RuleCollectionIdentifier.autoShiftSymbols
+        for timeout in [280, 280, 300] {
+            await viewModel.updateAutoShiftSymbolsConfig(collectionId: id, config: AutoShiftSymbolsConfig(timeoutMs: timeout))
+        }
+        XCTAssertEqual(viewModel.refusedEdits, 0)
+        disposition = .rejected
+        await viewModel.updateAutoShiftSymbolsConfig(collectionId: id, config: AutoShiftSymbolsConfig(timeoutMs: 320))
+        XCTAssertEqual(viewModel.refusedEdits, 1)
+    }
+
     private func persistFixture() async throws {
         try await manager.configurationService.saveRuleState(ruleCollections: manager.ruleCollections, customRules: manager.customRules,
                                                              collectionStore: manager.ruleCollectionStore, customStore: manager.customRulesStore)
@@ -256,5 +273,104 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
         XCTAssertFalse(newlyEnabled, "The recovered collection was already enabled")
         XCTAssertEqual(reloads, 2, "One recovery and one edit despite both admission checks")
         XCTAssertTrue(try XCTUnwrap(manager.ruleCollections.first { $0.id == id }).isEnabled)
+    }
+
+    // MARK: - Every change that fails says so
+
+    private typealias ID = RuleCollectionIdentifier
+
+    /// Every way a person can change their rules. A new one belongs here.
+    private var everyChange: [(name: String, make: @MainActor (RuleCollectionsManager) async -> Void)] {
+        let rule = CustomRule(input: "f16", action: .keystroke(key: "b"))
+        let spare = RuleCollection(
+            id: UUID(), name: "Spare", summary: "", category: .custom,
+            mappings: [KeyMapping(input: "f17", action: .keystroke(key: "c"))]
+        )
+        return [
+            ("turn on", { await $0.toggleCollection(id: ID.numpadLayer, isEnabled: true) }),
+            ("turn off", { await $0.toggleCollection(id: ID.capsLockRemap, isEnabled: false) }),
+            ("turn on several", { await $0.batchEnableCollections(ids: [ID.numpadLayer]) }),
+            ("add rules", { await $0.addCollection(spare) }),
+            ("remove rules", { await $0.removeCollection(id: ID.capsLockRemap) }),
+            ("replace rules", { await $0.replaceCollections([spare]) }),
+            ("add a layer", { _ = await $0.createLayer("gaming") }),
+            ("remove a layer", { await $0.removeLayer("window") }),
+            ("choose a key", { await $0.updateCollectionOutput(id: ID.leaderKey, output: "tab") }),
+            ("choose a tap", { await $0.updateCollectionTapOutput(id: ID.capsLockRemap, tapOutput: "f18") }),
+            ("choose a hold", { await $0.updateCollectionHoldOutput(id: ID.capsLockRemap, holdOutput: "lctl") }),
+            ("choose a layer preset", { await $0.updateCollectionLayerPreset(id: ID.symbolLayer, presetId: "paired") }),
+            ("window keys", { await $0.updateWindowKeyConvention(id: ID.windowSnapping, convention: .vim) }),
+            ("window activation", { _ = await $0.updateWindowSnappingActivationMode(id: ID.windowSnapping, mode: .quickLauncher) }),
+            ("function keys", { await $0.updateFunctionKeyMode(id: ID.macFunctionKeys, mode: .function) }),
+            ("home row mods", { await $0.updateHomeRowModsConfig(id: ID.homeRowMods, config: HomeRowModsConfig(enabledKeys: ["d", "k"])) }),
+            ("home row keys", { manager in
+                guard let config = manager.ruleCollections.first(where: { $0.id == ID.homeRowMods })?.configuration.homeRowModsConfig else { return }
+                _ = await manager.changeHomeRowKeys(from: config, to: HomeRowSetup.command.applying(to: config), enabled: true)
+            }),
+            ("home row layers", { await $0.updateHomeRowLayerTogglesConfig(id: ID.homeRowLayerToggles, config: HomeRowLayerTogglesConfig(layerAssignments: [:])) }),
+            ("chords", { await $0.updateChordGroupsConfig(id: ID.chordGroups, config: .benVallackPreset) }),
+            ("sequences", { await $0.updateSequencesConfig(id: ID.sequences, config: SequencesConfig(globalTimeout: 900)) }),
+            ("launcher", { await $0.updateLauncherConfig(id: ID.launcher, config: LauncherGridConfig(activationMode: .leaderSequence, mappings: [])) }),
+            ("launcher drawer", { await $0.editLauncherConfiguration { $0.hasSeenWelcome.toggle() } }),
+            ("auto shift", { await $0.updateAutoShiftSymbolsConfig(id: ID.autoShiftSymbols, config: AutoShiftSymbolsConfig(timeoutMs: 280)) }),
+            ("key repeat", { await $0.updateKeyRepeatControlConfig(id: ID.keyRepeatControl, config: KeyRepeatControlConfig(globalDelayMs: 333)) }),
+            ("leader key", { await $0.updateLeaderKey("tab") }),
+            ("keyboard layout", { await $0.setActiveKeymap("dvorak", includePunctuation: true) }),
+            ("Caps Word", { _ = await $0.editCapsWord(.timeout(7000)) }),
+            ("Shortcut List", { await $0.applyShortcutListGenerationInput(
+                ShortcutListGenerationInput(triggerMode: .holdToShow, holdDelayPreset: .short, customHoldDelayMs: 200)
+            ) }),
+            ("keyboards", { manager in
+                let selection = DeviceSelection(hash: "0x1", productKey: "Test", isEnabled: true, lastSeen: .distantPast)
+                await manager.applyDeviceSelections([selection]) { await manager.onRulesChanged?().success ?? false }
+            }),
+            ("add a rule", { await $0.saveCustomRule(rule) }),
+            ("add a rule in the Mapper", { _ = await $0.saveRemap(rule) }),
+            ("turn off a rule", { await $0.toggleCustomRule(id: $0.customRules[0].id, isEnabled: false) }),
+            ("remove a rule", { await $0.removeCustomRule(id: $0.customRules[0].id) }),
+            ("remove every rule", { await $0.clearAllCustomRules() }),
+            ("swap keys", { _ = await $0.editAssignments(.swap("f15", "f14"), layer: .base) })
+        ]
+    }
+
+    func testEveryChangeThatFailsSaysSoOnceAndLeavesTheSetupAlone() async throws {
+        let on: Set = [ID.capsLockRemap, ID.leaderKey, ID.windowSnapping, ID.homeRowMods]
+        for index in manager.ruleCollections.indices {
+            manager.ruleCollections[index].isEnabled = on.contains(manager.ruleCollections[index].id)
+        }
+        manager.customRules = ["f14", "f15"].map {
+            CustomRule(input: $0, action: .keystroke(key: "a"), createdAt: Date(timeIntervalSince1970: 0))
+        }
+        manager.onPrerequisiteSetup = nil
+        manager.onPrerequisiteResolution = { _ in .enableRequiredProvidersAndApply }
+        manager.onDependentResolution = { _ in .disableAnyway }
+        manager.onConflictResolution = { _ in .keepNew }
+        try await persistFixture()
+        let before = try files()
+        let snapshot = manager.snapshotRuleState()
+        let leader = manager.preferencesService.leaderKeyPreference
+        let directory = try XCTUnwrap(directory)
+
+        for change in everyChange {
+            for cannotWrite in [false, true] {
+                let label = "\(change.name), \(cannotWrite ? "folder can't be written" : "engine refuses")"
+                var errors: [String] = []
+                var reloads = 0
+                manager.onError = { errors.append($0) }
+                manager.onRulesChanged = {
+                    reloads += 1
+                    return Self.reload(reloads == 1 ? .rejected : .applied)
+                }
+                if cannotWrite { try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: directory.path) }
+                await change.make(manager)
+                try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: directory.path)
+
+                XCTAssertEqual(errors.count, 1, "\(label): \(errors)")
+                XCTAssertEqual(try files(), before, label)
+                XCTAssertEqual(manager.ruleCollections, snapshot.collections, label)
+                XCTAssertEqual(manager.customRules, snapshot.customRules, label)
+                XCTAssertEqual(manager.preferencesService.leaderKeyPreference, leader, label)
+            }
+        }
     }
 }

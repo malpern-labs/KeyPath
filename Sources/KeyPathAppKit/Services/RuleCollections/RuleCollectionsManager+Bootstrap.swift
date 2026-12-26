@@ -8,6 +8,8 @@ extension RuleCollectionsManager {
 
     /// Load rule collections and custom rules from persistent storage
     func bootstrap() async {
+        isLoadingRules = true
+        defer { isLoadingRules = false }
         await withRuleMutation(failure: ()) { [self] permit in
             do {
                 try await configurationService.recoverPendingAppKeymapWrite(mutationPermit: permit)

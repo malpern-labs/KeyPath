@@ -58,22 +58,13 @@ extension LiveKeyboardOverlayView {
     func handleLauncherWelcomeComplete(_ finalConfig: LauncherGridConfig) {
         var updatedConfig = finalConfig
         updatedConfig.hasSeenWelcome = true
-        markLauncherWelcomeAsSeen()
-
-        // Save the updated config
-        Task {
-            let collections = await services.ruleCollectionStore.loadCollections()
-            if var launcherCollection = collections.first(where: { $0.id == RuleCollectionIdentifier.launcher }) {
-                launcherCollection.configuration = .launcherGrid(updatedConfig)
-                // Update the collections array and save
-                var allCollections = collections
-                if let index = allCollections.firstIndex(where: { $0.id == RuleCollectionIdentifier.launcher }) {
-                    allCollections[index] = launcherCollection
-                    try? await services.ruleCollectionStore.saveCollections(allCollections)
-                }
-            }
-        }
-
         pendingLauncherConfig = nil
+
+        // Offered again next time if the choices couldn't be saved.
+        Task {
+            guard let manager = kanataViewModel?.underlyingManager.ruleCollectionsManager,
+                  await manager.editLauncherConfiguration({ $0 = updatedConfig }) else { return }
+            markLauncherWelcomeAsSeen()
+        }
     }
 }

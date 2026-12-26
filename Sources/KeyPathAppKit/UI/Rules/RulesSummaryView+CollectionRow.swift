@@ -93,6 +93,8 @@ struct ExpandableCollectionRow: View {
     var onAutoShiftConfigChanged: ((AutoShiftSymbolsConfig) -> Void)?
     /// Optional help button callback — when non-nil, a `?` button appears in the header
     var onHelpTapped: (() -> Void)?
+    /// Changes when an edit was refused, so the editors reload what is saved.
+    var refusedEdits = 0
     /// Unique ID for scroll-to behavior
     var scrollID: String?
     /// Scroll proxy for auto-scrolling when expanded
@@ -206,6 +208,11 @@ struct ExpandableCollectionRow: View {
         }
         .onChange(of: isEnabled) { _, _ in
             localEnabled = nil
+        }
+        .onChange(of: refusedEdits) { _, _ in
+            localEnabled = nil
+            localHomeRowModsConfig = nil
+            localHomeRowLayerConfig = nil
         }
         .onChange(of: collection?.configuration.homeRowModsConfig) { _, newValue in
             if localHomeRowModsConfig == newValue {
@@ -663,6 +670,7 @@ struct ExpandableCollectionRow: View {
                     .padding(.bottom, 12)
                 }
             } // InsetBackPlane
+            .id(refusedEdits)
         }
     }
 

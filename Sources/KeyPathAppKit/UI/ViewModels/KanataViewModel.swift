@@ -19,6 +19,10 @@ class KanataViewModel {
         manager.reportedError
     }
 
+    var ruleFailure: RuntimeCoordinator.ReportedError? {
+        manager.ruleFailure
+    }
+
     var ruleCollections: [RuleCollection] {
         manager.ruleCollectionsManager.committedRuleCollections
     }
@@ -49,27 +53,9 @@ class KanataViewModel {
     var toastType: ToastType = .success
     @ObservationIgnored private var toastTask: Task<Void, Never>?
 
-    var pendingRuleConflict: RuleConflictContext? {
-        manager.pendingRuleConflict
-    }
-
-    var showRuleConflictDialog: Bool {
-        get { pendingRuleConflict != nil }
-        set {
-            if !newValue, pendingRuleConflict != nil { resolveRuleConflict(with: nil) }
-        }
-    }
-
-    var pendingMappingConflict: MappingConflictContext? {
-        manager.pendingMappingConflict
-    }
-
-    var showMappingConflictDialog: Bool {
-        get { pendingMappingConflict != nil }
-        set {
-            if !newValue, pendingMappingConflict != nil { resolveMappingConflict(disabling: nil) }
-        }
-    }
+    /// Counts edits that left the saved rules as they were. An editor that keeps its
+    /// own copy of a choice reloads when this changes.
+    private(set) var refusedEdits = 0
 
     var pendingRuleSetup: RuleSetupSession? {
         manager.pendingRuleSetup
@@ -137,6 +123,21 @@ class KanataViewModel {
 
     // MARK: - Rule Collection Actions
 
+    private func edit<Result>(_ change: () async -> Result) async -> Result {
+        let (before, saves, failure) = (ruleCollections, manager.ruleCollectionsManager.ruleSaves, ruleFailure)
+        let result = await change()
+        // Saving the same value again, or after another edit put it back, isn't a refusal.
+        let unsaved = manager.ruleCollectionsManager.ruleSaves == saves && ruleCollections == before
+        if unsaved || ruleFailure != failure { refusedEdits += 1 }
+        return result
+    }
+
+    /// Failed saves show their own window. This covers the refusals that don't.
+    private func showRefusal(_ error: Error?, unlessReportedSince before: RuntimeCoordinator.ReportedError?) {
+        guard let error, !(error is CancellationError), ruleFailure == before else { return }
+        showToast(error.localizedDescription, type: .error)
+    }
+
     func catalogUpdatePreviews() -> [CatalogUpdatePreview] {
         manager.catalogUpdatePreviews()
     }
@@ -150,13 +151,12 @@ class KanataViewModel {
     }
 
     func toggleRuleCollection(_ id: UUID, enabled: Bool) async {
+        let reported = ruleFailure
         let result = await manager.ruleCollectionsManager.toggleCollectionResult(id: id, isEnabled: enabled)
         manager.refreshRuleMappings()
 
         guard result.success else {
-            if let error = result.error, !(error is CancellationError) {
-                showToast(error.localizedDescription, type: .error)
-            }
+            showRefusal(result.error, unlessReportedSince: reported)
             return
         }
 
@@ -236,22 +236,17 @@ class KanataViewModel {
     }
 
     func saveCustomRule(_ rule: CustomRule) async {
-        let success = await manager.saveCustomRule(rule)
-        if success {
-            showToast(String(localized: "Rule saved"), type: .success)
-        } else {
-            showToast(String(localized: "Failed to save rule"), type: .error)
-        }
+        guard await manager.saveCustomRule(rule) else { return }
+        showToast(String(localized: "Rule saved"), type: .success)
     }
 
     func toggleCustomRule(_ id: UUID, enabled: Bool) async {
+        let reported = ruleFailure
         let result = await manager.ruleCollectionsManager.toggleCustomRule(id: id, isEnabled: enabled)
         manager.refreshRuleMappings()
         guard let result else { return }
         guard result.success else {
-            if let error = result.error, !(error is CancellationError) {
-                showToast(error.localizedDescription, type: .error)
-            }
+            showRefusal(result.error, unlessReportedSince: reported)
             return
         }
 
@@ -271,32 +266,32 @@ class KanataViewModel {
     }
 
     func updateCollectionOutput(_ id: UUID, output: String) async {
-        await manager.updateCollectionOutput(id: id, output: output)
+        await edit { await manager.updateCollectionOutput(id: id, output: output) }
     }
 
     func updateCollectionTapOutput(_ id: UUID, tapOutput: String) async {
-        await manager.updateCollectionTapOutput(id: id, tapOutput: tapOutput)
+        await edit { await manager.updateCollectionTapOutput(id: id, tapOutput: tapOutput) }
     }
 
     func updateCollectionHoldOutput(_ id: UUID, holdOutput: String) async {
-        await manager.updateCollectionHoldOutput(id: id, holdOutput: holdOutput)
+        await edit { await manager.updateCollectionHoldOutput(id: id, holdOutput: holdOutput) }
     }
 
     func updateCollectionLayerPreset(_ id: UUID, presetId: String) async {
-        await manager.updateCollectionLayerPreset(id, presetId: presetId)
+        await edit { await manager.updateCollectionLayerPreset(id, presetId: presetId) }
     }
 
     func updateWindowKeyConvention(_ id: UUID, convention: WindowKeyConvention) async {
-        await manager.updateWindowKeyConvention(id, convention: convention)
+        await edit { await manager.updateWindowKeyConvention(id, convention: convention) }
     }
 
     func updateFunctionKeyMode(_ id: UUID, mode: FunctionKeyMode) async {
-        await manager.updateFunctionKeyMode(id, mode: mode)
+        await edit { await manager.updateFunctionKeyMode(id, mode: mode) }
     }
 
     @discardableResult
     func updateHomeRowModsConfig(collectionId: UUID, config: HomeRowModsConfig, expected: HomeRowModsConfig? = nil) async -> HomeRowModsConfig {
-        let wasNewlyEnabled = await manager.updateHomeRowModsConfig(collectionId: collectionId, config: config, expected: expected)
+        let wasNewlyEnabled = await edit { await manager.updateHomeRowModsConfig(collectionId: collectionId, config: config, expected: expected) }
         let persistedConfig = Self.persistedHomeRowModsConfig(
             collectionId: collectionId,
             collections: ruleCollections
@@ -325,7 +320,7 @@ class KanataViewModel {
     }
 
     func updateHomeRowLayerTogglesConfig(collectionId: UUID, config: HomeRowLayerTogglesConfig) async {
-        let wasNewlyEnabled = await manager.updateHomeRowLayerTogglesConfig(collectionId: collectionId, config: config)
+        let wasNewlyEnabled = await edit { await manager.updateHomeRowLayerTogglesConfig(collectionId: collectionId, config: config) }
         if wasNewlyEnabled {
             let name = ruleCollections.first(where: { $0.id == collectionId })?.name ?? String(localized: "Collection", comment: "Fallback name in a toast")
             showToast(String(localized: "Turned on \(name)"), type: .success)
@@ -333,7 +328,7 @@ class KanataViewModel {
     }
 
     func updateChordGroupsConfig(collectionId: UUID, config: ChordGroupsConfig) async {
-        let wasNewlyEnabled = await manager.updateChordGroupsConfig(collectionId: collectionId, config: config)
+        let wasNewlyEnabled = await edit { await manager.updateChordGroupsConfig(collectionId: collectionId, config: config) }
         if wasNewlyEnabled {
             let name = ruleCollections.first(where: { $0.id == collectionId })?.name ?? String(localized: "Collection", comment: "Fallback name in a toast")
             showToast(String(localized: "Turned on \(name)"), type: .success)
@@ -360,7 +355,7 @@ class KanataViewModel {
     }
 
     func updateLauncherConfig(_ collectionId: UUID, config: LauncherGridConfig) async {
-        let wasNewlyEnabled = await manager.updateLauncherConfig(collectionId: collectionId, config: config)
+        let wasNewlyEnabled = await edit { await manager.updateLauncherConfig(collectionId: collectionId, config: config) }
         if wasNewlyEnabled {
             let name = ruleCollections.first(where: { $0.id == collectionId })?.name ?? String(localized: "Collection", comment: "Fallback name in a toast")
             showToast(String(localized: "Turned on \(name)"), type: .success)
@@ -368,7 +363,7 @@ class KanataViewModel {
     }
 
     func updateAutoShiftSymbolsConfig(collectionId: UUID, config: AutoShiftSymbolsConfig) async {
-        let wasNewlyEnabled = await manager.updateAutoShiftSymbolsConfig(collectionId: collectionId, config: config)
+        let wasNewlyEnabled = await edit { await manager.updateAutoShiftSymbolsConfig(collectionId: collectionId, config: config) }
         if wasNewlyEnabled {
             let name = ruleCollections.first(where: { $0.id == collectionId })?.name ?? String(localized: "Collection", comment: "Fallback name in a toast")
             showToast(String(localized: "Turned on \(name)"), type: .success)
@@ -376,7 +371,7 @@ class KanataViewModel {
     }
 
     func updateKeyRepeatControlConfig(collectionId: UUID, config: KeyRepeatControlConfig) async {
-        let wasNewlyEnabled = await manager.updateKeyRepeatControlConfig(collectionId: collectionId, config: config)
+        let wasNewlyEnabled = await edit { await manager.updateKeyRepeatControlConfig(collectionId: collectionId, config: config) }
         if wasNewlyEnabled {
             let name = ruleCollections.first(where: { $0.id == collectionId })?.name ?? String(localized: "Collection", comment: "Fallback name in a toast")
             showToast(String(localized: "Turned on \(name)"), type: .success)
@@ -384,7 +379,7 @@ class KanataViewModel {
     }
 
     func updateWindowSnappingActivationMode(collectionId: UUID, mode: WindowSnappingActivationMode) async -> String? {
-        await manager.updateWindowSnappingActivationMode(collectionId: collectionId, mode: mode)
+        await edit { await manager.updateWindowSnappingActivationMode(collectionId: collectionId, mode: mode) }
     }
 
     /// Update the leader key for all collections that use momentary activation
@@ -496,17 +491,6 @@ class KanataViewModel {
     }
 
     // MARK: - Rule Conflict Resolution
-
-    /// Called when user makes a choice in the conflict resolution dialog
-    func resolveRuleConflict(with choice: RuleConflictChoice?) {
-        manager.resolveConflict(with: choice)
-    }
-
-    /// Called when the user resolves (or dismisses) a save-time mapping conflict (#460).
-    /// Pass the collection id to disable, or nil to cancel.
-    func resolveMappingConflict(disabling collectionID: UUID?) {
-        manager.resolveMappingConflict(disabling: collectionID)
-    }
 
     func resolvePrerequisiteResolution(
         with choice: RulePrerequisiteResolutionChoice?

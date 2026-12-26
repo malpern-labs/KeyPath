@@ -5,6 +5,11 @@ import SwiftUI
 // MARK: - Dependency-Aware Toggle Handling
 
 extension RulesTabView {
+    /// An edit has finished saving. Keeps a switch turned off while it was saving.
+    func settlePendingEdit(_ id: UUID) {
+        if pendingToggles[id] == true { pendingToggles.removeValue(forKey: id) }
+    }
+
     func handleCollectionToggle(collection: RuleCollection, isOn: Bool) {
         // The engine's answer for turning this on: a backend limit or a foreign
         // Caps owner refuses here; a reserved Caps key is moved and mentioned.
@@ -46,6 +51,7 @@ extension RulesTabView {
                         await toggleViaPack(pack, isOn: true)
                         pendingToggles.removeValue(forKey: collection.id)
                         refreshUnmetDependencies()
+                        guard kanataManager.ruleCollections.first(where: { $0.id == collection.id })?.isEnabled == true else { return }
                         let depNames = unmet.map { PackRegistry.pack(id: $0.dependency.packID)?.name ?? $0.dependency.packID }
                         settingsToastManager.showSuccess(String(localized: "Also enabled \(depNames.joined(separator: ", "))"))
                     }

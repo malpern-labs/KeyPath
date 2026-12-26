@@ -592,6 +592,16 @@
         }
       }
     },
+    "%@  ·  %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@  ·  %2$@"
+          }
+        }
+      }
+    },
     "%@ — %@" : {
       "localizations" : {
         "en" : {
@@ -604,16 +614,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ — %2$@"
-          }
-        }
-      }
-    },
-    "%@  ·  %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@  ·  %2$@"
           }
         }
       }
@@ -1144,16 +1144,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@が有効 — %2$@"
-          }
-        }
-      }
-    },
-    "%@ is active — tap to configure" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@が有効 — タップして設定"
           }
         }
       }
@@ -3594,16 +3584,6 @@
         }
       }
     },
-    "⇪ Caps Lock" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "⇪ Caps Lock"
-          }
-        }
-      }
-    },
     "+" : {
       "localizations" : {
         "en" : {
@@ -3728,16 +3708,6 @@
         }
       }
     },
-    "⌃ Control" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "⌃ Control"
-          }
-        }
-      }
-    },
     "⌃ Right Control" : {
       "localizations" : {
         "ja" : {
@@ -3764,28 +3734,8 @@
         }
       }
     },
-    "⌘ Command" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "⌘ Command"
-          }
-        }
-      }
-    },
     "⌘F" : {
 
-    },
-    "⌥ Option" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "⌥ Option"
-          }
-        }
-      }
     },
     "⌥ Right Option" : {
       "localizations" : {
@@ -4065,22 +4015,22 @@
         }
       }
     },
-    "✓ Saved. Turned off because it uses the same key: %@" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "✓ 保存しました。同じキーを使うためオフにしました: %@"
-          }
-        }
-      }
-    },
     "✓ Saved. %@" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "✓ 保存しました。%@"
+          }
+        }
+      }
+    },
+    "✓ Saved. Turned off because it uses the same key: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "✓ 保存しました。同じキーを使うためオフにしました: %@"
           }
         }
       }
@@ -6544,16 +6494,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "すべてのアプリ"
-          }
-        }
-      }
-    },
-    "Any Device" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "すべてのデバイス"
           }
         }
       }
@@ -10263,32 +10203,12 @@
         }
       }
     },
-    "Clear app condition" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アプリの条件をクリア"
-          }
-        }
-      }
-    },
     "Clear chord output" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "コードの出力をクリア"
-          }
-        }
-      }
-    },
-    "Clear device condition" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "デバイスの条件をクリア"
           }
         }
       }
@@ -11228,16 +11148,6 @@
       }
     },
     "Configuration error" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "構成エラー"
-          }
-        }
-      }
-    },
-    "Configuration Error" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -13691,16 +13601,6 @@
         }
       }
     },
-    "Device" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "デバイス"
-          }
-        }
-      }
-    },
     "Device %@" : {
       "localizations" : {
         "ja" : {
@@ -13807,16 +13707,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "権限の確認ダイアログが表示されませんでしたか？"
-          }
-        }
-      }
-    },
-    "Different actions for tap vs hold" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "タップと長押しで異なるアクション"
           }
         }
       }
@@ -16174,16 +16064,6 @@
         }
       }
     },
-    "Failed to save rule" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ルールを保存できませんでした"
-          }
-        }
-      }
-    },
     "Failed to save: %@" : {
       "localizations" : {
         "ja" : {
@@ -17863,16 +17743,6 @@
         }
       }
     },
-    "Hide Inspector" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "インスペクタを非表示"
-          }
-        }
-      }
-    },
     "Hide Overlay in Specific Apps" : {
       "localizations" : {
         "ja" : {
@@ -18055,16 +17925,6 @@
         }
       }
     },
-    "Hold and multi-tap actions are only available for rules that apply everywhere." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "長押しと複数回タップのアクションは、すべての場所で適用されるルールでのみ使用できます。"
-          }
-        }
-      }
-    },
     "Hold ⇧ Shift while navigating to select text" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -18168,6 +18028,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ここで矢印キーかDeleteを長押しして速度を確かめてください。次に文字キーを長押しして比べてみましょう。"
+          }
+        }
+      }
+    },
+    "Hold and multi-tap actions are only available for rules that apply everywhere." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "長押しと複数回タップのアクションは、すべての場所で適用されるルールでのみ使用できます。"
           }
         }
       }
@@ -18686,22 +18556,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "リーダーキーを長押ししながらDeleteで、前方削除、単語削除、行頭まで削除ができます。通常のDeleteはそのまま使えます。\n\nVimナビゲーションか、ほかのリーダーキーのパックが必要です。"
-          }
-        }
-      }
-    },
-    "Hold, Double Tap, etc." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hold, Double Tap, etc."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "長押し、ダブルタップなど"
           }
         }
       }
@@ -21900,6 +21754,16 @@
         }
       }
     },
+    "keyboard selection" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーボードの選択"
+          }
+        }
+      }
+    },
     "Keyboard service restarted - %@ permissions active!" : {
       "localizations" : {
         "ja" : {
@@ -22216,6 +22080,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "KeyPathはシステムの状態の確認を完了できませんでした。ヘルパーまたはサービスが応答しない場合に発生することがあります。"
+          }
+        }
+      }
+    },
+    "KeyPath couldn’t load your rules" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ルールを読み込めませんでした"
           }
         }
       }
@@ -27594,26 +27468,6 @@
         }
       }
     },
-    "Only on %@" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@のみ"
-          }
-        }
-      }
-    },
-    "Only on..." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "指定のキーボードでのみ..."
-          }
-        }
-      }
-    },
     "Only one Sequences collection can be active." : {
 
     },
@@ -28014,16 +27868,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "下 / 上に行を挿入"
-          }
-        }
-      }
-    },
-    "Open Link" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "リンクを開く"
           }
         }
       }
@@ -28633,22 +28477,6 @@
     },
     "Output type" : {
       "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "出力タイプ"
-          }
-        }
-      }
-    },
-    "Output Type" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Output Type"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31641,6 +31469,9 @@
         }
       }
     },
+    "Remove Group" : {
+
+    },
     "Remove Hold to add Double Tap" : {
       "localizations" : {
         "ja" : {
@@ -31660,9 +31491,6 @@
           }
         }
       }
-    },
-    "Remove Group" : {
-
     },
     "Remove Image" : {
       "localizations" : {
@@ -31715,6 +31543,9 @@
         }
       }
     },
+    "Remove this group?" : {
+
+    },
     "Remove Triple Tap first" : {
       "localizations" : {
         "ja" : {
@@ -31724,9 +31555,6 @@
           }
         }
       }
-    },
-    "Remove this group?" : {
-
     },
     "Removed %lld extra copies" : {
       "localizations" : {
@@ -32144,16 +31972,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "データをリセット"
-          }
-        }
-      }
-    },
-    "Reset Entire Layout?" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "レイアウト全体をリセットしますか？"
           }
         }
       }
@@ -32979,26 +32797,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ルールファイルを保存できませんでした: %1$@。回復にも失敗しました: %2$@"
-          }
-        }
-      }
-    },
-    "Rule only applies when this app is frontmost" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このアプリが最前面にあるときのみルールを適用"
-          }
-        }
-      }
-    },
-    "Rule only applies when this keyboard is active" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このキーボードがアクティブなときのみルールを適用"
           }
         }
       }
@@ -34595,16 +34393,6 @@
         }
       }
     },
-    "Send Keystroke" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "キーストロークを送信"
-          }
-        }
-      }
-    },
     "sends" : {
       "localizations" : {
         "ja" : {
@@ -35443,16 +35231,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "テキストカーソルの近くにインジケータを表示"
-          }
-        }
-      }
-    },
-    "Show Inspector" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "インスペクタを表示"
           }
         }
       }
@@ -37217,22 +36995,6 @@
     },
     "System Action" : {
       "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "システムアクション"
-          }
-        }
-      }
-    },
-    "System Actions" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "System Actions"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -39396,16 +39158,6 @@
     "This isn’t the copy in Applications. Quit it and open that one." : {
 
     },
-    "this key" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このキー"
-          }
-        }
-      }
-    },
     "This keyboard could not be verified for Caps Lock setup. Profiles without Caps Lock rules can still run." : {
       "localizations" : {
         "ja" : {
@@ -39624,22 +39376,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "すべてのカスタムルール（グローバルとアプリ固有の両方）を削除します。この操作は取り消せません。"
-          }
-        }
-      }
-    },
-    "This will remove all custom rules and restore the keyboard to its default mappings." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This will remove all custom rules and restore the keyboard to its default mappings."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "これによりすべてのカスタムルールが削除され、キーボードがデフォルトのマッピングに復元されます。"
           }
         }
       }
@@ -43380,16 +43116,6 @@
         }
       }
     },
-    "Yes, Reset" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "はい、リセット"
-          }
-        }
-      }
-    },
     "You already have this key mapped. Choose which mapping to keep." : {
       "localizations" : {
         "en" : {
@@ -43766,6 +43492,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "バックアップは「ダウンロード」フォルダにあります。KeyPathを終了します。"
+          }
+        }
+      }
+    },
+    "Your change wasn’t saved" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "変更は保存されませんでした"
           }
         }
       }

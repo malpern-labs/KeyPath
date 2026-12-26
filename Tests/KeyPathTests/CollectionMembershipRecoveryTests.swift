@@ -129,8 +129,12 @@ final class CollectionMembershipRecoveryTests: KeyPathTestCase {
     }
 
     func testViewModelToggleReportsReloadRejectionAndKeepsPreviousRules() async throws {
-        let runtime = RuntimeCoordinator(injectedConfigurationService: manager.configurationService,
-                                         injectedRuleCollectionsManager: manager)
+        var failures: [String] = []
+        let runtime = RuntimeCoordinator(
+            injectedConfigurationService: manager.configurationService, injectedRuleCollectionsManager: manager,
+            ruleQuestions: RuleQuestions(ruleConflict: { _ in nil }, mappingConflict: { _ in nil },
+                                         showFailure: { message, _ in failures.append(message) })
+        )
         let viewModel = KanataViewModel(manager: runtime)
         let id = try XCTUnwrap(viewModel.ruleCollections.first?.id)
         let previousCollections = viewModel.ruleCollections
@@ -142,8 +146,9 @@ final class CollectionMembershipRecoveryTests: KeyPathTestCase {
         XCTAssertEqual(viewModel.ruleCollections, previousCollections)
         XCTAssertEqual(runtime.keyMappings, manager.enabledMappings())
         XCTAssertTrue(runtime.lastError?.contains("injected rejected") == true)
-        XCTAssertEqual(viewModel.toastType, .error)
-        XCTAssertTrue(viewModel.toastMessage?.contains("injected rejected") == true)
+        XCTAssertEqual(failures.count, 1)
+        XCTAssertTrue(failures.first?.contains("injected rejected") == true)
+        XCTAssertNil(viewModel.toastMessage, "Said once, in its own window")
     }
 
     func testViewModelToggleReportsValidationFailureWithoutReloading() async throws {
@@ -152,8 +157,12 @@ final class CollectionMembershipRecoveryTests: KeyPathTestCase {
         manager.ruleCollections.append(unsupported)
         try await persistFixture()
         let before = try files()
-        let runtime = RuntimeCoordinator(injectedConfigurationService: manager.configurationService,
-                                         injectedRuleCollectionsManager: manager)
+        var failures: [String] = []
+        let runtime = RuntimeCoordinator(
+            injectedConfigurationService: manager.configurationService, injectedRuleCollectionsManager: manager,
+            ruleQuestions: RuleQuestions(ruleConflict: { _ in nil }, mappingConflict: { _ in nil },
+                                         showFailure: { message, _ in failures.append(message) })
+        )
         let viewModel = KanataViewModel(manager: runtime)
         manager.onRulesChanged = {
             XCTFail("An invalid configuration must not reach reload")
@@ -164,8 +173,9 @@ final class CollectionMembershipRecoveryTests: KeyPathTestCase {
 
         XCTAssertEqual(try files(), before)
         XCTAssertEqual(viewModel.ruleCollections.first { $0.id == unsupported.id }?.isEnabled, false)
-        XCTAssertEqual(viewModel.toastType, .error)
-        XCTAssertTrue(viewModel.toastMessage?.contains("cannot run this configuration") == true)
+        XCTAssertEqual(failures.count, 1)
+        XCTAssertTrue(failures.first?.contains("cannot run this configuration") == true)
+        XCTAssertNil(viewModel.toastMessage, "Said once, in its own window")
     }
 
     func testRuntimeReturnsRejectionAndRefreshesRestoredMappings() async throws {
