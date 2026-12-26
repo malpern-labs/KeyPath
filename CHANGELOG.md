@@ -41,6 +41,11 @@ shortcuts, a tree to keep them in, and a HUD for when your mind goes blank.
   app, and left Command shortcuts that type a different letter or number. The
   import summary explains anything skipped or changed.
 - `keypath import karabiner --apply` imports a file and starts using it.
+- **KeyPath explains password fields.** macOS keeps your original keys there. A
+  short note beside the field says so the first three times, and the menu bar
+  shows **Paused by macOS** until remapping comes back. If an app such as Terminal
+  holds the keyboard longer, a message says what to do. For a note every time,
+  turn on **Settings → On Screen → Always explain password fields**.
 - An optional 30-day history of remapping interruptions, off by default. It
   never records key names or typed text.
 

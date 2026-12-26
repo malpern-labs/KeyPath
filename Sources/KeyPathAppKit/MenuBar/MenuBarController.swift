@@ -27,6 +27,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private var keymapObservationTask: Task<Void, Never>?
     private weak var appStateController: MainAppStateController?
     private weak var ruleCollectionsManager: RuleCollectionsManager?
+    private weak var lifecycle: ServiceLifecycleCoordinator?
 
     /// Cached app keymaps, keyed by bundle identifier.
     /// Updated asynchronously; read synchronously during menu building.
@@ -71,19 +72,24 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     /// Configure with dependencies for state observation
     func configure(
         appStateController: MainAppStateController,
-        ruleCollectionsManager: RuleCollectionsManager
+        ruleCollectionsManager: RuleCollectionsManager,
+        lifecycle: ServiceLifecycleCoordinator? = nil
     ) {
         self.appStateController = appStateController
+        self.lifecycle = lifecycle
         self.ruleCollectionsManager = ruleCollectionsManager
 
         // Poll validation state and issues changes to update icon
         Task { @MainActor [weak self] in
             var lastState: MainAppStateController.ValidationState?
             var lastIssueCount: Int?
+            var lastPaused: Bool?
             while let self, !Task.isCancelled {
                 let state = appStateController.validationState
                 let issueCount = appStateController.issues.count
-                if state != lastState || issueCount != lastIssueCount {
+                let paused = pausedByMacOS
+                if state != lastState || issueCount != lastIssueCount || paused != lastPaused {
+                    lastPaused = paused
                     lastState = state
                     lastIssueCount = issueCount
                     updateStatusIcon()
@@ -115,19 +121,20 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private func configureButton() {
         guard let button = statusItem.button else { return }
 
-        // Use SF Symbol keyboard icon
-        if let image = NSImage(
-            systemSymbolName: "keyboard",
-            accessibilityDescription: "KeyPath"
-        ) {
+        setButtonSymbol("keyboard")
+
+        button.imagePosition = .imageOnly
+        button.toolTip = "KeyPath"
+    }
+
+    private func setButtonSymbol(_ name: String) {
+        guard let button = statusItem.button else { return }
+        if let image = NSImage(systemSymbolName: name, accessibilityDescription: "KeyPath") {
             image.isTemplate = true
             button.image = image
         } else {
             button.title = "⌨︎"
         }
-
-        button.imagePosition = .imageOnly
-        button.toolTip = "KeyPath"
     }
 
     private func configureMenu() {
@@ -138,16 +145,30 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     // MARK: - Dynamic Icon Updates
 
+    enum Status: Equatable {
+        case running, pausedByMacOS, needsSetup
+
+        /// Secure Input stops the session on purpose, so the health checks also
+        /// report a stopped runtime. That is a wait, not a setup problem.
+        static func resolve(pausedByMacOS: Bool, healthy: Bool) -> Status {
+            if pausedByMacOS { return .pausedByMacOS }
+            return healthy ? .running : .needsSetup
+        }
+    }
+
+    private var pausedByMacOS: Bool {
+        lifecycle?.secureInputPause != nil
+    }
+
     private func updateStatusIcon() {
         guard let button = statusItem.button else { return }
-
-        // Update tooltip based on state
-        if appStateController?.menuBarSystemHealthy == false {
-            button.toolTip = String(localized: "KeyPath - Needs Setup")
-            button.alphaValue = 0.5 // Dim when unhealthy
-        } else {
-            button.toolTip = String(localized: "KeyPath - Running")
-            button.alphaValue = 1.0
+        let status = Status.resolve(pausedByMacOS: pausedByMacOS, healthy: appStateController?.menuBarSystemHealthy != false)
+        setButtonSymbol(status == .pausedByMacOS ? "pause.circle" : "keyboard")
+        button.alphaValue = status == .needsSetup ? 0.5 : 1.0
+        button.toolTip = switch status {
+        case .running: String(localized: "KeyPath - Running")
+        case .pausedByMacOS: String(localized: "KeyPath - Paused by macOS")
+        case .needsSetup: String(localized: "KeyPath - Needs Setup")
         }
     }
 
@@ -178,23 +199,29 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         let isHealthy = appStateController?.menuBarSystemHealthy ?? true
         let issues = appStateController?.issues ?? []
 
-        if isHealthy, issues.isEmpty {
-            buildHealthyMenu()
-        } else {
-            buildUnhealthyMenu(issues: issues)
+        switch Status.resolve(pausedByMacOS: pausedByMacOS, healthy: isHealthy && issues.isEmpty) {
+        case .running: buildHealthyMenu(paused: false)
+        case .pausedByMacOS: buildHealthyMenu(paused: true)
+        case .needsSetup: buildUnhealthyMenu(issues: issues)
         }
     }
 
-    private func buildHealthyMenu() {
+    private func buildHealthyMenu(paused: Bool) {
         // Status header
         let statusMenuItem = NSMenuItem(
-            title: String(localized: "KeyPath Running"),
+            title: paused ? String(localized: "Paused by macOS") : String(localized: "KeyPath Running"),
             action: #selector(handleStatusClick),
             keyEquivalent: ""
         )
         statusMenuItem.target = self
-        statusMenuItem.image = createStatusDot(color: .systemGreen)
+        statusMenuItem.image = createStatusDot(color: paused ? .systemGray : .systemGreen)
         menu.addItem(statusMenuItem)
+        if paused {
+            let reason = NSMenuItem(title: String(localized: "macOS is protecting what you type"), action: nil, keyEquivalent: "")
+            reason.isEnabled = false
+            reason.indentationLevel = 1
+            menu.addItem(reason)
+        }
 
         // Show Keyboard Overlay (with keyboard icon and shortcut)
         let overlayItem = NSMenuItem(
