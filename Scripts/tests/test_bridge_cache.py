@@ -185,7 +185,7 @@ with open('lock', 'w') as holder, open('lock', 'w') as waiter:
         result = subprocess.run(
             [sys.executable, '-B', 'Scripts/ci/test-bridge-cache.py', '--rust-tests', self.cache],
             cwd=self.root, env={**self.env, **options}, capture_output=True, check=True,
-            text=True, timeout=8)
+            text=True, timeout=30)
         return result.stdout.strip()
 
     def test_ci_records_target_state_without_changing_cargo_path(self):

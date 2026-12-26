@@ -259,9 +259,9 @@ jobs:
         KEYPATH_ALLOW_TEST_RUNNER_CRASH_SUCCESS: ${{ (vars.KEYPATH_CI_RUNNER == 'hosted' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && '0' || '1' }}
         KEYPATH_TEST_ENFORCE_CLEAN_SUMMARY: "1"
         KEYPATH_TEST_RESET_MODULE_CACHE: "0"
-        # With both Mini runners busy, the five-minute deadline cut off the last
-        # XCTest cases before the installer matrix could verify the full lane.
-        TIMEOUT_SECONDS: ${{ runner.environment == 'github-hosted' && '600' || '480' }}
+        # Only a hang should reach this. Eight minutes cut off healthy runs when
+        # other projects' simulator tests kept the Mini busy (PR 1869).
+        TIMEOUT_SECONDS: "900"
         # Temporary qualification branch: compare four workers on the actual
         # Mini CI runner. Keep only if the full lane passes cleanly and is
         # faster without harming concurrent-job headroom.
@@ -312,6 +312,8 @@ jobs:
 
     - name: Upload Test Results
       if: always()
+      # Only a copy of the log: a network timeout here must not fail passing tests.
+      continue-on-error: true
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: test-results-${{ matrix.lane }}

@@ -34,7 +34,7 @@ class ReleasePictureTests(unittest.TestCase):
             lane.chmod(0o755)
             result = subprocess.run(
                 ["bash", str(scripts / "release-picture-tests.sh")], capture_output=True, text=True,
-                timeout=10, env={"PATH": "/usr/bin:/bin", **(env or {})})
+                timeout=30, env={"PATH": "/usr/bin:/bin", **(env or {})})
             return result, seen.read_text().strip()
 
     def test_passes_when_the_pictures_ran(self):

@@ -40,7 +40,7 @@ date() { echo 100; }
             (lib / "test-deadline.sh").write_text("keypath_wait_for_test_deadline() { return 1; }\n")
             result = subprocess.run(
                 ["bash", f"Scripts/{runner}"], cwd=root, text=True,
-                capture_output=True, timeout=10, env={
+                capture_output=True, timeout=30, env={
                     "PATH": "/usr/bin:/bin", "HOME": directory, "TEST_HOME": directory,
                     "KEYPATH_TEST_PREBUILD": "1" if prebuild else "0", "SWIFT_TEST_ARGS": args, "KEYPATH_ALLOW_NONZERO_TEST_SUCCESS": "1",
                     "FIXTURE_EXIT": str(code), **settings,
