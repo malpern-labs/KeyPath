@@ -128,11 +128,16 @@ final class CatalogInteractionTests: KeyPathTestCase {
 
         var sent: [Press: [String]] = [:]
         var window = -1, remaining = 0
-        for event in result.events {
+        let events = result.events.drop { if case .input = $0 { false } else { true } }
+        for event in events {
             switch event {
             case .input:
                 if remaining == 0 {
                     window += 1
+                    guard windows.indices.contains(window) else {
+                        XCTFail("The engine reported more keys than were typed")
+                        return [:]
+                    }
                     remaining = windows[window].inputs
                     sent[windows[window].press, default: []].append("|")
                 }

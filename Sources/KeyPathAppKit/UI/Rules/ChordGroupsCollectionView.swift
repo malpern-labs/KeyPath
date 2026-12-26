@@ -88,10 +88,10 @@ struct ChordGroupsCollectionView: View {
             }
         } message: {
             Text("""
-            This will load 2 chord groups with 7 total chords:
+            This will load 7 chords:
 
-            • Navigation (250 ms): s+d → Esc, d+f → Enter, j+k → Up, k+l → Down
-            • Editing (400 ms): a+s → Backspace, s+d+f → Cut, e+r → Undo
+            • Navigation: s+d → Esc, d+f → Enter, j+k → Up, k+l → Down
+            • Editing: a+s → Backspace, s+d+f → Cut, e+r → Undo
 
             These are Ben Vallack's home row chord combinations for fast navigation and editing.
             """)

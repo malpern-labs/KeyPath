@@ -17,6 +17,29 @@ public struct ChordGroupsConfig: Codable, Equatable, Sendable {
         self.showAdvanced = showAdvanced
     }
 
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        groups = try container.decode([ChordGroup].self, forKey: .groups)
+        activeGroupID = try container.decodeIfPresent(UUID.self, forKey: .activeGroupID)
+        showAdvanced = try container.decode(Bool.self, forKey: .showAdvanced)
+        joinOldPresetGroups()
+    }
+
+    /// Older versions saved the preset as two groups sharing S, D and F, which the
+    /// engine refuses. Only those two groups are joined, and every chord is kept.
+    private mutating func joinOldPresetGroups() {
+        let navigationID = UUID(uuidString: "BA000000-0000-0000-0000-000000000001")!
+        let editingID = UUID(uuidString: "BA000000-0000-0000-0000-000000000002")!
+        guard let navigation = groups.firstIndex(where: { $0.id == navigationID }),
+              let editing = groups.first(where: { $0.id == editingID }),
+              !groups[navigation].participatingKeys.isDisjoint(with: editing.participatingKeys),
+              Set(groups[navigation].chords.map { Set($0.keys) }).isDisjoint(with: editing.chords.map { Set($0.keys) })
+        else { return }
+        groups[navigation].chords += editing.chords
+        groups.removeAll { $0.id == editingID }
+        if activeGroupID == editingID { activeGroupID = navigationID }
+    }
+
     /// Detect conflicts across multiple chord groups.
     ///
     /// A conflict occurs when two or more groups use the same key in their chords.

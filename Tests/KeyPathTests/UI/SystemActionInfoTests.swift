@@ -284,12 +284,17 @@ final class SystemActionInfoTests: XCTestCase {
                 }
             }
         }
-        saved.groups[1].chords.append(own)
+        // Older versions also saved the preset as two groups, which the engine refuses.
+        let editing = try ChordGroup(id: XCTUnwrap(UUID(uuidString: "BA000000-0000-0000-0000-000000000002")), name: "Editing", timeout: 400,
+                                     chords: Array(saved.groups[0].chords[4...]) + [own])
+        saved.groups[0].chords.removeSubrange(4...)
+        saved.groups.append(editing)
+        saved.activeGroupID = editing.id
 
         let loaded = try JSONDecoder().decode(ChordGroupsConfig.self, from: JSONEncoder().encode(saved))
 
         var expected = ChordGroupsConfig.benVallackPreset
-        expected.groups[1].chords.append(own)
+        expected.groups[0].chords.append(own)
         XCTAssertEqual(loaded, expected)
     }
 
