@@ -108,6 +108,9 @@ struct OverlayDragHeader: View {
     let isKanataConnected: Bool
     /// Current system health indicator state
     let healthIndicatorState: HealthIndicatorState
+    /// Secure Input stops the runtime on purpose, so "Ready", an issue count
+    /// or a lost connection would all be wrong while this is set.
+    let isPausedByMacOS: Bool
     /// Whether the drawer button should be visually highlighted (hotkey feedback)
     let drawerButtonHighlighted: Bool
     /// Whether the current layout has its own drawer buttons (Touch ID, Layer, etc.)
@@ -172,6 +175,7 @@ struct OverlayDragHeader: View {
         isLauncherMode: Bool,
         isKanataConnected: Bool,
         healthIndicatorState: HealthIndicatorState,
+        isPausedByMacOS: Bool = false,
         drawerButtonHighlighted: Bool,
         layoutHasDrawerButtons: Bool,
         onClose: @escaping () -> Void,
@@ -199,6 +203,7 @@ struct OverlayDragHeader: View {
         _headerAppearedAt = State(initialValue: Date())
         _hasSeenKanataConnection = State(initialValue: isKanataConnected)
         self.healthIndicatorState = healthIndicatorState
+        self.isPausedByMacOS = isPausedByMacOS
         self.drawerButtonHighlighted = drawerButtonHighlighted
         self.layoutHasDrawerButtons = layoutHasDrawerButtons
         self.onClose = onClose
@@ -481,7 +486,9 @@ struct OverlayDragHeader: View {
 
     private func statusSlot(indicatorCornerRadius: CGFloat, buttonSize: CGFloat) -> some View {
         ZStack(alignment: .leading) {
-            if healthIndicatorState != .dismissed {
+            if isPausedByMacOS {
+                pausedByMacOSPill(indicatorCornerRadius: indicatorCornerRadius)
+            } else if healthIndicatorState != .dismissed {
                 SystemHealthIndicatorView(
                     state: healthIndicatorState,
                     isDark: isDark,
@@ -531,6 +538,24 @@ struct OverlayDragHeader: View {
         }
         // Don't expand to fill space - let Nav pill stay close to drawer button
         .fixedSize(horizontal: true, vertical: false)
+    }
+
+    private func pausedByMacOSPill(indicatorCornerRadius: CGFloat) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: "pause.circle")
+            Text("Paused by macOS")
+        }
+        .font(.caption2.weight(.medium))
+        .foregroundStyle(headerIconColor)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .background(
+            RoundedRectangle(cornerRadius: indicatorCornerRadius)
+                .fill(Color.white.opacity(isDark ? 0.1 : 0.15))
+        )
+        .help("macOS is protecting what you type")
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("overlay-paused-by-macos")
     }
 
     private func inputModePill(indicator: String, indicatorCornerRadius: CGFloat) -> some View {

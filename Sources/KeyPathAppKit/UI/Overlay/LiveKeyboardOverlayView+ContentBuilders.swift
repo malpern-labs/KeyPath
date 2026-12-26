@@ -37,6 +37,7 @@ extension LiveKeyboardOverlayView {
                 isLauncherMode: viewModel.isLauncherModeActive || (uiState.isInspectorOpen && inspectorSection == .launchers),
                 isKanataConnected: viewModel.isKanataConnected,
                 healthIndicatorState: uiState.healthIndicatorState,
+                isPausedByMacOS: kanataViewModel?.isPausedByMacOS == true,
                 drawerButtonHighlighted: uiState.drawerButtonHighlighted,
                 layoutHasDrawerButtons: activeLayout.hasDrawerButtons,
                 onClose: { onClose?() },
