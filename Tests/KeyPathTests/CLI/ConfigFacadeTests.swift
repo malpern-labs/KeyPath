@@ -1,6 +1,7 @@
 import Darwin
 @testable import KeyPathAppKit
 @testable import KeyPathCLISupport
+import KeyPathCore
 import KeyPathRulesCore
 import XCTest
 
@@ -90,6 +91,36 @@ final class ConfigFacadeTests: XCTestCase {
             "rules",
             "Mutated file should be restored to its backup contents"
         )
+    }
+
+    /// Restoring an old record of which process holds each keyboard stopped remapping for good.
+    func testBackupAndRestoreLeaveLiveStateAlone() async throws {
+        let config = tempRoot.appendingPathComponent("config", isDirectory: true)
+        let journals = SessionCapsRuntimeSupport.journalDirectory(configPath: config.appendingPathComponent("keypath.kbd").path)
+        let live = [journals.appendingPathComponent("record.json"), config.appendingPathComponent(".keypath-rule-write.lock")]
+        try FileManager.default.createDirectory(at: journals, withIntermediateDirectories: true)
+        let rules = config.appendingPathComponent("CustomRules.json")
+        for file in live + [rules] {
+            try "before".write(to: file, atomically: true, encoding: .utf8)
+        }
+        let archive = ConfigurationArchive(configDirectory: config.path)
+        let backup = tempRoot.appendingPathComponent("backup", isDirectory: true)
+        let copied = try await archive.backupConfig(outputPath: backup.path).copiedItems
+        XCTAssertEqual(copied, ["CustomRules.json"])
+
+        // A backup made by an earlier version has the live state in it.
+        let earlier = tempRoot.appendingPathComponent("earlier", isDirectory: true)
+        try FileManager.default.copyItem(at: config, to: earlier)
+        for source in [backup, earlier] {
+            for file in live + [rules] {
+                try "now".write(to: file, atomically: true, encoding: .utf8)
+            }
+            _ = try await archive.restoreConfig(from: source.path, reload: false)
+            XCTAssertEqual(try String(contentsOf: rules, encoding: .utf8), "before")
+            for file in live {
+                XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "now", "\(source.lastPathComponent): \(file.lastPathComponent)")
+            }
+        }
     }
 
     func testRestoreCopyFailureKeepsLiveFilesAndSkipsPrune() async throws {

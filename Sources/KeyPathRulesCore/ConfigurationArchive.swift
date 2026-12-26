@@ -5,6 +5,11 @@ import KeyPathCore
 /// Copies or restores a snapshot under the configuration directory's existing operation gate.
 package struct ConfigurationArchive: Sendable {
     private static let restoreStagingPrefix = ".keypath-restore-"
+    /// What the running KeyPath keeps here for itself: which process holds each
+    /// keyboard's Caps Lock mapping, and the lock between rule writers. An old
+    /// copy of the first names a process that is gone, and remapping then
+    /// refuses to restart. Also ignored in backups that already contain it.
+    private static let liveState: Set = [".session-caps-mapping", ".keypath-rule-write.lock"]
     private let configDirectory: String
 
     package init(configDirectory: String = KeyPathConstants.Config.directory) {
@@ -128,7 +133,7 @@ package struct ConfigurationArchive: Sendable {
             includingPropertiesForKeys: nil
         )
         for item in contents {
-            if isTransientArchiveItem(item.lastPathComponent) { continue }
+            if isNotPartOfABackup(item.lastPathComponent) { continue }
             do {
                 try fileManager.copyItem(
                     at: item,
@@ -144,7 +149,7 @@ package struct ConfigurationArchive: Sendable {
     /// entries until all replacements and removals succeed or are undone.
     private func restoreDirectoryContents(from source: URL, to destination: URL, fileManager: FileManager) throws {
         let contents = try fileManager.contentsOfDirectory(at: source, includingPropertiesForKeys: nil)
-            .filter { !isTransientArchiveItem($0.lastPathComponent) }
+            .filter { !isNotPartOfABackup($0.lastPathComponent) }
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
         let names = Set(contents.map(\.lastPathComponent))
         let staging = destination.appendingPathComponent(Self.restoreStagingPrefix + UUID().uuidString, isDirectory: true)
@@ -179,7 +184,7 @@ package struct ConfigurationArchive: Sendable {
             let liveItems = try fileManager.contentsOfDirectory(at: destination, includingPropertiesForKeys: nil)
             for item in liveItems {
                 let name = item.lastPathComponent
-                if names.contains(name) || isTransientArchiveItem(name) { continue }
+                if names.contains(name) || isNotPartOfABackup(name) { continue }
                 let stagedPath = staging.appendingPathComponent(name).path
                 do {
                     try renameWithoutReplacing(from: item.path, to: stagedPath)
@@ -211,11 +216,11 @@ package struct ConfigurationArchive: Sendable {
         NSError(domain: NSPOSIXErrorDomain, code: Int(code), userInfo: [NSFilePathErrorKey: path])
     }
 
-    /// Exclude in-progress validation and abandoned restore staging. Keep
+    /// Exclude live state, in-progress validation and abandoned restore staging. Keep
     /// recognizing old validation names in backups from earlier builds (#881).
-    private func isTransientArchiveItem(_ name: String) -> Bool {
+    private func isNotPartOfABackup(_ name: String) -> Bool {
         name.hasPrefix(".keypath-session-validation-") || name.hasPrefix("temp_validation_") ||
-            name.hasPrefix(Self.restoreStagingPrefix)
+            name.hasPrefix(Self.restoreStagingPrefix) || Self.liveState.contains(name)
     }
 
     private func isFileNotFound(_ error: Error) -> Bool {
