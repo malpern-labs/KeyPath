@@ -29,21 +29,32 @@ final class AddedBehaviorRemovalTests: XCTestCase {
     }
 
     /// Without a rule, a key on another layer falls through to its Base mapping.
-    func testRemovingHoldOnAnotherLayerKeepsWhatTapTypes() throws {
+    func testRemovingTheLastBehaviorOnAnotherLayerKeepsWhatTapTypes() throws {
         let base = CustomRule(input: "f", action: .keystroke(key: "x"))
-        var rule = holdRule(tap: "f")
-        rule.targetLayer = .navigation
-        guard case let .update(updated) = rule.removing(.hold) else {
-            return XCTFail("the key would type its Base mapping instead of f")
-        }
-        XCTAssertNil(updated.behavior)
-        XCTAssertEqual(updated.action, .keystroke(key: "f"))
+        var hold = holdRule(tap: "f")
+        hold.targetLayer = .navigation
+        var doubleTap = hold
+        doubleTap.behavior = dance(["f", "tab"])
 
-        let config = KanataConfiguration.generateFromCollections([base, updated].asRuleCollections())
-        let layer = try XCTUnwrap(config.components(separatedBy: "(deflayer nav").dropFirst().first)
-        let keys = layer.components(separatedBy: "\n)").first?
-            .split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) } ?? []
-        XCTAssertTrue(keys.contains("f"), layer)
+        for (rule, added) in [(hold, AddedBehavior.hold), (doubleTap, .multiTap(2))] {
+            guard case let .update(updated) = rule.removing(added) else {
+                XCTFail("\(added): the key would type its Base mapping instead of f")
+                continue
+            }
+            XCTAssertNil(updated.behavior)
+            XCTAssertEqual(updated.action, .keystroke(key: "f"))
+            XCTAssertTrue(try navigationKeys([base, updated]).contains("f"))
+        }
+
+        // The check above means something: with no rule for f, nothing on the layer types it.
+        let other = CustomRule(input: "g", action: .keystroke(key: "h"), targetLayer: .navigation)
+        XCTAssertFalse(try navigationKeys([base, other]).contains("f"))
+    }
+
+    private func navigationKeys(_ rules: [CustomRule]) throws -> [String] {
+        let config = KanataConfiguration.generateFromCollections(rules.asRuleCollections())
+        let layer = try XCTUnwrap(config.components(separatedBy: "(deflayer nav").dropFirst().first, config)
+        return layer.components(separatedBy: "\n)")[0].split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
     }
 
     func testShiftOutputKeepsAnOtherwisePlainRule() {
