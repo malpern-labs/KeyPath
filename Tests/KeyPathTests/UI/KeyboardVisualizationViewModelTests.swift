@@ -63,6 +63,16 @@ final class KeyboardVisualizationViewModelTests: XCTestCase {
         XCTAssertTrue(viewModel.pressedKeyCodes.contains(55))
     }
 
+    func testKeyHeldWhenTheEngineRestartsDoesNotStayLit() {
+        let viewModel = KeyboardVisualizationViewModel()
+        viewModel.noteTcpEventReceived(engine: "e-1.sock")
+        viewModel.simulateTcpKeyInput(key: "d", action: "press")
+        viewModel.noteTcpEventReceived(engine: "e-1.sock")
+        XCTAssertEqual(viewModel.pressedKeyCodes, [2])
+        viewModel.noteTcpEventReceived(engine: "e-2.sock")
+        XCTAssertTrue(viewModel.pressedKeyCodes.isEmpty)
+    }
+
     func testTcpKeyReleaseRemovesFromPressed() async {
         let viewModel = KeyboardVisualizationViewModel()
 
