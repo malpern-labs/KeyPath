@@ -19,15 +19,20 @@ NOT_PICTURES='MockFactoriesTests '
 unset KEYPATH_TEST_FILTER TEST_FILTER KEYPATH_TEST_SKIP TEST_SKIP SWIFT_TEST_ARGS \
     SNAPSHOT_RECORD KEYPATH_ALLOW_NONZERO_TEST_SUCCESS KEYPATH_TEST_DISABLE_XCTEST
 
+# Wait for a turn where heavy builds take turns.
+SLOT=()
+if command -v build-slot >/dev/null 2>&1; then SLOT=(build-slot); fi
+
 echo "🖼️  Running the picture tests..."
 rm -f "$LOG"
-if ! KEYPATH_TEST_LOG="$LOG" TIMEOUT_SECONDS="${TIMEOUT_SECONDS:-600}" "$SCRIPT_DIR/test-lane.sh" snapshot; then
+if ! KEYPATH_TEST_LOG="$LOG" TIMEOUT_SECONDS="${TIMEOUT_SECONDS:-600}" \
+    ${SLOT[@]+"${SLOT[@]}"} "$SCRIPT_DIR/test-lane.sh" snapshot; then
     echo "❌ The picture tests failed. Log: $LOG" >&2
     exit 1
 fi
 
 results() {
-    grep -aE "^Test Case '-\[KeyPathSnapshotTests\..*\]' $1 " "$LOG" 2>/dev/null || true
+    grep -aE "Test Case '-\[KeyPathSnapshotTests\..*\]' $1 " "$LOG" 2>/dev/null || true
 }
 skipped=$(results skipped | grep -vE "$OPTIONAL" || true)
 if [ -n "$skipped" ]; then

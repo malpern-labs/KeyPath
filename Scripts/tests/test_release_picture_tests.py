@@ -53,6 +53,10 @@ class ReleasePictureTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("testWizard", result.stderr)
 
+    def test_a_skip_printed_after_other_output_still_counts(self):
+        result, _ = self.run_script([PICTURE, "noise" + case("HardViewSnapshotTests", "testWizard", "skipped")])
+        self.assertEqual(result.returncode, 1)
+
     def test_no_picture_at_all_stops_the_release(self):
         for lines in ([], [PREVIEW], [case("MockFactoriesTests", "testData", "passed")]):
             with self.subTest(lines=lines):
@@ -68,7 +72,7 @@ class ReleasePictureTests(unittest.TestCase):
     def test_release_always_runs_it_on_the_commit_it_builds(self):
         text = (SCRIPTS / "release.sh").read_text()
         call = text.index("if ! ./Scripts/release-picture-tests.sh; then")
-        self.assertLess(text.index('git rev-parse origin/master'), call)
+        self.assertLess(text.rindex('git rev-parse origin/master'), call)
         self.assertLess(call, text.index('echo "🔨 Building release..."'))
 
 
