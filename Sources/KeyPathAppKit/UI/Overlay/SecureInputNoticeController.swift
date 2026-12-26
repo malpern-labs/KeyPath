@@ -266,7 +266,7 @@ struct SecureInputMessage: View {
         .modifier(SecureInputBackground(cornerRadius: 12))
     }
 
-    static func explanation(for app: SecureInputApp?) -> String {
+    nonisolated static func explanation(for app: SecureInputApp?) -> String {
         guard let name = app?.displayName else {
             return String(localized: "macOS is protecting what you type, so your original keys are active. Remapping comes back when it finishes.")
         }
