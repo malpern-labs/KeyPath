@@ -1,21 +1,27 @@
 import ArgumentParser
-import Foundation
 import KeyPathAppKit
 import KeyPathCLISupport
-import KeyPathRulesCore
 
-struct PackConfigure: AsyncParsableCommand, Sendable {
+struct PackConfigure: AsyncParsableCommand, PreviewsChanges, Sendable {
     static let configuration = CommandConfiguration(
         commandName: "configure",
-        abstract: "Update quick settings on an installed pack"
+        abstract: "Change a pack's options",
+        discussion: """
+        'keypath-cli pack options <pack>' lists them. A list of keys is comma-separated, one key's \
+        choice is name.key=value, and longer values can come from a file with name=@file.json.
+
+          keypath-cli pack configure caps-lock-to-escape --setting tap=esc --setting hold=hyper
+          keypath-cli pack configure home-row-mods --setting modifierAssignments.a=lctl
+        """
     )
 
     @OptionGroup var globals: GlobalOptions
+    @OptionGroup var resolution: PackResolutionOptions
 
-    @Argument(help: "Pack name, slug, or ID (e.g., 'home-row-mods')")
+    @Argument(help: "Pack or collection name, slug, or ID (e.g., 'home-row-mods')")
     var nameOrId: String
 
-    @Option(name: .customLong("setting"), help: "Quick setting value (key=value, repeatable)")
+    @Option(name: .customLong("setting"), help: "An option and its new value (name=value, repeatable)")
     var settings: [String] = []
 
     @Flag(help: "Regenerate config and reload Kanata after configuring")
@@ -29,78 +35,28 @@ struct PackConfigure: AsyncParsableCommand, Sendable {
     }
 
     private func run(operation: CLIConfigurationOperation) async throws {
-        let ctx = globals.outputContext
-
+        let context = globals.outputContext
         guard !settings.isEmpty else {
-            let error = CLIError.validation(
-                "No settings provided",
-                hint: "Use --setting key=value (e.g., --setting holdTimeout=250)"
-            )
-            CLIOutput.writeError(error, context: ctx)
+            let error = CLIError.validation("No settings provided", hint: "Use --setting name=value. 'keypath-cli pack options \(nameOrId)' lists them.")
+            CLIOutput.writeError(error, context: context)
             throw error.code.exitCode
         }
-
-        var settingValues: [String: Int] = [:]
-        for setting in settings {
-            let parts = setting.split(separator: "=", maxSplits: 1)
-            guard parts.count == 2, let value = Int(parts[1]) else {
-                let error = CLIError.validation(
-                    "Invalid setting format: '\(setting)'",
-                    hint: "Use key=value format, e.g., --setting holdTimeout=250"
-                )
-                CLIOutput.writeError(error, context: ctx)
-                throw error.code.exitCode
-            }
-            settingValues[String(parts[0])] = value
-        }
-
-        let facade = operation.packs
-
+        let changes = try packOptionChanges(settings, context: context)
         do {
-            let result = try await facade.configurePack(
-                nameOrId: nameOrId,
-                settingValues: settingValues,
-                dryRun: globals.dryRun
+            let result = try await operation.packs.configurePack(
+                nameOrId: nameOrId, options: changes,
+                resolving: resolution.resolution(globals.onConflict, context: context), dryRun: globals.dryRun
             )
-
-            CLIOutput.write(result, context: ctx) {
-                switch result.action {
-                case "not-installed":
-                    return "Pack '\(result.packName)' is not installed. Install it first with 'keypath pack install \(nameOrId)'."
-                case "would-configure":
-                    let pairs = result.quickSettingValues.map { "\($0.key)=\($0.value)" }
-                    return "Would configure '\(result.packName)': \(pairs.joined(separator: ", "))"
-                default:
-                    let pairs = result.quickSettingValues.map { "\($0.key)=\($0.value)" }
-                    return "Configured '\(result.packName)': \(pairs.joined(separator: ", "))"
-                }
+            CLIOutput.write(result, context: context) {
+                "\(globals.dryRun ? "Would configure" : "Configured") \(result.packName): \(settings.joined(separator: ", "))"
             }
-
-            if result.action == "configured" {
-                try await applyConfigurationOrHint(apply: apply, context: ctx, facade: operation.config)
-            }
-        } catch let notFound as CLIPackNotFound {
-            let allPacks = await facade.listPacks()
-            let candidates = allPacks.flatMap { [$0.name, $0.id.replacingOccurrences(of: "com.keypath.pack.", with: "")] }
-            let suggestions = FuzzyMatch.suggestions(for: notFound.query, from: candidates)
-            let error = CLIError.notFound("Pack", query: notFound.query, listCommand: "keypath pack list", suggestions: suggestions)
-            CLIOutput.writeError(error, context: ctx)
-            throw error.code.exitCode
-        } catch let ambiguous as AmbiguousPackMatch {
-            let error = CLIError.ambiguous(
-                ambiguous.description,
-                matches: ambiguous.matches.map { "\($0.name) (id: \($0.id))" }
-            )
-            CLIOutput.writeError(error, context: ctx)
-            throw error.code.exitCode
-        } catch let settingErr as CLIPackSettingError {
-            let error = CLIError.validation(settingErr.description)
-            CLIOutput.writeError(error, context: ctx)
-            throw error.code.exitCode
-        } catch let valueErr as CLIPackSettingValueError {
-            let error = CLIError.validation(valueErr.description)
-            CLIOutput.writeError(error, context: ctx)
-            throw error.code.exitCode
+        } catch is CLIPackNotFound {
+            throw await packNotFound(nameOrId, facade: operation.packs, context: context)
+        } catch {
+            throw packFailure(error, context: context)
+        }
+        if !globals.dryRun {
+            try await applyConfigurationOrHint(apply: apply, context: context, facade: operation.config)
         }
     }
 }

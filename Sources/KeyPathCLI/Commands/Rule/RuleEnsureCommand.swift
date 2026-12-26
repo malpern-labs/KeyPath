@@ -3,7 +3,7 @@ import Foundation
 import KeyPathCLISupport
 import KeyPathRulesCore
 
-struct RuleEnsure: AsyncParsableCommand, Sendable {
+struct RuleEnsure: AsyncParsableCommand, PreviewsChanges, Sendable {
     static let configuration = CommandConfiguration(
         commandName: "ensure",
         abstract: "Ensure a rule exists with the given mapping (idempotent)"

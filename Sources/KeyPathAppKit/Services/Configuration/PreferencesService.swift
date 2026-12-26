@@ -367,6 +367,8 @@ final class PreferencesService: Sendable {
         }
     }
 
+    nonisolated static let contextHUDHoldDelayRange = 100 ... 2000
+
     /// Effective hold duration in milliseconds used by generated config.
     var contextHUDHoldDelayMs: Int {
         contextHUDHoldDelayPreset.milliseconds ?? contextHUDHoldDelayCustomMs
@@ -606,6 +608,6 @@ final class PreferencesService: Sendable {
 
 private extension PreferencesService {
     nonisolated static func clampedContextHUDHoldDelayCustomMs(_ delay: Int) -> Int {
-        min(max(delay, 100), 2000)
+        min(max(delay, contextHUDHoldDelayRange.lowerBound), contextHUDHoldDelayRange.upperBound)
     }
 }

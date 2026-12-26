@@ -6,7 +6,7 @@ final class CLIErrorTests: XCTestCase {
         let error = CLIError(
             code: .notFound,
             message: "Collection not found",
-            hint: "Run 'keypath collection list'",
+            hint: "Run 'keypath-cli collection list'",
             details: ["query: 'vim'"],
             docsUrl: nil
         )
@@ -17,7 +17,7 @@ final class CLIErrorTests: XCTestCase {
 
         XCTAssertEqual(dict["code"] as? Int, 5)
         XCTAssertEqual(dict["message"] as? String, "Collection not found")
-        XCTAssertEqual(dict["hint"] as? String, "Run 'keypath collection list'")
+        XCTAssertEqual(dict["hint"] as? String, "Run 'keypath-cli collection list'")
         XCTAssertNotNil(dict["details"])
     }
 
@@ -38,9 +38,9 @@ final class CLIErrorTests: XCTestCase {
     }
 
     func testNotFoundErrorSuggestsListCommand() {
-        let error = CLIError.notFound("Collection", query: "vim", listCommand: "keypath collection list")
+        let error = CLIError.notFound("Collection", query: "vim", listCommand: "keypath-cli collection list")
         XCTAssertEqual(error.code, .notFound)
-        XCTAssertTrue(error.hint?.contains("keypath collection list") ?? false)
+        XCTAssertTrue(error.hint?.contains("keypath-cli collection list") ?? false)
     }
 
     func testServiceUnreachableHasHint() {

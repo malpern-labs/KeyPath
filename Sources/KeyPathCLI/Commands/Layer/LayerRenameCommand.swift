@@ -22,7 +22,7 @@ struct LayerRename: AsyncParsableCommand {
 
         let updated = try await facade.renameLayer(oldName: name, newName: newName)
         if updated == 0 {
-            let error = CLIError.notFound("Layer", query: name, listCommand: "keypath layer list")
+            let error = CLIError.notFound("Layer", query: name, listCommand: "keypath-cli layer list")
             CLIOutput.writeError(error, context: ctx)
             throw error.code.exitCode
         }

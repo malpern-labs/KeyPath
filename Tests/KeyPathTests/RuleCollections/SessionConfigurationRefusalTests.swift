@@ -5,7 +5,7 @@ import KeyPathRulesCore
 @preconcurrency import XCTest
 
 /// Phase 4e: one renderer for "this configuration cannot run", attributed to
-/// the rule the engine blames; `keypath doctor` lists every verdict.
+/// the rule the engine blames; `keypath-cli doctor` lists every verdict.
 @MainActor
 final class SessionConfigurationRefusalTests: KeyPathTestCase {
     private var directory: URL!

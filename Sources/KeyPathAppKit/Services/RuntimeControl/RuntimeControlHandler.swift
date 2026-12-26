@@ -31,7 +31,8 @@ enum RuntimeControlHandler {
             default: true
             }
             let status = await manager.currentRuntimeStatusInternal()
-            return response(ok: ok, operation: request.operation, status: status, lastError: manager.lastError)
+            return response(ok: ok, operation: request.operation, status: status, lastError: manager.lastError,
+                            pausedForPassword: manager.serviceLifecycleCoordinator.secureInputPause != nil)
         case .doctor:
             return await doctor(operation: .doctor, ok: true, message: nil, manager: manager)
         case .repair:
@@ -42,7 +43,31 @@ enum RuntimeControlHandler {
                                    manager: manager)
         case .reload, .layer, .layers, .changeLayer, .hrmStats, .resetHrmStats:
             return await engine(request, manager: manager)
+        case .settings, .changeSetting:
+            return await settings(request, manager: manager)
         }
+    }
+
+    static func settings(_ request: RuntimeControl.Request, manager: RuntimeCoordinator) async -> RuntimeControl.Response {
+        let settings = await AppSettings.forApp(manager)
+        let answer: [RuntimeControl.Setting]
+        var problem: String?
+        do {
+            if request.operation == .settings {
+                answer = settings.list()
+            } else {
+                let parts = (request.argument ?? "").split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+                guard parts.count == 2 else { throw AppSettings.Problem(message: "Give a setting as name=value.") }
+                answer = try await [settings.set(parts[0], to: parts[1])]
+            }
+        } catch {
+            answer = []
+            problem = error.localizedDescription
+        }
+        var response = await response(ok: problem == nil, operation: request.operation,
+                                      status: manager.currentRuntimeStatusInternal(), lastError: problem)
+        response.settings = answer
+        return response
     }
 
     /// Engine commands for the CLI, sent on the app's own connection: the
@@ -102,7 +127,7 @@ enum RuntimeControlHandler {
         return answer
     }
 
-    /// The same inspection `keypath system inspect` and the About window use, run
+    /// The same inspection `keypath-cli system inspect` and the About window use, run
     /// inside the app so it sees this process's permissions and its runtime.
     static func doctor(operation: RuntimeControl.Operation, ok: Bool, message: String?,
                        manager: RuntimeCoordinator) async -> RuntimeControl.Response
@@ -113,7 +138,8 @@ enum RuntimeControlHandler {
                                  needsUser: issue.requiresUserAction, settingsURL: issue.remediationURL)
         }
         let status = await manager.currentRuntimeStatusInternal()
-        var result = response(ok: ok, operation: operation, status: status, lastError: manager.lastError)
+        var result = response(ok: ok, operation: operation, status: status, lastError: manager.lastError,
+                              pausedForPassword: manager.serviceLifecycleCoordinator.secureInputPause != nil)
         result.ready = SystemFacade.isOperational(context) && status.isRunning
         result.issues = issues
         result.message = message
@@ -192,7 +218,7 @@ enum RuntimeControlHandler {
         return nil
     }
 
-    /// Whether `keypath uninstall --reset-permissions` asked to clear the permission entries.
+    /// Whether `keypath-cli uninstall --reset-permissions` asked to clear the permission entries.
     static func wantsPermissionReset(_ request: RuntimeControl.Request) -> Bool {
         request.operation == .uninstall && request.argument == RuntimeControl.Request.resetPermissionsArgument
     }
@@ -242,7 +268,7 @@ enum RuntimeControlHandler {
     }
 
     static func response(ok: Bool, operation: RuntimeControl.Operation,
-                         status: RuntimeStatus, lastError: String?) -> RuntimeControl.Response
+                         status: RuntimeStatus, lastError: String?, pausedForPassword: Bool = false) -> RuntimeControl.Response
     {
         let state: RuntimeControl.State
         var workerPID: Int?
@@ -257,6 +283,9 @@ enum RuntimeControlHandler {
             state = .failed
             failure = reason
         case .unknown: state = .unknown
+        }
+        if pausedForPassword, state != .running {
+            failure = "Paused because an app has a password field active. Remapping resumes when it closes."
         }
         return RuntimeControl.Response(
             ok: ok, operation: operation, state: state, workerPID: workerPID, failure: failure,

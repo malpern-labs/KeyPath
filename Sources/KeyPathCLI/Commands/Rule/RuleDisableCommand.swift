@@ -28,7 +28,7 @@ struct RuleDisable: AsyncParsableCommand, Sendable {
         let facade = operation.rules
 
         guard let title = try await facade.disableRule(input: input) else {
-            let error = CLIError.notFound("Rule", query: input, listCommand: "keypath rule list")
+            let error = CLIError.notFound("Rule", query: input, listCommand: "keypath-cli rule list")
             CLIOutput.writeError(error, context: ctx)
             throw error.code.exitCode
         }

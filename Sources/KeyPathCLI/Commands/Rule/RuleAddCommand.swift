@@ -3,7 +3,7 @@ import Foundation
 import KeyPathCLISupport
 import KeyPathRulesCore
 
-struct RuleAdd: AsyncParsableCommand, Sendable {
+struct RuleAdd: AsyncParsableCommand, PreviewsChanges, Sendable {
     static let configuration = CommandConfiguration(
         commandName: "add",
         abstract: "Create or modify a key remapping"
@@ -172,7 +172,7 @@ struct RuleAdd: AsyncParsableCommand, Sendable {
         } catch let collisionErr as CLICollectionConflictError {
             let error = CLIError.conflict(
                 collisionErr.description,
-                hint: "Disable the collection that owns this key (keypath collection disable <name>), or pick a different key. Nothing was written.",
+                hint: "Disable the collection that owns this key (keypath-cli collection disable <name>), or pick a different key. Nothing was written.",
                 details: [collisionErr.explanation]
             )
             CLIOutput.writeError(error, context: ctx)
@@ -200,7 +200,7 @@ struct RuleAdd: AsyncParsableCommand, Sendable {
         } catch {
             let cliError = CLIError.validation(
                 "Failed to decode --action JSON",
-                hint: "Run 'keypath help-topics schemas action' for valid formats",
+                hint: "Run 'keypath-cli help-topics schemas action' for valid formats",
                 details: [error.localizedDescription]
             )
             CLIOutput.writeError(cliError, context: context)
@@ -219,7 +219,7 @@ struct RuleAdd: AsyncParsableCommand, Sendable {
         } catch {
             let cliError = CLIError.validation(
                 "Failed to decode --behavior JSON",
-                hint: "Run 'keypath help-topics schemas behavior' for valid formats",
+                hint: "Run 'keypath-cli help-topics schemas behavior' for valid formats",
                 details: [error.localizedDescription]
             )
             CLIOutput.writeError(cliError, context: context)

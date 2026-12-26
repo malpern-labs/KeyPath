@@ -213,7 +213,7 @@ final class PacksFacadeTests: XCTestCase {
             packID: "com.keypath.pack.home-row-mods"
         )
         XCTAssertTrue(err.description.contains("managed by"))
-        XCTAssertTrue(err.description.contains("keypath pack uninstall"))
+        XCTAssertTrue(err.description.contains("keypath-cli pack uninstall"))
     }
 
     // MARK: - CLIApplyResult Codable

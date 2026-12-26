@@ -63,9 +63,9 @@ public extension LeaderKeyPreference {
     ///   which mutate `PreferencesService` and the base→nav activators, and
     /// - the standalone CLI apply path (`ConfigFacade.applyConfiguration`), which reads
     ///   `leaderKeyPreference` directly when generating config and never constructs a
-    ///   `RuleCollectionsManager`. Without this, `keypath collection` mutations / direct
+    ///   `RuleCollectionsManager`. Without this, `keypath-cli collection` mutations / direct
     ///   `RuleCollections.json` edits to `selectedOutput` were silently ignored by
-    ///   `keypath apply` (issue #889).
+    ///   `keypath-cli config apply` (issue #889).
     ///
     /// Guardrails (mirroring `RuleCollectionsManager.reconcileLeaderKeyFromCollection`):
     /// - Only an *explicit* `selectedOutput` reconciles. A `nil` `selectedOutput` means the

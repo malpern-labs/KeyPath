@@ -17,7 +17,7 @@ struct RuleShow: AsyncParsableCommand {
         let ctx = globals.outputContext
 
         guard let rule = await CustomRulesStore.shared.showRule(input: input) else {
-            let error = CLIError.notFound("Rule", query: input, listCommand: "keypath rule list")
+            let error = CLIError.notFound("Rule", query: input, listCommand: "keypath-cli rule list")
             CLIOutput.writeError(error, context: ctx)
             throw error.code.exitCode
         }

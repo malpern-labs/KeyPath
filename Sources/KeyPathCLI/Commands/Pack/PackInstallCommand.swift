@@ -4,13 +4,14 @@ import KeyPathAppKit
 import KeyPathCLISupport
 import KeyPathRulesCore
 
-struct PackInstall: AsyncParsableCommand, Sendable {
+struct PackInstall: AsyncParsableCommand, PreviewsChanges, Sendable {
     static let configuration = CommandConfiguration(
         commandName: "install",
         abstract: "Install a pack"
     )
 
     @OptionGroup var globals: GlobalOptions
+    @OptionGroup var resolution: PackResolutionOptions
 
     @Argument(help: "Pack name, slug, or ID (e.g., 'vim-navigation', 'Home Row Mods')")
     var nameOrId: String
@@ -32,19 +33,8 @@ struct PackInstall: AsyncParsableCommand, Sendable {
     private func run(operation: CLIConfigurationOperation) async throws {
         let ctx = globals.outputContext
 
-        var settingValues: [String: Int] = [:]
-        for setting in settings {
-            let parts = setting.split(separator: "=", maxSplits: 1)
-            guard parts.count == 2, let value = Int(parts[1]) else {
-                let error = CLIError.validation(
-                    "Invalid setting format: '\(setting)'",
-                    hint: "Use key=value format, e.g., --setting holdTimeout=200"
-                )
-                CLIOutput.writeError(error, context: ctx)
-                throw error.code.exitCode
-            }
-            settingValues[String(parts[0])] = value
-        }
+        let changes = try packOptionChanges(settings, context: ctx)
+        let resolving = try resolution.resolution(globals.onConflict, context: ctx)
 
         let facade = operation.packs
         let spinner = CLISpinner(context: ctx)
@@ -57,9 +47,16 @@ struct PackInstall: AsyncParsableCommand, Sendable {
 
             let result = try await facade.installPack(
                 nameOrId: nameOrId,
-                settingValues: settingValues,
+                options: changes,
+                resolving: resolving,
                 dryRun: globals.dryRun
             )
+
+            let alreadyOn = result.action == "already-installed"
+            if alreadyOn, !changes.isEmpty {
+                // Running a setup script again still leaves the pack as the script says.
+                _ = try await facade.configurePack(nameOrId: nameOrId, options: changes, resolving: resolving, dryRun: globals.dryRun)
+            }
 
             switch result.action {
             case "already-installed":
@@ -73,12 +70,12 @@ struct PackInstall: AsyncParsableCommand, Sendable {
             CLIOutput.write(result, context: ctx) {
                 switch result.action {
                 case "already-installed":
-                    return "Pack '\(result.packName)' is already installed."
+                    let options = settings.isEmpty ? "" : "\n  \(globals.dryRun ? "Would set" : "Set") \(settings.joined(separator: ", "))"
+                    return "Pack '\(result.packName)' is already installed.\(options)"
                 case "would-install":
                     var lines = ["Would install '\(result.packName)'"]
-                    if !result.quickSettingValues.isEmpty {
-                        let pairs = result.quickSettingValues.map { "\($0.key)=\($0.value)" }
-                        lines.append("  Settings: \(pairs.joined(separator: ", "))")
+                    if !settings.isEmpty {
+                        lines.append("  Settings: \(settings.joined(separator: ", "))")
                     }
                     for warning in result.warnings {
                         lines.append("  \(warning)")
@@ -86,9 +83,8 @@ struct PackInstall: AsyncParsableCommand, Sendable {
                     return lines.joined(separator: "\n")
                 default:
                     var lines: [String] = []
-                    if !result.quickSettingValues.isEmpty {
-                        let pairs = result.quickSettingValues.map { "\($0.key)=\($0.value)" }
-                        lines.append("  Settings: \(pairs.joined(separator: ", "))")
+                    if !settings.isEmpty {
+                        lines.append("  Settings: \(settings.joined(separator: ", "))")
                     }
                     for warning in result.warnings {
                         lines.append("  \(warning)")
@@ -97,58 +93,15 @@ struct PackInstall: AsyncParsableCommand, Sendable {
                 }
             }
 
-            if result.action == "installed" {
+            if result.action == "installed" || (alreadyOn && !changes.isEmpty && !globals.dryRun) {
                 try await applyConfigurationOrHint(apply: apply, context: ctx, facade: operation.config)
             }
-        } catch let notFound as CLIPackNotFound {
-            spinner.fail("Pack not found: '\(notFound.query)'")
-            let allPacks = await facade.listPacks()
-            let candidates = allPacks.flatMap { [$0.name, $0.id.replacingOccurrences(of: "com.keypath.pack.", with: "")] }
-            let suggestions = FuzzyMatch.suggestions(for: notFound.query, from: candidates)
-            let error = CLIError.notFound("Pack", query: notFound.query, listCommand: "keypath pack list", suggestions: suggestions)
-            CLIOutput.writeError(error, context: ctx)
-            throw error.code.exitCode
-        } catch let ambiguous as AmbiguousPackMatch {
-            spinner.fail("Ambiguous pack name")
-            let error = CLIError.ambiguous(
-                ambiguous.description,
-                matches: ambiguous.matches.map { "\($0.name) (id: \($0.id))" }
-            )
-            CLIOutput.writeError(error, context: ctx)
-            throw error.code.exitCode
-        } catch let settingErr as CLIPackSettingError {
-            spinner.fail("Invalid setting")
-            let error = CLIError.validation(settingErr.description)
-            CLIOutput.writeError(error, context: ctx)
-            throw error.code.exitCode
-        } catch let valueErr as CLIPackSettingValueError {
-            spinner.fail("Invalid setting")
-            let error = CLIError.validation(valueErr.description)
-            CLIOutput.writeError(error, context: ctx)
-            throw error.code.exitCode
-        } catch let installErr as PackInstaller.InstallError {
-            spinner.fail("Install failed")
-            let error = switch installErr {
-            case .mutuallyExclusive:
-                CLIError.conflict(
-                    installErr.errorDescription ?? installErr.localizedDescription,
-                    hint: "Uninstall the conflicting pack first"
-                )
-            case let .dependencyMissing(name, _):
-                CLIError.validation(
-                    installErr.errorDescription ?? installErr.localizedDescription,
-                    hint: "Install \(name) first"
-                )
-            case .needsReview:
-                CLIError.conflict(
-                    installErr.errorDescription ?? installErr.localizedDescription,
-                    hint: "Review the pack's changes in KeyPath's Packs gallery before installing it"
-                )
-            default:
-                CLIError.validation(installErr.errorDescription ?? installErr.localizedDescription)
-            }
-            CLIOutput.writeError(error, context: ctx)
-            throw error.code.exitCode
+        } catch is CLIPackNotFound {
+            spinner.fail("Pack not found: '\(nameOrId)'")
+            throw await packNotFound(nameOrId, facade: facade, context: ctx)
+        } catch {
+            spinner.fail("'\(nameOrId)' was not changed")
+            throw packFailure(error, context: ctx)
         }
     }
 }

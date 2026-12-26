@@ -2,7 +2,7 @@ import ArgumentParser
 import Foundation
 import KeyPathRulesCore
 
-struct Simulate: AsyncParsableCommand {
+struct Simulate: AsyncParsableCommand, PreviewsChanges {
     static let configuration = CommandConfiguration(
         commandName: "simulate",
         abstract: "Simulate a key sequence and show what Kanata would output",

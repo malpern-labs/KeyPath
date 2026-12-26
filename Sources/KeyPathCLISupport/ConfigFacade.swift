@@ -62,7 +62,7 @@ public struct ConfigFacade: Sendable {
         let service = ConfigurationService(configDirectory: configDirectory)
         let config = await service.current()
         if config.content.isEmpty {
-            return CLIValidationResult(isValid: false, errors: ["No configuration generated yet. Run 'keypath apply' first."])
+            return CLIValidationResult(isValid: false, errors: ["No configuration generated yet. Run 'keypath-cli config apply' first."])
         }
         let result = await service.validateConfiguration(config.content)
         return CLIValidationResult(isValid: result.isValid, errors: result.errors)
@@ -103,8 +103,8 @@ public struct ConfigFacade: Sendable {
         // before generating config. Config generation (ConfigurationService →
         // KanataConfiguration) derives the primary leader binding from `leaderKeyPreference`
         // AND emits a `;; Input:` binding per collection activator — the standalone CLI kept
-        // neither in sync with the collection, so `keypath collection`/JSON edits to
-        // `selectedOutput` were silently ignored by `keypath apply`. Reconcile both, mirroring
+        // neither in sync with the collection, so `keypath-cli collection`/JSON edits to
+        // `selectedOutput` were silently ignored by `keypath-cli config apply`. Reconcile both, mirroring
         // the in-process reconcile the app does on load (RuleCollectionsManager). See #889.
         let previousData = preferenceDefaults.data(forKey: RecoverableRuleWrite.PreferenceRole.leader.key)
         let current = LeaderKeyPreference(persistedData: previousData)

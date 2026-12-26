@@ -2,7 +2,7 @@ import ArgumentParser
 import Foundation
 import KeyPathCLISupport
 
-struct RuleRemove: AsyncParsableCommand, Sendable {
+struct RuleRemove: AsyncParsableCommand, PreviewsChanges, Sendable {
     static let configuration = CommandConfiguration(
         commandName: "remove",
         abstract: "Remove a key remapping"
@@ -34,7 +34,7 @@ struct RuleRemove: AsyncParsableCommand, Sendable {
                     "Would remove rule: \(rule.input) → \(rule.action.displayName)"
                 }
             } else {
-                let error = CLIError.notFound("Rule", query: input, listCommand: "keypath rule list")
+                let error = CLIError.notFound("Rule", query: input, listCommand: "keypath-cli rule list")
                 CLIOutput.writeError(error, context: ctx)
                 throw error.code.exitCode
             }
@@ -43,7 +43,7 @@ struct RuleRemove: AsyncParsableCommand, Sendable {
 
         let removed = try await facade.removeRemap(input: input)
         if !removed {
-            let error = CLIError.notFound("Rule", query: input, listCommand: "keypath rule list")
+            let error = CLIError.notFound("Rule", query: input, listCommand: "keypath-cli rule list")
             CLIOutput.writeError(error, context: ctx)
             throw error.code.exitCode
         }

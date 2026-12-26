@@ -26,7 +26,7 @@ struct LayerSwitch: AsyncParsableCommand {
         }
 
         guard layers.contains(name) else {
-            let error = CLIError.notFound("Layer", query: name, listCommand: "keypath layer list")
+            let error = CLIError.notFound("Layer", query: name, listCommand: "keypath-cli layer list")
             CLIOutput.writeError(error, context: ctx)
             throw error.code.exitCode
         }
@@ -38,7 +38,7 @@ struct LayerSwitch: AsyncParsableCommand {
             }
         } else {
             let error = CLIError.serviceUnreachable(
-                hint: "Layer switch was sent, but KeyPath could not confirm the active layer changed. Check with 'keypath layer current --json'."
+                hint: "Layer switch was sent, but KeyPath could not confirm the active layer changed. Check with 'keypath-cli layer current --json'."
             )
             CLIOutput.writeError(error, context: ctx)
             throw error.code.exitCode

@@ -3,7 +3,7 @@ import Foundation
 import KeyPathCLICommon
 import KeyPathCore
 
-struct Uninstall: AsyncParsableCommand {
+struct Uninstall: AsyncParsableCommand, PreviewsChanges {
     static let configuration = CommandConfiguration(
         commandName: "uninstall",
         abstract: "Remove KeyPath for this user (backs up first; needs --yes)",

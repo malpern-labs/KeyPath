@@ -2,7 +2,7 @@ import ArgumentParser
 import Foundation
 import KeyPathRulesCore
 
-struct CollectionCreate: AsyncParsableCommand {
+struct CollectionCreate: AsyncParsableCommand, PreviewsChanges {
     static let configuration = CommandConfiguration(
         commandName: "create",
         abstract: "Create a new rule collection"

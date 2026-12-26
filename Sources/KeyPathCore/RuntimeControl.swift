@@ -30,6 +30,25 @@ public enum RuntimeControl {
         case changeLayer
         /// Home-row-mod statistics (`hrmStats` in the response), and their reset.
         case hrmStats, resetHrmStats
+        /// Every app setting (`settings` in the response).
+        case settings
+        /// Change the setting in `argument`, as `name=value`; answers with that one.
+        case changeSetting
+    }
+
+    /// One app setting: what it is now and what it can be.
+    public struct Setting: Codable, Sendable, Equatable {
+        public let name: String
+        public let value: String
+        public let choices: [String]
+        public let summary: String
+
+        public init(name: String, value: String, choices: [String], summary: String) {
+            self.name = name
+            self.value = value
+            self.choices = choices
+            self.summary = summary
+        }
     }
 
     /// Home-row-mod decision counts, as the engine reports them.
@@ -49,7 +68,7 @@ public enum RuntimeControl {
         public let operation: Operation
         public let reason: String?
         public let confirmed: Bool?
-        /// changeLayer: the layer name. uninstall: `resetPermissionsArgument`
+        /// changeLayer: the layer name. changeSetting: `name=value`. uninstall: `resetPermissionsArgument`
         /// also clears KeyPath's macOS permission entries, after the person confirms.
         public let argument: String?
 
@@ -129,6 +148,7 @@ public enum RuntimeControl {
         public var layers: [String]?
         /// hrmStats: the engine's home-row-mod counts.
         public var hrmStats: HrmStatsSummary?
+        public var settings: [Setting]?
 
         public init(ok: Bool, operation: Operation, state: State, workerPID: Int?, failure: String?,
                     lastError: String?, layer: String?, appPID: Int32, appVersion: String,

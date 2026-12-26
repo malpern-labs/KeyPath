@@ -2,7 +2,7 @@ import ArgumentParser
 import Foundation
 import KeyPathRulesCore
 
-struct ImportCollection: AsyncParsableCommand {
+struct ImportCollection: AsyncParsableCommand, PreviewsChanges {
     static let configuration = CommandConfiguration(
         commandName: "collection",
         abstract: "Import a collection from a JSON file"
@@ -36,7 +36,7 @@ struct ImportCollection: AsyncParsableCommand {
         } catch {
             let cliError = CLIError.validation(
                 "Invalid collection JSON",
-                hint: "File must be a KeyPath collection export (from 'keypath export collection')",
+                hint: "File must be a KeyPath collection export (from 'keypath-cli export collection')",
                 details: [error.localizedDescription]
             )
             CLIOutput.writeError(cliError, context: ctx)
