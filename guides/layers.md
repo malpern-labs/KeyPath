@@ -94,7 +94,7 @@ These use a two-step activation: hold Space (the Leader key) to enter the naviga
 | **Symbol** | Space + S | Programming symbols under home row |
 | **Function** | Space + F | F-keys on right hand, media on left |
 | **Window Snapping** | Space + W | Tile windows to halves, corners, screens |
-| **Window Manager Shortcuts** | Space + Z | AeroSpace's or Spaceman's own shortcuts, while it's running |
+| **Window Manager Shortcuts** | Space + Z | AeroSpace's, OmniWM's or Spaceman's own shortcuts, while it's running |
 | **Mission Control** | Space + M | Expose, desktops, notification center |
 
 ### Turning on a layer pack

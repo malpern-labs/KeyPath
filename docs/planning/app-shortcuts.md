@@ -22,7 +22,7 @@ use. Tiling window managers come first. This is separate from KeyPath's own Wind
 - KeyPath rebuilds the rules when the app opens or quits. The engine never holds a menu for an app that isn't
   running, so a menu key can't send a stray shortcut to another app.
 - Choosing an action presses that shortcut. A stand-in app that registers the same shortcuts received them on the
-  Mini. **Not tested yet:** the real AeroSpace and Spaceman.
+  Mini. **Not tested yet:** the real AeroSpace, Spaceman and OmniWM.
 - No AI. Each app gets a small reader that turns its config into one shared list of actions: focus, move,
   go to workspace, send to workspace, resize, layout, float, full screen. Anything else is listed under
   the app's own name for it.
@@ -37,22 +37,35 @@ From each project's documentation, and from the copies on the Mini where noted.
 | --- | --- | --- |
 | AeroSpace (`bobko.aerospace`, 0.22.2-Beta on the Mini) | `aerospace config --get mode --json` while it runs | Little: the app reports what it has loaded, as `{"main": {"binding": {"alt-h": "focus left"}}}`. Each value is one string, with several commands joined by `; `, `&&`, `\|\|` or `\|`. The `key-mapping` setting is only in the file. `mode service` is one row, because AeroSpace handles the next key itself |
 | Spaceman (`anomaly.spaceman`, 0.3.11 on the Mini) | `~/Library/Application Support/Spaceman/config.toml`, changes only | A table of the built-in shortcuts, plus `modifier`, `[shortcuts.bindings]` and `defaults = false`. Micah's modifier is Control-Option-Command, not the default Option |
-| OmniWM | `~/.config/omniwm/settings.luau`, a `hotkeys` list of `id` and `binding`. Path and bundle ID (`com.barut.OmniWM`) not confirmed on a real copy | A reader for plain Luau tables. A file that computes values can't be read this way |
+| OmniWM (`com.barut.OmniWM`, source at 0.9.7) | `~/.config/omniwm/settings.luau`, or under `$XDG_CONFIG_HOME`: a `hotkeys` list with an `id` and `binding` for every action. OmniWM writes it at first launch, from 0.9 on | A reader for plain Luau tables. A list the person supplies is complete, so the built-in shortcuts count only when the file has no list |
 | Sunrise | Not found in two web searches | A link from Micah |
 
-## Built for AeroSpace and Spaceman
+## Built for AeroSpace, Spaceman and OmniWM
 
 - Leader → Z. No built-in rule used Z there, and a rule of the person's own that does is handled as any other clash.
 - The saved rule is empty. `WindowManagerMenu.filling` adds the running app's keys to the generated config only.
   A config written by the command line tool has no menu, so KeyPath adds it back after the reload.
-- Both apps run without a Dock icon, and macOS posts no launch notification for such apps. KeyPath watches the
+- These apps run without a Dock icon, and macOS posts no launch notification for such apps. KeyPath watches the
   list of running apps instead.
 - Shift would close the menu before H arrived, so the menu keeps itself open while Shift or Control is down.
 - Spaceman's built-in shortcuts come from its source at 0.3.11. Another version gets a note in the settings.
 - A new app is one more `WindowManagerReader` and its parser.
+- OmniWM's reader comes from its documentation and source, not a running copy. OmniWM is GPL-2.0, so KeyPath uses its
+  action IDs, key names and file format, and none of its code. An action KeyPath has no shared name for is listed by
+  its ID in words: `toggleQuakeTerminal` is "Toggle quake terminal".
+- With OmniWM's own shortcuts the menu has 65 actions on 41 lines. Four are not shown: next and last display
+  (Control-Command), and undo and redo (Option-Command).
 
-Not covered: AeroSpace's other key-mapping presets, and Spaceman on a keyboard layout that isn't US. Both say so
-in the settings instead of showing a menu.
+Not covered:
+
+- AeroSpace's other key-mapping presets, and Spaceman on a keyboard layout that isn't US. Both say so in the settings
+  instead of showing a menu.
+- An OmniWM `settings.luau` that works out its shortcuts with code. It says so, with the line, and shows no menu.
+- OmniWM's `init.luau`, which is a program and can add or replace shortcuts. When there is one, the settings say so
+  beside the menu.
+- OmniWM's prefix and window-mode keys, its Community recipes, shortcuts pinned to a right-hand modifier, and mouse buttons.
+- Which OmniWM layout is active. Some actions work only in Niri or only in Dwindle, and the menu lists both.
+- Sunrise, until Micah has a link.
 
 ## Finding conflicts, before the public release
 

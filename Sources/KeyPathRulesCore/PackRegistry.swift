@@ -344,9 +344,9 @@ public enum PackRegistry {
         id: "com.keypath.pack.window-manager-shortcuts",
         version: "1.0.0",
         name: String(localized: "Window Manager Shortcuts"),
-        tagline: String(localized: "Learn AeroSpace or Spaceman with Leader → z"),
+        tagline: String(localized: "Learn AeroSpace, OmniWM or Spaceman with Leader → z"),
         shortDescription: String(
-            localized: "Use AeroSpace or Spaceman? Leader → Z lists the shortcuts you have set up there. Press a key to use one, and see the full shortcut beside it, so you soon won’t need the list. The menu is there only while the app is running.\n\nTo do this, KeyPath reads the window manager’s settings file on this Mac. It never changes it."
+            localized: "Use AeroSpace, OmniWM or Spaceman? Leader → Z lists the shortcuts you have set up there. Press a key to use one, and see the full shortcut beside it, so you soon won’t need the list. The menu is there only while the app is running.\n\nTo do this, KeyPath reads the window manager’s settings file on this Mac. It never changes it."
         ),
         longDescription: "",
         category: String(localized: "Navigation"),

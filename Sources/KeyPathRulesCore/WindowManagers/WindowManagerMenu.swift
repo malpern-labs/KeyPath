@@ -41,7 +41,7 @@ package struct WindowManagerShortcut: Equatable, Sendable {
     package var kind: Kind
     package var direction: Direction?
     package var title: String
-    /// The workspace, or "Next", for a keycap with no room for the title.
+    /// The workspace or column, or "Next", for a keycap with no room for the title.
     package var shortName: String?
 
     package init(modifiers: Modifiers, key: String?, action: Action) {
@@ -135,11 +135,9 @@ package struct WindowManagerMenu: Equatable, Sendable {
         /// What is still held in the menu: nothing, Shift, Control, or both.
         package let held: WindowManagerShortcut.Modifiers
 
-        /// The workspace this row goes to or sends to, when its key is that number.
-        fileprivate var workspaceNumber: Int? {
-            guard [.goToWorkspace, .sendToWorkspace].contains(shortcut.kind), let number = shortcut.shortName.flatMap(Int.init),
-                  1 ... 10 ~= number, key == String(number % 10)
-            else { return nil }
+        /// The workspace or column this row is for, when its key is that number.
+        fileprivate var number: Int? {
+            guard let number = shortcut.shortName.flatMap(Int.init), 1 ... 10 ~= number, key == String(number % 10) else { return nil }
             return number
         }
 
@@ -147,7 +145,7 @@ package struct WindowManagerMenu: Equatable, Sendable {
             shortcut.title.replacingOccurrences(of: shortcut.shortName ?? "", with: "")
         }
 
-        /// This row's title for a run of workspaces: "Workspace 1–10".
+        /// This row's title for a run of numbers: "Workspace 1–10".
         package func title(through last: Self) -> String {
             guard let first = shortcut.shortName, let end = last.shortcut.shortName, first != end else { return shortcut.title }
             return shortcut.title.replacingOccurrences(of: first, with: "\(first)–\(end)")
@@ -211,11 +209,11 @@ package struct WindowManagerMenu: Equatable, Sendable {
 
     // MARK: List
 
-    /// The rows as the list shows them: three or more workspaces in a row, each on its own
-    /// number (0 for 10), are one line. "Workspace 1–10" says as much as ten lines.
+    /// The rows as the list shows them: three or more numbered workspaces or columns in a
+    /// row, each on its own number (0 for 10), are one line. "Workspace 1–10" says as much as ten lines.
     package var listLines: [[Row]] {
         rows.reduce(into: []) { lines, row in
-            if let last = lines.last?.last, let number = row.workspaceNumber, last.workspaceNumber == number - 1,
+            if let last = lines.last?.last, let number = row.number, last.number == number - 1,
                last.shortcut.modifiers == row.shortcut.modifiers, last.titleWithoutNumber == row.titleWithoutNumber
             {
                 lines[lines.count - 1].append(row)

@@ -5832,7 +5832,7 @@
         }
       }
     },
-    "AeroSpace and Spaceman aren’t running. Open one to add its menu to the Leader Key." : {
+    "AeroSpace, OmniWM and Spaceman aren’t running. Open one to add its menu to the Leader Key." : {
 
     },
     "AeroSpace’s command line tool didn’t answer." : {
@@ -16644,6 +16644,9 @@
         }
       }
     },
+    "First" : {
+
+    },
     "FIRST SUCCESS" : {
       "comment" : "Eyebrow above the first onboarding lesson.",
       "localizations" : {
@@ -16806,6 +16809,15 @@
 
     },
     "Focus down" : {
+
+    },
+    "Focus first column" : {
+
+    },
+    "Focus last column" : {
+
+    },
+    "Focus last window" : {
 
     },
     "Focus left" : {
@@ -22102,10 +22114,19 @@
     "KeyPath can’t find AeroSpace’s command line tool, “aerospace”, which lists its shortcuts." : {
 
     },
+    "KeyPath can’t find OmniWM’s settings file, settings.luau. OmniWM 0.9 and later creates it." : {
+
+    },
     "KeyPath can’t read %@’s shortcuts, so there’s no menu for it." : {
 
     },
+    "KeyPath can’t read line %lld of OmniWM’s settings file. It can read shortcuts that are written out in full, but not ones worked out by code." : {
+
+    },
     "KeyPath can’t read Spaceman’s modifier setting." : {
+
+    },
+    "KeyPath can’t read the OmniWM shortcut “%@”." : {
 
     },
     "KeyPath can’t read the Spaceman shortcut “%@”." : {
@@ -22434,12 +22455,12 @@
         }
       }
     },
-    "KeyPath knows the built-in shortcuts of Spaceman %@. You have %@, so some may differ." : {
+    "KeyPath knows the built-in shortcuts of %@ %@. You have %@, so some may differ." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "KeyPath knows the built-in shortcuts of Spaceman %1$@. You have %2$@, so some may differ."
+            "value" : "KeyPath knows the built-in shortcuts of %1$@ %2$@. You have %3$@, so some may differ."
           }
         }
       }
@@ -23104,6 +23125,9 @@
         }
       }
     },
+    "Last" : {
+
+    },
     "Last workspace" : {
 
     },
@@ -23684,7 +23708,7 @@
     "Leader Shortcuts" : {
 
     },
-    "Learn AeroSpace or Spaceman with Leader → z" : {
+    "Learn AeroSpace, OmniWM or Spaceman with Leader → z" : {
 
     },
     "Learn More" : {
@@ -27350,6 +27374,9 @@
           }
         }
       }
+    },
+    "OmniWM’s shortcuts are turned off in its settings." : {
+
     },
     "on" : {
       "localizations" : {
@@ -37066,6 +37093,9 @@
     "Switch direction" : {
 
     },
+    "Switch layout" : {
+
+    },
     "Switch to %@" : {
       "localizations" : {
         "ja" : {
@@ -37548,6 +37578,12 @@
           }
         }
       }
+    },
+    "Tabbed column" : {
+
+    },
+    "Tabs" : {
+
     },
     "Tactile bump" : {
       "localizations" : {
@@ -41866,7 +41902,7 @@
         }
       }
     },
-    "Use AeroSpace or Spaceman? Leader → Z lists the shortcuts you have set up there. Press a key to use one, and see the full shortcut beside it, so you soon won’t need the list. The menu is there only while the app is running.\n\nTo do this, KeyPath reads the window manager’s settings file on this Mac. It never changes it." : {
+    "Use AeroSpace, OmniWM or Spaceman? Leader → Z lists the shortcuts you have set up there. Press a key to use one, and see the full shortcut beside it, so you soon won’t need the list. The menu is there only while the app is running.\n\nTo do this, KeyPath reads the window manager’s settings file on this Mac. It never changes it." : {
 
     },
     "Use both Shift keys for Caps Word?" : {
@@ -43492,6 +43528,9 @@
           }
         }
       }
+    },
+    "You also have an init.luau file, which KeyPath can’t read. Shortcuts you add there aren’t in the menu. If one replaces a shortcut from Settings, that menu key does what init.luau says." : {
+
     },
     "You are about to run:" : {
       "extractionState" : "stale",

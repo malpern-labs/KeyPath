@@ -44,6 +44,8 @@ final class WindowManagerMenuServiceTests: KeyPathTestCase {
     private let aeroSpace = App(bundleID: "bobko.aerospace", launched: Date(timeIntervalSince1970: 100), version: "0.22.2")
     private let spaceman = App(bundleID: "anomaly.spaceman", launched: Date(timeIntervalSince1970: 200), version: "0.3.11")
 
+    private let omniWM = App(bundleID: "com.barut.OmniWM", launched: Date(timeIntervalSince1970: 300), version: "0.9.7")
+
     private var directory: URL!
     private var world: World!
     private var manager: RuleCollectionsManager!
@@ -86,14 +88,15 @@ final class WindowManagerMenuServiceTests: KeyPathTestCase {
         self.manager = manager
 
         let access = WindowManagerAccess(
-            home: "/nobody",
+            home: "/nobody", environment: [:],
             runner: Runner { args in
                 world.reads += 1
                 if let hang = world.toolHangs { for await _ in hang {} }
                 return args.contains("--config-path") ? "/nobody/.aerospace.toml\n" : world.aeroSpace
             },
             isExecutable: { $0 == "/usr/local/bin/aerospace" },
-            readText: { $0.hasSuffix("Spaceman/config.toml") ? world.spaceman : "" },
+            readText: { $0.hasSuffix("Spaceman/config.toml") ? world.spaceman : $0.hasSuffix("omniwm/settings.luau") ? "return {}" : "" },
+            fileExists: { _ in false },
             typesUSLetters: { true }
         )
         service = WindowManagerMenuService(
@@ -182,6 +185,19 @@ final class WindowManagerMenuServiceTests: KeyPathTestCase {
         XCTAssertEqual(spacemanTyped, "lsft lctl lalt lmet h")
         reloads += 1
         XCTAssertEqual(world.reloads, reloads)
+
+        // OmniWM's own shortcuts use arrows and every combination of Shift and Control.
+        await apps([aeroSpace, spaceman, omniWM])
+        for (keys, sends) in [
+            ("d:left t:30 u:left", "lalt left"), ("d:lctl t:30 d:lsft t:30 d:left t:30 u:left t:30 u:lsft t:30 u:lctl", "lctl lsft lalt left"),
+            ("d:lctl t:30 d:3 t:30 u:3 t:30 u:lctl", "lctl lalt 3"), ("d:grv t:30 u:grv", "lalt grv"),
+        ] {
+            let result = try await typed(menu(keys))
+            XCTAssertEqual(result, sends, keys)
+        }
+        await apps([aeroSpace, spaceman])
+        XCTAssertEqual(service.menu?.appName, "Spaceman")
+        reloads += 2
 
         // Nothing new: same apps, same shortcuts, or a rule save that isn't about this.
         service.runningAppsChanged()
@@ -275,6 +291,39 @@ final class WindowManagerMenuServiceTests: KeyPathTestCase {
         XCTAssertEqual(service.status, .off)
     }
 
+    func testOmniWMFileIsFoundAndWhatItCannotShowIsSaid() async throws {
+        let list = #"return { hotkeys = { { id = "focus.left", binding = "Option+H" } } }"#
+        typealias Case = (environment: [String: String], files: [String: String], version: String, says: [String]?)
+        let cases: [Case] = [
+            ([:], ["/nobody/.config/omniwm/settings.luau": list], "2.0", []),
+            (["XDG_CONFIG_HOME": "/xdg"], ["/xdg/omniwm/settings.luau": list, "/xdg/omniwm/init.luau": ""], "2.0", ["init.luau"]),
+            (["XDG_CONFIG_HOME": "relative"], ["/nobody/.config/omniwm/settings.luau": "return {}"], "2.0", ["2.0"]),
+            ([:], ["/nobody/.config/omniwm/settings.luau": "return {}"], OmniWMShortcuts.builtInVersion, []),
+            ([:], [:], "0.8.0", nil),
+        ]
+        for example in cases {
+            let access = WindowManagerAccess(
+                home: "/nobody", environment: example.environment, runner: Runner { _ in nil }, isExecutable: { _ in false },
+                readText: { example.files[$0] }, fileExists: { example.files[$0] != nil }, typesUSLetters: { false }
+            )
+            let reader = try XCTUnwrap(WindowManagerReader.all.first { $0.bundleID == "com.barut.OmniWM" })
+            let path = try await reader.settingsPath(access)
+            guard let says = example.says else {
+                do {
+                    _ = try await reader.read(path, example.version, access)
+                    XCTFail("Read a file that isn't there")
+                } catch { XCTAssertTrue(error.localizedDescription.contains("settings.luau")) }
+                continue
+            }
+            let reading = try await reader.read(path, example.version, access)
+            XCTAssertFalse(reading.shortcuts.isEmpty)
+            XCTAssertEqual(reading.note == nil, says.isEmpty, "\(example)")
+            for text in says {
+                XCTAssertTrue(reading.note?.contains(text) == true, "\(example)")
+            }
+        }
+    }
+
     func testListShowsTheKeyToPressAndTheShortcutToLearn() throws {
         let shortcuts = try AeroSpaceShortcuts.read(modes: XCTUnwrap(world.aeroSpace), settings: nil)
         let hud = try ContextHUDViewModel(defaults: IsolatedPreferenceDefaults().defaults)
@@ -294,6 +343,8 @@ final class WindowManagerMenuServiceTests: KeyPathTestCase {
             """#, settings: nil)),
             ["1–3 Workspace 1–3 ⌥1–3", "5 Workspace 5 ⌥5", "7 Workspace 8 ⌥7", "D Workspace D ⌥D",
              "⇧1 Send to workspace 1 ⌥⇧1", "⇧2 Send to workspace 2 ⌥⇧2"]),
+            (WindowManagerMenu(appName: "OmniWM", bundleID: "com.barut.OmniWM", shortcuts: OmniWMShortcuts.read(settings: "return {}").shortcuts),
+             ["1–9 Workspace 1–9 ⌥1–9", "⇧1–9 Send to workspace 1–9 ⌥⇧1–9"]),
         ] {
             hud.update(menu: menu)
             let lines = hud.page.rows.map { "\($0.key) \($0.title) \($0.detail ?? "")" }.filter { $0.contains(/orkspace [0-9D]/) }
