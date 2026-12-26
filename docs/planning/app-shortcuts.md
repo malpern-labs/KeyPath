@@ -11,7 +11,7 @@ use. Tiling window managers come first. This is separate from KeyPath's own Wind
 - Keep the menu as consistent as possible from one app to the next.
 - Read and display only. Editing an app's config from KeyPath may come later.
 - Public builds leave it out until (a) turning it on finds conflicting shortcuts and helps the person resolve them,
-  and (b) Micah has used it with a real window manager for a while. His own Mac keeps it. How that works is in
+  and (b) Micah has used it with a real window manager for a while. Micah's own Mac keeps it. How that works is in
   [the 1.7 plan](keypath-1.7.md#held-back-from-the-public-release).
 
 ## Proposed
