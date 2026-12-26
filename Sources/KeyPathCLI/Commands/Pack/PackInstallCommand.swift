@@ -96,6 +96,9 @@ struct PackInstall: AsyncParsableCommand, PreviewsChanges, Sendable {
             if result.action == "installed" || (alreadyOn && !changes.isEmpty && !globals.dryRun) {
                 try await applyConfigurationOrHint(apply: apply, context: ctx, facade: operation.config)
             }
+        } catch let exit as ExitCode {
+            // Already explained. The pack itself may have been saved.
+            throw exit
         } catch is CLIPackNotFound {
             spinner.fail("Pack not found: '\(nameOrId)'")
             throw await packNotFound(nameOrId, facade: facade, context: ctx)
