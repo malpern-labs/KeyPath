@@ -58,8 +58,12 @@ final class TimingCopyTests: XCTestCase {
     /// The Leader Key page names the key that holds Navigation, not always Space.
     func testLeaderPageNamesTheKeyInUse() {
         var leader = LeaderKeyPreference(key: "caps", targetLayer: .navigation, enabled: true)
-        XCTAssertEqual(LeaderNavigationOptions.keyName(leader), "⇪ Caps Lock")
+        XCTAssertEqual(LeaderNavigationOptions.keyName(leader), "Caps Lock")
+        leader.key = "rctl"
+        XCTAssertEqual(LeaderNavigationOptions.keyName(leader), "Right Control")
+        leader.key = "f"
+        XCTAssertEqual(LeaderNavigationOptions.keyName(leader), "F")
         leader.enabled = false
-        XCTAssertEqual(LeaderNavigationOptions.keyName(leader), "␣ Space")
+        XCTAssertEqual(LeaderNavigationOptions.keyName(leader), "Space")
     }
 }

@@ -83,8 +83,12 @@ struct LeaderNavigationOptions: View {
     }
 
     /// The key that holds Navigation now. Space does when the Leader Key rule is off.
+    /// The name goes into sentences, so it leaves out the symbol that menus show before it.
     nonisolated static func keyName(_ leader: LeaderKeyPreference) -> String {
-        KeyDisplayFormatter.nameWithSymbol(leader.enabled ? leader.key : LeaderKeyPreference.default.key)
+        let name = KeyDisplayFormatter.nameWithSymbol(leader.enabled ? leader.key : LeaderKeyPreference.default.key)
+        let words = name.split(separator: " ", maxSplits: 1)
+        guard words.count == 2, words[0].count == 1 else { return name }
+        return String(words[1])
     }
 
     private func apply(
