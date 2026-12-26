@@ -1,5 +1,6 @@
 import ArgumentParser
 @testable import KeyPathCLI
+import KeyPathCLICommon
 import XCTest
 
 final class CLICommandValidationTests: XCTestCase {
@@ -86,6 +87,12 @@ final class CLICommandValidationTests: XCTestCase {
         XCTAssertTrue(cmd.globals.dryRun)
         XCTAssertEqual(cmd.globals.onConflict, .replace)
         XCTAssertTrue(cmd.apply)
+    }
+
+    /// The command prints its own answer first; with JSON a second one makes both unreadable.
+    func testApplyingAddsNothingToAJSONAnswer() {
+        XCTAssertNil(appliedMessage(context: OutputContext(isInteractive: false, forceJSON: true, forceHuman: false, noColor: true)))
+        XCTAssertNotNil(appliedMessage(context: OutputContext(isInteractive: false, forceJSON: false, forceHuman: true, noColor: true)))
     }
 
     // MARK: - RuleList validation
