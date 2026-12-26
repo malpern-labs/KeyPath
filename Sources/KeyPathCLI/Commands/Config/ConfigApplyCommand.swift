@@ -2,7 +2,7 @@ import ArgumentParser
 import Foundation
 import KeyPathCLISupport
 
-struct ConfigApply: AsyncParsableCommand {
+struct ConfigApply: AsyncParsableCommand, PreviewsChanges {
     static let configuration = CommandConfiguration(
         commandName: "apply",
         abstract: "Regenerate config and reload Kanata"

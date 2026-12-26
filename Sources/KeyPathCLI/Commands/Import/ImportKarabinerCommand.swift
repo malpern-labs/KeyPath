@@ -3,7 +3,7 @@ import Foundation
 import KeyPathCLISupport
 import KeyPathRulesCore
 
-struct ImportKarabiner: AsyncParsableCommand {
+struct ImportKarabiner: AsyncParsableCommand, PreviewsChanges {
     static let configuration = CommandConfiguration(
         commandName: "karabiner",
         abstract: "Import rules from a Karabiner-Elements configuration"

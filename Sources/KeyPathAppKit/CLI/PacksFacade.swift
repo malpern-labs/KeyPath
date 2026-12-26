@@ -109,7 +109,13 @@ public struct PacksFacade: Sendable {
                 record = try await install(pack, settingValues: settingValues, configuration: configuration,
                                            resolving: resolving, manager: manager, permit: permit)
             } catch {
-                if let original { try await saveOptions(original, manager: manager, permit: permit) }
+                if let original {
+                    do {
+                        try await saveOptions(original, manager: manager, permit: permit)
+                    } catch let undo {
+                        throw CLIPackOptionsLeft(packName: pack.name, reason: error.localizedDescription, undoReason: undo.localizedDescription)
+                    }
+                }
                 throw error
             }
 
@@ -559,6 +565,16 @@ public struct CLIPackNotInstalled: LocalizedError, Sendable {
     public let packName: String
     public var errorDescription: String? {
         "\(packName) is off."
+    }
+}
+
+/// The pack stayed off, but its new options could not be taken back.
+public struct CLIPackOptionsLeft: LocalizedError, Sendable {
+    public let packName: String
+    public let reason: String
+    public let undoReason: String
+    public var errorDescription: String? {
+        "\(packName) was not turned on: \(reason) Its new options were saved and could not be undone: \(undoReason)"
     }
 }
 

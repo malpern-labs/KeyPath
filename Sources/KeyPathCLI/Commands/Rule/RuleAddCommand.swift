@@ -3,7 +3,7 @@ import Foundation
 import KeyPathCLISupport
 import KeyPathRulesCore
 
-struct RuleAdd: AsyncParsableCommand, Sendable {
+struct RuleAdd: AsyncParsableCommand, PreviewsChanges, Sendable {
     static let configuration = CommandConfiguration(
         commandName: "add",
         abstract: "Create or modify a key remapping"

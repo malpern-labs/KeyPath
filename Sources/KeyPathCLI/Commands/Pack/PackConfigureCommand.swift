@@ -2,7 +2,7 @@ import ArgumentParser
 import KeyPathAppKit
 import KeyPathCLISupport
 
-struct PackConfigure: AsyncParsableCommand, Sendable {
+struct PackConfigure: AsyncParsableCommand, PreviewsChanges, Sendable {
     static let configuration = CommandConfiguration(
         commandName: "configure",
         abstract: "Change a pack's options",

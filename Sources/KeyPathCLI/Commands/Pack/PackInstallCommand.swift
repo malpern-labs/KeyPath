@@ -4,7 +4,7 @@ import KeyPathAppKit
 import KeyPathCLISupport
 import KeyPathRulesCore
 
-struct PackInstall: AsyncParsableCommand, Sendable {
+struct PackInstall: AsyncParsableCommand, PreviewsChanges, Sendable {
     static let configuration = CommandConfiguration(
         commandName: "install",
         abstract: "Install a pack"
@@ -52,6 +52,12 @@ struct PackInstall: AsyncParsableCommand, Sendable {
                 dryRun: globals.dryRun
             )
 
+            let alreadyOn = result.action == "already-installed"
+            if alreadyOn, !changes.isEmpty {
+                // Running a setup script again still leaves the pack as the script says.
+                _ = try await facade.configurePack(nameOrId: nameOrId, options: changes, resolving: resolving, dryRun: globals.dryRun)
+            }
+
             switch result.action {
             case "already-installed":
                 spinner.stop()
@@ -64,7 +70,8 @@ struct PackInstall: AsyncParsableCommand, Sendable {
             CLIOutput.write(result, context: ctx) {
                 switch result.action {
                 case "already-installed":
-                    return "Pack '\(result.packName)' is already installed."
+                    let options = settings.isEmpty ? "" : "\n  \(globals.dryRun ? "Would set" : "Set") \(settings.joined(separator: ", "))"
+                    return "Pack '\(result.packName)' is already installed.\(options)"
                 case "would-install":
                     var lines = ["Would install '\(result.packName)'"]
                     if !settings.isEmpty {
@@ -86,14 +93,14 @@ struct PackInstall: AsyncParsableCommand, Sendable {
                 }
             }
 
-            if result.action == "installed" {
+            if result.action == "installed" || (alreadyOn && !changes.isEmpty && !globals.dryRun) {
                 try await applyConfigurationOrHint(apply: apply, context: ctx, facade: operation.config)
             }
         } catch is CLIPackNotFound {
             spinner.fail("Pack not found: '\(nameOrId)'")
             throw await packNotFound(nameOrId, facade: facade, context: ctx)
         } catch {
-            spinner.fail("'\(nameOrId)' was not installed")
+            spinner.fail("'\(nameOrId)' was not changed")
             throw packFailure(error, context: ctx)
         }
     }

@@ -2,7 +2,7 @@ import ArgumentParser
 import Foundation
 import KeyPathRulesCore
 
-struct ImportCollection: AsyncParsableCommand {
+struct ImportCollection: AsyncParsableCommand, PreviewsChanges {
     static let configuration = CommandConfiguration(
         commandName: "collection",
         abstract: "Import a collection from a JSON file"

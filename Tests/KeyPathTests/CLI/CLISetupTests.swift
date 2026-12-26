@@ -136,7 +136,14 @@ final class CLISetupTests: XCTestCase {
         try program.run("pack configure home-row-mods --setting modifierAssignments.a=lctl --setting keySelection=leftOnly", prints: "Configured")
         try program.run("pack options home-row-mods", prints: "enabledKeys = a,d,f,s", "timing.holdDelay = 210", #""a":"lctl""#)
 
+        // Again, as a setup script does: the options still end up as asked.
+        try program.run("pack install caps-lock-to-escape --setting hold=hyper", prints: "already installed")
+        try program.run("pack options caps-lock-to-escape", prints: "hold = hyper")
+
         for (command, reason) in [
+            ("rule disable f13 --dry-run", "can't preview"),
+            ("collection disable home-row-mods --dry-run", "can't preview"),
+            ("pack install no-such-pack --dry-run", "not found"),
             ("pack configure caps-lock-to-escape --setting hold=banana", "Choose one of: hyper, meh, lctl, lsft"),
             ("pack configure caps-lock-to-escape --setting nope=1", "has no option “nope”"),
             ("pack configure caps-lock-to-escape --setting capsWord.timeoutMs=99999", "between 1000 and 10000"),
@@ -153,6 +160,8 @@ final class CLISetupTests: XCTestCase {
             try program.refuses(command, saying: reason)
         }
 
+        try program.run("rule remove f13 --dry-run", prints: "f13")
+        try program.run("rule list", prints: "f13")
         try program.run("pack install home-row-arrows --on-conflict replace", prints: "")
         try program.run("pack options home-row-mods", prints: "(off)")
         try program.run("config check", prints: "valid")

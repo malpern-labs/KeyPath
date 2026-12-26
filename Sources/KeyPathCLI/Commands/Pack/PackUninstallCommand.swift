@@ -4,7 +4,7 @@ import KeyPathAppKit
 import KeyPathCLISupport
 import KeyPathRulesCore
 
-struct PackUninstall: AsyncParsableCommand, Sendable {
+struct PackUninstall: AsyncParsableCommand, PreviewsChanges, Sendable {
     static let configuration = CommandConfiguration(
         commandName: "uninstall",
         abstract: "Uninstall a pack"

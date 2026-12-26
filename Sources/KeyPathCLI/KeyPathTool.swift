@@ -40,4 +40,32 @@ public struct KeyPathCLI: AsyncParsableCommand {
             UnmapShortcut.self,
         ]
     )
+
+    public static func main() async {
+        do {
+            var command = try parseAsRoot()
+            try refusePreviewIfUnsupported(command)
+            if var command = command as? any AsyncParsableCommand {
+                try await command.run()
+            } else {
+                try command.run()
+            }
+        } catch {
+            exit(withError: error)
+        }
+    }
+
+    /// Every command takes `--dry-run`. One that can't preview says so rather than making the change.
+    private static func refusePreviewIfUnsupported(_ command: any ParsableCommand) throws {
+        guard !(command is any PreviewsChanges),
+              let globals = Mirror(reflecting: command).children.lazy.compactMap({ ($0.value as? OptionGroup<GlobalOptions>)?.wrappedValue }).first,
+              globals.dryRun
+        else { return }
+        let error = CLIError.validation("This command can't preview its changes.", hint: "Nothing was changed. Run it without --dry-run.")
+        CLIOutput.writeError(error, context: globals.outputContext)
+        throw error.code.exitCode
+    }
 }
+
+/// A command that honors `--dry-run`.
+protocol PreviewsChanges {}

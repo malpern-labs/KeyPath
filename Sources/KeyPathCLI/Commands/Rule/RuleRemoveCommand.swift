@@ -2,7 +2,7 @@ import ArgumentParser
 import Foundation
 import KeyPathCLISupport
 
-struct RuleRemove: AsyncParsableCommand, Sendable {
+struct RuleRemove: AsyncParsableCommand, PreviewsChanges, Sendable {
     static let configuration = CommandConfiguration(
         commandName: "remove",
         abstract: "Remove a key remapping"

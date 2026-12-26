@@ -20,7 +20,7 @@ editing config files directly.
 - Always pass `--json` when you need to parse the result
 - When piped (non-TTY), output is JSON automatically
 - Use `--quiet` to suppress stderr decoration (spinners, progress)
-- Use `--dry-run` to preview any mutation before committing
+- Use `--dry-run` to preview a change first. A command that can't preview refuses it and changes nothing
 - Use the app-bundled CLI or the app-installed `~/.local/bin/keypath-cli` link
   so config validation/simulation resolve the installed app's runtime payload.
 
