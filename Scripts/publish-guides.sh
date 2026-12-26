@@ -25,10 +25,7 @@ if [ "${1:-}" = "--offline-feed" ]; then
     shift
 fi
 
-# malpern.github.io/KeyPath, the address the app opens, is rebuilt from gh-pages
-# by this repository's workflow. Its schedule can lag by hours.
-SITE_REPO=malpern/malpern.github.io
-SITE_WORKFLOW=keypath-docs.yml
+source "$REPO_ROOT/Scripts/lib/public-site.sh"
 
 # Pages outside guides/ that the site also serves. Like guides/, the copy is
 # additive: a page deleted or renamed on master must also be removed from
@@ -119,10 +116,4 @@ git commit -m "Publish $CHANGED file(s) from master $(git -C "$REPO_ROOT" rev-pa
 git push origin gh-pages
 echo "✅ Published to gh-pages"
 
-# The push already succeeded, so a failure here only delays the public address.
-if gh workflow run "$SITE_WORKFLOW" -R "$SITE_REPO"; then
-    echo "✅ Started the malpern.github.io/KeyPath rebuild (about two minutes)"
-else
-    echo "⚠️  Could not start the public site rebuild. Run it by hand:"
-    echo "   gh workflow run $SITE_WORKFLOW -R $SITE_REPO"
-fi
+kp_rebuild_public_site

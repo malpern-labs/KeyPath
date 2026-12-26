@@ -23,5 +23,17 @@ l10n_stringsdata_files() {
             return 1
         fi
         find "$intermediates/$module-t.build" -name "*.stringsdata"
-    done
+    done | l10n_drop_leftovers
+}
+
+# A reused build folder keeps the files of sources that a branch switch or a
+# deletion removed. Their strings aren't in this code, so leave them out.
+l10n_drop_leftovers() {
+    python3 -c '
+import json, os, sys
+current = [p for p in sys.stdin.read().splitlines() if os.path.exists(json.load(open(p))["source"])]
+if not current:
+    sys.exit("❌ Every .stringsdata file is from another checkout. Build here first.")
+print("\n".join(current))
+'
 }

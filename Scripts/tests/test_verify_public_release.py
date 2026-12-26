@@ -1,0 +1,71 @@
+"""verify-public-release.sh with every network, disk image and signing tool faked."""
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+SCRIPT = Path(__file__).resolve().parents[1] / "verify-public-release.sh"
+FAKES = {
+    "curl": """out=
+while [ $# -gt 0 ]; do case "$1" in -o) out=$2; shift;; http*) url=$1;; esac; shift; done
+case "$url" in
+  *.dmg) echo image > "$out" ;;
+  *keypath.rb) echo "sha256 $CASK_SHA" ;;
+  *github.io*) echo "https://github.com/malpern-labs/KeyPath/releases/download/v$SITE/KeyPath-$SITE.dmg" ;;
+  *appcast.xml) echo x >> "$STATE/feed"
+    [ "$(wc -l < "$STATE/feed")" -gt "${FEED_LATE:-0}" ] && echo "<sparkle:shortVersionString>9.9.9</x>" ;;
+esac; true""",
+    "hdiutil": """[ "$1" = attach ] || exit 0
+while [ $# -gt 0 ]; do [ "$1" = -mountpoint ] && m=$2; shift; done
+mkdir -p "$m/KeyPath.app"; ln -s /Applications "$m/Applications"; echo x > "$m/.DS_Store"
+[ -n "$PLAIN" ] || echo x > "$m/.background.tiff" """,
+    "shasum": "echo 'abc123  file'",
+    "codesign": "exit 0",
+    "spctl": "exit ${GATEKEEPER:-0}",
+    "sleep": "exit 0",
+}
+
+
+class VerifyPublicRelease(unittest.TestCase):
+    def verify(self, *args, **options):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name, body in FAKES.items():
+                (root / name).write_text(f"#!/bin/bash\n{body}\n")
+                (root / name).chmod(0o755)
+            plist = root / "PlistBuddy"
+            plist.write_text("#!/bin/bash\necho 9.9.9\n")
+            plist.chmod(0o755)
+            script = root / "verify.sh"
+            script.write_text(SCRIPT.read_text().replace("/usr/libexec/PlistBuddy", str(plist)))
+            return subprocess.run(
+                ["bash", str(script), "9.9.9", *args], capture_output=True, text=True, timeout=40,
+                env={"PATH": f"{root}:{os.environ['PATH']}", "STATE": directory, "TMPDIR": directory,
+                     "SITE": "9.9.9", "CASK_SHA": "abc123", "PLAIN": "", **options})
+
+    def test_passes_when_everything_is_public(self):
+        result = self.verify()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn("❌", result.stdout)
+
+    def test_names_each_thing_that_is_wrong(self):
+        for options, label in (
+            ({"PLAIN": "1"}, "Branded installer window"),
+            ({"SITE": "9.9.8"}, "Website offers it"),
+            ({"CASK_SHA": "other"}, "Homebrew has the same file"),
+            ({"GATEKEEPER": "3"}, "Signed and notarized"),
+            ({"FEED_LATE": "1"}, "Update feed offers it"),
+        ):
+            with self.subTest(label=label):
+                result = self.verify(**options)
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual([x for x in result.stdout.splitlines() if x.startswith("❌")], [f"❌ {label}"])
+
+    def test_wait_keeps_trying_until_the_feed_catches_up(self):
+        result = self.verify("--wait", FEED_LATE="2")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

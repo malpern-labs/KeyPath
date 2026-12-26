@@ -57,6 +57,8 @@ class PublishGuidesTests(unittest.TestCase):
         self.write("Scripts/build-offline-help.py", BUILDER)
         self.write(".gitignore", ".worktrees/\n.build/\n")
         shutil.copy(SCRIPT, self.repo / "Scripts/publish-guides.sh")
+        (self.repo / "Scripts/lib").mkdir()
+        shutil.copy(SCRIPT.parent / "lib/public-site.sh", self.repo / "Scripts/lib")
         self.commit()
 
     def git(self, *args, cwd=None):

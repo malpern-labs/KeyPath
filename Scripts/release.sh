@@ -15,6 +15,10 @@ set -euo pipefail
 SCRIPT_DIR=$(cd "$(dirname "$0")" >/dev/null && pwd)
 REPO_ROOT="${SCRIPT_DIR%/Scripts}"
 source "$SCRIPT_DIR/lib/xcode.sh"
+source "$SCRIPT_DIR/lib/public-site.sh"
+# Recording snapshots takes minutes and leaves changed test pictures that no
+# release publishes. SKIP_SNAPSHOTS=0 records them anyway.
+export SKIP_SNAPSHOTS="${SKIP_SNAPSHOTS:-1}"
 INFO_PLIST="$REPO_ROOT/Sources/KeyPathApp/Info.plist"
 
 # Lab-only build overrides (build-and-sign.sh) must never reach a release.
@@ -403,6 +407,8 @@ if [ -f "$GHPAGES_WORKTREE/index.md" ]; then
         git commit -m "chore: update download link to v${VERSION}"
         git push origin gh-pages
         echo "   ✅ gh-pages download link updated"
+        # publish-guides.sh started a rebuild before this link existed.
+        kp_rebuild_public_site
     fi
     cd "$REPO_ROOT"
 else
@@ -457,4 +463,6 @@ echo "   • Release PR: ${RELEASE_PR_URL} (${RELEASE_PR_STATUS}; Sparkle users 
 echo "   • Website download link updated"
 echo "   • Homebrew cask: ${HOMEBREW_STATUS}"
 echo ""
-echo "📋 Check that the release PR merges, then run: git pull --ff-only"
+echo "📋 Once the release PR merges, run: git pull --ff-only"
+echo ""
+"$SCRIPT_DIR/verify-public-release.sh" "$VERSION" --wait

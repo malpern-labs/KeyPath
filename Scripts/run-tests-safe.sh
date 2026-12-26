@@ -153,9 +153,19 @@ enforce_clean_summary() {
   local test_log_app_error_count
   local failures=0
 
-  if [ "${KEYPATH_TEST_ENFORCE_CLEAN_SUMMARY:-0}" != "1" ]; then
-    return 0
-  fi
+  # CI fails on any compiler warning, so local runs do too. The other
+  # guardrails are CI's only. 0 turns all of them off.
+  case "${KEYPATH_TEST_ENFORCE_CLEAN_SUMMARY:-warnings}" in
+    1) ;;
+    0) return 0 ;;
+    *)
+      build_log_swift_warning_count="$(count_swift_warnings "${BUILD_LOG:-}")"
+      [ "$build_log_swift_warning_count" -gt "${KEYPATH_TEST_MAX_BUILD_SWIFT_WARNINGS:-0}" ] || return 0
+      echo "❌ The build has $build_log_swift_warning_count compiler warning line(s), which fails CI:"
+      grep 'warning:' "$BUILD_LOG" | sort -u | head -10
+      return 1
+      ;;
+  esac
 
   build_log_swift_warning_count="$(count_swift_warnings "${BUILD_LOG:-}")"
   build_log_module_cache_warning_count="$(count_module_cache_warnings "${BUILD_LOG:-}")"

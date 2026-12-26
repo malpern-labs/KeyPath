@@ -10,7 +10,8 @@ PROGRESS = "[1/2] Testing Tests.Suite/testOne\n[2/2] Testing Tests.Suite/testTwo
 
 
 class RunnerSummary(unittest.TestCase):
-    def run_fixture(self, log, code=0, *, prebuild=False, args="", calls=None, runner="run-tests-safe.sh", **settings):
+    def run_fixture(self, log, code=0, *, prebuild=False, args="", calls=None, runner="run-tests-safe.sh",
+                    expect=None, **settings):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             scripts = root / "Scripts"
@@ -26,7 +27,7 @@ class RunnerSummary(unittest.TestCase):
 keypath_use_selected_xcode() { :; }
 swift() {
   printf '%s\\n' "$@" > "$1.args"
-  if [ "$1" = build ]; then return 0; fi
+  if [ "$1" = build ]; then echo "${FIXTURE_BUILD:-}"; return 0; fi
   cat fixture.log
   return "$FIXTURE_EXIT"
 }
@@ -44,7 +45,7 @@ date() { echo 100; }
                     "KEYPATH_TEST_PREBUILD": "1" if prebuild else "0", "SWIFT_TEST_ARGS": args, "KEYPATH_ALLOW_NONZERO_TEST_SUCCESS": "1",
                     "FIXTURE_EXIT": str(code), **settings,
                 })
-            self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+            self.assertEqual(result.returncode, code if expect is None else expect, result.stdout + result.stderr)
             if calls is not None:
                 for phase in ("build", "test"):
                     path = root / f"{phase}.args"
@@ -135,6 +136,13 @@ date() { echo 100; }
             "✔ Test run with 0 tests in 0 suites passed after 0.01 seconds.\n")
         self.assertIn("no test results were recognized", output)
         self.assertNotIn("All tests passed", output)
+
+    def test_compiler_warning_fails_a_local_run_as_it_does_in_ci(self):
+        warning = "Tests/A.swift:3:5: warning: call to main actor-isolated method"
+        output = self.run_fixture(PROGRESS, prebuild=True, expect=1, FIXTURE_BUILD=warning)
+        self.assertIn(warning, output)
+        self.run_fixture(PROGRESS, prebuild=True, FIXTURE_BUILD=warning, KEYPATH_TEST_ENFORCE_CLEAN_SUMMARY="0")
+        self.run_fixture(PROGRESS, prebuild=True, FIXTURE_BUILD="Build complete!")
 
     def test_progress_cannot_authorize_a_nonzero_exit(self):
         output = self.run_fixture("[1/2] Testing Tests.Suite/testOne\n", code=7)
