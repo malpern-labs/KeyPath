@@ -353,6 +353,7 @@ struct OverlayKeyboardView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .preference(key: EscKeyLeftInsetPreferenceKey.self, value: escLeftInset)
+            .environment(\.keyLabelStyle, services.preferences.keyLabelStyle.resolved(for: layout.id))
             // Disable all animations during launcher mode transitions
             .animation(nil, value: isLauncherMode)
         }

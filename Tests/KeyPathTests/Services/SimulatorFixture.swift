@@ -1,6 +1,11 @@
 import Foundation
 import XCTest
 
+/// Fails the test. A skip looks the same as a pass in a parallel run, which prints no skips.
+private struct EngineMissing: Error, CustomStringConvertible {
+    let description: String
+}
+
 enum SimulatorFixture {
     static func requirePath() throws -> String {
         let files = FileManager.default
@@ -27,7 +32,7 @@ enum SimulatorFixture {
             "\(files.currentDirectoryPath)/dist/\(binary)", "/Applications/\(binary)"
         ]
         guard let path = candidates.first(where: { files.isExecutableFile(atPath: $0) }) else {
-            throw XCTSkip("Build with Scripts/build-kanata-simulator.sh or set KEYPATH_SIMULATOR_PATH")
+            throw EngineMissing(description: "Build with Scripts/build-kanata-simulator.sh or set KEYPATH_SIMULATOR_PATH")
         }
         return path
     }
@@ -55,7 +60,7 @@ enum KanataFixture {
             "/opt/homebrew/bin/kanata"
         ]
         guard let path = candidates.first(where: { files.isExecutableFile(atPath: $0) }) else {
-            throw XCTSkip("Build External/kanata or set KEYPATH_KANATA_PATH")
+            throw EngineMissing(description: "Build External/kanata or set KEYPATH_KANATA_PATH")
         }
         return path
     }

@@ -31,8 +31,7 @@ struct LayerModeKeycap: View {
     let isNavIdentityMapping: Bool
 
     private var keyLabel: String {
-        if key.keyCode == 57 { return "✦" }
-        return holdLabel ?? baseLabel
+        holdLabel ?? baseLabel
     }
 
     private var isArrowKey: Bool {

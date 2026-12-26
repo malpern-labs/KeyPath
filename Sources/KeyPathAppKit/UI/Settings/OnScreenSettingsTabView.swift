@@ -72,6 +72,7 @@ struct OnScreenSettingsTabView: View {
         @Bindable var preferences = preferences
         OnScreenOptionRow(title: String(localized: "Key labels")) {
             Picker("Key labels", selection: $preferences.keyLabelStyle) {
+                Text("Auto", comment: "Key label style: match the keyboard").tag(KeyLabelStyle.automatic)
                 Text(verbatim: "⌫ ⇥ ⇧").tag(KeyLabelStyle.symbols)
                     .accessibilityLabel(Text("Symbols", comment: "Key label style: show symbols such as ⌫"))
                 Text("delete tab", comment: "Key label style example: words printed on the keys").tag(KeyLabelStyle.text)

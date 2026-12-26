@@ -4,7 +4,6 @@ import KeyPathRulesCore
 import SwiftUI
 
 struct LauncherModeKeycap: View {
-    let keyCode: UInt16
     let baseLabel: String
     let holdLabel: String?
     let scale: CGFloat
@@ -17,8 +16,7 @@ struct LauncherModeKeycap: View {
     let iconVisible: Bool
 
     private var keyLabel: String {
-        if keyCode == 57 { return "✦" }
-        return holdLabel ?? baseLabel
+        holdLabel ?? baseLabel
     }
 
     private var resolvedIcon: NSImage? {

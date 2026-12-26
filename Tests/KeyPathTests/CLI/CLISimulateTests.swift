@@ -221,40 +221,9 @@ final class CLISimulateTests: XCTestCase {
 // MARK: - Real Simulator Integration Tests
 
 /// End-to-end tests that run the actual kanata-simulator binary.
-/// Skipped automatically if the binary isn't found (e.g., CI without a built app).
 @MainActor
 final class CLISimulateIntegrationTests: XCTestCase {
     private let facade = SimulatorFacade()
-
-    private func requireSimulatorPath() throws -> String {
-        let which = Process()
-        which.executableURL = URL(fileURLWithPath: "/usr/bin/which")
-        which.arguments = ["kanata-simulator"]
-        let pipe = Pipe()
-        which.standardOutput = pipe
-        try? which.run()
-        which.waitUntilExit()
-        if which.terminationStatus == 0 {
-            let path = String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)?
-                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            if !path.isEmpty { return path }
-        }
-
-        let candidates = [
-            "/opt/homebrew/bin/kanata-simulator",
-            "/Applications/KeyPath.app/Contents/Library/KeyPath/kanata-simulator",
-            URL(fileURLWithPath: #filePath)
-                .deletingLastPathComponent()
-                .deletingLastPathComponent()
-                .deletingLastPathComponent()
-                .deletingLastPathComponent()
-                .appendingPathComponent("build/kanata-simulator").path,
-        ]
-        if let path = candidates.first(where: { FileManager.default.fileExists(atPath: $0) }) {
-            return path
-        }
-        throw XCTSkip("kanata-simulator binary not found — skipping integration test")
-    }
 
     private func createTempConfig(_ content: String) throws -> String {
         let path = URL(fileURLWithPath: NSTemporaryDirectory())
@@ -263,21 +232,8 @@ final class CLISimulateIntegrationTests: XCTestCase {
         return path
     }
 
-    private func runOrSkipOnVersionMismatch(
-        _ block: () async throws -> CLISimulationResult
-    ) async throws -> CLISimulationResult {
-        do {
-            return try await block()
-        } catch let error as SimulatorError {
-            if case let .processFailedWithCode(_, msg) = error, msg.contains("Unknown defcfg option") || msg.contains("unexpected argument") {
-                throw XCTSkip("kanata-simulator too old for current config format")
-            }
-            throw error
-        }
-    }
-
     func testRealSimulateSimpleRemap() async throws {
-        let simulatorPath = try requireSimulatorPath()
+        let simulatorPath = try SimulatorFixture.requirePath()
 
         let mapping = KeyMapping(input: "a", action: .keystroke(key: "b"))
         let collections = [RuleCollection].collection(named: "Test A->B", mappings: [mapping])
@@ -286,13 +242,11 @@ final class CLISimulateIntegrationTests: XCTestCase {
         defer { try? FileManager.default.removeItem(atPath: configPath) }
 
         let provider = RealSimulatorTestProvider(simulatorPath: simulatorPath)
-        let result = try await runOrSkipOnVersionMismatch {
-            try await facade.simulate(
-                keys: [CLISimulatorKeyTap(key: "a")],
-                configPath: configPath,
-                simulatorProvider: provider
-            )
-        }
+        let result = try await facade.simulate(
+            keys: [CLISimulatorKeyTap(key: "a")],
+            configPath: configPath,
+            simulatorProvider: provider
+        )
 
         let outputs = result.events.filter { $0.type == "output" }
         XCTAssertFalse(outputs.isEmpty, "Should have output events")
@@ -300,7 +254,7 @@ final class CLISimulateIntegrationTests: XCTestCase {
     }
 
     func testRealSimulateTapHold() async throws {
-        let simulatorPath = try requireSimulatorPath()
+        let simulatorPath = try SimulatorFixture.requirePath()
 
         let behavior = MappingBehavior.dualRole(DualRoleBehavior(
             tapAction: .keystroke(key: "esc"),
@@ -321,20 +275,18 @@ final class CLISimulateIntegrationTests: XCTestCase {
 
         let provider = RealSimulatorTestProvider(simulatorPath: simulatorPath)
 
-        let tapResult = try await runOrSkipOnVersionMismatch {
-            try await facade.simulate(
-                keys: [CLISimulatorKeyTap(key: "caps", delayMs: 50)],
-                configPath: configPath,
-                simulatorProvider: provider
-            )
-        }
+        let tapResult = try await facade.simulate(
+            keys: [CLISimulatorKeyTap(key: "caps", delayMs: 50)],
+            configPath: configPath,
+            simulatorProvider: provider
+        )
 
         XCTAssertFalse(tapResult.events.isEmpty, "Simulation should produce events")
         XCTAssertTrue(tapResult.events.contains { $0.type == "input" }, "Should have input events")
     }
 
     func testRealSimulateMultipleKeys() async throws {
-        let simulatorPath = try requireSimulatorPath()
+        let simulatorPath = try SimulatorFixture.requirePath()
 
         let mappings = [
             KeyMapping(input: "a", action: .keystroke(key: "b")),
@@ -346,16 +298,14 @@ final class CLISimulateIntegrationTests: XCTestCase {
         defer { try? FileManager.default.removeItem(atPath: configPath) }
 
         let provider = RealSimulatorTestProvider(simulatorPath: simulatorPath)
-        let result = try await runOrSkipOnVersionMismatch {
-            try await facade.simulate(
-                keys: [
-                    CLISimulatorKeyTap(key: "a"),
-                    CLISimulatorKeyTap(key: "1"),
-                ],
-                configPath: configPath,
-                simulatorProvider: provider
-            )
-        }
+        let result = try await facade.simulate(
+            keys: [
+                CLISimulatorKeyTap(key: "a"),
+                CLISimulatorKeyTap(key: "1"),
+            ],
+            configPath: configPath,
+            simulatorProvider: provider
+        )
 
         let outputs = result.events.filter { $0.type == "output" }
         XCTAssertTrue(outputs.contains { $0.key == "b" }, "Key 'a' should produce 'b'")
@@ -364,7 +314,7 @@ final class CLISimulateIntegrationTests: XCTestCase {
     }
 
     func testRealSimulateRawHomeRowModsOppositeHandChord() async throws {
-        let simulatorPath = try requireSimulatorPath()
+        let simulatorPath = try SimulatorFixture.requirePath()
 
         let config = HomeRowModsConfig(
             enabledKeys: ["f", "j"],
@@ -386,13 +336,11 @@ final class CLISimulateIntegrationTests: XCTestCase {
         defer { try? FileManager.default.removeItem(atPath: configPath) }
 
         let provider = RealSimulatorTestProvider(simulatorPath: simulatorPath)
-        let result = try await runOrSkipOnVersionMismatch {
-            try await facade.simulateRaw(
-                simContent: "d:f t:100 d:j t:50 u:j t:50 u:f",
-                configPath: configPath,
-                simulatorProvider: provider
-            )
-        }
+        let result = try await facade.simulateRaw(
+            simContent: "d:f t:100 d:j t:50 u:j t:50 u:f",
+            configPath: configPath,
+            simulatorProvider: provider
+        )
 
         let activatedLeftCommand = result.events.contains { event in
             event.type == "output" && event.action == "press" && event.key == "lmet"

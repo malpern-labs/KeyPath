@@ -7174,6 +7174,17 @@
         }
       }
     },
+    "Auto" : {
+      "comment" : "Key label style: match the keyboard",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動"
+          }
+        }
+      }
+    },
     "Auto Shift Symbols" : {
       "localizations" : {
         "ja" : {
@@ -7210,6 +7221,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "自動スクロールオン"
+          }
+        }
+      }
+    },
+    "Automatic" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動"
           }
         }
       }
@@ -18994,6 +19015,16 @@
         }
       }
     },
+    "Hyper" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hyper"
+          }
+        }
+      }
+    },
     "Hyper (Cmd+Ctrl+Alt+Shift)" : {
       "localizations" : {
         "ja" : {
@@ -24790,6 +24821,16 @@
         }
       }
     },
+    "Matches your keyboard" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お使いのキーボードに合わせます"
+          }
+        }
+      }
+    },
     "Max speed" : {
       "localizations" : {
         "ja" : {
@@ -24868,6 +24909,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "中"
+          }
+        }
+      }
+    },
+    "Meh" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meh"
           }
         }
       }

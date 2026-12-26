@@ -37,7 +37,6 @@ final class PreferencesServicePersistenceTests: XCTestCase {
         "KeyPath.ContextHUD.TriggerMode",
         "KeyPath.ContextHUD.HoldDelayPreset",
         "KeyPath.ContextHUD.HoldDelayCustomMs",
-        "KeyPath.KindaVim.LeaderHUDMode",
         "KeyPath.Neovim.ReferenceTopics",
         "KeyPath.Neovim.ReferenceTopicsVersion",
         "KeyPath.Display.KeyLabelStyle",
@@ -94,7 +93,6 @@ final class PreferencesServicePersistenceTests: XCTestCase {
             writer.contextHUDTriggerMode = .tapToToggle
             writer.contextHUDHoldDelayPreset = .custom
             writer.contextHUDHoldDelayCustomMs = 750
-            writer.kindaVimLeaderHUDMode = .cheatSheetOnly
             writer.neovimReferenceTopics = Set([
                 NeovimTerminalCategory.basicMotions.rawValue,
                 NeovimTerminalCategory.search.rawValue,
@@ -116,7 +114,6 @@ final class PreferencesServicePersistenceTests: XCTestCase {
             XCTAssertEqual(loaded.contextHUDHoldDelayPreset, .custom)
             XCTAssertEqual(loaded.contextHUDHoldDelayCustomMs, 750)
             XCTAssertEqual(loaded.contextHUDHoldDelayMs, 750)
-            XCTAssertEqual(loaded.kindaVimLeaderHUDMode, .cheatSheetOnly)
             XCTAssertEqual(
                 loaded.neovimReferenceTopics,
                 Set([
@@ -147,19 +144,17 @@ final class PreferencesServicePersistenceTests: XCTestCase {
             defaults.set("drawer", forKey: "KeyPath.ContextHUD.DisplayMode")
             defaults.set("doubleTap", forKey: "KeyPath.ContextHUD.TriggerMode")
             defaults.set("instant", forKey: "KeyPath.ContextHUD.HoldDelayPreset")
-            defaults.set("coach", forKey: "KeyPath.KindaVim.LeaderHUDMode")
             defaults.set(Data("not-json".utf8), forKey: "KeyPath.LeaderKey.Preference")
             defaults.set(["search", "bogus-topic"], forKey: "KeyPath.Neovim.ReferenceTopics")
             defaults.set(2, forKey: "KeyPath.Neovim.ReferenceTopicsVersion")
 
             let prefs = makePreferences()
 
-            XCTAssertEqual(prefs.keyLabelStyle, .symbols)
+            XCTAssertEqual(prefs.keyLabelStyle, .automatic)
             XCTAssertEqual(prefs.unmappedLayerKeyStyle, .baseLayer)
             XCTAssertEqual(prefs.contextHUDDisplayMode, .none)
             XCTAssertEqual(prefs.contextHUDTriggerMode, .holdToShow)
             XCTAssertEqual(prefs.contextHUDHoldDelayPreset, .long)
-            XCTAssertEqual(prefs.kindaVimLeaderHUDMode, .off)
             XCTAssertEqual(prefs.leaderKeyPreference, .default)
             XCTAssertEqual(prefs.neovimReferenceTopics, Set([NeovimTerminalCategory.search.rawValue]))
         }

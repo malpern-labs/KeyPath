@@ -44,6 +44,7 @@ struct FloatingLabelVisibility {
     ]
 
     static func isSpecialLabel(_ label: String) -> Bool {
-        specialLabels.contains(label) || specialLabels.contains(label.lowercased())
+        // Only single characters move with the letter layout. The key draws a word or an empty label itself.
+        label.count != 1 || specialLabels.contains(label) || specialLabels.contains(label.lowercased())
     }
 }
