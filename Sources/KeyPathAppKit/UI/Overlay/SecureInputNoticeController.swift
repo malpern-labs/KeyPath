@@ -50,6 +50,7 @@ final class SecureInputNoticeController {
         let session = CGSessionCopyCurrentDictionary() as? [String: Any]
         let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier
         let field = await fieldFrame(in: CapsWordCursorIndicator.caretTarget(frontmost: pid, own: getpid()))
+        let badgeFrame = field.flatMap(badgeFrame(at:))
         guard !Task.isCancelled else { return }
 
         let preferences = PreferencesService.shared
@@ -57,7 +58,7 @@ final class SecureInputNoticeController {
         let notice = policy.notice(for: .init(
             now: Date(), pausedSince: pausedSince,
             screenLocked: session?["CGSSessionScreenIsLocked"] as? Bool ?? false,
-            field: field, app: Self.holder(in: session),
+            field: field, fieldIsVisible: badgeFrame != nil, app: Self.holder(in: session),
             alwaysShow: preferences.alwaysShowSecureInputBadge,
             usesAlternativeLayout: Self.isAlternativeLayout(activeKeymapId)
         ))
@@ -65,7 +66,7 @@ final class SecureInputNoticeController {
         if preferences.secureInputBadgeCount != policy.badgesShown {
             preferences.secureInputBadgeCount = policy.badgesShown
         }
-        show(notice)
+        show(notice, badgeFrame: badgeFrame)
     }
 
     nonisolated static func isAlternativeLayout(_ keymapId: String) -> Bool {
@@ -112,8 +113,8 @@ final class SecureInputNoticeController {
 
     // MARK: - Windows
 
-    private func show(_ notice: SecureInputNoticePolicy.Notice) {
-        if case let .badge(field) = notice { showBadge(at: field) } else { badge?.orderOut(nil) }
+    private func show(_ notice: SecureInputNoticePolicy.Notice, badgeFrame: CGRect? = nil) {
+        if notice == .badge, let badgeFrame { badgePanel().show(at: badgeFrame.origin) } else { badge?.orderOut(nil) }
         if case let .message(app) = notice {
             showMessage(for: app)
         } else {
@@ -123,19 +124,19 @@ final class SecureInputNoticeController {
         }
     }
 
-    private func showBadge(at field: CGRect) {
+    private func badgePanel() -> SecureInputPanel {
         let panel = badge ?? SecureInputPanel(content: SecureInputBadge(), clickable: false)
         badge = panel
-        guard let primary = NSScreen.screens.first,
-              let frame = CapsWordCursorPlacement.frame(
-                  at: field, badge: panel.frame.size, visibleScreens: NSScreen.screens.map(\.visibleFrame),
-                  primaryScreenTop: primary.frame.maxY, gap: 6
-              )
-        else {
-            panel.orderOut(nil)
-            return
-        }
-        panel.show(at: frame.origin)
+        return panel
+    }
+
+    /// Nil when the field is off screen or there is no room beside it.
+    private func badgeFrame(at field: CGRect) -> CGRect? {
+        guard let primary = NSScreen.screens.first else { return nil }
+        return CapsWordCursorPlacement.frame(
+            at: field, badge: badgePanel().frame.size, visibleScreens: NSScreen.screens.map(\.visibleFrame),
+            primaryScreenTop: primary.frame.maxY, gap: 6
+        )
     }
 
     private func showMessage(for app: SecureInputApp?) {

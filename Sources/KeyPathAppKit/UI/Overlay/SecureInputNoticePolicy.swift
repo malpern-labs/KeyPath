@@ -31,6 +31,8 @@ struct SecureInputNoticePolicy {
         var screenLocked = false
         /// Accessibility frame of the focused password field, when one can be found.
         var field: CGRect?
+        /// Whether the badge can be placed beside the field; one that can't be seen isn't counted.
+        var fieldIsVisible = true
         var app: SecureInputApp?
         var alwaysShow = false
         var usesAlternativeLayout = false
@@ -38,7 +40,7 @@ struct SecureInputNoticePolicy {
 
     enum Notice: Equatable {
         case none
-        case badge(CGRect)
+        case badge
         case message(SecureInputApp?)
     }
 
@@ -68,8 +70,9 @@ struct SecureInputNoticePolicy {
         }
         guard !moment.screenLocked else { return .none }
 
-        if let field = moment.field {
+        if moment.field != nil {
             lastFieldSeen = moment.now
+            guard moment.fieldIsVisible else { return .none }
             if badgeStarted == nil {
                 badgeStarted = moment.now
                 let sameVisit = lastCounted.map { moment.now.timeIntervalSince($0) < Self.sameVisit } ?? false
@@ -82,7 +85,7 @@ struct SecureInputNoticePolicy {
             }
             guard badgeAllowed, let badgeStarted,
                   moment.now.timeIntervalSince(badgeStarted) < Self.badgeDuration else { return .none }
-            return .badge(field)
+            return .badge
         }
 
         let blockedSince = max(moment.pausedSince, lastFieldSeen ?? .distantPast)

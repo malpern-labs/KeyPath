@@ -16,11 +16,10 @@ struct SecureInputNoticePolicyTests {
               field: field, app: app, alwaysShow: always, usesAlternativeLayout: alternative)
     }
 
-    @Test func badgeFollowsTheFieldThenLeaves() {
+    @Test func badgeStaysFiveSecondsThenLeaves() {
         var policy = Policy(badgesShown: 0)
-        #expect(policy.notice(for: moment(0, field: field)) == .badge(field))
-        let moved = field.offsetBy(dx: 0, dy: 40)
-        #expect(policy.notice(for: moment(4, field: moved)) == .badge(moved))
+        #expect(policy.notice(for: moment(0, field: field)) == .badge)
+        #expect(policy.notice(for: moment(4, field: field)) == .badge)
         #expect(policy.notice(for: moment(5, field: field)) == .none)
         #expect(policy.notice(for: moment(60, field: field)) == .none, "Sitting in a password field never becomes a message")
     }
@@ -31,14 +30,24 @@ struct SecureInputNoticePolicyTests {
             let time = Double(visit) * 100
             return policy.notice(for: moment(time, pausedAt: time, field: field))
         }
-        #expect(notices == [.badge(field), .badge(field), .badge(field), .none])
+        #expect(notices == [.badge, .badge, .badge, .none])
         #expect(policy.badgesShown == 3)
+    }
+
+    @Test func aBadgeWithNoRoomIsNotCounted() {
+        var policy = Policy(badgesShown: 0)
+        var hidden = moment(0, field: field)
+        hidden.fieldIsVisible = false
+        #expect(policy.notice(for: hidden) == .none)
+        #expect(policy.badgesShown == 0)
+        #expect(policy.notice(for: moment(30, field: field)) == .badge, "The five seconds start once it can be seen")
+        #expect(policy.badgesShown == 1)
     }
 
     @Test func fieldsInOneFormCountOnce() {
         var policy = Policy(badgesShown: 2)
-        #expect(policy.notice(for: moment(0, field: field)) == .badge(field))
-        #expect(policy.notice(for: moment(8, pausedAt: 8, field: field)) == .badge(field))
+        #expect(policy.notice(for: moment(0, field: field)) == .badge)
+        #expect(policy.notice(for: moment(8, pausedAt: 8, field: field)) == .badge)
         #expect(policy.badgesShown == 3)
         #expect(policy.notice(for: moment(90, pausedAt: 90, field: field)) == .none)
     }
@@ -46,8 +55,8 @@ struct SecureInputNoticePolicyTests {
     @Test func settingAndAlternativeLayoutsKeepTheBadge() {
         var policy = Policy(badgesShown: 3)
         #expect(policy.notice(for: moment(0, field: field)) == .none)
-        #expect(policy.notice(for: moment(100, pausedAt: 100, field: field, always: true)) == .badge(field))
-        #expect(policy.notice(for: moment(200, pausedAt: 200, field: field, alternative: true)) == .badge(field))
+        #expect(policy.notice(for: moment(100, pausedAt: 100, field: field, always: true)) == .badge)
+        #expect(policy.notice(for: moment(200, pausedAt: 200, field: field, alternative: true)) == .badge)
         #expect(policy.badgesShown == 3)
     }
 
@@ -56,7 +65,7 @@ struct SecureInputNoticePolicyTests {
         #expect(policy.notice(for: moment(9.9, app: terminal)) == .none)
         #expect(policy.notice(for: moment(10, app: terminal)) == .message(terminal))
         #expect(policy.notice(for: moment(500, app: terminal)) == .message(terminal))
-        #expect(policy.notice(for: moment(501, field: field, app: terminal)) == .badge(field))
+        #expect(policy.notice(for: moment(501, field: field, app: terminal)) == .badge)
         #expect(policy.notice(for: moment(505, app: terminal)) == .none, "The wait starts again after leaving a password field")
         #expect(policy.notice(for: moment(511, app: terminal)) == .message(terminal))
     }
