@@ -94,7 +94,7 @@ If you're a developer who already knows Vim's HJKL navigation, you can switch la
 Or from the command line:
 
 ```bash
-keypath pack install home-row-arrows
+keypath-cli pack install home-row-arrows
 ```
 
 ---
@@ -176,7 +176,7 @@ applying the update.
 Macs don't have a Forward Delete key (delete the character *after* the cursor). Right Option is right there and almost nobody uses it deliberately. Remap it:
 
 ```bash
-keypath remap right_option delete
+keypath-cli remap ralt del --apply
 ```
 
 ### More popular simple remaps
@@ -206,7 +206,7 @@ Changed your mind? Nothing is permanent:
 
 - **Settings → Rules** — turn off the pack's switch
 - **Overlay** — right-click the key and choose **Reset to Default** (shown for remaps you made on the current layer)
-- **CLI** — `keypath unmap caps_lock`
+- **CLI** — `keypath-cli unmap caps`
 
 Experiment freely.
 
@@ -255,25 +255,25 @@ You've seen two kinds of remapping — a simple key swap (Caps Lock → Escape) 
 ### CLI remapping
 
 ```bash
-keypath remap <from> <to>          # Remap a key
-keypath unmap <from>               # Remove a remap
-keypath pack install <name>        # Install a feature pack
-keypath pack uninstall <name>      # Remove a feature pack
-keypath rule list                  # See all active rules
+keypath-cli remap <from> <to> --apply  # Remap a key
+keypath-cli unmap <from>               # Remove a remap
+keypath-cli pack install <name>        # Install a feature pack
+keypath-cli pack uninstall <name>      # Remove a feature pack
+keypath-cli rule list                  # See all active rules
 ```
 
 ### Common key names
 
 | Key | Name in KeyPath |
 |-----|----------------|
-| Caps Lock | `caps_lock` |
+| Caps Lock | `caps` |
 | Escape | `esc` |
-| Delete/Backspace | `backspace` |
-| Forward Delete | `delete` |
-| Right Option | `right_option` |
-| Right Control | `right_control` |
-| Right Command | `right_command` |
-| Backtick | `grave_accent` |
+| Delete/Backspace | `bspc` |
+| Forward Delete | `del` |
+| Right Option | `ralt` |
+| Right Control | `rctl` |
+| Right Command | `rmet` |
+| Backtick | `grv` |
 
 ## App-specific edits and hand-written configurations
 

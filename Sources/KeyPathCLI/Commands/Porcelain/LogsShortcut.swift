@@ -8,15 +8,9 @@ struct LogsShortcut: AsyncParsableCommand {
         shouldDisplay: false
     )
 
-    @OptionGroup var globals: GlobalOptions
-
-    @Option(help: "Number of lines to show (default: 50)")
-    var lines: Int = 50
+    @OptionGroup var logs: ServiceLogs
 
     mutating func run() async throws {
-        var cmd = ServiceLogs()
-        cmd.globals = globals
-        cmd.lines = lines
-        try await cmd.run()
+        try await logs.run()
     }
 }
