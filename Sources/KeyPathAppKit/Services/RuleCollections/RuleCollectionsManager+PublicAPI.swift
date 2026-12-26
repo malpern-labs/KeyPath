@@ -281,6 +281,7 @@ extension RuleCollectionsManager {
 
                 let capsRemapIndex = ruleCollections.firstIndex { $0.id == RuleCollectionIdentifier.capsLockRemap }
                 let replacesCapsWord = id == RuleCollectionIdentifier.backupCapsLock && isEnabled
+                    && candidate.mappings.contains { $0.input == "lsft rsft" }
                     && capsRemapIndex.map { ruleCollections[$0].configuration.tapHoldPickerConfig?.capsWord?.bothShiftTrigger == true } == true
                 if replacesCapsWord {
                     let context = RuleConflictContext(
@@ -577,6 +578,7 @@ extension RuleCollectionsManager {
             else { return }
             let leaderSnapshot = snapshotLeaderPreference()
             let turnsOn = !candidate.isEnabled
+            let keysBefore = Set(candidate.mappings.map(\.input))
             candidate.configuration.updateSelectedOutput(output)
             candidate.isEnabled = true
             if let config = candidate.configuration.singleKeyPickerConfig, config.inputKey != "leader" {
@@ -586,8 +588,9 @@ extension RuleCollectionsManager {
                     ? [Self.backupCapsLockMapping(pressing: output, description: description)]
                     : [KeyMapping(input: config.inputKey, action: action, description: description)]
             }
-            if turnsOn {
-                // Offers the Leader key when the rule needs it, and asks about clashes.
+            if turnsOn || Set(candidate.mappings.map(\.input)) != keysBefore {
+                // Offers the Leader key when the rule needs it, and asks about clashes,
+                // which a choice that moves the rule to other keys can also cause.
                 _ = await toggleCollectionResult(
                     id: id, isEnabled: true, bypassOwnershipCheck: true, configurationOverride: candidate.configuration,
                     mappingsOverride: candidate.mappings, mutationPermit: permit

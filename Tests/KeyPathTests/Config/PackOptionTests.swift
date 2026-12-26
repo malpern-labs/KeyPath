@@ -143,4 +143,27 @@ final class PackOptionTests: KeyPathTestCase {
             }
         }
     }
+
+    /// Backup Caps Lock is on, then moves to a key another pack already uses.
+    func testChoiceThatTakesAnotherPacksKeyAsksFirst() async throws {
+        try SessionBridgeTestFixture.requireAvailable()
+        for answer in [RuleConflictChoice.keepExisting, .keepNew] {
+            let manager = try RuleCollectionsManagerTestFixture.makeManager(testCase: self)
+            manager.onRulesChanged = { ReloadResult(success: true, response: nil, errorMessage: nil, disposition: .applied) }
+            manager.ruleCollections = RuleCollectionCatalog().defaultCollections()
+            var asked: [[String]] = []
+            manager.onConflictResolution = { asked.append($0.conflictingKeys); return answer }
+            await manager.updateCollectionOutput(id: ID.escapeRemap, output: "tab")
+            await manager.updateCollectionOutput(id: ID.backupCapsLock, output: "both-shifts")
+            XCTAssertEqual(asked, [])
+
+            await manager.updateCollectionOutput(id: ID.backupCapsLock, output: "double-tap-esc")
+
+            XCTAssertEqual(asked, [["esc"]])
+            let backup = try XCTUnwrap(manager.ruleCollections.first { $0.id == ID.backupCapsLock })
+            XCTAssertEqual(backup.mappings.map(\.input), [answer == .keepNew ? "esc" : "lsft rsft"])
+            XCTAssertEqual(backup.configuration.singleKeyPickerConfig?.selectedOutput, answer == .keepNew ? "double-tap-esc" : "both-shifts")
+            XCTAssertEqual(manager.ruleCollections.first { $0.id == ID.escapeRemap }?.isEnabled, answer == .keepExisting)
+        }
+    }
 }
