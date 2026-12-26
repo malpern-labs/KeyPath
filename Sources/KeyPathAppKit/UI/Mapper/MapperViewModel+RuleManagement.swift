@@ -224,7 +224,8 @@ extension MapperViewModel {
         AppLogger.shared.log("💾 [MapperViewModel] saveCustomRule returned: \(customRuleSaved)")
 
         if customRuleSaved {
-            lastSavedRuleID = customRule.id
+            // A key set back to itself on Base leaves no rule.
+            lastSavedRuleID = kanataManager.rulesManager.customRules.contains { $0.id == customRule.id } ? customRule.id : nil
             // Saving over a pack's key turns the pack off, so say which one.
             let packsOn = Set(kanataManager.rulesManager.ruleCollections.filter(\.isEnabled).map(\.id))
             let turnedOff = packsBefore.filter { !packsOn.contains($0.id) }.map(\.name)

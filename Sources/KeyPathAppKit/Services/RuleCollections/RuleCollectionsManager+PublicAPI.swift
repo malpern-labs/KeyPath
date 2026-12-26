@@ -968,9 +968,14 @@ extension RuleCollectionsManager {
 
     func saveRemap(_ rule: CustomRule) async -> RemapSaveOutcome {
         await withRuleMutation(failure: RemapSaveOutcome.failed) { [self] permit in
-            guard let before = await recoverAndSnapshotRuleState(mutationPermit: permit),
-                  await updateCustomRuleInMemory(rule, autoResolveConflicts: true, mutationPermit: permit)
-            else { return .failed }
+            guard let before = await recoverAndSnapshotRuleState(mutationPermit: permit) else { return .failed }
+            if rule.isRedundantOnBase, customRules.contains(where: { $0.id == rule.id }) {
+                // Set back to itself: a leftover rule could clash with a pack later.
+                customRules.removeAll { $0.id == rule.id }
+                refreshLayerIndicatorState()
+            } else if await !updateCustomRuleInMemory(rule, autoResolveConflicts: true, mutationPermit: permit) {
+                return .failed
+            }
             let result = await commitRuleMutationResult(snapshot: before, mutationPermit: permit)
             return await remapSaveOutcome(before: before, result: result)
         }

@@ -56,6 +56,11 @@ public extension CustomRule {
         return targetLayer == .base && result.onlySendsItself ? .delete : .update(result)
     }
 
+    /// Without this rule the key would do the same, so it need not be stored.
+    package var isRedundantOnBase: Bool {
+        packSource == nil && deviceOverrides?.isEmpty != false && targetLayer == .base && onlySendsItself
+    }
+
     private var onlySendsItself: Bool {
         guard behavior == nil, shiftedOutput == nil, case let .keystroke(key) = action else { return false }
         return KanataKeyConverter.convertToKanataKey(key) == KanataKeyConverter.convertToKanataKey(input)

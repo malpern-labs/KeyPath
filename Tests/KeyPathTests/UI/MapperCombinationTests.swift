@@ -15,6 +15,8 @@ final class MapperCombinationTests: KeyPathTestCase {
         case base
         /// F has no rule on Navigation, and Base turns it into X.
         case layerOverBaseRemap
+        /// F has no rule on Navigation, and a Base pack turns it into P.
+        case layerOverBasePack
         /// Vim Navigation blocks keys it does not use.
         case layerWithBlockingPack
         /// An enabled pack turns F into P, and G into Q.
@@ -23,7 +25,7 @@ final class MapperCombinationTests: KeyPathTestCase {
         var layer: RuleCollectionLayer {
             switch self {
             case .base, .packKey: .base
-            case .layerOverBaseRemap, .layerWithBlockingPack: .navigation
+            case .layerOverBaseRemap, .layerOverBasePack, .layerWithBlockingPack: .navigation
             }
         }
     }
@@ -99,6 +101,8 @@ final class MapperCombinationTests: KeyPathTestCase {
         switch place {
         case .base:
             return []
+        case .layerOverBasePack:
+            return try packs(for: .layerOverBaseRemap) + packs(for: .packKey)
         case .layerOverBaseRemap:
             return [RuleCollection(
                 id: UUID(), name: "Layer", summary: "", category: .custom,
@@ -168,7 +172,7 @@ final class MapperCombinationTests: KeyPathTestCase {
             case .base: Typing(plain: "f")
             case .layerOverBaseRemap: Typing(plain: "x")
             case .layerWithBlockingPack: Typing(tap: [], double: [], triple: [], hold: [])
-            case .packKey: Typing(plain: "p")
+            case .layerOverBasePack, .packKey: Typing(plain: "p")
             }
             let actual = try await typing(fixture)
             XCTAssertEqual(actual, expected, fixture.place.rawValue)
@@ -267,7 +271,7 @@ final class MapperCombinationTests: KeyPathTestCase {
             let actual = try await typing(fixture)
             let place = "\(fixture.place.rawValue): \(vm.statusMessage ?? "")"
             switch fixture.place {
-            case .layerOverBaseRemap, .layerWithBlockingPack:
+            case .layerOverBaseRemap, .layerOverBasePack, .layerWithBlockingPack:
                 XCTAssertEqual(actual, Typing(plain: "f"), place)
             case .base, .packKey:
                 // Nothing to change, or a pack's key: refused with the reason.
@@ -301,10 +305,20 @@ final class MapperCombinationTests: KeyPathTestCase {
             var actual = try await typing(fixture)
             XCTAssertEqual(actual, Typing(plain: "z"), fixture.place.rawValue)
 
+            var undo: RuleCollectionsManager.RemapUndo?
             let vm = mapper(fixture, showing: "f")
+            vm.onRemapApplied = { _, _, applied in undo = applied }
             await vm.save(kanataManager: fixture.coordinator)
             actual = try await typing(fixture)
             XCTAssertEqual(actual, Typing(plain: "f"), "\(fixture.place.rawValue): \(vm.statusMessage ?? "")")
+            // On Base no rule is left that could clash with a pack later.
+            let hasRule = fixture.manager.customRules.contains { $0.input == "f" && $0.targetLayer == fixture.place.layer }
+            XCTAssertEqual(hasRule, fixture.place.layer != .base, fixture.place.rawValue)
+
+            let undone = try await fixture.manager.undoRemap(XCTUnwrap(undo, fixture.place.rawValue))
+            XCTAssertTrue(undone, fixture.place.rawValue)
+            actual = try await typing(fixture)
+            XCTAssertEqual(actual, Typing(plain: "z"), "\(fixture.place.rawValue): undone")
         }
     }
 
