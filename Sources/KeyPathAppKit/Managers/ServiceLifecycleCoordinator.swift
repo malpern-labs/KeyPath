@@ -44,6 +44,26 @@ final class ServiceLifecycleCoordinator {
             && recoveryRefusalForStartup == nil && sessionConfigurationRefusal == nil
     }
 
+    struct SecureInputPause: Equatable {
+        let id: UUID
+        let since: Date
+    }
+
+    /// Set while remapping waits for macOS Secure Input to end. Owned by the
+    /// recovery that is waiting, so an older one cannot clear a newer pause.
+    private(set) var secureInputPause: SecureInputPause?
+
+    func setSecureInputPause(_ paused: Bool, recovery id: UUID) {
+        if paused {
+            guard secureInputPause?.id != id else { return }
+            secureInputPause = SecureInputPause(id: id, since: Date())
+        } else {
+            guard secureInputPause?.id == id else { return }
+            secureInputPause = nil
+        }
+        notifyStateChanged()
+    }
+
     var sessionWakeEpoch: UInt64 = 0
     var sessionLaunchWakeEpoch: UInt64 = 0
     /// Set only after an owned held-key startup refusal has been fully cleaned up.
@@ -107,6 +127,7 @@ final class ServiceLifecycleCoordinator {
         var testSessionCapsRecovery: (() async throws -> Void)?
         var testSessionCapsPreparation: (() async throws -> Void)?
         var testSessionWakeReady: (() -> Bool)?
+        var testSessionWakeBlocker: (() -> String?)?
         var testSessionWakeWait: (() async -> Void)?
     #endif
 

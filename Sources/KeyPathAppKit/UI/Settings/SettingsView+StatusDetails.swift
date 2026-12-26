@@ -55,6 +55,8 @@ extension StatusSettingsTabView {
         if isIntentionallyDisabled {
             return .disabled
         }
+        // Also calm: nothing is wrong, and nothing here can end it.
+        if kanataManager.isPausedByMacOS { return .disabled }
 
         guard let context = systemContext, permissionSnapshot != nil else { return .checking }
 
@@ -87,7 +89,7 @@ extension StatusSettingsTabView {
         case .checking:
             "gear"
         case .disabled:
-            "power.circle.fill"
+            isIntentionallyDisabled ? "power.circle.fill" : "pause.circle.fill"
         }
     }
 
@@ -110,6 +112,7 @@ extension StatusSettingsTabView {
         if isIntentionallyDisabled {
             return String(localized: "KeyPath is Off")
         }
+        if kanataManager.isPausedByMacOS { return String(localized: "Paused by macOS") }
         guard let context = systemContext else { return String(localized: "Checking status…") }
         if !context.services.kanataRunning {
             return kanataServiceStatus
@@ -180,6 +183,15 @@ extension StatusSettingsTabView {
                 title: String(localized: "Keyboard remapping"),
                 message: String(localized: "Turned off. Flip the switch above to resume remapping."),
                 icon: "power",
+                level: .info
+            )
+        }
+
+        if kanataManager.isPausedByMacOS {
+            return StatusDetail(
+                title: String(localized: "Keyboard remapping"),
+                message: String(localized: "macOS is protecting a password or other secure typing. Your original keys work, and remapping comes back by itself."),
+                icon: "pause.circle",
                 level: .info
             )
         }

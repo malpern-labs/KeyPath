@@ -143,6 +143,13 @@ struct OnScreenSettingsTabView: View {
                 .disabled(!preferences.showSequenceHints && preferences.contextHUDDisplayMode == .none)
             }
             Divider()
+            SettingsToggleRow(
+                title: String(localized: "Always explain password fields"),
+                subtitle: String(localized: "macOS uses your original keys there. KeyPath normally says so only the first three times."),
+                isOn: $preferences.alwaysShowSecureInputBadge,
+                identifier: "settings-secure-input-badge"
+            )
+            Divider()
             SettingsDetailRow(
                 title: String(localized: "Hidden apps, shortcuts and alerts"), icon: "eye.slash",
                 action: String(localized: "More…"), identifier: "settings-on-screen-more"

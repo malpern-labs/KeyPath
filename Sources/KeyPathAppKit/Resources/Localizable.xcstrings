@@ -1204,6 +1204,38 @@
         }
       }
     },
+    "%@ is protecting what you type, so your original keys are active. If this stays after you finish typing a password, quit and reopen %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ is protecting what you type, so your original keys are active. If this stays after you finish typing a password, quit and reopen %2$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@が入力内容を保護しているため、元のキーが有効です。パスワードの入力後もこの状態が続く場合は、%2$@を終了して開き直してください。"
+          }
+        }
+      }
+    },
+    "%@ is protecting what you type, so your original keys are active. To remap here, turn off Secure Keyboard Entry in the %@ menu." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ is protecting what you type, so your original keys are active. To remap here, turn off Secure Keyboard Entry in the %2$@ menu."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@が入力内容を保護しているため、元のキーが有効です。ここでリマップを使うには、%2$@メニューの「セキュアキーボード入力」（Secure Keyboard Entry）をオフにしてください。"
+          }
+        }
+      }
+    },
     "%@ is reserved for Caps Lock" : {
       "localizations" : {
         "ja" : {
@@ -6247,6 +6279,16 @@
         }
       }
     },
+    "Always explain password fields" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パスワード欄で毎回説明を表示"
+          }
+        }
+      }
+    },
     "Always On" : {
       "localizations" : {
         "ja" : {
@@ -8066,16 +8108,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@製"
-          }
-        }
-      }
-    },
-    "M-x" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "M-x"
           }
         }
       }
@@ -21908,6 +21940,16 @@
         }
       }
     },
+    "KeyPath - Paused by macOS" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KeyPath - macOSにより一時停止中"
+          }
+        }
+      }
+    },
     "KeyPath - Running" : {
       "localizations" : {
         "ja" : {
@@ -24282,6 +24324,16 @@
         }
       }
     },
+    "M-x" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "M-x"
+          }
+        }
+      }
+    },
     "Mac (CAGS: Cmd on index)" : {
       "localizations" : {
         "en" : {
@@ -24328,6 +24380,26 @@
         }
       }
     },
+    "macOS is protecting a password or other secure typing. Your original keys work, and remapping comes back by itself." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOSがパスワードなどの入力を保護しています。元のキーはそのまま使え、リマッピングは自動的に再開します。"
+          }
+        }
+      }
+    },
+    "macOS is protecting what you type, so your original keys are active. Remapping comes back when it finishes." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOSが入力内容を保護しているため、元のキーが有効です。保護が終わるとリマッピングが再開します。"
+          }
+        }
+      }
+    },
     "macOS permission grants will remain." : {
       "localizations" : {
         "ja" : {
@@ -24351,6 +24423,16 @@
     },
     "macOS stopped keyboard capture because it timed out. Turn remapping back on in KeyPath." : {
 
+    },
+    "macOS uses your original keys there. KeyPath normally says so only the first three times." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パスワード欄ではmacOSが元のキーを使用します。通常、KeyPathの説明は最初の3回だけ表示されます。"
+          }
+        }
+      }
     },
     "Macro must include at least one output" : {
       "localizations" : {
@@ -28271,6 +28353,26 @@
         }
       }
     },
+    "Original keys here. macOS protects password fields." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ここでは元のキーが有効です。macOSがパスワード欄を保護しています。"
+          }
+        }
+      }
+    },
+    "Original keys while you type a password" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パスワードの入力中は元のキーが有効です"
+          }
+        }
+      }
+    },
     "OS" : {
       "localizations" : {
         "ja" : {
@@ -28798,6 +28900,16 @@
     },
     "Paused" : {
 
+    },
+    "Paused by macOS" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOSにより一時停止中"
+          }
+        }
+      }
     },
     "Payload too large: %@ bytes" : {
       "localizations" : {
@@ -31177,6 +31289,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "リマップがオフです。「状態」を開いて開始してから続けてください。"
+          }
+        }
+      }
+    },
+    "Remapping is paused" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リマッピングは一時停止中です"
           }
         }
       }
@@ -43209,6 +43331,7 @@
     },
     "You have the pattern: tap, hold, then combine. Rules is where you can discover what else KeyPath can make yours." : {
       "comment" : "Explanation of the Rules discovery handoff after the guided wins are complete.",
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -43220,6 +43343,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "タップ、長押し、そして組み合わせ。パターンはもう身につきました。「ルール」では、KeyPathでほかに何を自分好みにできるかを見つけられます。"
+          }
+        }
+      }
+    },
+    "You have the pattern: tap, hold, then combine. Rules is where you can discover what else KeyPath can make yours. In password fields, macOS always uses your original keys." : {
+      "comment" : "Explanation of the Rules discovery handoff after the guided wins are complete.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タップ、長押し、そして組み合わせ。パターンはもう身につきました。「ルール」では、KeyPathでほかに何を自分好みにできるかを見つけられます。パスワード欄では、macOSが常に元のキーを使用します。"
           }
         }
       }
@@ -43754,6 +43888,16 @@
     },
     "Your new timing is on. Hold A and tap I for a capital." : {
 
+    },
+    "Your original keys work at login and in password fields, where macOS doesn’t allow remapping." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOSがリマッピングを許可しないログイン画面とパスワード欄では、元のキーが使えます。"
+          }
+        }
+      }
     },
     "Your remappings will pause for a moment until KeyPath starts." : {
       "localizations" : {

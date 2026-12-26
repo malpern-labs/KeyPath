@@ -151,7 +151,9 @@ final class CapsWordCursorIndicator {
 }
 
 enum CapsWordCursorPlacement {
-    static func frame(at caret: CGRect, badge: CGSize, visibleScreens: [CGRect], primaryScreenTop: CGFloat) -> CGRect? {
+    static func frame(at caret: CGRect, badge: CGSize, visibleScreens: [CGRect], primaryScreenTop: CGFloat,
+                      gap: CGFloat = 16) -> CGRect?
+    {
         guard caret.height > 0, [caret.minX, caret.minY, caret.height, caret.width].allSatisfy(\.isFinite) else { return nil }
         // Accessibility measures from the top of the primary screen. AppKit measures from its bottom.
         let top = primaryScreenTop - caret.minY
@@ -160,8 +162,7 @@ enum CapsWordCursorPlacement {
               badge.width <= screen.width
         else { return nil }
 
-        // Keep clear of the line in editors whose AX caret bounds sit inside the glyphs.
-        let gap: CGFloat = 16
+        // The default gap keeps clear of the line in editors whose AX caret bounds sit inside the glyphs.
         let below = bottom - gap - badge.height
         let y = below >= screen.minY ? below : top + gap
         guard y + badge.height <= screen.maxY else { return nil }

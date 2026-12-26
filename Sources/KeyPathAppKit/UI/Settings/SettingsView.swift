@@ -139,7 +139,7 @@ struct StatusSettingsTabView: View {
                         // Action button when there are problems. Suppressed when the
                         // user has intentionally turned the service off — nothing is
                         // broken, so there's nothing to fix.
-                        if !isSystemHealthy, !isIntentionallyDisabled {
+                        if !isSystemHealthy, !isIntentionallyDisabled, !kanataManager.isPausedByMacOS {
                             Button(action: fixSystemIssues) {
                                 Label("Fix it", systemImage: "wand.and.stars")
                                     .font(.body.weight(.semibold))
@@ -479,7 +479,8 @@ struct StatusSettingsTabView: View {
             wizardSystemState: wizardSystemState,
             wizardIssues: wizardIssues,
             systemContext: systemContext,
-            intentionallyOff: isIntentionallyDisabled
+            intentionallyOff: isIntentionallyDisabled,
+            pausedByMacOS: kanataManager.isPausedByMacOS
         )
     }
 

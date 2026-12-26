@@ -56,7 +56,8 @@ enum SettingsSystemStatusRowsBuilder {
         wizardSystemState: WizardSystemState,
         wizardIssues: [WizardIssue],
         systemContext: SystemContext?,
-        intentionallyOff: Bool = false
+        intentionallyOff: Bool = false,
+        pausedByMacOS: Bool = false
     ) -> [SettingsSystemStatusRowModel] {
         var rows: [SettingsSystemStatusRowModel] = []
 
@@ -66,7 +67,7 @@ enum SettingsSystemStatusRowsBuilder {
         let serviceStatus: InstallationStatus = {
             if wizardSystemState == .initializing { return .inProgress }
             // The user turned remapping off with the switch: not a fault to fix.
-            if intentionallyOff { return .notStarted }
+            if intentionallyOff || pausedByMacOS { return .notStarted }
             if !daemonIssues.isEmpty {
                 return issueStatus(for: daemonIssues)
             }
@@ -80,6 +81,7 @@ enum SettingsSystemStatusRowsBuilder {
         }()
         let serviceMessage: String? = {
             if intentionallyOff, wizardSystemState != .initializing { return String(localized: "Turned off") }
+            if pausedByMacOS, wizardSystemState != .initializing { return String(localized: "Paused by macOS") }
             if serviceStatus != .completed {
                 return blockingPermissionIssue ?? daemonIssues.first?.title
             }

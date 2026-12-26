@@ -75,6 +75,8 @@ Previously granted Full Disk Access is not automatically revoked by this change.
 
 Remapping is unavailable in protected password-entry and Secure Input contexts. Normal password entry remains available through macOS; this version does not promise remapping in those contexts.
 
+To place its note beside a password field, KeyPath asks macOS where the focused field is. It does not read what the field contains.
+
 ---
 
 ## Where your data lives

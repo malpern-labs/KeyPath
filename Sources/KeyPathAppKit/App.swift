@@ -319,6 +319,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if !isHeadlessMode {
             setupMenuBarController()
             CapsWordCursorIndicator.shared.start()
+            if let manager = kanataManager {
+                SecureInputNoticeController.shared.start(
+                    lifecycle: manager.serviceLifecycleCoordinator,
+                    activeKeymapId: { manager.rulesManager.activeKeymapId }
+                )
+            }
             SplashView.PosterCache.warmIfNeeded()
             NSApp.activate()
         }
@@ -862,7 +868,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if let rulesManager = kanataManager?.rulesManager {
             menuBarController?.configure(
                 appStateController: MainAppStateController.shared,
-                ruleCollectionsManager: rulesManager
+                ruleCollectionsManager: rulesManager,
+                lifecycle: kanataManager?.serviceLifecycleCoordinator
             )
         }
 

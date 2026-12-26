@@ -529,12 +529,14 @@ extension ServiceLifecycleCoordinator {
             sessionWakeRecovery = (generation, recoveryID)
             publishRuntimeValidationState(report: nil)
             defer {
+                setSecureInputPause(false, recovery: recoveryID)
                 if sessionWakeRecovery?.id == recoveryID {
                     sessionWakeRecovery = nil
                     sessionWakeRecoveryRevision &+= 1
                     notifyStateChanged()
                 }
             }
+            setSecureInputPause(true, recovery: recoveryID)
             onWarning?(String(localized: "Remapping is paused during secure typing."))
             while IsSecureEventInputEnabled() {
                 guard sessionStartIsCurrent(generation), sessionApplication === application,
@@ -741,6 +743,7 @@ extension ServiceLifecycleCoordinator {
         sessionWakeRecoveryRevision &+= 1
         sessionWakeRecovery = (expectedGeneration, recoveryID)
         defer {
+            setSecureInputPause(false, recovery: recoveryID)
             if sessionWakeRecovery?.id == recoveryID {
                 sessionWakeRecovery = nil
                 sessionWakeRecoveryRevision &+= 1
@@ -766,6 +769,7 @@ extension ServiceLifecycleCoordinator {
                 sessionLastWakeSignalAt.map { $0 >= retirement } ?? false
             } ?? (sessionWakeEpoch != launchWakeEpoch))
             let blocker = signalled ? sessionWakeReadinessBlocker() : "wake-notification"
+            setSecureInputPause(blocker == "secure-input", recovery: recoveryID)
             if blocker != lastBlocker {
                 AppLogger.shared.info("[SessionRuntime] Wake recovery gate: \(blocker ?? "ready") elapsedMs=\(Int(Date().timeIntervalSince(recoveryStarted) * 1000))")
                 lastBlocker = blocker
@@ -852,6 +856,7 @@ extension ServiceLifecycleCoordinator {
 
     private func sessionWakeReadinessBlocker() -> String? {
         #if DEBUG
+            if let blocker = testSessionWakeBlocker { return blocker() }
             if let ready = testSessionWakeReady { return ready() ? nil : "test-not-ready" }
         #endif
         guard !IsSecureEventInputEnabled() else { return "secure-input" }

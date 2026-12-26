@@ -36,6 +36,11 @@ class KanataViewModel {
         manager.serviceLifecycleCoordinator.sessionCapsPaused
     }
 
+    /// macOS Secure Input is holding the keyboard and remapping resumes when it ends.
+    var isPausedByMacOS: Bool {
+        manager.serviceLifecycleCoordinator.secureInputPause != nil
+    }
+
     /// Emergency stop state
     var emergencyStopActivated: Bool = false
 
