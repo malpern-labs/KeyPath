@@ -49,6 +49,9 @@ if ! git -C "$REPO_ROOT" diff --quiet -- "${PUBLISH_PATHS[@]}" ||
     exit 1
 fi
 
+# A rule that public builds leave out has no public guide either.
+python3 "$REPO_ROOT/Scripts/check-held-rules.py"
+
 if [ ! -d "$GHPAGES_WORKTREE" ]; then
     echo "Creating gh-pages worktree..."
     git worktree add "$GHPAGES_WORKTREE" gh-pages

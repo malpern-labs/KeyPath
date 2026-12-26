@@ -23,6 +23,9 @@ final class WindowManagerMenuServiceTests: KeyPathTestCase {
         /// Suspends the command line tool, or the clock, until the test lets it go.
         var toolHangs: AsyncStream<Never>?
         var clockHangs = false
+        /// The slow retry goes on for as long as the app runs, so it waits forever unless a test sets this.
+        var onRetry: (() -> Void)?
+        var typesUSLetters = true
     }
 
     private actor Runner: SubprocessRunning {
@@ -48,6 +51,7 @@ final class WindowManagerMenuServiceTests: KeyPathTestCase {
 
     private var directory: URL!
     private var world: World!
+    private var defaults: IsolatedPreferenceDefaults!
     private var manager: RuleCollectionsManager!
     private var service: WindowManagerMenuService!
 
@@ -60,30 +64,14 @@ final class WindowManagerMenuServiceTests: KeyPathTestCase {
         self.world = world
 
         let defaults = try IsolatedPreferenceDefaults()
-        let collections = RuleCollectionStore.testStore(at: directory.appendingPathComponent("RuleCollections.json"))
-        let rules = CustomRulesStore.testStore(at: directory.appendingPathComponent("CustomRules.json"))
-        let configuration = ConfigurationService.sessionTestService(
-            configDirectory: directory.path, ruleCollectionStore: collections, customRulesStore: rules,
-            deviceSelectionStore: .testStore(at: directory.appendingPathComponent("DeviceSelections.json"))
-        )
-        let manager = RuleCollectionsManager(
-            ruleCollectionStore: collections, customRulesStore: rules, configurationService: configuration,
-            keymapPreferences: defaults.defaults,
-            preferencesService: PreferencesService(leaderDefaults: defaults.defaults, defaults: defaults.defaults),
-            installedPackTracker: InstalledPackTracker(fileURL: directory.appendingPathComponent("installed-packs.json")),
-            notificationCenter: NotificationCenter()
-        )
-        manager.onPrerequisiteSetup = { _, apply in await apply([ID.leaderKey]) }
-        manager.onRulesChanged = {
-            world.reloads += 1
-            return ReloadResult(success: true, response: nil, errorMessage: nil, disposition: .applied)
-        }
-        manager.onError = { XCTFail($0) }
+        self.defaults = defaults
+        let manager = makeManager(hiding: HeldRules.hidden)
         manager.ruleCollections = RuleCollectionCatalog().defaultCollections()
         manager.customRules = [CustomRule(input: "f18", action: .keystroke(key: "f19"), createdAt: Date(timeIntervalSince1970: 42))]
-        try await configuration.saveRuleState(
+        let collections = manager.ruleCollectionStore
+        try await manager.configurationService.saveRuleState(
             ruleCollections: manager.ruleCollections, customRules: manager.customRules,
-            collectionStore: collections, customStore: rules, preferenceDefaults: defaults.defaults
+            collectionStore: collections, customStore: manager.customRulesStore, preferenceDefaults: defaults.defaults
         )
         self.manager = manager
 
@@ -97,16 +85,22 @@ final class WindowManagerMenuServiceTests: KeyPathTestCase {
             isExecutable: { $0 == "/usr/local/bin/aerospace" },
             readText: { $0.hasSuffix("Spaceman/config.toml") ? world.spaceman : $0.hasSuffix("omniwm/settings.luau") ? "return {}" : "" },
             fileExists: { _ in false },
-            typesUSLetters: { true }
+            typesUSLetters: { world.typesUSLetters }
         )
         service = WindowManagerMenuService(
             access: access, runningApps: { world.running },
-            pause: { _ in
-                world.pauses += 1
-                if world.clockHangs {
+            pause: { duration in
+                let isRetry = duration == WindowManagerMenuService.retryPause
+                if isRetry, let onRetry = world.onRetry {
+                    world.onRetry = nil
+                    return onRetry()
+                }
+                if !isRetry { world.pauses += 1 }
+                if world.clockHangs || isRetry {
                     let (untilCancelled, open) = AsyncStream<Never>.makeStream()
                     for await _ in untilCancelled {}
                     withExtendedLifetime(open) {}
+                    try Task.checkCancellation()
                 }
                 world.onPause()
             },
@@ -122,9 +116,35 @@ final class WindowManagerMenuServiceTests: KeyPathTestCase {
         )
     }
 
+    /// KeyPath as a build that hides these rules would start it, on the same files.
+    private func makeManager(hiding hidden: Set<UUID>) -> RuleCollectionsManager {
+        let collections = RuleCollectionStore(
+            fileURL: directory.appendingPathComponent("RuleCollections.json"), catalog: RuleCollectionCatalog(hiding: hidden)
+        )
+        let rules = CustomRulesStore.testStore(at: directory.appendingPathComponent("CustomRules.json"))
+        let configuration = ConfigurationService.sessionTestService(
+            configDirectory: directory.path, ruleCollectionStore: collections, customRulesStore: rules,
+            deviceSelectionStore: .testStore(at: directory.appendingPathComponent("DeviceSelections.json"))
+        )
+        let manager = RuleCollectionsManager(
+            ruleCollectionStore: collections, customRulesStore: rules, configurationService: configuration,
+            keymapPreferences: defaults.defaults,
+            preferencesService: PreferencesService(leaderDefaults: defaults.defaults, defaults: defaults.defaults),
+            installedPackTracker: InstalledPackTracker(fileURL: directory.appendingPathComponent("installed-packs.json")),
+            notificationCenter: NotificationCenter()
+        )
+        manager.onPrerequisiteSetup = { _, apply in await apply([ID.leaderKey]) }
+        manager.onRulesChanged = { [world = world!] in
+            world.reloads += 1
+            return ReloadResult(success: true, response: nil, errorMessage: nil, disposition: .applied)
+        }
+        manager.onError = { XCTFail($0) }
+        return manager
+    }
+
     override func tearDown() async throws {
         if let directory { try? FileManager.default.removeItem(at: directory) }
-        (service, manager, world) = (nil, nil, nil)
+        (service, manager, world, defaults) = (nil, nil, nil, nil)
         try await super.tearDown()
     }
 
@@ -172,6 +192,8 @@ final class WindowManagerMenuServiceTests: KeyPathTestCase {
         for (keys, sends) in [
             ("d:h t:30 u:h", "lalt h"), (shiftH, "lsft lalt h"), ("d:rctl t:30 d:j t:30 u:j t:30 u:rctl", "rctl lctl lalt j"),
             ("d:1 t:30 u:1", "lalt 1"),
+            // Not in the menu, so nothing is sent but the Control key itself.
+            ("d:rctl t:30 d:h t:30 u:h t:30 u:rctl", "rctl"),
         ] {
             let result = try await typed(menu(keys))
             XCTAssertEqual(result, sends, keys)
@@ -220,6 +242,34 @@ final class WindowManagerMenuServiceTests: KeyPathTestCase {
         XCTAssertEqual(try savedRules(), saved)
     }
 
+    /// A public build opens the files of a local one, with the menu on and in the live config.
+    func testPublicBuildDropsTheMenuAndKeepsTheSavedRule() async throws {
+        await turnOn()
+        await apps([aeroSpace])
+        let config = { try String(contentsOfFile: self.manager.configurationService.configurationPath, encoding: .utf8) }
+        XCTAssertTrue(try config().contains(WindowManagerMenu.layer))
+        let local = manager.ruleCollections
+
+        let publicBuild = makeManager(hiding: [ID.windowManagerMenu])
+        await BackendCapabilityProfile.$testOverride.withValue(SessionBridgeTestFixture.profile) {
+            await publicBuild.bootstrap()
+            XCTAssertEqual(publicBuild.ruleCollections, local.filter { $0.id != ID.windowManagerMenu })
+            XCTAssertEqual((try? config())?.contains(WindowManagerMenu.layer), false)
+            let saved = await publicBuild.saveCustomRule(CustomRule(input: "f17", action: .keystroke(key: "f16")))
+            XCTAssertTrue(saved)
+        }
+        XCTAssertFalse(try config().contains(WindowManagerMenu.layer))
+
+        // The next local build has it on again, and the edit made in between.
+        manager = makeManager(hiding: HeldRules.hidden)
+        await BackendCapabilityProfile.$testOverride.withValue(SessionBridgeTestFixture.profile) {
+            await manager.bootstrap()
+        }
+        let byID = { (rules: [RuleCollection]) in rules.sorted { $0.id.uuidString < $1.id.uuidString } }
+        XCTAssertEqual(byID(manager.ruleCollections), byID(local))
+        XCTAssertEqual(manager.customRules.map(\.input).sorted(), ["f17", "f18"])
+    }
+
     func testSettingsThatCannotBeReadSaySoAndTakeTheMenuAway() async {
         await apps([spaceman])
         await turnOn()
@@ -243,6 +293,74 @@ final class WindowManagerMenuServiceTests: KeyPathTestCase {
         XCTAssertEqual(name, "Spaceman")
         XCTAssertTrue(reason.contains("2"), reason)
         XCTAssertNil(service.menu)
+    }
+
+    /// The retry runs in its own task, so wait for what it does.
+    private func wait(until done: @MainActor () -> Bool) async {
+        for _ in 0 ..< 1000 where !done() {
+            await Task.yield()
+            await service.refreshTask?.value
+        }
+    }
+
+    /// None of this was asked for by the person, so it stays quiet: `onError` fails the test.
+    func testChangesNobodyAskedForAreQuietKeepBackupsAndTryAgain() async throws {
+        await turnOn()
+        let backups = { try FileManager.default.contentsOfDirectory(atPath: self.directory.appendingPathComponent(".backups").path).sorted() }
+        let before = try backups()
+        XCTAssertFalse(before.isEmpty)
+        for _ in 0 ..< 3 {
+            await apps([aeroSpace])
+            await apps([])
+        }
+        XCTAssertEqual(try backups(), before, "Only the latest five are kept, so these must not push the person's out")
+
+        // AeroSpace answers only once it has its permission, which can take minutes.
+        let answer = world.aeroSpace
+        world.aeroSpace = nil
+        world.onRetry = { [world, service] in
+            guard case .unreadable = service?.status else { return XCTFail("Said nothing while waiting") }
+            world?.onRetry = { world?.aeroSpace = answer }
+        }
+        await apps([aeroSpace])
+        await wait { self.service.menu != nil }
+        XCTAssertEqual(service.menu?.appName, "AeroSpace")
+
+        // It loads new settings without a word; the menu catches up when it closes.
+        world.aeroSpace = answer?.replacingOccurrences(of: "alt-1", with: "alt-2")
+        service.layerChanged(WindowManagerMenu.layer)
+        await service.refreshTask?.value
+        XCTAssertEqual(service.menu?.rows.contains { $0.key == "1" }, true, "Not while its keys are held")
+        service.layerChanged("base")
+        await service.refreshTask?.value
+        XCTAssertEqual(service.menu?.rows.contains { $0.key == "2" }, true)
+
+        // A config edited by hand is never overwritten.
+        let config = URL(fileURLWithPath: manager.configurationService.configurationPath)
+        let managed = try Data(contentsOf: config)
+        let edited = Data("(defsrc a) (deflayer base b)".utf8)
+        try edited.write(to: config)
+        world.onRetry = { [service] in
+            XCTAssertEqual(service?.status, .unsaved(appName: "AeroSpace"))
+            XCTAssertNotNil(service?.menu)
+            XCTAssertEqual(try? Data(contentsOf: config), edited)
+            XCTAssertNotNil(try? managed.write(to: config))
+        }
+        await apps([])
+        await wait { self.service.menu == nil }
+        XCTAssertEqual(service.status, .notRunning)
+        XCTAssertNil(service.menu)
+    }
+
+    func testSpacemanMenuFollowsTheKeyboardLanguage() async {
+        await apps([spaceman])
+        await turnOn()
+        for letters in [false, true] {
+            world.typesUSLetters = letters
+            service.keyboardLanguageChanged()
+            await service.refreshTask?.value
+            XCTAssertEqual(service.menu != nil, letters)
+        }
     }
 
     /// KeyPath starts the person's rules after this, so it can't wait on another app.

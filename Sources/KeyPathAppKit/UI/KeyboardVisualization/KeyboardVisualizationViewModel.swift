@@ -119,6 +119,7 @@ class KeyboardVisualizationViewModel {
     /// Bumped by invalidateLayerMappings so a prebuild started earlier cannot
     /// install labels built from the old rules after the cache was cleared.
     @ObservationIgnored var prebuildGeneration = 0
+    @ObservationIgnored var prebuildTask: Task<Void, Never>?
 
     // MARK: - Optional Feature Collections
 

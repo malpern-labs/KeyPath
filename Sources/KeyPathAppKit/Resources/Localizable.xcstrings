@@ -22327,6 +22327,9 @@
     "KeyPath couldn’t save the Caps Word settings." : {
 
     },
+    "KeyPath couldn’t update the Leader Key menu for %@." : {
+
+    },
     "KeyPath couldn’t verify the comparison or settings. Check Home Row Mods before trying again." : {
 
     },
@@ -44295,6 +44298,9 @@
           }
         }
       }
+    },
+    "Your rules haven’t changed. KeyPath tries again when a rule changes or a window manager opens or quits." : {
+
     },
     "Your saved Keychain key is kept but unused. To use it, unset the variable and relaunch KeyPath." : {
       "localizations" : {

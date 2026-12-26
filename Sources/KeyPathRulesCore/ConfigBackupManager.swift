@@ -369,9 +369,10 @@ package struct RuleBackupSnapshot: Codable, Sendable {
         return snapshot
     }
 
-    package func decodedRules() throws -> (collections: [RuleCollection], customRules: [CustomRule]) {
+    package func decodedRules(hiding hidden: Set<UUID> = HeldRules.hidden) throws -> (collections: [RuleCollection], customRules: [CustomRule]) {
         struct Versioned: Decodable { let schemaVersion: Int; let collections: [RuleCollection] }
         let decoder = JSONDecoder()
+        let collections = HeldRules.split(collections, hiding: hidden).shown
         let decodedCollections: [RuleCollection]
         if let versioned = try? decoder.decode(Versioned.self, from: collections) {
             guard versioned.schemaVersion == 1 else { throw Failure.inconsistentSnapshot }

@@ -16,14 +16,20 @@ extension RuleCollectionsManager {
     }
 
     /// Put the running window manager's keys into the live config, or take them out.
-    /// The person's rules are read again first and saved exactly as they were.
+    /// The person's rules are read again first and saved exactly as they were. They
+    /// didn't ask for this, so a failure is returned, never announced.
     func applyWindowManagerMenu(_ menu: WindowManagerMenu?) async -> Bool {
         configurationService.windowManagerMenu = menu
-        return await withRuleMutation(failure: false) { [self] permit in
-            // Nothing to write before rules have loaded, or with the rule off.
-            guard ruleCollections.contains(where: { $0.id == RuleCollectionIdentifier.windowManagerMenu && $0.isEnabled }) else { return true }
-            guard let snapshot = await recoverAndSnapshotRuleState(mutationPermit: permit) else { return false }
-            return await commitRuleMutationResult(snapshot: snapshot, playsSound: false, mutationPermit: permit).success
+        do {
+            return try await withStagedRuleMutation { @MainActor [self] permit in
+                // Nothing to write before rules have loaded, or with the rule off.
+                guard ruleCollections.contains(where: { $0.id == RuleCollectionIdentifier.windowManagerMenu && $0.isEnabled }) else { return true }
+                try await recoverRuleState(mutationPermit: permit)
+                return await commitRuleMutationResult(snapshot: snapshotRuleState(), automatic: true, mutationPermit: permit).success
+            }
+        } catch {
+            AppLogger.shared.warn("⚠️ [WindowManagers] Menu not saved: \(error.localizedDescription)")
+            return false
         }
     }
 
@@ -324,7 +330,7 @@ extension RuleCollectionsManager {
                                   packRecord: InstalledPackTracker.RecordChange? = nil,
                                   reloadHandler: (@MainActor @Sendable () async -> ReloadResult)? = nil,
                                   resolvesMappingConflicts: Bool = true,
-                                  playsSound: Bool = true,
+                                  automatic: Bool = false,
                                   mutationPermit: ConfigurationOperationGate.Permit) async -> SaveResult
     {
         let preparedLeaderPreference = pendingLeaderKeyPreference ?? preferencesService.leaderKeyPreference
@@ -350,7 +356,7 @@ extension RuleCollectionsManager {
             preferenceChanges: preferenceChanges,
             leaderKeyPreference: leaderPreferenceBefore == nil ? nil : preparedLeaderPreference,
             resolvesMappingConflicts: resolvesMappingConflicts,
-            playsSound: playsSound,
+            automatic: automatic,
             reloadHandler: skipReload ? nil : (reloadHandler ?? onRulesChanged)
         )
         pendingLeaderKeyPreference = nil
@@ -373,7 +379,11 @@ extension RuleCollectionsManager {
                 )
             }
             refreshLayerIndicatorState()
-            reportFailure(result.error, context: failureContext, detail: preferenceRecoveryDetail)
+            if automatic {
+                AppLogger.shared.warn("⚠️ [Rules] Automatic save failed: \(result.error?.localizedDescription ?? "unknown")")
+            } else {
+                reportFailure(result.error, context: failureContext, detail: preferenceRecoveryDetail)
+            }
             return result
         }
         ruleSaves += 1

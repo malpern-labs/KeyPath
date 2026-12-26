@@ -75,6 +75,8 @@ extension KeyboardVisualizationViewModel {
         iconClearTasks.removeAll()
         layerMapTask?.cancel()
         layerMapTask = nil
+        prebuildTask?.cancel()
+        prebuildTask = nil
         layerPreviewTask?.cancel()
         layerPreviewTask = nil
         appContextObservationTask?.cancel()

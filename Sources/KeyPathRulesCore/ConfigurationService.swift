@@ -406,7 +406,8 @@ public final class ConfigurationService {
         shortcutListGenerationInput: ShortcutListGenerationInput? = nil,
         deviceSelections: [DeviceSelection]? = nil,
         restoringBackupContent: String? = nil,
-        restoringManagedBackup: Bool = false
+        restoringManagedBackup: Bool = false,
+        keepsBackup: Bool = true
     ) async throws -> RuleWrite {
         try await operationGate.withOperation(using: mutationPermit) { @MainActor [self] permit in
             guard packRecord == nil || deviceSelections == nil else {
@@ -465,7 +466,7 @@ public final class ConfigurationService {
             }
             // Capture a coherent source/config revision while holding the operation lease.
             // A requested restore must have a safety backup before replacing current rules.
-            let backedUp = ConfigBackupManager(configPath: configurationPath).createPreEditBackup(
+            let backedUp = keepsBackup && ConfigBackupManager(configPath: configurationPath).createPreEditBackup(
                 generationPreferences: RuleBackupPreferences(defaults: preferenceDefaults ?? RecoverableRuleWrite.PreferenceDefaults.canonical)
             )
             if restoringBackupContent != nil, !backedUp {

@@ -10,8 +10,9 @@ use. Tiling window managers come first. This is separate from KeyPath's own Wind
 - Show the shortcuts the app really has: its defaults plus the person's own changes.
 - Keep the menu as consistent as possible from one app to the next.
 - Read and display only. Editing an app's config from KeyPath may come later.
-- Before this is offered in the public catalog, turning it on finds conflicting shortcuts and has the person
-  resolve them.
+- Public builds leave it out until (a) turning it on finds conflicting shortcuts and helps the person resolve them,
+  and (b) Micah has used it with a real window manager for a while. Micah's own Mac keeps it. How that works is in
+  [the 1.7 plan](keypath-1.7.md#held-back-from-the-public-release).
 
 ## Proposed
 

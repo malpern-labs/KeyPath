@@ -100,9 +100,10 @@ package actor RuleCollectionStore {
     /// configuration that was generated from an intentionally minimal source
     /// revision.
     package func loadForMutation() throws -> [RuleCollection] {
-        let data: Data
+        var data: Data
         do { data = try Data(contentsOf: fileURL) }
         catch let error as NSError where error.domain == NSCocoaErrorDomain && error.code == NSFileReadNoSuchFileError { return [] }
+        data = HeldRules.split(data, hiding: catalog.hidden).shown
         if let versioned = try? decoder.decode(VersionedCollections.self, from: data) {
             return versioned.collections
         }
@@ -116,7 +117,7 @@ package actor RuleCollectionStore {
 
         let data: Data
         do {
-            data = try Data(contentsOf: fileURL)
+            data = try HeldRules.split(Data(contentsOf: fileURL), hiding: catalog.hidden).shown
         } catch {
             AppLogger.shared.log(
                 "⚠️ [RuleCollectionStore] Failed to read file: \(error). Falling back to defaults."
@@ -271,8 +272,11 @@ package actor RuleCollectionStore {
         try encodedCollections(collections).write(to: fileURL, options: .atomic)
     }
 
+    /// A saved rule that this build leaves out stays in the file, for a build that has it.
     package func encodedCollections(_ collections: [RuleCollection]) throws -> Data {
-        try encoder.encode(VersionedCollections(schemaVersion: Self.currentSchemaVersion, collections: collections))
+        let encoded = try encoder.encode(VersionedCollections(schemaVersion: Self.currentSchemaVersion, collections: collections))
+        guard !catalog.hidden.isEmpty, fileManager.fileExists(atPath: fileURL.path) else { return encoded }
+        return try HeldRules.adding(HeldRules.split(Data(contentsOf: fileURL), hiding: catalog.hidden).held, to: encoded)
     }
 
     package var persistenceURL: URL {

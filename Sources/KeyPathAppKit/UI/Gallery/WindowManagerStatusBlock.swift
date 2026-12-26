@@ -24,6 +24,9 @@ struct WindowManagerStatusBlock: View {
             case let .unreadable(appName, reason):
                 Label("KeyPath can’t read \(appName)’s shortcuts, so there’s no menu for it.", systemImage: "exclamationmark.triangle")
                 detail(reason)
+            case let .unsaved(appName):
+                Label("KeyPath couldn’t update the Leader Key menu for \(appName).", systemImage: "exclamationmark.triangle")
+                detail(String(localized: "Your rules haven’t changed. KeyPath tries again when a rule changes or a window manager opens or quits."))
             }
             if reading.menu != nil, !services.preferences.contextHUDDisplayMode.showsShortcutList {
                 Text("The shortcut list is off, so the full shortcuts won’t appear when you open the menu.")

@@ -49,6 +49,8 @@ struct WindowManagerReader {
     /// The settings file, watched for changes.
     let settingsPath: @MainActor (WindowManagerAccess) async throws -> String
     let read: @MainActor (_ settingsPath: String, _ version: String?, WindowManagerAccess) async throws -> Reading
+    /// Its shortcuts depend on the keyboard language in use.
+    var followsKeyboardLanguage = false
 
     static let all = [aeroSpace, spaceman, omniWM]
 
@@ -80,7 +82,8 @@ struct WindowManagerReader {
             }
             let shortcuts = try SpacemanShortcuts.read(settings: access.readText(path).map(TOMLDocument.init))
             return Reading(shortcuts: shortcuts, note: builtInNote("Spaceman", SpacemanShortcuts.builtInVersion, version))
-        }
+        },
+        followsKeyboardLanguage: true
     )
 
     static let omniWM = WindowManagerReader(

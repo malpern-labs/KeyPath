@@ -1,6 +1,5 @@
-@testable import KeyPathAppKit
 import KeyPathCore
-import KeyPathRulesCore
+@testable import KeyPathRulesCore
 import XCTest
 
 @MainActor

@@ -140,6 +140,10 @@ if [ "$DRY_RUN" = false ]; then
     fi
 fi
 
+# Public builds leave held rules out, so the notes and guides must not promise one.
+# Runs with --no-doctor and in a dry run too.
+python3 "$SCRIPT_DIR/check-held-rules.py"
+
 # Captured before the version bump below, so only edits made outside this
 # script trigger the uncommitted-changes prompt.
 UNCOMMITTED_BEFORE_BUMP=$(git status --short --untracked-files=no 2>/dev/null)
