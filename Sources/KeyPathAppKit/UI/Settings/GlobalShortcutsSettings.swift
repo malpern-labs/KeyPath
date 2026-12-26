@@ -32,6 +32,7 @@ struct GlobalShortcutsSettings: View {
                     }
                     .settingsAction()
                     .accessibilityIdentifier("settings-global-shortcuts-restore")
+                    .padding(.leading, SettingsDesign.cardInset)
                 }
             }
         }
