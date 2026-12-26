@@ -8,7 +8,7 @@ title: General settings
 Open KeyPath → Settings → General.
 
 - **Startup:** enable **Launch at login** to make your mappings available after you sign in. If macOS asks for approval, use **Open Login Items**. Turning it off does not stop your current session.
-- Under **Leader Key**, set **Keep Navigation active** to **While held** or **One key**. With **One key**, release the Leader and press a Navigation key. **Leader hold delay** sets how long it takes to activate Navigation. With active sequences on Space, Tab or Backtick, Navigation stays active while held. Releasing Leader on its own starts a sequence. A quick tap still types normally.
+- **Leader Key** options have moved to [Settings → Rules → Leader Key]({{ '/guides/leader-key/' | relative_url }}), next to the key itself.
 - **Advanced:** choose **Details…** beside Logs & Diagnostics or **Inspect…** beside Virtual Keys. Choose **Done** to return. In **Scripts & Links**, you can forget approvals even when the feature is off. Development builds also expose Experimental settings.
 
 ## Choose what appears on screen

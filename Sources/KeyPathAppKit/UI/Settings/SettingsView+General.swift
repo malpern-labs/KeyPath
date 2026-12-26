@@ -25,7 +25,6 @@ struct GeneralSettingsTabView: View {
             VStack(alignment: .leading, spacing: SettingsDesign.sectionGap) {
                 LaunchAtLoginSettingsSection()
                 UpdatesSettingsSection()
-                LeaderKeySettingsSection()
                 SettingsSection(title: String(localized: "Advanced")) {
                     SettingsCard {
                         VStack(alignment: .leading, spacing: SettingsDesign.rowGap) {

@@ -162,6 +162,17 @@ final class MediumViewSnapshotTests: ScreenshotTestCase {
         )
     }
 
+    func testLeaderNavigationOptions() throws {
+        let suite = "LeaderNavigationOptions.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let view = LeaderNavigationOptions()
+            .environment(MockFactories.kanataViewModel())
+            .environment(\.services, ServiceContainer(preferences: PreferencesService(defaults: defaults)))
+            .padding(20)
+        assertScreenshot(of: view, size: CGSize(width: 560, height: 320), named: "leader-navigation-options")
+    }
+
     func testLayerPresetPickerSymbol() {
         let catalog = RuleCollectionCatalog()
         let collections = catalog.defaultCollections()

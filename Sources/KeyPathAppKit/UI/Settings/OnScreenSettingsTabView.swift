@@ -226,12 +226,11 @@ private struct OnScreenDisplayCard<Picture: View>: View {
     let isSelected: Bool
     let select: () -> Void
     @ViewBuilder let picture: Picture
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         VStack(spacing: 0) {
             Button(action: select) {
-                backdrop
+                SettingsPictureBackdrop()
                     .frame(height: 160)
                     .overlay { picture.allowsHitTesting(false).accessibilityHidden(true) }
                     .saturation(isOn ? 1 : 0.3)
@@ -262,16 +261,6 @@ private struct OnScreenDisplayCard<Picture: View>: View {
         .clipShape(RoundedRectangle(cornerRadius: SettingsDesign.cornerRadius))
         .overlay(RoundedRectangle(cornerRadius: SettingsDesign.cornerRadius)
             .strokeBorder(isSelected ? Color.accentColor : SettingsDesign.groupStroke, lineWidth: isSelected ? 2.5 : 1))
-    }
-
-    /// A stand-in desktop, so the overlay's transparency is visible.
-    private var backdrop: some View {
-        LinearGradient(
-            colors: scheme == .dark
-                ? [Color(red: 0.13, green: 0.18, blue: 0.32), Color(red: 0.30, green: 0.18, blue: 0.36)]
-                : [Color(red: 0.72, green: 0.84, blue: 0.98), Color(red: 0.93, green: 0.82, blue: 0.93)],
-            startPoint: .topLeading, endPoint: .bottomTrailing
-        )
     }
 }
 

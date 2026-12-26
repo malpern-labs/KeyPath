@@ -5872,6 +5872,16 @@
         }
       }
     },
+    "After I hold %@, Navigation stays on" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を長押しした後のナビゲーション"
+          }
+        }
+      }
+    },
     "After KeyPath saves the change, you can test Caps Lock against a practice menu here." : {
       "localizations" : {
         "en" : {
@@ -16846,6 +16856,16 @@
         }
       }
     },
+    "For one key" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次の1キーだけ有効"
+          }
+        }
+      }
+    },
     "For the capital P, hold A and tap P." : {
 
     },
@@ -17869,6 +17889,16 @@
         }
       }
     },
+    "Hold %@ for Navigation. Release it without pressing another key to start a sequence." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を長押しするとナビゲーションが使えます。他のキーを押さずに離すとシーケンスが始まります。"
+          }
+        }
+      }
+    },
     "Hold %@ → W → %@" : {
       "localizations" : {
         "en" : {
@@ -18385,16 +18415,6 @@
         }
       }
     },
-    "Hold Leader for Navigation. Release it without pressing another key to start a sequence." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "リーダーキーを長押しするとナビゲーションが使えます。他のキーを押さずに離すとシーケンスが始まります。"
-          }
-        }
-      }
-    },
     "Hold Leader for Neovim-style motions inside approved terminal apps: h/j/k/l arrows, w/b word jumps, 0/$ line ends, undo, yank, and put. App-scoped — it activates only in terminals and coexists with the other Navigation rules." : {
       "localizations" : {
         "ja" : {
@@ -18829,6 +18849,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "仕組み"
+          }
+        }
+      }
+    },
+    "How long before %@ turns Navigation on." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を押してからナビゲーションが有効になるまでの時間です。"
           }
         }
       }
@@ -21182,16 +21212,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "現在の設定を維持"
-          }
-        }
-      }
-    },
-    "Keep Navigation active" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ナビゲーションの有効期間"
           }
         }
       }
@@ -27395,16 +27415,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "片手で押さえ、もう片方の手で操作します。**F**を長押しすると右手のショートカット、**J**を長押しすると左手のショートカットが使えます。"
-          }
-        }
-      }
-    },
-    "One key" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "次の1キー"
           }
         }
       }
@@ -42762,22 +42772,22 @@
         }
       }
     },
-    "While held" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "押している間"
-          }
-        }
-      }
-    },
     "While Held" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "長押し中"
+          }
+        }
+      }
+    },
+    "While I hold it" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "押している間だけ有効"
           }
         }
       }
