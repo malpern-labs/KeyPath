@@ -69,9 +69,24 @@ Seen on screen December 25, in a macOS 27.3 VM with signed builds:
 - All of it survived a relaunch. Holding F sent the Hold action and tapping G typed g.
 - App names and icons were missing on added rows, the keycap, the rules drawer and the hover card. Fixed the same day.
 
+Also seen on screen December 25, in a macOS 27.3 VM (signed `41747ffd7`, then `e7c06b56f` with the fixes below; keys sent by the VM):
+
+- Triple Tap is unavailable until Double Tap exists. With both set, one, two and three taps on F typed f, x and y. Taps about 260 ms apart or slower stayed single taps, as the 200 ms window intends.
+- Double Tap's remove button does nothing while Triple Tap exists. Removing Triple Tap, then Double Tap, deleted the rule. Two undos brought both back.
+- As a Hold: a URL opened in Safari, a folder opened in Finder, a script ran, and Nav was active only while K was held. The tap stayed in every case.
+- All six keys were identical after a relaunch, and the URL still opened.
+
+Fixed from that run, with tests:
+
+- A script picked in the Mapper saved while scripts were off, so the key did nothing. The only message was a notification, which needs permission. The Mapper now asks to allow scripts first, as Quick Launcher does.
+- Added folder and script rows read “Folder” and “Script”. They now show the name.
+- The action picker was taller than the keyboard window at its default size, so Go to Layer could not be reached by scrolling. 1.6 has this too.
+
 Still open:
 
-- Signed check of Triple Tap, and of a URL, folder, script and layer as an added action.
+- A physical keyboard.
+- A native speaker's read of the Japanese.
+- A long web address wraps in the large output keycap.
 
 ## Input Capture Experiment
 
