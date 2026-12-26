@@ -876,58 +876,6 @@ class ConfigurationServiceTests: KeyPathTestCase {
         XCTAssertTrue(safeContent.contains("esc"), "Safe config should use escape key")
     }
 
-    func testRepairConfiguration_MissingDefcfg() async throws {
-        let brokenConfig = """
-        (defsrc caps)
-        (deflayer base esc)
-        """
-        let errors = ["missing defcfg section"]
-        let mappings = [KeyMapping(input: "caps", action: .keystroke(key: "esc"))]
-
-        let repairedConfig = try await configService.repairConfiguration(
-            config: brokenConfig,
-            errors: errors,
-            mappings: mappings
-        )
-
-        XCTAssertTrue(repairedConfig.contains("(defcfg"), "Repaired config should have defcfg")
-        XCTAssertTrue(
-            repairedConfig.contains("process-unmapped-keys yes"),
-            "Repaired config should have safe defaults"
-        )
-        XCTAssertFalse(
-            repairedConfig.contains("danger-enable-cmd"),
-            "Repaired config must never grant cmd execution — the engine is built without the cmd feature (#879)"
-        )
-    }
-
-    func testRepairConfiguration_MismatchedLengths() async throws {
-        let brokenConfig = """
-        (defcfg
-          process-unmapped-keys yes
-        )
-        (defsrc caps a b)
-        (deflayer base esc)
-        """
-        let errors = ["mismatch in defsrc and deflayer lengths"]
-        let mappings = [
-            KeyMapping(input: "caps", action: .keystroke(key: "esc")),
-            KeyMapping(input: "a", action: .keystroke(key: "x"))
-        ]
-
-        let repairedConfig = try await configService.repairConfiguration(
-            config: brokenConfig,
-            errors: errors,
-            mappings: mappings
-        )
-
-        // Should regenerate from mappings
-        XCTAssertTrue(repairedConfig.contains("caps"), "Should contain all mappings")
-        XCTAssertTrue(repairedConfig.contains("a"), "Should contain all mappings")
-        XCTAssertTrue(repairedConfig.contains("esc"), "Should contain all layer keys")
-        XCTAssertTrue(repairedConfig.contains("x"), "Should contain all layer keys")
-    }
-
     // MARK: - Fork Config Generation Tests
 
     func testForkAliasGeneration_ShiftedOutput() {

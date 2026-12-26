@@ -14,15 +14,6 @@ struct ExperimentalSettingsSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: SettingsDesign.sectionGap) {
-            // AI Config Section
-            SettingsCard {
-                VStack(alignment: .leading, spacing: 12) {
-                    SettingsSectionHeader(title: String(localized: "AI Config Generation"), icon: "sparkles", color: .purple)
-
-                    AIConfigGenerationSettingsSection()
-                }
-            }
-
             // Plugins Section
             if !PluginManager.shared.plugins.isEmpty {
                 ForEach(PluginManager.shared.plugins.map(PluginWrapper.init)) { wrapper in

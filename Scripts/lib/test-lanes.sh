@@ -16,7 +16,7 @@ keypath_test_lane_filter() {
             echo "KeyPathSnapshotTests|Snapshot"
             ;;
         cli|command|commands)
-            echo "CLI|Command|Facade|PackageManager|AIConfigGeneration"
+            echo "CLI|Command|Facade|PackageManager"
             ;;
         config|configuration|kanata)
             echo "Config|KanataFormat|Golden|MapperKanataFormat|HomeRowModsConfig|GenericPackConfig|SimpleMods"

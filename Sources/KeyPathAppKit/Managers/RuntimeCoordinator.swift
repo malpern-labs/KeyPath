@@ -127,7 +127,6 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
 
     let configurationManager: ConfigurationManager
     let diagnosticsManager: DiagnosticsManager
-    let configRepairService: ConfigRepairService
 
     let configurationService: ConfigurationService
 
@@ -171,7 +170,6 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
     init(
         injectedConfigurationService: ConfigurationService? = nil,
         injectedRuleCollectionsManager: RuleCollectionsManager? = nil,
-        configRepairService: ConfigRepairService? = nil,
         preferencesTabOpener: @escaping (Notification.Name, [AnyHashable: Any]?) -> Void = { name, userInfo in
             openPreferencesTab(name, userInfo: userInfo)
         },
@@ -240,9 +238,6 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
                                            pid: report.map { Int($0.pid) })
             }
         )
-
-        // Initialize ConfigRepairService
-        self.configRepairService = configRepairService ?? AnthropicConfigRepairService()
 
         // Initialize ConfigReloadCoordinator
         configReloadCoordinator = ConfigReloadCoordinator(
@@ -771,38 +766,6 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
     }
 
     // MARK: - Kanata Arguments Builder
-
-    // MARK: - AI Configuration Repair
-
-    /// Attempt to repair a broken config using the AI service
-    /// - Parameters:
-    ///   - config: The broken config content
-    ///   - errors: Validation error messages from Kanata
-    /// - Returns: Repaired config string if successful
-    /// - Throws: KeyPathError if repair fails or no API key configured
-    func attemptAIRepair(config: String, errors: [String]) async throws -> String {
-        AppLogger.shared.log("🤖 [RuntimeCoordinator] Starting AI config repair")
-
-        // Check API key availability
-        guard KeychainService.shared.hasClaudeAPIKey else {
-            throw KeyPathError.configuration(.repairFailed(reason: String(localized: "No Claude API key configured. Add one in Settings → Experimental → AI Config Generation.")))
-        }
-
-        // Get current mappings for context (helps AI understand intent)
-        let mappings = keyMappings
-
-        AppLogger.shared.log("🤖 [RuntimeCoordinator] Calling AI service with \(errors.count) errors and \(mappings.count) mappings")
-
-        // Call AI service
-        let repairedConfig = try await configRepairService.repairConfig(
-            config: config,
-            errors: errors,
-            mappings: mappings
-        )
-
-        AppLogger.shared.log("✅ [RuntimeCoordinator] AI repair completed")
-        return repairedConfig
-    }
 
     // MARK: - SaveCoordinatorDelegate
 

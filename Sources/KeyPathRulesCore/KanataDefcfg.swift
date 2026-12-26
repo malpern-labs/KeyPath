@@ -12,8 +12,8 @@
 /// future emitter needs the line back, the engine build, this type, and the
 /// DefcfgEmitterLintTests guard must change together, deliberately.
 ///
-/// The named factories below (`standard`, `minimalSafe`, `validationWrapper`,
-/// `repairFallback`) encode the *intentional* differences between emitters so the
+/// The named factories below (`standard`, `minimalSafe`, `validationWrapper`)
+/// encode the *intentional* differences between emitters so the
 /// variation is explicit rather than accidental.
 public struct KanataDefcfg: Sendable, Equatable {
     /// `process-unmapped-keys yes|no`.
@@ -129,7 +129,7 @@ public extension KanataDefcfg {
     /// Intentionally omits repeat tuning — recovery must never fail validation on
     /// optional tuning.
     ///
-    /// Currently renders identically to `validationWrapper` and `repairFallback`;
+    /// Currently renders identically to `validationWrapper`;
     /// the separate names preserve the option to diverge and document the distinct
     /// call sites.
     static let minimalSafe = KanataDefcfg(
@@ -140,13 +140,6 @@ public extension KanataDefcfg {
     /// which are not standalone and need minimal `defcfg`/`defsrc` context.
     /// Renders identically to `minimalSafe` today; see that profile's note.
     static let validationWrapper = KanataDefcfg(
-        processUnmappedKeys: true
-    )
-
-    /// Minimal header injected by rule-based repair when a config is missing its
-    /// `defcfg` entirely. Renders identically to `minimalSafe` today; see that
-    /// profile's note.
-    static let repairFallback = KanataDefcfg(
         processUnmappedKeys: true
     )
 }
