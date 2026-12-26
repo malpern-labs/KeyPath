@@ -46,6 +46,8 @@ struct SaveResult {
     let reloadResult: ReloadResult?
 
     let recoveryResult: SaveRecoveryResult
+    /// Records removed because this save left the pack's own rules off.
+    var packsTurnedOff: [InstalledPackRecord] = []
 
     static func success(mappings: [KeyMapping], reloadResult: ReloadResult) -> SaveResult {
         SaveResult(success: true, error: nil, mappings: mappings, reloadResult: reloadResult, recoveryResult: .notAttempted)
@@ -259,10 +261,14 @@ final class SaveCoordinator {
                     do {
                         manager.dedupeRuleCollectionsInPlace()
                         manager.onBeforeSave?()
+                        // Each pass: a clash settled below can turn off another pack.
+                        // Choosing keyboards changes no rules, and cannot share a write with packs.
+                        let packs = deviceSelections == nil
+                            ? await manager.recordingPacksTurnedOff(in: packRecord) : (change: packRecord, turnedOff: [])
                         staged = try await configurationService.stageRuleState(
                             ruleCollections: manager.ruleCollections, customRules: manager.customRules,
                             collectionStore: manager.ruleCollectionStore, customStore: manager.customRulesStore,
-                            mutationPermit: permit, packRecord: packRecord,
+                            mutationPermit: permit, packRecord: packs.change,
                             preferenceDefaults: manager.preferencesService.persistenceDefaults,
                             preferenceChanges: preferenceChanges,
                             leaderKeyPreference: leaderKeyPreference,
@@ -284,7 +290,7 @@ final class SaveCoordinator {
                         saveStatus = .success
                         scheduleStatusReset()
                         return SaveResult(success: true, error: nil, mappings: manager.enabledMappings(),
-                                          reloadResult: result, recoveryResult: .notAttempted)
+                                          reloadResult: result, recoveryResult: .notAttempted, packsTurnedOff: packs.turnedOff)
                     } catch {
                         if resolvesMappingConflicts, staged == nil, reload == nil,
                            await manager.resolveMappingConflictInMemory(error, depth: conflictDepth, mutationPermit: permit)

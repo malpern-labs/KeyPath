@@ -963,6 +963,7 @@ extension RuleCollectionsManager {
     struct RemapUndo: Sendable {
         let before: RuleStateSnapshot
         let after: RuleStateSnapshot
+        let packsTurnedOff: [InstalledPackRecord]
     }
 
     struct RemapSaveOutcome: Sendable {
@@ -994,7 +995,7 @@ extension RuleCollectionsManager {
         guard let persistedRules = try? await customRulesStore.rulesInPersistenceFormat(after.customRules)
         else { return RemapSaveOutcome(saved: true, undo: nil) }
         after.customRules = persistedRules
-        let undo = before != after ? RemapUndo(before: before, after: after) : nil
+        let undo = before != after ? RemapUndo(before: before, after: after, packsTurnedOff: result.packsTurnedOff) : nil
         return RemapSaveOutcome(saved: true, undo: undo)
     }
 
@@ -1017,8 +1018,14 @@ extension RuleCollectionsManager {
                 return false
             }
             refreshLayerIndicatorState()
+            // A leftover record of a pack that was already off stays gone.
+            let on = Set(collections.filter(\.isEnabled).map(\.id))
+            let packs = undo.packsTurnedOff.filter { record in
+                PackRegistry.pack(id: record.packID)?.associatedCollectionID.map(on.contains) == true
+            }
             return await commitRuleMutationResult(
-                snapshot: current, resolvesMappingConflicts: false, mutationPermit: permit
+                snapshot: current, packRecord: .init(tracker: installedPackTracker, restoring: packs),
+                resolvesMappingConflicts: false, mutationPermit: permit
             ).success
         }
     }
