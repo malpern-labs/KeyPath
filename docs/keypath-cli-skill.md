@@ -133,6 +133,14 @@ keypath-cli pack configure <slug> --setting timing.holdDelay=250 --apply  # Chan
 
 Pack names use slugs: `vim-navigation`, `home-row-mods`, `caps-lock-to-escape`, etc.
 
+### App settings
+```bash
+keypath-cli settings list --json         # On-screen keyboard, hints, sounds, updates…: value now, choices
+keypath-cli settings get overlay-opacity
+keypath-cli settings set overlay-opacity=80 key-labels=words   # Checked one by one; stops at the first refusal
+```
+Settings need KeyPath.app running (exit 6 if it isn't). `scripts` can be turned off here, but only a person can turn it on.
+
 ### Layers
 ```bash
 keypath-cli layer list --json           # List defined layers

@@ -43,7 +43,31 @@ enum RuntimeControlHandler {
                                    manager: manager)
         case .reload, .layer, .layers, .changeLayer, .hrmStats, .resetHrmStats:
             return await engine(request, manager: manager)
+        case .settings, .changeSetting:
+            return await settings(request, manager: manager)
         }
+    }
+
+    static func settings(_ request: RuntimeControl.Request, manager: RuntimeCoordinator) async -> RuntimeControl.Response {
+        let settings = await AppSettings.forApp(manager)
+        let answer: [RuntimeControl.Setting]
+        var problem: String?
+        do {
+            if request.operation == .settings {
+                answer = settings.list()
+            } else {
+                let parts = (request.argument ?? "").split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+                guard parts.count == 2 else { throw AppSettings.Problem(message: "Give a setting as name=value.") }
+                answer = try await [settings.set(parts[0], to: parts[1])]
+            }
+        } catch {
+            answer = []
+            problem = error.localizedDescription
+        }
+        var response = await response(ok: problem == nil, operation: request.operation,
+                                      status: manager.currentRuntimeStatusInternal(), lastError: problem)
+        response.settings = answer
+        return response
     }
 
     /// Engine commands for the CLI, sent on the app's own connection: the

@@ -20,6 +20,7 @@ public struct KeyPathCLI: AsyncParsableCommand {
             Pack.self,
             Service.self,
             Config.self,
+            Settings.self,
             System.self,
             Export.self,
             Import.self,

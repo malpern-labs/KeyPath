@@ -37,6 +37,79 @@ final class CLISetupTests: XCTestCase {
         XCTAssertGreaterThan(count, 50, "The options themselves weren't found")
     }
 
+    /// Every setting takes each value it lists, keeps it, and refuses anything else.
+    /// A new `PreferencesService` setting fails here until the command line has it.
+    @MainActor
+    func testEveryAppSettingCanBeListedAndSet() async throws {
+        let suite = "AppSettings-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let preferences = PreferencesService(leaderDefaults: defaults, defaults: defaults, notificationCenter: NotificationCenter())
+        var (login, shortcuts, scripts) = (false, true, true)
+        @MainActor final class Saves { var work = true }
+        let saves = Saves()
+        var sound = (id: SoundProfile.off.id, volume: Float(0.7))
+        let settings = await AppSettings(preferences: preferences, defaults: defaults, services: .init(
+            loginItem: { login }, setLoginItem: { login = $0 },
+            globalShortcuts: { shortcuts }, setGlobalShortcuts: { shortcuts = $0 },
+            sound: { sound }, setSound: { sound.id = $0.id }, setVolume: { sound.volume = $0 },
+            scripts: { scripts }, stopScripts: { scripts = false },
+            selectKeyboardLayout: { defaults.set($0, forKey: LayoutPreferences.layoutIdKey) },
+            applyLeaderTiming: { if saves.work { preferences.stageShortcutListGenerationInput($0) }; return saves.work },
+            applyKeymap: { _, _ in saves.work }
+        ))
+
+        // These act on the real updater or on shared flags, so only their listing is checked.
+        let readOnlyHere: Set = ["check-for-updates", "install-updates", "update-channel", "learning-tips", "scripts"]
+        for setting in settings.list() {
+            let range = setting.choices.first.flatMap { choice -> [String]? in
+                let ends = choice.split(separator: "-").map(String.init)
+                return setting.choices.count == 1 && ends.count == 2 && ends.allSatisfy { Int($0) != nil } ? ends : nil
+            }
+            if range == nil, !setting.choices.isEmpty, setting.name != "neovim-topics" {
+                XCTAssertTrue(setting.choices.contains(setting.value), "\(setting.name) is “\(setting.value)”")
+            }
+            guard !readOnlyHere.contains(setting.name) else { continue }
+            for value in range ?? (setting.choices.isEmpty ? ["com.example.one,com.example.two", "none"] : setting.choices) {
+                let changed = try await settings.set(setting.name, to: value)
+                XCTAssertEqual(changed.value, value, setting.name)
+                XCTAssertEqual(settings.list().first { $0.name == setting.name }?.value, value, setting.name)
+            }
+            if !setting.choices.isEmpty { await refused { _ = try await settings.set(setting.name, to: "nonsense") } }
+        }
+        _ = try await settings.set("scripts", to: "off")
+        XCTAssertFalse(scripts)
+        await refused { _ = try await settings.set("scripts", to: "on") }
+        await refused { _ = try await settings.set("no-such-setting", to: "on") }
+        saves.work = false
+        for change in [("leader-hold-delay", "450"), ("leader-keeps-navigation", "while-held"), ("letter-layout", LogicalKeymap.all[0].id)] {
+            let before = settings.list()
+            await refused { _ = try await settings.set(change.0, to: change.1) }
+            XCTAssertEqual(settings.list(), before, "\(change.0) changed although it wasn't saved")
+        }
+
+        let elsewhere = [
+            "contextHUDHoldDelayCustomMs": "leader-hold-delay sets it", "leaderKeyPreference": "the Leader Key collection's options",
+            "accessibilityTestMode": "for testing KeyPath", "secureInputBadgeCount": "a counter", "overlayHiddenHintShowCount": "a counter",
+            "hintsSuppressedForApp": "not saved", "kindaVimLeaderHUDMode": "does nothing"
+        ]
+        let covered = Set(settings.settings.compactMap(\.preference)).union(elsewhere.keys)
+        let stored = Mirror(reflecting: preferences).children.compactMap(\.label).filter { $0.hasPrefix("_") && !$0.hasPrefix("_$") }.map { String($0.dropFirst()) }
+            .filter { !$0.hasPrefix("suppress") }
+        XCTAssertGreaterThan(stored.count, 15)
+        XCTAssertEqual(Set(stored).subtracting(covered), [], "The command line can't change these")
+    }
+
+    @MainActor
+    private func refused(_ change: () async throws -> Void, line: UInt = #line) async {
+        do {
+            try await change()
+            XCTFail("Should have been refused", line: line)
+        } catch {
+            XCTAssertFalse(error.localizedDescription.isEmpty, line: line)
+        }
+    }
+
     /// The real program, from nothing to a working setup, in a home folder of its own.
     /// Each step says what it should print or refuse; a refusal must change nothing.
     func testTheRealProgramSetsUpKeyPath() throws {
@@ -74,7 +147,8 @@ final class CLISetupTests: XCTestCase {
             ("collection enable home-row-arrows", "both use: f"),
             ("pack install window-snapping", "needs one of these turned on first"),
             ("pack install window-snapping --enable-required", "needs one of these turned on first"),
-            ("pack install no-such-pack", "not found")
+            ("pack install no-such-pack", "not found"),
+            ("settings set key-labels=words", "KeyPath.app")
         ] {
             try program.refuses(command, saying: reason)
         }

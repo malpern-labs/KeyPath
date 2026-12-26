@@ -11,7 +11,7 @@ final class CommandStructureTests: XCTestCase {
 
     func testRootHasExpectedSubcommands() {
         let names = subcommandNames(of: KeyPathCLI.self)
-        for expected in ["rule", "collection", "layer", "pack", "service", "config", "system", "export", "import", "help-topics", "completions"] {
+        for expected in ["rule", "collection", "layer", "pack", "service", "config", "settings", "system", "export", "import", "help-topics", "completions"] {
             XCTAssertTrue(names.contains(expected), "Missing subcommand: \(expected). Found: \(names)")
         }
     }
