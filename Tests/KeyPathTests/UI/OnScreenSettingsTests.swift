@@ -73,6 +73,10 @@ struct OnScreenSettingsTests {
             ("Keys with several actions", "nav", .macBookUS, { preferences.overlayHidesActionLegends.toggle() })
         ]
         #expect(PhysicalLayout.all.flatMap(\.keys).allSatisfy { $0.keyCode != 49 || $0.label != "?" }, "The space bar is blank")
+        for layout in PhysicalLayout.all {
+            let words: KeyLabelStyle? = layout.id == PhysicalLayout.macBookUS.id ? .text : nil
+            #expect(KeyLabelStyle.automatic.resolved(for: layout.id) == words, "Only the US MacBook starts with words: \(layout.id)")
+        }
         for (name, layer, layout, change) in settings {
             let before = try await picture(layer, layout)
             #expect(try await difference(before, picture(layer, layout)) == 0, "\(name) has no steady picture to compare")
