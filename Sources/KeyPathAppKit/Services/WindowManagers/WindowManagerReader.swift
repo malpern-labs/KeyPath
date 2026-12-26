@@ -6,22 +6,26 @@ import KeyPathRulesCore
 @MainActor
 struct WindowManagerAccess {
     var home: String
+    var environment: [String: String]
     var runner: any SubprocessRunning
     var isExecutable: @MainActor (String) -> Bool
     /// Nil when there is no file. Throws when there is one that can't be read.
     var readText: @MainActor (String) throws -> String?
+    var fileExists: @MainActor (String) -> Bool
     /// Whether letter keys type what a US keyboard's do.
     var typesUSLetters: @MainActor () -> Bool
 
     static var live: Self {
         Self(
             home: NSHomeDirectory(),
+            environment: ProcessInfo.processInfo.environment,
             runner: SubprocessRunner.shared,
             isExecutable: { FileManager.default.isExecutableFile(atPath: $0) },
             readText: { path in
                 guard FileManager.default.fileExists(atPath: path) else { return nil }
                 return try String(contentsOfFile: path, encoding: .utf8)
             },
+            fileExists: { FileManager.default.fileExists(atPath: $0) },
             typesUSLetters: {
                 let keys = ["a", "h", "j", "k", "l", "m", "q", "w", "y", "z", "minus", "equal", "slash", "grave"]
                 let codes = keys.compactMap(KanataKeyCodeMap.keyCode)
@@ -46,7 +50,7 @@ struct WindowManagerReader {
     let settingsPath: @MainActor (WindowManagerAccess) async throws -> String
     let read: @MainActor (_ settingsPath: String, _ version: String?, WindowManagerAccess) async throws -> Reading
 
-    static let all = [aeroSpace, spaceman]
+    static let all = [aeroSpace, spaceman, omniWM]
 
     static let aeroSpace = WindowManagerReader(
         bundleID: "bobko.aerospace",
@@ -75,12 +79,41 @@ struct WindowManagerReader {
                 throw WindowManagerReadError(String(localized: "Spaceman’s shortcuts follow your keyboard’s language, and KeyPath can show them only for a US keyboard."))
             }
             let shortcuts = try SpacemanShortcuts.read(settings: access.readText(path).map(TOMLDocument.init))
-            let known = SpacemanShortcuts.builtInVersion
-            let note = version == known ? nil
-                : String(localized: "KeyPath knows the built-in shortcuts of Spaceman \(known). You have \(version ?? "?"), so some may differ.")
-            return Reading(shortcuts: shortcuts, note: note)
+            return Reading(shortcuts: shortcuts, note: builtInNote("Spaceman", SpacemanShortcuts.builtInVersion, version))
         }
     )
+
+    static let omniWM = WindowManagerReader(
+        bundleID: "com.barut.OmniWM",
+        name: "OmniWM",
+        settingsPath: { access in
+            let base = access.environment["XDG_CONFIG_HOME"].flatMap { $0.hasPrefix("/") ? $0 : nil } ?? "\(access.home)/.config"
+            return "\(base)/omniwm/settings.luau"
+        },
+        read: { path, version, access in
+            guard let settings = try access.readText(path) else {
+                throw WindowManagerReadError(String(localized: "KeyPath can’t find OmniWM’s settings file, settings.luau. OmniWM 0.9 and later creates it."))
+            }
+            let (shortcuts, areBuiltIn) = try OmniWMShortcuts.read(settings: settings)
+            let script = (path as NSString).deletingLastPathComponent + "/init.luau"
+            var notes: [String] = []
+            if areBuiltIn, let note = builtInNote("OmniWM", OmniWMShortcuts.builtInVersion, version) { notes.append(note) }
+            if access.fileExists(script) {
+                notes
+                    .append(
+                        String(
+                            localized: "You also have an init.luau file, which KeyPath can’t read. Shortcuts you add there aren’t in the menu. If one replaces a shortcut from Settings, that menu key does what init.luau says."
+                        )
+                    )
+            }
+            return Reading(shortcuts: shortcuts, note: notes.isEmpty ? nil : notes.joined(separator: "\n"))
+        }
+    )
+
+    private static func builtInNote(_ name: String, _ known: String, _ version: String?) -> String? {
+        version == known ? nil
+            : String(localized: "KeyPath knows the built-in shortcuts of \(name) \(known). You have \(version ?? "?"), so some may differ.")
+    }
 
     private static func runAeroSpace(_ arguments: [String], _ access: WindowManagerAccess) async throws -> String {
         let places = [

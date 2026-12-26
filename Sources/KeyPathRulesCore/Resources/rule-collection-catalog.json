@@ -893,11 +893,12 @@
       "targetLayer" : "tiling-menu"
     },
     "name" : "Window Manager Shortcuts",
-    "summary" : "See and use AeroSpace’s or Spaceman’s own shortcuts from the Leader Key. KeyPath reads the app’s settings file and never changes it.",
+    "summary" : "See and use AeroSpace’s, OmniWM’s or Spaceman’s own shortcuts from the Leader Key. KeyPath reads the app’s settings file and never changes it.",
     "tags" : [
       "window",
       "tiling",
       "aerospace",
+      "omniwm",
       "spaceman",
       "shortcuts"
     ],

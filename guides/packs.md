@@ -116,7 +116,7 @@ Window Snapping uses the same macOS permission you granted in Setup.
 
 ### Window Manager Shortcuts
 
-If you use AeroSpace or Spaceman, Leader then Z lists that app's own shortcuts while it is running. KeyPath reads the app's settings file and never changes it.
+If you use AeroSpace, OmniWM or Spaceman, Leader then Z lists that app's own shortcuts while it is running. KeyPath reads the app's settings file and never changes it.
 
 [Full guide &rarr;]({{ '/guides/window-manager-shortcuts/' | relative_url }})
 

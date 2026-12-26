@@ -12,7 +12,7 @@ struct WindowManagerStatusBlock: View {
             case .off:
                 Text("Turn this on to let KeyPath read your window manager’s settings file and show its shortcuts.")
             case .notRunning:
-                Text("AeroSpace and Spaceman aren’t running. Open one to add its menu to the Leader Key.")
+                Text("AeroSpace, OmniWM and Spaceman aren’t running. Open one to add its menu to the Leader Key.")
             case let .showing(menu):
                 row(String(localized: "Window manager"), menu.appName)
                 row(String(localized: "Shortcuts in the menu"), menu.rows.count.formatted())

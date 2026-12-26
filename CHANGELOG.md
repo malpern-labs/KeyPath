@@ -12,11 +12,11 @@ Versioning once public release tags are established.
 - **Try It.** Add a Hold, Double Tap or Triple Tap in the Mapper, then practice
   it on an on-screen key that shows what the real one would do. Nothing is sent,
   opened or run.
-- **Window Manager Shortcuts.** If you use AeroSpace or Spaceman, Leader → Z now
-  lists the shortcuts you have there while the app is running. Press a key to use
-  one, and see the full shortcut beside it, so you learn them as you go. It's off
-  until you turn it on, because KeyPath reads the app's settings file. It never
-  changes it.
+- **Window Manager Shortcuts.** If you use AeroSpace, OmniWM or Spaceman,
+  Leader → Z now lists the shortcuts you have there while the app is running.
+  Press a key to use one, and see the full shortcut beside it, so you learn them
+  as you go. It's off until you turn it on, because KeyPath reads the app's
+  settings file. It never changes it.
 
 ### Fixed
 
