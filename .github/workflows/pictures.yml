@@ -21,8 +21,10 @@ on:
 permissions:
   contents: read
 
+# Every label starts this workflow. The label is in the group so that adding a
+# different one can't cancel a render in progress.
 concurrency:
-  group: pictures-${{ github.event.pull_request.number || github.ref }}
+  group: pictures-${{ github.event.pull_request.number || github.ref }}-${{ github.event.label.name }}
   cancel-in-progress: true
 
 jobs:
