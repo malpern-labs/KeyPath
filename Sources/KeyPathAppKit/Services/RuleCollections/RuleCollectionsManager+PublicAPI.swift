@@ -553,7 +553,6 @@ extension RuleCollectionsManager {
         }
     }
 
-    /// Update a single-key picker collection's selected output and regenerate its mapping
     /// Backup Caps Lock's choice is what you press, not what it sends.
     private static func backupCapsLockMapping(pressing choice: String, description: String) -> KeyMapping {
         let caps = KeyAction.keystroke(key: "caps")
@@ -569,6 +568,7 @@ extension RuleCollectionsManager {
         }
     }
 
+    /// Update a single-key picker collection's selected output and regenerate its mapping
     func updateCollectionOutput(id: UUID, output: String) async {
         await withRuleMutation(failure: ()) { [self] permit in
             guard let snapshot = await recoverAndSnapshotRuleState(mutationPermit: permit) else { return }
@@ -628,14 +628,19 @@ extension RuleCollectionsManager {
 
     /// Update a layer preset picker collection's selected preset
     func updateCollectionLayerPreset(id: UUID, presetId: String) async {
-        let rule = ruleCollections.first { $0.id == id } ?? RuleCollectionCatalog().defaultCollections().first { $0.id == id }
-        if var configuration = rule?.configuration, rule?.isEnabled == false {
-            configuration.updateSelectedPreset(presetId)
-            _ = await toggleCollectionResult(id: id, isEnabled: true, bypassOwnershipCheck: true, configurationOverride: configuration)
-            return
-        }
-        _ = await updateCollectionSettings(id: id) { rule in
-            rule.configuration.updateSelectedPreset(presetId)
+        await withRuleMutation(failure: ()) { [self] permit in
+            guard await recoverAndSnapshotRuleState(mutationPermit: permit) != nil else { return }
+            let rule = ruleCollections.first { $0.id == id } ?? RuleCollectionCatalog().defaultCollections().first { $0.id == id }
+            if var configuration = rule?.configuration, rule?.isEnabled == false {
+                configuration.updateSelectedPreset(presetId)
+                _ = await toggleCollectionResult(
+                    id: id, isEnabled: true, bypassOwnershipCheck: true, configurationOverride: configuration, mutationPermit: permit
+                )
+                return
+            }
+            _ = await updateCollectionSettings(id: id, mutationPermit: permit) { rule in
+                rule.configuration.updateSelectedPreset(presetId)
+            }
         }
     }
 
