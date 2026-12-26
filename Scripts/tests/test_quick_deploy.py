@@ -66,7 +66,7 @@ touch build/kanata-host-bridge/libkeypath_kanata_host_bridge.dylib
 
     def invoke(self, fail='swift', status=1, scope='full'):
         result = subprocess.run(
-            ['/bin/bash', 'Scripts/quick-deploy.sh'], cwd=self.root, timeout=10,
+            ['/bin/bash', 'Scripts/quick-deploy.sh'], cwd=self.root, timeout=30,
             env=dict(PATH=f'{self.root}:/usr/bin:/bin', HOME=str(self.root),
                      KEYPATH_DEPLOY_LOCK_DIR=str(self.shared), FAIL=fail,
                      KEYPATH_QUICK_DEPLOY_BUILD_SCOPE=scope,

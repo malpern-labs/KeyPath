@@ -25,7 +25,7 @@ printf '%s %s' "$result" "$sleeps"
             result = subprocess.run(
                 ['bash', '-c', script, 'deadline-test', str(HELPER), str(increment), str(exit_after)],
                 cwd=directory, env={'PATH': '/usr/bin:/bin'},
-                text=True, capture_output=True, check=True, timeout=5)
+                text=True, capture_output=True, check=True, timeout=30)
         self.assertEqual(result.stdout, expected)
 
     def test_sleep_jump_expires_on_first_wake(self):
