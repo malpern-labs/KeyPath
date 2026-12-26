@@ -225,6 +225,8 @@ if [ "$DRY_RUN" = true ]; then
         echo "   ${STEP}. Refresh keyboard detection data"
         STEP=$((STEP + 1))
     fi
+    echo "   ${STEP}. Run the picture tests"
+    STEP=$((STEP + 1))
     if [ "$SKIP_NOTARIZE" = true ]; then
         echo "   ${STEP}. Build/sign KeyPath without notarization (dry-run only)"
     else
@@ -270,6 +272,12 @@ fi
 git fetch -q origin master
 if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/master)" ]; then
     echo "❌ HEAD is not origin/master. Release from an up-to-date master: git pull --ff-only" >&2
+    git checkout -q -- "$INFO_PLIST"
+    exit 1
+fi
+
+# Also run with --no-doctor: nothing else checks the pictures before a release.
+if ! ./Scripts/release-picture-tests.sh; then
     git checkout -q -- "$INFO_PLIST"
     exit 1
 fi
