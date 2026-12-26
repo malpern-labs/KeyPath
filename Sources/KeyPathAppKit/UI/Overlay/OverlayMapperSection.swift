@@ -250,7 +250,9 @@ struct OverlayMapperSection: View {
                     MapperStatusLine(
                         message: viewModel.statusMessage,
                         isError: viewModel.statusIsError,
-                        onUndo: viewModel.statusWaitsForAnswer ? viewModel.undoLastRemap : nil,
+                        practice: viewModel.isPracticing ? viewModel.tryIt : nil,
+                        onTryIt: viewModel.isPracticing ? nil : viewModel.tryIt.map { tryIt in { viewModel.startPractice(tryIt) } },
+                        onUndo: viewModel.statusWaitsForAnswer && viewModel.statusOffersUndo ? viewModel.undoLastRemap : nil,
                         onDismiss: viewModel.statusWaitsForAnswer ? { viewModel.dismissStatus() } : nil
                     )
 

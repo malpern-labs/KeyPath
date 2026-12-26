@@ -7,6 +7,12 @@ Versioning once public release tags are established.
 
 ## [Unreleased]
 
+### Added
+
+- **Try It.** Add a Hold, Double Tap or Triple Tap in the Mapper, then practice
+  it on an on-screen key that shows what the real one would do. Nothing is sent,
+  opened or run.
+
 ### Fixed
 
 - **Saving a rule while you type no longer drops a letter.** A key still

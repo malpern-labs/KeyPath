@@ -199,23 +199,48 @@ final class MapperCombinationTests: KeyPathTestCase {
                 var actual = try await typing(fixture)
                 XCTAssertEqual(actual, withBehavior, "\(place): added. \(vm.statusMessage ?? "")")
 
-                // Turning a pack off is said until it is answered; a plain save is not.
+                // A new behavior offers practice, and says which pack it turned off.
                 let packsOn = Set(fixture.manager.ruleCollections.filter(\.isEnabled).map(\.id))
                 let turnedOff = packsBefore.filter { !packsOn.contains($0.id) }
                 if !turnedOff.isEmpty { placesWherePacksTurnedOff.insert(fixture.place) }
-                // The drawer refreshes the key as soon as the save lands.
-                vm.setInputFromKeyClick(keyCode: 3, inputLabel: "f", outputLabel: "f")
-                XCTAssertNotNil(vm.statusMessage, place)
-                XCTAssertEqual(vm.statusWaitsForAnswer, !turnedOff.isEmpty, "\(place): \(vm.statusMessage ?? "")")
+                /// The drawer refreshes the key as soon as the save lands.
+                @MainActor func refresh() {
+                    vm.setInputFromKeyClick(keyCode: 3, inputLabel: "f", outputLabel: "f")
+                    vm.reloadStoredBehavior(kanataManager: fixture.coordinator)
+                }
+                refresh()
+                XCTAssertTrue(vm.statusWaitsForAnswer, "\(place): \(vm.statusMessage ?? "")")
+                let tryIt = try XCTUnwrap(vm.tryIt, place)
+                XCTAssertEqual(tryIt.behavior, behavior, place)
+                XCTAssertEqual(tryIt.actions[tryIt.goal].kanataOutput, action, place)
                 for pack in turnedOff {
                     XCTAssertEqual(vm.statusMessage?.contains(pack.name), true, place)
                 }
+                let configBeforePractice = fixture.config
+                vm.startPractice(tryIt)
+                refresh()
+                XCTAssertTrue(vm.isPracticing && vm.statusOffersUndo, "\(place): practice keeps Undo in reach")
+                XCTAssertEqual(fixture.config, configBeforePractice, place)
                 vm.showTransientStatus("Remap undone")
                 XCTAssertFalse(vm.statusWaitsForAnswer, "\(place): a newer message must not offer to undo")
+                XCTAssertNil(vm.tryIt, "\(place): a newer message ends practice")
+
+                // On request, practice has no change to undo, and saving again does not offer it.
+                vm.startPractice(tryIt)
+                XCTAssertTrue(vm.isPracticing && !vm.statusOffersUndo, place)
+                await vm.save(kanataManager: fixture.coordinator)
+                XCTAssertNil(vm.tryIt, "\(place): nothing new was added")
+                vm.startPractice(tryIt)
+                vm.setInputFromKeyClick(keyCode: 5, inputLabel: "g", outputLabel: "g")
+                XCTAssertNil(vm.tryIt, "\(place): another key ends practice")
+                refresh()
 
                 let saveUndo = try XCTUnwrap(undo, place)
                 var undone = await fixture.manager.undoRemap(saveUndo)
                 XCTAssertTrue(undone, place)
+                vm.startPractice(tryIt)
+                refresh()
+                XCTAssertNil(vm.tryIt, "\(place): practice ends when the behavior is gone")
                 actual = try await typing(fixture)
                 XCTAssertEqual(actual, before, "\(place): add undone")
                 XCTAssertEqual(fixture.config, configBefore, "\(place): add undone")
