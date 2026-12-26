@@ -207,7 +207,9 @@ final class MapperCombinationTests: KeyPathTestCase {
                 vm.setInputFromKeyClick(keyCode: 3, inputLabel: "f", outputLabel: "f")
                 XCTAssertNotNil(vm.statusMessage, place)
                 XCTAssertEqual(vm.statusWaitsForAnswer, !turnedOff.isEmpty, "\(place): \(vm.statusMessage ?? "")")
-                for pack in turnedOff { XCTAssertEqual(vm.statusMessage?.contains(pack.name), true, place) }
+                for pack in turnedOff {
+                    XCTAssertEqual(vm.statusMessage?.contains(pack.name), true, place)
+                }
                 vm.showTransientStatus("Remap undone")
                 XCTAssertFalse(vm.statusWaitsForAnswer, "\(place): a newer message must not offer to undo")
 

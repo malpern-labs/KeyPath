@@ -150,7 +150,9 @@ final class SessionRuntimeEnvironmentTests: XCTestCase {
             causes.append(reason)
         }
         // One second of the worker's 5 ms timer.
-        for tick in 0 ..< 200 { XCTAssertTrue(observer.checkWhileIdle(now: Double(tick) * 0.005)) }
+        for tick in 0 ..< 200 {
+            XCTAssertTrue(observer.checkWhileIdle(now: Double(tick) * 0.005))
+        }
         XCTAssertTrue((8 ... 11).contains(reads), "\(reads)")
 
         reads = 0

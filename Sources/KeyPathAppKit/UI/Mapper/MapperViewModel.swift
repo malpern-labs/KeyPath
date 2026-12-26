@@ -30,7 +30,10 @@ class MapperViewModel {
     @ObservationIgnored var undoLastRemap: (() -> Void)?
     /// Whether the message on screen waits for Undo or Dismiss. Any newer
     /// message replaces it, so Undo never belongs to an older change.
-    var statusWaitsForAnswer: Bool { statusMessage != nil && statusMessage == lastingStatus }
+    var statusWaitsForAnswer: Bool {
+        statusMessage != nil && statusMessage == lastingStatus
+    }
+
     var currentLayer: String = "base"
     var availableLayers: [String] = ["base", "nav"]
     /// Selected app for launch action (nil = normal key output)
