@@ -148,6 +148,15 @@ public struct WizardSummaryPage: View {
                 .font(.title2.weight(.semibold))
                 .foregroundColor(.primary)
 
+            // The tour closes this page after a moment and says the same on its last step.
+            if !startsTourOnCompletion {
+                Text("Your original keys work at login and in password fields, where macOS doesn’t allow remapping.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 380)
+            }
+
             Button(startsTourOnCompletion ? "Start Tour" : (opensKeyboardOnCompletion ? "Show Keyboard" : "Close Setup")) {
                 onDismiss()
             }

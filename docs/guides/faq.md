@@ -6,14 +6,11 @@ description: Frequently asked questions about KeyPath
 
 # Frequently Asked Questions
 
-> **Note (2026-10-31):** This page describes the retired privileged stack in places.
-> The session runtime replaced it; see [overview.md](../architecture/overview.md) and ADR-045.
-
 ## General
 
 ### What macOS version is required?
 
-macOS 15.0 (Sequoia) or later on an Apple Silicon (M-series) Mac. Intel Macs are not supported.
+macOS 27 on an Apple Silicon (M-series) Mac. KeyPath 1.0.1 was the last version for earlier systems. Intel Macs are not supported.
 
 ### Do I need an internet connection?
 
@@ -25,31 +22,34 @@ Yes! KeyPath is open source under the MIT License. You can view the source code,
 
 ## Installation & Setup
 
-### Why does KeyPath need a privileged helper?
+### Does KeyPath install a driver, helper or background service?
 
-The privileged helper is used to install and manage LaunchDaemon services and system binaries without requiring repeated password prompts. This ensures KeyPath can reliably manage system-level components.
-
-### Where is the Kanata binary installed?
-
-KeyPath installs Kanata to `/Library/KeyPath/bin/kanata` for stable TCC (Transparency, Consent, and Control) permissions. This system location ensures consistent permission handling.
-
-### Can I use my own Kanata binary?
-
-Yes! If you have Kanata installed via Homebrew or another method, KeyPath can use it. However, the bundled Developer ID signed binary is recommended for best compatibility and security.
+No. Remapping runs inside your signed-in session, started by KeyPath.app, so keep KeyPath open. Version 1.0.1 installed a driver and a helper; see [Move from KeyPath 1.0.1](../../guides/upgrading-from-1-0-1.md).
 
 ## Usage
 
-### Why doesn't the GUI create CGEvent taps directly?
+### Do my remaps work in password fields?
 
-The LaunchDaemon (root process) owns the event taps to avoid conflicts and prevent lockups. This architecture ensures reliable operation even if the GUI crashes.
+No. macOS protects password fields with Secure Input, which stops apps like KeyPath from seeing or changing what you type. Your original keys work there, and remapping comes back by itself when you leave the field. The same applies at login and on the lock screen.
+
+If you use an alternative layout such as Colemak through KeyPath, password fields use your Mac's own layout. To have the layout there too, choose it in **System Settings → Keyboard → Input Sources** and set KeyPath's keymap to **System**.
+
+KeyPath shows a short note beside a password field the first three times, or every time if KeyPath provides your layout. To always see it, turn on **Settings → On Screen → Always explain password fields**.
+
+### Why does KeyPath say "Paused by macOS"?
+
+An app is using Secure Input. Usually it is a password field, and the pause ends when you leave it. If it lasts more than about ten seconds elsewhere, KeyPath names the app when macOS reports it.
+
+- **Terminal or iTerm2:** turn off **Secure Keyboard Entry** in the app's menu to use your remaps there.
+- **Another app:** finish or close its password prompt. If the pause stays, quit and reopen that app.
+
+### Why not use a driver so remaps work everywhere?
+
+A keyboard driver can remap password fields, but it needs administrator access, extra approvals in System Settings and a background service with deep access to your keyboard. KeyPath chose the simpler setup with one permission.
 
 ### How do I uninstall KeyPath?
 
-1. Open KeyPath
-2. Choose **File → Uninstall KeyPath…**
-3. Confirm the admin prompt
-
-This removes all components including services, binaries, and configuration files.
+Open **Settings → Repair/Remove → Uninstall KeyPath…**, then choose **Back Up and Uninstall**. See [Uninstall KeyPath](../../guides/uninstall.md).
 
 ### Can I edit the config file directly?
 
@@ -82,24 +82,16 @@ command-line tool.
 
 ### Keys aren't remapping
 
-1. **Check status indicator** - Look for green checkmarks in the app
-2. **Verify permissions** - Ensure KeyPath is on in Device Control and Data Access (Accessibility before macOS 27), then quit and reopen KeyPath
-3. **Use Fix Issues** - Click "Fix Issues" button in the app
-4. **Check logs** - `tail -f /var/log/com.keypath.kanata.stdout.log`
+1. **Check the menu bar.** "Paused by macOS" means an app is protecting what you type; see above.
+2. **Open Settings → Status.** It says whether remapping is running and offers **Fix it** when something is wrong.
+3. **Check the permission.** KeyPath must be on in Device Control and Data Access (Accessibility before macOS 27). Then quit and reopen KeyPath.
+4. **Read the log:** `tail -f ~/Library/Logs/KeyPath/keypath-debug.log`
 
-### Setup wizard won't complete
+### Setup won't finish
 
-1. Check for conflicting processes (Karabiner, other Kanata instances)
-2. Verify permissions are granted in System Settings
-3. Check logs for specific error messages
-4. Try restarting the app and running the wizard again
-
-### Service keeps crashing
-
-1. Check logs: `tail -f /var/log/com.keypath.kanata.stdout.log`
-2. Verify config syntax is valid
-3. Use the "Fix Issues" button in the wizard
-4. Check for conflicts with other remappers
+1. Quit other keyboard remappers, such as Karabiner-Elements or a separate Kanata.
+2. Check KeyPath's permission in System Settings.
+3. Choose **File → Set Up KeyPath…** again.
 
 ### Emergency stop
 

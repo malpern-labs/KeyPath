@@ -22,6 +22,13 @@ final class KanataViewModelTests: KeyPathTestCase {
         assertObserved({ viewModel.capsPausedMessage }, changing: {
             manager.serviceLifecycleCoordinator.sessionCapsPaused = nil
         }, from: "Selected keyboard disconnected", to: nil)
+        let recovery = UUID()
+        assertObserved({ viewModel.isPausedByMacOS }, changing: {
+            manager.serviceLifecycleCoordinator.setSecureInputPause(true, recovery: recovery)
+        }, from: false, to: true)
+        assertObserved({ viewModel.isPausedByMacOS }, changing: {
+            manager.serviceLifecycleCoordinator.setSecureInputPause(false, recovery: recovery)
+        }, from: true, to: false)
     }
 
     func testRepeatedRuntimeErrorCanPresentAgainWithoutClearingStatus() throws {

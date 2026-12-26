@@ -99,7 +99,7 @@ final class FirstSuccessOnboardingSession {
                 )
             case .rules:
                 LocalizedStringResource(
-                    "You have the pattern: tap, hold, then combine. Rules is where you can discover what else KeyPath can make yours.",
+                    "You have the pattern: tap, hold, then combine. Rules is where you can discover what else KeyPath can make yours. In password fields, macOS always uses your original keys.",
                     bundle: KeyPathAppKitResources.bundle,
                     comment: "Explanation of the Rules discovery handoff after the guided wins are complete."
                 )

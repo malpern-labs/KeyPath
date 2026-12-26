@@ -89,8 +89,8 @@ press in the first moment can still arrive before macOS finishes presenting the
 device. If Caps Lock behaves normally then, release all keys and try again. If it
 still doesn't, **Settings → Status → Caps Lock remapping** lists the keyboards that aren't covered.
 
-Protected password fields and Secure Input still
-prevent dynamic remapping.
+In password fields, macOS protects what you type and your original keys work. KeyPath
+shows **Paused by macOS** in the menu bar until you leave the field.
 
 ## Can a rule turn Caps Lock on?
 

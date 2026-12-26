@@ -865,6 +865,35 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
         XCTAssertNil(coordinator.sessionWakeRecovery)
     }
 
+    func testOnlySecureInputCountsAsAPauseByMacOSAndItClearsOnResume() async {
+        coordinator.testSessionStart = { _ in true }
+        _ = await coordinator.startKanata()
+        let report = SessionRuntimeReport(nonce: "owned", pid: 123, uid: getuid(), state: .secureInput,
+                                          accessibility: true, effectiveInputAccess: true, tapActive: false,
+                                          inputCount: 0, outputCount: 0)
+        var blockers: [String?] = ["held-keys", "secure-input", "secure-input", "held-keys", nil]
+        var paused: [Date?] = []
+        coordinator.testSessionWakeBlocker = { blockers.removeFirst() }
+        coordinator.testSessionWakeWait = { [self] in paused.append(coordinator.secureInputPause?.since) }
+        XCTAssertTrue(coordinator.scheduleInterruptedStartupRecovery(report, nonce: "owned", pid: 123,
+                                                                     generation: coordinator.sessionIntentGeneration, cleanedUp: true))
+        guard let recovery = coordinator.sessionSupervisionTask else { return XCTFail("Recovery was not armed") }
+        _ = await completion(of: recovery, fallback: ())
+        XCTAssertEqual(paused.map { $0 != nil }, [false, true, true, false])
+        XCTAssertEqual(paused[1], paused[2], "One pause keeps its start time")
+        XCTAssertNil(coordinator.secureInputPause)
+    }
+
+    func testAnOlderRecoveryCannotClearANewerPause() {
+        let older = UUID(), newer = UUID()
+        coordinator.setSecureInputPause(true, recovery: older)
+        coordinator.setSecureInputPause(true, recovery: newer)
+        coordinator.setSecureInputPause(false, recovery: older)
+        XCTAssertEqual(coordinator.secureInputPause?.id, newer)
+        coordinator.setSecureInputPause(false, recovery: newer)
+        XCTAssertNil(coordinator.secureInputPause)
+    }
+
     func testSecureInputStartupRejectsUnownedEvidenceAndIncompleteCleanup() async {
         coordinator.testSessionStart = { _ in true }
         _ = await coordinator.startKanata()

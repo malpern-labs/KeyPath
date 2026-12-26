@@ -18,6 +18,7 @@ Open KeyPath → Settings → **On Screen**. The two pictures show your own Navi
 - **Keyboard** shows the full layout. Choose symbols or words for **Key labels**, and whether **Keys this layer doesn’t use** stay normal or dim. **Keys with several actions** can show **All labels** or **Fewer**; you can still hover over a key on the overlay to see its actions. **Overlay opacity** and **Fade when idle** help you see your work behind it. **Customize…** opens the overlay’s own panel for layout, keycaps and colors.
 - **Shortcut List** shows a compact reference. **Show next keys when I pause** is on by default for [sequences]({{ '/guides/sequences/' | relative_url }}). It works even with the list switched off for layers. [See how to browse the list]({{ '/guides/shortcut-hud/' | relative_url }}).
 - **Appears after** sets the delay for both kinds of hints. Start with 220 ms or choose **Immediately**. Shortcuts work as soon as you press them.
+- **Always explain password fields** keeps showing a short note that your original keys work there. Otherwise KeyPath shows it the first three times, or every time if you use KeyPath for an alternative layout.
 - **More…** has the settings you change once:
   - **Global shortcuts** lets you toggle the overlay (⌥⌘K), reset and center it (⌥⌘L), and toggle the inspector (⌥⌘D) while other apps are active. Turn it off to use those shortcuts only in KeyPath. Remapping continues when you close the last window.
   - **Layer change notification** controls the banner and sound.
