@@ -101,7 +101,8 @@ final class RuntimeControlServer {
             guard let line = try? RuntimeControl.readLine(client) else { return nil }
             return try? JSONDecoder().decode(RuntimeControl.Request.self, from: line)
         }
-        guard let request, let handler else {
+        // The sender can also give up while this waits for a busy main actor.
+        guard let request, let handler, Self.isConnected(client) else {
             close(client)
             return
         }
