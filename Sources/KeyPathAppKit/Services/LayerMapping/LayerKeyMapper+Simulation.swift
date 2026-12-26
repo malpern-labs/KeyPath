@@ -108,6 +108,8 @@ extension LayerKeyMapper {
                             configPath: configPath
                         )
                         return (keyCode, label, simName, result)
+                    } catch is CancellationError {
+                        return (keyCode, label, simName, nil)
                     } catch {
                         AppLogger.shared.debug("🗺️ [LayerKeyMapper] Simulation failed for \(simName): \(error)")
                         return (keyCode, label, simName, nil)
@@ -121,6 +123,8 @@ extension LayerKeyMapper {
             }
             return collected
         }
+        // A newer change replaced this build: its missing keys are not failures.
+        try Task.checkCancellation()
 
         // Process results
         for (keyCode, fallbackLabel, simName, result) in results {

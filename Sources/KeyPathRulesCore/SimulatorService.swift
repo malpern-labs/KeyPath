@@ -13,14 +13,17 @@ package actor SimulatorService {
     /// constant so simulator integration tests never depend on process-global
     /// UserDefaults state that other test classes may mutate (#896).
     private let simulatorEnabled: @Sendable () -> Bool
+    private let slots: SimulatorSlots
 
     package init(
         simulatorPath: String? = nil,
         fileManager: FileManager = Foundation.FileManager(),
+        slots: SimulatorSlots = .shared,
         simulatorEnabled: @escaping @Sendable () -> Bool = { FeatureFlags.simulatorAndVirtualKeysEnabled }
     ) {
         self.simulatorPath = simulatorPath ?? WizardSystemPaths.bundledSimulatorPath
         self.fileManager = fileManager
+        self.slots = slots
         self.simulatorEnabled = simulatorEnabled
     }
 
@@ -55,19 +58,10 @@ package actor SimulatorService {
         // 1. Generate sim.txt content
         let simContent = generateSimContent(from: taps)
 
-        // 2. Write to temp file
-        let tempDir = fileManager.temporaryDirectory
-        let simFile = tempDir.appendingPathComponent("keypath-sim-\(UUID().uuidString).txt")
-        try simContent.write(to: simFile, atomically: true, encoding: .utf8)
-        defer { try? fileManager.removeItem(at: simFile) }
+        // 2. Run it
+        let jsonData = try await run(simContent: simContent, configPath: configPath)
 
-        // 3. Invoke simulator CLI
-        let jsonData = try await runSimulator(
-            configPath: configPath,
-            simFilePath: simFile.path
-        )
-
-        // 4. Parse JSON output
+        // 3. Parse JSON output
         do {
             return try JSONDecoder().decode(SimulationResult.self, from: jsonData)
         } catch {
@@ -92,16 +86,7 @@ package actor SimulatorService {
             throw SimulatorError.simulatorNotFound
         }
 
-        let tempDir = fileManager.temporaryDirectory
-        let simFile = tempDir.appendingPathComponent("keypath-sim-\(UUID().uuidString).txt")
-        try simContent.write(to: simFile, atomically: true, encoding: .utf8)
-        defer { try? fileManager.removeItem(at: simFile) }
-
-        let jsonData = try await runSimulator(
-            configPath: configPath,
-            simFilePath: simFile.path
-        )
-
+        let jsonData = try await run(simContent: simContent, configPath: configPath)
         return try JSONDecoder().decode(SimulationResult.self, from: jsonData)
     }
 
@@ -117,6 +102,22 @@ package actor SimulatorService {
     }
 
     // MARK: - Process Execution
+
+    /// The only way to start the simulator, so every run counts against the limit.
+    private func run(simContent: String, configPath: String) async throws -> Data {
+        try await slots.acquire()
+        let result: Result<Data, Error>
+        do {
+            let simFile = fileManager.temporaryDirectory.appendingPathComponent("keypath-sim-\(UUID().uuidString).txt")
+            defer { try? fileManager.removeItem(at: simFile) }
+            try simContent.write(to: simFile, atomically: true, encoding: .utf8)
+            result = try await .success(runSimulator(configPath: configPath, simFilePath: simFile.path))
+        } catch {
+            result = .failure(error)
+        }
+        await slots.release()
+        return try result.get()
+    }
 
     private func runSimulator(
         configPath: String,
@@ -165,12 +166,60 @@ package actor SimulatorService {
     }
 }
 
+/// How many simulators may run at once.
+///
+/// Drawing one layer simulates about 77 keys, and each run holds several open
+/// files. macOS gives an app 256. Without a limit, a few rule changes in a row
+/// used them all up; KeyPath then could not read the engine's report, took the
+/// engine for dead and stopped remapping.
+package actor SimulatorSlots {
+    package static let shared = SimulatorSlots(limit: 8)
+
+    private var free: Int
+    private var waiting: [(id: UUID, continuation: CheckedContinuation<Void, Error>)] = []
+
+    package init(limit: Int) {
+        free = limit
+    }
+
+    /// Throws without taking a slot when the caller is cancelled while it waits.
+    func acquire() async throws {
+        try Task.checkCancellation()
+        if free > 0 {
+            free -= 1
+            return
+        }
+        let id = UUID()
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                if Task.isCancelled {
+                    continuation.resume(throwing: CancellationError())
+                } else {
+                    waiting.append((id, continuation))
+                }
+            }
+        } onCancel: {
+            Task { await self.abandon(id) }
+        }
+    }
+
+    /// Hands the slot straight to the next caller, if one is waiting.
+    func release() {
+        if waiting.isEmpty { free += 1 } else { waiting.removeFirst().continuation.resume() }
+    }
+
+    private func abandon(_ id: UUID) {
+        guard let index = waiting.firstIndex(where: { $0.id == id }) else { return }
+        waiting.remove(at: index).continuation.resume(throwing: CancellationError())
+    }
+}
+
 // MARK: - Testing Support
 
 package extension SimulatorService {
     /// Create a service with a custom simulator path (for testing).
     /// Keeps the simulator enabled independently of scoped test overrides.
-    static func forTesting(simulatorPath: String) -> SimulatorService {
-        SimulatorService(simulatorPath: simulatorPath, simulatorEnabled: { true })
+    static func forTesting(simulatorPath: String, slots: SimulatorSlots = SimulatorSlots(limit: 8)) -> SimulatorService {
+        SimulatorService(simulatorPath: simulatorPath, slots: slots, simulatorEnabled: { true })
     }
 }

@@ -402,11 +402,9 @@ actor LayerKeyMapper {
         }
 
         // Update config hash
-        if let hash = try? configFileHash(configPath) {
-            if hash != configHash {
-                cache.removeAll()
-                configHash = hash
-            }
+        if let hash = try? configFileHash(configPath), hash != configHash {
+            cache.removeAll()
+            configHash = hash
         }
 
         let collectionsWithoutNeovim = allEnabledCollections.filter { $0.id != RuleCollectionIdentifier.neovimTerminal }
@@ -431,6 +429,8 @@ actor LayerKeyMapper {
                             keyToVimLabel: keyToVimLabel
                         )
                         return (layer, "neovim-scope-fallback", mapping)
+                    } catch is CancellationError {
+                        return (layer, "neovim-scope-fallback", nil)
                     } catch {
                         AppLogger.shared.error("🗺️ [LayerKeyMapper] Failed to build fallback mapping for '\(layer)': \(error)")
                         return (layer, "neovim-scope-fallback", nil)
@@ -453,6 +453,8 @@ actor LayerKeyMapper {
                                 keyToVimLabel: keyToVimLabel
                             )
                             return (layer, "neovim-scope-approved", mapping)
+                        } catch is CancellationError {
+                            return (layer, "neovim-scope-approved", nil)
                         } catch {
                             AppLogger.shared.error("🗺️ [LayerKeyMapper] Failed to build approved mapping for '\(layer)': \(error)")
                             return (layer, "neovim-scope-approved", nil)

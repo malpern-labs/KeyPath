@@ -335,6 +335,7 @@ extension KeyboardVisualizationViewModel {
                     }
                 }
             } catch {
+                guard !Task.isCancelled else { return }
                 AppLogger.shared.error("❌ [KeyboardViz] Failed to build layer mapping: \(error)")
                 await MainActor.run {
                     self.isLoadingLayerMap = false
@@ -379,7 +380,9 @@ extension KeyboardVisualizationViewModel {
     /// Fire-and-forget prebuild of all layer mappings so first layer switches hit cache.
     func prebuildLayerMappingsInBackground() {
         let generation = prebuildGeneration
-        Task {
+        // Only the newest build is ever shown, so stop paying for the older one.
+        prebuildTask?.cancel()
+        prebuildTask = Task {
             let allCollections = await RuleCollectionStore.shared.loadCollections()
             let enabledCollections = allCollections.filter(\.isEnabled)
 
@@ -400,6 +403,7 @@ extension KeyboardVisualizationViewModel {
                 layout: layout,
                 allEnabledCollections: enabledCollections
             )
+            guard !Task.isCancelled else { return }
 
             // Copy prebuilt mappings to a synchronous cache for instant layer switching.
             // Augment each mapping with push-msg actions (app launches, system actions, etc.)
@@ -466,6 +470,8 @@ extension KeyboardVisualizationViewModel {
         // Key names switch) until the rebuild below finished.
         prebuiltLayerMappings = [:]
         prebuildGeneration += 1
+        prebuildTask?.cancel()
+        layerMapTask?.cancel()
         Task {
             await layerKeyMapper.invalidateCache()
             AppLogger.shared.info("🔔 [KeyboardViz] Cache invalidated, now calling rebuildLayerMapping()")
