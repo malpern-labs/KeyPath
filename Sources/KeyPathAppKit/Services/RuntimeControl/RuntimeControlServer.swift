@@ -83,8 +83,15 @@ final class RuntimeControlServer {
     private func serve(_ client: Int32) async {
         // Reading and writing block (bounded by timeouts), so keep them off the main actor.
         let request: RuntimeControl.Request? = await Self.offMain {
+            // macOS refuses this once the peer has hung up. Answering anyway would
+            // raise SIGPIPE and end the app, and nobody is waiting for the request.
             var noSigPipe: Int32 = 1
-            setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &noSigPipe, socklen_t(MemoryLayout<Int32>.size))
+            guard setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &noSigPipe,
+                             socklen_t(MemoryLayout<Int32>.size)) == 0
+            else {
+                AppLogger.shared.info("🎛️ [RuntimeControl] Dropped a request whose sender had gone")
+                return nil
+            }
             RuntimeControl.setTimeouts(client, seconds: 5)
             var uid: uid_t = 0, gid: gid_t = 0
             guard getpeereid(client, &uid, &gid) == 0, uid == getuid() else {

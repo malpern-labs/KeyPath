@@ -114,4 +114,23 @@ final class DuplicateAppDetectorTests: XCTestCase {
         // Neither is listed, so there is no copy known to be safe to keep.
         XCTAssertEqual(DuplicateAppDetector.removableCopies([home, old], running: "/tmp/Other.app"), [])
     }
+
+    /// macOS can hold a move until a permission prompt is answered.
+    @MainActor
+    func testMovingCopiesToTrashStaysOffTheMainThreadAndReportsFailures() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let paths = ["allowed", "denied"].map { folder.appendingPathComponent("\($0)/KeyPath.app").path }
+        for path in paths {
+            try FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
+        }
+
+        let result = await DuplicateAppDetector.moveToTrash(paths + [folder.path + "/gone/KeyPath.app"]) { url in
+            if Thread.isMainThread { throw CocoaError(.featureUnsupported) }
+            if url.path.contains("denied") { throw CocoaError(.fileWriteNoPermission) }
+        }
+
+        XCTAssertEqual(result.removed, 1)
+        XCTAssertEqual(result.failed.map(\.path), [paths[1]])
+    }
 }
