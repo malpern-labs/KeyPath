@@ -5808,6 +5808,36 @@
         }
       }
     },
+    "Backs up your rules first" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先にルールをバックアップします"
+          }
+        }
+      }
+    },
+    "Backups" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バックアップ"
+          }
+        }
+      }
+    },
+    "Advanced…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "詳細…"
+          }
+        }
+      }
+    },
     "Advanced hold duration" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -5815,16 +5845,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "長押し時間の詳細設定"
-          }
-        }
-      }
-    },
-    "Advanced virtual keyboard testing for key behaviors, app context, and timing." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "キーの動作、アプリのコンテキスト、タイミングを仮想キーボードで詳細にテストします。"
           }
         }
       }
@@ -7339,16 +7359,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "バックアップしてアンインストール"
-          }
-        }
-      }
-    },
-    "Back up your rules and settings, then remove KeyPath. Reinstalling starts fresh." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ルールと設定をバックアップしてから、KeyPathを削除します。再インストールすると最初からやり直しになります。"
           }
         }
       }
@@ -11144,16 +11154,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "設定ファイルの検証サービスを利用できません"
-          }
-        }
-      }
-    },
-    "Configuration Backups" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "設定のバックアップ"
           }
         }
       }
@@ -17165,6 +17165,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "一般"
+          }
+        }
+      }
+    },
+    "For tracking down a problem" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "問題の原因を調べるときに使います"
+          }
+        }
+      }
+    },
+    "Go back to earlier rules" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以前のルールに戻します"
           }
         }
       }
@@ -28008,6 +28028,16 @@
         }
       }
     },
+    "Open…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開く…"
+          }
+        }
+      }
+    },
     "Open System Settings" : {
       "localizations" : {
         "en" : {
@@ -31042,16 +31072,6 @@
         }
       }
     },
-    "Reinstall components or uninstall" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コンポーネントを再インストールまたはアンインストール"
-          }
-        }
-      }
-    },
     "Reinstall KeyPath" : {
       "localizations" : {
         "ja" : {
@@ -31644,16 +31664,6 @@
     "Rename…" : {
 
     },
-    "Repair / Remove" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "修復/削除"
-          }
-        }
-      }
-    },
     "Repair completed. Approve KeyPath in System Settings → Login Items to continue." : {
       "localizations" : {
         "ja" : {
@@ -31700,27 +31710,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "AIで修復"
-          }
-        }
-      }
-    },
-    "Repair/Remove" : {
-      "comment" : "Settings tab",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "修復/削除"
-          }
-        }
-      }
-    },
-    "Repair/Remove…" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "修復/削除…"
           }
         }
       }
@@ -32347,6 +32336,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "復元"
+          }
+        }
+      }
+    },
+    "Restore…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "復元…"
           }
         }
       }
@@ -35627,6 +35626,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "シミュレータ"
+          }
+        }
+      }
+    },
+    "Trigger keys from other apps" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "他のアプリからキーを実行します"
+          }
+        }
+      }
+    },
+    "Test keys without typing" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実際に入力せずにキーを試します"
+          }
+        }
+      }
+    },
+    "Simulator, logs, backups and uninstall" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シミュレータ、ログ、バックアップ、アンインストール"
           }
         }
       }
@@ -41019,6 +41048,16 @@
         }
       }
     },
+    "Uninstall…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アンインストール…"
+          }
+        }
+      }
+    },
     "Uninstall KeyPath?" : {
       "localizations" : {
         "en" : {
@@ -41031,22 +41070,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "KeyPathをアンインストールしますか?"
-          }
-        }
-      }
-    },
-    "Uninstall KeyPath…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uninstall KeyPath…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "KeyPathをアンインストール…"
           }
         }
       }
@@ -42072,9 +42095,6 @@
         }
       }
     },
-    "View Backups…" : {
-
-    },
     "View Current Anthropic Pricing →" : {
       "localizations" : {
         "ja" : {
@@ -42321,6 +42341,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "仮想キー"
+          }
+        }
+      }
+    },
+    "What shortcuts may run" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ショートカットが実行できるもの"
           }
         }
       }

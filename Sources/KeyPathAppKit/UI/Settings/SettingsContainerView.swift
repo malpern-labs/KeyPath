@@ -17,7 +17,7 @@ enum SettingsTab: Hashable, CaseIterable {
         case .status: String(localized: "Status", comment: "Settings tab")
         case .rules: String(localized: "Rules", comment: "Settings tab")
         case .onScreen: String(localized: "On Screen", comment: "Settings tab: keyboard overlay and shortcut list")
-        case .advanced: String(localized: "Repair/Remove", comment: "Settings tab")
+        case .advanced: String(localized: "Advanced")
         }
     }
 
@@ -76,7 +76,7 @@ struct SettingsContainerView: View {
 
             AdvancedSettingsTabView()
                 .tabItem {
-                    Label("Repair/Remove", systemImage: "wrench.and.screwdriver")
+                    Label("Advanced", systemImage: "wrench.and.screwdriver")
                         .accessibilityIdentifier("settings-tab-repair")
                 }
                 .tag(SettingsTab.advanced)
@@ -151,7 +151,7 @@ struct SettingsContainerView: View {
             SettingsNavigationCoordinator.shared.clearIfMatches(.openSettingsSystemStatus)
         }
         .onReceive(NotificationCenter.default.publisher(for: .openSettingsLogs)) { _ in
-            selection = .general
+            selection = .advanced
             SettingsNavigationCoordinator.shared.clearIfMatches(.openSettingsLogs)
         }
         .sheet(isPresented: $showingCapsWord) { CapsWordSettingsSection() }
@@ -205,7 +205,7 @@ struct SettingsContainerView: View {
     private func applyPendingSettingsNavigationIfNeeded() {
         guard let request = SettingsNavigationCoordinator.shared.consumePendingRequest() else { return }
         switch request.notification {
-        case .openSettingsGeneral, .openSettingsLogs:
+        case .openSettingsGeneral:
             selection = .general
         case .openSettingsOnScreen:
             selection = .onScreen
@@ -218,7 +218,7 @@ struct SettingsContainerView: View {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
                 NotificationCenter.default.post(name: .openSettingsRules, object: nil, userInfo: request.userInfo)
             }
-        case .openSettingsAdvanced, .openSettingsSimulator:
+        case .openSettingsAdvanced, .openSettingsSimulator, .openSettingsLogs:
             selection = .advanced
         default:
             selection = .status

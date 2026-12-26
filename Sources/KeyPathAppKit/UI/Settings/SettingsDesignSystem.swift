@@ -73,6 +73,7 @@ struct SettingsDetailRow<Content: View>: View {
     let icon: String
     let action: String
     let identifier: String
+    var subtitle: String?
     var status: String?
     var isBusy = false
     var toasts: WizardToastManager?
@@ -80,7 +81,7 @@ struct SettingsDetailRow<Content: View>: View {
     @State private var isPresented = false
 
     var body: some View {
-        SettingsControlRow(title: title, icon: icon) {
+        SettingsControlRow(title: title, icon: icon, subtitle: subtitle) {
             if let status {
                 Text(status).font(.callout).foregroundStyle(.secondary)
             }
@@ -195,13 +196,20 @@ extension View {
 struct SettingsControlRow<Control: View>: View {
     let title: String
     let icon: String
+    var subtitle: String?
     var help: String?
     @ViewBuilder let control: Control
 
     var body: some View {
         HStack(spacing: SettingsDesign.rowGap) {
             Image(systemName: icon).foregroundStyle(.secondary).frame(width: 20)
-            Text(title).font(.body.weight(.medium))
+            VStack(alignment: .leading, spacing: SettingsDesign.labelGap) {
+                Text(title).font(.body.weight(.medium))
+                if let subtitle {
+                    Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
             if let help { InfoTip(help) }
             Spacer(minLength: SettingsDesign.rowGap)
             control

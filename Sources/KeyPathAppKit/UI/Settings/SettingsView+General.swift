@@ -6,91 +6,17 @@ import SwiftUI
 // MARK: - General Settings Tab
 
 struct GeneralSettingsTabView: View {
-    @Environment(KanataViewModel.self) var kanataManager
-    @Environment(\.services) private var services
-    @AppStorage(IncidentHistory.preference) private var keepIncidents = false
-    @State private var settingsToastManager = WizardToastManager()
-
     var body: some View {
-        generalSettingsContent
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .settingsBackground()
-            .withToasts(settingsToastManager)
-    }
-
-    // MARK: - General Settings Content
-
-    private var generalSettingsContent: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: SettingsDesign.sectionGap) {
                 LaunchAtLoginSettingsSection()
                 UpdatesSettingsSection()
-                SettingsSection(title: String(localized: "Advanced")) {
-                    SettingsCard {
-                        VStack(alignment: .leading, spacing: SettingsDesign.rowGap) {
-                            SettingsDetailRow(
-                                title: String(localized: "Scripts & Links"), icon: "terminal",
-                                action: String(localized: "Details…"), identifier: "settings-scripts-links"
-                            ) {
-                                ScriptExecutionSettingsSection()
-                            }
-                            Divider()
-                            SettingsDetailRow(
-                                title: String(localized: "Logs & Diagnostics"), icon: "waveform.path.ecg",
-                                action: String(localized: "Details…"), identifier: "settings-logs-disclosure"
-                            ) {
-                                VStack(alignment: .leading, spacing: SettingsDesign.rowGap) {
-                                    Button("KeyPath Log") { openLogFile(KeyPathConstants.Logs.userDebugLog) }
-                                        .settingsAction().accessibilityIdentifier("settings-open-keypath-log-button")
-                                    SettingsToggleRow(
-                                        title: String(localized: "Keep incident history for 30 days"),
-                                        subtitle: String(localized: "Saves remapping failures and recoveries on this Mac. Turn off to clear history."),
-                                        help: String(localized: "Includes timestamps and counts, without keystrokes or typed text."),
-                                        isOn: Binding(get: { keepIncidents }, set: { enabled in
-                                            keepIncidents = enabled
-                                            IncidentHistory.record(enabled ? .enabled : nil, clearing: !enabled)
-                                        }), identifier: "settings-incident-history-toggle"
-                                    )
-                                    VerboseLoggingToggle()
-                                }
-                            }
-                            Divider()
-                            SettingsDetailRow(
-                                title: String(localized: "Virtual Keys"), icon: "keyboard.badge.ellipsis",
-                                action: String(localized: "Inspect…"), identifier: "settings-virtual-keys-disclosure"
-                            ) {
-                                VirtualKeysInspectorView()
-                            }
-                            #if DEBUG
-                                Divider()
-                                SettingsDetailRow(
-                                    title: String(localized: "Experimental"), icon: "flask",
-                                    action: String(localized: "Details…"), identifier: "settings-experimental-disclosure"
-                                ) {
-                                    ExperimentalSettingsSection()
-                                }
-                            #endif
-                        }
-                    }
-                }
             }
             .padding(.horizontal, SettingsDesign.pageInset)
             .padding(.top, 8)
             .padding(.bottom, 16)
         }
-    }
-
-    // MARK: - Helpers
-
-    private func openLogFile(_ filePath: String) {
-        Task {
-            do {
-                try await DefaultTextEditor.open(filePath)
-                AppLogger.shared.log("📝 [Settings] Opened log in default text editor: \(filePath)")
-            } catch {
-                AppLogger.shared.log("❌ [Settings] Failed to open log file: \(error.localizedDescription)")
-            }
-        }
+        .settingsBackground()
     }
 }
 
