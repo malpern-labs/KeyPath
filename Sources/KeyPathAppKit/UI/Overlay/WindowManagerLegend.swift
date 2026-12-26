@@ -23,13 +23,15 @@ struct WindowManagerKeycap: View {
     let legends: [WindowManagerLegend]
     let keyLabel: String
     let scale: CGFloat
+    /// The half-height arrow keys have room for one symbol. The list and hover have the rest.
+    var isShort = false
 
     var body: some View {
         ZStack {
             if let main = legends.first {
-                let small = WindowManagerLegend.smallLegend(legends)
+                let small = isShort ? nil : WindowManagerLegend.smallLegend(legends)
                 // "3" on the 3 key says it once.
-                if main.word?.caseInsensitiveCompare(keyLabel) != .orderedSame {
+                if !isShort, main.word?.caseInsensitiveCompare(keyLabel) != .orderedSame {
                     Text(keyLabel.uppercased())
                         .font(.system(size: 8 * scale, weight: .medium, design: .rounded))
                         .opacity(0.7)
@@ -41,7 +43,7 @@ struct WindowManagerKeycap: View {
                             .font(.system(size: (word.count <= 2 ? 13 : 9) * scale, weight: .semibold))
                     } else {
                         Image(systemName: main.symbol)
-                            .font(.system(size: 13 * scale, weight: .semibold))
+                            .font(.system(size: (isShort ? 10 : 13) * scale, weight: .semibold))
                     }
                 }
                 .minimumScaleFactor(0.6)

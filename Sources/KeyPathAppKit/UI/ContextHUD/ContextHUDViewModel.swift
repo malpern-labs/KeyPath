@@ -294,7 +294,8 @@ final class ContextHUDViewModel {
             HUDKeyGroup(name: section.title, color: color, entries: lines.compactMap { line in
                 let row = line[0], last = line[line.count - 1]
                 guard let keyCode = KanataKeyCodeMap.keyCode(for: row.key), let lastCode = KanataKeyCodeMap.keyCode(for: last.key) else { return nil }
-                let keycap = keycapLabel(for: keyCode) + (line.count > 1 ? "–\(keycapLabel(for: lastCode))" : "")
+                let label = Self.navigationKeySymbols[row.key] ?? keycapLabel(for: keyCode)
+                let keycap = label + (line.count > 1 ? "–\(keycapLabel(for: lastCode))" : "")
                 return HUDKeyEntry(
                     keycap: row.held.symbols + keycap, action: row.title(through: last), sfSymbol: row.shortcut.symbol,
                     appIdentifier: nil, urlIdentifier: nil, holdAction: nil, color: color, keyCode: keyCode,
@@ -335,6 +336,12 @@ final class ContextHUDViewModel {
         "equal": "=",
         "minus": "-",
         "grave": "`",
+    ]
+
+    /// As macOS menus show them.
+    private static let navigationKeySymbols = [
+        "left": "←", "down": "↓", "up": "↑", "right": "→",
+        "home": "↖", "end": "↘", "pageup": "⇞", "pagedown": "⇟",
     ]
 
     /// Punctuation key names → display symbols

@@ -350,6 +350,9 @@ final class WindowManagerMenuServiceTests: KeyPathTestCase {
             let lines = hud.page.rows.map { "\($0.key) \($0.title) \($0.detail ?? "")" }.filter { $0.contains(/orkspace [0-9D]/) }
             XCTAssertEqual(lines, expected)
         }
+        // OmniWM's is the longest list, and all of it fits on a small MacBook's screen.
+        XCTAssertEqual(hud.page.rows.first { $0.title == "Move column left" }?.key, "⌃⇧←")
+        XCTAssertEqual(ShortcutLayout(rows: hud.page.rows, screen: CGSize(width: 1280, height: 740)).sheetCount, 1)
 
         hud.update(
             layerName: "nav", keyMap: [6: .layerSwitch(displayLabel: "z", collectionId: ID.windowManagerMenu)],
