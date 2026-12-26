@@ -12,7 +12,7 @@ OUTPUT=$(cd "$(dirname "$2")" && pwd)/$(basename "$2")
 [[ -d "$APP" && $(basename "$APP") == KeyPath.app ]] || { echo 'Expected KeyPath.app' >&2; exit 2; }
 [[ ! -e "$OUTPUT" ]] || { echo 'Output already exists; choose a new filename.' >&2; exit 2; }
 source "$SCRIPT_DIR/lib/dmgbuild.sh"
-kp_dmgbuild --version >/dev/null 2>&1 || { echo "dmgbuild is unavailable. Install uv (brew install uv) or set DMGBUILD_BIN." >&2; exit 2; }
+kp_dmgbuild --version >/dev/null || { echo "dmgbuild is unavailable. Install uv (brew install uv) or set DMGBUILD_BIN." >&2; exit 2; }
 /usr/bin/codesign --verify --deep --strict "$APP"
 export DMG_APP_PATH="$APP" DMG_DIR="$SCRIPT_DIR/../dev-tools/dmg"
 # Finder needs logical image dimensions; @2x in a PNG filename is insufficient.

@@ -7,6 +7,7 @@ kp_dmgbuild() {
     if [ -n "${DMGBUILD_BIN:-}" ]; then
         "$DMGBUILD_BIN" "$@"
     else
-        uvx --quiet --from "dmgbuild==$KP_DMGBUILD_VERSION" dmgbuild "$@"
+        uvx --quiet --from "dmgbuild==$KP_DMGBUILD_VERSION" \
+            --with ds_store==1.3.4 --with mac_alias==2.2.4 dmgbuild "$@"
     fi
 }
