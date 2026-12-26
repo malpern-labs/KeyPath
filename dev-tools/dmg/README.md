@@ -1,6 +1,6 @@
-# Private installer layout
+# Installer window layout
 
-`Scripts/package-test-dmg.sh` uses `dmgbuild-settings.py` and
+`Scripts/package-dmg.sh` makes the installer for releases and private tests. It uses `dmgbuild-settings.py` and
 `installer-branded@2x.png`. The artwork restores KeyPath's historical dark
 palette, amber-lit keyboard, serif wordmark and “Keys that do more.” tagline.
 Do not substitute generic light artwork or a new tagline without a brand review.
@@ -25,7 +25,7 @@ Do not change global Finder preferences in packaging to force an appearance.
 Keep `hide_extensions` empty: hiding the app's extension adds Finder metadata to
 the signed bundle and can invalidate strict signature verification. Packaging
 verifies the actual app inside the mounted image. Older `dmg-background*` assets
-remain references for the separate Sparkle/create-dmg release workflow.
+are the pre-1.6 design, kept for reference; nothing uses them.
 
 Finder uses dark filenames over image backgrounds. Keep label contrast in the
 layout; do not try to suppress labels with an invalid zero-point text size, which

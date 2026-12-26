@@ -41,6 +41,19 @@ final class SparkleUpdateContractTests: XCTestCase {
         XCTAssertFalse(appcast.contains("KeyPath-1.0.0.zip"), "Do not advertise an unpublished stable release.")
     }
 
+    func testReleaseUsesTheBrandedInstallerWindowWithNoPlainFallback() throws {
+        let scripts = repositoryRoot().appendingPathComponent("Scripts")
+        let buildAndSign = try contents(of: scripts.appendingPathComponent("build-and-sign.sh"))
+        let packageDMG = try contents(of: scripts.appendingPathComponent("package-dmg.sh"))
+        let releaseDoctor = try contents(of: scripts.appendingPathComponent("release-doctor.sh"))
+
+        XCTAssertTrue(buildAndSign.contains("/package-dmg.sh\""))
+        XCTAssertFalse(buildAndSign.contains("hdiutil create"), "A plain installer must never ship.")
+        XCTAssertTrue(packageDMG.contains("installer-branded@2x.png"))
+        XCTAssertTrue(packageDMG.contains("codesign --verify --deep --strict \"$VERIFY_MOUNT/KeyPath.app\""))
+        XCTAssertTrue(releaseDoctor.contains("fail \"dmgbuild unavailable"))
+    }
+
     func testReleaseScriptsGenerateAndPublishWholeSignedFeed() throws {
         let root = repositoryRoot()
         let sparkleLibrary = try contents(of: root.appendingPathComponent("Scripts/lib/sparkle.sh"))

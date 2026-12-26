@@ -1,5 +1,6 @@
 #!/bin/bash
-# Package an already signed app for private testing. No build, deploy or publication.
+# Package an already signed app in the branded installer window. Used by releases
+# (build-and-sign.sh) and for private testing. No build, deploy or publication.
 set -euo pipefail
 if [[ $# != 2 ]]; then
     echo "Usage: $0 /path/to/KeyPath.app /path/to/KeyPath.dmg" >&2
@@ -10,8 +11,8 @@ APP=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 OUTPUT=$(cd "$(dirname "$2")" && pwd)/$(basename "$2")
 [[ -d "$APP" && $(basename "$APP") == KeyPath.app ]] || { echo 'Expected KeyPath.app' >&2; exit 2; }
 [[ ! -e "$OUTPUT" ]] || { echo 'Output already exists; choose a new filename.' >&2; exit 2; }
-DMGBUILD=${DMGBUILD_BIN:-dmgbuild}
-command -v "$DMGBUILD" >/dev/null || { echo 'Install dmgbuild in a virtual environment and set DMGBUILD_BIN.' >&2; exit 2; }
+source "$SCRIPT_DIR/lib/dmgbuild.sh"
+kp_dmgbuild --version >/dev/null 2>&1 || { echo "dmgbuild is unavailable. Install uv (brew install uv) or set DMGBUILD_BIN." >&2; exit 2; }
 /usr/bin/codesign --verify --deep --strict "$APP"
 export DMG_APP_PATH="$APP" DMG_DIR="$SCRIPT_DIR/../dev-tools/dmg"
 # Finder needs logical image dimensions; @2x in a PNG filename is insufficient.
@@ -29,7 +30,7 @@ trap cleanup EXIT
 /usr/bin/sips -s format tiff -s dpiWidth 144 -s dpiHeight 144 \
     "$DMG_DIR/installer-branded@2x.png" --out "$BACKGROUND_DIR/background.tiff" >/dev/null
 export DMG_BACKGROUND="$BACKGROUND_DIR/background.tiff"
-"$DMGBUILD" -s "$DMG_DIR/dmgbuild-settings.py" KeyPath "$OUTPUT"
+kp_dmgbuild -s "$DMG_DIR/dmgbuild-settings.py" KeyPath "$OUTPUT"
 /usr/bin/hdiutil verify "$OUTPUT"
 # Verify the actual packaged bundle: layout tools can add Finder metadata
 # after the source signature check above.
@@ -39,5 +40,4 @@ VERIFY_MOUNTED=1
 /usr/bin/codesign --verify --deep --strict "$VERIFY_MOUNT/KeyPath.app"
 /usr/bin/hdiutil detach "$VERIFY_MOUNT" >/dev/null
 VERIFY_MOUNTED=0
-echo "Created private test image: $OUTPUT"
-echo 'Sign and notarize this image before distribution. The contained app is unchanged.'
+echo "Created installer image: $OUTPUT (the contained app is unchanged)"
