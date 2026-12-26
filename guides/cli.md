@@ -98,10 +98,10 @@ keypath-cli layer delete window       # Delete a layer and its rules
 ### Key remapping
 
 ```bash
-keypath-cli remap caps esc --apply              # Remap a key now (shortcut)
-keypath-cli unmap caps                          # Remove a mapping (shortcut)
+keypath-cli rule add caps esc --apply           # Remap a key and start using it
+keypath-cli unmap caps                          # Remove a mapping
 
-keypath-cli rule add caps esc                   # Add a rule
+keypath-cli rule add caps esc                   # Save a rule; `config apply` starts it
 keypath-cli rule add --layer nav h left         # Layer-specific rule
 keypath-cli rule add caps --tap esc --hold lctl # Tap-hold rule
 keypath-cli rule ensure caps esc                # Idempotent add
@@ -111,6 +111,8 @@ keypath-cli rule enable caps                    # Enable a rule
 keypath-cli rule disable caps                   # Disable a rule
 keypath-cli rule remove caps                    # Remove a rule
 ```
+
+`keypath-cli remap` is a shorter way to write `rule add`. It stops with an error in KeyPath 1.6.0 and earlier, so use `rule add` there.
 
 ### Collections
 

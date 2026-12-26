@@ -176,7 +176,7 @@ applying the update.
 Macs don't have a Forward Delete key (delete the character *after* the cursor). Right Option is right there and almost nobody uses it deliberately. Remap it:
 
 ```bash
-keypath-cli remap ralt del --apply
+keypath-cli rule add ralt del --apply
 ```
 
 ### More popular simple remaps
@@ -255,11 +255,11 @@ You've seen two kinds of remapping — a simple key swap (Caps Lock → Escape) 
 ### CLI remapping
 
 ```bash
-keypath-cli remap <from> <to> --apply  # Remap a key
-keypath-cli unmap <from>               # Remove a remap
-keypath-cli pack install <name>        # Install a feature pack
-keypath-cli pack uninstall <name>      # Remove a feature pack
-keypath-cli rule list                  # See all active rules
+keypath-cli rule add <from> <to> --apply  # Remap a key
+keypath-cli unmap <from>                  # Remove a remap
+keypath-cli pack install <name>           # Install a feature pack
+keypath-cli pack uninstall <name>         # Remove a feature pack
+keypath-cli rule list                     # See all active rules
 ```
 
 ### Common key names
