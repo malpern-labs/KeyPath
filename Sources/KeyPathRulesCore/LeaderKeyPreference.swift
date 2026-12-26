@@ -32,6 +32,17 @@ public struct LeaderKeyPreference: Codable, Equatable, Sendable {
 }
 
 package extension LeaderKeyPreference {
+    /// On or off as the saved rules have it. A missing Leader Key rule loads as off.
+    func following(_ collections: [RuleCollection]) -> LeaderKeyPreference {
+        let leader = collections.first { $0.id == RuleCollectionIdentifier.leaderKey }
+        var preference = self
+        preference.enabled = leader?.isEnabled == true
+        if preference.enabled, let picker = leader?.configuration.singleKeyPickerConfig {
+            preference.key = picker.selectedOutput ?? picker.presetOptions.first?.output ?? key
+        }
+        return preference
+    }
+
     /// A bare release can start a path or latch Navigation for one key.
     /// Keep the selected mode intact so it applies again when paths are off.
     func startsSequenceOnRelease(_ paths: SequencesConfig?) -> Bool {

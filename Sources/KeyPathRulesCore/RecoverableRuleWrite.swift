@@ -288,13 +288,7 @@ package enum RecoverableRuleWrite {
                             throw Failure.changedPreference(entry.role.key)
                         }
                     }
-                    for change in preferenceChanges {
-                        try writePreference(change.after, role: change.role, to: preferences)
-                    }
-                    guard synchronizePreferences(PreferenceDefaults(preferences)) else {
-                        throw DurableRuleFile.SystemFailure("preference synchronize", EIO)
-                    }
-                    try requireAfterPreferences(preferenceEntries, in: preferences)
+                    try writePreferences(preferenceEntries, to: preferences, synchronize: synchronizePreferences)
                 }
                 // A committed journal may safely be cleaned up at the next startup.
                 if commitImmediately {
@@ -356,6 +350,48 @@ package enum RecoverableRuleWrite {
             try validatePending(pending)
             try recoverLocked(files: pending.files, directory: pending.directory,
                               scope: pending.scope, preferences: pending.preferences?.value, writeFile: DurableRuleFile.write)
+        }
+    }
+
+    /// For a caller that replaces and restores its own files: write every setting,
+    /// or put the previous ones back and throw.
+    package static func applyPreferences(
+        _ changes: [PreferenceChange], to defaults: PreferenceDefaults,
+        synchronize: (PreferenceDefaults) -> Bool = { $0.value.synchronize() }
+    ) throws {
+        guard !changes.isEmpty else { return }
+        let entries = changes.map { PreferenceEntry(role: $0.role, before: $0.before, after: $0.after) }
+        do {
+            try writePreferences(entries, to: defaults.value, synchronize: synchronize)
+        } catch {
+            let cause = error
+            do {
+                for entry in entries {
+                    try restorePreference(entry, in: defaults.value)
+                }
+                _ = defaults.value.synchronize()
+            } catch { throw WriteFailure(cause: cause, recoveryError: error) }
+            throw cause
+        }
+    }
+
+    private static func writePreferences(
+        _ entries: [PreferenceEntry], to defaults: UserDefaults, synchronize: (PreferenceDefaults) -> Bool
+    ) throws {
+        for entry in entries {
+            try writePreference(entry.after, role: entry.role, to: defaults)
+        }
+        guard synchronize(PreferenceDefaults(defaults)) else {
+            throw DurableRuleFile.SystemFailure("preference synchronize", EIO)
+        }
+        try requireAfterPreferences(entries, in: defaults)
+    }
+
+    private static func restorePreference(_ entry: PreferenceEntry, in defaults: UserDefaults) throws {
+        if let before = entry.before {
+            try writePreference(before, role: entry.role, to: defaults)
+        } else {
+            defaults.removeObject(forKey: entry.role.key)
         }
     }
 
@@ -422,11 +458,7 @@ package enum RecoverableRuleWrite {
         }
         if let preferences, !journal.preferences.isEmpty {
             for entry in journal.preferences where try readPreference(entry.role, from: preferences) == entry.after {
-                if let before = entry.before {
-                    try writePreference(before, role: entry.role, to: preferences)
-                } else {
-                    preferences.removeObject(forKey: entry.role.key)
-                }
+                try restorePreference(entry, in: preferences)
             }
             guard preferences.synchronize() else { throw DurableRuleFile.SystemFailure("preference synchronize", EIO) }
             for entry in journal.preferences {
