@@ -11,7 +11,7 @@ public enum AddedBehavior: Hashable, Sendable {
 public enum BehaviorRemoval: Equatable, Sendable {
     /// The rule without the behavior. Tap and every other behavior are unchanged.
     case update(CustomRule)
-    /// Only the key itself is left, so the rule has nothing more to do.
+    /// Only the key itself is left on Base, so the rule has nothing more to do.
     case delete
     /// The rule has no such behavior.
     case notPresent
@@ -51,7 +51,9 @@ public extension CustomRule {
         }
 
         guard packSource == nil, deviceOverrides?.isEmpty != false else { return .managedElsewhere }
-        return result.onlySendsItself ? .delete : .update(result)
+        // On another layer a missing rule means the Base mapping, or nothing at all,
+        // so a key that sends itself there still needs its rule.
+        return targetLayer == .base && result.onlySendsItself ? .delete : .update(result)
     }
 
     private var onlySendsItself: Bool {
