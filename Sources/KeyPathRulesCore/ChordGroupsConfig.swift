@@ -151,8 +151,8 @@ public struct ChordGroupsConfig: Codable, Equatable, Sendable {
             timeout: 400, // Moderate - aligns with editing category
             chords: [
                 ChordDefinition(id: UUID(uuidString: "BA000000-0000-0000-0002-000000000001")!, keys: ["a", "s"], action: .keystroke(key: "bspc"), description: "Backspace - delete previous character"),
-                ChordDefinition(id: UUID(uuidString: "BA000000-0000-0000-0002-000000000002")!, keys: ["s", "d", "f"], action: .rawKanata("C-x"), description: "Cut selection"),
-                ChordDefinition(id: UUID(uuidString: "BA000000-0000-0000-0002-000000000003")!, keys: ["e", "r"], action: .rawKanata("C-z"), description: "Undo last action")
+                ChordDefinition(id: UUID(uuidString: "BA000000-0000-0000-0002-000000000002")!, keys: ["s", "d", "f"], action: .rawKanata("M-x"), description: "Cut selection"),
+                ChordDefinition(id: UUID(uuidString: "BA000000-0000-0000-0002-000000000003")!, keys: ["e", "r"], action: .rawKanata("M-z"), description: "Undo last action")
             ],
             description: "Common editing operations",
             category: .editing

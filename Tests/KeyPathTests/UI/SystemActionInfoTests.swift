@@ -24,7 +24,7 @@ final class SystemActionInfoTests: XCTestCase {
         BackendCapabilityProfile.$testOverride.withValue(BackendCapabilityProfile { _ in nil }) {
             let unsupported = Set(SystemActionInfo.allActions.filter { !$0.isSupportedInDriverlessSession }.map(\.id))
             XCTAssertEqual(unsupported, ["play-pause", "next-track", "prev-track", "mute", "volume-up", "volume-down", "brightness-up", "brightness-down"])
-            for output in ["home", "end", "del", "spotlight", "C-c"] {
+            for output in ["home", "end", "del", "spotlight", "M-c"] {
                 XCTAssertEqual(SystemActionInfo.find(byOutput: output)?.isSupportedInDriverlessSession, true, output)
             }
             XCTAssertFalse(FunctionKeyMode.media.isSupportedInDriverlessSession)
@@ -244,13 +244,32 @@ final class SystemActionInfoTests: XCTestCase {
     }
 
     func testFindByModifierCombo_cut() {
-        let result = SystemActionInfo.find(byOutput: "C-x")
+        let result = SystemActionInfo.find(byOutput: "M-x")
         XCTAssertEqual(result?.id, "cut")
     }
 
     func testFindByModifierCombo_redo() {
-        let result = SystemActionInfo.find(byOutput: "C-S-z")
+        let result = SystemActionInfo.find(byOutput: "M-S-z")
         XCTAssertEqual(result?.id, "redo")
+    }
+
+    /// macOS edits with Command. These once sent Control, which does nothing useful.
+    func testEditingActionsAndPresetsSendCommand() {
+        let expected = ["cut": "M-x", "copy": "M-c", "paste": "M-v", "undo": "M-z", "redo": "M-S-z",
+                        "select-all": "M-a", "save": "M-s", "find": "M-f"]
+        for (id, output) in expected {
+            XCTAssertEqual(SystemActionInfo.allActions.first { $0.id == id }?.kanataOutput, output, id)
+            if id != "find" {
+                XCTAssertNotNil(KeyAction.rawKanata(output).commonDisplayInfo, id)
+            }
+        }
+        XCTAssertNil(SystemActionInfo.find(byOutput: "C-c"), "Control-C is not Copy on a Mac")
+
+        let undo = PackRegistry.chordGroups.bindings.first { $0.input == "e+r" }
+        XCTAssertEqual(undo?.output, "M-z")
+        let chords = ChordGroupsConfig.benVallackPreset.groups.flatMap(\.chords)
+        XCTAssertEqual(chords.first { $0.keys == ["s", "d", "f"] }?.action, .rawKanata("M-x"))
+        XCTAssertEqual(chords.first { $0.keys == ["e", "r"] }?.action, .rawKanata("M-z"))
     }
 
     // MARK: - All Actions Coverage
