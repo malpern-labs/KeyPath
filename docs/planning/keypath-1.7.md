@@ -23,6 +23,23 @@ Leader Key and Advanced must ship in the same release, so settings move once.
 - **Per-keyboard rules** stay research. They need attribution evidence from real keyboards first ([question and tests](keypath-1.5.2-and-1.6.md#17-research--app-and-keyboard-together)).
 - **One-handed Home Row Mods** needs a typing trial from Micah. If that goes well early, it can ship off by default ([proposal](home-row-roll-1.7.md)).
 
+## Held back from the public release
+
+**Window Manager Shortcuts** is finished and on Micah's Mac, but stays out of the public 1.7 (Micah's decision,
+December 26, 2026) until both are true:
+
+- [ ] Turning it on finds shortcut conflicts and helps the person resolve them ([plan](app-shortcuts.md#finding-conflicts-before-the-public-release)).
+- [ ] Micah has used it with a real window manager for a while.
+
+How the hold works:
+
+- `Sources/KeyPathRulesCore/HeldRules.swift` has the list. Only a Debug build shows a held rule, and
+  `quick-deploy.sh` installs a Debug build. `release.sh` and `release-candidate.sh` make Release builds, which leave it
+  out. A release candidate installed on Micah's Mac therefore hides it until the next quick deploy.
+- A build that leaves the rule out keeps the saved copy in the file, on or off, for the next build that has it.
+- The guide and the release note wait in [`docs/held`](../held/README.md), which also says how to end the hold.
+  `Scripts/check-held-rules.py` stops a release or guide publication that names a held rule.
+
 ## Machines
 
 - **Mini:** CI and signed VM checks.

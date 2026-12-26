@@ -99,10 +99,14 @@ Notes:
   release work, runtime/service work, broad tests, or parallel agents.
 - Before opening a code PR, run the focused tests for what you changed, then
   `./Scripts/pre-push-check.py`. It takes seconds and runs the quick checks CI
-  runs: no sleeps in tests, accessibility identifiers, string catalog and
-  SwiftFormat. The string check needs a Debug build of your latest source and
-  fails when there isn't one. GitHub runs the full suite on the PR and again in
-  the merge queue, so a full local run is not required.
+  runs: no sleeps in tests, accessibility identifiers, string catalog,
+  SwiftFormat, public pages that name a held rule, and
+  `PerRuleOptionCoverageTests` with the lint tests. The string check needs a
+  Debug build of your latest source. The tests run from your last test build,
+  which must have the latest rules code, catalog and lint tests; any focused
+  `run-tests-safe.sh` run makes one. Both fail when the build is missing or
+  old. GitHub runs the full suite on the PR and again in the merge queue, so a
+  full local run is not required.
 - Do run the full gate locally once, with `./Scripts/test-full.sh` or
   `fleet.py verify`, before a PR that changes the engine or host bridge,
   install or repair, the runtime lifecycle, or the test runner and shared test

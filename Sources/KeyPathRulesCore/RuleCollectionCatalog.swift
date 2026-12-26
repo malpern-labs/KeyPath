@@ -3,12 +3,21 @@ import KeyPathCore
 
 /// Provides predefined rule collections that ship with the app.
 package struct RuleCollectionCatalog {
-    package init() {}
+    /// Rules this build leaves out. Only tests pass anything else.
+    let hidden: Set<UUID>
+
+    package init(hiding hidden: Set<UUID> = HeldRules.hidden) {
+        self.hidden = hidden
+    }
+
+    private var builtInList: [RuleCollection] {
+        Self.everyRule.filter { !hidden.contains($0.id) }
+    }
 
     package func defaultCollections() -> [RuleCollection] {
         // Fresh profiles use conservative keyboard behavior. Keep every built-in
         // definition available without silently changing persisted enable states.
-        Self.builtInList.map { collection in
+        builtInList.map { collection in
             var fresh = collection
             fresh.isEnabled = collection.id == RuleCollectionIdentifier.macFunctionKeys
             if fresh.id == RuleCollectionIdentifier.macFunctionKeys {
@@ -21,12 +30,12 @@ package struct RuleCollectionCatalog {
 
     /// The catalog's own definitions, before fresh-profile adjustments.
     package func originalCollections() -> [RuleCollection] {
-        Self.builtInList
+        builtInList
     }
 
     /// Returns the launcher collection (managed separately via overlay drawer)
     package func launcherCollection() -> RuleCollection {
-        Self.builtInList.first { $0.id == RuleCollectionIdentifier.launcher }
+        builtInList.first { $0.id == RuleCollectionIdentifier.launcher }
             ?? RuleCollection(
                 id: RuleCollectionIdentifier.launcher,
                 name: "Quick Launcher",
@@ -135,7 +144,7 @@ package struct RuleCollectionCatalog {
         codeBundle: Bundle(for: RuleCollectionCatalogBundleSentinel.self)
     )
 
-    private static let builtInList: [RuleCollection] = {
+    private static let everyRule: [RuleCollection] = {
         guard let url = catalogURL,
               let data = try? Data(contentsOf: url),
               let collections = try? JSONDecoder().decode([RuleCollection].self, from: data)
@@ -149,7 +158,7 @@ package struct RuleCollectionCatalog {
     }()
 
     private var builtInCollections: [UUID: RuleCollection] {
-        Dictionary(uniqueKeysWithValues: Self.builtInList.map { ($0.id, $0) })
+        Dictionary(uniqueKeysWithValues: builtInList.map { ($0.id, $0) })
     }
 
     // MARK: - Dynamic Mapping Generators

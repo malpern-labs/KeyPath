@@ -94,6 +94,74 @@ class StringCatalogTests(unittest.TestCase):
         self.assertFalse(self.run_check(changed="", base=False)[0])
 
 
+class RuleAndLintTestsTests(unittest.TestCase):
+    RULES = "Sources/KeyPathRulesCore/Rules.swift"
+    LINT = "Tests/KeyPathTests/Lint/WordingTests.swift"
+    BINARY = f"{check.PRODUCTS}/KeyPathTests.xctest/Contents/MacOS/KeyPathTests"
+    COPY = f"{check.PRODUCTS}/KeyPath_KeyPathRulesCore.bundle/Contents/Resources/rule-collection-catalog.json"
+    OBJECT = f"{check.DEBUG}/KeyPathRulesCore-t.build/arm64/Rules.o"
+    PASSED = "Test Suite 'PerRuleOptionCoverageTests' passed\nTest Suite 'WordingTests' passed"
+
+    def check(self, edits, changed=RULES, result=(True, PASSED)):
+        """The result, and whether tests ran, in a checkout built at 200 and then edited."""
+        files = {self.RULES: ("rules", 100), check.CATALOG: ("[]", 100), self.COPY: ("[]", 200),
+                 check.RULE_TEST: ("final class PerRuleOptionCoverageTests: XCTestCase {", 100),
+                 self.LINT: ("final class WordingTests: XCTestCase {", 100),
+                 self.OBJECT: ("", 200), self.BINARY: ("", 210)}
+        for target, source in [("KeyPathRulesCore-t", self.RULES), ("KeyPathTests-p", check.RULE_TEST),
+                               ("KeyPathTests-p", self.LINT)]:
+            files[f"{check.DEBUG}/{target}.build/arm64/{Path(source).stem}.stringsdata"] = ("", 200)
+        commands = []
+
+        def run(root, *command):
+            commands.append(command)
+            return {"merge-base": (True, "abc"), "diff": (True, changed), "ls-files": (True, "")}.get(command[1], result)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            for name, file in {**files, **edits}.items():
+                if file:
+                    (root / name).parent.mkdir(parents=True, exist_ok=True)
+                    (root / name).write_text(file[0])
+                    os.utime(root / name, (file[1], file[1]))
+            passed, output = check.rule_and_lint_tests(root, run)
+        return passed, output, [command for command in commands if "xctest" in command]
+
+    def test_a_current_build_runs_both_sets_away_from_the_real_home(self):
+        for changed in (self.RULES, check.CATALOG, self.LINT):
+            passed, _, (command,) = self.check({}, changed)
+            self.assertTrue(passed)
+            self.assertIn("KeyPathTests.PerRuleOptionCoverageTests,KeyPathTests.WordingTests", command)
+            self.assertFalse(any(word == f"HOME={Path.home()}" for word in command))
+        # App code is read as it is now, so it needs no new build.
+        self.assertTrue(self.check({"Sources/KeyPathAppKit/View.swift": ("new", 300)}, "Sources/KeyPathAppKit/View.swift")[0])
+        passed, output, commands = self.check({self.BINARY: None}, "guides/packs.md")
+        self.assertEqual((passed, output[:7], commands), (True, "skipped", []))
+
+    def test_a_missing_or_old_build_fails_and_runs_nothing(self):
+        for name, file, says in [
+            (self.BINARY, None, "no test build"),
+            (self.RULES, ("new", 300), self.RULES),
+            (self.LINT, ("final class WordingTests: XCTestCase {", 300), self.LINT),
+            ("Tests/KeyPathTests/Lint/NewTests.swift", ("final class NewTests: XCTestCase {", 50), "NewTests.swift"),
+            (check.CATALOG, ("[{}]", 100), check.CATALOG),
+            (self.OBJECT, ("", 300), "last build of the app"),
+        ]:
+            with self.subTest(says):
+                passed, output, commands = self.check({name: file})
+                self.assertEqual((passed, commands), (False, []))
+                self.assertIn(says, output)
+                self.assertIn("run-tests-safe.sh", output)
+
+    def test_failures_are_named_and_tests_that_did_not_run_fail(self):
+        for result, says in [((False, "noise\na.swift:1: error: wrong word"), "a.swift:1: error: wrong word"),
+                             ((True, "Test Suite 'WordingTests' passed"), "PerRuleOptionCoverageTests"),
+                             ((True, "Executed 0 tests"), "WordingTests")]:
+            passed, output, _ = self.check({}, result=result)
+            self.assertFalse(passed)
+            self.assertIn(says, output)
+            self.assertNotIn("noise", output)
+
+
 class ReportTests(unittest.TestCase):
     def report(self, **checks):
         output = StringIO()
