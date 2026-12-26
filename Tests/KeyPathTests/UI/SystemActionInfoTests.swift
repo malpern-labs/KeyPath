@@ -295,7 +295,8 @@ final class SystemActionInfoTests: XCTestCase {
 
     func testSavedPickedEditActionsMoveToCommandAndRecordedControlShortcutsStay() throws {
         func reload(_ output: String, notes: String?, device: Bool = false) throws -> CustomRule {
-            var rule = CustomRule(input: "f1", action: .keystroke(key: device ? "f1" : output))
+            // On one device only, the rule's own action is its input: other keyboards are unchanged.
+            var rule = CustomRule(input: device ? output : "f1", action: .keystroke(key: output))
             rule.notes = notes
             if device {
                 rule.deviceOverrides = [DeviceKeyOverride(deviceHash: "test", output: .keystroke(key: output), behavior: nil)]
@@ -306,10 +307,9 @@ final class SystemActionInfoTests: XCTestCase {
         XCTAssertEqual(try reload("C-c", notes: "Copy [base layer]").action, .keystroke(key: "M-c"))
         XCTAssertEqual(try reload("C-S-z", notes: "Redo [nav layer]").action, .keystroke(key: "M-S-z"))
         XCTAssertEqual(try reload("C-a", notes: "Select All [base layer]").action, .keystroke(key: "M-a"))
-        XCTAssertEqual(
-            try reload("C-v", notes: "Paste [base layer]", device: true).deviceOverrides?.first?.output,
-            .keystroke(key: "M-v")
-        )
+        let oneKeyboard = try reload("C-c", notes: "Copy [base layer]", device: true)
+        XCTAssertEqual(oneKeyboard.deviceOverrides?.first?.output, .keystroke(key: "M-c"))
+        XCTAssertEqual(oneKeyboard.action, .keystroke(key: "C-c"))
         XCTAssertEqual(try reload("C-c", notes: "Created via Mapper [base layer]").action, .keystroke(key: "C-c"))
         XCTAssertEqual(try reload("C-c", notes: nil).action, .keystroke(key: "C-c"))
         XCTAssertEqual(try reload("C-k", notes: "Kill Line [base layer]").action, .keystroke(key: "C-k"))
