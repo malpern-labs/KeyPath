@@ -8,8 +8,9 @@
 set -euo pipefail
 VERSION="${1:-}"
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]] || { echo "Usage: $0 X.Y.Z [--wait]" >&2; exit 2; }
-ATTEMPTS=1
-[ "${2:-}" = "--wait" ] && ATTEMPTS=${KEYPATH_VERIFY_ATTEMPTS:-60}
+# One retry budget for the whole run: 60 tries, 40 seconds apart.
+RETRIES=0
+[ "${2:-}" = "--wait" ] && RETRIES=60
 DMG_URL="https://github.com/malpern-labs/KeyPath/releases/download/v${VERSION}/KeyPath-${VERSION}.dmg"
 CASK_URL=https://raw.githubusercontent.com/malpern/homebrew-tap/HEAD/Casks/keypath.rb
 SITE_URL=https://malpern.github.io/KeyPath/
@@ -17,26 +18,32 @@ FEED_URL=https://raw.githubusercontent.com/malpern-labs/KeyPath/master/appcast.x
 
 WORK=$(mktemp -d)
 MOUNT="$WORK/mount"
+MOUNTED=0
 cleanup() {
-    if [ -d "$MOUNT/KeyPath.app" ]; then hdiutil detach "$MOUNT" >/dev/null 2>&1 || return 0; fi
+    if [ "$MOUNTED" = 1 ]; then hdiutil detach "$MOUNT" >/dev/null 2>&1 || return 0; fi
     rm -rf "$WORK"
 }
 trap cleanup EXIT
 
 FAILED=0
-# check LABEL COMMAND...: tries until it passes or the attempts run out.
+# check LABEL COMMAND...: one try.
 check() {
-    local label=$1 attempt; shift
-    for ((attempt = 1; attempt <= ATTEMPTS; attempt++)); do
-        if "$@" >/dev/null 2>&1; then echo "✅ $label"; return 0; fi
-        [ "$attempt" -lt "$ATTEMPTS" ] && sleep "${KEYPATH_VERIFY_INTERVAL:-40}"
-    done
+    local label=$1; shift
+    if "$@" >/dev/null 2>&1; then echo "✅ $label"; return 0; fi
     echo "❌ $label"
     FAILED=1
 }
+# wait_for LABEL COMMAND...: for things that catch up after a release.
+wait_for() {
+    while ! "${@:2}" >/dev/null 2>&1 && [ "$RETRIES" -gt 0 ]; do
+        RETRIES=$((RETRIES - 1))
+        sleep 40
+    done
+    check "$@"
+}
 
 download() { curl -fsSL -o "$WORK/KeyPath.dmg" "$DMG_URL"; }
-mounted() { mkdir -p "$MOUNT" && hdiutil attach -readonly -nobrowse -mountpoint "$MOUNT" "$WORK/KeyPath.dmg"; }
+mounted() { mkdir -p "$MOUNT" && hdiutil attach -readonly -nobrowse -mountpoint "$MOUNT" "$WORK/KeyPath.dmg" && MOUNTED=1; }
 # The branded window keeps its artwork and layout in these two hidden files.
 branded() { [ -s "$MOUNT/.background.tiff" ] && [ -s "$MOUNT/.DS_Store" ] && [ -L "$MOUNT/Applications" ]; }
 version() { [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$MOUNT/KeyPath.app/Contents/Info.plist")" = "$VERSION" ]; }
@@ -51,8 +58,8 @@ check "Installer opens" mounted
 check "Branded installer window" branded
 check "App version" version
 check "Signed and notarized" trusted
-check "Homebrew has the same file" cask
-check "Website offers it" site
-check "Update feed offers it" feed
+wait_for "Homebrew has the same file" cask
+wait_for "Website offers it" site
+wait_for "Update feed offers it" feed
 [ "$FAILED" -eq 0 ] || { echo "❌ KeyPath ${VERSION} is not fully available yet" >&2; exit 1; }
 echo "✅ KeyPath ${VERSION} is available everywhere"

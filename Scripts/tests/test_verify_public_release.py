@@ -16,14 +16,14 @@ case "$url" in
   *appcast.xml) echo x >> "$STATE/feed"
     [ "$(wc -l < "$STATE/feed")" -gt "${FEED_LATE:-0}" ] && echo "<sparkle:shortVersionString>9.9.9</x>" ;;
 esac; true""",
-    "hdiutil": """[ "$1" = attach ] || exit 0
+    "hdiutil": """[ "$1" = attach ] || { echo detached >&2; echo x > "$STATE/detached"; exit 0; }
 while [ $# -gt 0 ]; do [ "$1" = -mountpoint ] && m=$2; shift; done
 mkdir -p "$m/KeyPath.app"; ln -s /Applications "$m/Applications"; echo x > "$m/.DS_Store"
 [ -n "$PLAIN" ] || echo x > "$m/.background.tiff" """,
     "shasum": "echo 'abc123  file'",
     "codesign": "exit 0",
     "spctl": "exit ${GATEKEEPER:-0}",
-    "sleep": "exit 0",
+    "sleep": "echo x >> \"$STATE/sleeps\"",
 }
 
 
@@ -39,15 +39,20 @@ class VerifyPublicRelease(unittest.TestCase):
             plist.chmod(0o755)
             script = root / "verify.sh"
             script.write_text(SCRIPT.read_text().replace("/usr/libexec/PlistBuddy", str(plist)))
-            return subprocess.run(
+            result = subprocess.run(
                 ["bash", str(script), "9.9.9", *args], capture_output=True, text=True, timeout=40,
                 env={"PATH": f"{root}:{os.environ['PATH']}", "STATE": directory, "TMPDIR": directory,
                      "SITE": "9.9.9", "CASK_SHA": "abc123", "PLAIN": "", **options})
+            sleeps = root / "sleeps"
+            self.sleeps = len(sleeps.read_text().splitlines()) if sleeps.exists() else 0
+            self.detached = (root / "detached").exists()
+            return result
 
     def test_passes_when_everything_is_public(self):
         result = self.verify()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertNotIn("❌", result.stdout)
+        self.assertTrue(self.detached)
 
     def test_names_each_thing_that_is_wrong(self):
         for options, label in (
@@ -55,7 +60,7 @@ class VerifyPublicRelease(unittest.TestCase):
             ({"SITE": "9.9.8"}, "Website offers it"),
             ({"CASK_SHA": "other"}, "Homebrew has the same file"),
             ({"GATEKEEPER": "3"}, "Signed and notarized"),
-            ({"FEED_LATE": "1"}, "Update feed offers it"),
+            ({"FEED_LATE": "99"}, "Update feed offers it"),
         ):
             with self.subTest(label=label):
                 result = self.verify(**options)
@@ -65,6 +70,13 @@ class VerifyPublicRelease(unittest.TestCase):
     def test_wait_keeps_trying_until_the_feed_catches_up(self):
         result = self.verify("--wait", FEED_LATE="2")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_wait_has_one_budget_and_never_retries_a_bad_download(self):
+        result = self.verify("--wait", PLAIN="1", SITE="9.9.8", CASK_SHA="other", FEED_LATE="99")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(self.sleeps, 60)
+        self.verify("--wait", PLAIN="1")
+        self.assertEqual(self.sleeps, 0)
 
 
 if __name__ == "__main__":

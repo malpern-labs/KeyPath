@@ -33,7 +33,7 @@ l10n_drop_leftovers() {
 import json, os, sys
 current = [p for p in sys.stdin.read().splitlines() if os.path.exists(json.load(open(p))["source"])]
 if not current:
-    sys.exit("❌ Every .stringsdata file is from another checkout. Build here first.")
+    sys.exit("❌ No .stringsdata file matches a source that still exists. Build again first.")
 print("\n".join(current))
 '
 }
