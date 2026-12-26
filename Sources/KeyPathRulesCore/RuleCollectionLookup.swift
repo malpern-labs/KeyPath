@@ -63,7 +63,7 @@ package enum RuleCollectionLookup {
         "hrm": RuleCollectionIdentifier.homeRowMods,
     ]
 
-    private static func slug(for name: String) -> String {
+    static func slug(for name: String) -> String {
         var result = ""
         var previousWasSeparator = false
         for scalar in name.lowercased().unicodeScalars {

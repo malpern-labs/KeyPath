@@ -139,6 +139,12 @@ final class CLISetupTests: XCTestCase {
         // Again, as a setup script does: the options still end up as asked.
         try program.run("pack install caps-lock-to-escape --setting hold=hyper", prints: "already installed")
         try program.run("pack options caps-lock-to-escape", prints: "hold = hyper")
+        // By the name 'pack list' shows, and by the rule it turned on.
+        try program.run("pack configure caps-lock-remap --setting hold=meh", prints: "Configured")
+        try program.run("pack configure \(RuleCollectionIdentifier.homeRowMods) --setting timing.holdDelay=215", prints: "Configured Home Row Mods")
+        for pack in PackRegistry.starterKit {
+            XCTAssertEqual(try CLIPackCatalog.resolvePack(nameOrId: RuleCollectionLookup.slug(for: pack.name))?.id, pack.id)
+        }
 
         for (command, reason) in [
             ("rule disable f13 --dry-run", "can't preview"),
@@ -194,6 +200,9 @@ final class CLISetupTests: XCTestCase {
                 try files.createDirectory(at: contents.appendingPathComponent(folder), withIntermediateDirectories: true)
             }
             try files.createDirectory(at: home, withIntermediateDirectories: true)
+            // The installed command shares the app's identity, which changes how macOS finds its settings.
+            try PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": "com.keypath.KeyPath"], format: .xml, options: 0)
+                .write(to: contents.appendingPathComponent("Info.plist"))
             try files.copyItem(at: products.appendingPathComponent("keypath-cli"), to: contents.appendingPathComponent("MacOS/keypath-cli"))
             let engine = try XCTUnwrap(ProcessInfo.processInfo.environment["KEYPATH_SESSION_TEST_BRIDGE_PATH"], "Run through Scripts/run-tests-safe.sh")
             try files.copyItem(atPath: engine, toPath: contents.appendingPathComponent("Library/KeyPath/libkeypath_kanata_host_bridge.dylib").path)
@@ -256,7 +265,9 @@ final class CLISetupTests: XCTestCase {
             try process.run()
             let data = pipe.fileHandleForReading.readDataToEndOfFile()
             process.waitUntilExit()
-            return (String(decoding: data, as: UTF8.self), process.terminationStatus)
+            let output = String(decoding: data, as: UTF8.self)
+            XCTAssertFalse(output.contains("NSUserDefaults"), "macOS complained: \(output)")
+            return (output, process.terminationStatus)
         }
     }
 }
