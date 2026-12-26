@@ -613,5 +613,19 @@ fi
 BUILD_END_MS=$(get_time_ms)
 DURATION=$((BUILD_END_MS - BUILD_START_MS))
 
-echo "✅ Done! (${DURATION}ms)"
+# Try what was just installed. The quick app-only loop skips this.
+if [[ "$WAS_RUNNING" == "1" && "$BUILD_SCOPE" == "full" ]]; then
+    echo "🔎 Trying the installed app..."
+    CHECK_STATUS=0
+    "$SCRIPT_DIR/qa-installed-app.py" || CHECK_STATUS=$?
+    # 75: someone is using this Mac, so nothing was tried.
+    if [[ "$CHECK_STATUS" != "0" && "$CHECK_STATUS" != "75" ]]; then
+        echo "❌ KeyPath was installed, but the installed app failed its check." >&2
+        log_build_event "INSTALLED_CHECK_FAILED" "$DURATION"
+        exit "$CHECK_STATUS"
+    fi
+    [[ "$CHECK_STATUS" == "0" ]] || CHECK_NOTE=" Installed-app check SKIPPED."
+fi
+
+echo "✅ Done! (${DURATION}ms)${CHECK_NOTE:-}"
 log_build_event "SUCCESS" "$DURATION"
