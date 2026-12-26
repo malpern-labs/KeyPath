@@ -153,6 +153,20 @@ public struct SystemActionInfo: Equatable, Hashable, Identifiable, Sendable {
                          output: .modifierCombo("M-w")),
     ]
 
+    /// Older versions saved Cut, Copy, Paste and the other edit actions with Control.
+    /// Picking one from the list also noted its name ("Copy [base layer]"), which tells it
+    /// apart from a Control shortcut someone recorded on purpose. Only the first is upgraded.
+    static func upgradingEditShortcut(_ saved: KeyAction, notes: String?) -> KeyAction {
+        guard case let .keystroke(key) = saved, key.hasPrefix("C-"), let notes else { return saved }
+        let upgraded = "M-" + key.dropFirst(2)
+        let picked = allActions.contains { action in
+            action.kanataOutput == upgraded
+                && [action.name, action.id.replacingOccurrences(of: "-", with: " ").capitalized]
+                .contains { notes.hasPrefix($0 + " [") }
+        }
+        return picked ? .keystroke(key: upgraded) : saved
+    }
+
     /// Look up a SystemActionInfo by its kanata output, id, display name,
     /// simulator name, modifier combo, or raw `(push-msg "system:...")` string.
     public static func find(byOutput output: String) -> SystemActionInfo? {

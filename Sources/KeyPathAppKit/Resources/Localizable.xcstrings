@@ -8070,12 +8070,12 @@
         }
       }
     },
-    "C-x" : {
+    "M-x" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "C-x"
+            "value" : "M-x"
           }
         }
       }
