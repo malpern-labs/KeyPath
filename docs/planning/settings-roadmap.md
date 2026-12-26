@@ -20,6 +20,8 @@ General owns app preferences and shared permissions. Rules owns keyboard behavio
 
 ## 1.7 · Improve editing and guidance
 
+The [1.7 release plan](keypath-1.7.md) sets the order and what can be cut.
+
 1. Add reassignment and conflict checks for the three global shortcuts, including reset and a reliable menu fallback.
 2. Put Learning Tips in context. Explain one relevant action, offer Until Learned and allow a reset. Verify the tip does not interrupt recording or return after dismissal.
 3. Reconcile Quick Launcher script approvals with the shared controls. Show what is approved, support individual revocation and retain review history. A changed script must ask again.

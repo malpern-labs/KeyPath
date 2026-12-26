@@ -1,0 +1,41 @@
+# KeyPath 1.7 · Release plan
+
+December 26, 2026 · Scope agreed with Micah. This page says what ships and in what order. The linked plans hold the detail and the acceptance checks.
+
+The new Mapper, pack fixes, clearer failure messages and command-line setup are already on `master`. The rest is a few intense days of work in three lanes. On-screen checks and hands-on testing are the limit, not writing code.
+
+## Lanes
+
+One session owns each lane, in its own worktree. Work inside a lane is one PR after another, because those changes share files.
+
+| Lane | Order | Detail |
+| --- | --- | --- |
+| **Mapper** | 1. **Try It** after adding a behavior. 2. Retire the Input Capture Experiment once recording matches it. | [Mapper](mapper-1.7.md), [test plan](mapper-1.7-testing.md) |
+| **Settings** | 1. Leader Key moves to Rules. 2. Repair/Remove becomes Advanced. 3. Reassignable global shortcuts. 4. Script approvals. 5. Learning tips. 6. Retire the broad AI Config Generation controls. | [Settings roadmap](settings-roadmap.md#17--improve-editing-and-guidance) |
+| **Overlay** | 1. Measure drawing speed. 2. Rebuild the side panel, after Try It has merged. | [Overlay](overlay-1.7.md) |
+
+Leader Key and Advanced must ship in the same release, so settings move once.
+
+**If time runs short,** cut the side panel rebuild first. It carries the most risk and people would notice it least.
+
+## Not committed to 1.7
+
+- **Per-keyboard rules** stay research. They need attribution evidence from real keyboards first ([question and tests](keypath-1.5.2-and-1.6.md#17-research--app-and-keyboard-together)).
+- **One-handed Home Row Mods** needs a typing trial from Micah. If that goes well early, it can ship off by default ([proposal](home-row-roll-1.7.md)).
+
+## Machines
+
+- **Mini:** CI and signed VM checks.
+- **Air:** interface work and hands-on testing.
+- **Linux:** portable checks and log analysis.
+- **Overlay measurement** needs nothing else building on the Mac being measured. Run it overnight or in a break.
+
+Grade each batch with the [rubric](../ITERATION_WORKFLOW.md#evaluating-a-run), ideally from a session that did not write the code.
+
+## Before release
+
+- [ ] Mapper tried on a physical keyboard, including Hold, Double Tap and Triple Tap.
+- [ ] A short physical-keyboard session after each day of work.
+- [ ] Reference pictures refreshed on a Mac for every changed screen. The PR checks do not compare them.
+- [ ] Features frozen before the last day, which is only for signed checks, guides and release notes.
+- [ ] Guides name the new locations of Leader Key and Advanced.
