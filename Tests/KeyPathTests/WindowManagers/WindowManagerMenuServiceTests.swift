@@ -20,11 +20,14 @@ final class WindowManagerMenuServiceTests: KeyPathTestCase {
         var reads = 0
         var pauses = 0
         var onPause: () -> Void = {}
+        /// Suspends the command line tool, or the clock, until the test lets it go.
+        var toolHangs: AsyncStream<Never>?
+        var clockHangs = false
     }
 
     private actor Runner: SubprocessRunning {
-        let answer: @MainActor ([String]) -> String?
-        init(answer: @escaping @MainActor ([String]) -> String?) {
+        let answer: @MainActor ([String]) async -> String?
+        init(answer: @escaping @MainActor ([String]) async -> String?) {
             self.answer = answer
         }
 
@@ -86,6 +89,7 @@ final class WindowManagerMenuServiceTests: KeyPathTestCase {
             home: "/nobody",
             runner: Runner { args in
                 world.reads += 1
+                if let hang = world.toolHangs { for await _ in hang {} }
                 return args.contains("--config-path") ? "/nobody/.aerospace.toml\n" : world.aeroSpace
             },
             isExecutable: { $0 == "/usr/local/bin/aerospace" },
@@ -96,6 +100,11 @@ final class WindowManagerMenuServiceTests: KeyPathTestCase {
             access: access, runningApps: { world.running },
             pause: { _ in
                 world.pauses += 1
+                if world.clockHangs {
+                    let (untilCancelled, open) = AsyncStream<Never>.makeStream()
+                    for await _ in untilCancelled {}
+                    withExtendedLifetime(open) {}
+                }
                 world.onPause()
             },
             watch: { _, changed in world.fileChanged = changed }
@@ -220,6 +229,37 @@ final class WindowManagerMenuServiceTests: KeyPathTestCase {
         XCTAssertNil(service.menu)
     }
 
+    /// KeyPath starts the person's rules after this, so it can't wait on another app.
+    func testStartWaitsForAQuickAnswerOnly() async {
+        await turnOn()
+        world.running = [aeroSpace]
+        world.clockHangs = true
+        await service.readAtStart()
+        XCTAssertEqual(service.menu?.appName, "AeroSpace", "A quick answer is in the first config")
+
+        world.running = []
+        await service.refresh()
+        world.clockHangs = false
+        world.running = [aeroSpace]
+        let (hang, release) = AsyncStream<Never>.makeStream()
+        world.toolHangs = hang
+        var started = false
+        let start = Task {
+            await service.readAtStart()
+            started = true
+        }
+        for _ in 0 ..< 1000 where !started {
+            await Task.yield()
+        }
+        XCTAssertTrue(started, "Started without it")
+        XCTAssertNil(service.menu)
+        world.toolHangs = nil
+        release.finish()
+        await start.value
+        await service.refreshTask?.value
+        XCTAssertEqual(service.menu?.appName, "AeroSpace", "Added once it answers")
+    }
+
     /// The person already uses Leader → Z, so turning this on is refused as any other clash is.
     func testLeaderKeyTheirRulesUseStaysTheirs() async {
         let theirs = CustomRule(input: "z", action: .keystroke(key: "f13"), targetLayer: .navigation)
@@ -242,6 +282,24 @@ final class WindowManagerMenuServiceTests: KeyPathTestCase {
         XCTAssertEqual(hud.page.rows.map { "\($0.section ?? "") \($0.key) \($0.title) \($0.detail ?? "")" }, [
             "Focus H Focus left ⌥H", "Move ⇧H Move left ⌥⇧H", "Go to workspace 1 Workspace 1 ⌥1", "Other ⌃J join-with down ⌃⌥J",
         ])
+
+        // Ten numbered workspaces are one line; lettered ones and a short run keep their own.
+        for (menu, expected) in try [
+            (WindowManagerMenu(appName: "Spaceman", bundleID: "anomaly.spaceman",
+                               shortcuts: SpacemanShortcuts.read(settings: TOMLDocument("[shortcuts]\nmodifier = \"ctrl+alt+cmd\""))),
+             ["1–0 Workspace 1–10 ⌃⌥⌘1–0", "⇧1–0 Send to workspace 1–10 ⌃⌥⇧⌘1–0"]),
+            (WindowManagerMenu(appName: "AeroSpace", bundleID: "bobko.aerospace", shortcuts: AeroSpaceShortcuts.read(modes: #"""
+            {"main":{"binding":{"alt-1":"workspace 1","alt-2":"workspace 2","alt-3":"workspace 3","alt-5":"workspace 5","alt-7":"workspace 8",
+            "alt-d":"workspace D","alt-shift-1":"move-node-to-workspace 1","alt-shift-2":"move-node-to-workspace 2"}}}
+            """#, settings: nil)),
+            ["1–3 Workspace 1–3 ⌥1–3", "5 Workspace 5 ⌥5", "7 Workspace 8 ⌥7", "D Workspace D ⌥D",
+             "⇧1 Send to workspace 1 ⌥⇧1", "⇧2 Send to workspace 2 ⌥⇧2"]),
+        ] {
+            hud.update(menu: menu)
+            let lines = hud.page.rows.map { "\($0.key) \($0.title) \($0.detail ?? "")" }.filter { $0.contains(/orkspace [0-9D]/) }
+            XCTAssertEqual(lines, expected)
+        }
+
         hud.update(
             layerName: "nav", keyMap: [6: .layerSwitch(displayLabel: "z", collectionId: ID.windowManagerMenu)],
             collections: [], style: .shortcuts, windowManagerName: "AeroSpace"

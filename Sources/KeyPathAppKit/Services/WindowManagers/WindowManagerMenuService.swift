@@ -35,6 +35,8 @@ final class WindowManagerMenuService {
     @ObservationIgnored private var isEnabled: @MainActor () async -> Bool = { false }
     @ObservationIgnored private var apply: @MainActor (WindowManagerMenu?) async -> Bool = { _ in false }
 
+    /// A new AeroSpace needs a moment before its command line tool answers.
+    private static let launchPauses: [Duration] = [.milliseconds(500), .seconds(1), .seconds(2), .seconds(4)]
     @ObservationIgnored private var lastSeen: [RunningApp] = []
     @ObservationIgnored private var watchedPath: String?
     @ObservationIgnored private var observers: [Any] = []
@@ -83,7 +85,30 @@ final class WindowManagerMenuService {
             Task { @MainActor in await self?.rulesChanged() }
         })
         lastSeen = runningApps()
-        await refresh()
+        await readAtStart()
+    }
+
+    /// Usually done in time for the first config to carry the menu, which saves a reload.
+    /// The person's own rules never wait longer than this for another app.
+    func readAtStart() async {
+        startRefresh(retryingAfter: Self.launchPauses)
+        let (reading, pause) = (refreshTask, pause)
+        await withCheckedContinuation { continuation in
+            var waiting: CheckedContinuation<Void, Never>? = continuation
+            func proceed() {
+                waiting?.resume()
+                waiting = nil
+            }
+            let limit = Task {
+                try? await pause(.milliseconds(300))
+                proceed()
+            }
+            Task {
+                await reading?.value
+                proceed()
+                limit.cancel()
+            }
+        }
     }
 
     // MARK: Events
@@ -93,8 +118,7 @@ final class WindowManagerMenuService {
         let apps = runningApps()
         guard apps != lastSeen else { return }
         lastSeen = apps
-        // A new AeroSpace needs a moment before its command line tool answers.
-        startRefresh(retryingAfter: [.milliseconds(500), .seconds(1), .seconds(2), .seconds(4)])
+        startRefresh(retryingAfter: Self.launchPauses)
     }
 
     func rulesChanged() async {

@@ -289,13 +289,14 @@ final class ContextHUDViewModel {
         clear()
         layerName = WindowManagerMenu.layer
         let color = collectionColor(for: RuleCollectionIdentifier.windowManagerMenu)
-        let sections = Dictionary(grouping: menu.rows, by: \.shortcut.kind.section)
-        groups = sections.sorted { $0.key.rawValue < $1.key.rawValue }.map { section, rows in
-            HUDKeyGroup(name: section.title, color: color, entries: rows.compactMap { row in
-                guard let keyCode = KanataKeyCodeMap.keyCode(for: row.key) else { return nil }
-                let keycap = keycapLabel(for: keyCode)
+        let sections = Dictionary(grouping: menu.listLines) { $0[0].shortcut.kind.section }
+        groups = sections.sorted { $0.key.rawValue < $1.key.rawValue }.map { section, lines in
+            HUDKeyGroup(name: section.title, color: color, entries: lines.compactMap { line in
+                let row = line[0], last = line[line.count - 1]
+                guard let keyCode = KanataKeyCodeMap.keyCode(for: row.key), let lastCode = KanataKeyCodeMap.keyCode(for: last.key) else { return nil }
+                let keycap = keycapLabel(for: keyCode) + (line.count > 1 ? "–\(keycapLabel(for: lastCode))" : "")
                 return HUDKeyEntry(
-                    keycap: row.held.symbols + keycap, action: row.shortcut.title, sfSymbol: row.shortcut.symbol,
+                    keycap: row.held.symbols + keycap, action: row.title(through: last), sfSymbol: row.shortcut.symbol,
                     appIdentifier: nil, urlIdentifier: nil, holdAction: nil, color: color, keyCode: keyCode,
                     variant: row.shortcut.modifiers.symbols + keycap
                 )

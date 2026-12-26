@@ -41,6 +41,8 @@ struct LayerModeKeycap: View {
     var body: some View {
         if isNavIdentityMapping {
             navIdentityContent
+        } else if let legends = layerKeyInfo?.windowManagerLegends, !legends.isEmpty {
+            WindowManagerKeycap(legends: legends, keyLabel: keyLabel, scale: scale)
         } else if hasLayerMapping || zoneSubtitle != nil {
             if key.label == "fn" {
                 fnKeyFallback

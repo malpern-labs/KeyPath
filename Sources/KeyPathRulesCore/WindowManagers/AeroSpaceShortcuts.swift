@@ -24,9 +24,8 @@ package enum AeroSpaceShortcuts {
         }
         return (main.binding ?? [:]).sorted { $0.key < $1.key }.map { chord, command in
             let (modifiers, key) = parse(chord: chord)
-            let (kind, direction, title) = action(for: command)
             // An empty command only blocks the key, so there is nothing to choose.
-            return WindowManagerShortcut(modifiers: modifiers, key: command.isEmpty ? nil : key, kind: kind, direction: direction, title: title)
+            return WindowManagerShortcut(modifiers: modifiers, key: command.isEmpty ? nil : key, action: action(for: command))
         }
     }
 
@@ -70,7 +69,7 @@ package enum AeroSpaceShortcuts {
         {
             return WindowManagerShortcut.sendToWorkspace(sent, following: true)
         }
-        return (.other, nil, command)
+        return .init(.other, command)
     }
 
     private static func words(_ command: String) -> [String] {
@@ -96,17 +95,17 @@ package enum AeroSpaceShortcuts {
                 WindowManagerShortcut.sendToWorkspace($0, following: words.contains("--focus-follows-window"))
             }
         case "resize":
-            guard words.contains("smart"), last.count > 1 else { return (.resize, nil, words.joined(separator: " ")) }
+            guard words.contains("smart"), last.count > 1 else { return .init(.resize, words.joined(separator: " ")) }
             if last.hasPrefix("-") { return WindowManagerShortcut.shrink }
             if last.hasPrefix("+") { return WindowManagerShortcut.grow }
-            return (.resize, nil, words.joined(separator: " "))
+            return .init(.resize, words.joined(separator: " "))
         case "fullscreen": return WindowManagerShortcut.fullScreen
         case "layout":
             let choices = Set(words.dropFirst())
             if choices == ["floating", "tiling"] { return WindowManagerShortcut.float }
-            if choices == ["tiles", "horizontal", "vertical"] { return (.layout, nil, String(localized: "Tiles")) }
-            if choices == ["accordion", "horizontal", "vertical"] { return (.layout, nil, String(localized: "Accordion")) }
-            return (.layout, nil, words.joined(separator: " "))
+            if choices == ["tiles", "horizontal", "vertical"] { return .init(.layout, String(localized: "Tiles")) }
+            if choices == ["accordion", "horizontal", "vertical"] { return .init(.layout, String(localized: "Accordion")) }
+            return .init(.layout, words.joined(separator: " "))
         default: return nil
         }
     }

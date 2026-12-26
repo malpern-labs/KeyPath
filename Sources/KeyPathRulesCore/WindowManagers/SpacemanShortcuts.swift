@@ -72,8 +72,7 @@ package enum SpacemanShortcuts {
         }
 
         return commands.filter { $0.value != "none" }.map { chord, command in
-            let (kind, direction, title) = action(for: command)
-            return WindowManagerShortcut(modifiers: chord.modifiers, key: keys[chord.key], kind: kind, direction: direction, title: title)
+            WindowManagerShortcut(modifiers: chord.modifiers, key: keys[chord.key], action: action(for: command))
         }.sorted { ($0.key ?? "", $0.modifiers.rawValue) < ($1.key ?? "", $1.modifiers.rawValue) }
     }
 
@@ -141,22 +140,25 @@ package enum SpacemanShortcuts {
         let direction = argument.flatMap(WindowManagerShortcut.Direction.init)
         switch (words.first, argument) {
         case let ("switch", workspace?): return WindowManagerShortcut.goToWorkspace(workspace)
+        // Spaceman's own name for it.
+        case ("move-workspace", nil), ("move-workspace", "next"):
+            return .init(.other, String(localized: "Move workspace to next display"), shortName: String(localized: "Display"))
         case ("back-and-forth", _): return WindowManagerShortcut.lastWorkspace
         case let ("move", workspace?): return WindowManagerShortcut.sendToWorkspace(workspace, following: words.contains("--follow"))
         case ("move-direction", _?):
             if let direction { return WindowManagerShortcut.move(direction) }
-        case ("focus", "next"): return (.focus, nil, String(localized: "Focus next"))
-        case ("focus", "prev"): return (.focus, nil, String(localized: "Focus previous"))
+        case ("focus", "next"): return WindowManagerShortcut.focusNext
+        case ("focus", "prev"): return WindowManagerShortcut.focusPrevious
         case ("focus", _?):
             if let direction { return WindowManagerShortcut.focus(direction) }
         case ("resize", "shrink"): return WindowManagerShortcut.shrink
         case ("resize", "grow"): return WindowManagerShortcut.grow
-        case ("resize", _): return (.resize, nil, command)
-        case ("layout", _): return (.layout, nil, String(localized: "Switch direction"))
+        case ("resize", _): return .init(.resize, command)
+        case ("layout", _): return .init(.layout, String(localized: "Switch direction"))
         case ("float", _): return WindowManagerShortcut.float
         case ("fullscreen", _): return WindowManagerShortcut.fullScreen
         default: break
         }
-        return (.other, nil, command)
+        return .init(.other, command)
     }
 }

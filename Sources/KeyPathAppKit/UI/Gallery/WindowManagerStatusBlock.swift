@@ -4,6 +4,7 @@ import SwiftUI
 /// Which window manager KeyPath found, and what it could and couldn't read.
 struct WindowManagerStatusBlock: View {
     var service = WindowManagerMenuService.shared
+    @Environment(\.services) private var services
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -23,6 +24,13 @@ struct WindowManagerStatusBlock: View {
             case let .unreadable(appName, reason):
                 Label("KeyPath can’t read \(appName)’s shortcuts, so there’s no menu for it.", systemImage: "exclamationmark.triangle")
                 detail(reason)
+            }
+            if service.menu != nil, !services.preferences.contextHUDDisplayMode.showsShortcutList {
+                Text("The shortcut list is off, so the full shortcuts won’t appear when you open the menu.")
+                Button("Show Shortcut List") {
+                    services.preferences.contextHUDDisplayMode = services.preferences.contextHUDDisplayMode.withShortcutList
+                }
+                .accessibilityIdentifier("window-manager-show-shortcut-list")
             }
         }
         .font(.callout)

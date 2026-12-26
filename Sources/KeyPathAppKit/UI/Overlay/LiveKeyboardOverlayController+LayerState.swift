@@ -51,6 +51,19 @@ extension LiveKeyboardOverlayController {
         }
     }
 
+    /// A menu appears, changes or goes with its app, after the config that carries it has loaded.
+    func observeWindowManagerMenu() {
+        let service = WindowManagerMenuService.shared
+        windowManagerMenuTask = Task { [weak self] in
+            var shown = service.menu
+            for await menu in Observations({ service.menu }) where menu != shown {
+                shown = menu
+                guard let self else { break }
+                viewModel.invalidateLayerMappings()
+            }
+        }
+    }
+
     func setupKeyInputObserver() {
         keyInputObserver = NotificationCenter.default.addObserver(for: KanataObservedKeyInput.self) { [weak self] observation in
             guard observation.action == .press else { return }

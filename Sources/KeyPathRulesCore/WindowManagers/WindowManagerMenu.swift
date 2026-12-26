@@ -41,18 +41,33 @@ package struct WindowManagerShortcut: Equatable, Sendable {
     package var kind: Kind
     package var direction: Direction?
     package var title: String
+    /// The workspace, or "Next", for a keycap with no room for the title.
+    package var shortName: String?
 
-    package init(modifiers: Modifiers, key: String?, kind: Kind, direction: Direction? = nil, title: String) {
+    package init(modifiers: Modifiers, key: String?, action: Action) {
         self.modifiers = modifiers
         self.key = key
-        self.kind = kind
-        self.direction = direction
-        self.title = title
+        kind = action.kind
+        direction = action.direction
+        title = action.title
+        shortName = action.shortName
     }
 
     // MARK: Shared names
 
-    package typealias Action = (kind: Kind, direction: Direction?, title: String)
+    package struct Action: Equatable, Sendable {
+        let kind: Kind
+        var direction: Direction?
+        let title: String
+        var shortName: String?
+
+        init(_ kind: Kind, _ title: String, direction: Direction? = nil, shortName: String? = nil) {
+            (self.kind, self.title, self.direction, self.shortName) = (kind, title, direction, shortName)
+        }
+    }
+
+    package static let focusNext = Action(.focus, String(localized: "Focus next"), shortName: String(localized: "Next"))
+    package static let focusPrevious = Action(.focus, String(localized: "Focus previous"), shortName: String(localized: "Prev"))
 
     package static func focus(_ direction: Direction) -> Action {
         let title = switch direction {
@@ -61,7 +76,7 @@ package struct WindowManagerShortcut: Equatable, Sendable {
         case .up: String(localized: "Focus up")
         case .right: String(localized: "Focus right")
         }
-        return (.focus, direction, title)
+        return Action(.focus, title, direction: direction)
     }
 
     package static func move(_ direction: Direction) -> Action {
@@ -71,7 +86,7 @@ package struct WindowManagerShortcut: Equatable, Sendable {
         case .up: String(localized: "Move up")
         case .right: String(localized: "Move right")
         }
-        return (.move, direction, title)
+        return Action(.move, title, direction: direction)
     }
 
     package static func goToWorkspace(_ name: String) -> Action {
@@ -80,11 +95,18 @@ package struct WindowManagerShortcut: Equatable, Sendable {
         case "prev": String(localized: "Previous workspace")
         default: String(localized: "Workspace \(name)")
         }
-        return (.goToWorkspace, nil, title)
+        return Action(.goToWorkspace, title, shortName: shortName(ofWorkspace: name))
     }
 
-    package static let lastWorkspace: Action =
-        (.goToWorkspace, nil, String(localized: "Last workspace"))
+    private static func shortName(ofWorkspace name: String) -> String {
+        switch name.lowercased() {
+        case "next": String(localized: "Next")
+        case "prev": String(localized: "Prev")
+        default: name
+        }
+    }
+
+    package static let lastWorkspace = Action(.goToWorkspace, String(localized: "Last workspace"))
 
     package static func sendToWorkspace(_ name: String, following: Bool = false) -> Action {
         let title = switch (name.lowercased(), following) {
@@ -95,13 +117,13 @@ package struct WindowManagerShortcut: Equatable, Sendable {
         case (_, false): String(localized: "Send to workspace \(name)")
         case (_, true): String(localized: "Send to workspace \(name) and follow")
         }
-        return (.sendToWorkspace, nil, title)
+        return Action(.sendToWorkspace, title, shortName: shortName(ofWorkspace: name))
     }
 
-    package static let shrink: Action = (.resize, nil, String(localized: "Shrink"))
-    package static let grow: Action = (.resize, nil, String(localized: "Grow"))
-    package static let float: Action = (.float, nil, String(localized: "Float"))
-    package static let fullScreen: Action = (.fullScreen, nil, String(localized: "Full screen"))
+    package static let shrink = Action(.resize, String(localized: "Shrink"))
+    package static let grow = Action(.resize, String(localized: "Grow"))
+    package static let float = Action(.float, String(localized: "Float"))
+    package static let fullScreen = Action(.fullScreen, String(localized: "Full screen"))
 }
 
 /// The Leader Key menu for the window manager that is running: its own shortcuts,
@@ -112,6 +134,24 @@ package struct WindowManagerMenu: Equatable, Sendable {
         package let key: String
         /// What is still held in the menu: nothing, Shift, Control, or both.
         package let held: WindowManagerShortcut.Modifiers
+
+        /// The workspace this row goes to or sends to, when its key is that number.
+        fileprivate var workspaceNumber: Int? {
+            guard [.goToWorkspace, .sendToWorkspace].contains(shortcut.kind), let number = shortcut.shortName.flatMap(Int.init),
+                  1 ... 10 ~= number, key == String(number % 10)
+            else { return nil }
+            return number
+        }
+
+        fileprivate var titleWithoutNumber: String {
+            shortcut.title.replacingOccurrences(of: shortcut.shortName ?? "", with: "")
+        }
+
+        /// This row's title for a run of workspaces: "Workspace 1–10".
+        package func title(through last: Self) -> String {
+            guard let first = shortcut.shortName, let end = last.shortcut.shortName, first != end else { return shortcut.title }
+            return shortcut.title.replacingOccurrences(of: first, with: "\(first)–\(end)")
+        }
     }
 
     package static let layer = "tiling-menu"
@@ -167,6 +207,22 @@ package struct WindowManagerMenu: Equatable, Sendable {
     private static func rank(_ row: Row) -> [Int] {
         let direction = row.shortcut.direction.flatMap(WindowManagerShortcut.Direction.allCases.firstIndex) ?? .max
         return [row.shortcut.kind.rawValue, direction, row.held.rawValue, order(of: row.key) ?? .max]
+    }
+
+    // MARK: List
+
+    /// The rows as the list shows them: three or more workspaces in a row, each on its own
+    /// number (0 for 10), are one line. "Workspace 1–10" says as much as ten lines.
+    package var listLines: [[Row]] {
+        rows.reduce(into: []) { lines, row in
+            if let last = lines.last?.last, let number = row.workspaceNumber, last.workspaceNumber == number - 1,
+               last.shortcut.modifiers == row.shortcut.modifiers, last.titleWithoutNumber == row.titleWithoutNumber
+            {
+                lines[lines.count - 1].append(row)
+            } else {
+                lines.append([row])
+            }
+        }.flatMap { $0.count < 3 ? $0.map { [$0] } : [$0] }
     }
 
     // MARK: Rules

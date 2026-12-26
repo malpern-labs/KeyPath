@@ -39,7 +39,11 @@ The menu key is the app's own shortcut without the modifier that most of its sho
 | ⌥⇧H | ⇧H | Move left |
 | ⌥3 | 3 | Workspace 3 |
 
+If you show the keyboard on screen, each key says what it does: ← for focus left, a boxed arrow for move left, 3 for workspace 3. The Shift action is in the corner. The full shortcuts are in the shortcut list. If you have that turned off, **Window Manager Shortcuts** in Settings offers to turn it on.
+
 When you're ready, skip the menu and press the full shortcut.
+
+Numbered workspaces share one line in the list, such as **1–0** for workspaces 1 to 10.
 
 The menu is there only while the app is running. If both are running, you get the one you opened last. When you change your shortcuts, the menu follows.
 

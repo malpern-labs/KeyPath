@@ -33,6 +33,8 @@ struct LayerKeyInfo: Equatable, Sendable {
     /// Additional trigger outcomes from this layer. The tap simulation fields remain authoritative
     /// for existing consumers such as remap highlighting.
     var actionLegends: [KeycapActionLegend] = []
+    /// A window manager's shortcuts on this key: the plain one first, then with Shift or Control.
+    var windowManagerLegends: [WindowManagerLegend] = []
 
     init(
         displayLabel: String,

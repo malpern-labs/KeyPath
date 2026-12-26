@@ -62,7 +62,7 @@ struct WindowManagerMenuTests {
 
     @Test(arguments: [
         (name: "no file: the built-in ones", toml: nil, symbols: "⌥", count: 37,
-         has: ["h: Focus left ⌥", "⇧h: Move left ⌥⇧", "0: Workspace 10 ⌥", "⇧f: Full screen ⌥⇧", "⇧tab: move-workspace next ⌥⇧"], hasNot: []),
+         has: ["h: Focus left ⌥", "⇧h: Move left ⌥⇧", "0: Workspace 10 ⌥", "⇧f: Full screen ⌥⇧", "⇧tab: Move workspace to next display ⌥⇧"], hasNot: []),
         (name: "another modifier", toml: "version = 1\n[shortcuts]\nmodifier = \"ctrl+alt+cmd\"\n[settings.gaps]\ninner = 16", symbols: "⌃⌥⌘", count: 37,
          has: ["h: Focus left ⌃⌥⌘", "⇧space: Float ⌃⌥⇧⌘"], hasNot: ["h: Focus left ⌥"]),
         (name: "moved, removed and added", toml: """

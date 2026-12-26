@@ -33,16 +33,28 @@ extension WindowManagerShortcut.Kind {
 
 extension WindowManagerShortcut {
     var symbol: String {
-        if let direction { return "arrow.\(direction.rawValue)" }
+        // A boxed arrow moves the window; a plain one only looks that way.
+        if let direction { return kind == .move ? "arrow.\(direction.rawValue).square" : "arrow.\(direction.rawValue)" }
         return switch kind {
         case .focus, .move: "macwindow"
         case .goToWorkspace: "square.stack"
-        case .sendToWorkspace: "arrow.right.square"
+        case .sendToWorkspace: "rectangle.stack.badge.plus"
         case .resize: "arrow.left.and.right"
         case .layout: "rectangle.split.2x1"
         case .float: "macwindow.on.rectangle"
         case .fullScreen: "arrow.up.left.and.arrow.down.right"
-        case .other: "command"
+        case .other: "ellipsis"
+        }
+    }
+
+    /// A word that fits on a keycap, where it says more than the symbol.
+    var keycapWord: String? {
+        switch kind {
+        case .focus, .goToWorkspace: shortName
+        case .sendToWorkspace: shortName.map { "→\($0)" }
+        // "join-with down" becomes "join".
+        case .resize, .layout, .other: shortName ?? title.split { $0 == " " || $0 == "-" }.first.map(String.init)
+        case .move, .float, .fullScreen: nil
         }
     }
 }

@@ -25568,6 +25568,9 @@
     "Move Up" : {
 
     },
+    "Move workspace to next display" : {
+
+    },
     "Moving to Trash…" : {
       "localizations" : {
         "ja" : {
@@ -35599,7 +35602,6 @@
       }
     },
     "Show Shortcut List" : {
-      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -39089,6 +39091,9 @@
           }
         }
       }
+    },
+    "The shortcut list is off, so the full shortcuts won’t appear when you open the menu." : {
+
     },
     "The standard French keyboard layout used in France and Belgium." : {
       "localizations" : {
