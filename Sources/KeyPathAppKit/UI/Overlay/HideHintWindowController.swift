@@ -2,9 +2,9 @@ import AppKit
 import KeyPathCore
 import SwiftUI
 
-/// A separate floating window that shows the "Hide — ⌘⌥K" hint above the keyboard overlay.
+/// A separate floating window that shows the hide shortcut above the keyboard overlay.
 /// Completely decoupled from the keyboard layout to avoid affecting it.
-/// The key chips respond to actual key presses for visual feedback.
+/// The modifier chips light up as they are pressed.
 @MainActor
 final class HideHintWindowController {
     private var window: NSWindow?
@@ -15,14 +15,10 @@ final class HideHintWindowController {
     // Event monitors for tracking key presses
     // We need both global (when app not focused) and local (when app focused) monitors
     private var globalFlagsMonitor: Any?
-    private var globalKeyDownMonitor: Any?
-    private var globalKeyUpMonitor: Any?
     private var localFlagsMonitor: Any?
-    private var localKeyDownMonitor: Any?
-    private var localKeyUpMonitor: Any?
 
     /// Show the hint bubble above the given parent window
-    func show(above parentWindow: NSWindow) {
+    func show(_ shortcut: GlobalShortcut, above parentWindow: NSWindow) {
         // Don't show if already visible
         guard window == nil else { return }
 
@@ -38,6 +34,7 @@ final class HideHintWindowController {
                     }
                 }
             ),
+            keys: shortcut.symbols,
             keyState: keyState
         )
 
@@ -92,7 +89,7 @@ final class HideHintWindowController {
         dismissTask?.cancel()
         dismissTask = nil
         stopKeyMonitoring()
-        keyState.reset()
+        keyState.pressed = []
 
         guard let window else { return }
 
@@ -152,92 +149,22 @@ final class HideHintWindowController {
     // MARK: - Key Event Monitoring
 
     private func startKeyMonitoring() {
-        // Global monitors for when app is NOT focused
         globalFlagsMonitor = NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
-            Task { @MainActor in
-                self?.handleFlagsChanged(event)
-            }
+            Task { @MainActor in self?.handleFlagsChanged(event) }
         }
-
-        globalKeyDownMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            Task { @MainActor in
-                self?.handleKeyDown(event)
-            }
-        }
-
-        globalKeyUpMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyUp) { [weak self] event in
-            Task { @MainActor in
-                self?.handleKeyUp(event)
-            }
-        }
-
-        // Local monitors for when app IS focused
         localFlagsMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
-            Task { @MainActor in
-                self?.handleFlagsChanged(event)
-            }
-            return event // Don't consume the event
-        }
-
-        localKeyDownMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            Task { @MainActor in
-                self?.handleKeyDown(event)
-            }
-            return event // Don't consume the event
-        }
-
-        localKeyUpMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyUp) { [weak self] event in
-            Task { @MainActor in
-                self?.handleKeyUp(event)
-            }
-            return event // Don't consume the event
+            Task { @MainActor in self?.handleFlagsChanged(event) }
+            return event
         }
     }
 
     private func stopKeyMonitoring() {
-        if let monitor = globalFlagsMonitor {
-            NSEvent.removeMonitor(monitor)
-            globalFlagsMonitor = nil
-        }
-        if let monitor = globalKeyDownMonitor {
-            NSEvent.removeMonitor(monitor)
-            globalKeyDownMonitor = nil
-        }
-        if let monitor = globalKeyUpMonitor {
-            NSEvent.removeMonitor(monitor)
-            globalKeyUpMonitor = nil
-        }
-        if let monitor = localFlagsMonitor {
-            NSEvent.removeMonitor(monitor)
-            localFlagsMonitor = nil
-        }
-        if let monitor = localKeyDownMonitor {
-            NSEvent.removeMonitor(monitor)
-            localKeyDownMonitor = nil
-        }
-        if let monitor = localKeyUpMonitor {
-            NSEvent.removeMonitor(monitor)
-            localKeyUpMonitor = nil
-        }
+        [globalFlagsMonitor, localFlagsMonitor].compactMap(\.self).forEach(NSEvent.removeMonitor)
+        globalFlagsMonitor = nil
+        localFlagsMonitor = nil
     }
 
     private func handleFlagsChanged(_ event: NSEvent) {
-        let flags = event.modifierFlags
-        keyState.commandPressed = flags.contains(.command)
-        keyState.optionPressed = flags.contains(.option)
-    }
-
-    private func handleKeyDown(_ event: NSEvent) {
-        // K key has keyCode 40
-        if event.keyCode == 40 {
-            keyState.kPressed = true
-        }
-    }
-
-    private func handleKeyUp(_ event: NSEvent) {
-        // K key has keyCode 40
-        if event.keyCode == 40 {
-            keyState.kPressed = false
-        }
+        keyState.pressed = Set(GlobalShortcut(keyCode: 0, modifiers: event.modifierFlags).symbols.dropLast())
     }
 }

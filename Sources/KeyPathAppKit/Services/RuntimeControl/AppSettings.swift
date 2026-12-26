@@ -35,6 +35,7 @@ struct AppSettings {
         var updates: UpdateService = .shared
         var globalShortcuts: @MainActor () -> Bool = { GlobalHotkeyService.shared.isEnabled }
         var setGlobalShortcuts: @MainActor (Bool) -> Void = { GlobalHotkeyService.shared.isEnabled = $0 }
+        var shortcuts: GlobalHotkeyService = .shared
         var sound: @MainActor () -> (id: String, volume: Float) = {
             (TypingSoundsManager.shared.selectedProfile.id, TypingSoundsManager.shared.volume)
         }
@@ -212,6 +213,9 @@ extension AppSettings {
             }),
             flag("global-shortcuts", "Shortcuts that show the on-screen keyboard from any app", read: services.globalShortcuts,
                  write: { services.setGlobalShortcuts($0) }),
+            shortcut("shortcut-overlay", "Keys that show or hide the on-screen keyboard", .toggleOverlay, services.shortcuts),
+            shortcut("shortcut-center", "Keys that center the on-screen keyboard at its usual size", .resetOverlay, services.shortcuts),
+            shortcut("shortcut-inspector", "Keys that open or close the inspector", .toggleDrawer, services.shortcuts),
             flag("check-for-updates", "Look for updates once a day", read: { updates.automaticallyChecksForUpdates },
                  write: { try canUpdate(); updates.setAutomaticChecks(enabled: $0) }),
             flag("install-updates", "Install updates when you quit KeyPath", read: { updates.automaticallyDownloadsUpdates },
@@ -267,6 +271,21 @@ private extension AppSettings {
             guard choices.contains(value) else { throw refused(name, value, choices) }
             try await write(value)
         })
+    }
+
+    static func shortcut(_ name: String, _ summary: String, _ action: GlobalHotkeyAction, _ service: GlobalHotkeyService) -> Setting {
+        Setting(name: name, summary: summary + ", such as \(action.usual.text), or none", choices: [],
+                read: { service.shortcuts[action]?.text ?? "none" }, write: { text in
+                    if text == "none" { return service.set(nil, for: action) }
+                    guard let keys = GlobalShortcut(text: text) else {
+                        throw Problem(message: "“\(text)” isn't a shortcut. Write it like \(action.usual.text), with control, option, shift and command.")
+                    }
+                    if let problem = keys.problem { throw Problem(message: problem) }
+                    if case let .keyPath(other)? = service.conflict(keys, for: action) {
+                        throw Problem(message: "\(keys.text) is already the shortcut for \(other.title).")
+                    }
+                    service.set(keys, for: action)
+                })
     }
 
     static func flag(_ name: String, _ summary: String, preference: String? = nil, read: @escaping @MainActor () -> Bool,

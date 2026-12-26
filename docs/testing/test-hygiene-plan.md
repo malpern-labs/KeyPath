@@ -760,7 +760,7 @@ preference owner to verify launch logging or hotkey consent recovery.
 
 The injected-defaults change passed the full safe gate: 5,525 tests, zero Swift
 warnings, with build and snapshot/test execution serialized on the Air.
-PreferencesServicePersistenceTests and GlobalHotkeyPermissionRecoveryTests use
+PreferencesServicePersistenceTests and GlobalShortcutTests use
 private per-test suites; ConfigurationManager reads the injected preference owner.
 This does not establish that all other defaults or notification-based tests are
 parallel-safe. Full log: `/private/tmp/keypath-preference-isolation-full-tests.log`.

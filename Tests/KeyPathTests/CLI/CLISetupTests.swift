@@ -52,6 +52,7 @@ final class CLISetupTests: XCTestCase {
         let settings = await AppSettings(preferences: preferences, defaults: defaults, services: .init(
             loginItem: { login }, setLoginItem: { login = $0 },
             globalShortcuts: { shortcuts }, setGlobalShortcuts: { shortcuts = $0 },
+            shortcuts: GlobalHotkeyService(defaults: defaults, system: .none),
             sound: { sound }, setSound: { sound.id = $0.id }, setVolume: { sound.volume = $0 },
             scripts: { scripts }, stopScripts: { scripts = false },
             selectKeyboardLayout: { defaults.set($0, forKey: LayoutPreferences.layoutIdKey) },
@@ -70,12 +71,14 @@ final class CLISetupTests: XCTestCase {
                 XCTAssertTrue(setting.choices.contains(setting.value), "\(setting.name) is “\(setting.value)”")
             }
             guard !readOnlyHere.contains(setting.name) else { continue }
-            for value in range ?? (setting.choices.isEmpty ? ["com.example.one,com.example.two", "none"] : setting.choices) {
+            let isShortcut = setting.name.hasPrefix("shortcut-")
+            let free = isShortcut ? ["control+option+f16", "none"] : ["com.example.one,com.example.two", "none"]
+            for value in range ?? (setting.choices.isEmpty ? free : setting.choices) {
                 let changed = try await settings.set(setting.name, to: value)
                 XCTAssertEqual(changed.value, value, setting.name)
                 XCTAssertEqual(settings.list().first { $0.name == setting.name }?.value, value, setting.name)
             }
-            if !setting.choices.isEmpty { await refused { _ = try await settings.set(setting.name, to: "nonsense") } }
+            if !setting.choices.isEmpty || isShortcut { await refused { _ = try await settings.set(setting.name, to: "nonsense") } }
         }
         _ = try await settings.set("scripts", to: "off")
         XCTAssertFalse(scripts)

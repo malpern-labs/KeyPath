@@ -302,10 +302,11 @@ extension LiveKeyboardOverlayController {
                         try await wait(.milliseconds(500))
                         guard !Task.isCancelled, let self, self.window === window, window.isVisible else { return }
                         hintBubbleObserver = nil
+                        guard let shortcut = GlobalHotkeyService.shared.active(.toggleOverlay) else { return }
                         if hintWindowController == nil {
                             hintWindowController = HideHintWindowController()
                         }
-                        hintWindowController?.show(above: window)
+                        hintWindowController?.show(shortcut, above: window)
                         return
                     }
                     try await wait(.milliseconds(50))

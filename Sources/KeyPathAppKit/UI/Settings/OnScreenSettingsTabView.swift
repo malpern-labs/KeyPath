@@ -156,15 +156,8 @@ struct OnScreenSettingsTabView: View {
                 action: String(localized: "More…"), identifier: "settings-on-screen-more"
             ) {
                 VStack(alignment: .leading, spacing: SettingsDesign.cardInset) {
-                    SettingsToggleRow(
-                        title: String(localized: "Global shortcuts"),
-                        subtitle: String(localized: "⌥⌘K toggles the overlay, ⌥⌘L resets and centers it, and ⌥⌘D toggles the inspector."),
-                        isOn: Binding(
-                            get: { GlobalHotkeyService.shared.isEnabled },
-                            set: { GlobalHotkeyService.shared.isEnabled = $0 }
-                        ),
-                        identifier: "settings-global-hotkey-toggle"
-                    )
+                    GlobalShortcutsSettings()
+                    Divider()
                     LayerIndicatorToggle()
                     Divider()
                     Text("Hide Overlay in Specific Apps").font(.body.weight(.medium))

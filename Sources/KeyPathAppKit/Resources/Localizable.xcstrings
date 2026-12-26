@@ -1148,6 +1148,16 @@
         }
       }
     },
+    "%@ is already the shortcut for %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ is already the shortcut for %2$@."
+          }
+        }
+      }
+    },
     "%@ is connected to a different port · Choose it again to turn Caps Lock rules back on" : {
       "localizations" : {
         "ja" : {
@@ -3757,9 +3767,6 @@
           }
         }
       }
-    },
-    "⌥⌘K toggles the overlay, ⌥⌘L resets and centers it, and ⌥⌘D toggles the inspector." : {
-
     },
     "⌦ Fwd Delete" : {
       "localizations" : {
@@ -6410,6 +6417,9 @@
           }
         }
       }
+    },
+    "Another app already uses %@. Both may respond." : {
+
     },
     "Another app asked KeyPath to perform an action, but KeyPath could not ask you first." : {
       "localizations" : {
@@ -15273,6 +15283,9 @@
         }
       }
     },
+    "Esc cancels. Delete removes the shortcut." : {
+
+    },
     "Escape" : {
       "comment" : "Key name",
       "localizations" : {
@@ -22153,6 +22166,9 @@
     "KeyPath can’t safely read your handwritten shortcuts. Check the configuration file before saving." : {
 
     },
+    "KeyPath can't use that key." : {
+
+    },
     "KeyPath cannot check newly connected keyboards for Caps Lock rules right now. Existing keyboard rules keep working; check Settings → Status → Caps Lock remapping." : {
 
     },
@@ -24531,6 +24547,9 @@
         }
       }
     },
+    "macOS already uses %@. KeyPath would get it instead while it runs." : {
+
+    },
     "macOS did not apply the login setting. Check Login Items in System Settings." : {
       "localizations" : {
         "ja" : {
@@ -24603,6 +24622,9 @@
       }
     },
     "macOS stopped keyboard capture because it timed out. Turn remapping back on in KeyPath." : {
+
+    },
+    "macOS uses %@ too. KeyPath gets it while it runs." : {
 
     },
     "macOS uses your original keys there. KeyPath normally says so only the first three times." : {
@@ -27626,6 +27648,9 @@
         }
       }
     },
+    "One of your rules sends %@, so that rule would control KeyPath instead." : {
+
+    },
     "One or more catalog updates are no longer available." : {
       "localizations" : {
         "ja" : {
@@ -29975,6 +30000,9 @@
         }
       }
     },
+    "Press keys…" : {
+
+    },
     "Press once to stay on" : {
       "localizations" : {
         "ja" : {
@@ -30020,6 +30048,9 @@
           }
         }
       }
+    },
+    "Press to choose new keys. Escape cancels and Delete removes the shortcut." : {
+
     },
     "Press Two Keys at Once" : {
       "localizations" : {
@@ -32590,6 +32621,9 @@
           }
         }
       }
+    },
+    "Restore Default Shortcuts" : {
+
     },
     "Restore Defaults" : {
       "localizations" : {
@@ -35302,6 +35336,9 @@
       }
     },
     "Shortcut actions" : {
+
+    },
+    "Shortcut for %@" : {
 
     },
     "Shortcut letter" : {
@@ -39365,6 +39402,9 @@
         }
       }
     },
+    "These work from any app. The same commands are in the View menu." : {
+
+    },
     "They can confuse macOS permissions." : {
 
     },
@@ -41980,6 +42020,9 @@
     "Use AeroSpace, OmniWM or Spaceman? Leader → Z lists the shortcuts you have set up there. Press a key to use one, and see the full shortcut beside it, so you soon won’t need the list. The menu is there only while the app is running.\n\nTo do this, KeyPath reads the window manager’s settings file on this Mac. It never changes it." : {
 
     },
+    "Use Anyway" : {
+
+    },
     "Use both Shift keys for Caps Word?" : {
 
     },
@@ -42175,6 +42218,9 @@
       }
     },
     "Use This Timing" : {
+
+    },
+    "Use two or more modifiers, including ⌘ or ⌃, so your apps keep their own shortcuts." : {
 
     },
     "Use vim for a few days and a chart will appear here." : {
