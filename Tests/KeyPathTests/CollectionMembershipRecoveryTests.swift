@@ -145,7 +145,7 @@ final class CollectionMembershipRecoveryTests: KeyPathTestCase {
 
         XCTAssertEqual(viewModel.ruleCollections, previousCollections)
         XCTAssertEqual(runtime.keyMappings, manager.enabledMappings())
-        XCTAssertTrue(runtime.lastError?.contains("injected rejected") == true)
+        XCTAssertTrue(runtime.ruleFailure?.message.contains("injected rejected") == true)
         XCTAssertEqual(failures.count, 1)
         XCTAssertTrue(failures.first?.contains("injected rejected") == true)
         XCTAssertNil(viewModel.toastMessage, "Said once, in its own window")
