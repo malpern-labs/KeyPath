@@ -261,6 +261,11 @@ extension RuleCollectionsManager {
                     candidate.configuration = .homeRowMods(HomeRowModsConfig())
                 }
 
+                // The pack's page shows these chords, so turning it on has to give them.
+                if isEnabled, candidate.configuration.chordGroupsConfig?.groups.isEmpty == true {
+                    candidate.configuration.updateChordGroupsConfig(.benVallackPreset)
+                }
+
                 if isEnabled, let onPrerequisiteSetup {
                     let missing = prerequisites(for: candidate, disablingCollectionIDs: additionalCollectionIDsToDisable)
                     if !missing.isEmpty {
@@ -549,6 +554,21 @@ extension RuleCollectionsManager {
     }
 
     /// Update a single-key picker collection's selected output and regenerate its mapping
+    /// Backup Caps Lock's choice is what you press, not what it sends.
+    private static func backupCapsLockMapping(pressing choice: String, description: String) -> KeyMapping {
+        let caps = KeyAction.keystroke(key: "caps")
+        switch choice {
+        case "both-shifts":
+            return KeyMapping(input: "lsft rsft", action: caps, description: description)
+        case "double-tap-esc":
+            let escape = KeyAction.keystroke(key: "esc")
+            return KeyMapping(input: "esc", action: escape, description: description,
+                              behavior: .tapOrTapDance(.tapDance(.twoStep(singleTap: escape, doubleTap: caps))))
+        default:
+            return KeyMapping(input: choice, action: caps, description: description)
+        }
+    }
+
     func updateCollectionOutput(id: UUID, output: String) async {
         await withRuleMutation(failure: ()) { [self] permit in
             guard let snapshot = await recoverAndSnapshotRuleState(mutationPermit: permit) else { return }
@@ -556,12 +576,23 @@ extension RuleCollectionsManager {
                 ?? RuleCollectionCatalog().defaultCollections().first(where: { $0.id == id })
             else { return }
             let leaderSnapshot = snapshotLeaderPreference()
+            let turnsOn = !candidate.isEnabled
             candidate.configuration.updateSelectedOutput(output)
             candidate.isEnabled = true
             if let config = candidate.configuration.singleKeyPickerConfig, config.inputKey != "leader" {
                 let description = config.presetOptions.first { $0.output == output }?.label ?? "Custom"
                 let action: KeyAction = output.hasPrefix("(") ? .rawKanata(output) : .keystroke(key: output)
-                candidate.mappings = [KeyMapping(input: config.inputKey, action: action, description: description)]
+                candidate.mappings = id == RuleCollectionIdentifier.backupCapsLock
+                    ? [Self.backupCapsLockMapping(pressing: output, description: description)]
+                    : [KeyMapping(input: config.inputKey, action: action, description: description)]
+            }
+            if turnsOn {
+                // Offers the Leader key when the rule needs it, and asks about clashes.
+                _ = await toggleCollectionResult(
+                    id: id, isEnabled: true, bypassOwnershipCheck: true, configurationOverride: candidate.configuration,
+                    mappingsOverride: candidate.mappings, mutationPermit: permit
+                )
+                return
             }
             if let index = ruleCollections.firstIndex(where: { $0.id == id }) { ruleCollections[index] = candidate }
             else { ruleCollections.append(candidate) }
@@ -597,6 +628,12 @@ extension RuleCollectionsManager {
 
     /// Update a layer preset picker collection's selected preset
     func updateCollectionLayerPreset(id: UUID, presetId: String) async {
+        let rule = ruleCollections.first { $0.id == id } ?? RuleCollectionCatalog().defaultCollections().first { $0.id == id }
+        if var configuration = rule?.configuration, rule?.isEnabled == false {
+            configuration.updateSelectedPreset(presetId)
+            _ = await toggleCollectionResult(id: id, isEnabled: true, bypassOwnershipCheck: true, configurationOverride: configuration)
+            return
+        }
         _ = await updateCollectionSettings(id: id) { rule in
             rule.configuration.updateSelectedPreset(presetId)
         }

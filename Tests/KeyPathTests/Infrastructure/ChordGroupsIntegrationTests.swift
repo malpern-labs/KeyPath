@@ -85,8 +85,8 @@ final class ChordGroupsIntegrationTests: XCTestCase {
 
         let output = KanataConfiguration.generateFromCollections(collections)
 
-        // Verify Navigation group exists
-        XCTAssertTrue(output.contains("(defchords Navigation 250"))
+        // Verify the group exists
+        XCTAssertTrue(output.contains("(defchords Essentials 250"))
 
         // Verify Ben Vallack's signature chords
         XCTAssertTrue(output.contains("(s d) esc"))

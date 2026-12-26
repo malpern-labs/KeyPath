@@ -164,7 +164,7 @@ extension BaseKeycap {
         case "adjust", "adj": return "adjust"
         default: break
         }
-        guard PreferencesService.shared.keyLabelStyle == .text else { return nil }
+        guard services.preferences.keyLabelStyle == .text else { return nil }
         switch label {
         case "\u{232B}": return "delete"
         case "\u{21A9}": return "return"

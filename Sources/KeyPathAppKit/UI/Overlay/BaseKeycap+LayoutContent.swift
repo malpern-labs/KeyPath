@@ -12,7 +12,7 @@ extension BaseKeycap {
             Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             let physicalMetadata = LabelMetadata.forLabel(key.label)
-            let useSymbols = PreferencesService.shared.keyLabelStyle == .symbols
+            let useSymbols = services.preferences.keyLabelStyle == .symbols
             let wordLabel: String = {
                 if let holdLabel {
                     return holdLabel

@@ -123,46 +123,30 @@ public struct ChordGroupsConfig: Codable, Equatable, Sendable {
         return false
     }
 
-    /// Ben Vallack's navigation chord preset.
-    /// Home row centric chords for efficient text navigation.
+    /// Ben Vallack's home row chords. One group: S, D and F are each in several
+    /// chords, and the engine cannot run a key that is in two groups.
     /// Uses stable UUIDs for equality checks across instances.
     public static var benVallackPreset: ChordGroupsConfig {
-        // Stable UUIDs for groups
-        let navGroupID = UUID(uuidString: "BA000000-0000-0000-0000-000000000001")!
-        let editGroupID = UUID(uuidString: "BA000000-0000-0000-0000-000000000002")!
-
-        let navigationGroup = ChordGroup(
-            id: navGroupID,
-            name: "Navigation",
+        func chord(_ id: String, _ keys: [String], _ action: KeyAction, _ description: String) -> ChordDefinition {
+            ChordDefinition(id: UUID(uuidString: "BA000000-0000-0000-\(id)")!, keys: keys, action: action, description: description)
+        }
+        let group = ChordGroup(
+            id: UUID(uuidString: "BA000000-0000-0000-0000-000000000001")!,
+            name: "Essentials",
             timeout: 250, // Fast - for experienced users
             chords: [
-                ChordDefinition(id: UUID(uuidString: "BA000000-0000-0000-0001-000000000001")!, keys: ["s", "d"], action: .keystroke(key: "esc"), description: "Quick escape from modes"),
-                ChordDefinition(id: UUID(uuidString: "BA000000-0000-0000-0001-000000000002")!, keys: ["d", "f"], action: .keystroke(key: "enter"), description: "Submit/confirm action"),
-                ChordDefinition(id: UUID(uuidString: "BA000000-0000-0000-0001-000000000003")!, keys: ["j", "k"], action: .keystroke(key: "up"), description: "Move up one line"),
-                ChordDefinition(id: UUID(uuidString: "BA000000-0000-0000-0001-000000000004")!, keys: ["k", "l"], action: .keystroke(key: "down"), description: "Move down one line")
+                chord("0001-000000000001", ["s", "d"], .keystroke(key: "esc"), "Quick escape from modes"),
+                chord("0001-000000000002", ["d", "f"], .keystroke(key: "enter"), "Submit/confirm action"),
+                chord("0001-000000000003", ["j", "k"], .keystroke(key: "up"), "Move up one line"),
+                chord("0001-000000000004", ["k", "l"], .keystroke(key: "down"), "Move down one line"),
+                chord("0002-000000000001", ["a", "s"], .keystroke(key: "bspc"), "Backspace - delete previous character"),
+                chord("0002-000000000002", ["s", "d", "f"], .rawKanata("M-x"), "Cut selection"),
+                chord("0002-000000000003", ["e", "r"], .rawKanata("M-z"), "Undo last action")
             ],
-            description: "Ben Vallack's home row navigation chords",
+            description: "Ben Vallack's home row navigation and editing chords",
             category: .navigation
         )
-
-        let editingGroup = ChordGroup(
-            id: editGroupID,
-            name: "Editing",
-            timeout: 400, // Moderate - aligns with editing category
-            chords: [
-                ChordDefinition(id: UUID(uuidString: "BA000000-0000-0000-0002-000000000001")!, keys: ["a", "s"], action: .keystroke(key: "bspc"), description: "Backspace - delete previous character"),
-                ChordDefinition(id: UUID(uuidString: "BA000000-0000-0000-0002-000000000002")!, keys: ["s", "d", "f"], action: .rawKanata("M-x"), description: "Cut selection"),
-                ChordDefinition(id: UUID(uuidString: "BA000000-0000-0000-0002-000000000003")!, keys: ["e", "r"], action: .rawKanata("M-z"), description: "Undo last action")
-            ],
-            description: "Common editing operations",
-            category: .editing
-        )
-
-        return ChordGroupsConfig(
-            groups: [navigationGroup, editingGroup],
-            activeGroupID: navGroupID,
-            showAdvanced: false
-        )
+        return ChordGroupsConfig(groups: [group], activeGroupID: group.id, showAdvanced: false)
     }
 }
 

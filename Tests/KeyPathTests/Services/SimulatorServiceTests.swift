@@ -180,4 +180,14 @@ final class SimulatorServiceTests: XCTestCase {
         XCTAssertEqual(SimulatorViewModel.displayLabelForKanataKey("lsft"), "Shift")
         XCTAssertEqual(SimulatorViewModel.displayLabelForKanataKey("a"), "A")
     }
+
+    /// More output than a pipe holds used to hang the simulator forever.
+    func testLongSimulationFinishes() async throws {
+        let taps = Array(repeating: "d:a t:20 u:a t:20", count: 2000).joined(separator: " ")
+        let config = try simulatorConfig("(defcfg) (defsrc a) (deflayer base b)")
+        let result = try await SimulatorService.forTesting(simulatorPath: SimulatorFixture.requirePath())
+            .simulateRaw(simContent: taps, configPath: config)
+        let presses = result.events.count { if case let .output(_, .press, key) = $0 { key.lowercased() == "b" } else { false } }
+        XCTAssertEqual(presses, 2000)
+    }
 }
