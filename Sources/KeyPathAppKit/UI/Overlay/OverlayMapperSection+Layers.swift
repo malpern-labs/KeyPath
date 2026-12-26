@@ -199,7 +199,10 @@ extension OverlayMapperSection {
             if result.saved {
                 viewModel.loadBehaviorFromExistingRule(kanataManager: manager)
                 selectBehavior(.hold)
-                viewModel.showTransientStatus(String(localized: "✓ Saved"))
+                viewModel.showSaved(
+                    String(localized: "✓ Saved"),
+                    offering: assignment.previousHold == nil ? viewModel.savedTryIt(.hold, kanataManager: manager) : nil
+                )
                 SoundManager.shared.playGlassSound()
             } else {
                 viewModel.statusMessage = String(localized: "Could not save Hold. Your current assignment was kept.")

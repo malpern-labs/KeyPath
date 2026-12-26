@@ -207,6 +207,9 @@ extension MapperViewModel {
         }
 
         AppLogger.shared.log("💾 [MapperViewModel] Saving '\(inputKanata)' → '\(outputKanata)' [layer: \(currentLayer)]")
+        let ruleBefore = storedRule(kanataManager: kanataManager)
+        let editedKey = inputKeyCode
+        let editedLayer = currentLayer
         let packsBefore = kanataManager.rulesManager.ruleCollections.filter(\.isEnabled)
         let customRuleSaved: Bool
         if let onRemapApplied, let inputKeyCode, inputSeq.keys.count == 1, !advancedBehavior.hasValidCombo {
@@ -229,13 +232,21 @@ extension MapperViewModel {
             // Saving over a pack's key turns the pack off, so say which one.
             let packsOn = Set(kanataManager.rulesManager.ruleCollections.filter(\.isEnabled).map(\.id))
             let turnedOff = packsBefore.filter { !packsOn.contains($0.id) }.map(\.name)
+            // Another key may have been selected while this one was saving.
+            let isStillSelected = inputKeyCode == editedKey && currentLayer == editedLayer
+            let tryIt = editedKey.flatMap {
+                isStillSelected ? MapperTryIt.added(by: customRule, to: ruleBefore, keyCode: $0, keyLabel: inputLabel) : nil
+            }
             if !turnedOff.isEmpty {
                 let names = turnedOff.formatted(.list(type: .and))
-                showLastingStatus(String(localized: "✓ Saved. Turned off because it uses the same key: \(names)"))
+                showSaved(
+                    String(localized: "✓ Saved. Turned off because it uses the same key: \(names)"),
+                    offering: tryIt, needsAnswer: true
+                )
             } else if let note = review.notes.first {
-                showTransientStatus(String(localized: "✓ Saved. \(note)"), duration: .seconds(6))
+                showSaved(String(localized: "✓ Saved. \(note)"), offering: tryIt, duration: .seconds(6))
             } else {
-                showTransientStatus(String(localized: "✓ Saved"))
+                showSaved(String(localized: "✓ Saved"), offering: tryIt)
             }
             AppLogger.shared.log("✅ [MapperViewModel] Saved mapping: \(inputSeq.displayString) → \(outputKanata) [layer: \(currentLayer)] (ruleID: \(customRule.id))")
         } else {

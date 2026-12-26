@@ -18669,6 +18669,16 @@
         }
       }
     },
+    "Holds down %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を押したままにします"
+          }
+        }
+      }
+    },
     "Home" : {
       "localizations" : {
         "ja" : {
@@ -29460,6 +29470,26 @@
     "Practice Again" : {
 
     },
+    "Practice key %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "練習用キー %@"
+          }
+        }
+      }
+    },
+    "Practice only. Nothing is sent." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "練習用です。実際には何も送られません。"
+          }
+        }
+      }
+    },
     "Practice runs no actions. Press Esc to finish." : {
 
     },
@@ -29639,6 +29669,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ショートカットを押してください"
+          }
+        }
+      }
+    },
+    "Press and hold this key. Then try a quick tap." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このキーを長押しします。次に、短くタップしてみてください。"
           }
         }
       }
@@ -37840,6 +37880,26 @@
         }
       }
     },
+    "Tap this key %lld times, quickly. Then try one tap." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このキーをすばやく%lld回タップします。次に、1回だけタップしてみてください。"
+          }
+        }
+      }
+    },
+    "Tap this key twice, quickly. Then try one tap." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このキーをすばやく2回タップします。次に、1回だけタップしてみてください。"
+          }
+        }
+      }
+    },
     "Tap to %@" : {
       "localizations" : {
         "ja" : {
@@ -40342,7 +40402,14 @@
       }
     },
     "Try It" : {
-
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "試す"
+          }
+        }
+      }
     },
     "Try it again" : {
       "localizations" : {
@@ -40731,6 +40798,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@をオンにします。"
+          }
+        }
+      }
+    },
+    "Turns on the %@ layer" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@レイヤーを有効にします"
           }
         }
       }
@@ -43144,6 +43221,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "処理中..."
+          }
+        }
+      }
+    },
+    "Would do: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実際の動作：%@"
+          }
+        }
+      }
+    },
+    "Would open %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実際には%@を開きます"
+          }
+        }
+      }
+    },
+    "Would run %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実際には%@を実行します"
           }
         }
       }

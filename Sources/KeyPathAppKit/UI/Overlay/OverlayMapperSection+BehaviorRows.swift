@@ -306,6 +306,25 @@ extension OverlayMapperSection {
             .accessibilityLabel("\(row.kind.label): \(row.action)")
             .accessibilityAddTraits(isSelected ? .isSelected : [])
 
+            // Practice stays available after the offer is dismissed. While it is on
+            // offer or under way, the status line above has it.
+            if isSelected, viewModel.tryIt == nil, let behavior = row.kind.addedBehavior,
+               let manager = kanataViewModel?.underlyingManager,
+               let tryIt = viewModel.savedTryIt(behavior, kanataManager: manager)
+            {
+                Button {
+                    viewModel.startPractice(tryIt)
+                } label: {
+                    Image(systemName: "play.circle")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .help(String(localized: "Try It"))
+                .accessibilityIdentifier("overlay-mapper-behavior-try-\(row.kind.identifier)")
+                .accessibilityLabel(String(localized: "Try It"))
+            }
+
             if row.kind != .tap, !row.action.isEmpty {
                 Button {
                     removeBehavior(row.kind)

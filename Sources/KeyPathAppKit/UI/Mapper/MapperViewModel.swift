@@ -21,7 +21,16 @@ class MapperViewModel {
     var isRecordingOutput = false
     var isRecordingShiftedOutput = false
     var isSaving = false
-    var statusMessage: String?
+    var statusMessage: String? {
+        didSet {
+            // Any newer message ends the one that was waiting, and its practice.
+            guard statusMessage != lastingStatus else { return }
+            lastingStatus = nil
+            tryIt = nil
+            isPracticing = false
+        }
+    }
+
     var statusIsError = false
     private var statusDismissTask: Task<Void, Never>?
     /// The message that stays until it is answered, if one was shown.
@@ -33,6 +42,13 @@ class MapperViewModel {
     var statusWaitsForAnswer: Bool {
         statusMessage != nil && statusMessage == lastingStatus
     }
+
+    /// Practice for the behavior the waiting message is about.
+    private(set) var tryIt: MapperTryIt?
+    /// Whether the practice key is showing, rather than only offered.
+    private(set) var isPracticing = false
+    /// Whether the waiting message is about the newest change, so Undo belongs beside it.
+    private(set) var statusOffersUndo = false
 
     var currentLayer: String = "base"
     var availableLayers: [String] = ["base", "nav"]
@@ -120,6 +136,7 @@ class MapperViewModel {
             appConditionManager.selectedAppCondition = newValue
             if newValue != nil {
                 clearShiftedOutput()
+                if tryIt != nil { dismissStatus() }
             }
         }
     }
@@ -292,22 +309,33 @@ class MapperViewModel {
 
     /// Say something that changed more than the person asked for. It stays until
     /// they answer it, select another key or make another change.
-    func showLastingStatus(_ message: String) {
+    func showLastingStatus(_ message: String, tryIt: MapperTryIt? = nil) {
         statusDismissTask?.cancel()
+        lastingStatus = message
         statusMessage = message
         statusIsError = false
-        lastingStatus = message
+        self.tryIt = tryIt
+        isPracticing = false
+        statusOffersUndo = true
+    }
+
+    /// Show the practice key in place of the message. Undo stays when the practice
+    /// is for the change just saved.
+    func startPractice(_ practice: MapperTryIt) {
+        let isNewest = statusWaitsForAnswer && tryIt == practice && statusOffersUndo
+        showLastingStatus(practice.instruction, tryIt: practice)
+        isPracticing = true
+        statusOffersUndo = isNewest
     }
 
     func dismissStatus() {
         statusDismissTask?.cancel()
         statusMessage = nil
-        lastingStatus = nil
     }
 
     /// Show a success status message that auto-dismisses after a delay
     func showTransientStatus(_ message: String, duration: Duration = .seconds(2)) {
-        statusDismissTask?.cancel()
+        dismissStatus()
         statusMessage = message
         statusIsError = false
         statusDismissTask = Task { @MainActor in

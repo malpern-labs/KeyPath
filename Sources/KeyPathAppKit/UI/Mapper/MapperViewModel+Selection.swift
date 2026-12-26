@@ -153,6 +153,7 @@ extension MapperViewModel {
     /// Load behavior from existing custom rule for the current input key.
     func loadBehaviorFromExistingRule(kanataManager: RuntimeCoordinator) {
         guard let keyCode = inputKeyCode else { return }
+        dropStaleTryIt(kanataManager: kanataManager)
         let inputKey = OverlayKeyboardView.keyCodeToKanataName(keyCode)
 
         guard let existingRule = kanataManager.getCustomRule(forInput: inputKey, layer: layerFromString(currentLayer)) else {
