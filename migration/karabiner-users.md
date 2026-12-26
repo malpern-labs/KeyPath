@@ -179,16 +179,16 @@ When importing in KeyPath, new app shortcuts join your existing ones. Disabled a
 
 ```bash
 # Preview converted and skipped mappings
-keypath import karabiner ~/.config/karabiner/karabiner.json --dry-run
+keypath-cli import karabiner ~/.config/karabiner/karabiner.json --dry-run
 
 # Import from your Karabiner config
-keypath import karabiner ~/.config/karabiner/karabiner.json
+keypath-cli import karabiner ~/.config/karabiner/karabiner.json
 
 # Import a specific profile (by index)
-keypath import karabiner ~/.config/karabiner/karabiner.json --profile=1
+keypath-cli import karabiner ~/.config/karabiner/karabiner.json --profile=1
 
 # Merge all rules into one collection
-keypath import karabiner ~/.config/karabiner/karabiner.json --collection="My Karabiner Rules"
+keypath-cli import karabiner ~/.config/karabiner/karabiner.json --collection="My Karabiner Rules"
 ```
 
 KeyPath imports single-key substitutions from `simple_modifications`. Complex remaps, tap-hold rules, chords and macros require `"optional": ["any"]` in `from.modifiers` and no mandatory modifiers. For example, Q → A with this setting also allows Shift-Q → Shift-A. Omitting `optional` or using an empty list means modifiers must be up. KeyPath skips these triggers because a plain mapping would also fire with modifiers held. Adding `any` to the source rule changes its behavior.

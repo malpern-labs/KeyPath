@@ -31,6 +31,7 @@
 - `release-doctor.sh` - Read-only preflight for signing, notarization, Sparkle, website, watcher, and runtime state.
 - `release-candidate.sh` - Post-merge signed/notarized local build wrapper with fast defaults.
 - `release.sh` - Public release wrapper for versioned distribution artifacts.
+- `verify-public-release.sh <version> [--wait]` - Checks what the public gets: download, installer window, Homebrew, website and update feed. `release.sh` ends with it.
 - `cleanup-local-build-artifacts.sh` - Safe local disk cleanup helper for generated build artifacts.
 - `run-tests-safe.sh` - The safe test runner implementation
 - `run-installer-reliability-matrix.sh` - Runs installer scenario lanes and writes `matrix-summary.md` + `matrix-results.json`
