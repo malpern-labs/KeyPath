@@ -595,7 +595,7 @@ public final class SessionRuntimeWorker {
         let heldEngineModifier = type == .flagsChanged && inputs.contains(usage)
         if nativeModifierEvent || (!mapped && !heldEngineModifier) {
             let flags = Self.inputPassthroughFlags(
-                original: event.flags, modifiers: outputs.modifierFlags | physicalPassthroughFlags,
+                original: event.flags, modifiers: systemModifiers(nativeIdentity.systemHolds(outputs.heldUsages)),
                 preserveEventMetadata: nativeModifierEvent
             )
             if flags != event.flags { event.flags = flags }
@@ -618,15 +618,18 @@ public final class SessionRuntimeWorker {
         }
         if value == 0 { inputs.remove(usage) } else { inputs.insert(usage) }
         if passNative {
-            var held = outputs.heldUsages
+            var held = nativeIdentity.systemHolds(outputs.heldUsages)
             if value == 0 { held.remove(usage) } else { held.insert(usage) }
-            let modifiers = held.reduce(physicalPassthroughFlags) { $0 | SessionKeyMap.modifierFlags(for: $1) }
             event.flags = Self.inputPassthroughFlags(
-                original: event.flags, modifiers: modifiers, preserveEventMetadata: true
+                original: event.flags, modifiers: systemModifiers(held), preserveEventMetadata: true
             )
             return original
         }
         return nil
+    }
+
+    private func systemModifiers(_ held: Set<UInt32>) -> UInt64 {
+        held.reduce(physicalPassthroughFlags) { $0 | SessionKeyMap.modifierFlags(for: $1) }
     }
 
     static let systemDefinedEventType: UInt32 = 14

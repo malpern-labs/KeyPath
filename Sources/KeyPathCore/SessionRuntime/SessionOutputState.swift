@@ -110,6 +110,15 @@ public struct SessionNativeIdentityModifiers: Sendable {
         return true
     }
 
+    /// What the system holds now. The ledger only learns of a passed event from
+    /// its replay, so two modifiers released at once would otherwise report the
+    /// first as still held, and nothing would correct it until the next key.
+    public func systemHolds(_ ledger: Set<UInt32>) -> Set<UInt32> {
+        expected.reduce(into: ledger) { held, replay in
+            if replay.value.last == true { held.insert(replay.key) } else { held.remove(replay.key) }
+        }
+    }
+
     /// Replays still owed, with the next direction expected per usage.
     public var pendingReplays: [(usage: UInt32, owed: [Bool])] {
         expected.map { ($0.key, $0.value) }
