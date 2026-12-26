@@ -127,13 +127,6 @@ struct AppMenuCommands: Commands {
             )
             .keyboardShortcut("p", modifiers: [.command, .shift])
 
-            #if DEBUG
-                Button("Input Capture Experiment") {
-                    InputCaptureExperimentWindowController.shared.showWindow()
-                }
-                .keyboardShortcut("i", modifiers: [.command, .shift])
-            #endif
-
             Button("Mapper") {
                 NotificationCenter.default.post(name: .openOverlayWithMapper, object: nil)
             }

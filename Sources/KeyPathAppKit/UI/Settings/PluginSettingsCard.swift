@@ -13,6 +13,12 @@ struct PluginSettingsViewWrapper: NSViewControllerRepresentable {
     }
 
     func updateNSViewController(_: NSViewController, context _: Context) {}
+
+    /// Gives the plugin the height its view needs, so it isn't squeezed or cut off.
+    func sizeThatFits(_ proposal: ProposedViewSize, nsViewController: NSViewController, context _: Context) -> CGSize? {
+        let fitting = nsViewController.view.fittingSize
+        return CGSize(width: proposal.replacingUnspecifiedDimensions(by: fitting).width, height: fitting.height)
+    }
 }
 
 /// Shows a built-in plugin's own settings view.
