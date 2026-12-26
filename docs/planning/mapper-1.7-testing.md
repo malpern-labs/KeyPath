@@ -41,7 +41,7 @@ Keys were sent by automation inside the guest. Hold, Double Tap, the action pick
 
 ## Cancel, remove and undo · December 23
 
-Built on the behavior-row prototype; not for merge until 1.6 is released. Not seen on screen yet.
+Built on the behavior-row prototype; not for merge until 1.6 is released.
 
 Found while reading the capture and save paths:
 
@@ -60,9 +60,18 @@ Fixed December 25, with tests:
 - Adding a behavior keeps the saved tap whatever it does, and changing Tap to an app, URL, folder, script, system action or layer keeps Hold and multi-tap.
 - Escape cancels a multi-tap capture. The picker can still assign Escape.
 
+Seen on screen December 25, in a macOS 27.3 VM with signed builds:
+
+- Control pressed alone became F's Hold. Tap stayed F.
+- Copy picked for Hold left Tap alone. Peekaboo picked for Tap left Hold alone.
+- Removing Hold kept Tap, and Edit → Undo Remap brought Hold back.
+- Escape during a Double Tap capture saved nothing. Double Tap then took an app from the picker.
+- All of it survived a relaunch. Holding F sent the Hold action and tapping G typed g.
+- App names and icons were missing on added rows, the keycap, the rules drawer and the hover card. Fixed the same day.
+
 Still open:
 
-- Signed check: add, cancel, remove and undo each behavior, then relaunch.
+- Signed check of Triple Tap, and of a URL, folder, script and layer as an added action.
 
 ## Input Capture Experiment
 
