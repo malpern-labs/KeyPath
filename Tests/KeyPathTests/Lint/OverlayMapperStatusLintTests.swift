@@ -8,7 +8,8 @@ final class OverlayMapperStatusLintTests: XCTestCase {
     func testOverlayMapperRendersTheViewModelStatus() throws {
         let section = try String(contentsOf: LintScanner.path("Sources/KeyPathAppKit/UI/Overlay/OverlayMapperSection.swift"), encoding: .utf8)
         XCTAssertTrue(
-            section.contains("MapperStatusLine(message: viewModel.statusMessage, isError: viewModel.statusIsError)"),
+            section.contains("MapperStatusLine(")
+                && ["message: viewModel.statusMessage", "isError: viewModel.statusIsError"].allSatisfy(section.contains),
             "OverlayMapperSection must render MapperStatusLine from viewModel.statusMessage; the overlay has no Save button, so an unrendered status is an invisible refusal."
         )
         let line = try String(contentsOf: LintScanner.path("Sources/KeyPathAppKit/UI/Overlay/MapperStatusLine.swift"), encoding: .utf8)

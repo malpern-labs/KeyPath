@@ -64,8 +64,14 @@ extension KeyboardVisualizationViewModel {
     }
 
     /// Track that we received a TCP event (for connection state indicator)
-    func noteTcpEventReceived() {
+    func noteTcpEventReceived(engine: String? = EngineControlEndpoint.socketPath) {
         lastTcpEventTime = Date()
+        // Each engine run has its own socket. A run that ended with a key down
+        // never reports the release, and a quick restart never times out below.
+        if let engine, engine != lastEngine {
+            if lastEngine != nil { clearStrandedKeys() }
+            lastEngine = engine
+        }
         if !isKanataConnected {
             isKanataConnected = true
             AppLogger.shared.log("🌐 [KeyboardViz] Kanata TCP connected (received event)")
@@ -86,15 +92,19 @@ extension KeyboardVisualizationViewModel {
         let elapsed = Date().timeIntervalSince(lastEvent)
         if elapsed > tcpConnectionTimeout, isKanataConnected {
             isKanataConnected = false
-            // Clear stranded key state — we missed the release events
-            if !keyVisualStates.isEmpty {
-                keyVisualStates.removeAll()
-                holdClearWorkItems.values.forEach { $0.cancel() }
-                holdClearWorkItems.removeAll()
-                holdLabelCache.removeAll()
-                AppLogger.shared.debug("🌐 [KeyboardViz] Cleared stranded key state on disconnect")
-            }
+            clearStrandedKeys()
             AppLogger.shared.log("🌐 [KeyboardViz] Kanata TCP disconnected (timeout after \(String(format: "%.1f", elapsed))s)")
         }
+    }
+
+    /// The engine that saw these keys go down is gone, and their releases with it.
+    private func clearStrandedKeys() {
+        activeTapHoldSources.removeAll()
+        guard !keyVisualStates.isEmpty else { return }
+        keyVisualStates.removeAll()
+        holdClearWorkItems.values.forEach { $0.cancel() }
+        holdClearWorkItems.removeAll()
+        holdLabelCache.removeAll()
+        AppLogger.shared.debug("🌐 [KeyboardViz] Cleared stranded key state")
     }
 }

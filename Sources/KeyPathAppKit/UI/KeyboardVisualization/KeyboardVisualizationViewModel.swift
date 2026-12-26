@@ -134,6 +134,9 @@ class KeyboardVisualizationViewModel {
     /// Last time we received any TCP event (for connection timeout detection)
     @ObservationIgnored var lastTcpEventTime: Date?
 
+    /// The engine run whose keys are shown, by its control socket
+    @ObservationIgnored var lastEngine: String?
+
     /// How long without events before we consider disconnected (seconds)
     @ObservationIgnored let tcpConnectionTimeout: TimeInterval = KeyPathConstants.Timing.tcpConnectionTimeout
 

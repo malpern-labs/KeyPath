@@ -145,6 +145,7 @@ extension LiveKeyboardOverlayView {
                     }
                 }
                 undoManager.setActionName(String(localized: "Remap"))
+                mapper.undoLastRemap = { [weak undoManager] in undoManager?.undo() }
             },
             hasCustomRules: hasCustomRules,
             customRules: cachedCustomRules,

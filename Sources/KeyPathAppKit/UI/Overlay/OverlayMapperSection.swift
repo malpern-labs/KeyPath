@@ -247,7 +247,12 @@ struct OverlayMapperSection: View {
 
                     // The overlay saves on capture, so a refusal or a declined save
                     // must be said here; otherwise the mapping just seems to vanish.
-                    MapperStatusLine(message: viewModel.statusMessage, isError: viewModel.statusIsError)
+                    MapperStatusLine(
+                        message: viewModel.statusMessage,
+                        isError: viewModel.statusIsError,
+                        onUndo: viewModel.statusWaitsForAnswer ? viewModel.undoLastRemap : nil,
+                        onDismiss: viewModel.statusWaitsForAnswer ? { viewModel.dismissStatus() } : nil
+                    )
 
                     behaviorRowsSection
                         .saturation(Double(1 - fadeAmount))
