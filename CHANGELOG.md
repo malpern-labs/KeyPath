@@ -7,6 +7,11 @@ Versioning once public release tags are established.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Saving a rule while you type no longer drops a letter.** A key still
+  deciding between tap and hold could vanish as the new rules loaded.
+
 ## [1.6.0]
 
 You only have so many keys, and even fewer spare brain cells for remembering
