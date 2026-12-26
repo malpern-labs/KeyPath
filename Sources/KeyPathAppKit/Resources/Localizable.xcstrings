@@ -6317,6 +6317,9 @@
         }
       }
     },
+    "Always Allowed" : {
+
+    },
     "Always explain password fields" : {
       "localizations" : {
         "ja" : {
@@ -9072,6 +9075,9 @@
           }
         }
       }
+    },
+    "Changed since you allowed it, so it will ask again." : {
+
     },
     "Changing the Caps runtime mode requires a session restart" : {
       "localizations" : {
@@ -17000,9 +17006,6 @@
         }
       }
     },
-    "Forget Approved Scripts" : {
-
-    },
     "Forget Approved Scripts (%lld)" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -22303,6 +22306,9 @@
         }
       }
     },
+    "KeyPath couldn’t read your approved scripts from the Keychain." : {
+
+    },
     "KeyPath couldn’t remove approvals from the Keychain. They still apply." : {
 
     },
@@ -22838,7 +22844,7 @@
         }
       }
     },
-    "KeyPath will ask again before running a script." : {
+    "KeyPath will ask again before running a script you stopped allowing." : {
 
     },
     "KeyPath will now start the keyboard remapping service." : {
@@ -36948,6 +36954,15 @@
         }
       }
     },
+    "Stop Allowing" : {
+
+    },
+    "Stop allowing %@" : {
+
+    },
+    "Stop Allowing All" : {
+
+    },
     "Stop Existing Kanata Engine" : {
       "localizations" : {
         "ja" : {
@@ -38849,6 +38864,9 @@
           }
         }
       }
+    },
+    "The file is no longer there." : {
+
     },
     "The first win stays in place. Holding the same key adds a second job." : {
       "localizations" : {

@@ -64,7 +64,7 @@ final class ScriptSecurityServiceTests: XCTestCase {
         XCTAssertEqual(path, "/bin/bash")
 
         service.alwaysAllow(path: path, digest: digest)
-        XCTAssertEqual(service.approvedScriptCount, 1)
+        XCTAssertEqual(service.approvedScripts?.map(\.status), [.unchanged])
         guard case let .allowed(allowedDigest) = service.checkExecution(at: "/bin/bash") else {
             return XCTFail("An approved script with unchanged contents runs without asking")
         }
@@ -229,7 +229,7 @@ final class ScriptSecurityServiceTests: XCTestCase {
         service.resetAllSettings()
 
         XCTAssertFalse(service.isScriptExecutionEnabled)
-        XCTAssertEqual(service.approvedScriptCount, 0)
+        XCTAssertEqual(service.approvedScripts, [])
         XCTAssertTrue(service.executionLog.isEmpty)
     }
 }
