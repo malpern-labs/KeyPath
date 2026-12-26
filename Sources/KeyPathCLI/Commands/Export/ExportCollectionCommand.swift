@@ -22,7 +22,7 @@ struct ExportCollection: AsyncParsableCommand {
 
         do {
             guard let exported = try await facade.exportCollection(nameOrId: nameOrId) else {
-                let error = CLIError.notFound("Collection", query: nameOrId, listCommand: "keypath collection list")
+                let error = CLIError.notFound("Collection", query: nameOrId, listCommand: "keypath-cli collection list")
                 CLIOutput.writeError(error, context: ctx)
                 throw error.code.exitCode
             }

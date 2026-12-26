@@ -36,7 +36,7 @@ struct ImportCollection: AsyncParsableCommand {
         } catch {
             let cliError = CLIError.validation(
                 "Invalid collection JSON",
-                hint: "File must be a KeyPath collection export (from 'keypath export collection')",
+                hint: "File must be a KeyPath collection export (from 'keypath-cli export collection')",
                 details: [error.localizedDescription]
             )
             CLIOutput.writeError(cliError, context: ctx)

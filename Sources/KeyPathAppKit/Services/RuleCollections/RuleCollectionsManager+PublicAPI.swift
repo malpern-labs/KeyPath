@@ -195,6 +195,7 @@ extension RuleCollectionsManager {
         isEnabled: Bool,
         autoResolveConflicts: Bool = false,
         bypassOwnershipCheck: Bool = false,
+        proposed: RuleCollection? = nil,
         configurationOverride: RuleCollectionConfiguration? = nil,
         mappingsOverride: [KeyMapping]? = nil,
         additionalCollectionIDsToDisable: Set<UUID> = [],
@@ -222,7 +223,7 @@ extension RuleCollectionsManager {
 
                 let catalogMatch = RuleCollectionCatalog().defaultCollections().first { $0.id == id }
                 AppLogger.shared.log("🔀 [RuleCollections] catalogMatch=\(catalogMatch?.name ?? "nil")")
-                guard var candidate = ruleCollections.first(where: { $0.id == id }) ?? catalogMatch else {
+                guard var candidate = proposed ?? ruleCollections.first(where: { $0.id == id }) ?? catalogMatch else {
                     return .failure(KeyPathError.configuration(.validationFailed(errors: [String(localized: "No matching collection was found.")])))
                 }
                 candidate.isEnabled = isEnabled
@@ -553,21 +554,6 @@ extension RuleCollectionsManager {
         }
     }
 
-    /// Backup Caps Lock's choice is what you press, not what it sends.
-    private static func backupCapsLockMapping(pressing choice: String, description: String) -> KeyMapping {
-        let caps = KeyAction.keystroke(key: "caps")
-        switch choice {
-        case "both-shifts":
-            return KeyMapping(input: "lsft rsft", action: caps, description: description)
-        case "double-tap-esc":
-            let escape = KeyAction.keystroke(key: "esc")
-            return KeyMapping(input: "esc", action: escape, description: description,
-                              behavior: .tapOrTapDance(.tapDance(.twoStep(singleTap: escape, doubleTap: caps))))
-        default:
-            return KeyMapping(input: choice, action: caps, description: description)
-        }
-    }
-
     /// Update a single-key picker collection's selected output and regenerate its mapping
     func updateCollectionOutput(id: UUID, output: String) async {
         await withRuleMutation(failure: ()) { [self] permit in
@@ -578,15 +564,8 @@ extension RuleCollectionsManager {
             let leaderSnapshot = snapshotLeaderPreference()
             let turnsOn = !candidate.isEnabled
             let keysBefore = Set(candidate.mappings.map(\.input))
-            candidate.configuration.updateSelectedOutput(output)
+            candidate.choose(output)
             candidate.isEnabled = true
-            if let config = candidate.configuration.singleKeyPickerConfig, config.inputKey != "leader" {
-                let description = config.presetOptions.first { $0.output == output }?.label ?? "Custom"
-                let action: KeyAction = output.hasPrefix("(") ? .rawKanata(output) : .keystroke(key: output)
-                candidate.mappings = id == RuleCollectionIdentifier.backupCapsLock
-                    ? [Self.backupCapsLockMapping(pressing: output, description: description)]
-                    : [KeyMapping(input: config.inputKey, action: action, description: description)]
-            }
             if turnsOn || Set(candidate.mappings.map(\.input)) != keysBefore {
                 // Offers the Leader key when the rule needs it, and asks about clashes,
                 // which a choice that moves the rule to other keys can also cause.
@@ -846,9 +825,7 @@ extension RuleCollectionsManager {
                 return nil
             }
 
-            candidate.windowSnappingActivationMode = mode
-            candidate.momentaryActivator = Self.momentaryActivatorForWindowSnapping(mode)
-            candidate.activationHint = Self.activationHintForWindowSnapping(mode)
+            candidate.activateWindows(with: mode)
 
             guard let enabledProviderIDs = await applyProposedCollectionWithPrerequisites(
                 candidate,
@@ -861,22 +838,6 @@ extension RuleCollectionsManager {
             return enabledProviderIDs.compactMap { providerID in
                 ruleCollections.first(where: { $0.id == providerID })?.name
             }.first
-        }
-    }
-
-    private static func momentaryActivatorForWindowSnapping(_ mode: WindowSnappingActivationMode) -> MomentaryActivator {
-        switch mode {
-        case .leader:
-            MomentaryActivator(input: "w", targetLayer: .custom("window"), sourceLayer: .navigation)
-        case .quickLauncher:
-            MomentaryActivator(input: "w", targetLayer: .custom("window"), sourceLayer: .custom("launcher"))
-        }
-    }
-
-    private static func activationHintForWindowSnapping(_ mode: WindowSnappingActivationMode) -> String {
-        switch mode {
-        case .leader: "Leader → w → action key"
-        case .quickLauncher: "Hyper + w → action key"
         }
     }
 

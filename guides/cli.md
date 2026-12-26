@@ -264,7 +264,6 @@ Install tab completions for your shell:
 
 ```bash
 keypath-cli completions install        # Auto-detect shell
-keypath-cli completions install-man    # Install man pages
 ```
 
 Or generate completions manually:

@@ -5,7 +5,7 @@ import XCTest
 
 /// Regression coverage for the real-world report: with the built-in "Home Row
 /// Arrows" collection enabled (it claims `f` on the base layer as a momentary
-/// layer activator), `keypath rule add f --tap f --hold lsft --on-conflict
+/// layer activator), `keypath-cli rule add f --tap f --hold lsft --on-conflict
 /// replace --apply` reported the rule as created, yet the generated kanata
 /// config kept the collection's `layer_home-arrows_f` binding and the custom
 /// `beh_base_f` binding never took effect.

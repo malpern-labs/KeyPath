@@ -25,7 +25,7 @@ struct CollectionReorder: AsyncParsableCommand {
             if !moved {
                 let candidates = await facade.loadRuleCollections().map(\.name)
                 let suggestions = FuzzyMatch.suggestions(for: nameOrId, from: candidates)
-                let error = CLIError.notFound("Collection", query: nameOrId, listCommand: "keypath collection list", suggestions: suggestions)
+                let error = CLIError.notFound("Collection", query: nameOrId, listCommand: "keypath-cli collection list", suggestions: suggestions)
                 CLIOutput.writeError(error, context: ctx)
                 throw error.code.exitCode
             }

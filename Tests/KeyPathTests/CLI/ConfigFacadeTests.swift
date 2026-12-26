@@ -306,7 +306,7 @@ final class ConfigFacadeTests: XCTestCase {
     // MARK: - #889: CLI apply must honor the Leader Key collection's selectedOutput
 
     /// Builds the default catalog with the Leader Key collection enabled and its
-    /// `selectedOutput` set to `key` — mirrors a headless `keypath collection` / JSON edit.
+    /// `selectedOutput` set to `key` — mirrors a headless `keypath-cli collection` / JSON edit.
     private func leaderKeyCollections(selectedOutput key: String) -> [RuleCollection] {
         RuleCollectionCatalog().defaultCollections().map { collection -> RuleCollection in
             var collection = collection
@@ -318,7 +318,7 @@ final class ConfigFacadeTests: XCTestCase {
         }
     }
 
-    /// Issue #889: the standalone `keypath apply` path generates config via ConfigFacade →
+    /// Issue #889: the standalone `keypath-cli config apply` path generates config via ConfigFacade →
     /// ConfigurationService, which derives the primary leader binding from
     /// `leaderKeyPreference`. A headless mutation of the Leader Key collection's
     /// `selectedOutput` never touched that preference, so the generated config silently kept

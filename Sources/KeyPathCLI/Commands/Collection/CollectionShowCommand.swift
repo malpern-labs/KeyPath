@@ -30,7 +30,7 @@ struct CollectionShow: AsyncParsableCommand {
             guard let found = try await store.showCollection(nameOrId: nameOrId) else {
                 let candidates = await store.listCollections().map(\.name)
                 let suggestions = FuzzyMatch.suggestions(for: nameOrId, from: candidates)
-                let error = CLIError.notFound("Collection", query: nameOrId, listCommand: "keypath collection list", suggestions: suggestions)
+                let error = CLIError.notFound("Collection", query: nameOrId, listCommand: "keypath-cli collection list", suggestions: suggestions)
                 CLIOutput.writeError(error, context: ctx)
                 throw error.code.exitCode
             }
@@ -61,7 +61,7 @@ struct CollectionShow: AsyncParsableCommand {
             guard let found = try await store.showCollectionDetail(nameOrId: nameOrId) else {
                 let candidates = await store.listCollections().map(\.name)
                 let suggestions = FuzzyMatch.suggestions(for: nameOrId, from: candidates)
-                let error = CLIError.notFound("Collection", query: nameOrId, listCommand: "keypath collection list", suggestions: suggestions)
+                let error = CLIError.notFound("Collection", query: nameOrId, listCommand: "keypath-cli collection list", suggestions: suggestions)
                 CLIOutput.writeError(error, context: ctx)
                 throw error.code.exitCode
             }

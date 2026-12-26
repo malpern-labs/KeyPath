@@ -92,7 +92,7 @@ struct ImportKarabiner: AsyncParsableCommand {
             } catch {
                 let cliError = CLIError.validation(
                     "App rules were not imported: \(error.localizedDescription)",
-                    hint: "No rules were imported. A shortcut that already does something else in that app must be changed in KeyPath or in the file. If you have unapplied changes, run 'keypath config apply', then import again."
+                    hint: "No rules were imported. A shortcut that already does something else in that app must be changed in KeyPath or in the file. If you have unapplied changes, run 'keypath-cli config apply', then import again."
                 )
                 CLIOutput.writeError(cliError, context: ctx)
                 throw cliError.code.exitCode
@@ -169,7 +169,7 @@ struct ImportKarabiner: AsyncParsableCommand {
     private func noteSavedAppRules(_ result: CLIKarabinerImportResult, context: OutputContext) {
         guard result.appRulesImported else { return }
         CLIOutput.progress(
-            "\(result.appRules.count) app rule(s) were already saved. Run 'keypath config apply' to load them.",
+            "\(result.appRules.count) app rule(s) were already saved. Run 'keypath-cli config apply' to load them.",
             context: context
         )
     }

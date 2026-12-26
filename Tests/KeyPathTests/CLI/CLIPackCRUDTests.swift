@@ -341,8 +341,9 @@ final class CLIPackCRUDTests: XCTestCase {
         do {
             _ = try await facade.installPack(nameOrId: "caps-lock-to-escape")
             XCTFail("CLI pack installation must not silently disable an existing custom rule")
-        } catch let error as PackInstaller.InstallError {
-            guard case .needsReview = error else { return XCTFail("Expected a review-required refusal, got \(error)") }
+        } catch let error as CLIPackNeedsChoice {
+            XCTAssertEqual(error.fix, .replaceClashes)
+            XCTAssertTrue(error.details.joined().contains(existingRule.displayTitle), "\(error)")
         }
 
         let persistedRules = await ruleStore.loadRules()

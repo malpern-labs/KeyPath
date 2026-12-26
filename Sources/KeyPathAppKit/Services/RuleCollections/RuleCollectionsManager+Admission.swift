@@ -75,7 +75,7 @@ extension RuleCollectionsManager {
             .map { AdmissionVerdictPresenter.present($0, name: name).explanation }
     }
 
-    /// Every verdict for what is on now, for `keypath doctor`.
+    /// Every verdict for what is on now, for `keypath-cli doctor`.
     func admissionFindings(profile: BackendCapabilityProfile = .shared) -> [RuntimeControl.AdmissionFinding] {
         let state = admissionState(collections: ruleCollections, customRules: customRules)
         let name = Self.nameLookup(state)

@@ -94,7 +94,7 @@ enum CompositionRoot {
         // Prime the synchronous cache before any startup config regeneration can run.
         DeviceSelectionStore.primeCacheFromDisk()
 
-        // Let `keypath status|start|stop|restart` reach this runtime (one-shot
+        // Let `keypath-cli status|start|stop|restart` reach this runtime (one-shot
         // probes and session workers never serve it).
         if !isOneShotProbeMode {
             RuntimeControlServer.shared.start(handler: RuntimeControlHandler.make(for: manager))

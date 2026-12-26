@@ -19,8 +19,8 @@ final class HelpOutputContractTests: XCTestCase {
             if noun == "service" {
                 XCTAssertTrue(jsonOutput.contains("service reload"))
                 XCTAssertTrue(jsonOutput.contains("service logs"))
-                XCTAssertTrue(jsonOutput.contains("keypath status --json"))
-                XCTAssertTrue(jsonOutput.contains("keypath stop"))
+                XCTAssertTrue(jsonOutput.contains("keypath-cli status --json"))
+                XCTAssertTrue(jsonOutput.contains("keypath-cli stop"))
             } else {
                 XCTAssertTrue(jsonOutput.contains("system inspect"))
                 XCTAssertTrue(jsonOutput.contains("not live app-session health"))
@@ -33,7 +33,7 @@ final class HelpOutputContractTests: XCTestCase {
             command: HelpSchemas.self,
             noun: "not-a-schema",
             entity: "Schema",
-            listCommand: "keypath help-topics schemas"
+            listCommand: "keypath-cli help-topics schemas"
         )
     }
 
@@ -42,7 +42,7 @@ final class HelpOutputContractTests: XCTestCase {
             command: HelpExamples.self,
             noun: "not-an-example",
             entity: "Examples",
-            listCommand: "keypath help-topics examples"
+            listCommand: "keypath-cli help-topics examples"
         )
     }
 

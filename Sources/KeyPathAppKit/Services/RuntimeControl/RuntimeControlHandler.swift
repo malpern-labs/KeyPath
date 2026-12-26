@@ -31,7 +31,8 @@ enum RuntimeControlHandler {
             default: true
             }
             let status = await manager.currentRuntimeStatusInternal()
-            return response(ok: ok, operation: request.operation, status: status, lastError: manager.lastError)
+            return response(ok: ok, operation: request.operation, status: status, lastError: manager.lastError,
+                            pausedForPassword: manager.serviceLifecycleCoordinator.secureInputPause != nil)
         case .doctor:
             return await doctor(operation: .doctor, ok: true, message: nil, manager: manager)
         case .repair:
@@ -102,7 +103,7 @@ enum RuntimeControlHandler {
         return answer
     }
 
-    /// The same inspection `keypath system inspect` and the About window use, run
+    /// The same inspection `keypath-cli system inspect` and the About window use, run
     /// inside the app so it sees this process's permissions and its runtime.
     static func doctor(operation: RuntimeControl.Operation, ok: Bool, message: String?,
                        manager: RuntimeCoordinator) async -> RuntimeControl.Response
@@ -113,7 +114,8 @@ enum RuntimeControlHandler {
                                  needsUser: issue.requiresUserAction, settingsURL: issue.remediationURL)
         }
         let status = await manager.currentRuntimeStatusInternal()
-        var result = response(ok: ok, operation: operation, status: status, lastError: manager.lastError)
+        var result = response(ok: ok, operation: operation, status: status, lastError: manager.lastError,
+                              pausedForPassword: manager.serviceLifecycleCoordinator.secureInputPause != nil)
         result.ready = SystemFacade.isOperational(context) && status.isRunning
         result.issues = issues
         result.message = message
@@ -192,7 +194,7 @@ enum RuntimeControlHandler {
         return nil
     }
 
-    /// Whether `keypath uninstall --reset-permissions` asked to clear the permission entries.
+    /// Whether `keypath-cli uninstall --reset-permissions` asked to clear the permission entries.
     static func wantsPermissionReset(_ request: RuntimeControl.Request) -> Bool {
         request.operation == .uninstall && request.argument == RuntimeControl.Request.resetPermissionsArgument
     }
@@ -242,7 +244,7 @@ enum RuntimeControlHandler {
     }
 
     static func response(ok: Bool, operation: RuntimeControl.Operation,
-                         status: RuntimeStatus, lastError: String?) -> RuntimeControl.Response
+                         status: RuntimeStatus, lastError: String?, pausedForPassword: Bool = false) -> RuntimeControl.Response
     {
         let state: RuntimeControl.State
         var workerPID: Int?
@@ -257,6 +259,9 @@ enum RuntimeControlHandler {
             state = .failed
             failure = reason
         case .unknown: state = .unknown
+        }
+        if pausedForPassword, state != .running {
+            failure = "Paused because an app has a password field active. Remapping resumes when it closes."
         }
         return RuntimeControl.Response(
             ok: ok, operation: operation, state: state, workerPID: workerPID, failure: failure,

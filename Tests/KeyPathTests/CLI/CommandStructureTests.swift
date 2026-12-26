@@ -6,7 +6,7 @@ import XCTest
 
 final class CommandStructureTests: XCTestCase {
     func testCommandNameIsKeypath() {
-        XCTAssertEqual(KeyPathCLI.configuration.commandName, "keypath")
+        XCTAssertEqual(KeyPathCLI.configuration.commandName, "keypath-cli")
     }
 
     func testRootHasExpectedSubcommands() {
@@ -40,7 +40,7 @@ final class CommandStructureTests: XCTestCase {
 
     func testPackHasExpectedVerbs() {
         let names = subcommandNames(of: Pack.self)
-        XCTAssertEqual(Set(names), ["list", "show", "install", "uninstall", "configure"])
+        XCTAssertEqual(Set(names), ["list", "show", "install", "uninstall", "options", "configure"])
     }
 
     func testServiceHasExpectedVerbs() {
@@ -122,19 +122,19 @@ final class CommandStructureTests: XCTestCase {
         XCTAssertTrue(try KeyPathCLI.parseAsRoot(["service", "reload"]) is ServiceReload)
         XCTAssertTrue(try KeyPathCLI.parseAsRoot(["service", "logs"]) is ServiceLogs)
         XCTAssertTrue(try KeyPathCLI.parseAsRoot(["system", "inspect"]) is SystemInspect)
-        XCTAssertTrue(KeyPathCLI.helpMessage().contains("keypath status|start|stop|restart"))
+        XCTAssertTrue(KeyPathCLI.helpMessage().contains("keypath-cli status|start|stop|restart"))
     }
 
     func testCompletionsOmitUnavailableCommandsAndKeepReload() {
         let completions = KeyPathCLI.completionScript(for: .zsh)
         for command in ["system_install", "system_repair", "system_uninstall"] {
-            XCTAssertFalse(completions.contains("_keypath_\(command)"))
+            XCTAssertFalse(completions.contains("_keypath-cli_\(command)"))
         }
         for command in ["service_status", "service_start", "service_stop", "service_restart"] {
-            XCTAssertTrue(completions.contains("_keypath_\(command)"))
+            XCTAssertTrue(completions.contains("_keypath-cli_\(command)"))
         }
-        XCTAssertTrue(completions.contains("_keypath_service_reload"))
-        XCTAssertTrue(completions.contains("_keypath_config_check"))
+        XCTAssertTrue(completions.contains("_keypath-cli_service_reload"))
+        XCTAssertTrue(completions.contains("_keypath-cli_config_check"))
     }
 
     func testHelpTopicsHasExpectedVerbs() {
@@ -144,7 +144,7 @@ final class CommandStructureTests: XCTestCase {
 
     func testCompletionsHasShells() {
         let names = subcommandNames(of: Completions.self)
-        XCTAssertEqual(Set(names), ["zsh", "bash", "fish", "install", "install-man", "values"])
+        XCTAssertEqual(Set(names), ["zsh", "bash", "fish", "install", "values"])
     }
 
     // MARK: - Helpers
@@ -155,7 +155,7 @@ final class CommandStructureTests: XCTestCase {
         }
     }
 
-    /// Phase 4e: `keypath doctor` prints the admission engine's verdicts.
+    /// Phase 4e: `keypath-cli doctor` prints the admission engine's verdicts.
     func testDoctorRendersAdmissionFindings() {
         var response = RuntimeControl.Response(ok: true, operation: .doctor, state: .stopped, workerPID: nil, failure: nil,
                                                lastError: nil, layer: nil, appPID: 1, appVersion: "1")

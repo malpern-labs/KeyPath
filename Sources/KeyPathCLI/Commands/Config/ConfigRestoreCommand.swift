@@ -10,7 +10,7 @@ struct ConfigRestore: AsyncParsableCommand {
 
     @OptionGroup var globals: GlobalOptions
 
-    @Argument(help: "Backup directory previously created by 'keypath config backup'")
+    @Argument(help: "Backup directory previously created by 'keypath-cli config backup'")
     var backupPath: String
 
     @Flag(name: .customLong("reload"), help: "Ask the running Kanata service to reload after restore")
@@ -42,7 +42,7 @@ struct ConfigRestore: AsyncParsableCommand {
         } catch {
             let cliError = CLIError.validation(
                 "Config restore failed",
-                hint: "Pass a backup directory created by 'keypath config backup'.",
+                hint: "Pass a backup directory created by 'keypath-cli config backup'.",
                 details: [error.localizedDescription]
             )
             CLIOutput.writeError(cliError, context: ctx)

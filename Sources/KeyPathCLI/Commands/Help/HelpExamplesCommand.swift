@@ -22,7 +22,7 @@ public struct HelpExamples: AsyncParsableCommand {
                 let error = CLIError.notFound(
                     "Examples",
                     query: noun,
-                    listCommand: "keypath help-topics examples"
+                    listCommand: "keypath-cli help-topics examples"
                 )
                 CLIOutput.writeError(error, context: ctx)
                 throw error.code.exitCode
@@ -49,7 +49,7 @@ public struct HelpExamples: AsyncParsableCommand {
                     lines.append("  \(noun.padding(toLength: 12, withPad: " ", startingAt: 0))— \(count) examples")
                 }
                 lines.append("")
-                lines.append("Run 'keypath help-topics examples <noun>' for details.")
+                lines.append("Run 'keypath-cli help-topics examples <noun>' for details.")
                 return lines.joined(separator: "\n")
             }
         }
@@ -69,72 +69,72 @@ public struct HelpExamples: AsyncParsableCommand {
     private static let ruleExamples: [ExampleEntry] = [
         ExampleEntry(
             description: "Map Caps Lock to Escape",
-            commands: ["keypath rule add caps esc --apply"]
+            commands: ["keypath-cli rule add caps esc --apply"]
         ),
         ExampleEntry(
             description: "Add home row mods (A=Ctrl, S=Alt, D=Cmd, F=Shift)",
             commands: [
-                "keypath rule add a --tap a --hold lctl --apply",
-                "keypath rule add s --tap s --hold lalt --apply",
-                "keypath rule add d --tap d --hold lmet --apply",
-                "keypath rule add f --tap f --hold lsft --apply",
+                "keypath-cli rule add a --tap a --hold lctl --apply",
+                "keypath-cli rule add s --tap s --hold lalt --apply",
+                "keypath-cli rule add d --tap d --hold lmet --apply",
+                "keypath-cli rule add f --tap f --hold lsft --apply",
             ]
         ),
         ExampleEntry(
             description: "Map a key to Hyper (Ctrl+Alt+Cmd+Shift)",
-            commands: [#"keypath rule add caps --action '{"hyper":{}}' --apply"#]
+            commands: [#"keypath-cli rule add caps --action '{"hyper":{}}' --apply"#]
         ),
         ExampleEntry(
             description: "Launch an app with a key",
-            commands: [#"keypath rule add f1 --action '{"launchApp":{"name":"Safari","bundleId":"com.apple.Safari"}}' --apply"#]
+            commands: [#"keypath-cli rule add f1 --action '{"launchApp":{"name":"Safari","bundleId":"com.apple.Safari"}}' --apply"#]
         ),
         ExampleEntry(
             description: "Create a tap-dance (single=Esc, double=Caps Lock)",
             commands: [
-                #"keypath rule add caps --behavior '{"tapOrTapDance":{"tapDance":{"windowMs":200,"steps":[{"label":"Esc","action":{"keystroke":{"key":"esc"}}},{"label":"Caps","action":{"keystroke":{"key":"caps"}}}]}}}' --apply"#
+                #"keypath-cli rule add caps --behavior '{"tapOrTapDance":{"tapDance":{"windowMs":200,"steps":[{"label":"Esc","action":{"keystroke":{"key":"esc"}}},{"label":"Caps","action":{"keystroke":{"key":"caps"}}}]}}}' --apply"#
             ]
         ),
         ExampleEntry(
             description: "Preview a rule without saving",
-            commands: ["keypath rule add caps esc --dry-run"]
+            commands: ["keypath-cli rule add caps esc --dry-run"]
         ),
         ExampleEntry(
             description: "Replace an existing rule",
-            commands: ["keypath rule add caps esc --on-conflict replace --apply"]
+            commands: ["keypath-cli rule add caps esc --on-conflict replace --apply"]
         ),
         ExampleEntry(
             description: "List all rules as JSON (for piping)",
-            commands: ["keypath rule list --json"]
+            commands: ["keypath-cli rule list --json"]
         ),
     ]
 
     private static let collectionExamples: [ExampleEntry] = [
         ExampleEntry(
             description: "Create a collection for vim keybindings",
-            commands: [#"keypath collection create "Vim Keys" --category navigation --summary "Vim-style navigation on base layer""#]
+            commands: [#"keypath-cli collection create "Vim Keys" --category navigation --summary "Vim-style navigation on base layer""#]
         ),
         ExampleEntry(
             description: "Duplicate and modify a collection",
             commands: [
-                #"keypath collection duplicate "Home Row Mods" --name "HRM Experimental""#,
-                #"keypath collection disable "Home Row Mods""#,
+                #"keypath-cli collection duplicate "Home Row Mods" --name "HRM Experimental""#,
+                #"keypath-cli collection disable "Home Row Mods""#,
             ]
         ),
         ExampleEntry(
             description: "Export a collection, edit, and reimport",
             commands: [
-                #"keypath export collection "Vim Keys" --output vim.json"#,
+                #"keypath-cli export collection "Vim Keys" --output vim.json"#,
                 "# (edit vim.json)",
-                "keypath import collection vim.json --on-conflict replace",
+                "keypath-cli import collection vim.json --on-conflict replace",
             ]
         ),
         ExampleEntry(
             description: "Reorder collections (affects config priority)",
-            commands: [#"keypath collection reorder "Vim Keys" --position 0"#]
+            commands: [#"keypath-cli collection reorder "Vim Keys" --position 0"#]
         ),
         ExampleEntry(
             description: "Show full details of a collection",
-            commands: ["keypath collection show home-row --json"]
+            commands: ["keypath-cli collection show home-row --json"]
         ),
     ]
 
@@ -142,69 +142,69 @@ public struct HelpExamples: AsyncParsableCommand {
         ExampleEntry(
             description: "Create a navigation layer",
             commands: [
-                #"keypath layer create nav"#,
-                #"keypath rule add h --action '{"keystroke":{"key":"left"}}' --layer nav --apply"#,
-                #"keypath rule add j --action '{"keystroke":{"key":"down"}}' --layer nav --apply"#,
-                #"keypath rule add k --action '{"keystroke":{"key":"up"}}' --layer nav --apply"#,
-                #"keypath rule add l --action '{"keystroke":{"key":"right"}}' --layer nav --apply"#,
+                #"keypath-cli layer create nav"#,
+                #"keypath-cli rule add h --action '{"keystroke":{"key":"left"}}' --layer nav --apply"#,
+                #"keypath-cli rule add j --action '{"keystroke":{"key":"down"}}' --layer nav --apply"#,
+                #"keypath-cli rule add k --action '{"keystroke":{"key":"up"}}' --layer nav --apply"#,
+                #"keypath-cli rule add l --action '{"keystroke":{"key":"right"}}' --layer nav --apply"#,
             ]
         ),
         ExampleEntry(
             description: "Check which layer is active",
-            commands: ["keypath layer current"]
+            commands: ["keypath-cli layer current"]
         ),
         ExampleEntry(
             description: "Switch to a layer at runtime",
-            commands: ["keypath layer switch nav"]
+            commands: ["keypath-cli layer switch nav"]
         ),
         ExampleEntry(
             description: "List all defined layers",
-            commands: ["keypath layer list --json"]
+            commands: ["keypath-cli layer list --json"]
         ),
     ]
 
     private static let serviceExamples: [ExampleEntry] = [
         ExampleEntry(
             description: "Check whether remapping is running (exit 0 running, 1 not, 6 app not running)",
-            commands: ["keypath status --json"]
+            commands: ["keypath-cli status --json"]
         ),
         ExampleEntry(
             description: "Turn remapping off and back on",
-            commands: ["keypath stop", "keypath start"]
+            commands: ["keypath-cli stop", "keypath-cli start"]
         ),
         ExampleEntry(
             description: "Reload configuration while KeyPath is remapping",
-            commands: ["keypath service reload"]
+            commands: ["keypath-cli service reload"]
         ),
         ExampleEntry(
             description: "View recent logs",
-            commands: ["keypath service logs --lines 50"]
+            commands: ["keypath-cli service logs --lines 50"]
         ),
     ]
 
     private static let configExamples: [ExampleEntry] = [
         ExampleEntry(
             description: "View the generated Kanata config",
-            commands: ["keypath config show"]
+            commands: ["keypath-cli config show"]
         ),
         ExampleEntry(
             description: "Validate config without applying",
-            commands: ["keypath config check"]
+            commands: ["keypath-cli config check"]
         ),
         ExampleEntry(
             description: "Apply changes and reload",
-            commands: ["keypath config apply"]
+            commands: ["keypath-cli config apply"]
         ),
         ExampleEntry(
             description: "Find the config file path",
-            commands: ["keypath config path"]
+            commands: ["keypath-cli config path"]
         ),
     ]
 
     private static let systemExamples: [ExampleEntry] = [
         ExampleEntry(
             description: "Inspect local permission and configuration diagnostics (not live app-session health)",
-            commands: ["keypath system inspect --json"]
+            commands: ["keypath-cli system inspect --json"]
         ),
     ]
 }

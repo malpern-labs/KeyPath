@@ -19,7 +19,7 @@ struct LayerDelete: AsyncParsableCommand {
 
         let removed = try await facade.deleteLayer(name: name)
         if removed == 0 {
-            let error = CLIError.notFound("Layer", query: name, listCommand: "keypath layer list")
+            let error = CLIError.notFound("Layer", query: name, listCommand: "keypath-cli layer list")
             CLIOutput.writeError(error, context: ctx)
             throw error.code.exitCode
         }

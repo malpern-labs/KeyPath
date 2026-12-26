@@ -101,7 +101,7 @@ public struct HelpSchemas: AsyncParsableCommand {
                     return lines.joined(separator: "\n")
                 }
             default:
-                let error = CLIError.notFound("Schema", query: noun, listCommand: "keypath help-topics schemas")
+                let error = CLIError.notFound("Schema", query: noun, listCommand: "keypath-cli help-topics schemas")
                 CLIOutput.writeError(error, context: ctx)
                 throw error.code.exitCode
             }
@@ -120,7 +120,7 @@ public struct HelpSchemas: AsyncParsableCommand {
                     "  rule       — Rule add command schema and options",
                     "  collection — Collection CRUD command schema",
                     "",
-                    "Run 'keypath help-topics schemas <name>' for details.",
+                    "Run 'keypath-cli help-topics schemas <name>' for details.",
                 ]
                 return lines.joined(separator: "\n")
             }

@@ -63,7 +63,7 @@ public extension CLIError {
         CLIError(
             code: .validation,
             message: "Invalid \(label) key: '\(key)'",
-            hint: "Run 'keypath help-topics schemas rule' for valid key names (e.g., caps, lalt, esc, lctl, spc, ret)",
+            hint: "Run 'keypath-cli help-topics schemas rule' for valid key names (e.g., caps, lalt, esc, lctl, spc, ret)",
             details: nil,
             docsUrl: CLIDocsURL.faq
         )
@@ -74,6 +74,12 @@ public extension CLIError {
     }
 
     static func kanataInvalid(errors: [String]) -> CLIError {
-        CLIError(code: .kanataInvalid, message: "Configuration validation failed", hint: "Fix the errors above, then run 'keypath config check --json'", details: errors, docsUrl: CLIDocsURL.debugging)
+        CLIError(
+            code: .kanataInvalid,
+            message: "Configuration validation failed",
+            hint: "Fix the errors above, then run 'keypath-cli config check --json'",
+            details: errors,
+            docsUrl: CLIDocsURL.debugging
+        )
     }
 }

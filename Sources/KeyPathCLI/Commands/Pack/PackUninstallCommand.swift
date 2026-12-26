@@ -71,7 +71,7 @@ struct PackUninstall: AsyncParsableCommand, Sendable {
             let allPacks = await facade.listPacks()
             let candidates = allPacks.flatMap { [$0.name, $0.id.replacingOccurrences(of: "com.keypath.pack.", with: "")] }
             let suggestions = FuzzyMatch.suggestions(for: notFound.query, from: candidates)
-            let error = CLIError.notFound("Pack", query: notFound.query, listCommand: "keypath pack list", suggestions: suggestions)
+            let error = CLIError.notFound("Pack", query: notFound.query, listCommand: "keypath-cli pack list", suggestions: suggestions)
             CLIOutput.writeError(error, context: ctx)
             throw error.code.exitCode
         } catch let ambiguous as AmbiguousPackMatch {

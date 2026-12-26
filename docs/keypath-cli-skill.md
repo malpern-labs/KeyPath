@@ -1,7 +1,7 @@
 ---
 name: keypath-cli
 description: >
-  Configure KeyPath keyboard remapping via the keypath CLI. Use when the user
+  Configure KeyPath keyboard remapping via keypath-cli. Use when the user
   wants to remap keys, add shortcuts, configure tap-hold or home row mods,
   install/uninstall packs, manage layers, import from Karabiner, or reload
   the KeyPath configuration. Triggers on: remap key, keyboard shortcut, tap-hold,
@@ -12,7 +12,7 @@ metadata:
   version: "1.0"
 ---
 
-Use the `keypath` CLI to manage keyboard remapping. Always prefer the CLI over
+Use the `keypath-cli` command to manage keyboard remapping. Always prefer the CLI over
 editing config files directly.
 
 ## Output Mode
@@ -36,22 +36,22 @@ running or did not answer. `start` and `restart` launch the app if needed;
 `stop` succeeds when the app is not running. Each waits for the app to finish.
 
 ```bash
-keypath status --json               # {state, workerPID, failure, lastError, layer, appPID, appVersion}
-keypath start --json                # also: keypath service start
-keypath stop --json
-keypath restart --json --timeout 60
+keypath-cli status --json               # {state, workerPID, failure, lastError, layer, appPID, appVersion}
+keypath-cli start --json                # also: keypath-cli service start
+keypath-cli stop --json
+keypath-cli restart --json --timeout 60
 open keypath://runtime/restart      # same operation from Shortcuts/Raycast/Hammerspoon (no result)
 ```
 
 ### Setup, health and uninstall
 
 ```bash
-keypath doctor --json               # {ready, issues:[{title, category, fix, needsUser, settingsURL}],
+keypath-cli doctor --json               # {ready, issues:[{title, category, fix, needsUser, settingsURL}],
                                     #  admission:[{severity, subject, title, explanation, fixes}], state, ...}
-keypath setup --json --no-open      # repair + start; report what needs the user without opening Settings
-keypath setup --wait 300            # opens each needed Settings pane once and polls until granted
-keypath uninstall --json            # plan only, exit 2, nothing changed
-keypath uninstall --yes [--reset-permissions]
+keypath-cli setup --json --no-open      # repair + start; report what needs the user without opening Settings
+keypath-cli setup --wait 300            # opens each needed Settings pane once and polls until granted
+keypath-cli uninstall --json            # plan only, exit 2, nothing changed
+keypath-cli uninstall --yes [--reset-permissions]
 ```
 
 Exit codes for doctor/setup: `0` ready, `7` a permission needs the user (only a
@@ -66,21 +66,21 @@ for the dialog rather than retrying.
 ### Configuration Reload & Logs
 
 ```bash
-keypath service reload              # Reload config without restart
-keypath service logs --lines 50      # Read current app logs
+keypath-cli service reload              # Reload config without restart
+keypath-cli service logs --lines 50      # Read current app logs
 ```
 
 ### Rules (Custom Key Remaps)
 ```bash
-keypath rule list --json            # List all custom rules
-keypath rule add <input> --action key=<output>  # Simple remap
-keypath rule add <input> --action key=<tap> --behavior tap-hold --hold <hold> --timeout 200  # Tap-hold
-keypath rule remove <input> --apply # Remove and reload
-keypath rule enable <input> --apply # Enable a disabled rule
-keypath rule disable <input>        # Disable without removing
-keypath rule show <input> --json    # Show rule details
-keypath rule ensure <input> <output> [--hold <hold>] --apply  # Idempotent: create or no-op
-keypath rule ensure --from-file rules.json --apply  # Batch: ensure multiple rules atomically
+keypath-cli rule list --json            # List all custom rules
+keypath-cli rule add <input> --action key=<output>  # Simple remap
+keypath-cli rule add <input> --action key=<tap> --behavior tap-hold --hold <hold> --timeout 200  # Tap-hold
+keypath-cli rule remove <input> --apply # Remove and reload
+keypath-cli rule enable <input> --apply # Enable a disabled rule
+keypath-cli rule disable <input>        # Disable without removing
+keypath-cli rule show <input> --json    # Show rule details
+keypath-cli rule ensure <input> <output> [--hold <hold>] --apply  # Idempotent: create or no-op
+keypath-cli rule ensure --from-file rules.json --apply  # Batch: ensure multiple rules atomically
 ```
 
 ### Batch Ensure (Preferred for Agents)
@@ -93,7 +93,7 @@ Create a JSON file with an array of rule specs, then apply all at once:
 ]
 ```
 ```bash
-keypath rule ensure --from-file rules.json --apply --json
+keypath-cli rule ensure --from-file rules.json --apply --json
 ```
 Returns `{created, updated, unchanged}` counts plus per-rule actions. Only one config
 regeneration at the end (not N times).
@@ -101,9 +101,9 @@ regeneration at the end (not N times).
 ### Rule Mutations — Canonical Workflow
 After any rule change, apply and verify:
 ```bash
-keypath rule add caps --action key=esc --on-conflict replace
-keypath config apply --json         # Returns changeset with all active rules/collections
-keypath config check --json         # Verify the generated config is valid
+keypath-cli rule add caps --action key=esc --on-conflict replace
+keypath-cli config apply --json         # Returns changeset with all active rules/collections
+keypath-cli config check --json         # Verify the generated config is valid
 ```
 
 Config validity and reload success do not prove live session readiness; inspect
@@ -111,43 +111,47 @@ that in KeyPath.app.
 
 ### Collections (Built-in Rule Sets)
 ```bash
-keypath collection list --json      # List all collections with enabled status
-keypath collection enable <name>    # Enable a collection
-keypath collection disable <name>   # Disable a collection
-keypath collection show <name> --json
+keypath-cli collection list --json      # List all collections with enabled status
+keypath-cli collection enable <name>    # Enable a collection
+keypath-cli collection disable <name>   # Disable a collection
+keypath-cli collection show <name> --json
 ```
 
 ### Packs (Gallery Packs)
 ```bash
-keypath pack list --json            # All packs with install status
-keypath pack show <slug> --json     # Pack details, bindings, dependencies
-keypath pack install <slug> --apply # Install and reload
-keypath pack install <slug> --setting holdTimeout=200 --apply  # With quick settings
-keypath pack uninstall <slug> --apply
-keypath pack configure <slug> --setting holdTimeout=250 --apply  # Update settings
+keypath-cli pack list --json            # All packs with install status
+keypath-cli pack show <slug> --json     # Pack details, bindings, dependencies
+keypath-cli pack install <slug> --apply # Install and reload
+keypath-cli pack options <slug> --json   # Every option: name, value now, choices
+keypath-cli pack install <slug> --setting tap=esc --setting hold=hyper --apply  # With options
+keypath-cli pack uninstall <slug> --apply
+keypath-cli pack configure <slug> --setting timing.holdDelay=250 --apply  # Change options of an installed pack
+# One key's choice: --setting modifierAssignments.a=lctl    Longer values: --setting mappings=@file.json
+# A clash or a missing requirement changes nothing and exits 4, naming it:
+#   --on-conflict replace turns off what it clashes with; --enable-required turns on what it needs
 ```
 
 Pack names use slugs: `vim-navigation`, `home-row-mods`, `caps-lock-to-escape`, etc.
 
 ### Layers
 ```bash
-keypath layer list --json           # List defined layers
-keypath layer create <name>         # Create a new layer
-keypath layer switch <name>         # Switch active layer
-keypath layer delete <name>
+keypath-cli layer list --json           # List defined layers
+keypath-cli layer create <name>         # Create a new layer
+keypath-cli layer switch <name>         # Switch active layer
+keypath-cli layer delete <name>
 ```
 
 ### Config Management
 ```bash
-keypath config show                 # Show current config file
-keypath config path                 # Print config file path
-keypath config check --json         # Validate config (returns configPath, configBytes, error details)
-keypath config apply --json         # Regenerate + reload (returns changeset with active rules/collections)
+keypath-cli config show                 # Show current config file
+keypath-cli config path                 # Print config file path
+keypath-cli config check --json         # Validate config (returns configPath, configBytes, error details)
+keypath-cli config apply --json         # Regenerate + reload (returns changeset with active rules/collections)
 ```
 
 ### System Management
 ```bash
-keypath system inspect --json             # Read CLI-local permission/configuration diagnostics
+keypath-cli system inspect --json             # Read CLI-local permission/configuration diagnostics
 ```
 
 Inspection does not observe the running app's retained worker/report and cannot
@@ -157,20 +161,20 @@ still installs the CLI shim and is a separate operation.
 
 ### Import/Export
 ```bash
-keypath export all --json           # Export all collections
-keypath export collection <name> --json
-keypath import collection < file.json
-keypath import karabiner < karabiner.json  # Migrate from Karabiner-Elements
+keypath-cli export all --json           # Export all collections
+keypath-cli export collection <name> --json
+keypath-cli import collection < file.json
+keypath-cli import karabiner < karabiner.json  # Migrate from Karabiner-Elements
 ```
 
 ### Discovery
 ```bash
-keypath help-topics schemas         # List all action types and behaviors
-keypath help-topics examples        # Common usage examples per noun
-keypath completions values pack     # List completable pack slugs
-keypath completions values collection  # List collection names
-keypath completions values rule     # List rule input keys
-keypath completions values layer    # List layer names
+keypath-cli help-topics schemas         # List all action types and behaviors
+keypath-cli help-topics examples        # Common usage examples per noun
+keypath-cli completions values pack     # List completable pack slugs
+keypath-cli completions values collection  # List collection names
+keypath-cli completions values rule     # List rule input keys
+keypath-cli completions values layer    # List layer names
 ```
 
 ## Conflict Resolution
@@ -201,12 +205,12 @@ When an error includes a `hint` field, it contains a runnable command to fix the
 
 ## Important Rules
 
-- After any mutation, run `keypath config apply --json` and `keypath config check --json`; use KeyPath.app for live session readiness
+- After any mutation, run `keypath-cli config apply --json` and `keypath-cli config check --json`; use KeyPath.app for live session readiness
 - Use `--dry-run` before destructive operations
 - Use `--on-conflict replace` for idempotent updates
-- Never use `keypath service logs --follow` — it blocks indefinitely
+- Never use `keypath-cli service logs --follow` — it blocks indefinitely
 - Pack-managed collections cannot be toggled independently — uninstall the pack first
 - The `simulate` command requires the bundled `kanata-simulator` binary — skip if not installed
-- Use `keypath simulate a b --json` for simple tap sequences
-- Use `keypath simulate --raw 'd:f t:100 d:j t:50 u:j t:50 u:f' --json` for overlapping press/release timelines such as Home Row Mods opposite-hand QA
-- Use `keypath simulate --sim-file ./scenario.sim --json` for reusable raw simulator scripts
+- Use `keypath-cli simulate a b --json` for simple tap sequences
+- Use `keypath-cli simulate --raw 'd:f t:100 d:j t:50 u:j t:50 u:f' --json` for overlapping press/release timelines such as Home Row Mods opposite-hand QA
+- Use `keypath-cli simulate --sim-file ./scenario.sim --json` for reusable raw simulator scripts

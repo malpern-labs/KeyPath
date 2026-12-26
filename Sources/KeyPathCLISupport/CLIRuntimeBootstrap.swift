@@ -15,7 +15,7 @@ enum CLIRuntimeBootstrap {
         isConfigured = true
 
         // The session runtime lives in KeyPath.app, out of this process's
-        // sight. Ask the running app, the way `keypath doctor` does, so local
+        // sight. Ask the running app, the way `keypath-cli doctor` does, so local
         // inspection agrees with it instead of always reading "not running".
         let validator = SystemValidator(runtimeEvidence: {
             let running = AppSessionProbe.current().runtimeRunning

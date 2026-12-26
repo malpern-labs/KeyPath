@@ -12,7 +12,7 @@ package struct Doctor: AsyncParsableCommand {
         Asks the running KeyPath.app, so permissions and the runtime are checked from \
         the process that uses them. Changes nothing.
         Exit codes: 0 ready, 7 a macOS permission needs you, 1 another problem, \
-        6 KeyPath.app is not running (run 'keypath setup').
+        6 KeyPath.app is not running (run 'keypath-cli setup').
         """
     )
 

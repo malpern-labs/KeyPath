@@ -70,7 +70,7 @@ public struct ScriptConfirmation {
 }
 
 /// `keypath://runtime/{start|stop|restart}`: the same lifecycle operations as
-/// `keypath start|stop|restart`, for Shortcuts, Raycast or Hammerspoon.
+/// `keypath-cli start|stop|restart`, for Shortcuts, Raycast or Hammerspoon.
 public enum RuntimeCommand: String, Sendable {
     case start, stop, restart
 }

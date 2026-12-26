@@ -8,9 +8,9 @@ public struct KeyPathCLI: AsyncParsableCommand {
     public init() {}
 
     public static let configuration = CommandConfiguration(
-        commandName: "keypath",
+        commandName: "keypath-cli",
         abstract: "KeyPath keyboard remapping — configure, query, control, simulate",
-        discussion: "keypath status|start|stop|restart, doctor, setup and uninstall ask the running KeyPath.app (launching it when needed). macOS permission switches still need a person; setup opens the right pane and waits.",
+        discussion: "keypath-cli status|start|stop|restart, doctor, setup and uninstall ask the running KeyPath.app (launching it when needed). macOS permission switches still need a person; setup opens the right pane and waits.",
         version: CLIVersion.current,
         subcommands: [
             // Plumbing (noun-verb)

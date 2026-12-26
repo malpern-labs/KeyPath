@@ -1,5 +1,6 @@
 import ArgumentParser
 import Foundation
+import KeyPathAppKit
 import KeyPathCLISupport
 import KeyPathRulesCore
 
@@ -10,6 +11,7 @@ struct CollectionEnable: AsyncParsableCommand, Sendable {
     )
 
     @OptionGroup var globals: GlobalOptions
+    @OptionGroup var resolution: PackResolutionOptions
 
     @Argument(help: "Collection name or ID")
     var nameOrId: String
@@ -29,30 +31,20 @@ struct CollectionEnable: AsyncParsableCommand, Sendable {
         let facade = operation.collections
 
         do {
-            guard let name = try await facade.enableCollection(nameOrId: nameOrId) else {
+            guard let name = try await operation.packs.setCollection(
+                nameOrId: nameOrId, enabled: true, resolving: resolution.resolution(globals.onConflict, context: ctx)
+            ) else {
                 let candidates = await facade.loadRuleCollections().map(\.name)
                 let suggestions = FuzzyMatch.suggestions(for: nameOrId, from: candidates)
-                let error = CLIError.notFound("Collection", query: nameOrId, listCommand: "keypath collection list", suggestions: suggestions)
+                let error = CLIError.notFound("Collection", query: nameOrId, listCommand: "keypath-cli collection list", suggestions: suggestions)
                 CLIOutput.writeError(error, context: ctx)
                 throw error.code.exitCode
             }
             CLIOutput.write(["enabled": name], context: ctx) {
                 "Enabled '\(name)'"
             }
-        } catch let managed as PackManagedCollectionError {
-            let error = CLIError.conflict(
-                managed.description,
-                hint: "Run 'keypath pack uninstall \(managed.packName.lowercased().replacingOccurrences(of: " ", with: "-"))' to release this collection"
-            )
-            CLIOutput.writeError(error, context: ctx)
-            throw error.code.exitCode
-        } catch let ambiguous as AmbiguousCollectionMatch {
-            let error = CLIError.ambiguous(
-                ambiguous.description,
-                matches: ambiguous.matches.map { "\($0.name) (id: \($0.id))" }
-            )
-            CLIOutput.writeError(error, context: ctx)
-            throw error.code.exitCode
+        } catch {
+            throw packFailure(error, context: ctx)
         }
 
         try await applyConfigurationOrHint(apply: apply, context: ctx, facade: operation.config)

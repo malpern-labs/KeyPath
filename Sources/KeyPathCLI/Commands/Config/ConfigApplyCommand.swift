@@ -49,7 +49,7 @@ struct ConfigApply: AsyncParsableCommand {
                 lines.append(ANSIColor.green("Kanata reloaded successfully.", noColor: nc))
             } else {
                 lines.append(ANSIColor.red("Config was written but Kanata reload failed.", noColor: nc))
-                lines.append("Run 'keypath service reload' once Kanata is running.")
+                lines.append("Run 'keypath-cli service reload' once Kanata is running.")
             }
             return lines.joined(separator: "\n")
         }

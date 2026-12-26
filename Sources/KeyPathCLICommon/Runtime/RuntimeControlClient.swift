@@ -100,13 +100,13 @@ package enum RuntimeControlClient {
         switch error as? RuntimeControl.ClientError {
         case .appNotRunning?:
             message = "KeyPath.app is not running"
-            hint = action == "status" ? "Run 'keypath start' to launch it and start remapping" : "Open KeyPath.app, then retry"
+            hint = action == "status" ? "Run 'keypath-cli start' to launch it and start remapping" : "Open KeyPath.app, then retry"
         case .timedOut?:
             message = "KeyPath.app did not answer in time"
-            hint = "Retry with a longer --timeout, or check 'keypath logs'"
+            hint = "Retry with a longer --timeout, or check 'keypath-cli logs'"
         default:
             message = "Could not talk to KeyPath.app: \(error)"
-            hint = "Check 'keypath logs'"
+            hint = "Check 'keypath-cli logs'"
         }
         return CLIError(code: .serviceUnreachable, message: message, hint: hint, details: nil, docsUrl: nil)
     }

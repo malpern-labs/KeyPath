@@ -48,6 +48,8 @@ public struct PacksFacade: Sendable {
     public func installPack(
         nameOrId: String,
         settingValues: [String: Int] = [:],
+        options: [(name: String, value: String)] = [],
+        resolving: CLIPackResolution = [],
         dryRun: Bool = false
     ) async throws -> CLIPackInstallResult {
         try await withPackOperation { manager, permit in
@@ -67,6 +69,8 @@ public struct PacksFacade: Sendable {
             }
 
             try validateQuickSettings(settingValues, for: pack)
+            await loadPackSources(into: manager)
+            let configured = try options.isEmpty ? nil : PackOptions.applying(options, to: collection(for: pack, in: manager))
 
             if dryRun {
                 var warnings: [String] = []
@@ -85,7 +89,11 @@ public struct PacksFacade: Sendable {
                 )
             }
 
-            await loadPackSources(into: manager)
+            let original = configured.flatMap { proposed in manager.ruleCollections.first { $0.id == proposed.id } }
+            if let configured {
+                // An off pack keeps its options, so they are in place when it turns on.
+                try await saveOptions(configured, manager: manager, permit: permit)
+            }
             var configuration: RuleCollectionConfiguration?
             if pack.id == PackRegistry.homeRowMods.id, let timeout = settingValues["holdTimeout"] {
                 guard let collection = manager.ruleCollections.first(where: { $0.id == pack.associatedCollectionID }),
@@ -96,15 +104,14 @@ public struct PacksFacade: Sendable {
                 config.timing.holdDelay = timeout
                 configuration = .homeRowMods(config)
             }
-            let record = try await PackInstaller.shared.install(
-                pack,
-                quickSettingValues: settingValues,
-                collectionConfiguration: configuration,
-                manager: manager,
-                installedPackTracker: installedPackTracker,
-                mutationPermit: permit,
-                admission: .checked
-            )
+            let record: InstalledPackRecord
+            do {
+                record = try await install(pack, settingValues: settingValues, configuration: configuration,
+                                           resolving: resolving, manager: manager, permit: permit)
+            } catch {
+                if let original { try await saveOptions(original, manager: manager, permit: permit) }
+                throw error
+            }
 
             var warnings: [String] = []
             let installedIDs = await Set(installedPackTracker.allInstalled().map(\.packID))
@@ -236,6 +243,211 @@ public struct PacksFacade: Sendable {
         }
     }
 
+    @MainActor
+    private func install(
+        _ pack: Pack, settingValues: [String: Int], configuration: RuleCollectionConfiguration?,
+        resolving: CLIPackResolution, manager: RuleCollectionsManager, permit: ConfigurationOperationGate.Permit
+    ) async throws -> InstalledPackRecord {
+        let questions = Questions(resolving: resolving)
+        questions.answer(for: manager)
+        func attempt(_ admission: PackInstallAdmission) async throws -> InstalledPackRecord {
+            do {
+                return try await PackInstaller.shared.install(
+                    pack, quickSettingValues: settingValues, collectionConfiguration: configuration, manager: manager,
+                    installedPackTracker: installedPackTracker, mutationPermit: permit, admission: admission
+                )
+            } catch PackInstaller.InstallError.saveFailed(_) where questions.problem != nil {
+                throw questions.problem!
+            }
+        }
+        do {
+            return try await attempt(.checked)
+        } catch let PackInstaller.InstallError.needsReview(preview) where resolving.contains(.replaceClashes) {
+            func ids(_ matches: (AdmissionSubject) -> Bool) -> Set<UUID> {
+                Set(preview.disableOptions.filter { matches($0.subject) }.map(\.id))
+            }
+            return try await attempt(.confirmed(
+                disablingCollections: ids { if case .collection = $0 { true } else { false } },
+                disablingRules: ids { if case .customRule = $0 { true } else { false } },
+                removingPacks: Set(preview.removeOptions.map(\.packID) + (preview.replacement.map { [$0.packID] } ?? []))
+            ))
+        } catch let PackInstaller.InstallError.needsReview(preview) {
+            throw CLIPackNeedsChoice(message: PackInstaller.InstallError.needsReview(preview).localizedDescription,
+                                     details: preview.items.map(\.presentation.explanation), fix: .replaceClashes)
+        }
+    }
+
+    // MARK: - Options
+
+    /// A pack's options, or those of a rule collection that isn't a pack.
+    @MainActor
+    public func options(nameOrId: String) async throws -> CLIPackOptions {
+        try await withPackOperation { manager, _ in
+            await loadPackSources(into: manager)
+            return try await target(nameOrId, in: manager).result()
+        }
+    }
+
+    /// Change any of a pack's options, exactly as its page in the app does.
+    @MainActor
+    public func configurePack(
+        nameOrId: String, options: [(name: String, value: String)],
+        resolving: CLIPackResolution = [], dryRun: Bool = false
+    ) async throws -> CLIPackOptions {
+        try await withPackOperation { manager, permit in
+            await loadPackSources(into: manager)
+            var target = try await target(nameOrId, in: manager)
+            guard target.isOn else { throw CLIPackNotInstalled(packName: target.name) }
+            guard let current = target.collection else { throw PackOptions.Problem(message: "\(target.name) has no options.") }
+            if let owner = await installedPackTracker.packManagingCollection(current.id), owner.packID != target.id {
+                throw PackManagedCollectionError(collectionName: current.name, packName: owner.packName, packID: owner.packID)
+            }
+            let proposed = try PackOptions.applying(options, to: current)
+            if !dryRun {
+                try await apply(proposed, enabled: true, resolving: resolving, manager: manager, permit: permit)
+            }
+            target.collection = proposed
+            return try target.result()
+        }
+    }
+
+    private struct Target {
+        let id: String
+        let name: String
+        let isOn: Bool
+        var collection: RuleCollection?
+
+        func result() throws -> CLIPackOptions {
+            try CLIPackOptions(packID: id, packName: name, isInstalled: isOn, options: collection.map(PackOptions.list) ?? [])
+        }
+    }
+
+    @MainActor
+    private func target(_ nameOrId: String, in manager: RuleCollectionsManager) async throws -> Target {
+        if let pack = try resolvePack(nameOrId: nameOrId) {
+            return try await Target(id: pack.id, name: pack.name, isOn: installedPackTracker.isInstalled(packID: pack.id),
+                                    collection: pack.associatedCollectionID == nil ? nil : collection(for: pack, in: manager))
+        }
+        guard let index = try RuleCollectionLookup.index(nameOrId: nameOrId, in: manager.ruleCollections) else {
+            throw CLIPackNotFound(query: nameOrId)
+        }
+        let collection = manager.ruleCollections[index]
+        return Target(id: collection.id.uuidString, name: collection.name, isOn: collection.isEnabled, collection: collection)
+    }
+
+    /// Turn a collection on or off with the same checks as its switch in the app.
+    @MainActor
+    public func setCollection(nameOrId: String, enabled: Bool, resolving: CLIPackResolution = []) async throws -> String? {
+        try await withPackOperation { manager, permit in
+            await loadPackSources(into: manager)
+            guard let index = try RuleCollectionLookup.index(nameOrId: nameOrId, in: manager.ruleCollections) else { return nil }
+            let collection = manager.ruleCollections[index]
+            if let owner = await installedPackTracker.packManagingCollection(collection.id) {
+                throw PackManagedCollectionError(collectionName: collection.name, packName: owner.packName, packID: owner.packID)
+            }
+            if collection.isEnabled != enabled {
+                try await apply(collection, enabled: enabled, resolving: resolving, manager: manager, permit: permit)
+            }
+            return collection.name
+        }
+    }
+
+    @MainActor
+    private func collection(for pack: Pack, in manager: RuleCollectionsManager) throws -> RuleCollection {
+        guard let id = pack.associatedCollectionID,
+              let collection = manager.ruleCollections.first(where: { $0.id == id })
+              ?? RuleCollectionCatalog().defaultCollections().first(where: { $0.id == id })
+        else { throw PackOptions.Problem(message: "\(pack.name) has no options.") }
+        return collection
+    }
+
+    @MainActor
+    private func saveOptions(_ collection: RuleCollection, manager: RuleCollectionsManager,
+                             permit: ConfigurationOperationGate.Permit) async throws
+    {
+        let snapshot = manager.snapshotRuleState()
+        if let index = manager.ruleCollections.firstIndex(where: { $0.id == collection.id }) {
+            manager.ruleCollections[index] = collection
+        } else {
+            manager.ruleCollections.append(collection)
+        }
+        let result = await manager.commitRuleMutationResult(snapshot: snapshot, skipReload: true, failureContext: collection.name, mutationPermit: permit)
+        guard result.success else { throw CLIPackSaveFailed(message: result.error?.localizedDescription) }
+    }
+
+    @MainActor
+    private func apply(_ proposed: RuleCollection, enabled: Bool, resolving: CLIPackResolution,
+                       manager: RuleCollectionsManager, permit: ConfigurationOperationGate.Permit) async throws
+    {
+        let questions = Questions(resolving: resolving)
+        questions.answer(for: manager)
+        var replaced: Set<UUID> = []
+        var record: InstalledPackTracker.RecordChange?
+        // Both Shifts can start Caps Word or press Caps Lock, not both.
+        if enabled, proposed.configuration.tapHoldPickerConfig?.capsWord?.bothShiftTrigger == true,
+           let backup = manager.ruleCollections.first(where: \.turnsOnCapsLockWithBothShifts)
+        {
+            guard resolving.contains(.replaceClashes) else {
+                throw CLIPackNeedsChoice(message: "\(backup.name) already uses both Shift keys.", details: [], fix: .replaceClashes)
+            }
+            replaced = [backup.id]
+            record = .init(tracker: installedPackTracker, removing: PackRegistry.backupCapsLock.id)
+        }
+        let result = await manager.toggleCollectionResult(
+            id: proposed.id, isEnabled: enabled, bypassOwnershipCheck: true, proposed: proposed,
+            additionalCollectionIDsToDisable: replaced, packRecord: record, mutationPermit: permit
+        )
+        guard !result.success else { return }
+        throw questions.problem ?? CLIPackSaveFailed(message: result.error?.localizedDescription)
+    }
+
+    /// Answers the app's questions from the command's flags, and remembers the
+    /// first one that has no answer, so the command can say what to decide.
+    @MainActor
+    private final class Questions {
+        private(set) var problem: CLIPackNeedsChoice?
+        let resolving: CLIPackResolution
+
+        init(resolving: CLIPackResolution) {
+            self.resolving = resolving
+        }
+
+        func answer(for manager: RuleCollectionsManager) {
+            manager.onConflictResolution = { [self] context in
+                if resolving.contains(.replaceClashes) { return .keepNew }
+                ask("\(context.newRule.name) and \(context.existingRule.name) both use: \(context.conflictingKeys.joined(separator: ", ")).", .replaceClashes)
+                return nil
+            }
+            manager.onMappingConflictResolution = { [self] context in
+                // Which of several rules to turn off is never guessed.
+                ask("\(context.explanation) Turn one of them off first.", nil)
+                return nil
+            }
+            manager.onPrerequisiteResolution = { [self] context in
+                if resolving.contains(.enableRequired), context.recommendedProviderIDs != nil { return .enableRequiredProvidersAndApply }
+                let missing = context.candidate.name
+                guard let ids = context.recommendedProviderIDs else {
+                    let names = context.availableProviders.map(\.name)
+                    ask(names.isEmpty ? "\(missing) needs a layer that no rule provides."
+                        : "\(missing) needs one of these turned on first: \(names.joined(separator: ", ")).", nil)
+                    return nil
+                }
+                let names = context.availableProviders.filter { ids.contains($0.id) }.map(\.name)
+                ask("\(missing) needs \(names.joined(separator: " and ")) turned on too.", .enableRequired)
+                return nil
+            }
+            manager.onDependentResolution = { [self] context in
+                if resolving.contains(.replaceClashes) { return .disableAnyway }
+                ask("\(context.affectedConsumers.map(\.name).joined(separator: ", ")) needs \(context.providerName).", .replaceClashes)
+                return nil
+            }
+        }
+
+        private func ask(_ message: String, _ fix: CLIPackResolution?) {
+            problem = problem ?? CLIPackNeedsChoice(message: message, details: [], fix: fix)
+        }
+    }
+
     func resolvePack(nameOrId: String) throws -> Pack? {
         try CLIPackCatalog.resolvePack(nameOrId: nameOrId)
     }
@@ -311,6 +523,51 @@ public struct PacksFacade: Sendable {
 }
 
 // MARK: - Pack CLI Types
+
+/// What a command may decide for the person, from its flags. Nothing by default.
+public struct CLIPackResolution: OptionSet, Sendable {
+    public let rawValue: Int
+    public init(rawValue: Int) {
+        self.rawValue = rawValue
+    }
+
+    /// The new choice wins, and what it clashes with is turned off.
+    public static let replaceClashes = CLIPackResolution(rawValue: 1)
+    /// Turn on what the pack needs.
+    public static let enableRequired = CLIPackResolution(rawValue: 2)
+}
+
+public struct CLIPackOptions: Codable, Sendable {
+    public let packID: String
+    public let packName: String
+    public let isInstalled: Bool
+    public let options: [PackOptions.Option]
+}
+
+/// Something only the person can decide. Nothing was changed.
+public struct CLIPackNeedsChoice: LocalizedError, Sendable {
+    public let message: String
+    public let details: [String]
+    /// The flag that decides it, if there is one.
+    public let fix: CLIPackResolution?
+    public var errorDescription: String? {
+        message
+    }
+}
+
+public struct CLIPackNotInstalled: LocalizedError, Sendable {
+    public let packName: String
+    public var errorDescription: String? {
+        "\(packName) is off."
+    }
+}
+
+public struct CLIPackSaveFailed: LocalizedError, Sendable {
+    public let message: String?
+    public var errorDescription: String? {
+        "Nothing was changed: \(message ?? "the rules could not be saved")"
+    }
+}
 
 public struct CLIPackInstallResult: Codable, Sendable {
     public let packID: String

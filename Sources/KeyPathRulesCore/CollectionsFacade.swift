@@ -394,7 +394,7 @@ public struct PackManagedCollectionError: Error, CustomStringConvertible {
 
     public var description: String {
         let slug = packName.lowercased().replacingOccurrences(of: " ", with: "-")
-        return "'\(collectionName)' is managed by pack '\(packName)'. Run 'keypath pack uninstall \(slug)' to release it."
+        return "'\(collectionName)' is managed by pack '\(packName)'. Run 'keypath-cli pack uninstall \(slug)' to release it."
     }
 }
 
