@@ -165,25 +165,7 @@ struct AppMenuCommands: Commands {
 
         // Extend the standard View menu with the overlay controls.
         CommandGroup(after: .toolbar) {
-            Button("Toggle Overlay") {
-                LiveKeyboardOverlayController.shared.toggle()
-            }
-            .keyboardShortcut("k", modifiers: [.option, .command])
-
-            Button("Center Overlay") {
-                LiveKeyboardOverlayController.shared.showResetCentered()
-            }
-            .keyboardShortcut("l", modifiers: [.option, .command])
-
-            Button("Toggle Inspector") {
-                let overlay = LiveKeyboardOverlayController.shared
-                if !overlay.isVisible {
-                    overlay.isVisible = true
-                }
-                overlay.bringToFront()
-                overlay.toggleDrawerWithHighlight()
-            }
-            .keyboardShortcut("d", modifiers: [.option, .command])
+            GlobalShortcutMenuItems()
         }
 
         // Help menu -- single entry opens navigable help browser
@@ -314,5 +296,17 @@ struct CheckForUpdatesView: View {
             updateService.checkForUpdates()
         }
         .disabled(!updateService.canCheckForUpdates)
+    }
+}
+
+/// The overlay commands, each beside the keys it has now. They work with no shortcut too.
+private struct GlobalShortcutMenuItems: View {
+    private let service = GlobalHotkeyService.shared
+
+    var body: some View {
+        ForEach(GlobalHotkeyAction.allCases, id: \.self) { action in
+            Button(action.title) { action.perform() }
+                .keyboardShortcut(service.shortcuts[action]?.menuShortcut)
+        }
     }
 }

@@ -1,9 +1,10 @@
 import SwiftUI
 
 /// Education message shown after the overlay is hidden, teaching users
-/// the keyboard shortcut to bring it back: Option + Command + K.
+/// the keyboard shortcut to bring it back.
 /// Shows up to 4 times total across app restarts.
 struct OverlayHiddenHintView: View {
+    let keys: [String]
     private static let bubbleBackground = Color(white: 0.08, opacity: 0.95)
 
     var body: some View {
@@ -18,9 +19,7 @@ struct OverlayHiddenHintView: View {
                 .foregroundStyle(.secondary)
 
             HStack(spacing: 3) {
-                ModifierKeyChip(symbol: "⌥")
-                ModifierKeyChip(symbol: "⌘")
-                ModifierKeyChip(symbol: "K")
+                ForEach(keys, id: \.self) { ModifierKeyChip(symbol: $0) }
             }
 
             Text("to bring it back")
@@ -43,7 +42,7 @@ struct OverlayHiddenHintView: View {
 #Preview("Overlay Hidden Hint") {
     ZStack {
         Color.black.opacity(0.3)
-        OverlayHiddenHintView()
+        OverlayHiddenHintView(keys: ["⌥", "⌘", "K"])
     }
     .frame(width: 500, height: 100)
 }

@@ -2,7 +2,7 @@ import AppKit
 import KeyPathCore
 import SwiftUI
 
-/// A floating window that briefly shows "Overlay Hidden — press ⌥⌘K to bring it back"
+/// A floating window that briefly shows "Overlay Hidden — press its shortcut to bring it back"
 /// after the user hides the overlay. Auto-dismisses after 5 seconds with fade animation.
 @MainActor
 final class OverlayHiddenHintWindowController {
@@ -10,10 +10,10 @@ final class OverlayHiddenHintWindowController {
     private var dismissTask: Task<Void, Never>?
 
     /// Show the hint centered on screen
-    func show() {
+    func show(_ shortcut: GlobalShortcut) {
         guard window == nil else { return }
 
-        let hintView = OverlayHiddenHintView()
+        let hintView = OverlayHiddenHintView(keys: shortcut.symbols)
         let hostingView = NSHostingView(rootView: hintView)
         hostingView.frame = NSRect(x: 0, y: 0, width: 400, height: 50)
 

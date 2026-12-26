@@ -357,7 +357,7 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
 
     /// Toggle overlay visibility
     /// If trying to show and system status is not healthy, launches the wizard instead
-    /// - Parameter viaKeyboardShortcut: Set to true when toggled via ⌘⌥K to track learning
+    /// - Parameter viaKeyboardShortcut: Set to true when toggled via the shortcut to track learning
     func toggle(viaKeyboardShortcut: Bool = false) {
         if isVisible {
             // User explicitly hiding - mark as such so we don't auto-show on app activation
@@ -890,16 +890,16 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
 
     // MARK: - Overlay Hidden Hint
 
-    /// Show the "Overlay Hidden — press ⌥⌘K to bring it back" education message.
+    /// Show the "Overlay Hidden — press its shortcut to bring it back" education message.
     /// Only shows up to 4 times total across app restarts.
     private func showOverlayHiddenHint() {
         let prefs = PreferencesService.shared
-        guard GlobalHotkeyService.shared.isEnabled, prefs.overlayHiddenHintShowCount < 4 else { return }
+        guard let shortcut = GlobalHotkeyService.shared.active(.toggleOverlay), prefs.overlayHiddenHintShowCount < 4 else { return }
 
         prefs.overlayHiddenHintShowCount += 1
 
         let controller = OverlayHiddenHintWindowController()
         hiddenHintController = controller
-        controller.show()
+        controller.show(shortcut)
     }
 }

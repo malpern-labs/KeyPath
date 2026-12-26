@@ -1,27 +1,19 @@
 import SwiftUI
 
-/// Observable state for tracking which keys in the hide shortcut are pressed
+/// Which of the shortcut's modifiers are down, by symbol.
 @Observable
 @MainActor
 final class HideShortcutKeyState {
-    var commandPressed = false
-    var optionPressed = false
-    var kPressed = false
-
-    /// Reset all states
-    func reset() {
-        commandPressed = false
-        optionPressed = false
-        kPressed = false
-    }
+    var pressed: Set<String> = []
 }
 
 /// A hint bubble that teaches users how to hide the overlay using the keyboard shortcut.
-/// Shows "Hide - ⌘⌥K" with visual key chips and auto-dismisses after 10 seconds.
-/// The key chips respond to actual key presses for visual feedback.
+/// Shows its keys as chips and auto-dismisses after 10 seconds.
+/// The modifier chips light up as they are pressed.
 struct HideHintBubble: View {
     /// Whether the bubble should be visible
     @Binding var isVisible: Bool
+    let keys: [String]
     /// Key press state for visual feedback
     var keyState: HideShortcutKeyState
     /// Auto-dismiss timer task
@@ -50,11 +42,8 @@ struct HideHintBubble: View {
                     .font(.caption.weight(.medium))
                     .foregroundStyle(.secondary.opacity(0.4))
 
-                // Key chips for ⌘⌥K - respond to actual key presses
                 HStack(spacing: 3) {
-                    ModifierKeyChip(symbol: "⌘", isPressed: keyState.commandPressed)
-                    ModifierKeyChip(symbol: "⌥", isPressed: keyState.optionPressed)
-                    ModifierKeyChip(symbol: "K", isPressed: keyState.kPressed)
+                    ForEach(keys, id: \.self) { ModifierKeyChip(symbol: $0, isPressed: keyState.pressed.contains($0)) }
                 }
             }
             .padding(.horizontal, 10)
@@ -175,7 +164,7 @@ private struct DownCaretShape: Shape {
             }
             .padding(.horizontal, 8)
 
-            HideHintBubble(isVisible: .constant(true), keyState: HideShortcutKeyState())
+            HideHintBubble(isVisible: .constant(true), keys: ["⌥", "⌘", "K"], keyState: HideShortcutKeyState())
                 .padding(.trailing, 8)
 
             Spacer()

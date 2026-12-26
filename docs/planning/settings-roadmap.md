@@ -22,7 +22,7 @@ General owns app preferences and shared permissions. Rules owns keyboard behavio
 
 The [1.7 release plan](keypath-1.7.md) sets the order and what can be cut.
 
-1. Add reassignment and conflict checks for the three global shortcuts, including reset and a reliable menu fallback.
+1. **Built:** the three global shortcuts can be changed, removed and reset under On Screen → More…, with a warning when macOS, a rule or another app already uses the keys. macOS delivers them to KeyPath alone, so the app in front no longer gets them too. The View menu keeps all three commands. The inspector moved from ⌥⌘D, which hides the Dock, to ⌥⌘I.
 2. **Moved to 1.9.** Put Learning Tips in context. Explain one relevant action, offer Until Learned and allow a reset. Verify the tip does not interrupt recording or return after dismissal.
 3. Reconcile Quick Launcher script approvals with the shared controls. Show what is approved, support individual revocation and retain review history. A changed script must ask again.
 4. Use [the Mapper verification plan](mapper-1.7-testing.md) to establish recording parity before retiring the separate Input Capture Experiment. Preserve the two-box editor and select the added behavior row immediately.

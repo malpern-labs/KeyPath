@@ -133,7 +133,7 @@ enum CompositionRoot {
             // Fetch Kanata version for About panel
             await BuildInfo.fetchKanataVersion()
 
-            // Start global hotkey monitoring (Option+Command+K to show/hide, Option+Command+L to reset/center)
+            // Claim the global shortcuts
             GlobalHotkeyService.shared.startMonitoring()
 
             // Initialize WindowManager with retry logic for CGS APIs

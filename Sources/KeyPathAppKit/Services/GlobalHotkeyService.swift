@@ -1,252 +1,186 @@
 import AppKit
+import Carbon
 import KeyPathCore
-import KeyPathPermissions
+import KeyPathRulesCore
+import Observation
 
-/// Manages global keyboard shortcuts for KeyPath.
-/// Default: Option+Command+K toggles the keyboard overlay visibility.
-///          Option+Command+L shows the overlay, recenters it, and restores default size.
-///          Option+Command+D toggles the inspector.
+/// The shortcuts that show, center and open KeyPath's keyboard from any app.
+/// macOS delivers them to KeyPath alone, so the app in front never sees the keys,
+/// and no permission is needed.
 @MainActor
+@Observable
 final class GlobalHotkeyService {
     static let shared = GlobalHotkeyService()
 
-    // MARK: - UserDefaults Keys
-
-    private enum DefaultsKey {
-        static let globalHotkeyEnabled = "KeyPath.GlobalHotkey.Enabled"
+    /// What the shortcuts need from macOS. Tests pass their own.
+    struct System {
+        /// Claims the keys and answers with how to let go of them, or nil if macOS refuses.
+        var claim: @MainActor (GlobalShortcut, GlobalHotkeyAction) -> (@MainActor () -> Void)?
+        var isTaken: @MainActor (GlobalShortcut) -> Bool
+        var systemShortcuts: @MainActor () -> [[String: Any]]
+        var configuration: @MainActor () -> String
     }
 
-    // MARK: - State
+    enum Conflict: Equatable {
+        case keyPath(GlobalHotkeyAction), macOS, rule, otherApp
+    }
 
-    /// Whether the global hotkey is enabled (user preference)
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let system: System
+    @ObservationIgnored private var claimed: [@MainActor () -> Void] = []
+    @ObservationIgnored private var hasStarted = false
+
+    /// nil where the person removed the shortcut.
+    private(set) var shortcuts: [GlobalHotkeyAction: GlobalShortcut] = [:]
+
     var isEnabled: Bool {
-        get {
-            defaults.object(forKey: DefaultsKey.globalHotkeyEnabled) as? Bool ?? true
-        }
-        set {
-            defaults.set(newValue, forKey: DefaultsKey.globalHotkeyEnabled)
-            if newValue {
-                startMonitoring()
-            } else {
-                stopMonitoring()
-            }
-            AppLogger.shared.log("⌨️ [GlobalHotkey] Enabled: \(newValue)")
+        didSet {
+            defaults.set(isEnabled, forKey: Self.enabledKey)
+            refresh()
         }
     }
 
-    /// Global event monitor handle
-    private var globalMonitor: Any?
+    /// While new keys are being pressed, none of them may act.
+    var isRecording = false {
+        didSet { refresh() }
+    }
 
-    /// Local event monitor handle (for when KeyPath is focused)
-    private var localMonitor: Any?
-    private var activationObserver: NSObjectProtocol?
+    private static let enabledKey = "KeyPath.GlobalHotkey.Enabled"
+    private static func key(_ action: GlobalHotkeyAction) -> String {
+        "KeyPath.GlobalHotkey.\(action.rawValue)"
+    }
 
-    // MARK: - Initialization
-
-    private let defaults: UserDefaults
-    private let notificationCenter: NotificationCenter
-    private let permissionsReady: () -> Bool
-    private let addGlobalMonitor: (@escaping (NSEvent) -> Void) -> Any?
-    private let addLocalMonitor: (@escaping (NSEvent) -> NSEvent?) -> Any?
-    private let removeMonitor: (Any) -> Void
-
-    init(
-        defaults: UserDefaults = .standard,
-        notificationCenter: NotificationCenter = .default,
-        // A global keyDown monitor is a listen-only tap, so it runs only when macOS
-        // already allows one; KeyPath never prompts for that separate access.
-        permissionsReady: @escaping () -> Bool = {
-            SystemStateProvider.shared.keyPathAccessibilityStatus().isReady
-                && SystemStateProvider.shared.keyPathCanCreateListenOnlyTap()
-        },
-        addGlobalMonitor: @escaping (@escaping (NSEvent) -> Void) -> Any? = {
-            NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: $0)
-        },
-        addLocalMonitor: @escaping (@escaping (NSEvent) -> NSEvent?) -> Any? = {
-            NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: $0)
-        },
-        removeMonitor: @escaping (Any) -> Void = { NSEvent.removeMonitor($0) }
-    ) {
+    init(defaults: UserDefaults = .standard, system: System = .live) {
         self.defaults = defaults
-        self.notificationCenter = notificationCenter
-        self.permissionsReady = permissionsReady
-        self.addGlobalMonitor = addGlobalMonitor
-        self.addLocalMonitor = addLocalMonitor
-        self.removeMonitor = removeMonitor
+        self.system = system
+        isEnabled = defaults.object(forKey: Self.enabledKey) as? Bool ?? true
+        for action in GlobalHotkeyAction.allCases {
+            let saved = defaults.string(forKey: Self.key(action))
+            shortcuts[action] = saved == "none" ? nil : saved.flatMap(GlobalShortcut.init(text:)) ?? action.usual
+        }
     }
 
-    // MARK: - Public Interface
-
-    /// Start monitoring for the global hotkey. Call this at app launch.
+    /// Call once at launch.
     func startMonitoring() {
-        guard isEnabled else {
-            AppLogger.shared.log("⌨️ [GlobalHotkey] Not starting - disabled by user")
-            return
-        }
-
-        // Initial setup can run before consent. Recheck after returning from Settings
-        // without prompting, but only while monitoring is explicitly requested.
-        if activationObserver == nil {
-            activationObserver = notificationCenter.addObserver(
-                forName: NSApplication.didBecomeActiveNotification,
-                object: nil,
-                queue: .main
-            ) { [weak self] _ in
-                MainActor.assumeIsolated {
-                    self?.startMonitoring()
-                }
-            }
-        }
-        guard permissionsReady() else { return }
-
-        guard globalMonitor == nil || localMonitor == nil else {
-            AppLogger.shared.log("⌨️ [GlobalHotkey] Already monitoring")
-            return
-        }
-
-        // Global monitor for when KeyPath is not focused
-        if globalMonitor == nil {
-            globalMonitor = addGlobalMonitor { [weak self] event in
-                Task { @MainActor in
-                    self?.handleKeyEvent(event)
-                }
-            }
-        }
-
-        // Local monitor for when KeyPath is focused
-        if localMonitor == nil {
-            localMonitor = addLocalMonitor { [weak self] event in
-                // Check synchronously if this is our hotkey
-                guard let self, let action = action(for: event) else { return event }
-
-                // Trigger the action on main actor
-                Task { @MainActor in
-                    self.perform(action)
-                }
-
-                // Consume the event
-                return nil
-            }
-        }
-
-        AppLogger.shared.log("⌨️ [GlobalHotkey] Started monitoring (⌥⌘K, ⌥⌘L, ⌥⌘D)")
+        hasStarted = true
+        refresh()
     }
 
-    /// Stop monitoring for the global hotkey.
-    func stopMonitoring() {
-        if let activationObserver {
-            notificationCenter.removeObserver(activationObserver)
-            self.activationObserver = nil
+    private func refresh() {
+        claimed.forEach { $0() }
+        claimed = []
+        guard hasStarted, isEnabled, !isRecording else { return }
+        for (action, shortcut) in shortcuts {
+            if let release = system.claim(shortcut, action) {
+                claimed.append(release)
+            } else {
+                AppLogger.shared.warn("⚠️ [GlobalHotkey] macOS refused \(shortcut.text) for \(action.rawValue)")
+            }
         }
-        if let monitor = globalMonitor {
-            removeMonitor(monitor)
-            globalMonitor = nil
-        }
-        if let monitor = localMonitor {
-            removeMonitor(monitor)
-            localMonitor = nil
-        }
-        AppLogger.shared.log("⌨️ [GlobalHotkey] Stopped monitoring")
     }
 
-    // MARK: - Event Handling
+    // MARK: - Changing them
 
-    /// Handle a key event and return true if it was the global hotkey
-    @discardableResult
-    private func handleKeyEvent(_ event: NSEvent) -> Bool {
-        guard let action = action(for: event) else {
-            return false
-        }
-
-        perform(action)
-        return true
+    /// The keys to show for an action now, or nil when pressing them would do nothing.
+    func active(_ action: GlobalHotkeyAction) -> GlobalShortcut? {
+        isEnabled ? shortcuts[action] : nil
     }
 
-    // MARK: - Visibility Toggle
+    func set(_ shortcut: GlobalShortcut?, for action: GlobalHotkeyAction) {
+        shortcuts[action] = shortcut
+        // Only a choice is saved, so better usual keys can still reach everyone else.
+        defaults.set(shortcut == action.usual ? nil : shortcut?.text ?? "none", forKey: Self.key(action))
+        refresh()
+    }
 
-    /// Toggle visibility of the keyboard overlay
-    private func toggleOverlayVisibility() {
+    var areUsual: Bool {
+        GlobalHotkeyAction.allCases.allSatisfy { shortcuts[$0] == $0.usual }
+    }
+
+    func restoreUsual() {
+        for action in GlobalHotkeyAction.allCases {
+            defaults.removeObject(forKey: Self.key(action))
+            shortcuts[action] = action.usual
+        }
+        refresh()
+    }
+
+    /// Who already uses these keys.
+    func conflict(_ shortcut: GlobalShortcut, for action: GlobalHotkeyAction) -> Conflict? {
+        if let other = shortcuts.first(where: { $0.key != action && $0.value == shortcut })?.key { return .keyPath(other) }
+        if usesSystemShortcut(shortcut) { return .macOS }
+        if shortcut.isSent(byConfiguration: system.configuration()) { return .rule }
+        return shortcuts[action] != shortcut && system.isTaken(shortcut) ? .otherApp : nil
+    }
+
+    func usesSystemShortcut(_ shortcut: GlobalShortcut) -> Bool {
+        shortcut.isUsed(bySystem: system.systemShortcuts())
+    }
+}
+
+// MARK: - What they do
+
+extension GlobalHotkeyAction {
+    @MainActor func perform(viaShortcut: Bool = false) {
         let overlay = LiveKeyboardOverlayController.shared
-        let wasVisible = overlay.isVisible
-        // Use toggle with viaKeyboardShortcut: true to track learning
-        overlay.toggle(viaKeyboardShortcut: true)
-        AppLogger.shared.log("👁️ [GlobalHotkey] Overlay toggled: \(wasVisible) → \(!wasVisible)")
-    }
-
-    private func restoreOverlayToDefaultCentered() {
-        LiveKeyboardOverlayController.shared.showResetCentered()
-        AppLogger.shared.log("👁️ [GlobalHotkey] Overlay restored to default size and centered")
-    }
-
-    /// Show overlay, bring to front, and toggle the drawer
-    private func toggleDrawer() {
-        let overlay = LiveKeyboardOverlayController.shared
-
-        // Make sure overlay is visible and frontmost
-        if !overlay.isVisible {
-            overlay.isVisible = true
-        }
-        overlay.bringToFront()
-
-        // Toggle the drawer with visual button highlight
-        overlay.toggleDrawerWithHighlight()
-
-        AppLogger.shared.log("📦 [GlobalHotkey] Drawer toggled via hotkey")
-    }
-
-    private func action(for event: NSEvent) -> GlobalHotkeyAction? {
-        guard let match = GlobalHotkeyMatcher.match(
-            keyCode: event.keyCode,
-            modifiers: event.modifierFlags
-        ) else {
-            return nil
-        }
-
-        AppLogger.shared.log("⌨️ [GlobalHotkey] \(match.label) triggered")
-        return match.action
-    }
-
-    private func perform(_ action: GlobalHotkeyAction) {
-        switch action {
+        AppLogger.shared.log("⌨️ [GlobalHotkey] \(rawValue)")
+        switch self {
         case .toggleOverlay:
-            toggleOverlayVisibility()
+            // Counts towards having learned the shortcut.
+            overlay.toggle(viaKeyboardShortcut: viaShortcut)
         case .resetOverlay:
-            restoreOverlayToDefaultCentered()
+            overlay.showResetCentered()
         case .toggleDrawer:
-            toggleDrawer()
+            if !overlay.isVisible { overlay.isVisible = true }
+            overlay.bringToFront()
+            overlay.toggleDrawerWithHighlight()
         }
     }
 }
 
-enum GlobalHotkeyAction {
-    case toggleOverlay
-    case resetOverlay
-    case toggleDrawer
-}
+// MARK: - macOS
 
-struct GlobalHotkeyDefinition {
-    let keyCode: UInt16
-    let action: GlobalHotkeyAction
-    let label: String
-}
+extension GlobalHotkeyService.System {
+    private static let signature: OSType = 0x4B50_5448 // "KPTH"
+    @MainActor private static var isListening = false
 
-enum GlobalHotkeyMatcher {
-    static let requiredModifiers: NSEvent.ModifierFlags = [.option, .command]
-    static let forbiddenModifiers: NSEvent.ModifierFlags = [.control, .shift]
+    static let live = Self(
+        claim: { shortcut, action in
+            listen()
+            let id = EventHotKeyID(signature: signature, id: UInt32(GlobalHotkeyAction.allCases.firstIndex(of: action)!))
+            var reference: EventHotKeyRef?
+            guard RegisterEventHotKey(UInt32(shortcut.keyCode), shortcut.carbonModifiers, id, GetApplicationEventTarget(), 0, &reference) == noErr,
+                  let reference else { return nil }
+            return { UnregisterEventHotKey(reference) }
+        },
+        isTaken: { shortcut in
+            // Asking for the keys exclusively fails when any app already has them.
+            var reference: EventHotKeyRef?
+            let status = RegisterEventHotKey(UInt32(shortcut.keyCode), shortcut.carbonModifiers, EventHotKeyID(signature: signature, id: .max),
+                                             GetApplicationEventTarget(), OptionBits(kEventHotKeyExclusive), &reference)
+            if let reference { UnregisterEventHotKey(reference) }
+            return status == eventHotKeyExistsErr
+        },
+        systemShortcuts: {
+            var entries: Unmanaged<CFArray>?
+            guard CopySymbolicHotKeys(&entries) == noErr else { return [] }
+            return entries?.takeRetainedValue() as? [[String: Any]] ?? []
+        },
+        configuration: { (try? String(contentsOfFile: WizardSystemPaths.userConfigPath, encoding: .utf8)) ?? "" }
+    )
 
-    static let hotkeys: [GlobalHotkeyDefinition] = [
-        GlobalHotkeyDefinition(keyCode: 40, action: .toggleOverlay, label: "Option+Command+K"),
-        GlobalHotkeyDefinition(keyCode: 37, action: .resetOverlay, label: "Option+Command+L"),
-        GlobalHotkeyDefinition(keyCode: 2, action: .toggleDrawer, label: "Option+Command+D")
-    ]
-
-    static func match(keyCode: UInt16, modifiers: NSEvent.ModifierFlags) -> GlobalHotkeyDefinition? {
-        guard modifiers.isSuperset(of: requiredModifiers),
-              modifiers.intersection(forbiddenModifiers).isEmpty
-        else {
-            return nil
-        }
-
-        return hotkeys.first(where: { $0.keyCode == keyCode })
+    @MainActor private static func listen() {
+        guard !isListening else { return }
+        isListening = true
+        var pressed = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        InstallEventHandler(GetApplicationEventTarget(), { _, event, _ in
+            var id = EventHotKeyID()
+            guard GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil,
+                                    MemoryLayout<EventHotKeyID>.size, nil, &id) == noErr,
+                GlobalHotkeyAction.allCases.indices.contains(Int(id.id)) else { return OSStatus(eventNotHandledErr) }
+            // macOS calls this on the main thread.
+            MainActor.assumeIsolated { GlobalHotkeyAction.allCases[Int(id.id)].perform(viaShortcut: true) }
+            return noErr
+        }, 1, &pressed, nil, nil)
     }
 }
