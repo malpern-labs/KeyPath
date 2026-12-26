@@ -278,7 +278,7 @@ public final class ScriptSecurityService {
             log = Array(log.suffix(100))
         }
 
-        defaults.set(log, forKey: Keys.scriptExecutionLog)
+        withMutation(keyPath: \.executionLog) { defaults.set(log, forKey: Keys.scriptExecutionLog) }
 
         if success {
             AppLogger.shared.log("✅ [ScriptSecurity] Executed: \(path)")
@@ -287,9 +287,14 @@ public final class ScriptSecurityService {
         }
     }
 
-    /// Get execution log entries
+    /// Get execution log entries. Settings redraws when they change.
     public var executionLog: [[String: Any]] {
-        defaults.array(forKey: Keys.scriptExecutionLog) as? [[String: Any]] ?? []
+        access(keyPath: \.executionLog)
+        return defaults.array(forKey: Keys.scriptExecutionLog) as? [[String: Any]] ?? []
+    }
+
+    public func clearExecutionLog() {
+        withMutation(keyPath: \.executionLog) { defaults.removeObject(forKey: Keys.scriptExecutionLog) }
     }
 
     // MARK: - Helper Methods
@@ -323,7 +328,7 @@ public final class ScriptSecurityService {
     public func resetAllSettings() -> Bool {
         isScriptExecutionEnabled = false
         let forgot = forgetApprovedScripts()
-        defaults.removeObject(forKey: Keys.scriptExecutionLog)
+        clearExecutionLog()
         AppLogger.shared.log("🔐 [ScriptSecurity] All settings reset")
         return forgot
     }

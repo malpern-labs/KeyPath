@@ -1,5 +1,6 @@
 import Foundation
 @testable import KeyPathAppKit
+import Observation
 import XCTest
 
 @MainActor
@@ -217,6 +218,19 @@ final class ScriptSecurityServiceTests: XCTestCase {
         // Last entry should be script109 (newest)
         let lastEntry = try XCTUnwrap(log.last)
         XCTAssertEqual(lastEntry["path"] as? String, "/test/script109.sh")
+    }
+
+    /// Settings kept showing "0 entries" while scripts ran, and old entries after clearing.
+    func testWatchersHearWhenTheLogChanges() {
+        func isHeard(_ change: () -> Void) -> Bool {
+            let heard = expectation(description: "log changed")
+            withObservationTracking { _ = service.executionLog } onChange: { heard.fulfill() }
+            change()
+            return XCTWaiter.wait(for: [heard], timeout: 0) == .completed
+        }
+        XCTAssertTrue(isHeard { service.logExecution(path: "/test.sh", success: true, error: nil) })
+        XCTAssertTrue(isHeard { service.clearExecutionLog() })
+        XCTAssertTrue(service.executionLog.isEmpty)
     }
 
     // MARK: - Reset Tests

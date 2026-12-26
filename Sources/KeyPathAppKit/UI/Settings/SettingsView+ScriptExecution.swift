@@ -258,7 +258,7 @@ private struct ScriptExecutionLogView: View {
             titleVisibility: .visible
         ) {
             Button("Clear Log", role: .destructive) {
-                clearLog()
+                securityService.clearExecutionLog()
             }
             .accessibilityIdentifier("settings-script-clear-log-confirm")
             Button("Cancel", role: .cancel) {}
@@ -276,9 +276,5 @@ private struct ScriptExecutionLogView: View {
         displayFormatter.dateStyle = .short
         displayFormatter.timeStyle = .medium
         return displayFormatter.string(from: date)
-    }
-
-    private func clearLog() {
-        UserDefaults.standard.removeObject(forKey: "KeyPath.Security.ScriptExecutionLog")
     }
 }
