@@ -10,6 +10,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 LIB = 'libkeypath_kanata_host_bridge.dylib'
+HANG = 60  # Seconds. Only stops a hang: CI Macs are shared, and slow is not a failure.
 
 
 class BridgeCacheTests(unittest.TestCase):
@@ -70,7 +71,7 @@ sys.exit(int(os.environ.get('FAIL_VERIFY', '0')))
         result = subprocess.run(['bash', '-c', 'source Scripts/lib/test-bridge.sh && '
                                  'keypath_prepare_test_bridge "$PWD" && test -f "$KEYPATH_SESSION_TEST_BRIDGE_PATH"'],
                                 env={**self.env, **options}, cwd=self.root, capture_output=True,
-                                text=True, timeout=60)  # Only stops a hang; CI Macs are shared.
+                                text=True, timeout=HANG)
         self.assertEqual(result.returncode == 0, success, result.stderr)
         return (self.root / 'calls').read_text().splitlines()
 
@@ -120,7 +121,7 @@ sys.exit(int(os.environ.get('FAIL_VERIFY', '0')))
         def prepare(root):
             subprocess.run(["bash", "-c", 'source Scripts/lib/test-bridge.sh && '
                             'keypath_prepare_test_bridge "$PWD" && test -f "$KEYPATH_SESSION_TEST_BRIDGE_PATH"'],
-                           cwd=root, env=self.env, capture_output=True, check=True, timeout=15)
+                           cwd=root, env=self.env, capture_output=True, check=True, timeout=HANG)
             return (root / "calls").read_text().strip()
 
         with ThreadPoolExecutor(2) as pool:
@@ -167,7 +168,7 @@ with open('lock', 'w') as holder, open('lock', 'w') as waiter:
     else:
         raise AssertionError('contended lock should time out')
 """
-        subprocess.run([sys.executable, "-B", "-c", script], cwd=self.root, env=self.env, check=True, timeout=5)
+        subprocess.run([sys.executable, "-B", "-c", script], cwd=self.root, env=self.env, check=True, timeout=HANG)
 
     def test_local_cache_refuses_symlink(self):
         cache = self.local_setup()
@@ -229,7 +230,7 @@ with open('lock', 'w') as holder, open('lock', 'w') as waiter:
                    KEYPATH_TEST_BRIDGE_TIME='0.34s', KEYPATH_TEST_BRIDGE_RESULT='verified hit',
                    KEYPATH_RUST_TEST_TARGET='warm', KEYPATH_RUST_TEST_TIME='1s')
         subprocess.run(['bash', '-eu', '-c', textwrap.dedent(script).replace('${{ matrix.lane }}', 'pr')],
-                       cwd=self.root, env=env, check=True, timeout=5)
+                       cwd=self.root, env=env, check=True, timeout=HANG)
         body = summary.read_text()
         self.assertIn('Runner: `runner-fixture`', body)
         self.assertIn('Rust test target: `warm` · Rust step: `1s`', body)
