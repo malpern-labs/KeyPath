@@ -278,6 +278,23 @@ final class MapperCombinationTests: KeyPathTestCase {
         }
     }
 
+    func testAPackKeyOnALayerIsRefusedWithTheReason() async throws {
+        try SessionBridgeTestFixture.requireAvailable()
+        try await BackendCapabilityProfile.$testOverride.withValue(SessionBridgeTestFixture.profile) {
+            let fixture = try await makeFixture(.layerWithBlockingPack)
+            let before = try await typing(fixture, key: "h")
+            let vm = MapperViewModel()
+            vm.kanataManager = fixture.coordinator
+            vm.setLayer("nav")
+            vm.setInputFromKeyClick(keyCode: 4, inputLabel: "h", outputLabel: "h")
+            await vm.save(kanataManager: fixture.coordinator)
+            XCTAssertTrue(vm.statusIsError)
+            XCTAssertEqual(vm.statusMessage?.contains("pack"), true, vm.statusMessage ?? "")
+            let after = try await typing(fixture, key: "h")
+            XCTAssertEqual(after, before)
+        }
+    }
+
     func testAChangedKeyCanBeSetBackToTypeItself() async throws {
         try await forEachPlace { fixture in
             await mapper(fixture, showing: "z").save(kanataManager: fixture.coordinator)
@@ -308,6 +325,9 @@ final class MapperCombinationTests: KeyPathTestCase {
 
             let after = try await typing(fixture, key: "g")
             XCTAssertEqual(after, fixture.place == .packKey ? Typing(plain: "g") : neighbor, "\(place): G")
+            // Turning a pack off is never silent.
+            XCTAssertEqual(vm.statusMessage?.contains("Turned off"), fixture.place == .packKey, place)
+            XCTAssertEqual(vm.statusMessage?.hasSuffix(": Pack"), fixture.place == .packKey, place)
             if fixture.place.layer != .base {
                 let onBaseAfter = try await typing(fixture, layer: .base)
                 XCTAssertEqual(onBaseAfter, onBase, "\(place): F changed on Base")

@@ -207,6 +207,7 @@ extension MapperViewModel {
         }
 
         AppLogger.shared.log("💾 [MapperViewModel] Saving '\(inputKanata)' → '\(outputKanata)' [layer: \(currentLayer)]")
+        let packsBefore = kanataManager.rulesManager.ruleCollections.filter(\.isEnabled)
         let customRuleSaved: Bool
         if let onRemapApplied, let inputKeyCode, inputSeq.keys.count == 1, !advancedBehavior.hasValidCombo {
             let layer = targetLayer.kanataName
@@ -224,7 +225,13 @@ extension MapperViewModel {
 
         if customRuleSaved {
             lastSavedRuleID = customRule.id
-            if let note = review.notes.first {
+            // Saving over a pack's key turns the pack off, so say which one.
+            let packsOn = Set(kanataManager.rulesManager.ruleCollections.filter(\.isEnabled).map(\.id))
+            let turnedOff = packsBefore.filter { !packsOn.contains($0.id) }.map(\.name)
+            if !turnedOff.isEmpty {
+                let names = turnedOff.formatted(.list(type: .and))
+                showTransientStatus(String(localized: "✓ Saved. Turned off because it uses the same key: \(names)"), duration: .seconds(8))
+            } else if let note = review.notes.first {
                 showTransientStatus(String(localized: "✓ Saved. \(note)"), duration: .seconds(6))
             } else {
                 showTransientStatus(String(localized: "✓ Saved"))

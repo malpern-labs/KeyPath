@@ -4065,6 +4065,16 @@
         }
       }
     },
+    "✓ Saved. Turned off because it uses the same key: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "✓ 保存しました。同じキーを使うためオフにしました: %@"
+          }
+        }
+      }
+    },
     "✓ Saved. %@" : {
       "localizations" : {
         "ja" : {
