@@ -10,6 +10,8 @@ use. Tiling window managers come first. This is separate from KeyPath's own Wind
 - Show the shortcuts the app really has: its defaults plus the person's own changes.
 - Keep the menu as consistent as possible from one app to the next.
 - Read and display only. Editing an app's config from KeyPath may come later.
+- Before this is offered in the public catalog, turning it on finds conflicting shortcuts and has the person
+  resolve them.
 
 ## Proposed
 
@@ -19,7 +21,8 @@ use. Tiling window managers come first. This is separate from KeyPath's own Wind
 - Every action also shows the app's full shortcut, so using the menu teaches it.
 - KeyPath rebuilds the rules when the app opens or quits. The engine never holds a menu for an app that isn't
   running, so a menu key can't send a stray shortcut to another app.
-- Choosing an action presses that shortcut. **Not tested yet:** whether each app responds to it.
+- Choosing an action presses that shortcut. A stand-in app that registers the same shortcuts received them on the
+  Mini. **Not tested yet:** the real AeroSpace and Spaceman.
 - No AI. Each app gets a small reader that turns its config into one shared list of actions: focus, move,
   go to workspace, send to workspace, resize, layout, float, full screen. Anything else is listed under
   the app's own name for it.
@@ -50,3 +53,13 @@ From each project's documentation, and from the copies on the Mini where noted.
 
 Not covered: AeroSpace's other key-mapping presets, and Spaceman on a keyboard layout that isn't US. Both say so
 in the settings instead of showing a menu.
+
+## Finding conflicts, before the public release
+
+Not built. On Micah's Mac, Spaceman's Move left (Control-Option-Shift-Command-H) also opened Dia. KeyPath had no
+such rule, so the shortcut belongs to another app.
+
+- KeyPath can check its own rules and macOS's own shortcuts.
+- It can't rely on macOS to find shortcuts held by other apps. Registering that one exclusively reported it as free.
+- For the rest, consider asking the person to try a shortcut and say whether anything else happened.
+- Any shortcut with all four modifiers deserves a warning when the person has a Hyper key.
