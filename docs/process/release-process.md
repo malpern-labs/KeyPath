@@ -218,6 +218,10 @@ public distribution; unnotarized apps trigger Gatekeeper warnings.
 `release.sh` runs `release-doctor.sh --ship` automatically unless
 `--no-doctor` or `SKIP_RELEASE_DOCTOR=1` is used for script debugging.
 
+Before building, `release.sh` always runs `release-picture-tests.sh`. It stops
+the release if a picture test fails, is skipped, or none ran. No GitHub check
+runs these tests. Run it by itself beforehand to find a stale picture early.
+
 ## Preflight Details
 
 `release-doctor.sh` is read-only. It checks local prerequisites and state before
