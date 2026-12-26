@@ -1,0 +1,78 @@
+name: Pictures
+
+# Renders KeyPath's screens on GitHub's macOS 27 image and hands back the ones
+# that differ from the reference pictures, so work done away from a Mac can be
+# seen. Start it by adding the `pictures` label to a PR, or from the Actions tab.
+# It gates nothing: a changed picture is a result, not a failure.
+#
+# Hosted, not the Mini: the Mini's runners are daemons with no desktop session.
+# How to use the result: docs/testing/pictures.md
+
+on:
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      filter:
+        description: "Test class or method to render, such as HardViewSnapshotTests (empty: all)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+# Every label starts this workflow. The label is in the group so that adding a
+# different one can't cancel a render in progress.
+concurrency:
+  group: pictures-${{ github.event.pull_request.number || github.ref }}-${{ github.event.label.name }}
+  cancel-in-progress: true
+
+jobs:
+  render:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'pictures'
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+
+      - name: Select Xcode 27.2
+        # The build the Macs use; ci.yml explains why SDKROOT is not exported.
+        run: |
+          xcode=/Applications/Xcode_27.2.app/Contents/Developer
+          echo "KEYPATH_DEV_XCODE_DEVELOPER_DIR=$xcode" >> "$GITHUB_ENV"
+          echo "DEVELOPER_DIR=$xcode" >> "$GITHUB_ENV"
+          echo "KEYPATH_SDKROOT=$xcode/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk" >> "$GITHUB_ENV"
+
+      - name: Ensure Metal toolchain
+        run: ./Scripts/ensure-metal-toolchain.sh
+
+      - name: Render the pictures
+        env:
+          CI_ENVIRONMENT: "true"
+          SKIP_EVENT_TAP_TESTS: "1"
+          KEYPATH_SWIFT_BUILD_JOBS: "4"
+          TIMEOUT_SECONDS: "900"
+          KEYPATH_TEST_FILTER: ${{ inputs.filter }}
+        run: ./Scripts/ci/render-pictures.sh "$RUNNER_TEMP/pictures"
+
+      - name: Upload the changed pictures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pictures
+          path: ${{ runner.temp }}/pictures
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload the test log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pictures-log
+          path: test_output.safe.txt
+          if-no-files-found: ignore
+          retention-days: 7
