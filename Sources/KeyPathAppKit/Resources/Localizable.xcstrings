@@ -35380,9 +35380,6 @@
     "Shorten the pause for mid-word capitals. A shorter pause can cause accidental capitals." : {
 
     },
-    "Shorter" : {
-
-    },
     "Shorter delay" : {
       "localizations" : {
         "ja" : {
@@ -37667,7 +37664,7 @@
         }
       }
     },
-    "Taller" : {
+    "Tall" : {
 
     },
     "tap" : {
