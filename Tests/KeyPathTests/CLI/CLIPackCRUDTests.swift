@@ -306,6 +306,14 @@ final class CLIPackCRUDTests: XCTestCase {
         XCTAssertEqual(isOn, false)
         try await installedPacks.remove(packID: launcher.id)
 
+        // A record an earlier version left behind is cleared, and Undo does not revive it.
+        try await installedPacks.upsert(XCTUnwrap(original))
+        let unrelated = await manager.saveRemap(CustomRule(input: "f13", action: .keystroke(key: "f14")))
+        let unrelatedUndone = try await manager.undoRemap(XCTUnwrap(unrelated.undo))
+        XCTAssertTrue(unrelatedUndone)
+        isOn = await isListedOn()
+        XCTAssertEqual(isOn, false)
+
         await manager.removeCustomRule(id: rule.id)
         let relaunched = try await launch()
         XCTAssertEqual(relaunched.ruleCollections.first { $0.id == pack.associatedCollectionID }?.isEnabled, false)

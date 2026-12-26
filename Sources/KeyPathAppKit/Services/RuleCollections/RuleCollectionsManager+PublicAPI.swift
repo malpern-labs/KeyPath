@@ -1018,8 +1018,13 @@ extension RuleCollectionsManager {
                 return false
             }
             refreshLayerIndicatorState()
+            // A leftover record of a pack that was already off stays gone.
+            let on = Set(collections.filter(\.isEnabled).map(\.id))
+            let packs = undo.packsTurnedOff.filter { record in
+                PackRegistry.pack(id: record.packID)?.associatedCollectionID.map(on.contains) == true
+            }
             return await commitRuleMutationResult(
-                snapshot: current, packRecord: .init(tracker: installedPackTracker, restoring: undo.packsTurnedOff),
+                snapshot: current, packRecord: .init(tracker: installedPackTracker, restoring: packs),
                 resolvesMappingConflicts: false, mutationPermit: permit
             ).success
         }
