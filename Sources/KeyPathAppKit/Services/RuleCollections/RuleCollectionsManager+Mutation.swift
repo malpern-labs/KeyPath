@@ -270,13 +270,13 @@ extension RuleCollectionsManager {
             installed.subtract(change.replacedPackIDs)
             if change.record == nil { installed.remove(change.packID) } else { installed.insert(change.packID) }
         }
-        let managed = Set(installed.compactMap(PackRegistry.pack(id:)).flatMap { $0.managedDefaults.map(\.collectionID) })
+        let switchedOff = Set(installed.compactMap(PackRegistry.pack(id:)).flatMap { $0.managedDefaults.filter(\.disableOnInstall).map(\.collectionID) })
         let off = Set(ruleCollections.filter { !$0.isEnabled }.map(\.id))
         let turnedOff = await tracker.allInstalled().filter { record in
             guard record.packID != change?.packID, let pack = PackRegistry.pack(id: record.packID),
                   !pack.visualOnly, pack.managedDefaults.isEmpty, let own = pack.associatedCollectionID
             else { return false }
-            return off.contains(own) && !managed.contains(own)
+            return off.contains(own) && !switchedOff.contains(own)
         }
         guard let first = turnedOff.first else { return (change, []) }
         var combined = change ?? .init(tracker: tracker, removing: first.packID)

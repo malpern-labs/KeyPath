@@ -296,7 +296,16 @@ final class CLIPackCRUDTests: XCTestCase {
         let restored = await installedPacks.record(for: pack.id)
         XCTAssertEqual(restored, original)
 
+        // Launcher uses Caps Lock Remap too, but did not switch it off.
+        let launcher = try XCTUnwrap(PackRegistry.starterKit.first { other in
+            other.id != pack.id && other.managedDefaults.contains { $0.collectionID == pack.associatedCollectionID }
+        })
+        try await installedPacks.upsert(InstalledPackRecord(packID: launcher.id, version: launcher.version))
         _ = await manager.saveRemap(rule)
+        isOn = await isListedOn()
+        XCTAssertEqual(isOn, false)
+        try await installedPacks.remove(packID: launcher.id)
+
         await manager.removeCustomRule(id: rule.id)
         let relaunched = try await launch()
         XCTAssertEqual(relaunched.ruleCollections.first { $0.id == pack.associatedCollectionID }?.isEnabled, false)
