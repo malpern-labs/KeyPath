@@ -43,6 +43,8 @@ class MapperViewModel {
     var selectedURLFavicon: NSImage?
     /// Whether the URL input dialog is visible
     var showingURLDialog = false
+    /// A picked script waiting for the user to allow scripts at all.
+    var scriptAwaitingPermission: PickedScript?
     /// Text input for URL dialog
     var urlInputText = ""
     /// Selected folder path for folder-open mapping (nil = normal key output)

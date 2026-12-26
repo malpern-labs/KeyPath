@@ -116,10 +116,10 @@ public extension KeyAction {
             name
         case let .openURL(urlString):
             URLMappingFormatter.displayDomain(for: urlString)
-        case let .openFolder(_, name):
-            name ?? String(localized: "Folder")
+        case let .openFolder(path, name):
+            name ?? Self.fileName(path) ?? String(localized: "Folder")
         case let .runScript(path, name):
-            name ?? URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent
+            name ?? Self.fileName(path, withoutExtension: true) ?? String(localized: "Script")
         case let .systemAction(id):
             id
         case let .notify(title, _, _):
@@ -135,6 +135,13 @@ public extension KeyAction {
         }
     }
 
+    /// The last part of a path, or nil when it names nothing useful ("/", "~", empty).
+    private static func fileName(_ path: String, withoutExtension: Bool = false) -> String? {
+        let last = (path as NSString).lastPathComponent
+        let name = withoutExtension ? (last as NSString).deletingPathExtension : last
+        return ["", "/", "~"].contains(name) ? nil : name
+    }
+
     /// Description for tooltips.
     var autoDescription: String {
         switch self {
@@ -148,10 +155,11 @@ public extension KeyAction {
             String(localized: "Open \(name)")
         case let .openURL(urlString):
             String(localized: "Open \(URLMappingFormatter.displayDomain(for: urlString))")
-        case let .openFolder(_, name):
-            name.map { String(localized: "Open \($0)") } ?? String(localized: "Open folder")
-        case let .runScript(_, name):
-            name.map { String(localized: "Run \($0)") } ?? String(localized: "Run script")
+        case let .openFolder(path, name):
+            (name ?? Self.fileName(path)).map { String(localized: "Open \($0)") } ?? String(localized: "Open folder")
+        case let .runScript(path, name):
+            (name ?? Self.fileName(path, withoutExtension: true)).map { String(localized: "Run \($0)") }
+                ?? String(localized: "Run script")
         case let .systemAction(id):
             String(localized: "System: \(id)")
         case let .notify(title, _, _):
@@ -188,10 +196,10 @@ public extension KeyAction {
             return DisplayInfo(label: name, icon: "app.fill")
         case .openURL:
             return DisplayInfo(label: displayName, icon: "link")
-        case let .openFolder(_, name):
-            return DisplayInfo(label: name ?? String(localized: "Folder"), icon: "folder.fill")
-        case let .runScript(_, name):
-            return DisplayInfo(label: name ?? String(localized: "Script"), icon: "terminal.fill")
+        case .openFolder:
+            return DisplayInfo(label: displayName, icon: "folder.fill")
+        case .runScript:
+            return DisplayInfo(label: displayName, icon: "terminal.fill")
         case let .systemAction(id):
             if let action = SystemActionInfo.find(byOutput: id) {
                 return DisplayInfo(label: action.name, icon: action.sfSymbol)

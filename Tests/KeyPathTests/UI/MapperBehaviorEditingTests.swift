@@ -56,6 +56,23 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
         (try? String(contentsOfFile: service.configurationPath, encoding: .utf8)) ?? ""
     }
 
+    func testPickedScriptWaitsUntilScriptsAreAllowed() throws {
+        let suite = "mapper-scripts-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let security = ScriptSecurityService(defaults: defaults, approvals: InMemoryScriptApprovalStore())
+        let script = MapperViewModel.PickedScript(path: "~/bin/deploy.sh", name: "deploy")
+        let vm = MapperViewModel()
+
+        XCTAssertTrue(vm.holdUntilScriptsAllowed(script, security: security))
+        XCTAssertEqual(vm.scriptAwaitingPermission, script)
+
+        vm.scriptAwaitingPermission = nil
+        security.isScriptExecutionEnabled = true
+        XCTAssertFalse(vm.holdUntilScriptsAllowed(script, security: security))
+        XCTAssertNil(vm.scriptAwaitingPermission)
+    }
+
     private func mapper(output: String = "esc") -> MapperViewModel {
         let vm = MapperViewModel()
         vm.kanataManager = coordinator

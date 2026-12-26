@@ -453,7 +453,14 @@ extension OverlayMapperSection {
         }
 
         let name = url.deletingPathExtension().lastPathComponent
-        if applyToAddedRow(KeyAction.runScript(path: path, name: nil).kanataOutput) { return }
-        viewModel.selectScript(path: path, name: name)
+        let script = MapperViewModel.PickedScript(path: path, name: name)
+        if viewModel.holdUntilScriptsAllowed(script) { return }
+        applyScript(script)
+    }
+
+    /// Save a picked script on the row the picker was opened for.
+    func applyScript(_ script: MapperViewModel.PickedScript) {
+        if applyToAddedRow(KeyAction.runScript(path: script.path, name: nil).kanataOutput) { return }
+        viewModel.selectScript(path: script.path, name: script.name)
     }
 }

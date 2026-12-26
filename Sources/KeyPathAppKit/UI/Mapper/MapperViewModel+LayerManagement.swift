@@ -474,6 +474,25 @@ extension MapperViewModel {
 
     // MARK: - Script Mapping
 
+    struct PickedScript: Identifiable, Equatable {
+        let path: String
+        let name: String
+        var id: String {
+            path
+        }
+    }
+
+    /// Scripts are off until the user allows them, and a key mapped to one would
+    /// do nothing. Hold the pick and ask first. Returns false when already allowed.
+    func holdUntilScriptsAllowed(
+        _ script: PickedScript,
+        security: ScriptSecurityService = .shared
+    ) -> Bool {
+        guard !security.isScriptExecutionEnabled else { return false }
+        scriptAwaitingPermission = script
+        return true
+    }
+
     /// Select a script for the output
     func selectScript(path: String, name: String?) {
         selectedScript = (path: path, name: name)

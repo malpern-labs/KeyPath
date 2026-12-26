@@ -233,7 +233,17 @@ extension OverlayMapperSection {
             )
         }
 
-        return withURLSheet.sheet(isPresented: $showingAppPickerSheet) {
+        let withScriptPermission = withURLSheet.sheet(item: $viewModel.scriptAwaitingPermission) { script in
+            ScriptEnableConfirmationView(
+                onAllow: {
+                    viewModel.scriptAwaitingPermission = nil
+                    applyScript(script)
+                },
+                onCancel: { viewModel.scriptAwaitingPermission = nil }
+            )
+        }
+
+        return withScriptPermission.sheet(isPresented: $showingAppPickerSheet) {
             let vm = viewModel
             AppConditionPickerSheet(
                 onSelect: { condition in
