@@ -197,6 +197,9 @@ struct OverlayMapperSection: View {
                                             layerIcon: selectedBehaviorSlot == .hold
                                                 ? currentHoldLegend?.targetLayer.map { LayerInfo.iconName(for: $0) }
                                                 : nil,
+                                            appIcon: selectedBehaviorKind.addedBehavior.flatMap {
+                                                MapperBehaviorRows.appIcon(for: viewModel.addedAction(for: $0))
+                                            },
                                             fadeAmount: fadeAmount,
                                             onTap: { toggleRecordingForCurrentSlot() },
                                             onClear: { clearCurrentSlot() }

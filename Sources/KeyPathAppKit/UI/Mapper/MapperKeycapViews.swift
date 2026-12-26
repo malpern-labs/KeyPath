@@ -31,6 +31,7 @@ struct BehaviorSlotKeycap: View {
     let isRecording: Bool
     let slotName: String // e.g., "Hold", "Double Tap"
     var layerIcon: String?
+    var appIcon: NSImage?
     var fadeAmount: CGFloat = 0
     let onTap: () -> Void
     let onClear: () -> Void
@@ -111,6 +112,19 @@ struct BehaviorSlotKeycap: View {
                     Text("...")
                         .font(.system(size: 42, weight: .medium))
                         .foregroundStyle(foregroundColor)
+                } else if let appIcon {
+                    VStack(spacing: 6) {
+                        Image(nsImage: appIcon)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 44, height: 44)
+                            .accessibilityHidden(true)
+                        Text(label)
+                            .font(.system(size: 14, weight: .medium))
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(foregroundColor)
+                    .padding(8)
                 } else if let layerIcon {
                     VStack(spacing: 6) {
                         Image(systemName: layerIcon)

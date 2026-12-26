@@ -321,6 +321,15 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
         XCTAssertFalse(MapperBehaviorRows.label(for: KeyAction.openURL("https://example.com").kanataOutput).contains("push-msg"))
     }
 
+    /// Finder is on every Mac; an app that is gone keeps its saved name.
+    func testPickedAppsReadByNameWithTheirIcon() {
+        let finder = "(push-msg \"launch:com.apple.finder\")"
+        XCTAssertEqual(MapperBehaviorRows.label(for: finder), "Finder")
+        XCTAssertNotNil(MapperBehaviorRows.appIcon(for: finder))
+        XCTAssertNil(MapperBehaviorRows.appIcon(for: "lctl"))
+        XCTAssertEqual(MapperBehaviorRows.label(for: "(push-msg \"launch:com.example.gone\")"), "com.example.gone")
+    }
+
     func testEscapeCancelsAMultiTapCapture() async {
         let vm = mapper()
         let capture = StubCapture()

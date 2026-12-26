@@ -56,6 +56,21 @@ enum AppIconResolver {
         }
     }
 
+    // MARK: - App Names
+
+    private static var nameCache: [String: String] = [:]
+
+    /// The app's name as Finder shows it. Saved launch actions often hold only a bundle ID.
+    static func appName(for action: KeyAction) -> String? {
+        guard case let .launchApp(name, bundleId) = action else { return nil }
+        let identifier = bundleId ?? name
+        if let cached = nameCache[identifier] { return cached }
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: identifier) else { return name }
+        let resolved = url.deletingPathExtension().lastPathComponent
+        nameCache[identifier] = resolved
+        return resolved
+    }
+
     // MARK: - App Icons
 
     /// Get icon for an app by name or bundle ID

@@ -1,3 +1,4 @@
+import AppKit
 import KeyPathCore
 import KeyPathRulesCore
 import SwiftUI
@@ -115,9 +116,19 @@ struct MapperBehaviorRows: Equatable {
 
 extension MapperBehaviorRows {
     /// How a saved action reads on a row: a key's symbol, or an app, site or layer by name.
+    @MainActor
     static func label(for action: String) -> String {
         guard !action.isEmpty else { return "" }
-        return KeycapActionLegend(trigger: .tap, action: KanataBehaviorRenderer.parseActionString(action)).actionName
+        let parsed = KanataBehaviorRenderer.parseActionString(action)
+        return AppIconResolver.appName(for: parsed) ?? KeycapActionLegend(trigger: .tap, action: parsed).actionName
+    }
+
+    /// The icon of the app a saved action opens, if it opens one.
+    @MainActor
+    static func appIcon(for action: String) -> NSImage? {
+        let parsed = KanataBehaviorRenderer.parseActionString(action)
+        guard case .launchApp = parsed else { return nil }
+        return AppIconResolver.icon(for: parsed)
     }
 }
 
