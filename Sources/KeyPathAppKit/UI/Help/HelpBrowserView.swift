@@ -56,6 +56,8 @@ extension HelpTopic {
         HelpTopic(id: "tap-hold", title: String(localized: "One Key, Multiple Actions"), icon: "hand.tap", resource: "tap-hold", group: .coreFeatures),
         HelpTopic(id: "simple-packs", title: String(localized: "Quick Tweaks"), icon: "checkmark.circle", resource: "simple-packs", group: .coreFeatures),
         HelpTopic(id: "key-repeat-control", title: String(localized: "Arrow Keys at Full Speed"), icon: "hare", resource: "key-repeat-control", group: .coreFeatures),
+        HelpTopic(id: "sequences", title: String(localized: "Build a Leader Shortcut Tree"), icon: "list.bullet.indent", resource: "sequences", group: .coreFeatures),
+        HelpTopic(id: "shortcut-hud", title: String(localized: "Browse Leader Shortcuts with Hints"), icon: "list.bullet.rectangle", resource: "shortcut-hud", group: .coreFeatures),
         // Feature Guides
         HelpTopic(id: "numpad-layer", title: String(localized: "A Numpad Under Your Hand"), icon: "number.square", resource: "numpad-layer", group: .featureGuides),
         HelpTopic(id: "symbol-layer", title: String(localized: "Programming Symbols Instantly"), icon: "textformat.abc.dottedunderline", resource: "symbol-layer", group: .featureGuides),
@@ -76,6 +78,17 @@ extension HelpTopic {
         HelpTopic(id: "karabiner-users", title: String(localized: "From Karabiner-Elements"), icon: "arrow.right.arrow.left", resource: "karabiner-users", group: .switchingTools),
         HelpTopic(id: "kanata-users", title: String(localized: "From Kanata"), icon: "arrow.right.arrow.left", resource: "kanata-users", group: .switchingTools),
     ]
+
+    /// Include the feature name in the guide URL, e.g. "Sequences" for the Leader tree.
+    static func matching(_ searchText: String) -> [HelpTopic] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !query.isEmpty else { return allTopics }
+        return allTopics.filter { topic in
+            topic.title.lowercased().contains(query)
+                || topic.group.title.lowercased().contains(query)
+                || topic.resource.replacingOccurrences(of: "-", with: " ").contains(query)
+        }
+    }
 
     static func topic(forResource resource: String) -> HelpTopic? {
         let resource = resource == "installation" ? "installation-wizard" : resource
@@ -99,14 +112,8 @@ struct HelpBrowserView: View {
 
     // MARK: - Search Filtering
 
-    /// Topics filtered by the current search text. Matches against title and group name.
     private var filteredTopics: [HelpTopic] {
-        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !query.isEmpty else { return HelpTopic.allTopics }
-        return HelpTopic.allTopics.filter { topic in
-            topic.title.lowercased().contains(query)
-                || topic.group.title.lowercased().contains(query)
-        }
+        HelpTopic.matching(searchText)
     }
 
     private var isSearching: Bool {
@@ -250,6 +257,7 @@ struct HelpBrowserView: View {
         .font(.caption)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity)
+        .background(.bar)
     }
 
     // MARK: - Detail

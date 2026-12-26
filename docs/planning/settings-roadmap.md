@@ -11,7 +11,7 @@ General owns app preferences and shared permissions. Rules owns keyboard behavio
 | Caps Lock rules | Remove the General section. Offer keyboard options from Caps Lock Remap and a Status recovery route for custom mappings. Keep compatibility and keyboard scope visible when relevant. Verify a custom mapping can be recovered without enabling the pack. |
 | Caps Word | Give it a searchable Rules entry with a trigger summary and Options… Use the same settings from Caps Lock Remap. Both Shift keys can work independently of the Caps Lock tap. Keep timeout, hyphen conversion and cursor indicator in the sheet. Verify tap restoration, Backup conflicts and preservation of the hold action through relaunch. |
 | QMK keyboard search | Offer search in keyboard selection. A failed lookup must leave local keyboards usable. |
-| Shortcut list and app exclusions | General controls the layer display and hint delay. Rules owns Leader and its paths. Manage exclusions in Keyboard Appearance. Verify pending hints and visible overlays disappear on app switches. See [Leader shortcuts and hints](keypath-1.5.2-and-1.6.md#leader-shortcuts-and-hints) for planned work. |
+| Shortcut list and app exclusions | On Screen controls the layer display, hint delay and exclusions. Rules owns the Leader paths. Verify pending hints and visible overlays disappear on app switches. See [Leader shortcuts and hints](keypath-1.5.2-and-1.6.md#leader-shortcuts-and-hints) for planned work. |
 | Global hotkeys | Make the existing on/off preference reachable in release builds with all three shortcuts named. Turning shortcuts off must leave remapping running and menu commands usable. |
 | Scripts and links | Provide release access to disable execution, forget approvals while disabled, inspect history and revoke link access. Keep execution off by default and preserve confirmation. |
 | Simulator and virtual keys | Remove the public engine switch. Keep inspection and isolated test overrides. |
@@ -25,6 +25,32 @@ General owns app preferences and shared permissions. Rules owns keyboard behavio
 3. Reconcile Quick Launcher script approvals with the shared controls. Show what is approved, support individual revocation and retain review history. A changed script must ask again.
 4. Use [the Mapper verification plan](mapper-1.7-testing.md) to establish recording parity before retiring the separate Input Capture Experiment. Preserve the two-box editor and select the added behavior row immediately.
 5. Retire broad AI Config Generation controls. Keep narrowly scoped, opt-in repair only if a reviewable change can be shown, with a way to delete stored keys. Retire generic plugin management while Insights is the only concrete use.
+
+### Move Leader Key and the advanced tools out of General
+
+Added December 24, 2026. Do both in one release, so settings move once. 1.6 splits the overlay settings into an On Screen tab. Once these two groups also leave, General holds only startup and updates. It needs no redesign of its own.
+
+![Mockup of the Leader Key options in Rules, left, and the Advanced tab, right](settings-1.7-leader-advanced.png)
+
+**Leader Key moves to Rules.** It changes how keys behave, and Rules is where people set up Leader shortcuts.
+
+- Replace the **While held** / **One key** control with two pictures. Each shows the Leader key and the keys that work with it. Name the Leader key the person chose, not always Space.
+- Put **Leader hold delay** under the pictures and keep Short, Medium, Long and Custom.
+- When releasing Leader starts a sequence, Navigation always works while held. Explain that in place of the pictures, as General does today.
+- Keep saving each change together with its generated configuration, and restore the old choice if that fails.
+
+**Repair/Remove becomes Advanced.** Use one plain list: Simulator, Scripts & Links, Virtual Keys, Logs & Diagnostics and Backups. Uninstall goes last, in its own group.
+
+- Rows open the same sheets and windows as today. No option is removed.
+- Uninstall must stay easy to find without searching.
+- This tab still owns recovery. Status keeps fixing problems in place and links here only when it can't.
+
+**Acceptance**
+
+- Saved Leader choices survive the update with an identical generated configuration.
+- Existing links, menu commands, the command palette and `keypath://settings/repair` still open the right place. `keypath://settings/logs` opens Advanced.
+- Both pictures work with the keyboard and VoiceOver, in light and dark.
+- The [General settings](../../guides/general-settings.md), [Leader key](../../guides/leader-key.md) and [tap-hold](../../guides/tap-hold.md) guides name the new locations when the release ships.
 
 ## Research without a release commitment
 

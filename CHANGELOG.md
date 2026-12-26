@@ -7,6 +7,85 @@ Versioning once public release tags are established.
 
 ## [Unreleased]
 
+## [1.6.0]
+
+You only have so many keys, and even fewer spare brain cells for remembering
+what they do. This release helps with both: one Leader key to start your
+shortcuts, a tree to keep them in, and a HUD for when your mind goes blank.
+
+### Added
+
+- **Leader shortcuts.** Choose one Leader key, then spell out what you want.
+  Add the ready-made Editing group and **Leader → E → C** copies, while
+  **Leader → E → V** pastes. E is for Editing, so there's a fighting chance
+  you'll remember it.
+- **The shortcut HUD.** Forgot the next key? Just hesitate. A small list shows
+  the keys you can press next. Browse with the arrow keys, press Return to
+  choose, or press Esc and pretend it never happened. If you know the path, type
+  straight through. The action runs without waiting for the list.
+- **The tree editor.** See every Leader shortcut in one place, with a preview of
+  the HUD beside it. Group shortcuts, search by name or path, change a key by
+  pressing the new one, or drag a whole branch somewhere better. You can link a
+  layer such as Navigation and adjust its keys for that path alone. Undo has your
+  back, and **Try It** lets you rehearse without running anything, so practicing
+  Paste won't paste. Open **Settings → Rules → Sequences → Edit Tree…**
+- **Home Row Mods presets.** Start with **Just Command**, **Shortcuts** or
+  **Full Home Row**, and switch later without losing your timing.
+- **Tune Typing** for Home Row Mods. Do ten short exercises, compare timings and
+  apply the one that suits you. It needs **Full Home Row** on US QWERTY, with
+  opposite-hand activation and the same timing for every finger. What you type
+  stays on your Mac.
+- A shorter pause for Shift in Home Row Mods, for words such as iPhone, and an
+  option to repeat a letter when you tap it again and hold.
+- Karabiner-Elements import now brings in layers you hold, rules limited to one
+  app, and left Command shortcuts that type a different letter or number. The
+  import summary explains anything skipped or changed.
+- `keypath import karabiner --apply` imports a file and starts using it.
+- An optional 30-day history of remapping interruptions, off by default. It
+  never records key names or typed text.
+
+### Changed
+
+- **Sequences start with your Leader key.** With Right Control, Right Option or
+  Caps Lock as Leader, tap it and type the path. With Space, Tab or Backtick,
+  hold it and release it on its own first. A quick tap still types normally.
+- **Sequences saved in 1.5.2 now work.** They had no effect before. A Space at
+  the start is replaced by your Leader key, so Space, W becomes Leader → W. A
+  sequence that opens a layer you turned off waits until you turn it back on.
+- **Settings → On Screen** is new. Two live pictures, the keyboard and the
+  shortcut list, each have a switch for what appears while you hold a layer key.
+  Click one for its options. If you had changed when the shortcut list appears,
+  check **Appears after** there. On Screen is ⌘3, so General is now ⌘4 and
+  Repair/Remove is ⌘5.
+- Drag the bottom edge of the **Settings** window to make it taller or shorter.
+  KeyPath remembers the height.
+- Caps Lock keyboard options and Caps Word moved to **Settings → Rules**.
+- You can revoke approved scripts and links in **Settings → General → Advanced**.
+- Fast typing protection is separate for Home Row Mods and Home Row Layer Toggles.
+- KeyPath no longer suggests Home Row Mods timing changes from everyday typing,
+  because it can't tell which key you meant.
+- The remapping engine is now based on Kanata 1.13.
+- Settings → General no longer has a Recording section. Its two choices had
+  stopped doing anything.
+- If your Mac has extra copies of KeyPath, Status lists them and can move them
+  to the Trash right there.
+
+### Fixed
+
+- Remapping restarts by itself after macOS briefly stops keyboard capture. After
+  repeated failures it stays off, your keyboard types normally and Status
+  explains what to do.
+- Changing a rule while Caps Lock Remap is on no longer interrupts remapping.
+- A held key no longer keeps repeating after your Mac catches up from a slowdown.
+- Looking up a QMK keyboard shows progress, and a clear message if the
+  connection fails.
+- Karabiner-Elements import reads the looser JSON that many real files use.
+
+### Going back to 1.5.2
+
+Version 1.5.2 can't read the new shortcut groups and may reset Sequences. Make a
+backup before updating if you might go back, and restore it afterwards.
+
 ## [1.5.2]
 
 ### Changed

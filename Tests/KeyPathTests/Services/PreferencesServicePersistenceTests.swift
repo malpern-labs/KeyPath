@@ -30,8 +30,6 @@ final class PreferencesServicePersistenceTests: XCTestCase {
     private static let preferenceKeys = [
         "KeyPath.TCP.ServerPort",
         "KeyPath.Notifications.Enabled",
-        "KeyPath.Recording.ApplyMappingsDuringRecording",
-        "KeyPath.Recording.IsSequenceMode",
         "KeyPath.Diagnostics.VerboseKanataLogging",
         "KeyPath.Testing.AccessibilityTestMode",
         "KeyPath.LeaderKey.Preference",
@@ -85,8 +83,6 @@ final class PreferencesServicePersistenceTests: XCTestCase {
             let writer = makePreferences()
             defaults.set(45678, forKey: "KeyPath.TCP.ServerPort")
             writer.notificationsEnabled = false
-            writer.applyMappingsDuringRecording = false
-            writer.isSequenceMode = false
             writer.verboseKanataLogging = false
             writer.accessibilityTestMode = true
             writer.keyLabelStyle = .text
@@ -108,8 +104,6 @@ final class PreferencesServicePersistenceTests: XCTestCase {
 
             XCTAssertEqual(defaults.integer(forKey: "KeyPath.TCP.ServerPort"), 45678)
             XCTAssertFalse(loaded.notificationsEnabled)
-            XCTAssertFalse(loaded.applyMappingsDuringRecording)
-            XCTAssertFalse(loaded.isSequenceMode)
             XCTAssertFalse(loaded.verboseKanataLogging)
             XCTAssertTrue(loaded.accessibilityTestMode)
             XCTAssertEqual(loaded.keyLabelStyle, .text)
@@ -569,7 +563,6 @@ final class PreferencesServicePersistenceTests: XCTestCase {
     func testDefaultValues_AreReasonable() {
         let prefs = makePreferences()
         XCTAssertTrue(prefs.notificationsEnabled)
-        XCTAssertTrue(prefs.isSequenceMode)
     }
 
     func testDefaultContextHUDHoldDelay_InRange() {

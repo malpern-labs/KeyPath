@@ -15,15 +15,15 @@ End-to-end process for shepherding code from initial request through to a clean 
    runtime readiness changes, name the affected row in
    `docs/process/installer-repair-state-matrix.md` and cover it with planner
    and postcondition/router tests.
-5. **Freshen before expensive gates** — before running the final broad local gate, fetch `origin/master` and make sure the branch is current:
+5. **Freshen before expensive gates** — before the final local checks, fetch `origin/master` and make sure the branch is current:
 
    ```bash
    git fetch origin master
    git rev-list --left-right --count origin/master...HEAD
    ```
 
-   The first number must be `0`. If it is not, rebase or merge `origin/master`, resolve conflicts, then run the final local gate on the updated branch. This prevents wasting the full local run, CI, and Claude review on a branch GitHub will later mark as behind.
-6. **Run the full pre-PR gate once** — before pushing, run `./Scripts/test-full.sh` (equivalent to the snapshot-enabled safe runner). Never commit code that breaks tests. The final full run is required; repeated mid-iteration full runs are the waste.
+   The first number must be `0`. If it is not, rebase or merge `origin/master`, resolve conflicts, then run the final checks on the updated branch. This prevents wasting local runs, CI, and Claude review on a branch GitHub will later mark as behind.
+6. **Run the local checks** — run the focused tests for your change, then `./Scripts/pre-push-check.py`. GitHub runs the full suite on the PR and again in the merge queue. Run `./Scripts/test-full.sh` once yourself first when the change touches the engine or host bridge, install or repair, the runtime lifecycle, or the test runner and shared test support. Never commit code that breaks tests.
 7. **Commit** — commit frequently as you work. Use descriptive messages. Include `Co-Authored-By` tag.
 
 ## Phase 2.5: Review Gate
@@ -82,7 +82,7 @@ Most PR clock-time is latency, not rigor. Cut the latency without dropping any g
 If the PR added or changed files in `guides/`:
 
 22b. **Copy guides to gh-pages** — use the gh-pages worktree at `.worktrees/gh-pages` (or `Scripts/publish-guides.sh`). Copy new/changed `guides/*.md` files, update `docs.md` if new guides need links in the landing page.
-22c. **Push gh-pages** — `cd .worktrees/gh-pages && git add -A && git commit -m "Publish <guide names>" && git push origin gh-pages`.
+22c. **Push gh-pages** — `cd .worktrees/gh-pages && git add -A && git commit -m "Publish <guide names>" && git push origin gh-pages`, then `gh workflow run keypath-docs.yml -R malpern/malpern.github.io` to rebuild the public address. `publish-guides.sh` does both.
 
 ## Phase 6: Cleanup
 

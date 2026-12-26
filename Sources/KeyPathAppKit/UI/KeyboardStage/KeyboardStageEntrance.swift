@@ -259,6 +259,14 @@ struct KeyboardStageEntrancePresentation: Equatable, Sendable {
     static let reducedMotionTransitionDuration: TimeInterval = 0.25
 
     private(set) var phase = Phase.pending
+
+    init() {}
+
+    /// Starts lit, for stages that shouldn't play the reveal.
+    init(settled: Bool) {
+        if settled { phase = .settled }
+    }
+
     private(set) var revision = 0
 
     var isPending: Bool {
@@ -364,7 +372,11 @@ struct KeyboardStageEntrancePresentation: Equatable, Sendable {
 @MainActor
 @Observable
 final class KeyboardStageEntranceController {
-    private(set) var presentation = KeyboardStageEntrancePresentation()
+    private(set) var presentation: KeyboardStageEntrancePresentation
+
+    init(settled: Bool = false) {
+        presentation = KeyboardStageEntrancePresentation(settled: settled)
+    }
 
     func firstVisibleFramePresented(at time: TimeInterval, reduceMotion: Bool) {
         presentation.beginIfNeeded(at: time, reduceMotion: reduceMotion)

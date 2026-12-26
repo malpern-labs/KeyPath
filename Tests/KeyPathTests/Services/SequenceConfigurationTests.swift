@@ -366,8 +366,7 @@ final class SequenceConfigurationTests: KeyPathTestCase {
             ([nav, editor()], [custom]),
             ([nav, editor()], [CustomRule(input: "rctl a", action: .keystroke(key: "esc"))]),
             ([nav, editor([.navigationPreset, alias])], []),
-            ([nav, editor([prefix, .navigationPreset])], []),
-            ([nav, editor([.windowManagementPreset])], [])
+            ([nav, editor([prefix, .navigationPreset])], [])
         ] {
             do {
                 try await save(rules, custom: overrides)
@@ -453,6 +452,30 @@ final class SequenceConfigurationTests: KeyPathTestCase {
             XCTFail("Accepted an app-specific mapping on Leader")
         } catch is KeyPathError {}
         XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+    }
+
+    func testLinkToALayerThatIsOffWaitsWithoutBlockingOtherRules() async throws {
+        let window = RuleCollection(
+            name: "Window", summary: "", category: .custom,
+            mappings: [KeyMapping(input: "l", action: .keystroke(key: "right"))], targetLayer: .custom("window")
+        )
+        var off = window
+        off.isEnabled = false
+        let paths = editor([.navigationPreset, .windowManagementPreset])
+        let rule = CustomRule(input: "v", action: .keystroke(key: "x"))
+
+        let waiting = try await save([nav, off, paths], custom: [rule])
+        XCTAssertEqual(KanataDefseqParser.parseSequences(from: waiting).map(\.keys), [["n"]])
+        let customRules = await customRules.loadRules()
+        XCTAssertEqual(customRules.map(\.input), ["v"])
+        let saved = await collections.loadCollections().first { $0.id == paths.id }
+        XCTAssertEqual(saved?.configuration, paths.configuration)
+
+        let onlyWaiting = try await save([off, editor([.windowManagementPreset])], custom: [rule])
+        XCTAssertFalse(onlyWaiting.contains("defseq"))
+
+        let returned = try await save([nav, window, paths], custom: [rule])
+        XCTAssertEqual(Set(KanataDefseqParser.parseSequences(from: returned).map(\.keys)), [["n"], ["w"]])
     }
 
     func testUnknownDestinationIncludesManualConflictsAndEditedManagedBodyFailBeforeWrite() async throws {

@@ -10,17 +10,7 @@ extension KanataConfiguration {
         guard let config, !config.destinations.isEmpty, config.sequences.allSatisfy(\.isValid) else { return "" }
         let destinations = config.destinations.compactMap { path -> String? in
             if case let .perform(action) = path.action {
-                let output = action.kanataOutput
-                // Kanata still counts suppressed path keys as down in the
-                // matching tick. W C → M-c would otherwise send Command
-                // alone. A single tap resolves on the next engine tick,
-                // keeping the entire chord ahead of the next queued key.
-                if case .keystroke = action, let key = output.split(separator: "-").last,
-                   path.kanataKeys.contains(String(key))
-                {
-                    return "  \(path.virtualKey) (tap-dance 1 (\(output)))"
-                }
-                return "  \(path.virtualKey) \(output)"
+                return "  \(path.virtualKey) \(action.kanataOutput)"
             }
             guard let layer = path.destinationLayer else { return nil }
             return "  \(path.virtualKey) (one-shot-press 5000 (layer-while-held \(layer)))"
@@ -66,10 +56,6 @@ extension KanataConfiguration {
         }
         let layers = sequenceLayers(in: enabled)
         for sequence in config.sequences {
-            guard let layer = sequence.targetLayer else { continue }
-            guard layers.contains(layer) else {
-                throw sequenceError(String(localized: "Enable mappings on the \(layer.displayName) layer before using it in a sequence."))
-            }
             if let name = sequence.destinationLayer, !sequence.bindings.isEmpty,
                layers.contains(where: { $0.kanataName == name })
             {

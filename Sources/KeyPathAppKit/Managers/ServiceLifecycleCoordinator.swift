@@ -48,6 +48,8 @@ final class ServiceLifecycleCoordinator {
     var sessionLaunchWakeEpoch: UInt64 = 0
     /// Set only after an owned held-key startup refusal has been fully cleaned up.
     var sessionWakeRetryGeneration: UInt64?
+    /// Restarts already spent on saves that landed during startup.
+    var sessionConfigRaceRetry: (generation: UInt64, count: Int)?
     var sessionLastWakeSignalAt: Date?
     @ObservationIgnored private var sessionWakeObservationTasks: [Task<Void, Never>] = []
     // Process ownership is serialized across suspension points, independently of

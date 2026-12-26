@@ -65,7 +65,10 @@ final class KanataCapsWordListenerTests: XCTestCase {
         let listener = KanataEventListener()
         await listener.start(
             endpoint: .tcp(host: "127.0.0.1", port: port),
-            onLayerChange: { if $0 == "done" { synchronized.fulfill() } },
+            onLayerChange: {
+                server.closeFirstConnection(after: $0)
+                if $0 == "done" { synchronized.fulfill() }
+            },
             onCapsWordChanged: { active in states.withLock { $0.append(active) } }
         )
         // Reconnect includes a second network handshake and a retry delay on a loaded runner.
@@ -162,7 +165,10 @@ final class KanataSequenceListenerTests: XCTestCase {
         let listener = KanataEventListener()
         await listener.start(
             endpoint: .tcp(host: "127.0.0.1", port: port),
-            onLayerChange: { if $0 == "done" { done.fulfill() } },
+            onLayerChange: {
+                server.closeFirstConnection(after: $0)
+                if $0 == "done" { done.fulfill() }
+            },
             onCapsWordChanged: { _ in },
             onSequenceChange: { change in hints.withLock { $0.append(change.hint?.nextKeys ?? []) } }
         )
@@ -232,6 +238,12 @@ private final class ListenerTestEngine: Sendable {
         listener.start(queue: queue)
     }
 
+    /// Closing sooner can reset the connection and discard messages a slow listener has not read.
+    func closeFirstConnection(after layer: String) {
+        guard layer == "first connection" else { return }
+        state.withLock { $0.connections.first }?.cancel()
+    }
+
     func stop() {
         listener.cancel()
         state.withLock { $0.connections.forEach { $0.cancel() } }
@@ -263,8 +275,8 @@ private final class ListenerTestEngine: Sendable {
                     }
                     if name == (supportsRequest ? "RequestCapsWord" : "Subscribe") {
                         if reconnect, index == 0 {
-                            send(#"{"LayerChange":{"new":"first connection"}}"#, to: connection, close: true)
-                            return
+                            send(#"{"LayerChange":{"new":"first connection"}}"#, to: connection)
+                            break
                         }
                         if sendsCapsWordEvents, !supportsRequest {
                             send(#"{"CapsWordChanged":{"active":true}}"#, to: connection)
@@ -280,9 +292,7 @@ private final class ListenerTestEngine: Sendable {
         }
     }
 
-    private func send(_ line: String, to connection: NWConnection, close: Bool = false) {
-        connection.send(content: Data((line + "\n").utf8), completion: .contentProcessed { _ in
-            if close { connection.cancel() }
-        })
+    private func send(_ line: String, to connection: NWConnection) {
+        connection.send(content: Data((line + "\n").utf8), completion: .contentProcessed { _ in })
     }
 }

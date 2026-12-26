@@ -42,7 +42,7 @@ Every keyboard shortcut requires a modifier — Command, Shift, Control, Option.
 
 On the default US layout, pause after typing, hold **J** with your right hand and tap **C** with your left to copy. Release **J**. To paste, hold **J** and tap **V**.
 
-Install **Home Row Mods** from the Pack Gallery. See the [Home Row Mods guide]({{ '/guides/home-row-mods/' | relative_url }}).
+Turn on **Home Row Mods** in **Settings → Rules**. See the [Home Row Mods guide]({{ '/guides/home-row-mods/' | relative_url }}).
 
 ---
 
@@ -99,15 +99,18 @@ Especially helpful on a MacBook where the arrow keys are tiny.
 
 ---
 
-## Memorable Shortcut Sequences
+## Remember a group and see the shortcuts inside
 
-With **Right Control** as your Leader, enable Vim Navigation and
-add the **Navigation** preset under **Rules → Sequences → Customize…**.
-Tap **Right Control → N → H** to move left. Press **H** again to type
-the letter.
+In **Settings → Rules**, turn on **Leader Key** and choose Space.
+Open **Sequences → Edit Tree…** and choose **Editing** in an empty tree.
+Click **Try It** and type **E → C** to practice Copy. Press **Esc**,
+save the tree and turn on **Sequences**.
 
-[Type Memorable Shortcut Paths]({{ '/guides/sequences/' | relative_url }})
-shows how to choose the keys after Leader and adjust the time between them.
+In a document, hold and release Space, then type **E**. Pause to see
+Copy, Paste and Undo, or press **C** immediately to copy a selection.
+
+[Build a Leader Shortcut Tree]({{ '/guides/sequences/' | relative_url }})
+or [browse shortcuts with hints]({{ '/guides/shortcut-hud/' | relative_url }}).
 
 ---
 

@@ -9,9 +9,9 @@ permalink: /guides/packs/
 
 # Packs & Layers
 
-Packs are pre-built keyboard features you install from the Pack Gallery. Each one adds a specific capability — a new layer, a key behavior, or an integration. Install with one click, customize to fit your workflow, uninstall cleanly if it's not for you.
+Packs are pre-built keyboard features you turn on in **Settings → Rules**. Each one adds a specific capability — a new layer, a key behavior, or an integration. Turn one on, customize it to fit your workflow, and turn it off if it's not for you.
 
-Open the Pack Gallery from the KeyPath menu bar icon or the app's main window.
+To see them, choose **Settings...** from the KeyPath menu bar icon and open **Rules**. Search by name, use the switch beside a pack to turn it on or off, or click its name for details and options.
 
 ---
 
@@ -174,7 +174,7 @@ Hold any symbol key slightly longer to type its shifted variant — tap hyphen f
 
 Make your keyboard sound like a mechanical keyboard. Choose from five switch profiles — Cherry MX Blue (clicky), Cherry MX Brown (tactile), Cherry MX Red (linear), NK Cream (thocky), or Bubble Pop (playful). Each profile plays authentic audio samples on every keypress.
 
-Enable in **Settings > Typing Sounds** and pick your profile. No pack install needed — it's a built-in setting.
+Open the keyboard overlay's side panel, click the speaker icon (**Typing Sounds**) and pick your profile. It's built in, so there's no pack to turn on.
 
 ---
 

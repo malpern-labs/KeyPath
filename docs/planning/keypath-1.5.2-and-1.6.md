@@ -589,6 +589,10 @@ Test dismissal, keyboard focus, VoiceOver, reopening, undo and scope changes. Ve
 
 See the [Oryx recommendations and principles](oryx-recommendations.md) for evidence and acceptance scenarios. Revisit [overlay recall, pack previews, shared exercises, pack undo and guided adjustments](oryx-recommendations.md#future-experiments) after 1.7. These remain experiments.
 
+### 1.7 · One-handed Home Row Mods
+
+[Proposal](home-row-roll-1.7.md): try holding a modifier past the timer, then Kanata’s `roll` action only if a typing trial supports it. Off by default. No work has started.
+
 ### 1.7 · Acceptance checks
 
 | Interaction | Acceptance check |
@@ -660,13 +664,11 @@ The remaining follow-ups have no committed release date.
   missed paths without recording typed text. Check repeated navigation
   and return to normal typing. Verify selection, list transitions, Esc
   and timeout fades in light and dark appearances.
-- [ ] **Investigate unmatched releases in Kanata.** A guest app received
-  releases for suppressed N and P without corresponding presses. Reproduce
-  with a minimal handwritten config and compare upstream. Check completion,
-  cancellation and timeout with another modifier held. Verify that each
-  output press has one release, suppressed keys produce neither event and
-  the modifier stays down until released. The guest produced no extra
-  characters or stuck keys.
+- [x] **Keep suppressed keys out of the active app.** Reproduced
+  [unmatched releases](../bugs/2026-12-23-hidden-sequence-releases.md)
+  in upstream and bundled Kanata. The engine now suppresses releases
+  and repeats across completion, cancellation and timeout, preserves
+  held Shift and lets commands reuse their last key directly.
 
 Keep [matching and execution in Kanata](../features/shortcut-hud.md).
 Show only valid next keys. Verify that fast paths finish without a flash

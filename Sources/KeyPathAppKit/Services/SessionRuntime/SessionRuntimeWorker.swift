@@ -456,21 +456,21 @@ public final class SessionRuntimeWorker {
     /// The periodic profile check: only a profile whose digest changed since
     /// admission is re-admitted (parsing is not free), and an unreadable file
     /// keeps the admitted digest, so the next tick looks again.
-    nonisolated static func profileCheck(configPath: String?, admittedDigest: String?, record: SessionCapsMappingPolicy.Record,
+    nonisolated static func profileCheck(configPath: String?, admittedDigest: String?, intermediate: UInt64,
                                          digestOf: (String) throws -> String,
                                          admit: (String) -> SessionConfigurationAdmission) -> (digest: String?, fits: Bool)
     {
         guard let configPath, let current = try? digestOf(configPath), current != admittedDigest else {
             return (admittedDigest, true)
         }
-        return (current, profileFitsLease(admit(configPath), record: record))
+        return (current, profileFitsLease(admit(configPath), intermediate: intermediate))
     }
 
     nonisolated static func profileFitsLease(_ admission: SessionConfigurationAdmission,
-                                             record: SessionCapsMappingPolicy.Record) -> Bool
+                                             intermediate: UInt64) -> Bool
     {
         guard case .valid = admission.result, admission.managedCaps else { return false }
-        return SessionCapsMappingPolicy.packed(admission.intermediateUsage) == record.intermediate
+        return SessionCapsMappingPolicy.packed(admission.intermediateUsage) == intermediate
     }
 
     /// Backstop to admission: the runtime must never emit the key this
@@ -970,7 +970,7 @@ public final class SessionRuntimeWorker {
             // Any reload path (the app, the CLI, a raw TCP client) can load a
             // profile that now uses the leased key. Re-admit a changed profile
             // under that key; the app restarts the session to choose another.
-            let (digest, fits) = Self.profileCheck(configPath: configPath, admittedDigest: admittedDigest, record: record,
+            let (digest, fits) = Self.profileCheck(configPath: configPath, admittedDigest: admittedDigest, intermediate: record.intermediate,
                                                    digestOf: SessionCapsRuntimeSupport.configSHA256,
                                                    admit: { SessionCapsRuntimeSupport.admit(configPath: $0, runtimeHost: .current(), rechoose: false) })
             CFRunLoopPerformBlock(CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue) { [weak self] in
@@ -1004,14 +1004,19 @@ public final class SessionRuntimeWorker {
         let retryAfter = capsFleetRetryAfter
         let usage = SessionCapsRuntimeSupport.preferredIntermediate()
         Self.capsFleet.check { [weak self] in
-            let digest = try? SessionCapsRuntimeSupport.configSHA256(configPath)
+            // Most edits leave Caps Lock alone, so re-admit a changed profile
+            // under the reserved key and keep the session when it still fits.
+            // Retiring on any new digest stopped remapping after every edit.
+            let (digest, fits) = Self.profileCheck(configPath: configPath, admittedDigest: admittedDigest,
+                                                   intermediate: SessionCapsMappingPolicy.packed(usage),
+                                                   digestOf: SessionCapsRuntimeSupport.configSHA256,
+                                                   admit: { SessionCapsRuntimeSupport.admit(configPath: $0, runtimeHost: .current(), rechoose: false) })
+            let currentDigest = digest ?? admittedDigest
             let result: Result<(records: [SessionCapsMappingPolicy.Record], failures: [UInt64: String],
                                 eligible: Int, withheld: Int, departed: Set<UInt64>,
                                 resolved: Set<SessionCapsArrivedService>), Error>
             do {
-                guard digest == nil || digest == admittedDigest else {
-                    throw SessionCapsRuntimeSupport.Refusal.configIdentity
-                }
+                guard fits else { throw SessionCapsRuntimeSupport.Refusal.configIdentity }
                 let excluded = SessionCapsRuntimeSupport.excludedKeyboardIDs()
                 let inventory: (keyboards: [SessionCapsHIDUtilTransport.Keyboard], withheld: Int)
                 var listing = ""
@@ -1027,7 +1032,7 @@ public final class SessionRuntimeWorker {
                 let retryable = Self.retryableDevices(devices, covered: previous, retryAfter: retryAfter, now: now)
                 let fleet = SessionCapsMappingFleet(directory: directory, backend: SessionCapsHIDUtilTransport.backend())
                 let coverage = try fleet.reconcile(
-                    owner: owner, configSHA256: admittedDigest, devices: retryable,
+                    owner: owner, configSHA256: currentDigest, devices: retryable,
                     intermediate: SessionCapsMappingPolicy.packed(usage),
                     bootSessionUUID: owner.bootSessionUUID,
                     allowNewDevices: SessionCapsRuntimeSupport.heldKeys().isEmpty
@@ -1058,9 +1063,8 @@ public final class SessionRuntimeWorker {
                     guard let self, !self.finished, self.capsOwner == owner else { return }
                     self.capsCheckInFlight = false
                     self.lastCapsCheckEnd = Date()
-                    guard digest == nil || digest == admittedDigest else {
-                        self.finish(.failed, reason: SessionCapsRuntimeSupport.profileChangedReason)
-                    }
+                    if !fits { self.finish(.failed, reason: SessionCapsRuntimeSupport.profileChangedReason) }
+                    self.capsAdmittedDigest = currentDigest
                     switch result {
                     case let .success(coverage):
                         self.capsFleetReadFailures = 0

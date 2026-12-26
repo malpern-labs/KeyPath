@@ -38,7 +38,7 @@ Hold F → you're on the arrows layer. Release F → you're back on base. That's
 
 The overlay shows actions from the layer in its header. Hover over a key with Tap/Hold or Tap Dance to read what each trigger does. The card works with Mapper closed and stays available when detailed key legends are hidden. The card appears while the overlay is awake and receiving pointer input. For example, a key can show **A** for tap and a purple **⌘** in the upper-right corner for hold. The ✦ glyph means Hyper, which the hover card spells out.
 
-Tap Dance puts additional tap outputs along the bottom edge, starting on the left. Two additional outputs go in the corners. Three also use the middle. The keycap shows up to four actions when there’s room. Smaller keys show fewer actions, and the hover explanation lists every tap step. To use the simpler keycap layout, turn on **Hide detailed key legends** under Settings → General → Keyboard Appearance.
+Tap Dance puts additional tap outputs along the bottom edge, starting on the left. Two additional outputs go in the corners. Three also use the middle. The keycap shows up to four actions when there’s room. Smaller keys show fewer actions, and the hover explanation lists every tap step. To use the simpler keycap layout, set **Keys with several actions** to **Fewer** under Settings → On Screen.
 
 ---
 
@@ -67,7 +67,7 @@ This means you can define a layer with just the keys you care about. Letters you
 
 ## The layers that ship with KeyPath
 
-KeyPath includes several layer packs you can install from the Pack Gallery. Each one gives you a purpose-built layer activated by a trigger key.
+KeyPath includes several layer packs you can turn on in **Settings → Rules**. Each one gives you a purpose-built layer activated by a trigger key.
 
 ### Hold a key to use your own layer
 
@@ -96,11 +96,11 @@ These use a two-step activation: hold Space (the Leader key) to enter the naviga
 | **Window Snapping** | Space + W | Tile windows to halves, corners, screens |
 | **Mission Control** | Space + M | Expose, desktops, notification center |
 
-### Installing a layer pack
+### Turning on a layer pack
 
-1. Open the **Pack Gallery**
+1. Open **Settings → Rules**
 2. Find the layer pack you want (e.g., Numpad)
-3. Click **Install**
+3. Turn on its switch
 
 The layer is immediately available. Hold the trigger keys to activate it.
 
@@ -137,7 +137,11 @@ Most layer packs use Space as the "Leader" — the gateway to all your layers. H
 
 This two-step design means you only "use up" one key (Space) on the base layer, but you get access to six or more layers through it.
 
-If you'd rather use a different key as your Leader, install the [Leader Key]({{ '/guides/packs/' | relative_url }}) pack — you can switch to Caps Lock, Tab, or Backtick.
+Choose a different [Leader key]({{ '/guides/leader-key/' | relative_url }})
+in **Settings → Rules → Leader Key**. You can also
+[link a layer to a shortcut]({{ '/guides/sequences/' | relative_url }}).
+For example, link Navigation to **N**. Hold and release Space on its own,
+then type **N → H** to move left once.
 
 ---
 

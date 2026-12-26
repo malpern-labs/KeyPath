@@ -42,9 +42,11 @@ suppressed sequence mode with the configured pause limit. Disabling
 either rule leaves the saved paths dormant. The generator never reserves
 another physical key for them.
 Each path names a stable virtual key by UUID. A match taps the destination,
-so layer actions use a one-shot press with a five-second timeout. A missing
-layer, conflicting Leader binding or ambiguous path stops the save. The session
-bridge checks the actual actions in every virtual row before a write.
+so layer actions use a one-shot press with a five-second timeout. A
+conflicting Leader binding or ambiguous path stops the save. A path whose layer
+is off stays saved but is left out of the configuration until the layer
+returns, so it cannot stop unrelated changes. The session bridge checks the
+actual actions in every virtual row before a write.
 
 The editor owns only the generated pair of virtual keys and paths. The
 generator marks that pair with a fingerprint. On regeneration,

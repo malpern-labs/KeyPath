@@ -371,6 +371,59 @@ enum KeyboardStageSceneBuilder {
         ).replacingDisplayMode(displayMode)
     }
 
+    /// How one key looks in a Home Row Mods practice scene.
+    struct PracticeKey: Equatable, Sendable {
+        var role: KeyboardStageKeyRole
+        var glow: Float
+        /// How strongly the key itself is lit, on top of its glow.
+        var light: Float = 0
+        var note: String?
+    }
+
+    /// The part of the board the fingers use, close up. It runs off every edge,
+    /// so the sheet reads as sitting at the keyboard. Keys named in
+    /// `highlights` (by QWERTY key code) are lit; the rest recede.
+    static let practiceFrame: KeyboardStageRect = {
+        let keys = baseKeys(layout: .macBookUS, keymap: .qwertyUS, includePunctuation: true)
+        let q = keys.first { $0.keyCode == 12 }?.frame ?? .init(x: 0, y: 0, width: 1, height: 1)
+        let p = keys.first { $0.keyCode == 35 }?.frame ?? q
+        let slash = keys.first { $0.keyCode == 44 }?.frame ?? p
+        return KeyboardStageRect(
+            x: q.minX - 0.45, y: q.minY - 0.95,
+            width: p.maxX - q.minX + 1.35, height: slash.maxY - q.minY + 1.35
+        )
+    }()
+
+    static func makePractice(
+        highlights: [UInt16: PracticeKey],
+        displayMode: KeyboardStageDisplayMode
+    ) -> KeyboardStageScene {
+        let keys = baseKeys(layout: .macBookUS, keymap: .qwertyUS, includePunctuation: true).map { key in
+            var key = key
+            if let highlight = highlights[key.keyCode] {
+                key.role = highlight.role
+                key.glow = highlight.glow
+                key.interactionLevel = highlight.light
+                key.opacity = 1
+                key.legend = KeyboardStageLegend(primary: key.legend.primary, secondary: highlight.note)
+            } else {
+                key.role = .dimmed
+                key.opacity = 0.62
+            }
+            return key
+        }
+        return KeyboardStageScene(
+            layoutID: "home-row-practice",
+            layoutBounds: practiceFrame,
+            viewport: KeyboardStageViewport(focus: practiceFrame.center, zoom: 1, verticalBias: 0),
+            keys: keys,
+            decorations: [keyboardDeck(bounds: bounds(for: keys, fallbackLayout: .macBookUS))],
+            revealTarget: .none,
+            displayMode: displayMode,
+            transitionDuration: 0.16
+        ).replacingDisplayMode(displayMode)
+    }
+
     // MARK: - Base layout
 
     private static func baseKeys(

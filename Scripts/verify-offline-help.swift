@@ -10,7 +10,7 @@ private struct HelpPreview: View {
     var body: some View {
         VStack {
             HStack {
-                ForEach(["tap-hold", "installation-wizard", "privacy"], id: \.self) { name in
+                ForEach(["tap-hold", "installation-wizard", "privacy", "leader-key"], id: \.self) { name in
                     Button(name) { resource = name }.accessibilityIdentifier("qa-help-\(name)")
                 }
             }.padding(8)

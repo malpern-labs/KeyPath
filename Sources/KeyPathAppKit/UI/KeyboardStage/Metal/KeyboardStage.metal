@@ -654,10 +654,15 @@ fragment float4 keypath_keyboard_stage_fragment(
         floor(input.stageUV.y * uniforms.viewportSize.y * 1.65),
         floor(input.stageUV.x * 37.0)
     )) - 0.5;
+    // Added light reads far coarser on the near-black dark-mode deck than on
+    // aluminum, so the grain follows the material. Light decks stay at 1.
+    float deckGrain = isDeck
+        ? clamp(dot(input.fillColor.rgb, float3(0.2126, 0.7152, 0.0722)) * 4.0, 0.10, 1.0)
+        : 1.0;
     surfaceColor += (
         materialNoise * (isDeck ? 0.022 : 0.0050)
         + brushedNoise * (isDeck ? 0.004 : 0.0)
-    ) * mix(0.38, 1.45, illumination);
+    ) * mix(0.38, 1.45, illumination) * deckGrain;
     // Molded plastic carries a second, blotchier scale of variation beneath
     // the fine speckle; without it a zoomed cap face reads as flat shading.
     float mottle = keypath_value_noise(

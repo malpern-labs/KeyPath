@@ -162,6 +162,9 @@ enum KeyboardStageKeyRole: Equatable, Sendable {
     case hyper
     case launcher
     case installed
+    /// Typing practice: the key to press now, and a key already done.
+    case next
+    case done
     case dimmed
 }
 

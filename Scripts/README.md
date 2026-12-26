@@ -15,6 +15,7 @@
   - `dist/sparkle/appcast.xml` is verified before the build may continue.
 - `./Scripts/release.sh <version>` — Public distribution release flow. Run `./Scripts/release-doctor.sh --ship` first.
 - `./Scripts/cleanup-local-build-artifacts.sh` — Dry-run cleanup of generated `.build`/`dist`/test artifacts across local worktrees. Add `--apply` to delete.
+- `./Scripts/pre-push-check.py` — Run the quick checks CI runs, in seconds. Builds and tests nothing.
 - `./Scripts/test-full.sh` — Run the full safe test suite
 - `./Scripts/test-lane.sh <lane>` — Run a named SwiftPM test lane (`smoke`,
   `core-isolated`, `smoke-root`, `unit`, `cli`, `runtime`, `appkit-ui`,

@@ -9,7 +9,7 @@ final class LeaderSequenceRuntimeTests: XCTestCase {
         _ key: String, _ script: String, mode: ContextHUDTriggerMode = .tapToToggle,
         withHomeRowAndChords: Bool = false,
         managedPaths: [SequenceDefinition] = [.navigationPreset],
-        includeModifierReleases: Bool = false
+        includeAllEvents: Bool = false
     ) async throws -> [String] {
         let simulator = try SimulatorService.forTesting(simulatorPath: SimulatorFixture.requirePath())
         let nav = RuleCollection(
@@ -46,9 +46,8 @@ final class LeaderSequenceRuntimeTests: XCTestCase {
         let result = try await simulator.simulateRaw(simContent: script + " t:100", configPath: simulatorConfig(config))
         return result.events.compactMap { event -> String? in
             guard case let .output(_, action, key) = event else { return nil }
-            if action == .press { return key }
-            if includeModifierReleases, action == .release, ["lmet", "lsft"].contains(key) { return "release \(key)" }
-            return nil
+            if includeAllEvents { return "\(action.rawValue) \(key)" }
+            return action == .press ? key : nil
         }
     }
 
@@ -158,6 +157,23 @@ final class LeaderSequenceRuntimeTests: XCTestCase {
         XCTAssertEqual(events, ["up", "left", "f4"])
     }
 
+    func testHiddenKeysStaySilentWhileAnEarlierShiftIsHeld() async throws {
+        let paths = [SequenceDefinition(name: "Next", keys: ["n", "p"], action: .perform(.keystroke(key: "right")))]
+        for (input, result) in [
+            ("d:n u:n d:p u:p", ["press right", "release right"]),
+            ("d:n d:p t:40 u:n u:p", ["press right", "release right"]),
+            ("d:g u:g d:p u:p", ["press f4", "release f4"]), // Handwritten
+            ("d:n d:x u:x u:n", []),
+            ("d:n d:esc u:esc u:n", []),
+            ("d:n t:700 r:n u:n", []),
+        ] {
+            let events = try await output("rctl", """
+            d:lsft t:10 d:rctl u:rctl \(input) t:10 d:n u:n u:lsft
+            """, managedPaths: paths, includeAllEvents: true)
+            XCTAssertEqual(events, ["press lsft"] + result + ["press n", "release n", "release lsft"], input)
+        }
+    }
+
     func testEditingChordsCanReuseSuppressedKeysWithoutModifyingTheNextLetter() async throws {
         // No idle time after each command. The last path still has C held
         // when the matcher consumes P.
@@ -172,12 +188,12 @@ final class LeaderSequenceRuntimeTests: XCTestCase {
             .init(name: "Paste", keys: ["w", "v"], action: .perform(.keystroke(key: "M-v"))),
             .init(name: "Redo", keys: ["w", "z"], action: .perform(.keystroke(key: "M-S-z"))),
             .init(name: "Other Copy", keys: ["c", "p"], action: .perform(.keystroke(key: "M-c"))),
-        ], includeModifierReleases: true)
+        ], includeAllEvents: true)
         XCTAssertEqual(events, [
-            "lmet", "c", "release lmet", "v",
-            "lmet", "v", "release lmet", "k",
-            "lmet", "lsft", "z", "release lmet", "release lsft", "k",
-            "lmet", "c", "release lmet", "k",
+            "press lmet", "press c", "release lmet", "release c", "press v", "release v",
+            "press lmet", "press v", "release lmet", "release v", "press k", "release k",
+            "press lmet", "press lsft", "press z", "release lmet", "release lsft", "release z", "press k", "release k",
+            "press lmet", "press c", "release lmet", "release c", "press k", "release k",
         ])
     }
 

@@ -166,14 +166,14 @@ This is great for keys you rarely use — pack multiple functions into one key w
 Beyond single keys, you can trigger actions from combinations:
 
 - **Chord** — press two keys simultaneously (e.g., J+K together → trigger an action)
-- **Sequence** — press keys one after another (e.g., Space then S then M → open Messages)
-- **Leader key** — press a "leader" key, then type a short sequence. Like Vim's leader key but for your whole system.
+- **[Leader key]({{ '/guides/leader-key/' | relative_url }})** — choose one key to start your shortcuts. With Space, hold and release it on its own. A quick tap still types a space.
+- **[Sequence]({{ '/guides/sequences/' | relative_url }})** — type a path after Leader. With the Editing starter, press E for Editing and C for Copy. Pause after E to see the other choices.
 
 ![Chords and sequences]({{ '/images/help/concepts-chords-sequences.png' | relative_url }})
 
 These let you create memorable shortcuts without running out of modifier combinations.
 
-### Leader and Hyper are not the same thing
+### When to use Leader or Hyper
 
 Your **Leader key** is the starting key for KeyPath layers and sequences. It is
 Space by default. **Hyper** is a shortcut modifier made from Control, Option,

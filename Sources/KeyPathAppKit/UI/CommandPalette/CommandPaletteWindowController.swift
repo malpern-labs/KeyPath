@@ -313,18 +313,7 @@ final class CommandPaletteWindowController {
                 group: String(localized: "Overlay")
             ) {
                 DispatchQueue.main.async {
-                    let controller = LiveKeyboardOverlayController.shared
-                    if controller.window == nil || controller.window?.isVisible != true {
-                        controller.showResetCentered()
-                    }
-                    controller.openInspector(animated: true)
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                        NotificationCenter.default.post(
-                            name: .commandPaletteSelectInspectorSection,
-                            object: nil,
-                            userInfo: ["section": tab.section.rawValue]
-                        )
-                    }
+                    LiveKeyboardOverlayController.shared.showInspector(section: tab.section)
                 }
             }
         }
@@ -356,6 +345,18 @@ final class CommandPaletteWindowController {
             ) {
                 DispatchQueue.main.async {
                     openPreferencesTab(.openSettingsRules)
+                }
+            },
+            CommandPaletteItem(
+                id: "settings-on-screen",
+                title: String(localized: "On Screen"),
+                subtitle: String(localized: "Keyboard overlay and shortcut list"),
+                icon: "keyboard.badge.eye",
+                shortcut: nil,
+                group: String(localized: "Settings")
+            ) {
+                DispatchQueue.main.async {
+                    openPreferencesTab(.openSettingsOnScreen)
                 }
             },
             CommandPaletteItem(

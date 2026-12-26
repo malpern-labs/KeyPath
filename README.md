@@ -43,7 +43,8 @@ KeyPath is a native macOS app for customizing your keyboard. It's powered by [Ka
 | **Macros** | Chain multiple keystrokes into a single key. Save-close-quit with one press. |
 | **App launching** | Bind any key or chord to open apps, URLs, files, or scripts. |
 | **Window tiling** | Snap windows to halves, quarters, or fullscreen — no mouse needed. |
-| **Chords & sequences** | Press keys simultaneously or in order to trigger actions. |
+| **[Leader shortcuts](https://malpern-labs.github.io/KeyPath/guides/sequences/)** | Build and practice a tree of shortcuts. Type Leader → E → C to copy with the Editing starter, or pause after E to see the next keys. |
+| **Chords** | Press keys together to trigger an action. |
 
 ### Pre-built rules included
 

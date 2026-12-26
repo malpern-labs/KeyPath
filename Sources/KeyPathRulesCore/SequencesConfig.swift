@@ -31,6 +31,41 @@ public struct SequencesConfig: Codable, Equatable, Sendable {
         self.globalTimeout = globalTimeout
     }
 
+    // MARK: - Saved format
+
+    private enum CodingKeys: String, CodingKey {
+        case sequences, globalTimeout
+        /// Written since 1.6. KeyPath 1.5 saved Space in front of its presets to
+        /// stand for Leader, so a file without this marker can contain that Space.
+        case pathsStartAfterLeader
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        sequences = try container.decode([SequenceDefinition].self, forKey: .sequences)
+        globalTimeout = try container.decode(Int.self, forKey: .globalTimeout)
+        if try container.decodeIfPresent(Bool.self, forKey: .pathsStartAfterLeader) != true {
+            removeSpaceStandingForLeader()
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(sequences, forKey: .sequences)
+        try container.encode(globalTimeout, forKey: .globalTimeout)
+        try container.encode(true, forKey: .pathsStartAfterLeader)
+    }
+
+    /// Keep a path as saved when the shorter one would clash with another:
+    /// a clash stops every configuration save, not just this shortcut.
+    private mutating func removeSpaceStandingForLeader() {
+        for index in sequences.indices where sequences[index].keys.count > 1 && sequences[index].kanataKeys[0] == "spc" {
+            var candidate = self
+            candidate.sequences[index].keys.removeFirst()
+            if candidate.detectConflicts().count <= detectConflicts().count { self = candidate }
+        }
+    }
+
     // MARK: - Validation
 
     /// Validates whether the sequence pause limit is within the supported range.
@@ -46,11 +81,16 @@ public struct SequencesConfig: Codable, Equatable, Sendable {
 
     /// The same Leader that owns the base key starts every managed path.
     /// Turning it off leaves the paths editable without reserving another key.
+    /// A link to a layer that is off stays saved, and works again when the layer
+    /// returns. Until then it must not stop unrelated rule changes. The editor
+    /// tells the user which layer to turn on.
     package static func active(in collections: [RuleCollection], leader: LeaderKeyPreference?) -> Self? {
         guard leader?.enabled == true,
-              let config = collections.lazy.filter(\.isEnabled).compactMap(\.configuration.sequencesConfig).first,
-              !config.destinations.isEmpty else { return nil }
-        return config
+              var config = collections.lazy.filter(\.isEnabled).compactMap(\.configuration.sequencesConfig).first
+        else { return nil }
+        let layers = KanataConfiguration.sequenceLayers(in: collections)
+        config.sequences.removeAll { $0.targetLayer.map(layers.contains) == false }
+        return config.destinations.isEmpty ? nil : config
     }
 
     /// Named branches are editor metadata. Only completed paths go to Kanata.

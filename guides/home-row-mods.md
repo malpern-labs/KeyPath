@@ -51,7 +51,7 @@ On the default US layout, pause after typing, hold **J** with your right hand an
 
 ## Getting started with defaults
 
-1. Open the **Pack Gallery** and select **Home Row Mods**.
+1. Open **Settings → Rules** and click **Home Row Mods**.
 2. Use the menu below the keyboard to choose your active keys. You can do this before turning the pack on.
    - **Just Command** enables F and J on US QWERTY.
    - **Shortcuts** enables S, D, F, J, K and L. Use the regular Shift keys to capitalize.
@@ -75,6 +75,30 @@ If Home Row Arrows is already installed, KeyPath asks which pack to keep. Choose
 ## Tuning your setup
 
 Once you've enabled home row mods, you can fine-tune how they feel. Open the rule's settings to access these controls.
+
+### Find your timing with Tune Typing
+
+Not sure which way to move the sliders? Do ten short exercises and let KeyPath
+compare timings for you. It takes about a minute.
+
+1. Open **Settings → Rules → Home Row Mods**, turn it on and choose **Full Home Row**.
+2. Click **Tune Typing…**, then click what gets in your way, such as
+   **Accidental shortcuts** or **Slow letters**. Practice starts right away.
+3. Rest your index fingers on F and J, then type what lights up. The next key is
+   blue. If you slip, KeyPath says what happened and you try that one again.
+4. When KeyPath finds a better fit, click **Use This Timing**, then try it in the
+   same window. If it feels wrong, click **Undo** before you click **Done**.
+
+Remapping pauses while you practice, so nothing you type reaches other apps. Your
+practice timings stay on your Mac. If no other timing does clearly better, KeyPath
+says yours already fits.
+
+To tune for something else, click **Practice Again** and pick a different answer.
+
+**Is Tune Typing… dimmed?** It needs the QWERTY keymap, **A** as Shift, **J** as Command,
+opposite-hand activation and the same timing for every finger. **Just Command** and
+**Shortcuts** leave A as a plain letter, so choose **Full Home Row** to use it.
+You can switch back afterwards and keep the timing.
 
 ### Typing Feel slider
 

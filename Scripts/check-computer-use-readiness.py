@@ -72,20 +72,24 @@ REQUIRED_SNIPPETS: dict[str, list[str]] = {
         '"status-service-toggle"',
     ],
     "Sources/KeyPathAppKit/UI/Settings/SettingsView+General.swift": [
-        '"settings-key-label-symbols"',
-        '"settings-key-label-text"',
-        '"settings-unmapped-layer-keys-base"',
-        '"settings-unmapped-layer-keys-dimmed"',
-        '"settings-capture-mode-picker"',
-        '"settings-recording-behavior-picker"',
         '"settings-open-keypath-log-button"',
         '"settings-layer-indicator-toggle"',
         '"settings-verbose-logging-toggle"',
     ],
+    "Sources/KeyPathAppKit/UI/Settings/OnScreenSettingsTabView.swift": [
+        '"settings-on-screen-keyboard"',
+        '"settings-on-screen-list"',
+        '"settings-key-labels"',
+        '"settings-unmapped-layer-keys"',
+        '"settings-sequence-hints"',
+        '"settings-hint-delay"',
+    ],
+    "Sources/KeyPathAppKit/UI/Status/ExtraAppCopiesView.swift": [
+        '"settings-remove-duplicates-button"',
+    ],
     "Sources/KeyPathAppKit/UI/Settings/AdvancedSettingsTabView.swift": [
         '"settings-uninstall-keypath-button"',
         '"settings-open-simulator-button"',
-        '"settings-remove-duplicates-button"',
         '"settings-restore-backup-\\(index)"',
     ],
     "Sources/KeyPathAppKit/UI/Settings/SettingsView+ScriptExecution.swift": [

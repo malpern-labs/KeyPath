@@ -10,8 +10,8 @@ What must be true at each phase boundary. The agent's job is to make these true 
 ## After Development
 
 - [ ] `swift build` passes
-- [ ] `swift test` passes (all tests, zero failures)
-- [ ] Branch is current with `origin/master` before the final broad local gate
+- [ ] Focused tests and `./Scripts/pre-push-check.py` pass; `./Scripts/test-full.sh` too for engine, install or repair, runtime lifecycle and test-runner changes. GitHub runs the full suite for every code PR
+- [ ] Branch is current with `origin/master` before the final local checks
       (`git rev-list --left-right --count origin/master...HEAD` reports `0`
       as the first number)
 - [ ] Changes are committed with descriptive messages

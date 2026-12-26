@@ -72,7 +72,7 @@ That's it. Your hand never left the home row. No reaching, no looking down, no t
 
 If you're a developer who already knows Vim's HJKL navigation, you can switch layouts in the pack settings:
 
-1. Open the **Pack Gallery**
+1. Open **Settings → Rules**
 2. Click **Home Row Arrows**
 3. Choose **Vim-Style** from the layout picker
 
@@ -85,11 +85,11 @@ If you're a developer who already knows Vim's HJKL navigation, you can switch la
   └───┴───┴───┴───┘               └───┴───┴───┴───┘
 ```
 
-### If it's not installed yet
+### If it's not on yet
 
-1. Open KeyPath from the menu bar
-2. Open the **Pack Gallery**
-3. Find **Home Row Arrows** and click **Install**
+1. Choose **Settings...** from the KeyPath menu bar icon
+2. Open **Rules**
+3. Find **Home Row Arrows** and turn on its switch
 
 Or from the command line:
 
@@ -114,7 +114,7 @@ When you held F and pressed J, KeyPath told the [Kanata](https://github.com/jtro
 
 When you release F, everything goes back to normal. F types "f" when tapped. J types "j" when tapped. The magic only happens when F is held.
 
-Kanata is the open-source keyboard remapping engine that powers KeyPath. It runs as a system service, so your remaps work in every app, every context — even before you log in. KeyPath provides the visual interface; Kanata provides the engine.
+Kanata is the open-source keyboard remapping engine that powers KeyPath. It runs under your account while KeyPath is open, so your remaps work across your apps and stop when you quit. KeyPath provides the visual interface; Kanata provides the engine.
 
 ---
 
@@ -126,10 +126,11 @@ Home Row Arrows uses a powerful technique (tap-hold + a layer), but remapping ca
 
 The most popular simple remap. Caps Lock sits in prime real estate next to the home row, but it's useless for most people. Escape is far away but you press it constantly — dismissing dialogs, canceling searches, exiting full-screen.
 
-1. Open the **Pack Gallery**
-2. Install **Caps Lock Remap**
+1. Open **Settings → Rules**
+2. Click **Caps Lock Remap** and turn it on
+3. Under **Tap**, choose **⎋ Escape**
 
-Done. Caps Lock now sends Escape every time you press it.
+Done. Tap Caps Lock to send Escape. Holding it sends Hyper unless you choose something else under **Hold**.
 
 ### Caps Lock → Caps Word
 
@@ -137,7 +138,7 @@ Caps Word types ONE WORD in capitals, then turns itself off. It is handy for
 names like `MAX_RETRY_COUNT` or a single shouted word, without having to turn
 Caps Lock back off.
 
-1. Open **Caps Lock Remap** (Gallery or Rules)
+1. In **Settings → Rules**, click **Caps Lock Remap**
 2. Under **Tap**, choose **⇪ Caps Word**
 
 Now tap Caps Lock and type. Letters come out in capitals, and `-` types as
@@ -203,7 +204,7 @@ Open the output menu to browse common keys or search for actions such as **Left 
 
 Changed your mind? Nothing is permanent:
 
-- **Pack Gallery** — click **Uninstall** on the pack
+- **Settings → Rules** — turn off the pack's switch
 - **Overlay** — right-click the key and choose **Reset to Default** (shown for remaps you made on the current layer)
 - **CLI** — `keypath unmap caps_lock`
 
@@ -235,13 +236,13 @@ You've seen two kinds of remapping — a simple key swap (Caps Lock → Escape) 
 
 **[Layers]({{ '/guides/concepts/' | relative_url }})** — Home Row Arrows gave you one extra layer (arrows). Imagine having *several* — a numpad layer, a symbol layer, an app launcher layer. That's where the real power lives.
 
-**[Browse the Pack Gallery]({{ '/guides/packs/' | relative_url }})** — Pre-built feature packs you install with one click. Start with what's already on and explore from there.
+**[Browse the packs]({{ '/guides/packs/' | relative_url }})** — Pre-built features you turn on with one switch. Start with what's already on and explore from there.
 
 ---
 
 ## Quick reference
 
-### Pack Gallery remaps
+### Remaps from packs
 
 | Pack | What it does |
 |------|-------------|
