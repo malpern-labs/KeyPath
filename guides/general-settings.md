@@ -8,8 +8,9 @@ title: General settings
 Open KeyPath → Settings → General.
 
 - **Startup:** enable **Launch at login** to make your mappings available after you sign in. If macOS asks for approval, use **Open Login Items**. Turning it off does not stop your current session.
-- Under **Leader Key**, set **Keep Navigation active** to **While held** or **One key**. With **One key**, release the Leader and press a Navigation key. **Leader hold delay** sets how long it takes to activate Navigation. With active sequences on Space, Tab or Backtick, Navigation stays active while held. Releasing Leader on its own starts a sequence. A quick tap still types normally.
-- **Advanced:** choose **Details…** beside Logs & Diagnostics or **Inspect…** beside Virtual Keys. Choose **Done** to return. In **Scripts & Links**, you can forget approvals even when the feature is off. Development builds also expose Experimental settings.
+- **Leader Key** options have moved to [Settings → Rules → Leader Key]({{ '/guides/leader-key/' | relative_url }}), next to the key itself.
+- **Updates:** choose how KeyPath checks for and installs new versions.
+- **Simulator, Scripts & Links, Virtual Keys, and Logs & Diagnostics** have moved to **Settings → Advanced**.
 
 ## Choose what appears on screen
 
@@ -26,11 +27,22 @@ Open KeyPath → Settings → **On Screen**. The two pictures show your own Navi
 
 Both pictures are off by default. When either is on, KeyPath waits for a layer instead of opening the keyboard at launch. A keyboard you open yourself with ⌥⌘K stays open when you leave the layer. The menu bar’s **On-Screen Hints** submenu has the same layer and sequence choices.
 
-## More about General
+## Test, troubleshoot or remove KeyPath
+
+Open KeyPath → Settings → **Advanced**. Each row opens its own window or sheet. Choose **Done** to return from a sheet.
+
+- **Simulator** tests keys without typing into your other apps.
+- **Scripts & Links** sets [what shortcuts may run]({{ '/guides/script-execution/' | relative_url }}). You can forget approvals even when the feature is off.
+- **Virtual Keys** lists keys that other apps can trigger.
+- **Logs & Diagnostics** helps track down a problem.
+- **Backups** takes you [back to earlier rules]({{ '/guides/restore-rules/' | relative_url }}).
+- **Uninstall KeyPath** backs up your rules first. [See what it removes]({{ '/guides/uninstall/' | relative_url }}).
 
 To investigate intermittent remapping problems, open **Advanced → Logs & Diagnostics → Details…** and turn on **Keep incident history for 30 days**. This is off by default on each Mac. KeyPath saves timestamps, event categories and counts in `~/Library/Logs/KeyPath/Incidents/history.json`. You can see when Secure Input paused remapping, when a queue limit stopped output and whether a restart succeeded. A blocked deletion burst does not tell you how much text an app deleted.
 
 KeyPath keeps the newest records for up to 30 days, with a limit of 2,048 records and 256 KiB. A `historyTruncated` entry marks the point where older records were dropped. History excludes key names and typed text. KeyPath prunes old entries on launch, on each update and hourly while running. Turning the switch off clears incident history. The separate debug log keeps its usual rotation.
+
+## Import and other rules
 
 Open **Settings → Rules** to configure **Caps Word** or choose **Keyboard Options** in [Caps Lock Remap]({{ '/guides/driverless-caps-lock/' | relative_url }}).
 

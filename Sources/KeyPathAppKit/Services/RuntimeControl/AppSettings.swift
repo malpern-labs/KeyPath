@@ -230,7 +230,7 @@ extension AppSettings {
                  }),
             flag("scripts", "Let Quick Launcher run scripts", read: services.scripts, write: { enabled in
                 guard !enabled || services.scripts() else {
-                    throw Problem(message: "Scripts can run any command, so turn this on yourself in Settings → General → Scripts & Links.")
+                    throw Problem(message: "Scripts can run any command, so turn this on yourself in Settings → Advanced → Scripts & Links.")
                 }
                 if !enabled { services.stopScripts() }
             }),

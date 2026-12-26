@@ -382,8 +382,8 @@ KeyPath includes a built-in inspector for viewing and testing virtual keys defin
 ### Accessing the Inspector
 
 1. Open KeyPath Settings (⌘,)
-2. Go to the **General** tab
-3. In **Advanced**, choose **Inspect…** beside **Virtual Keys**
+2. Go to the **Advanced** tab
+3. Choose **Inspect…** beside **Virtual Keys**
 
 ### Features
 

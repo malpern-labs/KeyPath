@@ -49,7 +49,7 @@ A keyboard driver can remap password fields, but it needs administrator access, 
 
 ### How do I uninstall KeyPath?
 
-Open **Settings → Repair/Remove → Uninstall KeyPath…**, then choose **Back Up and Uninstall**. See [Uninstall KeyPath](../../guides/uninstall.md).
+Open **Settings → Advanced → Uninstall…**, then choose **Back Up and Uninstall**. See [Uninstall KeyPath](../../guides/uninstall.md).
 
 ### Can I edit the config file directly?
 

@@ -373,8 +373,8 @@ final class CommandPaletteWindowController {
             },
             CommandPaletteItem(
                 id: "settings-advanced",
-                title: String(localized: "Repair / Remove"),
-                subtitle: String(localized: "Reinstall components or uninstall"),
+                title: String(localized: "Advanced"),
+                subtitle: String(localized: "Simulator, logs, backups and uninstall"),
                 icon: "wrench.and.screwdriver",
                 shortcut: nil,
                 group: String(localized: "Settings")

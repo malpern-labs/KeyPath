@@ -104,8 +104,8 @@ public extension ContextHUDTriggerMode {
 
     var displayName: String {
         switch self {
-        case .holdToShow: String(localized: "While held")
-        case .tapToToggle: String(localized: "One key")
+        case .holdToShow: String(localized: "While I hold it")
+        case .tapToToggle: String(localized: "For one key")
         }
     }
 }

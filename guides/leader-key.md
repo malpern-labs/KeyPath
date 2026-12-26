@@ -66,6 +66,12 @@ A fast shortcut can finish before the list appears.
 
 With [Vim Navigation]({{ '/guides/vim-navigation/' | relative_url }}) enabled,
 hold Leader **while pressing H** to move left. Release Leader to resume typing.
+
+To take your finger off Leader first, open **Settings → Rules → Leader Key**
+and choose **For one key**. Navigation then stays on for the next key you press.
+**While I hold it** is the default. If a sequence starts when you release Leader,
+the page says so, and Navigation works only while you hold the key.
+
 With Space, Tab or Backtick, using a shortcut during the hold also prevents
 a new sequence from starting when you let go.
 
@@ -79,7 +85,7 @@ has its own grid and activation settings.
 
 ## Fine-tune the timing
 
-- If holding Space takes too long, change **Settings → General → Leader Key → Leader hold delay**.
+- If holding Space takes too long, change **Settings → Rules → Leader Key → Leader hold delay**.
 - If the list appears too soon or too late, change **On Screen → Appears after**.
 - If you need more time to type the next letter, use the timer button in
   **Edit Tree…** to change **Pause between keys**.

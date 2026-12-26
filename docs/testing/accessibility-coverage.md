@@ -41,7 +41,7 @@ KeyPath now has comprehensive accessibility identifiers across all major screens
 | Rules | `settings-tab-rules` | Rules |
 | On Screen | `settings-tab-on-screen` | On Screen |
 | General | `settings-tab-general` | General |
-| Repair/Remove | `settings-tab-repair` | Repair/Remove |
+| Advanced | `settings-tab-repair` | Advanced |
 
 #### General Tab
 | Element | Identifier | Label |
@@ -70,13 +70,15 @@ KeyPath now has comprehensive accessibility identifiers across all major screens
 | Reset Button | `rules-reset-button` | Reset Rules |
 | Rule Collection Toggles | `rule-toggle-[collection-id]` | Toggle [collection name] |
 
-#### Repair/Remove Tab
+#### Advanced Tab
 | Element | Identifier | Label |
 |---------|------------|-------|
-| Uninstall Button | `settings-uninstall-button` | Uninstall KeyPath |
-| Cleanup & Repair Button | `settings-cleanup-repair-button` | Cleanup and Repair |
-| Uninstall Helper Button | `settings-uninstall-helper-button` | Uninstall Privileged Helper |
-| Reset Everything Button | `settings-reset-everything-button` | Reset Everything |
+| Simulator | `settings-open-simulator-button` | Open Simulator |
+| Scripts & Links | `settings-scripts-links` | Scripts & Links, Details… |
+| Virtual Keys | `settings-virtual-keys-disclosure` | Virtual Keys, Inspect… |
+| Logs & Diagnostics | `settings-logs-disclosure` | Logs & Diagnostics, Details… |
+| Backups | `settings-backup-history` | Backups, Restore… |
+| Uninstall | `settings-uninstall-keypath-button` | Uninstall KeyPath |
 
 ### ✅ Keyboard Overlay
 
@@ -192,7 +194,7 @@ peekaboo click --on elem_Y --app KeyPath  # wizard-button-fix
 | Settings > General | ✅ Complete | All controls, pickers, toggles |
 | Settings > Status | ✅ Complete | All buttons, toggles, actions |
 | Settings > Rules | ✅ Complete | All buttons, toggles (13+ collections) |
-| Settings > Repair/Remove | ✅ Complete | All action buttons |
+| Settings > Advanced | ✅ Complete | All action buttons |
 | Keyboard Overlay | ✅ Complete | Drawer, tabs, keycaps |
 | Installation Wizard | ✅ Complete | Navigation, buttons, steps |
 | Mapper View | ✅ Complete | All controls |
