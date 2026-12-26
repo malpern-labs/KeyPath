@@ -64,14 +64,26 @@ extension CustomRule: Codable {
         id = try container.decode(UUID.self, forKey: .id)
         title = try container.decode(String.self, forKey: .title)
         input = try container.decode(String.self, forKey: .input)
-        action = try container.decode(KeyAction.self, forKey: .action)
+        let savedNotes = try container.decodeIfPresent(String.self, forKey: .notes)
+        let savedAction = try container.decode(KeyAction.self, forKey: .action)
+        let savedOverrides = try container.decodeIfPresent([DeviceKeyOverride].self, forKey: .deviceOverrides)
+        // With a device override, the picked action is the override and this is the plain key.
+        action = savedOverrides?.isEmpty == false
+            ? savedAction
+            : SystemActionInfo.upgradingEditShortcut(savedAction, notes: savedNotes)
         shiftedOutput = try container.decodeIfPresent(String.self, forKey: .shiftedOutput)
         isEnabled = try container.decode(Bool.self, forKey: .isEnabled)
-        notes = try container.decodeIfPresent(String.self, forKey: .notes)
+        notes = savedNotes
         createdAt = try container.decode(Date.self, forKey: .createdAt)
         behavior = try container.decodeIfPresent(MappingBehavior.self, forKey: .behavior)
         targetLayer = try container.decodeIfPresent(RuleCollectionLayer.self, forKey: .targetLayer) ?? .base
-        deviceOverrides = try container.decodeIfPresent([DeviceKeyOverride].self, forKey: .deviceOverrides)
+        deviceOverrides = savedOverrides?.map {
+            DeviceKeyOverride(
+                deviceHash: $0.deviceHash,
+                output: SystemActionInfo.upgradingEditShortcut($0.output, notes: savedNotes),
+                behavior: $0.behavior
+            )
+        }
         packSource = try container.decodeIfPresent(String.self, forKey: .packSource)
     }
 

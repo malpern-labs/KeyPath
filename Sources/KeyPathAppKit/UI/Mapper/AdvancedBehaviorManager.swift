@@ -106,7 +106,7 @@ public final class AdvancedBehaviorManager {
     /// For example, if input is "j" and comboKeys is ["k"], the combo is j+k pressed together
     public var comboKeys: [String] = []
 
-    /// The output when the combo is triggered (e.g., "esc", "enter", "C-x")
+    /// The output when the combo is triggered (e.g., "esc", "enter", "M-x")
     public var comboOutput: String = ""
 
     /// Timing window for combo detection in milliseconds

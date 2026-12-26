@@ -151,8 +151,8 @@ public struct ChordGroupsConfig: Codable, Equatable, Sendable {
             timeout: 400, // Moderate - aligns with editing category
             chords: [
                 ChordDefinition(id: UUID(uuidString: "BA000000-0000-0000-0002-000000000001")!, keys: ["a", "s"], action: .keystroke(key: "bspc"), description: "Backspace - delete previous character"),
-                ChordDefinition(id: UUID(uuidString: "BA000000-0000-0000-0002-000000000002")!, keys: ["s", "d", "f"], action: .rawKanata("C-x"), description: "Cut selection"),
-                ChordDefinition(id: UUID(uuidString: "BA000000-0000-0000-0002-000000000003")!, keys: ["e", "r"], action: .rawKanata("C-z"), description: "Undo last action")
+                ChordDefinition(id: UUID(uuidString: "BA000000-0000-0000-0002-000000000002")!, keys: ["s", "d", "f"], action: .rawKanata("M-x"), description: "Cut selection"),
+                ChordDefinition(id: UUID(uuidString: "BA000000-0000-0000-0002-000000000003")!, keys: ["e", "r"], action: .rawKanata("M-z"), description: "Undo last action")
             ],
             description: "Common editing operations",
             category: .editing
@@ -260,6 +260,24 @@ public struct ChordDefinition: Codable, Equatable, Sendable, Identifiable {
     public var action: KeyAction
     public var description: String?
     public var isEnabled: Bool
+
+    /// Older versions saved the preset's Cut and Undo chords with Control, which macOS
+    /// doesn't use for editing. Only those two preset chords are upgraded: a Control
+    /// shortcut anywhere else may be what the person wanted, such as Control-C in Terminal.
+    private static let presetUpgrades: [UUID: (old: KeyAction, new: KeyAction)] = [
+        UUID(uuidString: "BA000000-0000-0000-0002-000000000002")!: (.rawKanata("C-x"), .rawKanata("M-x")),
+        UUID(uuidString: "BA000000-0000-0000-0002-000000000003")!: (.rawKanata("C-z"), .rawKanata("M-z"))
+    ]
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        keys = try container.decode([String].self, forKey: .keys)
+        description = try container.decodeIfPresent(String.self, forKey: .description)
+        isEnabled = try container.decode(Bool.self, forKey: .isEnabled)
+        let saved = try container.decode(KeyAction.self, forKey: .action)
+        action = if let upgrade = Self.presetUpgrades[id], upgrade.old == saved { upgrade.new } else { saved }
+    }
 
     public init(
         id: UUID,
