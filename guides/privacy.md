@@ -175,7 +175,7 @@ Yes. KeyPath no longer requests or uses Full Disk Access. Browser-history import
 
 ### How do I remove KeyPath and my saved rules?
 
-Use **Settings → Repair/Remove → Uninstall KeyPath**. KeyPath saves a backup in Downloads, removes your rules and preferences, disables launch at login, and moves the app to the Trash. Local diagnostic logs remain in `~/Library/Logs/KeyPath/`. Moving only the app to the Trash leaves settings behind. Uninstall does not revoke macOS permission grants or remove drivers installed by other apps.
+Use **Settings → Advanced → Uninstall KeyPath**. KeyPath saves a backup in Downloads, removes your rules and preferences, disables launch at login, and moves the app to the Trash. Local diagnostic logs remain in `~/Library/Logs/KeyPath/`. Moving only the app to the Trash leaves settings behind. Uninstall does not revoke macOS permission grants or remove drivers installed by other apps.
 
 ### What about the VirtualHID driver?
 

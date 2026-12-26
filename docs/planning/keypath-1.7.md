@@ -11,12 +11,12 @@ One session owns each lane, in its own worktree. Work inside a lane is one PR af
 | Lane | Order | Detail |
 | --- | --- | --- |
 | **Mapper** | 1. **Try It** after adding a behavior. 2. Retire the Input Capture Experiment once recording matches it. | [Mapper](mapper-1.7.md), [test plan](mapper-1.7-testing.md) |
-| **Settings** | 1. Leader Key moves to Rules. 2. Repair/Remove becomes Advanced. 3. Reassignable global shortcuts. 4. Script approvals. 5. Learning tips. 6. Retire the broad AI Config Generation controls. | [Settings roadmap](settings-roadmap.md#17--improve-editing-and-guidance) |
-| **Overlay** | 1. Measure drawing speed. 2. Rebuild the side panel, after Try It has merged. | [Overlay](overlay-1.7.md) |
+| **Settings** | 1. Leader Key moves to Rules. 2. Repair/Remove becomes Advanced. 3. Reassignable global shortcuts. 4. Script approvals. 5. Retire the broad AI Config Generation controls. | [Settings roadmap](settings-roadmap.md#17--improve-editing-and-guidance) |
+| **Overlay** | Measure drawing speed. | [Overlay](overlay-1.7.md) |
 
 Leader Key and Advanced must ship in the same release, so settings move once.
 
-**If time runs short,** cut the side panel rebuild first. It carries the most risk and people would notice it least.
+**Moved out on December 26, 2026:** learning tips go to 1.9 (Micah's decision). The side panel rebuild goes to 1.8, where the Mapper's first view is replaced anyway, so it is built once.
 
 ## Not committed to 1.7
 
@@ -36,6 +36,9 @@ Grade each batch with the [rubric](../ITERATION_WORKFLOW.md#evaluating-a-run), i
 
 - [ ] Mapper tried on a physical keyboard, including Hold, Double Tap and Triple Tap.
 - [ ] A short physical-keyboard session after each day of work.
-- [ ] Reference pictures refreshed on a Mac for every changed screen. The PR checks do not compare them.
+- [ ] Leader Key page tried on a Mac (#1863): click both pictures and change the delay, by keyboard and with VoiceOver, and once with a sequence turned on.
+- [ ] Every row in Advanced opened and closed again on a Mac (#1863), including the Uninstall prompt without confirming it.
+- [ ] Reference pictures refreshed for every changed screen. The PR checks do not compare them; add the `pictures` label to [see them](../testing/pictures.md).
+- [ ] The four out-of-date overlay pictures re-recorded on a Mac. They are [listed here](../testing/pictures.md#pictures-that-already-differ), and the release check compares them.
 - [ ] Features frozen before the last day, which is only for signed checks, guides and release notes.
 - [ ] Guides name the new locations of Leader Key and Advanced.

@@ -291,8 +291,10 @@ public final class ActionDispatcher {
             notification = .openSettingsRules
         case "on-screen", "overlay":
             notification = .openSettingsOnScreen
-        case "general", "logs":
+        case "general":
             notification = .openSettingsGeneral
+        case "logs":
+            notification = .openSettingsLogs
         case "advanced", "repair", "remove", "repair-remove":
             notification = .openSettingsAdvanced
         default:

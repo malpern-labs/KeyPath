@@ -18,74 +18,15 @@ struct AdvancedSettingsTabView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                // Hero Section with Uninstall
-                HStack(alignment: .top, spacing: 40) {
-                    // Left: Uninstall section
-                    VStack(spacing: 16) {
-                        VStack(spacing: 12) {
-                            ZStack {
-                                Circle()
-                                    .fill(Color.red.opacity(0.15))
-                                    .frame(width: 80, height: 80)
-
-                                Image(systemName: "trash.circle.fill")
-                                    .font(.largeTitle)
-                                    .foregroundColor(.red)
-                            }
-
-                            VStack(spacing: 4) {
-                                Text("Uninstall KeyPath")
-                                    .font(.title3.weight(.semibold))
-                                    .multilineTextAlignment(.center)
-                            }
-                        }
-
-                        Text("Back up your rules and settings, then remove KeyPath. Reinstalling starts fresh.")
-                            .font(.callout)
-                            .foregroundColor(.secondary)
-                            .multilineTextAlignment(.center)
-                            .frame(maxWidth: 220)
-
-                        Button("Uninstall KeyPath…", role: .destructive) { showingUninstall = true }
-                            .settingsAction()
-                            .accessibilityIdentifier("settings-uninstall-keypath-button")
-                    }
-                    .frame(minWidth: 220)
-
-                    // Right: Repair tools in priority order
-                    VStack(alignment: .leading, spacing: 20) {
-                        // Simulator
-                        SettingsSection(title: String(localized: "Simulator", comment: "Settings section for the key simulator")) {
-                            SettingsCard {
-                                VStack(alignment: .leading, spacing: SettingsDesign.rowGap) {
-                                    Text("Advanced virtual keyboard testing for key behaviors, app context, and timing.")
-                                        .font(.caption)
-                                        .foregroundColor(.secondary)
-
-                                    Button {
-                                        SimulatorWindowController.shared.showWindow()
-                                    } label: {
-                                        Label("Open Simulator", systemImage: "keyboard")
-                                    }
-                                    .settingsAction()
-                                    .accessibilityIdentifier("settings-open-simulator-button")
-                                    .accessibilityLabel("Open Simulator")
-                                }
-                            }
-                        }
-                    }
-
-                    Spacer()
+            VStack(alignment: .leading, spacing: SettingsDesign.sectionGap) {
+                SettingsCard {
+                    VStack(alignment: .leading, spacing: SettingsDesign.rowGap) { tools }
                 }
-                .padding(.horizontal, SettingsDesign.pageInset)
-                .padding(.top, 24)
-
-                // Configuration Backups
-                configBackupsSection
-                    .padding(.horizontal, SettingsDesign.pageInset)
-                    .padding(.top, 20)
+                SettingsCard { uninstallRow }
             }
+            .padding(.horizontal, SettingsDesign.pageInset)
+            .padding(.top, SettingsDesign.pageInset)
+            .padding(.bottom, 16)
         }
         .sheet(isPresented: $showingUninstall) {
             UninstallKeyPathDialog().environment(kanataManager)
@@ -96,20 +37,74 @@ struct AdvancedSettingsTabView: View {
         }
     }
 
-    // MARK: - Configuration Backups
-
-    private var configBackupsSection: some View {
-        SettingsCard {
+    @ViewBuilder private var tools: some View {
+        SettingsControlRow(
+            title: String(localized: "Simulator"), icon: "keyboard",
+            subtitle: String(localized: "Test keys without typing")
+        ) {
+            Button("Open…") { SimulatorWindowController.shared.showWindow() }
+                .settingsAction()
+                .accessibilityIdentifier("settings-open-simulator-button")
+                .accessibilityLabel("Open Simulator")
+        }
+        Divider()
+        SettingsDetailRow(
+            title: String(localized: "Scripts & Links"), icon: "terminal",
+            action: String(localized: "Details…"), identifier: "settings-scripts-links",
+            subtitle: String(localized: "What shortcuts may run")
+        ) {
+            ScriptExecutionSettingsSection()
+        }
+        Divider()
+        SettingsDetailRow(
+            title: String(localized: "Virtual Keys"), icon: "keyboard.badge.ellipsis",
+            action: String(localized: "Inspect…"), identifier: "settings-virtual-keys-disclosure",
+            subtitle: String(localized: "Trigger keys from other apps")
+        ) {
+            VirtualKeysInspectorView()
+        }
+        Divider()
+        SettingsDetailRow(
+            title: String(localized: "Logs & Diagnostics"), icon: "waveform.path.ecg",
+            action: String(localized: "Details…"), identifier: "settings-logs-disclosure",
+            subtitle: String(localized: "For tracking down a problem")
+        ) {
+            LogsAndDiagnosticsSettings()
+        }
+        Divider()
+        SettingsDetailRow(
+            title: String(localized: "Backups"), icon: "clock.arrow.circlepath",
+            action: String(localized: "Restore…"), identifier: "settings-backup-history",
+            subtitle: String(localized: "Go back to earlier rules"),
+            status: backups.first?.createdAt.relativeDescription ?? String(localized: "No backups yet"),
+            isBusy: restoreInProgress, toasts: backupToasts
+        ) {
+            backupHistory
+        }
+        #if DEBUG
+            Divider()
             SettingsDetailRow(
-                title: String(localized: "Configuration Backups"), icon: "clock.arrow.circlepath",
-                action: String(localized: "View Backups…"), identifier: "settings-backup-history",
-                status: backups.first?.createdAt.relativeDescription ?? String(localized: "No backups yet"),
-                isBusy: restoreInProgress, toasts: backupToasts
+                title: String(localized: "Experimental"), icon: "flask",
+                action: String(localized: "Details…"), identifier: "settings-experimental-disclosure"
             ) {
-                backupHistory
+                ExperimentalSettingsSection()
             }
+        #endif
+    }
+
+    private var uninstallRow: some View {
+        SettingsControlRow(
+            title: String(localized: "Uninstall KeyPath"), icon: "trash",
+            subtitle: String(localized: "Backs up your rules first")
+        ) {
+            Button("Uninstall…", role: .destructive) { showingUninstall = true }
+                .settingsAction()
+                .accessibilityIdentifier("settings-uninstall-keypath-button")
+                .accessibilityLabel("Uninstall KeyPath")
         }
     }
+
+    // MARK: - Backups
 
     private var backupHistory: some View {
         VStack(alignment: .leading, spacing: SettingsDesign.rowGap) {
@@ -195,16 +190,39 @@ struct AdvancedSettingsTabView: View {
     }
 }
 
-// MARK: - Local Components
+// MARK: - Logs & Diagnostics
 
-private struct HelperStatusDot: View {
-    let color: Color
+private struct LogsAndDiagnosticsSettings: View {
+    @AppStorage(IncidentHistory.preference) private var keepIncidents = false
 
     var body: some View {
-        Circle()
-            .fill(color)
-            .frame(width: 14, height: 14)
-            .shadow(color: color.opacity(0.35), radius: 6, x: 0, y: 2)
+        VStack(alignment: .leading, spacing: SettingsDesign.rowGap) {
+            Button("KeyPath Log") { openLog() }
+                .settingsAction()
+                .accessibilityIdentifier("settings-open-keypath-log-button")
+            SettingsToggleRow(
+                title: String(localized: "Keep incident history for 30 days"),
+                subtitle: String(localized: "Saves remapping failures and recoveries on this Mac. Turn off to clear history."),
+                help: String(localized: "Includes timestamps and counts, without keystrokes or typed text."),
+                isOn: Binding(get: { keepIncidents }, set: { enabled in
+                    keepIncidents = enabled
+                    IncidentHistory.record(enabled ? .enabled : nil, clearing: !enabled)
+                }), identifier: "settings-incident-history-toggle"
+            )
+            VerboseLoggingToggle()
+        }
+    }
+
+    private func openLog() {
+        let path = KeyPathConstants.Logs.userDebugLog
+        Task {
+            do {
+                try await DefaultTextEditor.open(path)
+                AppLogger.shared.log("📝 [Settings] Opened log in default text editor: \(path)")
+            } catch {
+                AppLogger.shared.log("❌ [Settings] Failed to open log file: \(error.localizedDescription)")
+            }
+        }
     }
 }
 

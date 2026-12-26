@@ -317,7 +317,7 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
             ("leader key", { await $0.updateLeaderKey("tab") }),
             ("keyboard layout", { await $0.setActiveKeymap("dvorak", includePunctuation: true) }),
             ("Caps Word", { _ = await $0.editCapsWord(.timeout(7000)) }),
-            ("Shortcut List", { await $0.applyShortcutListGenerationInput(
+            ("Leader Key", { await $0.applyShortcutListGenerationInput(
                 ShortcutListGenerationInput(triggerMode: .holdToShow, holdDelayPreset: .short, customHoldDelayMs: 200)
             ) }),
             ("keyboards", { manager in
