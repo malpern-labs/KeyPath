@@ -22,6 +22,9 @@ final class SessionRuntimeEnvironmentObserver {
     private var notifyTokens: [Int32] = []
     private var workspaceObservers: [NSObjectProtocol] = []
     private var boundaryReported = false
+    private var lastConsoleRead: TimeInterval = -.infinity
+    /// How old a console reading may be while no key is being handled.
+    static let idleConsoleInterval: TimeInterval = 0.1
 
     init(expectedUID: UInt32,
          readConsole: (() -> SessionRuntimeConsoleObservation?)? = nil,
@@ -112,15 +115,25 @@ final class SessionRuntimeEnvironmentObserver {
     /// Called before accepting input and before posting queued output, as well
     /// as at startup. A missing Quartz dictionary is unavailable, never active.
     @discardableResult
-    func check() -> Bool {
+    func check(now: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Bool {
         for token in notifyTokens {
             guard checkNotification(token) else { return false }
         }
+        lastConsoleRead = now
         if let reason = state.observe(readConsole()) {
             retire(reason)
             return false
         }
         return true
+    }
+
+    /// For the timer, which runs 200 times a second whether or not anyone types.
+    /// Asking for the console is a round trip to another process, and was most of
+    /// the worker's idle CPU. The change notices are still read every time, and
+    /// input and output still use `check()`.
+    func checkWhileIdle(now: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Bool {
+        guard now - lastConsoleRead < Self.idleConsoleInterval else { return check(now: now) }
+        return notifyTokens.allSatisfy { checkNotification($0) }
     }
 
     /// Baseline and polling share the same injected public-API reader in tests.

@@ -142,6 +142,24 @@ final class SessionRuntimeEnvironmentTests: XCTestCase {
         }
     }
 
+    func testIdleTimerAsksForTheConsoleTenTimesASecondWhileKeysAlwaysAsk() {
+        var current = active
+        var reads = 0
+        var causes: [SessionRuntimeEnvironmentState.Boundary] = []
+        let observer = SessionRuntimeEnvironmentObserver(expectedUID: 502, readConsole: { reads += 1; return current }) { reason, _ in
+            causes.append(reason)
+        }
+        // One second of the worker's 5 ms timer.
+        for tick in 0 ..< 200 { XCTAssertTrue(observer.checkWhileIdle(now: Double(tick) * 0.005)) }
+        XCTAssertTrue((8 ... 11).contains(reads), "\(reads)")
+
+        reads = 0
+        current = .init(uid: 502, onConsole: false, loginDone: true)
+        XCTAssertFalse(observer.check(now: 0.996), "a key must not use an old reading")
+        XCTAssertEqual(reads, 1)
+        XCTAssertEqual(causes, [.consoleSessionInactive])
+    }
+
     func testNotificationBaselineDrainsFirstTrueAndLaterChangeRetiresAfterReturn() {
         var replies: [Bool?] = [true, false, true]
         var causes: [SessionRuntimeEnvironmentState.Boundary] = []

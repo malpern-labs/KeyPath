@@ -680,7 +680,7 @@ public final class SessionRuntimeWorker {
 
     private func tick() {
         guard !finished else { return }
-        guard environmentObserver?.check() == true else {
+        guard environmentObserver?.checkWhileIdle() == true else {
             finish(.failed, reason: "environment-observer-unavailable")
         }
         if IsSecureEventInputEnabled() { finish(.secureInput) }

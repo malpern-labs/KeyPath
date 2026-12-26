@@ -231,7 +231,7 @@ extension MapperViewModel {
             let turnedOff = packsBefore.filter { !packsOn.contains($0.id) }.map(\.name)
             if !turnedOff.isEmpty {
                 let names = turnedOff.formatted(.list(type: .and))
-                showTransientStatus(String(localized: "✓ Saved. Turned off because it uses the same key: \(names)"), duration: .seconds(8))
+                showLastingStatus(String(localized: "✓ Saved. Turned off because it uses the same key: \(names)"))
             } else if let note = review.notes.first {
                 showTransientStatus(String(localized: "✓ Saved. \(note)"), duration: .seconds(6))
             } else {

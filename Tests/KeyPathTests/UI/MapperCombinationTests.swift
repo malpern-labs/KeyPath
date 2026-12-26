@@ -183,11 +183,13 @@ final class MapperCombinationTests: KeyPathTestCase {
     func testAddingRemovingAndUndoingEachBehavior() async throws {
         let hold = Typing(tap: ["f"], double: ["f", "f"], triple: ["f", "f", "f"], hold: ["lctl"])
         let double = Typing(tap: ["f"], double: ["tab"], triple: ["tab", "f"], hold: ["f"])
+        var placesWherePacksTurnedOff: Set<Place> = []
         for (behavior, action, withBehavior) in [(AddedBehavior.hold, "lctl", hold), (.multiTap(2), "tab", double)] {
             try await forEachPlace { fixture in
                 let place = "\(fixture.place.rawValue) \(behavior)"
                 let before = try await typing(fixture)
                 let configBefore = fixture.config
+                let packsBefore = fixture.manager.ruleCollections.filter(\.isEnabled)
                 var undo: RuleCollectionsManager.RemapUndo?
 
                 let vm = mapper(fixture, showing: "f")
@@ -196,6 +198,15 @@ final class MapperCombinationTests: KeyPathTestCase {
                 await vm.save(kanataManager: fixture.coordinator)
                 var actual = try await typing(fixture)
                 XCTAssertEqual(actual, withBehavior, "\(place): added. \(vm.statusMessage ?? "")")
+
+                // Turning a pack off is said until it is answered; a plain save is not.
+                let packsOn = Set(fixture.manager.ruleCollections.filter(\.isEnabled).map(\.id))
+                let turnedOff = packsBefore.filter { !packsOn.contains($0.id) }
+                if !turnedOff.isEmpty { placesWherePacksTurnedOff.insert(fixture.place) }
+                XCTAssertEqual(vm.statusWaitsForAnswer, !turnedOff.isEmpty, "\(place): \(vm.statusMessage ?? "")")
+                for pack in turnedOff { XCTAssertEqual(vm.statusMessage?.contains(pack.name), true, place) }
+                vm.showTransientStatus("Remap undone")
+                XCTAssertFalse(vm.statusWaitsForAnswer, "\(place): a newer message must not offer to undo")
 
                 let saveUndo = try XCTUnwrap(undo, place)
                 var undone = await fixture.manager.undoRemap(saveUndo)
@@ -221,6 +232,7 @@ final class MapperCombinationTests: KeyPathTestCase {
                 XCTAssertEqual(actual, withBehavior, "\(place): removal undone")
             }
         }
+        XCTAssertTrue(placesWherePacksTurnedOff.contains(.packKey), "\(placesWherePacksTurnedOff)")
     }
 
     func testTripleTapComesAndGoesOnTopOfDoubleTap() async throws {

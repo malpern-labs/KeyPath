@@ -24,6 +24,13 @@ class MapperViewModel {
     var statusMessage: String?
     var statusIsError = false
     private var statusDismissTask: Task<Void, Never>?
+    /// The message that stays until it is answered, if one was shown.
+    private var lastingStatus: String?
+    /// Undoes the newest change. Set by the overlay, which owns the undo history.
+    @ObservationIgnored var undoLastRemap: (() -> Void)?
+    /// Whether the message on screen waits for Undo or Dismiss. Any newer
+    /// message replaces it, so Undo never belongs to an older change.
+    var statusWaitsForAnswer: Bool { statusMessage != nil && statusMessage == lastingStatus }
     var currentLayer: String = "base"
     var availableLayers: [String] = ["base", "nav"]
     /// Selected app for launch action (nil = normal key output)
@@ -280,7 +287,21 @@ class MapperViewModel {
     /// Delay before finalizing a sequence capture (allows for multi-key sequences)
     @ObservationIgnored let sequenceFinalizeDelay: TimeInterval = 0.8
 
-    /// Show a success status message that auto-dismisses after a delay
+    /// Say something that changed more than the person asked for. It stays until
+    /// they answer it, select another key or make another change.
+    func showLastingStatus(_ message: String) {
+        statusDismissTask?.cancel()
+        statusMessage = message
+        statusIsError = false
+        lastingStatus = message
+    }
+
+    func dismissStatus() {
+        statusDismissTask?.cancel()
+        statusMessage = nil
+        lastingStatus = nil
+    }
+
     /// Show a success status message that auto-dismisses after a delay
     func showTransientStatus(_ message: String, duration: Duration = .seconds(2)) {
         statusDismissTask?.cancel()
@@ -288,7 +309,8 @@ class MapperViewModel {
         statusIsError = false
         statusDismissTask = Task { @MainActor in
             try? await Task.sleep(for: duration)
-            guard !Task.isCancelled else { return }
+            // A refusal shown meanwhile keeps its own time on screen.
+            guard !Task.isCancelled, statusMessage == message else { return }
             withAnimation(.easeOut(duration: 0.3)) {
                 statusMessage = nil
             }

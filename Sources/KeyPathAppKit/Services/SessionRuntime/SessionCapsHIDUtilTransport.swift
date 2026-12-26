@@ -692,10 +692,15 @@ public enum SessionCapsHIDUtilTransport {
         try? output.fileHandleForWriting.close()
         try? error.fileHandleForWriting.close()
         defer {
-            if process.isRunning { kill(process.processIdentifier, SIGKILL) }
             // Confirm exit before the caller releases its mapping lock. A
             // deadline bounds useful work, not kernel termination latency.
-            process.waitUntilExit()
+            // Only when still running: after an exit, waitUntilExit() still
+            // waits for a run loop turn, which was most of every call and
+            // seconds of each start (dozens of calls per keyboard set).
+            if process.isRunning {
+                kill(process.processIdentifier, SIGKILL)
+                process.waitUntilExit()
+            }
         }
         var data = [Data(), Data()]
         var ended = [false, false]

@@ -11,6 +11,16 @@ Versioning once public release tags are established.
 
 - **Saving a rule while you type no longer drops a letter.** A key still
   deciding between tap and hold could vanish as the new rules loaded.
+- **A layer key you're holding stays held when rules are saved.** Before, the
+  layer let go and the next keys typed plain letters.
+- **Remapping comes back sooner after a password field**, and after any other
+  restart. Most of the wait was KeyPath waiting for work that had finished.
+- **KeyPath uses less power when you aren't typing.**
+
+### Changed
+
+- **"Turned off because it uses the same key" now stays until you answer it**,
+  with an Undo button beside it.
 
 ## [1.6.0]
 
