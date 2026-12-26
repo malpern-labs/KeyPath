@@ -133,9 +133,9 @@ final class SecureInputNoticeController {
     /// Nil when the field is off screen or there is no room beside it.
     private func badgeFrame(at field: CGRect) -> CGRect? {
         guard let primary = NSScreen.screens.first else { return nil }
-        return CapsWordCursorPlacement.frame(
-            at: field, badge: badgePanel().frame.size, visibleScreens: NSScreen.screens.map(\.visibleFrame),
-            primaryScreenTop: primary.frame.maxY, gap: 6
+        return SecureInputBadgePlacement.frame(
+            beside: field, badge: badgePanel().frame.size, visibleScreens: NSScreen.screens.map(\.visibleFrame),
+            primaryScreenTop: primary.frame.maxY
         )
     }
 
@@ -150,7 +150,8 @@ final class SecureInputNoticeController {
         message = panel
         messageApp = .some(app)
         guard let screen = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame else { return }
-        panel.show(at: CGPoint(x: screen.maxX - panel.frame.width - 16, y: screen.maxY - panel.frame.height - 12))
+        // Notification banners cover the top right corner.
+        panel.show(at: CGPoint(x: screen.midX - panel.frame.width / 2, y: screen.maxY - panel.frame.height - 12))
     }
 }
 
@@ -176,7 +177,8 @@ private final class SecureInputPanel: NSPanel {
         ignoresMouseEvents = !clickable
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
-        level = .floating
+        // Password dialogs float above ordinary panels.
+        level = .statusBar
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
         contentView = hosting
     }

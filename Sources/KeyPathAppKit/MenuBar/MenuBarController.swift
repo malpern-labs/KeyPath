@@ -217,7 +217,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         statusMenuItem.image = createStatusDot(color: paused ? .systemGray : .systemGreen)
         menu.addItem(statusMenuItem)
         if paused {
-            let reason = NSMenuItem(title: String(localized: "Original keys while you type a password"), action: nil, keyEquivalent: "")
+            let reason = NSMenuItem(title: String(localized: "macOS is protecting what you type"), action: nil, keyEquivalent: "")
             reason.isEnabled = false
             reason.indentationLevel = 1
             menu.addItem(reason)

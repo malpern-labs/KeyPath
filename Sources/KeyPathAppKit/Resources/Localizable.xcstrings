@@ -24390,6 +24390,16 @@
         }
       }
     },
+    "macOS is protecting what you type" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOSが入力内容を保護しています"
+          }
+        }
+      }
+    },
     "macOS is protecting what you type, so your original keys are active. Remapping comes back when it finishes." : {
       "localizations" : {
         "ja" : {
@@ -28359,16 +28369,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ここでは元のキーが有効です。macOSがパスワード欄を保護しています。"
-          }
-        }
-      }
-    },
-    "Original keys while you type a password" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "パスワードの入力中は元のキーが有効です"
           }
         }
       }

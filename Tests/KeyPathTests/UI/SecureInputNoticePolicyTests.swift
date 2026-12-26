@@ -100,4 +100,16 @@ struct SecureInputNoticePolicyTests {
         #expect(!SecureInputNoticeController.isAlternativeLayout(LogicalKeymap.systemId))
         #expect(SecureInputNoticeController.isAlternativeLayout("colemak-dh"))
     }
+
+    @Test func badgeSitsRightOfTheFieldThenAboveThenBelow() {
+        let screen = CGRect(x: 0, y: 0, width: 1000, height: 600)
+        func place(_ field: CGRect) -> CGPoint? {
+            SecureInputBadgePlacement.frame(beside: field, badge: CGSize(width: 300, height: 20),
+                                            visibleScreens: [screen], primaryScreenTop: 600)?.origin
+        }
+        #expect(place(CGRect(x: 100, y: 200, width: 200, height: 40)) == CGPoint(x: 308, y: 370))
+        #expect(place(CGRect(x: 600, y: 200, width: 200, height: 40)) == CGPoint(x: 600, y: 408))
+        #expect(place(CGRect(x: 600, y: 0, width: 200, height: 40)) == CGPoint(x: 600, y: 532))
+        #expect(place(CGRect(x: 1200, y: 200, width: 200, height: 40)) == nil)
+    }
 }

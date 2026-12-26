@@ -99,3 +99,25 @@ struct SecureInputNoticePolicy {
         if !dismissed.contains(app) { dismissed.append(app) }
     }
 }
+
+enum SecureInputBadgePlacement {
+    static let gap: CGFloat = 8
+
+    /// To the right of the field, else above it, else below. Browsers open their
+    /// password suggestions below the field, so that spot is the last choice.
+    static func frame(beside field: CGRect, badge: CGSize, visibleScreens: [CGRect], primaryScreenTop: CGFloat) -> CGRect? {
+        guard field.height > 0, [field.minX, field.minY, field.width, field.height].allSatisfy(\.isFinite) else { return nil }
+        // Accessibility measures from the top of the primary screen. AppKit measures from its bottom.
+        let field = CGRect(x: field.minX, y: primaryScreenTop - field.maxY, width: field.width, height: field.height)
+        guard let screen = visibleScreens.first(where: { $0.contains(CGPoint(x: field.midX, y: field.midY)) }),
+              badge.width <= screen.width else { return nil }
+        let x = min(max(field.minX, screen.minX), screen.maxX - badge.width)
+        return [
+            CGPoint(x: field.maxX + gap, y: field.midY - badge.height / 2),
+            CGPoint(x: x, y: field.maxY + gap),
+            CGPoint(x: x, y: field.minY - gap - badge.height)
+        ]
+        .map { CGRect(origin: $0, size: badge) }
+        .first(where: screen.contains)
+    }
+}
