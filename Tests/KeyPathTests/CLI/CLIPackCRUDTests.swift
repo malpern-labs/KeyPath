@@ -262,6 +262,68 @@ final class CLIPackCRUDTests: XCTestCase {
         XCTAssertFalse(stillInstalled)
     }
 
+    /// A rule that takes a pack's key turns the pack off for good: the CLI says so and
+    /// can turn it on again, Undo brings it back as it was, and a relaunch does not.
+    func testAPackTurnedOffByAClashingRuleIsOffEverywhere() async throws {
+        let pack = PackRegistry.capsLockToEscape
+        _ = try await facade.installPack(nameOrId: pack.id)
+        let original = await installedPacks.record(for: pack.id)
+        func isListedOn() async -> Bool? {
+            await facade.listPacks().first { $0.id == pack.id }?.isInstalled
+        }
+        func launch() async throws -> RuleCollectionsManager {
+            let directory = try XCTUnwrap(tempDir)
+            let manager = RuleCollectionsManager(
+                ruleCollectionStore: RuleCollectionStore(fileURL: directory.appendingPathComponent("RuleCollections.json")),
+                customRulesStore: CustomRulesStore(fileURL: directory.appendingPathComponent("CustomRules.json")),
+                configurationService: ConfigurationService(configDirectory: directory.path),
+                installedPackTracker: installedPacks
+            )
+            manager.onRulesChanged = { ReloadResult(success: true, response: nil, errorMessage: nil, disposition: .applied) }
+            await manager.bootstrap()
+            return manager
+        }
+
+        let manager = try await launch()
+        let rule = CustomRule(input: "caps", action: .keystroke(key: "tab"))
+        let saved = await manager.saveRemap(rule)
+        XCTAssertTrue(saved.saved)
+        var isOn = await isListedOn()
+        XCTAssertEqual(isOn, false)
+
+        let undone = try await manager.undoRemap(XCTUnwrap(saved.undo))
+        XCTAssertTrue(undone)
+        let restored = await installedPacks.record(for: pack.id)
+        XCTAssertEqual(restored, original)
+
+        // Launcher uses Caps Lock Remap too, but did not switch it off.
+        let launcher = try XCTUnwrap(PackRegistry.starterKit.first { other in
+            other.id != pack.id && other.managedDefaults.contains { $0.collectionID == pack.associatedCollectionID }
+        })
+        try await installedPacks.upsert(InstalledPackRecord(packID: launcher.id, version: launcher.version))
+        _ = await manager.saveRemap(rule)
+        isOn = await isListedOn()
+        XCTAssertEqual(isOn, false)
+        try await installedPacks.remove(packID: launcher.id)
+
+        // A record an earlier version left behind is cleared, and Undo does not revive it.
+        try await installedPacks.upsert(XCTUnwrap(original))
+        let unrelated = await manager.saveRemap(CustomRule(input: "f13", action: .keystroke(key: "f14")))
+        let unrelatedUndone = try await manager.undoRemap(XCTUnwrap(unrelated.undo))
+        XCTAssertTrue(unrelatedUndone)
+        isOn = await isListedOn()
+        XCTAssertEqual(isOn, false)
+
+        await manager.removeCustomRule(id: rule.id)
+        let relaunched = try await launch()
+        XCTAssertEqual(relaunched.ruleCollections.first { $0.id == pack.associatedCollectionID }?.isEnabled, false)
+
+        let installed = try await facade.installPack(nameOrId: pack.id)
+        XCTAssertEqual(installed.action, "installed")
+        isOn = await isListedOn()
+        XCTAssertEqual(isOn, true)
+    }
+
     func testInstallAlreadyInstalledReturnsAlreadyInstalled() async throws {
         let record = InstalledPackRecord(packID: testPackID, version: "1.0.0")
         try await installedPacks.upsert(record)

@@ -248,9 +248,9 @@ public enum PackRegistry {
         id: "com.keypath.pack.backup-caps-lock",
         version: "1.0.0",
         name: String(localized: "Backup Caps Lock"),
-        tagline: String(localized: "Press both Shift keys together to toggle Caps Lock"),
+        tagline: String(localized: "Toggle Caps Lock without its own key"),
         shortDescription:
-        String(localized: "Get Caps Lock back by pressing both Shift keys together. Useful when Caps Lock Remap gives that key a new job."),
+        String(localized: "Press both Shift keys, double-tap Escape, or choose your own keys. Useful when Caps Lock Remap gives that key a new job."),
         longDescription: "",
         category: String(localized: "Productivity"),
         iconSymbol: "shift",

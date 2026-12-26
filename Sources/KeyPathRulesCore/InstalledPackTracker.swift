@@ -94,7 +94,8 @@ public actor InstalledPackTracker {
         package let tracker: InstalledPackTracker
         package let packID: String
         package let record: InstalledPackRecord?
-        package let replacedPackIDs: Set<String>
+        package var replacedPackIDs: Set<String>
+        package var alsoRestored: [InstalledPackRecord] = []
 
         package init(tracker: InstalledPackTracker, record: InstalledPackRecord, replacing packIDs: Set<String> = []) {
             self.tracker = tracker
@@ -108,6 +109,13 @@ public actor InstalledPackTracker {
             self.packID = packID
             record = nil
             replacedPackIDs = []
+        }
+
+        /// Put back the records an undone edit had removed.
+        package init?(tracker: InstalledPackTracker, restoring records: [InstalledPackRecord]) {
+            guard let first = records.first else { return nil }
+            self.init(tracker: tracker, record: first)
+            alsoRestored = Array(records.dropFirst())
         }
     }
 
@@ -133,6 +141,9 @@ public actor InstalledPackTracker {
             updated.removeValue(forKey: packID)
         }
         updated[change.packID] = change.record
+        for record in change.alsoRestored {
+            updated[record.packID] = record
+        }
         return try PreparedRecordUpdate(tracker: self, fileURL: fileURL, before: before,
                                         contents: encodedRecords(updated), previousRecords: previous,
                                         records: updated, writeFile: writeFile)

@@ -17189,16 +17189,6 @@
         }
       }
     },
-    "Get Caps Lock back by pressing both Shift keys together. Useful when Caps Lock Remap gives that key a new job." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "両方のShiftキーを同時に押してCaps Lockを取り戻します。Caps Lockのリマップでそのキーに新しい役割を割り当てた場合に便利です。"
-          }
-        }
-      }
-    },
     "Get Caps Lock back via Both Shifts since your Caps Lock key is remapped." : {
       "localizations" : {
         "ja" : {
@@ -29633,12 +29623,12 @@
         }
       }
     },
-    "Press both Shift keys together to toggle Caps Lock" : {
+    "Press both Shift keys, double-tap Escape, or choose your own keys. Useful when Caps Lock Remap gives that key a new job." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "両方のShiftキーを同時に押してCaps Lockを切り替え"
+            "value" : "両方のShiftキーを押す、Escapeをダブルタップする、または好きなキーを選べます。Caps Lock Remapでキーに別の役割を割り当てたときに便利です。"
           }
         }
       }
@@ -39785,6 +39775,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "詳細なタイミングを切り替える"
+          }
+        }
+      }
+    },
+    "Toggle Caps Lock without its own key" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Caps Lockキーを使わずにCaps Lockを切り替え"
           }
         }
       }

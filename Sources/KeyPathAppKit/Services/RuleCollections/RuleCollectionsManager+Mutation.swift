@@ -256,6 +256,34 @@ extension RuleCollectionsManager {
                                        mutationPermit: mutationPermit).success
     }
 
+    /// A pack whose own rules are off is off, whoever turned them off. A leftover
+    /// record would show it as on, refuse to turn it on, and bring it back at launch.
+    /// A pack that manages others keeps its record, which holds what turning it off
+    /// restores. So does a pack it has switched off for as long as it is on.
+    func recordingPacksTurnedOff(
+        in change: InstalledPackTracker.RecordChange?
+    ) async -> (change: InstalledPackTracker.RecordChange?, turnedOff: [InstalledPackRecord]) {
+        let tracker = change?.tracker ?? installedPackTracker
+        // An unreadable pack file must not stop a rule from being saved.
+        guard var installed = try? await tracker.validateForMutation() else { return (change, []) }
+        if let change {
+            installed.subtract(change.replacedPackIDs)
+            if change.record == nil { installed.remove(change.packID) } else { installed.insert(change.packID) }
+        }
+        let switchedOff = Set(installed.compactMap(PackRegistry.pack(id:)).flatMap { $0.managedDefaults.filter(\.disableOnInstall).map(\.collectionID) })
+        let off = Set(ruleCollections.filter { !$0.isEnabled }.map(\.id))
+        let turnedOff = await tracker.allInstalled().filter { record in
+            guard record.packID != change?.packID, let pack = PackRegistry.pack(id: record.packID),
+                  !pack.visualOnly, pack.managedDefaults.isEmpty, let own = pack.associatedCollectionID
+            else { return false }
+            return off.contains(own) && !switchedOff.contains(own)
+        }
+        guard let first = turnedOff.first else { return (change, []) }
+        var combined = change ?? .init(tracker: tracker, removing: first.packID)
+        combined.replacedPackIDs.formUnion(turnedOff.map(\.packID))
+        return (combined, turnedOff)
+    }
+
     /// Every change that didn't happen says so. Cancelling is the person's own choice.
     func reportFailure(_ error: Error?, context: String?, detail: String = "") {
         guard let error, !(error is CancellationError) else { return }
