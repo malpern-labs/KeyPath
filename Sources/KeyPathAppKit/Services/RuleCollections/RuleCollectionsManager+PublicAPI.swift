@@ -280,8 +280,7 @@ extension RuleCollectionsManager {
                 }
 
                 let capsRemapIndex = ruleCollections.firstIndex { $0.id == RuleCollectionIdentifier.capsLockRemap }
-                let replacesCapsWord = id == RuleCollectionIdentifier.backupCapsLock && isEnabled
-                    && candidate.mappings.contains { $0.input == "lsft rsft" }
+                let replacesCapsWord = candidate.turnsOnCapsLockWithBothShifts
                     && capsRemapIndex.map { ruleCollections[$0].configuration.tapHoldPickerConfig?.capsWord?.bothShiftTrigger == true } == true
                 if replacesCapsWord {
                     let context = RuleConflictContext(

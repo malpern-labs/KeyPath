@@ -49,7 +49,7 @@ extension RuleCollectionsManager {
                     mutationPermit: permit
                 ).success
             case let .bothShiftKeys(enabled, replaceBackup):
-                if enabled, let backup = ruleCollections.firstIndex(where: { $0.id == RuleCollectionIdentifier.backupCapsLock && $0.isEnabled }) {
+                if enabled, let backup = ruleCollections.firstIndex(where: \.turnsOnCapsLockWithBothShifts) {
                     guard replaceBackup else { return false }
                     ruleCollections[backup].isEnabled = false
                     packRecord = .init(tracker: installedPackTracker, removing: PackRegistry.backupCapsLock.id)

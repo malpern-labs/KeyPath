@@ -166,4 +166,27 @@ final class PackOptionTests: KeyPathTestCase {
             XCTAssertEqual(manager.ruleCollections.first { $0.id == ID.escapeRemap }?.isEnabled, answer == .keepExisting)
         }
     }
+
+    /// Double-tap Esc leaves both Shifts to Caps Word, whichever is turned on first.
+    func testDoubleTapEscapeAndBothShiftCapsWordWorkTogether() async throws {
+        try SessionBridgeTestFixture.requireAvailable()
+        for capsWordFirst in [true, false] {
+            let manager = try RuleCollectionsManagerTestFixture.makeManager(testCase: self)
+            manager.onRulesChanged = { ReloadResult(success: true, response: nil, errorMessage: nil, disposition: .applied) }
+            manager.ruleCollections = RuleCollectionCatalog().defaultCollections()
+            var errors: [String] = []
+            manager.onError = { errors.append($0) }
+            manager.onConflictResolution = { _ in XCTFail("Nothing clashes"); return nil }
+
+            if capsWordFirst { _ = await manager.editCapsWord(.bothShiftKeys(true, replaceBackup: false)) }
+            await manager.updateCollectionOutput(id: ID.backupCapsLock, output: "double-tap-esc")
+            if !capsWordFirst { _ = await manager.editCapsWord(.bothShiftKeys(true, replaceBackup: false)) }
+
+            XCTAssertEqual(errors, [])
+            XCTAssertEqual(manager.ruleCollections.first { $0.id == ID.backupCapsLock }?.isEnabled, true)
+            let caps = manager.ruleCollections.first { $0.id == ID.capsLockRemap }
+            XCTAssertEqual(caps?.configuration.tapHoldPickerConfig?.capsWord?.bothShiftTrigger, true)
+            XCTAssertTrue(KanataConfiguration.generateFromCollections(manager.ruleCollections).contains(CapsWordOptions.physicalShiftVirtualKey))
+        }
+    }
 }

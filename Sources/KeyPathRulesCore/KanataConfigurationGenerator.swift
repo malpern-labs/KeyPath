@@ -228,7 +228,7 @@ public struct KanataConfiguration: Sendable {
         // A virtual action leaves both physical Shift mappings untouched. Its
         // presence in the live engine config is the session worker's opt-in.
         let physicalShiftCapsWordBlock: String = {
-            guard !enabledCollections.contains(where: { $0.id == RuleCollectionIdentifier.backupCapsLock }),
+            guard !enabledCollections.contains(where: \.turnsOnCapsLockWithBothShifts),
                   let options = resolvedCollections.first(where: { $0.id == RuleCollectionIdentifier.capsLockRemap })?
                   .configuration.tapHoldPickerConfig?.capsWord, options.bothShiftTrigger
             else { return "" }
