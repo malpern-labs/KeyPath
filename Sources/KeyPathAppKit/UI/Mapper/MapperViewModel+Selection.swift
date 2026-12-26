@@ -59,6 +59,7 @@ extension MapperViewModel {
     func setLayer(_ layer: String) {
         // A capture belongs to the key and layer it started on.
         if layer != currentLayer, advancedBehavior.isAnyRecording { stopAllRecording() }
+        if layer != currentLayer { dismissStatus() }
         currentLayer = layer
         AppLogger.shared.log("🗂️ [MapperViewModel] Layer set to: \(layer)")
     }
@@ -73,7 +74,10 @@ extension MapperViewModel {
         urlIdentifier: String? = nil,
         shiftedOutputKey: String? = nil
     ) {
-        stopRecording()
+        // The drawer refreshes the same key when a save lands, which must not
+        // take away what the save just said.
+        let isRefresh = keyCode == inputKeyCode && !isRecordingMacro && !isRecordingInput && !isRecordingOutput && !isRecordingShiftedOutput
+        if !isRefresh { stopRecording() }
         if keyCode != inputKeyCode, advancedBehavior.isAnyRecording { stopAllRecording() }
         lastSavedRuleID = nil
 

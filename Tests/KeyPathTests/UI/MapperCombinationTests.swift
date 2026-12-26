@@ -203,6 +203,9 @@ final class MapperCombinationTests: KeyPathTestCase {
                 let packsOn = Set(fixture.manager.ruleCollections.filter(\.isEnabled).map(\.id))
                 let turnedOff = packsBefore.filter { !packsOn.contains($0.id) }
                 if !turnedOff.isEmpty { placesWherePacksTurnedOff.insert(fixture.place) }
+                // The drawer refreshes the key as soon as the save lands.
+                vm.setInputFromKeyClick(keyCode: 3, inputLabel: "f", outputLabel: "f")
+                XCTAssertNotNil(vm.statusMessage, place)
                 XCTAssertEqual(vm.statusWaitsForAnswer, !turnedOff.isEmpty, "\(place): \(vm.statusMessage ?? "")")
                 for pack in turnedOff { XCTAssertEqual(vm.statusMessage?.contains(pack.name), true, place) }
                 vm.showTransientStatus("Remap undone")
