@@ -353,6 +353,14 @@ runtime. `keypath status` reports the app's own view of the runtime over its
 control socket (handy for scripts), but release verification still uses this
 script, which checks process ownership and the engine socket independently.
 
+To try the installed app as a person would, run `./Scripts/qa-installed-app.py`.
+It changes a setting, a pack option and three rules, waits for the running engine
+to load them, and puts everything back. A full `quick-deploy.sh` runs it at the end
+if KeyPath was running.
+Before a release, and after changing the engine, the session or how keys are
+handled, add `--typing` to press real keys on the ESP32 test keyboard, including a
+save, a restart and an unplug in the middle. Real system sleep is not covered.
+
 For non-notarized local debug builds, skip distribution trust checks:
 ```bash
 REQUIRE_NOTARIZED=0 REQUIRE_STAPLED=0 ./Scripts/verify-installed-app.sh
