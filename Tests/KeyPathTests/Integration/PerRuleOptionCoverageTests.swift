@@ -13,6 +13,7 @@ final class PerRuleOptionCoverageTests: XCTestCase {
             RuleCollectionIdentifier.neovimTerminal: ("Neovim Terminal", .table),
             RuleCollectionIdentifier.missionControl: ("Mission Control", .table),
             RuleCollectionIdentifier.windowSnapping: ("Window Snapping", .table),
+            RuleCollectionIdentifier.windowManagerMenu: ("Window Manager Shortcuts", .table),
             RuleCollectionIdentifier.capsLockRemap: ("Caps Lock Remap", .tapHoldPicker),
             RuleCollectionIdentifier.backupCapsLock: ("Backup Caps Lock", .singleKeyPicker),
             RuleCollectionIdentifier.escapeRemap: ("Escape", .singleKeyPicker),

@@ -3,12 +3,12 @@ import SwiftUI
 
 /// Which window manager KeyPath found, and what it could and couldn't read.
 struct WindowManagerStatusBlock: View {
-    var service = WindowManagerMenuService.shared
+    var reading = WindowManagerMenuService.shared
     @Environment(\.services) private var services
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            switch service.status {
+            switch reading.status {
             case .off:
                 Text("Turn this on to let KeyPath read your window manager’s settings file and show its shortcuts.")
             case .notRunning:
@@ -25,7 +25,7 @@ struct WindowManagerStatusBlock: View {
                 Label("KeyPath can’t read \(appName)’s shortcuts, so there’s no menu for it.", systemImage: "exclamationmark.triangle")
                 detail(reason)
             }
-            if service.menu != nil, !services.preferences.contextHUDDisplayMode.showsShortcutList {
+            if reading.menu != nil, !services.preferences.contextHUDDisplayMode.showsShortcutList {
                 Text("The shortcut list is off, so the full shortcuts won’t appear when you open the menu.")
                 Button("Show Shortcut List") {
                     services.preferences.contextHUDDisplayMode = services.preferences.contextHUDDisplayMode.withShortcutList
@@ -36,7 +36,7 @@ struct WindowManagerStatusBlock: View {
         .font(.callout)
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .task { await service.refresh() }
+        .task { await reading.refresh() }
     }
 
     private func row(_ label: String, _ value: String) -> some View {
