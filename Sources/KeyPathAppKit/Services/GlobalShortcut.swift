@@ -18,7 +18,8 @@ enum GlobalHotkeyAction: String, CaseIterable {
         switch self {
         case .toggleOverlay: GlobalShortcut(keyCode: 40, modifiers: [.option, .command])
         case .resetOverlay: GlobalShortcut(keyCode: 37, modifiers: [.option, .command])
-        case .toggleDrawer: GlobalShortcut(keyCode: 2, modifiers: [.option, .command])
+        // Not D: Option-Command-D hides the Dock.
+        case .toggleDrawer: GlobalShortcut(keyCode: 34, modifiers: [.option, .command])
         }
     }
 }

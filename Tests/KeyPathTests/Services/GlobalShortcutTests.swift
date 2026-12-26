@@ -28,7 +28,7 @@ final class GlobalShortcutTests: XCTestCase {
             claimed[action] = keys.text
             return { claimed[action] = nil }
         }
-        let usual = ["option+command+k", "option+command+l", "option+command+d"]
+        let usual = ["option+command+k", "option+command+l", "option+command+i"]
         let service = GlobalHotkeyService(defaults: defaults, system: system)
         XCTAssertEqual(claimed, [:], "Nothing is claimed before launch finishes")
         service.startMonitoring()
@@ -82,7 +82,8 @@ final class GlobalShortcutTests: XCTestCase {
         for (text, conflict) in expected {
             try XCTAssertEqual(service.conflict(keys(text), for: .toggleOverlay), conflict, text)
         }
-        XCTAssertTrue(service.usesSystemShortcut(GlobalHotkeyAction.toggleDrawer.usual))
+        try XCTAssertTrue(service.usesSystemShortcut(keys("option+command+d")))
+        XCTAssertFalse(service.usesSystemShortcut(GlobalHotkeyAction.toggleDrawer.usual))
     }
 
     func testKeysThatWouldTakeAnAppsShortcutAreRefused() throws {
