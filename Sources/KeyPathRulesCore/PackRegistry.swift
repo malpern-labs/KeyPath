@@ -8,7 +8,13 @@ import Foundation
 public enum PackRegistry {
     /// All packs shipping in M1. Order matters — this is the display order in
     /// the Gallery view.
-    public static let starterKit: [Pack] = [
+    public static let starterKit = packs(hiding: HeldRules.hidden)
+
+    package static func packs(hiding hidden: Set<UUID>) -> [Pack] {
+        everyPack.filter { pack in !(pack.associatedCollectionID.map(hidden.contains) ?? false) }
+    }
+
+    private static let everyPack: [Pack] = [
         homeRowArrows,
         capsLockToEscape,
         homeRowMods,

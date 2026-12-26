@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / "publish-guides.sh"
+CORE = "Sources/KeyPathRulesCore"
 BANNER = "Sources/KeyPathAppKit/Resources/header-banner.png"
 BUILDER = """import pathlib, sys
 args = sys.argv
@@ -57,6 +58,11 @@ class PublishGuidesTests(unittest.TestCase):
         self.write("Scripts/build-offline-help.py", BUILDER)
         self.write(".gitignore", ".worktrees/\n.build/\n")
         shutil.copy(SCRIPT, self.repo / "Scripts/publish-guides.sh")
+        for name in ("Scripts/check-held-rules.py", f"{CORE}/HeldRules.swift", f"{CORE}/RuleCollectionModels.swift",
+                     f"{CORE}/Resources/rule-collection-catalog.json"):
+            self.write(name, (SCRIPT.parents[1] / name).read_text())
+        for name in ("CHANGELOG.md", "README.md", "release-notes/a.html", "_includes/a.html"):
+            self.write(name, "new")
         (self.repo / "Scripts/lib").mkdir()
         shutil.copy(SCRIPT.parent / "lib/public-site.sh", self.repo / "Scripts/lib")
         self.commit()
@@ -94,6 +100,14 @@ class PublishGuidesTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.published("guides/a.md"), "new")
         self.assertEqual(self.published("offline-help/manifest.json"), "new feed")
+
+    def test_a_guide_to_a_held_rule_is_not_published(self):
+        self.write("guides/a.md", "Turn on **Window Manager\nShortcuts**")
+        self.commit()
+        result = self.publish()
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("guides/a.md:1", result.stderr)
+        self.assertEqual(self.published("guides/a.md"), "old")
 
     def test_failed_rebuild_request_keeps_the_publish_and_prints_the_command(self):
         result = self.publish(GH_EXIT="1")

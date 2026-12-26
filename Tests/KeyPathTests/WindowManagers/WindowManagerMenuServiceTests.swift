@@ -48,6 +48,7 @@ final class WindowManagerMenuServiceTests: KeyPathTestCase {
 
     private var directory: URL!
     private var world: World!
+    private var defaults: IsolatedPreferenceDefaults!
     private var manager: RuleCollectionsManager!
     private var service: WindowManagerMenuService!
 
@@ -60,30 +61,14 @@ final class WindowManagerMenuServiceTests: KeyPathTestCase {
         self.world = world
 
         let defaults = try IsolatedPreferenceDefaults()
-        let collections = RuleCollectionStore.testStore(at: directory.appendingPathComponent("RuleCollections.json"))
-        let rules = CustomRulesStore.testStore(at: directory.appendingPathComponent("CustomRules.json"))
-        let configuration = ConfigurationService.sessionTestService(
-            configDirectory: directory.path, ruleCollectionStore: collections, customRulesStore: rules,
-            deviceSelectionStore: .testStore(at: directory.appendingPathComponent("DeviceSelections.json"))
-        )
-        let manager = RuleCollectionsManager(
-            ruleCollectionStore: collections, customRulesStore: rules, configurationService: configuration,
-            keymapPreferences: defaults.defaults,
-            preferencesService: PreferencesService(leaderDefaults: defaults.defaults, defaults: defaults.defaults),
-            installedPackTracker: InstalledPackTracker(fileURL: directory.appendingPathComponent("installed-packs.json")),
-            notificationCenter: NotificationCenter()
-        )
-        manager.onPrerequisiteSetup = { _, apply in await apply([ID.leaderKey]) }
-        manager.onRulesChanged = {
-            world.reloads += 1
-            return ReloadResult(success: true, response: nil, errorMessage: nil, disposition: .applied)
-        }
-        manager.onError = { XCTFail($0) }
+        self.defaults = defaults
+        let manager = makeManager(hiding: HeldRules.hidden)
         manager.ruleCollections = RuleCollectionCatalog().defaultCollections()
         manager.customRules = [CustomRule(input: "f18", action: .keystroke(key: "f19"), createdAt: Date(timeIntervalSince1970: 42))]
-        try await configuration.saveRuleState(
+        let collections = manager.ruleCollectionStore
+        try await manager.configurationService.saveRuleState(
             ruleCollections: manager.ruleCollections, customRules: manager.customRules,
-            collectionStore: collections, customStore: rules, preferenceDefaults: defaults.defaults
+            collectionStore: collections, customStore: manager.customRulesStore, preferenceDefaults: defaults.defaults
         )
         self.manager = manager
 
@@ -122,9 +107,35 @@ final class WindowManagerMenuServiceTests: KeyPathTestCase {
         )
     }
 
+    /// KeyPath as a build that hides these rules would start it, on the same files.
+    private func makeManager(hiding hidden: Set<UUID>) -> RuleCollectionsManager {
+        let collections = RuleCollectionStore(
+            fileURL: directory.appendingPathComponent("RuleCollections.json"), catalog: RuleCollectionCatalog(hiding: hidden)
+        )
+        let rules = CustomRulesStore.testStore(at: directory.appendingPathComponent("CustomRules.json"))
+        let configuration = ConfigurationService.sessionTestService(
+            configDirectory: directory.path, ruleCollectionStore: collections, customRulesStore: rules,
+            deviceSelectionStore: .testStore(at: directory.appendingPathComponent("DeviceSelections.json"))
+        )
+        let manager = RuleCollectionsManager(
+            ruleCollectionStore: collections, customRulesStore: rules, configurationService: configuration,
+            keymapPreferences: defaults.defaults,
+            preferencesService: PreferencesService(leaderDefaults: defaults.defaults, defaults: defaults.defaults),
+            installedPackTracker: InstalledPackTracker(fileURL: directory.appendingPathComponent("installed-packs.json")),
+            notificationCenter: NotificationCenter()
+        )
+        manager.onPrerequisiteSetup = { _, apply in await apply([ID.leaderKey]) }
+        manager.onRulesChanged = { [world = world!] in
+            world.reloads += 1
+            return ReloadResult(success: true, response: nil, errorMessage: nil, disposition: .applied)
+        }
+        manager.onError = { XCTFail($0) }
+        return manager
+    }
+
     override func tearDown() async throws {
         if let directory { try? FileManager.default.removeItem(at: directory) }
-        (service, manager, world) = (nil, nil, nil)
+        (service, manager, world, defaults) = (nil, nil, nil, nil)
         try await super.tearDown()
     }
 
@@ -218,6 +229,34 @@ final class WindowManagerMenuServiceTests: KeyPathTestCase {
         let withoutApp = try await typed(menu("d:h t:30 u:h"))
         XCTAssertFalse(withoutApp.contains("lmet"), withoutApp)
         XCTAssertEqual(try savedRules(), saved)
+    }
+
+    /// A public build opens the files of a local one, with the menu on and in the live config.
+    func testPublicBuildDropsTheMenuAndKeepsTheSavedRule() async throws {
+        await turnOn()
+        await apps([aeroSpace])
+        let config = { try String(contentsOfFile: self.manager.configurationService.configurationPath, encoding: .utf8) }
+        XCTAssertTrue(try config().contains(WindowManagerMenu.layer))
+        let local = manager.ruleCollections
+
+        let publicBuild = makeManager(hiding: [ID.windowManagerMenu])
+        await BackendCapabilityProfile.$testOverride.withValue(SessionBridgeTestFixture.profile) {
+            await publicBuild.bootstrap()
+            XCTAssertEqual(publicBuild.ruleCollections, local.filter { $0.id != ID.windowManagerMenu })
+            XCTAssertEqual((try? config())?.contains(WindowManagerMenu.layer), false)
+            let saved = await publicBuild.saveCustomRule(CustomRule(input: "f17", action: .keystroke(key: "f16")))
+            XCTAssertTrue(saved)
+        }
+        XCTAssertFalse(try config().contains(WindowManagerMenu.layer))
+
+        // The next local build has it on again, and the edit made in between.
+        manager = makeManager(hiding: HeldRules.hidden)
+        await BackendCapabilityProfile.$testOverride.withValue(SessionBridgeTestFixture.profile) {
+            await manager.bootstrap()
+        }
+        let byID = { (rules: [RuleCollection]) in rules.sorted { $0.id.uuidString < $1.id.uuidString } }
+        XCTAssertEqual(byID(manager.ruleCollections), byID(local))
+        XCTAssertEqual(manager.customRules.map(\.input).sorted(), ["f17", "f18"])
     }
 
     func testSettingsThatCannotBeReadSaySoAndTakeTheMenuAway() async {

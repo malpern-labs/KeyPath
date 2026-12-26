@@ -57,7 +57,6 @@ theme: parchment
 <li><a href="{{ '/guides/symbol-layer/' | relative_url }}">Symbol Layer</a></li>
 <li><a href="{{ '/guides/fun-layer/' | relative_url }}">Function Layer</a></li>
 <li><a href="{{ '/guides/window-management/' | relative_url }}">Windows & App Shortcuts</a></li>
-<li><a href="{{ '/guides/window-manager-shortcuts/' | relative_url }}">Window Manager Shortcuts</a></li>
 <li><a href="{{ '/guides/quick-launcher/' | relative_url }}">Quick Launcher</a></li>
 <li><a href="{{ '/guides/action-uri/' | relative_url }}">Launching Apps</a></li>
 <li><a href="{{ '/guides/chords/' | relative_url }}">Chords</a></li>

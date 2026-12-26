@@ -263,6 +263,13 @@ else
     fail "Release signing source contract failed"
 fi
 
+print_section "Held Rules"
+if python3 "$SCRIPT_DIR/check-held-rules.py"; then
+    pass "Changelog and guides promise no held rule"
+else
+    fail "Changelog or guides promise a rule that public builds leave out"
+fi
+
 print_section "Release Artifacts"
 effective_skip_sparkle="${SKIP_SPARKLE:-}"
 effective_skip_website="${SKIP_WEBSITE:-}"
