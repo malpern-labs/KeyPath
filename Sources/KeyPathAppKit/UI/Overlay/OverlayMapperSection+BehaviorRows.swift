@@ -114,9 +114,9 @@ struct MapperBehaviorRows: Equatable {
     }
 }
 
+@MainActor
 extension MapperBehaviorRows {
     /// How a saved action reads on a row: a key's symbol, or an app, site or layer by name.
-    @MainActor
     static func label(for action: String) -> String {
         guard !action.isEmpty else { return "" }
         let parsed = KanataBehaviorRenderer.parseActionString(action)
@@ -124,11 +124,21 @@ extension MapperBehaviorRows {
     }
 
     /// The icon of the app a saved action opens, if it opens one.
-    @MainActor
     static func appIcon(for action: String) -> NSImage? {
         let parsed = KanataBehaviorRenderer.parseActionString(action)
         guard case .launchApp = parsed else { return nil }
         return AppIconResolver.icon(for: parsed)
+    }
+}
+
+@MainActor
+extension KeyAction {
+    /// What a rule list shows: an app, site or folder by name, never the saved command text.
+    var ruleListLabel: String {
+        switch KanataBehaviorRenderer.parseActionString(kanataOutput) {
+        case .keystroke, .rawKanata: displayName
+        default: MapperBehaviorRows.label(for: kanataOutput)
+        }
     }
 }
 

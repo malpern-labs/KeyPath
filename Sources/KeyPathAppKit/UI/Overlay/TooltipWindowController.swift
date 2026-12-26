@@ -312,7 +312,7 @@ private struct TooltipView: View {
                                         .foregroundStyle(triggerColor)
                                         .accessibilityHidden(true)
                                 }
-                                Text(legend.actionName)
+                                Text(AppIconResolver.appName(for: legend.action) ?? legend.actionName)
                                     .font(.system(size: 12, weight: .medium))
                                     .fixedSize(horizontal: false, vertical: true)
                             }

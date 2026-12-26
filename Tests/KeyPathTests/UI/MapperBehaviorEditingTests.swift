@@ -327,6 +327,10 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
         XCTAssertEqual(MapperBehaviorRows.label(for: finder), "Finder")
         XCTAssertNotNil(MapperBehaviorRows.appIcon(for: finder))
         XCTAssertNil(MapperBehaviorRows.appIcon(for: "lctl"))
+        XCTAssertEqual(KeyAction.rawKanata(finder).ruleListLabel, "Finder")
+        let legend = KeycapActionLegend(trigger: .hold, action: .launchApp(name: "com.apple.finder", bundleId: "com.apple.finder"))
+        XCTAssertTrue(legend.hoverLine.hasSuffix("Finder"))
+        XCTAssertEqual(KeyAction.keystroke(key: "a").ruleListLabel, KeyAction.keystroke(key: "a").displayName)
         XCTAssertEqual(MapperBehaviorRows.label(for: "(push-msg \"launch:com.example.gone\")"), "com.example.gone")
     }
 
