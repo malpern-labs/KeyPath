@@ -360,6 +360,8 @@ if KeyPath was running.
 Before a release, and after changing the engine, the session or how keys are
 handled, add `--typing` to press real keys on the ESP32 test keyboard, including a
 save, a restart and an unplug in the middle. Real system sleep is not covered.
+The keyboard's tools live on `codex/pico-hid-fixture`; keep a worktree of it at
+`~/local-code/keypath-worktrees/hid-fixture`, or set `KEYPATH_HID_TOOLS`.
 
 For non-notarized local debug builds, skip distribution trust checks:
 ```bash

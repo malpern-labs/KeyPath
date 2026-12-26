@@ -366,7 +366,7 @@ def main():
         if arguments.typing:
             time.sleep(4)  # The app may load the saved files once more by itself.
             keyboard = TestKeyboard(Path(os.environ.get(
-                'KEYPATH_HID_TOOLS', HOME / 'local-code/keypath-fixture-consumer/Scripts/lab')))
+                'KEYPATH_HID_TOOLS', HOME / 'local-code/keypath-worktrees/hid-fixture/Scripts/lab')))
             for name, presses, expected in SCENARIOS:
                 step(name, check_typing, keypath, keyboard, presses, expected)
             for name, check in INTERRUPTIONS:
