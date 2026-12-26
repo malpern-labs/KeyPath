@@ -145,9 +145,10 @@ Notes:
 
 - Before admission, follow the [pre-run iteration policy](docs/testing/remote-installer-lab.md#pre-run-iteration-policy).
 - On the Mini, use `vm-lab keypath daily` for daily UI and remapping.
-  It reuses the verified warm guest and supports signed build swaps. Close
-  it with `vm-lab keypath daily --close`. Use
-  a fresh clone for onboarding, permission changes, and release qualification.
+  It reuses the verified warm guest and supports signed build swaps. Record
+  the lease ID and close it with
+  `vm-lab keypath daily --close --expect-lease "$lease"`. Use a fresh clone for
+  onboarding, permission changes, and release qualification.
   Follow the [VM lab guide](docs/testing/remote-installer-lab.md#daily-ui-and-remapping).
   The installed checkout is `/Users/malpern/local-code/vm-lab-prepared` on
   `main`; confirm with `vm-lab --version`. After a signed swap, retain the
