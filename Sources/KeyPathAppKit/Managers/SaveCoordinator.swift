@@ -248,6 +248,7 @@ final class SaveCoordinator {
         restoringBackupContent: String? = nil,
         restoringManagedBackup: Bool = false,
         resolvesMappingConflicts: Bool = true,
+        playsSound: Bool = true,
         reloadHandler: (() async -> ReloadResult)?
     ) async -> SaveResult {
         do {
@@ -278,7 +279,7 @@ final class SaveCoordinator {
                             restoringManagedBackup: restoringManagedBackup
                         )
                         try Task.checkCancellation()
-                        playWriteSound()
+                        if playsSound { playWriteSound() }
                         let result = await reloadHandler?()
                         reload = result
                         try Task.checkCancellation()

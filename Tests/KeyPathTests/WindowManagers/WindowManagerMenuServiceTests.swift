@@ -1,0 +1,251 @@
+import Foundation
+@testable import KeyPathAppKit
+@testable import KeyPathCore
+@testable import KeyPathRulesCore
+@preconcurrency import XCTest
+
+/// The whole path with nothing real: apps, files and the command line tool are
+/// made up, rules live in a temporary folder, and the real engine types the result.
+@MainActor
+final class WindowManagerMenuServiceTests: KeyPathTestCase {
+    private typealias ID = RuleCollectionIdentifier
+    private typealias App = WindowManagerMenuService.RunningApp
+
+    private final class World {
+        var running: [App] = []
+        var aeroSpace: String? = #"{"main":{"binding":{"alt-h":"focus left","alt-shift-h":"move left","alt-ctrl-j":"join-with down","alt-1":"workspace 1"}}}"#
+        var spaceman: String? = "[shortcuts]\nmodifier = \"ctrl+alt+cmd\""
+        var fileChanged: (@MainActor () -> Void)?
+        var reloads = 0
+        var reads = 0
+        var pauses = 0
+        var onPause: () -> Void = {}
+    }
+
+    private actor Runner: SubprocessRunning {
+        let answer: @MainActor ([String]) -> String?
+        init(answer: @escaping @MainActor ([String]) -> String?) {
+            self.answer = answer
+        }
+
+        func run(_: String, args: [String], timeout _: TimeInterval?) async throws -> ProcessResult {
+            let output = await answer(args)
+            return ProcessResult(exitCode: output == nil ? 1 : 0, stdout: output ?? "", stderr: "", duration: 0)
+        }
+
+        func launchctl(_: String, _: [String]) async throws -> ProcessResult {
+            throw CancellationError()
+        }
+    }
+
+    private let aeroSpace = App(bundleID: "bobko.aerospace", launched: Date(timeIntervalSince1970: 100), version: "0.22.2")
+    private let spaceman = App(bundleID: "anomaly.spaceman", launched: Date(timeIntervalSince1970: 200), version: "0.3.11")
+
+    private var directory: URL!
+    private var world: World!
+    private var manager: RuleCollectionsManager!
+    private var service: WindowManagerMenuService!
+
+    override func setUp() async throws {
+        try await super.setUp()
+        try SessionBridgeTestFixture.requireAvailable()
+        directory = FileManager.default.temporaryDirectory.appendingPathComponent("window-managers-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let world = World()
+        self.world = world
+
+        let defaults = try IsolatedPreferenceDefaults()
+        let collections = RuleCollectionStore.testStore(at: directory.appendingPathComponent("RuleCollections.json"))
+        let rules = CustomRulesStore.testStore(at: directory.appendingPathComponent("CustomRules.json"))
+        let configuration = ConfigurationService.sessionTestService(
+            configDirectory: directory.path, ruleCollectionStore: collections, customRulesStore: rules,
+            deviceSelectionStore: .testStore(at: directory.appendingPathComponent("DeviceSelections.json"))
+        )
+        let manager = RuleCollectionsManager(
+            ruleCollectionStore: collections, customRulesStore: rules, configurationService: configuration,
+            keymapPreferences: defaults.defaults,
+            preferencesService: PreferencesService(leaderDefaults: defaults.defaults, defaults: defaults.defaults),
+            installedPackTracker: InstalledPackTracker(fileURL: directory.appendingPathComponent("installed-packs.json")),
+            notificationCenter: NotificationCenter()
+        )
+        manager.onPrerequisiteSetup = { _, apply in await apply([ID.leaderKey]) }
+        manager.onRulesChanged = {
+            world.reloads += 1
+            return ReloadResult(success: true, response: nil, errorMessage: nil, disposition: .applied)
+        }
+        manager.onError = { XCTFail($0) }
+        manager.ruleCollections = RuleCollectionCatalog().defaultCollections()
+        manager.customRules = [CustomRule(input: "f18", action: .keystroke(key: "f19"), createdAt: Date(timeIntervalSince1970: 42))]
+        try await configuration.saveRuleState(
+            ruleCollections: manager.ruleCollections, customRules: manager.customRules,
+            collectionStore: collections, customStore: rules, preferenceDefaults: defaults.defaults
+        )
+        self.manager = manager
+
+        let access = WindowManagerAccess(
+            home: "/nobody",
+            runner: Runner { args in
+                world.reads += 1
+                return args.contains("--config-path") ? "/nobody/.aerospace.toml\n" : world.aeroSpace
+            },
+            isExecutable: { $0 == "/usr/local/bin/aerospace" },
+            readText: { $0.hasSuffix("Spaceman/config.toml") ? world.spaceman : "" },
+            typesUSLetters: { true }
+        )
+        service = WindowManagerMenuService(
+            access: access, runningApps: { world.running },
+            pause: { _ in
+                world.pauses += 1
+                world.onPause()
+            },
+            watch: { _, changed in world.fileChanged = changed }
+        )
+        service.connect(
+            isEnabled: { await collections.loadCollections().contains { $0.id == ID.windowManagerMenu && $0.isEnabled } },
+            apply: { menu in
+                await BackendCapabilityProfile.$testOverride.withValue(SessionBridgeTestFixture.profile) {
+                    await manager.applyWindowManagerMenu(menu)
+                }
+            }
+        )
+    }
+
+    override func tearDown() async throws {
+        if let directory { try? FileManager.default.removeItem(at: directory) }
+        (service, manager, world) = (nil, nil, nil)
+        try await super.tearDown()
+    }
+
+    private func turnOn() async {
+        await BackendCapabilityProfile.$testOverride.withValue(SessionBridgeTestFixture.profile) {
+            await manager.updateCollectionOutput(id: ID.leaderKey, output: "space")
+            _ = await manager.toggleCollection(id: ID.windowManagerMenu, isEnabled: true, bypassOwnershipCheck: true)
+        }
+        await service.rulesChanged()
+        await service.refreshTask?.value
+    }
+
+    private func apps(_ running: [App]) async {
+        world.running = running
+        service.runningAppsChanged()
+        await service.refreshTask?.value
+    }
+
+    private func savedRules() throws -> [Data] {
+        try ["RuleCollections.json", "CustomRules.json"].map { try Data(contentsOf: directory.appendingPathComponent($0)) }
+    }
+
+    private func typed(_ script: String) async throws -> String {
+        let result = try await SimulatorService.forTesting(simulatorPath: SimulatorFixture.requirePath())
+            .simulateRaw(simContent: script, configPath: manager.configurationService.configurationPath)
+        return result.events.compactMap { event in
+            guard case let .output(_, action, key) = event, action == .press else { return nil }
+            return key.lowercased()
+        }.joined(separator: " ")
+    }
+
+    /// Hold the Leader key, tap Z, then type.
+    private func menu(_ keys: String) -> String {
+        "d:spc t:400 d:z t:30 u:z t:30 \(keys) t:50 u:spc t:50"
+    }
+
+    func testMenuFollowsTheRunningAppAndLeavesSavedRulesAlone() async throws {
+        await apps([aeroSpace])
+        XCTAssertEqual(service.status, .off)
+        XCTAssertEqual(world.reads, 0, "Nothing is read before the person turns it on")
+
+        await turnOn()
+        let saved = try savedRules()
+        let shiftH = "d:lsft t:30 d:h t:30 u:h t:30 u:lsft"
+        for (keys, sends) in [
+            ("d:h t:30 u:h", "lalt h"), (shiftH, "lsft lalt h"), ("d:rctl t:30 d:j t:30 u:j t:30 u:rctl", "rctl lctl lalt j"),
+            ("d:1 t:30 u:1", "lalt 1"),
+        ] {
+            let result = try await typed(menu(keys))
+            XCTAssertEqual(result, sends, keys)
+        }
+
+        // The newest app wins, and each change is one reload.
+        var reloads = world.reloads
+        await apps([aeroSpace, spaceman])
+        XCTAssertEqual(service.menu?.appName, "Spaceman")
+        let spacemanTyped = try await typed(menu(shiftH))
+        XCTAssertEqual(spacemanTyped, "lsft lctl lalt lmet h")
+        reloads += 1
+        XCTAssertEqual(world.reloads, reloads)
+
+        // Nothing new: same apps, same shortcuts, or a rule save that isn't about this.
+        service.runningAppsChanged()
+        await service.rulesChanged()
+        await service.refresh()
+        world.fileChanged?()
+        await service.refreshTask?.value
+        XCTAssertEqual(world.reloads, reloads)
+        world.spaceman = "[shortcuts]\nmodifier = \"cmd\""
+        world.fileChanged?()
+        await service.refreshTask?.value
+        XCTAssertEqual(service.menu?.mainModifier, .command)
+        XCTAssertEqual(world.reloads, reloads + 1)
+
+        await apps([])
+        XCTAssertEqual(service.status, .notRunning)
+        XCTAssertEqual(world.reloads, reloads + 2)
+        let withoutApp = try await typed(menu("d:h t:30 u:h"))
+        XCTAssertFalse(withoutApp.contains("lmet"), withoutApp)
+        XCTAssertEqual(try savedRules(), saved)
+    }
+
+    func testSettingsThatCannotBeReadSaySoAndTakeTheMenuAway() async {
+        await apps([spaceman])
+        await turnOn()
+        XCTAssertNotNil(service.menu)
+
+        // Spaceman quits as AeroSpace opens: its menu goes before the wait for AeroSpace ends.
+        let answer = world.aeroSpace
+        world.aeroSpace = nil
+        world.pauses = 0
+        world.onPause = { [world, service] in
+            XCTAssertNil(service?.menu)
+            if world?.pauses == 2 { world?.aeroSpace = answer }
+        }
+        await apps([aeroSpace])
+        XCTAssertEqual(service.menu?.appName, "AeroSpace")
+
+        world.onPause = {}
+        world.spaceman = "[shortcuts]\nmodifier = "
+        await apps([aeroSpace, spaceman])
+        guard case let .unreadable(name, reason) = service.status else { return XCTFail("\(service.status)") }
+        XCTAssertEqual(name, "Spaceman")
+        XCTAssertTrue(reason.contains("2"), reason)
+        XCTAssertNil(service.menu)
+    }
+
+    /// The person already uses Leader → Z, so turning this on is refused as any other clash is.
+    func testLeaderKeyTheirRulesUseStaysTheirs() async {
+        let theirs = CustomRule(input: "z", action: .keystroke(key: "f13"), targetLayer: .navigation)
+        manager.onError = { _ in }
+        let added = await BackendCapabilityProfile.$testOverride.withValue(SessionBridgeTestFixture.profile) {
+            await manager.saveCustomRule(theirs)
+        }
+        XCTAssertTrue(added)
+        await apps([aeroSpace])
+        await turnOn()
+        XCTAssertEqual(manager.customRules.first { $0.id == theirs.id }?.isEnabled, true)
+        XCTAssertEqual(manager.ruleCollections.first { $0.id == ID.windowManagerMenu }?.isEnabled, false)
+        XCTAssertEqual(service.status, .off)
+    }
+
+    func testListShowsTheKeyToPressAndTheShortcutToLearn() throws {
+        let shortcuts = try AeroSpaceShortcuts.read(modes: XCTUnwrap(world.aeroSpace), settings: nil)
+        let hud = try ContextHUDViewModel(defaults: IsolatedPreferenceDefaults().defaults)
+        hud.update(menu: WindowManagerMenu(appName: "AeroSpace", bundleID: "bobko.aerospace", shortcuts: shortcuts))
+        XCTAssertEqual(hud.page.rows.map { "\($0.section ?? "") \($0.key) \($0.title) \($0.detail ?? "")" }, [
+            "Focus H Focus left ⌥H", "Move ⇧H Move left ⌥⇧H", "Go to workspace 1 Workspace 1 ⌥1", "Other ⌃J join-with down ⌃⌥J",
+        ])
+        hud.update(
+            layerName: "nav", keyMap: [6: .layerSwitch(displayLabel: "z", collectionId: ID.windowManagerMenu)],
+            collections: [], style: .shortcuts, windowManagerName: "AeroSpace"
+        )
+        XCTAssertEqual(hud.page.rows.map(\.title), ["AeroSpace"])
+    }
+}

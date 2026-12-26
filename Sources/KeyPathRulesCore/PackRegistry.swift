@@ -18,6 +18,7 @@ public enum PackRegistry {
         vimNavigation,
         neovimTerminal,
         windowSnapping,
+        windowManagerMenu,
         missionControl,
         autoShiftSymbols,
         numpadLayer,
@@ -330,6 +331,35 @@ public enum PackRegistry {
                 packID: "com.keypath.pack.quick-launcher",
                 kind: .enhancedBy,
                 description: String(localized: "Required for Quick Launcher activation mode")
+            ),
+        ]
+    )
+
+    // MARK: - Window Manager Shortcuts
+
+    /// Collection-backed pack over `windowManagerMenu`. The rule is stored without
+    /// keys: `WindowManagerMenu.filling` adds the running app's own shortcuts to the
+    /// generated config. Turning it on is the consent to read that app's settings.
+    public static let windowManagerMenu = Pack(
+        id: "com.keypath.pack.window-manager-shortcuts",
+        version: "1.0.0",
+        name: String(localized: "Window Manager Shortcuts"),
+        tagline: String(localized: "Learn AeroSpace or Spaceman with Leader → z"),
+        shortDescription: String(
+            localized: "Use AeroSpace or Spaceman? Leader → Z lists the shortcuts you have set up there. Press a key to use one, and see the full shortcut beside it, so you soon won’t need the list. The menu is there only while the app is running.\n\nTo do this, KeyPath reads the window manager’s settings file on this Mac. It never changes it."
+        ),
+        longDescription: "",
+        category: String(localized: "Navigation"),
+        iconSymbol: "rectangle.split.3x1",
+        quickSettings: [],
+        bindings: [],
+        associatedCollectionID: RuleCollectionIdentifier.windowManagerMenu,
+        suggestedForKeys: [],
+        dependencies: [
+            PackDependency(
+                packID: "com.keypath.pack.vim-navigation",
+                kind: .enhancedBy,
+                description: String(localized: "Adds Leader key layer activation when Vim Navigation is enabled")
             ),
         ]
     )

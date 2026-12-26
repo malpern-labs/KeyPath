@@ -13,7 +13,12 @@ use. Tiling window managers come first. This is separate from KeyPath's own Wind
 
 ## Proposed
 
-- Every action in the menu also shows the app's own shortcut, so using the menu teaches it.
+- The menu key is the app's own shortcut without its main modifier. AeroSpace's Option-H is H in the menu and
+  Option-Shift-H is Shift-H. These apps share most of their defaults, so the menus match each other without a
+  second set of keys to learn.
+- Every action also shows the app's full shortcut, so using the menu teaches it.
+- KeyPath rebuilds the rules when the app opens or quits. The engine never holds a menu for an app that isn't
+  running, so a menu key can't send a stray shortcut to another app.
 - Choosing an action presses that shortcut. **Not tested yet:** whether each app responds to it.
 - No AI. Each app gets a small reader that turns its config into one shared list of actions: focus, move,
   go to workspace, send to workspace, resize, layout, float, full screen. Anything else is listed under
@@ -27,7 +32,21 @@ From each project's documentation, and from the copies on the Mini where noted.
 
 | App | Where its shortcuts are | What a reader needs |
 | --- | --- | --- |
-| AeroSpace | `aerospace config --get mode --json` while it runs (output not checked yet) | Little: the app reports what it has loaded. The second "service" mode needs an extra step |
+| AeroSpace (`bobko.aerospace`, 0.22.2-Beta on the Mini) | `aerospace config --get mode --json` while it runs | Little: the app reports what it has loaded, as `{"main": {"binding": {"alt-h": "focus left"}}}`. Each value is one string, with several commands joined by `; `, `&&`, `\|\|` or `\|`. The `key-mapping` setting is only in the file. `mode service` is one row, because AeroSpace handles the next key itself |
 | Spaceman (`anomaly.spaceman`, 0.3.11 on the Mini) | `~/Library/Application Support/Spaceman/config.toml`, changes only | A table of the built-in shortcuts, plus `modifier`, `[shortcuts.bindings]` and `defaults = false`. Micah's modifier is Control-Option-Command, not the default Option |
 | OmniWM | `~/.config/omniwm/settings.luau`, a `hotkeys` list of `id` and `binding`. Path and bundle ID (`com.barut.OmniWM`) not confirmed on a real copy | A reader for plain Luau tables. A file that computes values can't be read this way |
 | Sunrise | Not found in two web searches | A link from Micah |
+
+## Built for AeroSpace and Spaceman
+
+- Leader → Z. No built-in rule used Z there, and a rule of the person's own that does is handled as any other clash.
+- The saved rule is empty. `WindowManagerMenu.filling` adds the running app's keys to the generated config only.
+  A config written by the command line tool has no menu, so KeyPath adds it back after the reload.
+- Both apps run without a Dock icon, and macOS posts no launch notification for such apps. KeyPath watches the
+  list of running apps instead.
+- Shift would close the menu before H arrived, so the menu keeps itself open while Shift or Control is down.
+- Spaceman's built-in shortcuts come from its source at 0.3.11. Another version gets a note in the settings.
+- A new app is one more `WindowManagerReader` and its parser.
+
+Not covered: AeroSpace's other key-mapping presets, and Spaceman on a keyboard layout that isn't US. Both say so
+in the settings instead of showing a menu.

@@ -25,6 +25,14 @@ extension ContextHUDController {
                 guard !Task.isCancelled, preferences.contextHUDDisplayMode.showsShortcutList, !isSuppressedForApp else { return }
             }
 
+            if layerName.lowercased() == WindowManagerMenu.layer, let menu = windowManagerMenu() {
+                guard preferences.contextHUDDisplayMode.showsShortcutList, !cheatSheetVisible else { return }
+                viewModel.update(menu: menu)
+                layerMapTask = nil
+                showWindow()
+                return
+            }
+
             do {
                 let configPath = WizardSystemPaths.userConfigPath
                 guard let enabledCollections = await loadEnabledCollections() else { return }
@@ -128,7 +136,8 @@ extension ContextHUDController {
                     style: style,
                     holdLabels: holdLabels,
                     kindaVimState: nil,
-                    kindaVimLeaderHUDMode: .off
+                    kindaVimLeaderHUDMode: .off,
+                    windowManagerName: windowManagerMenu()?.appName
                 )
 
                 layerMapTask = nil

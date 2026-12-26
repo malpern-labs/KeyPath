@@ -13,6 +13,28 @@ extension RuleCollectionsManager {
         }
     }
 
+    /// Put the running window manager's keys into the live config, or take them out.
+    /// The person's rules are read again first and saved exactly as they were.
+    func applyWindowManagerMenu(_ menu: WindowManagerMenu?) async -> Bool {
+        configurationService.windowManagerMenu = menu
+        return await withRuleMutation(failure: false) { [self] permit in
+            // Nothing to write before rules have loaded, or with the rule off.
+            guard ruleCollections.contains(where: { $0.id == RuleCollectionIdentifier.windowManagerMenu && $0.isEnabled }) else { return true }
+            guard let snapshot = await recoverAndSnapshotRuleState(mutationPermit: permit) else { return false }
+            return await commitRuleMutationResult(snapshot: snapshot, playsSound: false, mutationPermit: permit).success
+        }
+    }
+
+    /// The command line tool doesn't know which window manager is running, so a
+    /// config it writes has no menu. Add it back.
+    func restoreWindowManagerMenu() async {
+        guard let menu = configurationService.windowManagerMenu, !menu.rows.isEmpty,
+              let config = try? String(contentsOfFile: configurationService.configurationPath, encoding: .utf8),
+              !config.contains("(deflayer \(WindowManagerMenu.layer)")
+        else { return }
+        _ = await applyWindowManagerMenu(menu)
+    }
+
     /// Restore only a verifiable managed snapshot, through the same retained write as edits.
     /// Current handwritten config and changed generation inputs fail closed.
     func restoreConfigurationBackup(_ backup: BackupInfo) async -> SaveResult {
@@ -300,6 +322,7 @@ extension RuleCollectionsManager {
                                   packRecord: InstalledPackTracker.RecordChange? = nil,
                                   reloadHandler: (@MainActor @Sendable () async -> ReloadResult)? = nil,
                                   resolvesMappingConflicts: Bool = true,
+                                  playsSound: Bool = true,
                                   mutationPermit: ConfigurationOperationGate.Permit) async -> SaveResult
     {
         let preparedLeaderPreference = pendingLeaderKeyPreference ?? preferencesService.leaderKeyPreference
@@ -325,6 +348,7 @@ extension RuleCollectionsManager {
             preferenceChanges: preferenceChanges,
             leaderKeyPreference: leaderPreferenceBefore == nil ? nil : preparedLeaderPreference,
             resolvesMappingConflicts: resolvesMappingConflicts,
+            playsSound: playsSound,
             reloadHandler: skipReload ? nil : (reloadHandler ?? onRulesChanged)
         )
         pendingLeaderKeyPreference = nil

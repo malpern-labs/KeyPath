@@ -114,6 +114,12 @@ Window Snapping uses the same macOS permission you granted in Setup.
 
 [Full guide &rarr;]({{ '/guides/window-management/' | relative_url }})
 
+### Window Manager Shortcuts
+
+If you use AeroSpace or Spaceman, Leader then Z lists that app's own shortcuts while it is running. KeyPath reads the app's settings file and never changes it.
+
+[Full guide &rarr;]({{ '/guides/window-manager-shortcuts/' | relative_url }})
+
 ### Mission Control
 
 Exposé, Show Desktop, Notification Center, and desktop switching — each one key away. Hold Space + M for Mission Control. Comma and period switch desktops. Requires Vim Navigation.

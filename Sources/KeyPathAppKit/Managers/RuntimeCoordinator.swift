@@ -407,6 +407,8 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
                 "🏗️ [RuntimeCoordinator] About to call bootstrapRuleCollections and startEventMonitoring"
             )
             Task {
+                // Read first, so the first config already has the running app's menu.
+                await WindowManagerMenuService.shared.start(manager: ruleCollectionsManager)
                 await ruleCollectionsManager.bootstrap()
                 do {
                     _ = try await configurationService.applyRecoveredDeviceRuntimeRestartIfNeeded(

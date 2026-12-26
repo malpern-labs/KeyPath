@@ -152,7 +152,8 @@ enum KeycapSymbols {
              RuleCollectionIdentifier.vallackNavigation:
             return LayerColors.navigation
         case RuleCollectionIdentifier.windowSnapping,
-             RuleCollectionIdentifier.missionControl:
+             RuleCollectionIdentifier.missionControl,
+             RuleCollectionIdentifier.windowManagerMenu:
             return LayerColors.window
         case RuleCollectionIdentifier.symbolLayer,
              RuleCollectionIdentifier.numpadLayer,

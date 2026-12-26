@@ -4850,6 +4850,9 @@
     "Accidental shortcuts" : {
 
     },
+    "Accordion" : {
+
+    },
     "action" : {
       "comment" : "Window snapping: placeholder for the zone key, as in 'Hold Space → W → action'",
       "localizations" : {
@@ -5808,22 +5811,13 @@
         }
       }
     },
-    "Backs up your rules first" : {
+    "Advanced hold duration" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "先にルールをバックアップします"
-          }
-        }
-      }
-    },
-    "Backups" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "バックアップ"
+            "value" : "長押し時間の詳細設定"
           }
         }
       }
@@ -5838,16 +5832,17 @@
         }
       }
     },
-    "Advanced hold duration" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "長押し時間の詳細設定"
-          }
-        }
-      }
+    "AeroSpace and Spaceman aren’t running. Open one to add its menu to the Leader Key." : {
+
+    },
+    "AeroSpace’s command line tool didn’t answer." : {
+
+    },
+    "AeroSpace’s key-mapping setting moves its shortcuts to other keys, which KeyPath can’t follow yet." : {
+
+    },
+    "AeroSpace’s list of shortcuts has a form KeyPath doesn’t know." : {
+
     },
     "Affected keys: %@" : {
       "extractionState" : "stale",
@@ -7397,6 +7392,16 @@
         }
       }
     },
+    "Backs up your rules first" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先にルールをバックアップします"
+          }
+        }
+      }
+    },
     "Backspace" : {
       "comment" : "Key name\nKey or shortcut label",
       "localizations" : {
@@ -7444,6 +7449,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "バックアップに失敗したため、何も削除されていません。%@"
+          }
+        }
+      }
+    },
+    "Backups" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バックアップ"
           }
         }
       }
@@ -16757,6 +16772,9 @@
         }
       }
     },
+    "Float" : {
+
+    },
     "Fluent" : {
       "comment" : "Vim command mastery tier",
       "localizations" : {
@@ -16784,6 +16802,24 @@
         }
       }
     },
+    "Focus" : {
+
+    },
+    "Focus down" : {
+
+    },
+    "Focus left" : {
+
+    },
+    "Focus next" : {
+
+    },
+    "Focus previous" : {
+
+    },
+    "Focus right" : {
+
+    },
     "focus split left/down/up/right" : {
       "comment" : "Vim command meaning, shown next to its keys",
       "localizations" : {
@@ -16794,6 +16830,9 @@
           }
         }
       }
+    },
+    "Focus up" : {
+
     },
     "Folder" : {
       "comment" : "Launcher target type: a folder",
@@ -16893,6 +16932,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "スムーズなセットアップのため、KeyPathを/Applicationsに移動して再起動してください。"
+          }
+        }
+      }
+    },
+    "For tracking down a problem" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "問題の原因を調べるときに使います"
           }
         }
       }
@@ -17050,6 +17099,9 @@
         }
       }
     },
+    "Full screen" : {
+
+    },
     "Full Vim Modes" : {
       "localizations" : {
         "ja" : {
@@ -17165,26 +17217,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "一般"
-          }
-        }
-      }
-    },
-    "For tracking down a problem" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "問題の原因を調べるときに使います"
-          }
-        }
-      }
-    },
-    "Go back to earlier rules" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "以前のルールに戻します"
           }
         }
       }
@@ -17374,6 +17406,16 @@
         }
       }
     },
+    "Go back to earlier rules" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以前のルールに戻します"
+          }
+        }
+      }
+    },
     "go to def / references" : {
       "comment" : "Vim command meaning, shown next to its keys",
       "localizations" : {
@@ -17431,6 +17473,9 @@
           }
         }
       }
+    },
+    "Go to workspace" : {
+
     },
     "Goes to a layer" : {
       "localizations" : {
@@ -17556,6 +17601,9 @@
           }
         }
       }
+    },
+    "Grow" : {
+
     },
     "Guarded by variable condition (%@) — layer-gated rules not yet supported" : {
       "extractionState" : "stale",
@@ -17899,16 +17947,6 @@
         }
       }
     },
-    "Hold %@ for Navigation. Release it without pressing another key to start a sequence." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@を長押しするとナビゲーションが使えます。他のキーを押さずに離すとシーケンスが始まります。"
-          }
-        }
-      }
-    },
     "Hold %@ → W → %@" : {
       "localizations" : {
         "en" : {
@@ -17942,6 +17980,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@を長押しして離してから、下のキーを入力します。短く押すと通常どおり入力できます。"
+          }
+        }
+      }
+    },
+    "Hold %@ for Navigation. Release it without pressing another key to start a sequence." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を長押しするとナビゲーションが使えます。他のキーを押さずに離すとシーケンスが始まります。"
           }
         }
       }
@@ -22051,6 +22099,18 @@
         }
       }
     },
+    "KeyPath can’t find AeroSpace’s command line tool, “aerospace”, which lists its shortcuts." : {
+
+    },
+    "KeyPath can’t read %@’s shortcuts, so there’s no menu for it." : {
+
+    },
+    "KeyPath can’t read Spaceman’s modifier setting." : {
+
+    },
+    "KeyPath can’t read the Spaceman shortcut “%@”." : {
+
+    },
     "KeyPath can’t safely read your handwritten shortcuts. Check the configuration file before saving." : {
 
     },
@@ -22175,6 +22235,9 @@
         }
       }
     },
+    "KeyPath couldn’t read line %lld of AeroSpace’s settings file, so it can’t tell whether that line moves any keys." : {
+
+    },
     "KeyPath couldn't read the web address in a link from another app." : {
       "localizations" : {
         "ja" : {
@@ -22271,6 +22334,9 @@
         }
       }
     },
+    "KeyPath doesn’t know the Spaceman setting “shortcuts.%@”." : {
+
+    },
     "KeyPath found errors in the configuration:\n\n%@\n\nWhat would you like to do?" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -22364,6 +22430,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "KeyPathキーボードオーバーレイ"
+          }
+        }
+      }
+    },
+    "KeyPath knows the built-in shortcuts of Spaceman %@. You have %@, so some may differ." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "KeyPath knows the built-in shortcuts of Spaceman %1$@. You have %2$@, so some may differ."
           }
         }
       }
@@ -23028,6 +23104,9 @@
         }
       }
     },
+    "Last workspace" : {
+
+    },
     "Latch mode: layer stays active until you switch it off." : {
       "localizations" : {
         "ja" : {
@@ -23605,6 +23684,9 @@
     "Leader Shortcuts" : {
 
     },
+    "Learn AeroSpace or Spaceman with Leader → z" : {
+
+    },
     "Learn More" : {
       "localizations" : {
         "ja" : {
@@ -23861,6 +23943,9 @@
 
     },
     "Lift your hands" : {
+
+    },
+    "Line %lld of Spaceman’s settings file isn’t something KeyPath can read." : {
 
     },
     "line end" : {
@@ -25366,6 +25451,9 @@
         }
       }
     },
+    "Move down" : {
+
+    },
     "Move Down" : {
 
     },
@@ -25421,7 +25509,6 @@
       }
     },
     "Move left" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -25441,7 +25528,6 @@
 
     },
     "Move right" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -25474,6 +25560,9 @@
       }
     },
     "Move to Trash…" : {
+
+    },
+    "Move up" : {
 
     },
     "Move Up" : {
@@ -26046,6 +26135,9 @@
       }
     },
     "Next Word" : {
+
+    },
+    "Next workspace" : {
 
     },
     "next/prev match" : {
@@ -26947,6 +27039,9 @@
           }
         }
       }
+    },
+    "Not shown" : {
+
     },
     "not started" : {
       "comment" : "VoiceOver status value",
@@ -28038,16 +28133,6 @@
         }
       }
     },
-    "Open…" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開く…"
-          }
-        }
-      }
-    },
     "Open System Settings" : {
       "localizations" : {
         "en" : {
@@ -28150,6 +28235,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "セットアップアシスタントを開く"
+          }
+        }
+      }
+    },
+    "Open…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開く…"
           }
         }
       }
@@ -30091,6 +30186,9 @@
       }
     },
     "Previous Word" : {
+
+    },
+    "Previous workspace" : {
 
     },
     "print" : {
@@ -32184,6 +32282,9 @@
         }
       }
     },
+    "Resize" : {
+
+    },
     "Resolve the items below first, or continue knowing the affected shortcuts may not work." : {
       "localizations" : {
         "ja" : {
@@ -32380,16 +32481,6 @@
         }
       }
     },
-    "Restore…" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "復元…"
-          }
-        }
-      }
-    },
     "Restore Configuration?" : {
       "localizations" : {
         "ja" : {
@@ -32472,6 +32563,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ルールとランタイムが一緒に更新されるよう、このバックアップは設定から復元してください。"
+          }
+        }
+      }
+    },
+    "Restore…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "復元…"
           }
         }
       }
@@ -34483,6 +34584,27 @@
         }
       }
     },
+    "Send to next workspace" : {
+
+    },
+    "Send to next workspace and follow" : {
+
+    },
+    "Send to previous workspace" : {
+
+    },
+    "Send to previous workspace and follow" : {
+
+    },
+    "Send to workspace" : {
+
+    },
+    "Send to workspace %@" : {
+
+    },
+    "Send to workspace %@ and follow" : {
+
+    },
     "sends" : {
       "localizations" : {
         "ja" : {
@@ -35117,6 +35239,9 @@
         }
       }
     },
+    "Shortcuts in the menu" : {
+
+    },
     "Shortcuts That Open or Run Something" : {
       "localizations" : {
         "ja" : {
@@ -35589,6 +35714,9 @@
         }
       }
     },
+    "Shrink" : {
+
+    },
     "Silent typing" : {
       "localizations" : {
         "ja" : {
@@ -35660,42 +35788,12 @@
       }
     },
     "Simulator" : {
-      "comment" : "Settings section for the key simulator\nWindow title",
+      "comment" : "Window title",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "シミュレータ"
-          }
-        }
-      }
-    },
-    "Trigger keys from other apps" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "他のアプリからキーを実行します"
-          }
-        }
-      }
-    },
-    "Test keys without typing" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "実際に入力せずにキーを試します"
-          }
-        }
-      }
-    },
-    "Simulator, logs, backups and uninstall" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "シミュレータ、ログ、バックアップ、アンインストール"
           }
         }
       }
@@ -35770,6 +35868,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "シミュレータは機能フラグにより無効になっています"
+          }
+        }
+      }
+    },
+    "Simulator, logs, backups and uninstall" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シミュレータ、ログ、バックアップ、アンインストール"
           }
         }
       }
@@ -36158,6 +36266,9 @@
           }
         }
       }
+    },
+    "Spaceman’s shortcuts follow your keyboard’s language, and KeyPath can show them only for a US keyboard." : {
+
     },
     "Spaces" : {
       "comment" : "Window snapping card: move windows between macOS Spaces",
@@ -36949,6 +37060,9 @@
           }
         }
       }
+    },
+    "Switch direction" : {
+
     },
     "Switch to %@" : {
       "localizations" : {
@@ -38181,6 +38295,16 @@
         }
       }
     },
+    "Test keys without typing" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実際に入力せずにキーを試します"
+          }
+        }
+      }
+    },
     "Test this virtual key" : {
       "localizations" : {
         "ja" : {
@@ -38754,6 +38878,9 @@
           }
         }
       }
+    },
+    "The menu lists shortcuts that use %@, alone or with Shift or Control. These use other keys." : {
+
     },
     "The operation timed out" : {
       "localizations" : {
@@ -39589,6 +39716,9 @@
         }
       }
     },
+    "Tiles" : {
+
+    },
     "Time" : {
       "localizations" : {
         "ja" : {
@@ -40222,6 +40352,16 @@
         }
       }
     },
+    "Trigger keys from other apps" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "他のアプリからキーを実行します"
+          }
+        }
+      }
+    },
     "Trigger Mode" : {
       "localizations" : {
         "ja" : {
@@ -40692,6 +40832,9 @@
         }
       }
     },
+    "Turn this on to let KeyPath read your window manager’s settings file and show its shortcuts." : {
+
+    },
     "Turn your right hand into a numpad" : {
       "localizations" : {
         "ja" : {
@@ -41125,16 +41268,6 @@
         }
       }
     },
-    "Uninstall…" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アンインストール…"
-          }
-        }
-      }
-    },
     "Uninstall KeyPath?" : {
       "localizations" : {
         "en" : {
@@ -41157,6 +41290,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "アンインストールには設定のバックアップが必要で、共有システムコンポーネントは削除されません。"
+          }
+        }
+      }
+    },
+    "Uninstall…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アンインストール…"
           }
         }
       }
@@ -41717,6 +41860,9 @@
           }
         }
       }
+    },
+    "Use AeroSpace or Spaceman? Leader → Z lists the shortcuts you have set up there. Press a key to use one, and see the full shortcut beside it, so you soon won’t need the list. The menu is there only while the app is running.\n\nTo do this, KeyPath reads the window manager’s settings file on this Mac. It never changes it." : {
+
     },
     "Use both Shift keys for Caps Word?" : {
 
@@ -42422,16 +42568,6 @@
         }
       }
     },
-    "What shortcuts may run" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ショートカットが実行できるもの"
-          }
-        }
-      }
-    },
     "Virtual keys are disabled by feature flag." : {
       "localizations" : {
         "ja" : {
@@ -42730,6 +42866,16 @@
     "What gets in your way?" : {
 
     },
+    "What shortcuts may run" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ショートカットが実行できるもの"
+          }
+        }
+      }
+    },
     "What this shortcut does (optional)" : {
       "localizations" : {
         "ja" : {
@@ -42970,6 +43116,15 @@
           }
         }
       }
+    },
+    "Window manager" : {
+
+    },
+    "Window Manager" : {
+
+    },
+    "Window Manager Shortcuts" : {
+
     },
     "Window Navigation" : {
       "localizations" : {
@@ -43224,6 +43379,9 @@
           }
         }
       }
+    },
+    "Workspace %@" : {
+
     },
     "Would do: %@" : {
       "localizations" : {

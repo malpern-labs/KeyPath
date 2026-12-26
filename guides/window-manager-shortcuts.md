@@ -1,0 +1,55 @@
+---
+layout: default
+title: "Learn Your Window Manager's Shortcuts"
+description: "See and use AeroSpace's or Spaceman's own shortcuts from the Leader Key"
+theme: parchment
+header_image: header-leader-key.jpg
+permalink: /guides/window-manager-shortcuts/
+---
+
+
+# Learn Your Window Manager's Shortcuts
+
+AeroSpace and Spaceman arrange your windows from the keyboard, once you know the shortcuts. KeyPath can list the ones you have set up, let you use them from the list, and show the full shortcut beside each, so you soon won't need it.
+
+This is separate from [Window Snapping]({{ '/guides/window-management/' | relative_url }}), which is KeyPath's own way to place windows.
+
+---
+
+## Turn It On
+
+1. Open **Settings → Rules**
+2. Turn on **Window Manager Shortcuts**
+
+Turning it on lets KeyPath read your window manager's settings file on this Mac. KeyPath never changes that file. If you have no Leader key yet, KeyPath offers to add one.
+
+---
+
+## Use the Menu
+
+1. Open AeroSpace or Spaceman
+2. Hold your Leader key (Space by default) and press **Z**
+3. Press a key from the list
+
+The menu key is the app's own shortcut without the modifier that most of its shortcuts share. In AeroSpace that's usually Option:
+
+| In the app | In the menu | What it does |
+|------------|-------------|--------------|
+| ⌥H | H | Focus left |
+| ⌥⇧H | ⇧H | Move left |
+| ⌥3 | 3 | Workspace 3 |
+
+When you're ready, skip the menu and press the full shortcut.
+
+The menu is there only while the app is running. If both are running, you get the one you opened last. When you change your shortcuts, the menu follows.
+
+---
+
+## If Something Is Missing
+
+Open **Window Manager Shortcuts** in **Settings → Rules**. It says which app KeyPath found, how many shortcuts are in the menu, and how many it couldn't include.
+
+- **Not shown.** A shortcut that uses a different modifier, Escape, or a number pad key can't go in the menu. It still works in the app.
+- **Can't read the shortcuts.** KeyPath says why, and shows no menu rather than guess.
+- **AeroSpace** needs its command line tool, `aerospace`, which Homebrew installs with the app. Another key-mapping preset, such as Dvorak, isn't supported yet.
+- **Spaceman** needs a US keyboard layout for now. KeyPath knows the built-in shortcuts of Spaceman 0.3.11, and tells you if you have another version.

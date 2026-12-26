@@ -237,6 +237,8 @@ extension PackDetailView {
                     )
                 }
             }
+        } else if pack.id == PackRegistry.windowManagerMenu.id {
+            embeddedEditor { WindowManagerStatusBlock() }
         } else if pack.id == PackRegistry.kindaVim.id {
             embeddedEditor { KindaVimStatusBlock() }
         } else if pack.id == PackRegistry.keystrokeHistory.id {
