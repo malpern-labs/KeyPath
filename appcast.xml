@@ -20,6 +20,54 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         -->
         <!-- Releases go here (newest first) -->
         <item>
+            <title>1.6.0</title>
+            <pubDate>Fri, 25 Dec 2026 19:31:37 -0800</pubDate>
+            <link>https://keypath-app.com</link>
+            <sparkle:fullReleaseNotesLink>https://github.com/malpern-labs/KeyPath/releases/tag/v1.6.0</sparkle:fullReleaseNotesLink>
+            <sparkle:phasedRolloutInterval>86400</sparkle:phasedRolloutInterval>
+            <sparkle:version>17</sparkle:version>
+            <sparkle:shortVersionString>1.6.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
+            <description><![CDATA[<style>
+    :root { color-scheme: light dark; }
+    body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; font-size: 13px; line-height: 1.6; padding: 8px; }
+    h2 { font-size: 18px; margin: 0 0 8px; }
+    h3 { font-size: 13px; margin: 14px 0 2px; }
+    p { margin: 6px 0; }
+</style>
+
+<h2>KeyPath 1.6</h2>
+<p>You only have so many keys, and even fewer spare brain cells for remembering what they do. This one’s for both.</p>
+
+<h3>One key to start them all</h3>
+<p>Choose a Leader key, then spell out what you want. Add the ready-made Editing group and Leader, E, C copies, while Leader, E, V pastes. E is for Editing, so there’s a fighting chance you’ll remember it.</p>
+
+<h3>Forgot the next key? Just hesitate</h3>
+<p>Pause partway through and a small list, the shortcut HUD, shows the keys you can press next. Wander through it with the arrow keys, press Return to choose, or press Esc and pretend it never happened. If you know the way, type straight through. KeyPath won’t make you wait for the list.</p>
+
+<h3>Grow your own shortcut tree</h3>
+<p>The new tree editor shows every Leader shortcut in one place. Group them, search them, or drag a whole branch somewhere better. Undo has your back. Try It lets you rehearse a path without running anything, so practicing Paste won’t paste. Find it in Settings → Rules → Sequences → Edit Tree.</p>
+
+<h3>Home Row Mods, one step at a time</h3>
+<p>Start with just Command and add more keys when your fingers are ready. Once you’re using Full Home Row on US QWERTY, Tune Typing helps you find timing that suits the way you type.</p>
+
+<h3>Moving from Karabiner-Elements?</h3>
+<p>Bring more of your setup with you: layers you hold, rules for a single app, and left Command shortcuts that type a different letter or number.</p>
+
+<h3>Why your shortcuts nap in password fields</h3>
+<p>macOS keeps your original keys there, for good reason. KeyPath now says so beside the field the first few times, and the menu bar shows Paused by macOS until remapping is back.</p>
+
+<h3>Better at getting back up</h3>
+<p>If macOS briefly stops keyboard capture, remapping now restarts by itself.</p>
+
+<h3>If you already use Sequences</h3>
+<p>Sequences now start with your Leader key. With Space, hold it and release it on its own, then type the path. Ones you saved in 1.5.2 had no effect before and work now: Space, W becomes Leader, W.</p>
+<p>Caps Lock keyboard options and Caps Word have moved to Settings → Rules.</p>
+<p>If you might go back to 1.5.2, make a backup before you update.</p>
+]]></description>
+            <enclosure url="https://github.com/malpern-labs/KeyPath/releases/download/v1.6.0/KeyPath-1.6.0.zip" length="58824314" type="application/octet-stream" sparkle:edSignature="2TU1IZ68Ls+KMWPDm7xCHrczU9cGaSx2j+j+QgDY44F6qVVRkzgQ5bLhWgjYpkG6vZMBtqNWZ0VoNkq9imWbDg=="/>
+        </item>
+        <item>
             <title>1.5.2</title>
             <pubDate>Sun, 13 Dec 2026 11:50:50 -0800</pubDate>
             <link>https://keypath-app.com</link>
@@ -230,6 +278,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: n2UW2B1xAADDW69lU0gTRx3kudmI/j16OA6gxUyvgBhN2j48by/mQzMVayIG5SGCXOqSuYv62ejKTeTcBQINAQ==
-length: 15010
+edSignature: 8UtU08kFLHRngpQtEicir3vOvRm5r2etHvUFDbxFT4cV8uU1Ft1tuoDqZjcO93AbV8CxGHXfBcutZvlo4P7lAg==
+length: 18479
 -->

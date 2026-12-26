@@ -104,14 +104,14 @@ public struct SystemActionInfo: Equatable, Hashable, Identifiable, Sendable {
         SystemActionInfo(id: "brightness-down", name: String(localized: "Brightness Down", comment: "System action or shortcut name"), sfSymbol: "sun.min",
                          output: .hidKeycode("brdown", simulatorName: "BrightnessDown")),
 
-        SystemActionInfo(id: "cut", name: String(localized: "Cut", comment: "System action or shortcut name"), sfSymbol: "scissors", output: .modifierCombo("C-x")),
-        SystemActionInfo(id: "copy", name: String(localized: "Copy", comment: "System action or shortcut name"), sfSymbol: "doc.on.doc", output: .modifierCombo("C-c")),
-        SystemActionInfo(id: "paste", name: String(localized: "Paste", comment: "System action or shortcut name"), sfSymbol: "doc.on.clipboard", output: .modifierCombo("C-v")),
-        SystemActionInfo(id: "undo", name: String(localized: "Undo", comment: "System action or shortcut name"), sfSymbol: "arrow.uturn.backward", output: .modifierCombo("C-z")),
-        SystemActionInfo(id: "redo", name: String(localized: "Redo", comment: "System action or shortcut name"), sfSymbol: "arrow.uturn.forward", output: .modifierCombo("C-S-z")),
-        SystemActionInfo(id: "select-all", name: String(localized: "Select All", comment: "System action or shortcut name"), sfSymbol: "selection.pin.in.out", output: .modifierCombo("C-a")),
-        SystemActionInfo(id: "save", name: String(localized: "Save", comment: "System action or shortcut name"), sfSymbol: "square.and.arrow.down", output: .modifierCombo("C-s")),
-        SystemActionInfo(id: "find", name: String(localized: "Find", comment: "System action or shortcut name"), sfSymbol: "magnifyingglass", output: .modifierCombo("C-f")),
+        SystemActionInfo(id: "cut", name: String(localized: "Cut", comment: "System action or shortcut name"), sfSymbol: "scissors", output: .modifierCombo("M-x")),
+        SystemActionInfo(id: "copy", name: String(localized: "Copy", comment: "System action or shortcut name"), sfSymbol: "doc.on.doc", output: .modifierCombo("M-c")),
+        SystemActionInfo(id: "paste", name: String(localized: "Paste", comment: "System action or shortcut name"), sfSymbol: "doc.on.clipboard", output: .modifierCombo("M-v")),
+        SystemActionInfo(id: "undo", name: String(localized: "Undo", comment: "System action or shortcut name"), sfSymbol: "arrow.uturn.backward", output: .modifierCombo("M-z")),
+        SystemActionInfo(id: "redo", name: String(localized: "Redo", comment: "System action or shortcut name"), sfSymbol: "arrow.uturn.forward", output: .modifierCombo("M-S-z")),
+        SystemActionInfo(id: "select-all", name: String(localized: "Select All", comment: "System action or shortcut name"), sfSymbol: "selection.pin.in.out", output: .modifierCombo("M-a")),
+        SystemActionInfo(id: "save", name: String(localized: "Save", comment: "System action or shortcut name"), sfSymbol: "square.and.arrow.down", output: .modifierCombo("M-s")),
+        SystemActionInfo(id: "find", name: String(localized: "Find", comment: "System action or shortcut name"), sfSymbol: "magnifyingglass", output: .modifierCombo("M-f")),
 
         SystemActionInfo(id: "word-left", name: String(localized: "Word Left", comment: "System action or shortcut name"), sfSymbol: "arrow.left.to.line",
                          output: .modifierCombo("A-left")),
@@ -152,6 +152,20 @@ public struct SystemActionInfo: Equatable, Hashable, Identifiable, Sendable {
         SystemActionInfo(id: "close-tab", name: String(localized: "Close Tab", comment: "System action or shortcut name"), sfSymbol: "xmark.square",
                          output: .modifierCombo("M-w")),
     ]
+
+    /// Older versions saved Cut, Copy, Paste and the other edit actions with Control.
+    /// Picking one from the list also noted its name ("Copy [base layer]"), which tells it
+    /// apart from a Control shortcut someone recorded on purpose. Only the first is upgraded.
+    static func upgradingEditShortcut(_ saved: KeyAction, notes: String?) -> KeyAction {
+        guard case let .keystroke(key) = saved, key.hasPrefix("C-"), let notes else { return saved }
+        let upgraded = "M-" + key.dropFirst(2)
+        let picked = allActions.contains { action in
+            action.kanataOutput == upgraded
+                && [action.name, action.id.replacingOccurrences(of: "-", with: " ").capitalized]
+                .contains { notes.hasPrefix($0 + " [") }
+        }
+        return picked ? .keystroke(key: upgraded) : saved
+    }
 
     /// Look up a SystemActionInfo by its kanata output, id, display name,
     /// simulator name, modifier combo, or raw `(push-msg "system:...")` string.

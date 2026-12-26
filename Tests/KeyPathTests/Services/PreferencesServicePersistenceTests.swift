@@ -269,6 +269,16 @@ final class PreferencesServicePersistenceTests: XCTestCase {
         XCTAssertFalse(makePreferences().overlayHidesActionLegends)
     }
 
+    func testSecureInputBadgePreferencesPersist() {
+        let prefs = makePreferences()
+        XCTAssertFalse(prefs.alwaysShowSecureInputBadge)
+        XCTAssertEqual(prefs.secureInputBadgeCount, 0)
+        prefs.alwaysShowSecureInputBadge = true
+        prefs.secureInputBadgeCount = 2
+        XCTAssertTrue(makePreferences().alwaysShowSecureInputBadge)
+        XCTAssertEqual(makePreferences().secureInputBadgeCount, 2)
+    }
+
     func testHintPreferencesPersistIndependentlyOfTheLeaderAndTemporaryExclusions() {
         let writer = makePreferences()
         XCTAssertTrue(writer.showSequenceHints)

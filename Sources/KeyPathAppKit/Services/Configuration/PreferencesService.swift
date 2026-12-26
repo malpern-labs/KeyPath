@@ -304,6 +304,15 @@ final class PreferencesService: Sendable {
 
     // MARK: - Context HUD Configuration
 
+    /// Keeps the password field badge coming back after its first few appearances.
+    var alwaysShowSecureInputBadge: Bool {
+        didSet { defaults.set(alwaysShowSecureInputBadge, forKey: Keys.alwaysShowSecureInputBadge) }
+    }
+
+    var secureInputBadgeCount: Int {
+        didSet { defaults.set(secureInputBadgeCount, forKey: Keys.secureInputBadgeCount) }
+    }
+
     var showSequenceHints: Bool {
         didSet { defaults.set(showSequenceHints, forKey: Keys.showSequenceHints) }
     }
@@ -440,6 +449,8 @@ final class PreferencesService: Sendable {
         static let overlayHidesActionLegends = "KeyPath.Overlay.HidesActionLegends"
         static let overlayFadesWhenIdle = "KeyPath.Overlay.FadesWhenIdle"
         static let showSequenceHints = "KeyPath.Hints.ShowSequences"
+        static let alwaysShowSecureInputBadge = "KeyPath.SecureInput.AlwaysShowBadge"
+        static let secureInputBadgeCount = "KeyPath.SecureInput.BadgeCount"
         static let hintDelay = "KeyPath.Hints.DelayMs"
         static let overlayHiddenHintShowCount = "KeyPath.Education.OverlayHiddenHintShowCount"
         static let overlaySuppressedBundleIDs = "KeyPath.Overlay.SuppressedBundleIDs"
@@ -516,6 +527,8 @@ final class PreferencesService: Sendable {
         overlayHidesActionLegends = defaults.bool(forKey: Keys.overlayHidesActionLegends)
         overlayFadesWhenIdle = defaults.object(forKey: Keys.overlayFadesWhenIdle) as? Bool
             ?? Defaults.overlayFadesWhenIdle
+        alwaysShowSecureInputBadge = defaults.bool(forKey: Keys.alwaysShowSecureInputBadge)
+        secureInputBadgeCount = max(0, defaults.integer(forKey: Keys.secureInputBadgeCount))
         showSequenceHints = defaults.object(forKey: Keys.showSequenceHints) as? Bool ?? true
         hintDelay = (defaults.object(forKey: Keys.hintDelay) as? Int).flatMap(HintDelay.init(rawValue:)) ?? .standard
 

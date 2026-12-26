@@ -59,21 +59,9 @@ struct ExtraAppCopiesView: View {
     private func remove(_ extras: [String]) async {
         removing = true
         defer { removing = false }
-        let manager = Foundation.FileManager()
-        var removed = 0
-        var failed: [URL] = []
-        for path in extras where manager.fileExists(atPath: path) {
-            let url = URL(fileURLWithPath: path)
-            do {
-                try manager.trashItem(at: url, resultingItemURL: nil)
-                removed += 1
-            } catch {
-                AppLogger.shared.log("⚠️ [ExtraAppCopies] Could not trash \(path): \(error)")
-                failed.append(url)
-            }
-        }
+        let (removed, failed) = await DuplicateAppDetector.moveToTrash(extras)
         // Spotlight can still list a copy that has just been moved.
-        copies = await services.scanForDuplicateApps().filter { manager.fileExists(atPath: $0) }
+        copies = await services.scanForDuplicateApps().filter { Foundation.FileManager().fileExists(atPath: $0) }
         if !failed.isEmpty {
             NSWorkspace.shared.activateFileViewerSelecting(failed)
             toasts.showError(String(localized: "Some copies couldn’t be moved. Remove them in Finder."))

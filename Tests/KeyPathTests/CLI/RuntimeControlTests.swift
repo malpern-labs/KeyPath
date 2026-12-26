@@ -50,6 +50,35 @@ final class RuntimeControlTests: XCTestCase {
         XCTAssertEqual(seen, [.status, .stop])
     }
 
+    /// A command that gave up while the app was busy. Answering it ended the app
+    /// with SIGPIPE, and carrying it out late would surprise whoever cancelled it.
+    func testARequestWhoseSenderHasGoneIsDroppedAndTheAppKeepsServing() async throws {
+        var seen: [RuntimeControl.Operation] = []
+        server.start(directory: directory) { request in
+            seen.append(request.operation)
+            return self.response(request.operation, state: .running)
+        }
+        // This test holds the main actor, so the request waits until the sender is gone.
+        let client = socket(AF_UNIX, SOCK_STREAM, 0)
+        var address = try RuntimeControl.makeAddress(socketPath)
+        let connected = withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                connect(client, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+            }
+        }
+        XCTAssertEqual(connected, 0)
+        var request = try JSONEncoder().encode(RuntimeControl.Request(operation: .stop))
+        request.append(0x0A)
+        try RuntimeControl.writeAll(client, request)
+        close(client)
+
+        for _ in 0 ..< 3 {
+            let answer = try await send(.status)
+            XCTAssertEqual(answer.state, .running)
+        }
+        XCTAssertEqual(seen, [.status, .status, .status])
+    }
+
     func testSocketIsPrivateToThisUser() {
         server.start(directory: directory) { self.response($0.operation, state: .running) }
         var info = stat()

@@ -32,4 +32,15 @@ final class DriverlessSettingsStatusTests: XCTestCase {
         XCTAssertEqual(service?.message, "Turned off")
         XCTAssertNotEqual(service?.status, .failed)
     }
+
+    func testPausedByMacOSIsNotAFaultOrASetupProblem() {
+        let service = SettingsSystemStatusRowsBuilder.rows(
+            wizardSystemState: .serviceNotRunning, wizardIssues: [], systemContext: nil, pausedByMacOS: true
+        ).first
+        XCTAssertEqual(service?.status, .notStarted)
+        XCTAssertEqual(service?.message, "Paused by macOS")
+        XCTAssertEqual(MenuBarController.Status.resolve(pausedByMacOS: true, healthy: false), .pausedByMacOS)
+        XCTAssertEqual(MenuBarController.Status.resolve(pausedByMacOS: false, healthy: false), .needsSetup)
+        XCTAssertEqual(MenuBarController.Status.resolve(pausedByMacOS: false, healthy: true), .running)
+    }
 }

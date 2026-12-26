@@ -742,7 +742,7 @@ public enum PackRegistry {
             PackBindingTemplate(input: "j+k", output: "up", title: "J+K → Up"),
             PackBindingTemplate(input: "k+l", output: "down", title: String(localized: "K+L → Down")),
             PackBindingTemplate(input: "a+s", output: "bspc", title: String(localized: "A+S → Backspace")),
-            PackBindingTemplate(input: "e+r", output: "C-z", title: String(localized: "E+R → Undo")),
+            PackBindingTemplate(input: "e+r", output: "M-z", title: String(localized: "E+R → Undo")),
         ],
         associatedCollectionID: RuleCollectionIdentifier.chordGroups
     )

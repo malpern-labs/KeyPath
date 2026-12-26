@@ -254,7 +254,7 @@ struct ChordEditorDialog: View {
                 Text("Kanata expression:")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                TextField("C-x", text: $customOutput)
+                TextField("M-x", text: $customOutput)
                     .textFieldStyle(.roundedBorder)
                     .font(.body.monospaced())
                     .onChange(of: customOutput) { _, newValue in

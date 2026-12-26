@@ -231,13 +231,13 @@ public extension KeyAction {
 
     private static func resolveRawKanata(_ expr: String) -> DisplayInfo? {
         switch expr.lowercased() {
-        case "c-x": return DisplayInfo(label: String(localized: "Cut", comment: "Key or shortcut label"), icon: "scissors")
-        case "c-c": return DisplayInfo(label: String(localized: "Copy", comment: "Key or shortcut label"), icon: "doc.on.doc")
-        case "c-v": return DisplayInfo(label: String(localized: "Paste", comment: "Key or shortcut label"), icon: "doc.on.clipboard")
-        case "c-z": return DisplayInfo(label: String(localized: "Undo", comment: "Key or shortcut label"), icon: "arrow.uturn.backward")
-        case "c-y", "c-s-z": return DisplayInfo(label: String(localized: "Redo", comment: "Key or shortcut label"), icon: "arrow.uturn.forward")
-        case "c-a": return DisplayInfo(label: String(localized: "Select All", comment: "Key or shortcut label"), icon: "selection.pin.in.out")
-        case "c-s": return DisplayInfo(label: String(localized: "Save", comment: "Key or shortcut label"), icon: "square.and.arrow.down")
+        case "m-x": return DisplayInfo(label: String(localized: "Cut", comment: "Key or shortcut label"), icon: "scissors")
+        case "m-c": return DisplayInfo(label: String(localized: "Copy", comment: "Key or shortcut label"), icon: "doc.on.doc")
+        case "m-v": return DisplayInfo(label: String(localized: "Paste", comment: "Key or shortcut label"), icon: "doc.on.clipboard")
+        case "m-z": return DisplayInfo(label: String(localized: "Undo", comment: "Key or shortcut label"), icon: "arrow.uturn.backward")
+        case "m-s-z", "s-m-z": return DisplayInfo(label: String(localized: "Redo", comment: "Key or shortcut label"), icon: "arrow.uturn.forward")
+        case "m-a": return DisplayInfo(label: String(localized: "Select All", comment: "Key or shortcut label"), icon: "selection.pin.in.out")
+        case "m-s": return DisplayInfo(label: String(localized: "Save", comment: "Key or shortcut label"), icon: "square.and.arrow.down")
         default:
             if let action = SystemActionInfo.find(byOutput: expr) {
                 return DisplayInfo(label: action.name, icon: action.sfSymbol)

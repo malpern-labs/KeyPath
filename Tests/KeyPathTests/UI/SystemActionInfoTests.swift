@@ -24,7 +24,7 @@ final class SystemActionInfoTests: XCTestCase {
         BackendCapabilityProfile.$testOverride.withValue(BackendCapabilityProfile { _ in nil }) {
             let unsupported = Set(SystemActionInfo.allActions.filter { !$0.isSupportedInDriverlessSession }.map(\.id))
             XCTAssertEqual(unsupported, ["play-pause", "next-track", "prev-track", "mute", "volume-up", "volume-down", "brightness-up", "brightness-down"])
-            for output in ["home", "end", "del", "spotlight", "C-c"] {
+            for output in ["home", "end", "del", "spotlight", "M-c"] {
                 XCTAssertEqual(SystemActionInfo.find(byOutput: output)?.isSupportedInDriverlessSession, true, output)
             }
             XCTAssertFalse(FunctionKeyMode.media.isSupportedInDriverlessSession)
@@ -244,13 +244,75 @@ final class SystemActionInfoTests: XCTestCase {
     }
 
     func testFindByModifierCombo_cut() {
-        let result = SystemActionInfo.find(byOutput: "C-x")
+        let result = SystemActionInfo.find(byOutput: "M-x")
         XCTAssertEqual(result?.id, "cut")
     }
 
     func testFindByModifierCombo_redo() {
-        let result = SystemActionInfo.find(byOutput: "C-S-z")
+        let result = SystemActionInfo.find(byOutput: "M-S-z")
         XCTAssertEqual(result?.id, "redo")
+    }
+
+    /// macOS edits with Command. These once sent Control, which does nothing useful.
+    func testEditingActionsAndPresetsSendCommand() {
+        let expected = ["cut": "M-x", "copy": "M-c", "paste": "M-v", "undo": "M-z", "redo": "M-S-z",
+                        "select-all": "M-a", "save": "M-s", "find": "M-f"]
+        for (id, output) in expected {
+            XCTAssertEqual(SystemActionInfo.allActions.first { $0.id == id }?.kanataOutput, output, id)
+            if id != "find" {
+                XCTAssertNotNil(KeyAction.rawKanata(output).commonDisplayInfo, id)
+            }
+        }
+        XCTAssertNil(SystemActionInfo.find(byOutput: "C-c"), "Control-C is not Copy on a Mac")
+
+        let undo = PackRegistry.chordGroups.bindings.first { $0.input == "e+r" }
+        XCTAssertEqual(undo?.output, "M-z")
+        let chords = ChordGroupsConfig.benVallackPreset.groups.flatMap(\.chords)
+        XCTAssertEqual(chords.first { $0.keys == ["s", "d", "f"] }?.action, .rawKanata("M-x"))
+        XCTAssertEqual(chords.first { $0.keys == ["e", "r"] }?.action, .rawKanata("M-z"))
+    }
+
+    func testSavedPresetChordsMoveToCommandAndOtherControlShortcutsStay() throws {
+        var saved = ChordGroupsConfig.benVallackPreset
+        let own = ChordDefinition(id: UUID(), keys: ["w", "e"], action: .rawKanata("C-x"))
+        for group in saved.groups.indices {
+            for chord in saved.groups[group].chords.indices {
+                switch saved.groups[group].chords[chord].action {
+                case .rawKanata("M-x"): saved.groups[group].chords[chord].action = .rawKanata("C-x")
+                case .rawKanata("M-z"): saved.groups[group].chords[chord].action = .rawKanata("C-z")
+                default: break
+                }
+            }
+        }
+        saved.groups[1].chords.append(own)
+
+        let loaded = try JSONDecoder().decode(ChordGroupsConfig.self, from: JSONEncoder().encode(saved))
+
+        var expected = ChordGroupsConfig.benVallackPreset
+        expected.groups[1].chords.append(own)
+        XCTAssertEqual(loaded, expected)
+    }
+
+    func testSavedPickedEditActionsMoveToCommandAndRecordedControlShortcutsStay() throws {
+        func reload(_ output: String, notes: String?, device: Bool = false) throws -> CustomRule {
+            // On one device only, the rule's own action is its input: other keyboards are unchanged.
+            var rule = CustomRule(input: device ? output : "f1", action: .keystroke(key: output))
+            rule.notes = notes
+            if device {
+                rule.deviceOverrides = [DeviceKeyOverride(deviceHash: "test", output: .keystroke(key: output), behavior: nil)]
+            }
+            return try JSONDecoder().decode(CustomRule.self, from: JSONEncoder().encode(rule))
+        }
+
+        XCTAssertEqual(try reload("C-c", notes: "Copy [base layer]").action, .keystroke(key: "M-c"))
+        XCTAssertEqual(try reload("C-S-z", notes: "Redo [nav layer]").action, .keystroke(key: "M-S-z"))
+        XCTAssertEqual(try reload("C-a", notes: "Select All [base layer]").action, .keystroke(key: "M-a"))
+        let oneKeyboard = try reload("C-c", notes: "Copy [base layer]", device: true)
+        XCTAssertEqual(oneKeyboard.deviceOverrides?.first?.output, .keystroke(key: "M-c"))
+        XCTAssertEqual(oneKeyboard.action, .keystroke(key: "C-c"))
+        XCTAssertEqual(try reload("C-c", notes: "Created via Mapper [base layer]").action, .keystroke(key: "C-c"))
+        XCTAssertEqual(try reload("C-c", notes: nil).action, .keystroke(key: "C-c"))
+        XCTAssertEqual(try reload("C-k", notes: "Kill Line [base layer]").action, .keystroke(key: "C-k"))
     }
 
     // MARK: - All Actions Coverage
