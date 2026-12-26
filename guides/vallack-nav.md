@@ -150,11 +150,11 @@ These three are designed to work as a system. Installing the pack enables all th
 
 ---
 
-## Installing
+## Turning it on
 
-1. Open the **Pack Gallery**
-2. Find **Home Row Navigation System** and click **Install**
-3. If a shortcut conflicts with the new setup, review it before installing. The pack turns off Home Row Arrows automatically. If you’ve customized an active collection that the pack configures, KeyPath asks whether to keep your settings or use the recommended ones.
+1. Open **Settings → Rules**
+2. Find **Home Row Navigation System** and turn on its switch
+3. If a shortcut conflicts with the new setup, KeyPath asks you to review it first. The pack turns off Home Row Arrows automatically. If you’ve customized an active collection that the pack configures, KeyPath asks whether to keep your settings or use the recommended ones.
 
 Or from the command line:
 

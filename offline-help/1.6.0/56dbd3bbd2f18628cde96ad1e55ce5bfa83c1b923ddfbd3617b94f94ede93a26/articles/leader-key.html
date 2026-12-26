@@ -1,0 +1,65 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src file: data:; style-src file: 'unsafe-inline'; font-src file:; base-uri 'none'; form-action 'none'"><title>Choose Your Leader Key</title><link rel="stylesheet" href="../assets/help-theme.css"></head><body><p><img class="help-img" src="../assets/header-leader-key.jpg" alt="Guide illustration" /></p>
+<h1 id="choose-your-leader-key">Choose Your Leader Key</h1>
+<p>A <strong>Leader</strong> is one key you choose to start shortcuts. For example, you can use <strong>Leader → E → C</strong> for Copy and <strong>Leader → E → V</strong> for Paste. You only have to remember <strong>E</strong> for Editing. Pause there and KeyPath shows you the choices.</p>
+<h2 id="choose-a-key">Choose a key</h2>
+<p>Open <strong>Settings → Rules → Leader Key</strong>. Turn it on and choose a key. KeyPath starts with <strong>Space</strong> selected. You can change it later without rebuilding any shortcuts.</p>
+<table>
+<thead>
+<tr>
+<th>If you want to…</th>
+<th>Choose</th>
+<th>To start a shortcut</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Keep a thumb on Space</td>
+<td><strong>Space</strong></td>
+<td>Hold it until Navigation activates, then release it on its own. A quick tap types a space.</td>
+</tr>
+<tr>
+<td>Leave Space alone</td>
+<td><strong>Tab</strong> or <strong>Backtick</strong></td>
+<td>Hold and release it on its own. A quick tap still types Tab or a backtick.</td>
+</tr>
+<tr>
+<td>Start with a single tap</td>
+<td><strong>Right Control</strong>, <strong>Right Option</strong> or <strong>Caps Lock</strong></td>
+<td>Tap and release it. This takes over that key’s usual function.</td>
+</tr>
+</tbody>
+</table>
+<p>If you use <strong>Caps Lock Remap</strong> for Escape or Hyper, choose another Leader. The two rules need the same physical key.</p>
+<h2 id="try-copy-paste-and-undo">Try Copy, Paste and Undo</h2>
+<ol type="1">
+<li>In <strong>Settings → Rules</strong>, find <strong>Sequences</strong> and click <strong>Edit Tree…</strong> to open <strong>Leader Shortcuts</strong>.</li>
+<li>In an empty tree, choose <strong>Editing</strong>. Expand <strong>E</strong> and select <strong>C</strong>. The preview on the right highlights <strong>Copy</strong>. If you already have a tree, <a href="help://sequences">add a group or shortcut</a> instead.</li>
+<li>Click <strong>Try It</strong>. Type <strong>E</strong> and then <strong>C</strong> without pressing Leader. Practice starts just after Leader and leaves your clipboard alone. Press <strong>Esc</strong> to finish.</li>
+<li>Click <strong>Save</strong> and make sure <strong>Sequences</strong> is on. In a document, select some text, start with your Leader and type <strong>E</strong>, then <strong>C</strong>.</li>
+</ol>
+<p><img class="help-img" src="../assets/leader-tree-editing.png" alt="Screenshot of the Leader Shortcuts tree with Editing expanded, Copy selected and the matching preview on the right" /></p>
+<p>The example also has Navigation and Window Management linked below Editing. You can use the Editing shortcuts on their own.</p>
+<h2 id="type-from-memory-or-pause-for-help">Type from memory or pause for help</h2>
+<p><strong>Leader starts the path.</strong> There’s no separate sequence key to press. With Space, hold it, release it, then type <strong>E → C</strong>. With Right Control, tap it and type <strong>E → C</strong>. Press the letters one at a time.</p>
+<p>Pause after <strong>E</strong> to see the shortcut list, also called the HUD. Press <strong>C</strong> to copy, <strong>V</strong> to paste or <strong>Z</strong> to undo. You can also use <strong>↑</strong> and <strong>↓</strong> to select a row, <strong>Return</strong> to choose it or <strong>Esc</strong> to cancel.</p>
+<img class="help-img" src="../assets/leader-hud-editing.png" width="237" alt="Screenshot of the shortcut HUD after E, with Copy selected above Paste and Undo">
+
+<p>When you know the path, type straight through. The action runs immediately. A fast shortcut can finish before the list appears.</p>
+<h2 id="use-a-layer-while-holding-leader">Use a layer while holding Leader</h2>
+<p>With <a href="help://vim-navigation">Vim Navigation</a> enabled, hold Leader <strong>while pressing H</strong> to move left. Release Leader to resume typing. With Space, Tab or Backtick, using a shortcut during the hold also prevents a new sequence from starting when you let go.</p>
+<p>For a one-handed alternative, <a href="help://sequences">link Navigation to N</a>. Then start a path and type <strong>N → H</strong>. You can change what <strong>N → H</strong> does without changing what happens when you hold Leader and press <strong>H</strong>.</p>
+<p><strong>Hyper</strong> combines Control, Option, Command and Shift. You hold it like a modifier. <a href="help://quick-launcher">Quick Launcher</a> has its own grid and activation settings.</p>
+<h2 id="fine-tune-the-timing">Fine-tune the timing</h2>
+<ul>
+<li>If holding Space takes too long, change <strong>Settings → General → Leader Key → Leader hold delay</strong>.</li>
+<li>If the list appears too soon or too late, change <strong>On Screen → Appears after</strong>.</li>
+<li>If you need more time to type the next letter, use the timer button in <strong>Edit Tree…</strong> to change <strong>Pause between keys</strong>.</li>
+</ul>
+<h2 id="related-guides">Related guides</h2>
+<ul>
+<li><a href="help://sequences">Build a Leader Shortcut Tree</a></li>
+<li><a href="help://shortcut-hud">Browse Leader Shortcuts with Hints</a></li>
+<li><a href="help://tap-hold">One Key, Multiple Actions</a></li>
+<li><a href="help://concepts">Keyboard Concepts</a></li>
+</ul>
+</body></html>

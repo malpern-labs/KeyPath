@@ -76,7 +76,7 @@ This helps you identify which packs are earning their keep and which you might r
 
 ## Keystroke History
 
-A live timeline of every keypress, tap-hold decision, and layer change. Install the **Keystroke History** pack from the Pack Gallery to enable it.
+A live timeline of every keypress, tap-hold decision, and layer change. Turn on **Keystroke History** in **Settings → Rules** to use it.
 
 ```
   ┌─────────────────────────────────────────────────┐

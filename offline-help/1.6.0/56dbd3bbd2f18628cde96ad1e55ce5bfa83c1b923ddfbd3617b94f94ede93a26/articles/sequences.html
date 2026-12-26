@@ -1,0 +1,81 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src file: data:; style-src file: 'unsafe-inline'; font-src file:; base-uri 'none'; form-action 'none'"><title>Build a Leader Shortcut Tree</title><link rel="stylesheet" href="../assets/help-theme.css"></head><body><p><img class="help-img" src="../assets/header-leader-key.jpg" alt="Guide illustration" /></p>
+<h1 id="build-a-leader-shortcut-tree">Build a Leader Shortcut Tree</h1>
+<p>Give related shortcuts the same first letter. With <strong>E</strong> for Editing, you can follow it with <strong>C</strong> to copy, <strong>V</strong> to paste or <strong>Z</strong> to undo. Each shortcut you add gets its own row in the group.</p>
+<blockquote>
+<p>Look for <strong>Edit Tree…</strong> beside <strong>Sequences</strong> in <strong>Settings → Rules</strong>. If you see <strong>Customize…</strong> there, your version uses the earlier editor. Open Help in that version for matching instructions.</p>
+</blockquote>
+<h2 id="make-your-first-group">Make your first group</h2>
+<ol type="1">
+<li>Click <strong>Edit Tree…</strong> to open <strong>Leader Shortcuts</strong>. You can also choose <strong>Sequences</strong> from the command palette.</li>
+<li>If the tree is empty, click <strong>Editing</strong> under <strong>Start with a group</strong>. This adds Copy, Paste and Undo. You can edit the tree even with Leader off.</li>
+<li>Expand <strong>E</strong> and select <strong>C</strong>. Follow the path along the bottom of the window. The preview on the right shows what you’ll see after <strong>E</strong>.</li>
+</ol>
+<p><img class="help-img" src="../assets/leader-tree-editing.png" alt="Screenshot of Leader Shortcuts with the path Leader, E, C selected, the Copy action and Try It button" /></p>
+<p>The two rows with chain icons in this example are optional links to layers. Your first tree only needs Editing.</p>
+<p><strong>Already have a tree?</strong> Select <strong>Leader</strong> at the top, choose <strong>New Group</strong> (⇧⌘N), press an unused key and name the group. Select the group to add shortcuts inside it. You can nest groups to make longer paths.</p>
+<h2 id="add-cut-and-try-it-safely">Add Cut and try it safely</h2>
+<ol type="1">
+<li>Select <strong>Editing</strong> and click <strong>Add Shortcut</strong> (⌘N).</li>
+<li>Press <strong>X</strong>. Search for <strong>Cut</strong> and press <strong>Return</strong>.</li>
+<li>Click <strong>Try It</strong> (⌘R). Type <strong>E → X</strong>. You’ll see Cut in the preview. Practice starts after Leader and runs no actions, so you can take your time. Try <strong>E → C</strong> next, or use the arrows and Return.</li>
+<li>Press <strong>Esc</strong> or click <strong>End Practice</strong>, then <strong>Save</strong> (⌘S).</li>
+</ol>
+<p>To use your shortcuts, enable both <strong>Leader Key</strong> and <strong>Sequences</strong> in <strong>Settings → Rules</strong>. Start with your <a href="help://leader-key">chosen Leader</a>, then type the letters. With Space, hold and release it on its own. With Right Control, tap and release it.</p>
+<h2 id="see-what-comes-next">See what comes next</h2>
+<p>Pause after <strong>E</strong> to see the Editing shortcuts. Here’s the original group before you added Cut.</p>
+<img class="help-img" src="../assets/leader-hud-editing.png" width="237" alt="Screenshot of the Editing HUD with C for Copy, V for Paste and Z for Undo">
+
+<p>Press the letter you want, or <a href="help://shortcut-hud">browse with the arrow keys</a>. You can type the whole path before the list appears.</p>
+<h2 id="change-or-move-a-shortcut">Change or move a shortcut</h2>
+<table>
+<thead>
+<tr>
+<th>To do this</th>
+<th>In the editor</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Find a shortcut</td>
+<td>Press <strong>⌘F</strong>. Search for a name such as <strong>Copy</strong> or a path such as <strong>ec</strong>. Use the arrows and <strong>Return</strong> to reveal it.</td>
+</tr>
+<tr>
+<td>Change a key</td>
+<td>Click its keycap and press a new key. Changing a group’s key updates every path inside it.</td>
+</tr>
+<tr>
+<td>Change the action</td>
+<td>Select the shortcut and press <strong>⌘K</strong>. Search for an action or choose <strong>Open Application…</strong>.</td>
+</tr>
+<tr>
+<td>Rename an item</td>
+<td>Use the pencil or <strong>… → Rename…</strong> on an editable shortcut or group.</td>
+</tr>
+<tr>
+<td>Move a branch</td>
+<td>Drag it onto a group or <strong>Leader</strong>, or choose <strong>… → Move To</strong>. Its children move with it.</td>
+</tr>
+<tr>
+<td>Undo or redo</td>
+<td>Press <strong>⌘Z</strong> to undo or <strong>⇧⌘Z</strong> to redo.</td>
+</tr>
+</tbody>
+</table>
+<p>Each path can have up to five keys after Leader. Two shortcuts can share a group, but a key at the same level can only do one thing. For instance, <strong>E</strong> can open Editing or run an action. To keep <strong>E → C</strong> and <strong>E → V</strong>, leave <strong>E</strong> as a group. Add a shortcut to an empty group or remove the group before saving.</p>
+<h2 id="reuse-a-layer">Reuse a layer</h2>
+<p>Enable <strong>Vim Navigation</strong> in <strong>Settings → Rules</strong>. In <strong>Edit Tree…</strong>, choose <strong>+ → Link Layer → Navigation</strong>, then press <strong>N</strong>. To put the link inside a group instead, use that group’s <strong>… → Link Layer</strong> menu.</p>
+<p>Expand <strong>N</strong> and select <strong>H</strong>. The chain icon marks a link to the shared Navigation rule. <strong>Open Shared Rule</strong> takes you to its original mappings.</p>
+<p><img class="help-img" src="../assets/leader-tree-navigation.png" alt="Screenshot of Navigation linked to N with H selected for Left and Open Shared Rule below the preview" /></p>
+<p>Now <strong>Leader → N → H</strong> moves the cursor left once. The next <strong>H</strong> types the letter. If you pause after <strong>N</strong>, the linked layer clears after five seconds unless you start browsing with the arrows.</p>
+<p>Changes under <strong>N</strong> apply only to this path. Holding Leader and pressing <strong>H</strong> still uses the original mapping. Select the link and choose <strong>Restore Linked Shortcuts</strong> to remove its local changes. If you turn the linked layer off, its shortcuts wait until you turn it back on. Your other shortcuts keep working.</p>
+<p><a href="help://quick-launcher">Quick Launcher</a> keeps its own editor and grid. To put a single app in a group, use <strong>Add Shortcut</strong> and choose <strong>Open Application…</strong>.</p>
+<h2 id="keep-handwritten-shortcuts">Keep handwritten shortcuts</h2>
+<p>A lock marks shortcuts from your configuration file. Edit those paths in the file. You can add shortcuts beside them in the tree. Keep handwritten sequences and their virtual keys together at the end of the file. Saving or removing a shortcut in the editor preserves that section. If a path conflicts or KeyPath can’t safely preserve the file, it stops the save and leaves the existing file intact.</p>
+<p>Leader can start handwritten paths while <strong>Sequences</strong> is on and the tree has at least one active shortcut. Removing the last managed path stops Leader from starting sequences. It leaves the handwritten definitions in place.</p>
+<h2 id="related-guides">Related guides</h2>
+<ul>
+<li><a href="help://leader-key">Choose Your Leader Key</a></li>
+<li><a href="help://shortcut-hud">Browse Leader Shortcuts with Hints</a></li>
+<li><a href="help://chords">Press Two Keys at Once</a></li>
+</ul>
+</body></html>

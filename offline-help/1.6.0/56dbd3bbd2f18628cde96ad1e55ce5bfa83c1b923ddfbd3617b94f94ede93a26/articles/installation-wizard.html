@@ -1,0 +1,26 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src file: data:; style-src file: 'unsafe-inline'; font-src file:; base-uri 'none'; form-action 'none'"><title>Installation Wizard</title><link rel="stylesheet" href="../assets/help-theme.css"></head><body><p><img class="help-img" src="../assets/header-installation-wizard.jpg" alt="Guide illustration" /></p>
+<h1 id="set-up-keypath">Set up KeyPath</h1>
+<p>To remap keys across apps, keep KeyPath open while you’re signed in. KeyPath starts Kanata under your account and stops remapping when you quit. Setup needs one permission and installs no keyboard driver or system service.</p>
+<h2 id="first-launch">First launch</h2>
+<ol type="1">
+<li>Open the downloaded disk image and drag <strong>KeyPath</strong> to <strong>Applications</strong>.</li>
+<li>Open KeyPath from Applications and choose <strong>Get Started</strong>.</li>
+<li>Choose <strong>Open System Settings</strong>. Turn on <strong>KeyPath</strong> in the privacy pane that opens. macOS may ask for your password.</li>
+<li>Return to KeyPath. Remapping starts automatically, then the keyboard tour walks you through your first mapping.</li>
+</ol>
+<p>The permission lets KeyPath read and send key presses. Under <strong>Privacy &amp; Security</strong>, look for the name shown in Setup. Depending on your macOS build it may be <strong>Device Control and Data Access</strong> or <strong>System &amp; App Protection Override</strong>. If you also see a separate <strong>Accessibility</strong> list, leave it unchanged.</p>
+<p>If Setup offers <strong>Restart KeyPath</strong>, use it to apply the change.</p>
+<p>If you opened the app from Downloads or the disk image, move it to Applications and reopen it before granting access. If startup fails, KeyPath shows recovery instructions.</p>
+<h2 id="caps-lock-can-do-two-jobs">Caps Lock can do two jobs</h2>
+<p>The tour can set up Escape on a quick Caps Lock tap and Hyper when held, then help you make a shortcut. KeyPath prepares a compatible keyboard automatically. If it cannot, review <strong>Settings → Status → Caps Lock remapping</strong> and choose <strong>Check Again</strong> if available. See <a href="help://driverless-caps-lock">Caps Lock and F18</a> for compatibility, the F18 reservation, and recovery details.</p>
+<h2 id="keep-mappings-available-after-login">Keep mappings available after login</h2>
+<p>Enable <strong>Launch at login</strong> in <strong>Settings → General → Startup</strong>. It is optional. If macOS needs approval, KeyPath offers <strong>Open Login Items</strong>. This starts KeyPath after you sign in.</p>
+<h2 id="run-setup-again">Run setup again</h2>
+<p>Choose <strong>File → Set Up KeyPath…</strong>, or use the setup action in KeyPath’s menu-bar menu. Setup helps with missing permissions or a runtime that has not started.</p>
+<h2 id="updates-and-removal">Updates and removal</h2>
+<p>KeyPath checks for updates once a day and installs them when you quit; choose <strong>Check for Updates…</strong> to check now. Your rules are stored separately and are kept. After an update, <strong>What’s New</strong> appears only when KeyPath has notes for that exact version. It stays out of the way on first launch.</p>
+<p>Use <strong>Settings → Repair/Remove → Uninstall KeyPath</strong> to back up your settings to Downloads, remove your rules and preferences, disable launch at login, and move the app to the Trash. Reinstalling after this starts onboarding again. Moving only the app to the Trash leaves your rules and preferences behind. This build does not remove older system services or a driver installed by another app. Keep any Karabiner-Elements driver used by Karabiner-Elements.</p>
+<h2 id="when-remapping-is-unavailable">When remapping is unavailable</h2>
+<p>Use the original keys on the login and lock screens and when entering passwords. Secure Input can pause remapping, for example in a protected password field. Leave the field, release held keys and try a mapped key in a blank TextEdit document.</p>
+<p>See <a href="help://privacy">Privacy and permissions</a> for more.</p>
+</body></html>
