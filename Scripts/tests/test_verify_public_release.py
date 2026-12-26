@@ -10,7 +10,7 @@ FAKES = {
     "curl": """out=
 while [ $# -gt 0 ]; do case "$1" in -o) out=$2; shift;; http*) url=$1;; esac; shift; done
 case "$url" in
-  *.dmg) echo image > "$out" ;;
+  *.dmg) [ -z "$NO_DOWNLOAD" ] || exit 22; echo image > "$out" ;;
   *keypath.rb) echo "sha256 $CASK_SHA" ;;
   *github.io*) echo "https://github.com/malpern-labs/KeyPath/releases/download/v$SITE/KeyPath-$SITE.dmg" ;;
   *appcast.xml) echo x >> "$STATE/feed"
@@ -20,7 +20,7 @@ esac; true""",
 while [ $# -gt 0 ]; do [ "$1" = -mountpoint ] && m=$2; shift; done
 mkdir -p "$m/KeyPath.app"; ln -s /Applications "$m/Applications"; echo x > "$m/.DS_Store"
 [ -n "$PLAIN" ] || echo x > "$m/.background.tiff" """,
-    "shasum": "echo 'abc123  file'",
+    "shasum": "[ -f \"$3\" ] && echo 'abc123  file'",
     "codesign": "exit 0",
     "spctl": "exit ${GATEKEEPER:-0}",
     "sleep": "echo x >> \"$STATE/sleeps\"",
@@ -42,7 +42,7 @@ class VerifyPublicRelease(unittest.TestCase):
             result = subprocess.run(
                 ["bash", str(script), "9.9.9", *args], capture_output=True, text=True, timeout=40,
                 env={"PATH": f"{root}:{os.environ['PATH']}", "STATE": directory, "TMPDIR": directory,
-                     "SITE": "9.9.9", "CASK_SHA": "abc123", "PLAIN": "", **options})
+                     "SITE": "9.9.9", "CASK_SHA": "abc123", "PLAIN": "", "NO_DOWNLOAD": "", **options})
             sleeps = root / "sleeps"
             self.sleeps = len(sleeps.read_text().splitlines()) if sleeps.exists() else 0
             self.detached = (root / "detached").exists()
@@ -67,6 +67,11 @@ class VerifyPublicRelease(unittest.TestCase):
                 self.assertEqual(result.returncode, 1)
                 self.assertEqual([x for x in result.stdout.splitlines() if x.startswith("❌")], [f"❌ {label}"])
 
+    def test_failed_download_cannot_pass_the_homebrew_check(self):
+        result = self.verify(NO_DOWNLOAD="1")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("❌ Homebrew has the same file", result.stdout)
+
     def test_wait_keeps_trying_until_the_feed_catches_up(self):
         result = self.verify("--wait", FEED_LATE="2")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -74,7 +79,7 @@ class VerifyPublicRelease(unittest.TestCase):
     def test_wait_has_one_budget_and_never_retries_a_bad_download(self):
         result = self.verify("--wait", PLAIN="1", SITE="9.9.8", CASK_SHA="other", FEED_LATE="99")
         self.assertEqual(result.returncode, 1)
-        self.assertEqual(self.sleeps, 60)
+        self.assertEqual(self.sleeps, 120)
         self.verify("--wait", PLAIN="1")
         self.assertEqual(self.sleeps, 0)
 
