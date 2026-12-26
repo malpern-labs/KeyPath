@@ -237,6 +237,8 @@ final class SaveCoordinator {
     /// Keep all rule files recoverable until the engine accepts or defers them.
     /// The manager owns its optimistic in-memory snapshot; this owner settles disk
     /// and runtime before the caller restores that snapshot on failure.
+    /// An automatic save changes none of the person's rules: it makes no sound, settles
+    /// no clashes, and takes no backup, because only the latest five are kept.
     func saveRuleState(
         manager: RuleCollectionsManager,
         mutationPermit: ConfigurationOperationGate.Permit,
@@ -248,7 +250,7 @@ final class SaveCoordinator {
         restoringBackupContent: String? = nil,
         restoringManagedBackup: Bool = false,
         resolvesMappingConflicts: Bool = true,
-        playsSound: Bool = true,
+        automatic: Bool = false,
         reloadHandler: (() async -> ReloadResult)?
     ) async -> SaveResult {
         do {
@@ -276,10 +278,11 @@ final class SaveCoordinator {
                             shortcutListGenerationInput: shortcutListGenerationInput,
                             deviceSelections: deviceSelections,
                             restoringBackupContent: restoringBackupContent,
-                            restoringManagedBackup: restoringManagedBackup
+                            restoringManagedBackup: restoringManagedBackup,
+                            keepsBackup: !automatic
                         )
                         try Task.checkCancellation()
-                        if playsSound { playWriteSound() }
+                        if !automatic { playWriteSound() }
                         let result = await reloadHandler?()
                         reload = result
                         try Task.checkCancellation()
@@ -293,7 +296,7 @@ final class SaveCoordinator {
                         return SaveResult(success: true, error: nil, mappings: manager.enabledMappings(),
                                           reloadResult: result, recoveryResult: .notAttempted, packsTurnedOff: packs.turnedOff)
                     } catch {
-                        if resolvesMappingConflicts, staged == nil, reload == nil,
+                        if resolvesMappingConflicts, !automatic, staged == nil, reload == nil,
                            await manager.resolveMappingConflictInMemory(error, depth: conflictDepth, mutationPermit: permit)
                         {
                             conflictDepth += 1

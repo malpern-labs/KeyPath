@@ -23,6 +23,9 @@ final class WindowManagerMenuServiceTests: KeyPathTestCase {
         /// Suspends the command line tool, or the clock, until the test lets it go.
         var toolHangs: AsyncStream<Never>?
         var clockHangs = false
+        /// The slow retry goes on for as long as the app runs, so it waits forever unless a test sets this.
+        var onRetry: (() -> Void)?
+        var typesUSLetters = true
     }
 
     private actor Runner: SubprocessRunning {
@@ -97,16 +100,22 @@ final class WindowManagerMenuServiceTests: KeyPathTestCase {
             isExecutable: { $0 == "/usr/local/bin/aerospace" },
             readText: { $0.hasSuffix("Spaceman/config.toml") ? world.spaceman : $0.hasSuffix("omniwm/settings.luau") ? "return {}" : "" },
             fileExists: { _ in false },
-            typesUSLetters: { true }
+            typesUSLetters: { world.typesUSLetters }
         )
         service = WindowManagerMenuService(
             access: access, runningApps: { world.running },
-            pause: { _ in
-                world.pauses += 1
-                if world.clockHangs {
+            pause: { duration in
+                let isRetry = duration == WindowManagerMenuService.retryPause
+                if isRetry, let onRetry = world.onRetry {
+                    world.onRetry = nil
+                    return onRetry()
+                }
+                if !isRetry { world.pauses += 1 }
+                if world.clockHangs || isRetry {
                     let (untilCancelled, open) = AsyncStream<Never>.makeStream()
                     for await _ in untilCancelled {}
                     withExtendedLifetime(open) {}
+                    try Task.checkCancellation()
                 }
                 world.onPause()
             },
@@ -172,6 +181,8 @@ final class WindowManagerMenuServiceTests: KeyPathTestCase {
         for (keys, sends) in [
             ("d:h t:30 u:h", "lalt h"), (shiftH, "lsft lalt h"), ("d:rctl t:30 d:j t:30 u:j t:30 u:rctl", "rctl lctl lalt j"),
             ("d:1 t:30 u:1", "lalt 1"),
+            // Not in the menu, so nothing is sent but the Control key itself.
+            ("d:rctl t:30 d:h t:30 u:h t:30 u:rctl", "rctl"),
         ] {
             let result = try await typed(menu(keys))
             XCTAssertEqual(result, sends, keys)
@@ -243,6 +254,74 @@ final class WindowManagerMenuServiceTests: KeyPathTestCase {
         XCTAssertEqual(name, "Spaceman")
         XCTAssertTrue(reason.contains("2"), reason)
         XCTAssertNil(service.menu)
+    }
+
+    /// The retry runs in its own task, so wait for what it does.
+    private func wait(until done: @MainActor () -> Bool) async {
+        for _ in 0 ..< 1000 where !done() {
+            await Task.yield()
+            await service.refreshTask?.value
+        }
+    }
+
+    /// None of this was asked for by the person, so it stays quiet: `onError` fails the test.
+    func testChangesNobodyAskedForAreQuietKeepBackupsAndTryAgain() async throws {
+        await turnOn()
+        let backups = { try FileManager.default.contentsOfDirectory(atPath: self.directory.appendingPathComponent(".backups").path).sorted() }
+        let before = try backups()
+        XCTAssertFalse(before.isEmpty)
+        for _ in 0 ..< 3 {
+            await apps([aeroSpace])
+            await apps([])
+        }
+        XCTAssertEqual(try backups(), before, "Only the latest five are kept, so these must not push the person's out")
+
+        // AeroSpace answers only once it has its permission, which can take minutes.
+        let answer = world.aeroSpace
+        world.aeroSpace = nil
+        world.onRetry = { [world, service] in
+            guard case .unreadable = service?.status else { return XCTFail("Said nothing while waiting") }
+            world?.onRetry = { world?.aeroSpace = answer }
+        }
+        await apps([aeroSpace])
+        await wait { self.service.menu != nil }
+        XCTAssertEqual(service.menu?.appName, "AeroSpace")
+
+        // It loads new settings without a word; the menu catches up when it closes.
+        world.aeroSpace = answer?.replacingOccurrences(of: "alt-1", with: "alt-2")
+        service.layerChanged(WindowManagerMenu.layer)
+        await service.refreshTask?.value
+        XCTAssertEqual(service.menu?.rows.contains { $0.key == "1" }, true, "Not while its keys are held")
+        service.layerChanged("base")
+        await service.refreshTask?.value
+        XCTAssertEqual(service.menu?.rows.contains { $0.key == "2" }, true)
+
+        // A config edited by hand is never overwritten.
+        let config = URL(fileURLWithPath: manager.configurationService.configurationPath)
+        let managed = try Data(contentsOf: config)
+        let edited = Data("(defsrc a) (deflayer base b)".utf8)
+        try edited.write(to: config)
+        world.onRetry = { [service] in
+            XCTAssertEqual(service?.status, .unsaved(appName: "AeroSpace"))
+            XCTAssertNotNil(service?.menu)
+            XCTAssertEqual(try? Data(contentsOf: config), edited)
+            XCTAssertNotNil(try? managed.write(to: config))
+        }
+        await apps([])
+        await wait { self.service.menu == nil }
+        XCTAssertEqual(service.status, .notRunning)
+        XCTAssertNil(service.menu)
+    }
+
+    func testSpacemanMenuFollowsTheKeyboardLanguage() async {
+        await apps([spaceman])
+        await turnOn()
+        for letters in [false, true] {
+            world.typesUSLetters = letters
+            service.keyboardLanguageChanged()
+            await service.refreshTask?.value
+            XCTAssertEqual(service.menu != nil, letters)
+        }
     }
 
     /// KeyPath starts the person's rules after this, so it can't wait on another app.

@@ -16,6 +16,8 @@ final class WindowManagerMenuService {
         case notRunning
         case showing(WindowManagerMenu)
         case unreadable(appName: String, reason: String)
+        /// The live config still has the menu it had before.
+        case unsaved(appName: String)
     }
 
     struct RunningApp: Equatable {
@@ -37,6 +39,14 @@ final class WindowManagerMenuService {
 
     /// A new AeroSpace needs a moment before its command line tool answers.
     private static let launchPauses: [Duration] = [.milliseconds(500), .seconds(1), .seconds(2), .seconds(4)]
+    /// While a running app can't be read, or its menu can't be saved, look again this often.
+    static let retryPause = Duration.seconds(15)
+    /// Reading again is harmless, but each failed save may reload the engine.
+    private static let maxFailedSaves = 3
+    @ObservationIgnored private var failedSaves = 0
+    @ObservationIgnored private var retryTask: Task<Void, Never>?
+    @ObservationIgnored private var readsInProgress = 0
+    @ObservationIgnored private var currentLayer = ""
     @ObservationIgnored private var lastSeen: [RunningApp] = []
     @ObservationIgnored private var watchedPath: String?
     @ObservationIgnored private var observers: [Any] = []
@@ -84,6 +94,14 @@ final class WindowManagerMenuService {
         ) { [weak self] _ in
             Task { @MainActor in await self?.rulesChanged() }
         })
+        observers.append(NotificationCenter.default.addObserver(for: KanataLayerChange.self) { [weak self] change in
+            self?.layerChanged(change.layerName)
+        })
+        observers.append(DistributedNotificationCenter.default().addObserver(
+            forName: .init("AppleSelectedInputSourcesChangedNotification"), object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.keyboardLanguageChanged() }
+        })
         lastSeen = runningApps()
         await readAtStart()
     }
@@ -122,7 +140,23 @@ final class WindowManagerMenuService {
     }
 
     func rulesChanged() async {
-        guard await isEnabled() != (status != .off) else { return }
+        guard await isEnabled() != (status != .off) || failedSaves >= Self.maxFailedSaves else { return }
+        startRefresh()
+    }
+
+    /// AeroSpace can load new settings long after its file was saved, and says nothing.
+    /// Look when the menu closes: a reload while its keys are held could type into a document.
+    func layerChanged(_ name: String) {
+        let closed = currentLayer == WindowManagerMenu.layer && name.lowercased() != WindowManagerMenu.layer
+        currentLayer = name.lowercased()
+        // A read in progress may still be waiting to look again, so don't replace it.
+        if closed, readsInProgress == 0 { startRefresh() }
+    }
+
+    func keyboardLanguageChanged() {
+        guard WindowManagerReader.all.contains(where: { reader in
+            reader.followsKeyboardLanguage && lastSeen.contains { $0.bundleID == reader.bundleID }
+        }) else { return }
         startRefresh()
     }
 
@@ -139,7 +173,10 @@ final class WindowManagerMenuService {
     private func startRefresh(retryingAfter pauses: [Duration] = [], untilChanged: Bool = false) {
         let previous = refreshTask
         previous?.cancel()
+        retryTask?.cancel()
+        readsInProgress += 1
         refreshTask = Task {
+            defer { readsInProgress -= 1 }
             // One at a time: an older read must not finish after a newer one.
             await previous?.value
             await read(retryingAfter: pauses, untilChanged: untilChanged)
@@ -189,20 +226,38 @@ final class WindowManagerMenuService {
 
     private func show(_ next: Status) async {
         status = next
+        var wanted: WindowManagerMenu?
+        var canRead = true
         switch next {
-        case let .showing(menu): await setMenu(menu)
-        case .unreadable: await setMenu(nil)
-        case .off, .notRunning:
-            follow(nil)
-            await setMenu(nil)
+        case let .showing(menu): wanted = menu
+        case .unreadable, .unsaved: canRead = false
+        case .off, .notRunning: follow(nil)
+        }
+        let appName = (wanted ?? menu)?.appName
+        if await !setMenu(wanted), let appName {
+            status = .unsaved(appName: appName)
+        }
+        if !canRead || (failedSaves > 0 && failedSaves < Self.maxFailedSaves) { retryLater() }
+    }
+
+    private func retryLater() {
+        // This runs inside the read it follows; a newer one already waiting replaces both.
+        guard !Task.isCancelled else { return }
+        retryTask = Task { [weak self, pause] in
+            do { try await pause(Self.retryPause) } catch { return }
+            guard !Task.isCancelled else { return }
+            self?.startRefresh()
         }
     }
 
-    private func setMenu(_ next: WindowManagerMenu?) async {
-        guard next != menu else { return }
+    @discardableResult
+    private func setMenu(_ next: WindowManagerMenu?) async -> Bool {
+        guard next != menu || failedSaves > 0 else { return true }
         // Once started, a save finishes: a newer event only cancels the waiting and reading.
         let applied = await Task { await apply(next) }.value
+        failedSaves = applied ? 0 : failedSaves + 1
         if applied { menu = next }
+        return applied
     }
 
     static func supportedAppsRunning() -> [RunningApp] {

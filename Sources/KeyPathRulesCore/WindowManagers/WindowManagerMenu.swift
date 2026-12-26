@@ -240,8 +240,9 @@ package struct WindowManagerMenu: Equatable, Sendable {
 
     package var mappings: [KeyMapping] {
         let byKey = Dictionary(grouping: rows, by: \.key)
+        let usesControl = rows.contains { $0.held.contains(.control) }
         var mappings = Self.keys.compactMap { key in
-            byKey[key].map { KeyMapping(input: key, action: .rawKanata(Self.action(for: $0)), description: $0.first?.shortcut.title) }
+            byKey[key].map { KeyMapping(input: key, action: .rawKanata(Self.action(for: $0, usesControl: usesControl)), description: $0.first?.shortcut.title) }
         }
         // The menu closes on the first key that isn't a modifier. Without these, pressing
         // Shift would close it, and Shift-H would never arrive.
@@ -254,7 +255,8 @@ package struct WindowManagerMenu: Equatable, Sendable {
     }
 
     /// One physical key can hold up to four shortcuts: plain, Shift, Control and both.
-    private static func action(for rows: [Row]) -> String {
+    /// A combination the menu doesn't list types nothing.
+    private static func action(for rows: [Row], usesControl: Bool) -> String {
         func press(_ held: WindowManagerShortcut.Modifiers) -> String {
             guard let row = rows.first(where: { $0.held == held }) else { return "XX" }
             return "(multi \((row.shortcut.modifiers.keys + [KanataKeyConverter.convertToKanataKey(row.key)]).joined(separator: " ")))"
@@ -264,6 +266,6 @@ package struct WindowManagerMenu: Equatable, Sendable {
             return plain == shift ? plain : "(fork \(plain) \(shift) (lsft rsft))"
         }
         let plain = shifted([]), control = shifted(.control)
-        return control == "XX" ? plain : "(fork \(plain) \(control) (lctl rctl))"
+        return usesControl ? "(fork \(plain) \(control) (lctl rctl))" : plain
     }
 }
