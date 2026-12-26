@@ -22,6 +22,8 @@ enum LayerInfo {
             return "arrow.up.and.down.and.arrow.left.and.right"
         case "window", "window-mgmt":
             return "macwindow"
+        case WindowManagerMenu.layer:
+            return "rectangle.split.3x1"
         case "numpad", "num":
             return "number"
         case "sym", "symbol", "sys1", "sys2":
@@ -79,6 +81,8 @@ enum LayerInfo {
             return String(localized: "Function")
         case "media":
             return String(localized: "Media")
+        case WindowManagerMenu.layer:
+            return String(localized: "Window Manager")
         default:
             let words = layerName.split(separator: "_")
             guard words.count > 1 else { return layerName.prefix(1).uppercased() + layerName.dropFirst() }

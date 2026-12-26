@@ -44,7 +44,7 @@ final class ExternalizedDataTests: XCTestCase {
     func test_catalogJSONLoadsCorrectly() {
         let catalog = RuleCollectionCatalog()
         let collections = catalog.defaultCollections()
-        XCTAssertEqual(collections.count, 22, "Expected 22 collections in catalog")
+        XCTAssertEqual(collections.count, 23, "Expected 23 collections in catalog")
     }
 
     func test_catalogContainsExpectedCollections() {

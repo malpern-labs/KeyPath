@@ -17,6 +17,10 @@ public final class ConfigurationService {
     // MARK: - Properties
 
     public let configurationPath: String
+
+    /// The running window manager's menu. Only this process knows it, and it goes
+    /// into the generated config alone, never into the saved rules.
+    package var windowManagerMenu: WindowManagerMenu?
     public let configDirectory: String
     public let configFileName = KeyPathConstants.Config.fileName
 
@@ -1108,7 +1112,10 @@ public final class ConfigurationService {
         }
         AppLogger.shared.debug("✅ [ConfigService] No mapping conflicts detected")
 
-        let combinedCollections = RuleCollectionDeduplicator.dedupe(collectionsForConfig)
+        // After admission, so whether a key is free never depends on which app is running.
+        let combinedCollections = RuleCollectionDeduplicator.dedupe(
+            WindowManagerMenu.filling(collectionsForConfig, with: windowManagerMenu)
+        )
         let mappings = combinedCollections.enabledMappings()
         let preservedChordGroups = loadPreservedChordGroups()
         try KanataConfiguration.validateSequences(combinedCollections, leader: leaderKeyPref, appSpecificKeys: generationInputs.appSpecificKeys)

@@ -295,6 +295,11 @@ extension KeyboardVisualizationViewModel {
                     currentLayerName: targetLayerName
                 )
 
+                mapping = LayerMappingBuilder.applyWindowManagerMenu(
+                    WindowManagerMenuService.shared.menu, to: mapping,
+                    ruleCollections: scopedRuleCollections, currentLayerName: targetLayerName
+                )
+
                 // App-specific overrides replace the entire binding, including its trigger legends.
                 mapping = await applyAppSpecificOverrides(to: mapping)
                 mapping = LayerMappingBuilder.enrichWithCustomShiftLabels(
@@ -409,7 +414,10 @@ extension KeyboardVisualizationViewModel {
                         ruleCollections: enabledCollections,
                         currentLayerName: layer
                     )
-                    localCache[layer] = mapping
+                    localCache[layer] = LayerMappingBuilder.applyWindowManagerMenu(
+                        WindowManagerMenuService.shared.menu, to: mapping,
+                        ruleCollections: enabledCollections, currentLayerName: layer
+                    )
                 }
             }
             let installed = await MainActor.run {

@@ -33,7 +33,7 @@ final class SessionCapsGeneratedConfigTests: XCTestCase {
     func testEveryBuiltInDefaultWithLeaderIsAdmitted() throws {
         try BackendCapabilityProfile.$testOverride.withValue(SessionBridgeTestFixture.profile) {
             let catalog = RuleCollectionCatalog().defaultCollections()
-            XCTAssertEqual(catalog.count, 22, "Review new catalog entries for driverless support")
+            XCTAssertEqual(catalog.count, 23, "Review new catalog entries for driverless support")
             for candidate in catalog {
                 var collections = catalog
                 for index in collections.indices {

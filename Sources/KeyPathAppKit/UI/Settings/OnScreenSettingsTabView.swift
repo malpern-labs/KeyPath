@@ -184,6 +184,11 @@ extension ContextHUDDisplayMode {
         case (false, false): .none
         }
     }
+
+    /// The same choice with the shortcut list on. A keyboard that was on stays on.
+    var withShortcutList: Self {
+        .init(keyboard: showsKeyboard, list: true)
+    }
 }
 
 private extension Binding where Value == ContextHUDDisplayMode {

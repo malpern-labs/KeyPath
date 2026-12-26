@@ -209,6 +209,50 @@ enum LayerMappingBuilder {
         return result
     }
 
+    /// Name each key after the running window manager's own action. The simulator only
+    /// knows the shortcut the key sends.
+    static func applyWindowManagerMenu(
+        _ menu: WindowManagerMenu?,
+        to mapping: [UInt16: LayerKeyInfo],
+        ruleCollections: [RuleCollection],
+        currentLayerName: String
+    ) -> [UInt16: LayerKeyInfo] {
+        guard let menu, !menu.rows.isEmpty,
+              let rule = ruleCollections.first(where: { $0.id == RuleCollectionIdentifier.windowManagerMenu && $0.isEnabled }),
+              let activator = rule.momentaryActivator
+        else { return mapping }
+        let layer = currentLayerName.lowercased()
+        var result = mapping
+
+        if layer == activator.sourceLayer.kanataName.lowercased(), let keyCode = KanataKeyCodeMap.keyCode(for: activator.input) {
+            var info = LayerKeyInfo.layerSwitch(displayLabel: menu.appName, collectionId: rule.id)
+            info.windowManagerLegends = [.init(held: "", word: nil, symbol: LayerInfo.iconName(for: WindowManagerMenu.layer), detail: menu.appName)]
+            result[keyCode] = info
+        } else if layer == WindowManagerMenu.layer {
+            // Shift and Control only keep the menu open, so they look like themselves.
+            for key in ["lsft", "rsft", "lctl", "rctl"] {
+                if let keyCode = KanataKeyCodeMap.keyCode(for: key) { result[keyCode] = nil }
+            }
+            for (key, rows) in Dictionary(grouping: menu.rows, by: \.key) {
+                guard let keyCode = KanataKeyCodeMap.keyCode(for: key) else { continue }
+                let rows = rows.sorted { ($0.held == .shift ? 1 : $0.held.rawValue * 2) < ($1.held == .shift ? 1 : $1.held.rawValue * 2) }
+                var info = LayerKeyInfo(
+                    displayLabel: rows[0].shortcut.title, outputKey: nil, outputKeyCode: nil,
+                    isTransparent: false, isLayerSwitch: false, collectionId: rule.id
+                )
+                info.windowManagerLegends = rows.map { row in
+                    let shortcut = row.shortcut
+                    return .init(
+                        held: row.held.symbols, word: shortcut.keycapWord, symbol: shortcut.symbol,
+                        detail: "\(row.held.symbols)\(KeyDisplayFormatter.format(key)) — \(shortcut.title)"
+                    )
+                }
+                result[keyCode] = info
+            }
+        }
+        return result
+    }
+
     static func enrichWithCustomShiftLabels(
         mapping: [UInt16: LayerKeyInfo],
         customRules: [CustomRule]

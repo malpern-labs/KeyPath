@@ -497,4 +497,60 @@ struct LayerMappingBuilderTests {
         #expect(result[0]?.collectionId == RuleCollectionIdentifier.homeRowMods)
         #expect(result[0]?.isTransparent == false)
     }
+
+    @MainActor
+    @Test("A window manager’s keys say what they do, not what they send")
+    func windowManagerMenuKeycaps() throws {
+        let shortcuts = try AeroSpaceShortcuts.read(modes: #"""
+        {"main":{"binding":{"alt-h":"focus left","alt-shift-h":"move left","alt-3":"workspace 3","alt-shift-3":"move-node-to-workspace 3",
+        "alt-shift-minus":"resize smart -50","alt-ctrl-j":"join-with down","alt-slash":"layout tiles horizontal vertical"}}}
+        """#, settings: nil)
+        let menu = WindowManagerMenu(appName: "AeroSpace", bundleID: "bobko.aerospace", shortcuts: shortcuts)
+        var rule = try #require(RuleCollectionCatalog().defaultCollections().first { $0.id == RuleCollectionIdentifier.windowManagerMenu })
+        rule.isEnabled = true
+        func code(_ key: String) throws -> UInt16 {
+            try #require(KanataKeyCodeMap.keyCode(for: key))
+        }
+        // What the simulator says today, plus keys the menu leaves alone.
+        var simulated: [UInt16: LayerKeyInfo] = [:]
+        for key in ["h", "3", "minus", "j", "slash", "lsft", "z", "q"] {
+            try simulated[code(key)] = .mapped(displayLabel: "\(key)^⌘⌥", outputKey: "lalt", outputKeyCode: 58)
+        }
+        func shown(_ layer: String, _ menu: WindowManagerMenu?) -> [UInt16: LayerKeyInfo] {
+            LayerMappingBuilder.applyWindowManagerMenu(menu, to: simulated, ruleCollections: [rule], currentLayerName: layer)
+        }
+
+        let layer = shown(WindowManagerMenu.layer, menu)
+        for (key, main, small, spoken) in [
+            ("h", "arrow.left", "⇧ arrow.left.square", "H — Focus left, ⇧H — Move left"),
+            ("3", "3", "⇧→3", "3 — Workspace 3, ⇧3 — Send to workspace 3"),
+            ("minus", "Shrink", "⇧", "⇧- — Shrink"),
+            ("j", "join", "⌃", "⌃J — join-with down"),
+            ("slash", "Tiles", "", "/ — Tiles"),
+        ] {
+            let info = try #require(layer[code(key)])
+            let legends = info.windowManagerLegends
+            let line = WindowManagerLegend.smallLegend(legends)
+            #expect(legends.first.map { $0.word ?? $0.symbol } == main)
+            #expect([line?.text, line?.symbol].compactMap { $0 }.joined(separator: " ") == small)
+            #expect(legends.map(\.detail).joined(separator: ", ") == spoken)
+            #expect(info.outputKeyCode == nil && info.collectionId == rule.id, "\(key) must not light up as Option")
+        }
+        #expect(try layer[code("lsft")] == nil)
+        #expect(try layer[code("q")] == simulated[code("q")])
+
+        let leader = shown("nav", menu)
+        #expect(try leader[code("z")]?.displayLabel == "AeroSpace")
+        #expect(try leader[code("z")]?.windowManagerLegends.first?.symbol == "rectangle.split.3x1")
+        #expect(try leader[code("h")] == simulated[code("h")])
+        #expect(shown("base", menu) == simulated)
+        #expect(shown("nav", nil) == simulated)
+    }
+
+    @Test("Turning the shortcut list on keeps the keyboard as it was", arguments: [
+        (ContextHUDDisplayMode.none, ContextHUDDisplayMode.hudOnly), (.overlayOnly, .both), (.hudOnly, .hudOnly), (.both, .both),
+    ])
+    func shortcutListButton(before: ContextHUDDisplayMode, after: ContextHUDDisplayMode) {
+        #expect(before.withShortcutList == after)
+    }
 }

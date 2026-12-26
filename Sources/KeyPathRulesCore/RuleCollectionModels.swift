@@ -403,6 +403,7 @@ public enum RuleCollectionIdentifier {
     public static let keyRepeatControl = UUID(uuidString: "E4F6A8B0-2C3D-5E7F-9A1B-4D6E8F0A2C4E")!
     public static let homeRowArrows = UUID(uuidString: "A3B5C7D9-0E2F-4A6B-8C1D-3E5F7A9B0C2D")!
     public static let vallackNavigation = UUID(uuidString: "F2A4B6C8-1D3E-5F7A-9B0C-2D4E6F8A0B2C")!
+    public static let windowManagerMenu = UUID(uuidString: "6C0B5E1A-7D24-4F93-8A61-B2F4C9D03E75")!
 }
 
 public enum RuleCollectionLayer: Codable, Equatable, Sendable, Hashable {

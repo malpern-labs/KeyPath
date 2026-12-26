@@ -61,7 +61,8 @@ final class ContextHUDViewModel {
         style: HUDContentStyle,
         holdLabels: [UInt16: String] = [:],
         kindaVimState: KindaVimStateAdapter.StateSnapshot? = nil,
-        kindaVimLeaderHUDMode: KindaVimLeaderHUDMode = .contextualCoach
+        kindaVimLeaderHUDMode: KindaVimLeaderHUDMode = .contextualCoach,
+        windowManagerName: String? = nil
     ) {
         sequenceHint = nil
         goingBack = false
@@ -125,6 +126,7 @@ final class ContextHUDViewModel {
             // override with vim notation, use English description
             let action: String
             var variant: String?
+            var symbolOverride: String?
             if let collectionId = info.collectionId, vimFamily.contains(collectionId),
                let presentation = VimLayerReference.presentation(
                    forInput: Self.vimInput(for: keyCode), style: VimKeyNameStyle.current(for: collectionId, defaults: defaults)
@@ -143,6 +145,9 @@ final class ContextHUDViewModel {
             {
                 // The rule's own names (App Exposé, Show Desktop), not the raw shortcuts.
                 action = description
+            } else if info.collectionId == RuleCollectionIdentifier.windowManagerMenu, info.isLayerSwitch, let windowManagerName {
+                action = windowManagerName
+                symbolOverride = "rectangle.split.3x1"
             } else if let vimLabel = info.vimLabel {
                 keycap = keycap.lowercased()
                 if let override = Self.vimKeycapOverrides[keycap] {
@@ -156,7 +161,7 @@ final class ContextHUDViewModel {
             return HUDKeyEntry(
                 keycap: keycap,
                 action: action,
-                sfSymbol: sfSymbol,
+                sfSymbol: symbolOverride ?? sfSymbol,
                 appIdentifier: info.appLaunchIdentifier,
                 urlIdentifier: info.urlIdentifier,
                 holdAction: holdLabel,
@@ -277,6 +282,28 @@ final class ContextHUDViewModel {
             self.kindaVimState = nil
             self.kindaVimLeaderHUDMode = .contextualCoach
         }
+    }
+
+    /// Show a window manager's own shortcuts: the key to press, and the full shortcut to learn.
+    func update(menu: WindowManagerMenu) {
+        clear()
+        layerName = WindowManagerMenu.layer
+        let color = collectionColor(for: RuleCollectionIdentifier.windowManagerMenu)
+        let sections = Dictionary(grouping: menu.listLines) { $0[0].shortcut.kind.section }
+        groups = sections.sorted { $0.key.rawValue < $1.key.rawValue }.map { section, lines in
+            HUDKeyGroup(name: section.title, color: color, entries: lines.compactMap { line in
+                let row = line[0], last = line[line.count - 1]
+                guard let keyCode = KanataKeyCodeMap.keyCode(for: row.key), let lastCode = KanataKeyCodeMap.keyCode(for: last.key) else { return nil }
+                let keycap = keycapLabel(for: keyCode) + (line.count > 1 ? "–\(keycapLabel(for: lastCode))" : "")
+                return HUDKeyEntry(
+                    keycap: row.held.symbols + keycap, action: row.title(through: last), sfSymbol: row.shortcut.symbol,
+                    appIdentifier: nil, urlIdentifier: nil, holdAction: nil, color: color, keyCode: keyCode,
+                    variant: row.shortcut.modifiers.symbols + keycap
+                )
+            }, sortOrder: section.rawValue)
+        }
+        allEntries = groups.flatMap(\.entries)
+        page = ShortcutPage(layer: layerName, groups: groups)
     }
 
     /// Clear all HUD data

@@ -130,6 +130,7 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
     /// Shows the overlay on its own while a layer is active (see OverlayLayerRevealPolicy).
     var layerReveal = OverlayLayerRevealPolicy(configuration: .disabled)
     var layerDisplayTask: Task<Void, Never>?
+    var windowManagerMenuTask: Task<Void, Never>?
     var layerRevealWorkItem: DispatchWorkItem?
     var layerConcealWorkItem: DispatchWorkItem?
 
@@ -143,6 +144,7 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
         checkBuildVersionAndClearCacheIfNeeded()
         setupLayerChangeObserver()
         observeAutomaticLayerDisplay()
+        observeWindowManagerMenu()
         setupKeyInputObserver()
         setupOpenOverlayWithMapperObserver()
         setupAccessibilityTestModeObserver()

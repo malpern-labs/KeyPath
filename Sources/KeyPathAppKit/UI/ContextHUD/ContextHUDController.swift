@@ -25,6 +25,7 @@ final class ContextHUDController {
     // Invalidate queued presentation and animation callbacks on each show or dismissal.
     var presentationGeneration: UInt64 = 0
     var frontmostBundleID: () -> String? = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
+    var windowManagerMenu: () -> WindowManagerMenu? = { WindowManagerMenuService.shared.menu }
     var layerMapTask: Task<Void, Never>?
     private var layerObserver: NotificationCenter.ObservationToken?
     private var keyInputObserver: NotificationCenter.ObservationToken?

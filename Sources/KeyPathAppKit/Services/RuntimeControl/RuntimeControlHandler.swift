@@ -94,9 +94,12 @@ enum RuntimeControlHandler {
                         // the current app's held virtual key either way.
                         await AppKeymapStore.shared.reloadFromDisk()
                         await AppContextService.shared.reloadMappings(afterRuntimeReload: true)
-                        guard let manager, await manager.ruleCollectionsManager.refreshExternallyAppliedRules() else { return }
-                        manager.refreshRuleMappings()
-                        NotificationCenter.default.post(name: .ruleCollectionsChanged, object: nil)
+                        guard let manager else { return }
+                        if await manager.ruleCollectionsManager.refreshExternallyAppliedRules() {
+                            manager.refreshRuleMappings()
+                            NotificationCenter.default.post(name: .ruleCollectionsChanged, object: nil)
+                        }
+                        await manager.ruleCollectionsManager.restoreWindowManagerMenu()
                     }
                 }
             case .layer:
