@@ -35,6 +35,13 @@ class StringCatalogTests(unittest.TestCase):
         self.write(f"{check.DEBUG}/App-t.build/arm64/View.stringsdata", at=at)
         self.write(f"{check.DEBUG}/Core-t.build/arm64/Model.stringsdata", at=at)
 
+    def test_a_compiled_edit_that_changed_no_text_is_not_stale(self):
+        self.built()
+        self.write("Sources/App/View.swift", "two", 300)
+        self.assertFalse(self.run_check()[0])
+        self.write(f"{check.DEBUG}/App-t.build/arm64/View.d", at=400)
+        self.assertTrue(self.run_check()[0])
+
     def run_check(self, changed="Sources/App/View.swift", new="", base=True):
         def run(root, *command):
             self.calls.append(command)
