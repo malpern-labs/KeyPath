@@ -28,6 +28,24 @@ extension MapperViewModel {
         return nil
     }
 
+    /// Why a key set to type itself is not saved, or nil when saving it matters:
+    /// another layer falls through to Base or blocks the key, and a saved rule
+    /// makes the key do something else.
+    func identityRefusal(input: String, kanataManager: RuntimeCoordinator) -> String? {
+        let layer = layerFromString(currentLayer)
+        let key = KanataKeyConverter.convertToKanataKey(input)
+        // Saving over a pack's key turns the whole pack off, so don't do it for this.
+        let packUsesKey = kanataManager.rulesManager.ruleCollections.contains { pack in
+            pack.isEnabled && pack.targetLayer == layer && KanataConfiguration.effectiveMappings(for: pack)
+                .contains { KanataKeyConverter.convertToKanataKey($0.input) == key }
+        }
+        if packUsesKey {
+            return String(localized: "This action comes from a pack. Change it in the pack's settings.")
+        }
+        guard layer == .base, storedRule(kanataManager: kanataManager)?.isEnabled != true else { return nil }
+        return String(localized: "Nothing to save - input and output are the same")
+    }
+
     func save(kanataManager: RuntimeCoordinator, keepingStoredTap: Bool = false) async {
         guard let inputSeq = inputSequence, !inputSeq.isEmpty,
               let outputKanata = tapOutput(keepingStoredTap: keepingStoredTap, kanataManager: kanataManager)
@@ -38,8 +56,7 @@ extension MapperViewModel {
             return
         }
 
-        // Skip identity mappings (A→A) - no point in saving a rule that does nothing
-        // Also skip if user hasn't changed anything from defaults
+        // Skip A→A where the key already types itself; elsewhere it is a real choice.
         // Exception: device-scoped mappings ARE identity for the default case but have overrides
         let inputKey = convertSequenceToKanataFormat(inputSeq).lowercased()
         let outputKey = outputKanata.lowercased()
@@ -52,10 +69,11 @@ extension MapperViewModel {
            selectedURL == nil,
            !hasAdvancedBehavior,
            !hasShiftedOutput,
-           !hasDeviceCondition
+           !hasDeviceCondition,
+           let refusal = identityRefusal(input: inputKey, kanataManager: kanataManager)
         {
             AppLogger.shared.log("🚫 [MapperViewModel] Save declined: '\(inputKey)' maps to itself")
-            statusMessage = String(localized: "Nothing to save - input and output are the same")
+            statusMessage = refusal
             statusIsError = true
             return
         }
@@ -189,6 +207,7 @@ extension MapperViewModel {
         }
 
         AppLogger.shared.log("💾 [MapperViewModel] Saving '\(inputKanata)' → '\(outputKanata)' [layer: \(currentLayer)]")
+        let packsBefore = kanataManager.rulesManager.ruleCollections.filter(\.isEnabled)
         let customRuleSaved: Bool
         if let onRemapApplied, let inputKeyCode, inputSeq.keys.count == 1, !advancedBehavior.hasValidCombo {
             let layer = targetLayer.kanataName
@@ -205,8 +224,15 @@ extension MapperViewModel {
         AppLogger.shared.log("💾 [MapperViewModel] saveCustomRule returned: \(customRuleSaved)")
 
         if customRuleSaved {
-            lastSavedRuleID = customRule.id
-            if let note = review.notes.first {
+            // A key set back to itself on Base leaves no rule.
+            lastSavedRuleID = kanataManager.rulesManager.customRules.contains { $0.id == customRule.id } ? customRule.id : nil
+            // Saving over a pack's key turns the pack off, so say which one.
+            let packsOn = Set(kanataManager.rulesManager.ruleCollections.filter(\.isEnabled).map(\.id))
+            let turnedOff = packsBefore.filter { !packsOn.contains($0.id) }.map(\.name)
+            if !turnedOff.isEmpty {
+                let names = turnedOff.formatted(.list(type: .and))
+                showTransientStatus(String(localized: "✓ Saved. Turned off because it uses the same key: \(names)"), duration: .seconds(8))
+            } else if let note = review.notes.first {
                 showTransientStatus(String(localized: "✓ Saved. \(note)"), duration: .seconds(6))
             } else {
                 showTransientStatus(String(localized: "✓ Saved"))
