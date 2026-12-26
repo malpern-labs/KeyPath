@@ -426,6 +426,17 @@ static esp_err_t abort_handler(httpd_req_t *request) {
                      "{\"ok\":true,\"message\":\"aborted; all-keys-released report queued\"}\n");
 }
 
+static esp_err_t unplug_handler(httpd_req_t *request) {
+    if (require_auth(request) != ESP_OK) return ESP_OK;
+    size_t length;
+    if (receive_body(request, 15u, &length) != ESP_OK ||
+        !fixture_runtime_unplug((uint32_t)strtoul(script_buffer, NULL, 10))) {
+        return send_json(request, "400 Bad Request",
+                         "{\"ok\":false,\"message\":\"unplug takes 100-30000 ms, once at a time\"}\n");
+    }
+    return send_json(request, "200 OK", "{\"ok\":true,\"message\":\"unplugged; reconnects by itself\"}\n");
+}
+
 static bool json_u32(cJSON *root, const char *name, uint32_t maximum, uint32_t *output) {
     cJSON *item = cJSON_GetObjectItemCaseSensitive(root, name);
     if (!item) return true;
@@ -529,7 +540,7 @@ static esp_err_t start_http_server(void) {
     if (http_server) return ESP_OK;
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     config.server_port = CONFIG_KEYPATH_FIXTURE_HTTP_PORT;
-    config.max_uri_handlers = 8;
+    config.max_uri_handlers = 9;
     config.stack_size = 8192;
     config.core_id = 0;
     config.task_priority = 8;
@@ -544,6 +555,7 @@ static esp_err_t start_http_server(void) {
         {.uri = "/v1/arm", .method = HTTP_POST, .handler = arm_handler},
         {.uri = "/v1/start", .method = HTTP_POST, .handler = start_handler},
         {.uri = "/v1/abort", .method = HTTP_POST, .handler = abort_handler},
+        {.uri = "/v1/unplug", .method = HTTP_POST, .handler = unplug_handler},
         {.uri = "/v1/trace", .method = HTTP_GET, .handler = trace_handler},
         {.uri = "/v1/presentation", .method = HTTP_POST, .handler = presentation_handler},
         {.uri = "/v1/firmware", .method = HTTP_POST, .handler = firmware_handler},

@@ -127,9 +127,12 @@ class ClientTests(unittest.TestCase):
         self.client.arm("run-2")
         self.client.start("run-2", 2000)
         self.client.abort()
+        self.client.unplug(2000)
+        self.assertEqual(RecordingHandler.requests[-1][3], b"2000")
         paths = [(method, path) for method, path, _auth, _body in RecordingHandler.requests]
         self.assertEqual(paths, [("GET", "/v1/status"), ("POST", "/v1/arm"),
-                                 ("POST", "/v1/start"), ("POST", "/v1/abort")])
+                                 ("POST", "/v1/start"), ("POST", "/v1/abort"),
+                                 ("POST", "/v1/unplug")])
         self.assertTrue(all(auth == "Bearer test-token" for _method, _path, auth, _body in RecordingHandler.requests))
 
     def test_trace_decodes_ndjson(self):

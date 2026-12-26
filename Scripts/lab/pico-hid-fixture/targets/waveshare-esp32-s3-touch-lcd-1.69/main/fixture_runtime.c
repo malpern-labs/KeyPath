@@ -120,6 +120,8 @@ static bool send_keyboard_report(uint8_t modifiers, const uint8_t keys[6], uint1
     return tud_hid_keyboard_report(REPORT_ID_KEYBOARD, modifiers, keys);
 }
 
+static volatile bool usb_unplugged;
+
 static void executor_task(void *context) {
     (void)context;
     while (true) {
@@ -128,7 +130,7 @@ static void executor_task(void *context) {
         runtime_lock();
         uint64_t now_us = (uint64_t)esp_timer_get_time();
         fixture_state_t previous_state = fixture.state;
-        fixture_poll(&fixture, now_us, tud_mounted(), tud_hid_ready(),
+        fixture_poll(&fixture, now_us, tud_mounted() && !usb_unplugged, tud_hid_ready(),
                      send_keyboard_report, NULL);
         bool offline_demo = strcmp(fixture.run_id, FIXTURE_DEMO_RUN_ID) == 0;
         if (offline_demo && fixture.state == FIXTURE_RUNNING && fixture.event_count > 0u) {
@@ -330,6 +332,27 @@ void fixture_runtime_abort(const char *reason) {
     runtime_lock();
     fixture_abort(&fixture, reason);
     runtime_unlock();
+}
+
+static void plug_back_in(void *context) {
+    (void)context;
+    tud_connect();
+    usb_unplugged = false;
+}
+
+bool fixture_runtime_unplug(uint32_t milliseconds) {
+    static esp_timer_handle_t timer;
+    if (milliseconds < 100u || milliseconds > 30000u || usb_unplugged) return false;
+    if (!timer) {
+        const esp_timer_create_args_t arguments = {.callback = plug_back_in, .name = "plug_back_in"};
+        if (esp_timer_create(&arguments, &timer) != ESP_OK) return false;
+    }
+    /* A held key stays held: like a pulled cable, no release is sent first. */
+    usb_unplugged = true;
+    tud_disconnect();
+    if (esp_timer_start_once(timer, (uint64_t)milliseconds * 1000u) == ESP_OK) return true;
+    plug_back_in(NULL);
+    return false;
 }
 
 void fixture_runtime_set_presentation(const fixture_presentation_t *value) {
