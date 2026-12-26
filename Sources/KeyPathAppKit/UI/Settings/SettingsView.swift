@@ -106,7 +106,8 @@ struct StatusSettingsTabView: View {
                                 .buttonStyle(.plain)
                                 .accessibilityIdentifier("status-system-health-button")
                                 .accessibilityLabel("System status: \(systemHealthMessage)")
-                                .accessibilityValue(overallHealthLevel.accessibilityValue)
+                                .accessibilityValue(!isIntentionallyDisabled && kanataManager.isPausedByMacOS
+                                    ? String(localized: "Paused by macOS") : overallHealthLevel.accessibilityValue)
                             }
 
                             VStack(spacing: 4) {
