@@ -278,7 +278,6 @@ private struct OnScreenKeyboardPicture: View {
             layout: layout,
             keymap: .resolve(id: keymapID),
             includeKeymapPunctuation: KeymapPreferences.includePunctuation(for: keymapID, store: punctuationStore),
-            pressedKeyCodes: [],
             isDarkMode: scheme == .dark,
             currentLayerName: "nav",
             layerKeyMap: keys

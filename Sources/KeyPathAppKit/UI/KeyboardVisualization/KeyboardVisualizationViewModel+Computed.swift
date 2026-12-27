@@ -68,11 +68,4 @@ extension KeyboardVisualizationViewModel {
         // Merge with custom emphasis from push-msg
         return autoEmphasis.union(customEmphasisKeyCodes)
     }
-
-    /// Effective key codes that should appear pressed (TCP physical keys only)
-    /// Uses only Kanata TCP KeyInput events to show the actual physical keys pressed,
-    /// not the transformed output keys from CGEvent tap.
-    var effectivePressedKeyCodes: Set<UInt16> {
-        Set(keyVisualStates.filter(\.value.appearsPressed).map(\.key))
-    }
 }

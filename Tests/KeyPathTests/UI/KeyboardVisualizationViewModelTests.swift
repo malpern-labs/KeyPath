@@ -39,6 +39,22 @@ final class KeyboardVisualizationViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.currentLayerName, "base")
     }
 
+    /// The preview says "nav" and the confirmed layer says "Nav".
+    func testConfirmingAPreviewedLayerDoesNotDrawItAgain() {
+        let viewModel = KeyboardVisualizationViewModel()
+        viewModel.showLayerPreview("nav")
+        var changes = 0
+        withObservationTracking { _ = viewModel.currentLayerName } onChange: {
+            MainActor.assumeIsolated { changes += 1 }
+        }
+
+        viewModel.updateLayer("Nav")
+        XCTAssertEqual(changes, 0)
+        XCTAssertEqual(viewModel.liveLayerName, "Nav")
+        viewModel.updateLayer("Base")
+        XCTAssertEqual(changes, 1)
+    }
+
     func testReleasingUnconfirmedPreviewRestoresLiveLayer() {
         let viewModel = KeyboardVisualizationViewModel()
         viewModel.layerPreviewActivators = [49] // Space
@@ -391,21 +407,33 @@ final class KeyboardVisualizationViewModelTests: XCTestCase {
         )
     }
 
-    func testEffectivePressedKeyCodesShowsCapslockNotEsc() async {
+    func testOutputOfAHeldKeyDoesNotLightUp() {
         let viewModel = KeyboardVisualizationViewModel()
-
-        // Press capslock
         viewModel.simulateTcpKeyInput(key: "caps", action: "press")
-        await Task.yield()
-
-        // Simulate ESC (suppressed)
         viewModel.simulateTcpKeyInput(key: "esc", action: "press")
-        await Task.yield()
 
-        // effectivePressedKeyCodes should contain capslock but not ESC
-        let effective = viewModel.effectivePressedKeyCodes
-        XCTAssertTrue(effective.contains(57), "Capslock should be in effectivePressedKeyCodes")
-        XCTAssertFalse(effective.contains(53), "ESC should NOT be in effectivePressedKeyCodes")
+        XCTAssertTrue(viewModel.liveKeys[57].value.appearsPressed, "Caps Lock was pressed")
+        XCTAssertFalse(viewModel.liveKeys[53].value.appearsPressed, "Esc is only its output")
+    }
+
+    /// Redrawing every key on every press took 55 ms, over three frames.
+    func testAPressIsSeenOnlyByThatKey() {
+        let viewModel = KeyboardVisualizationViewModel()
+        var redrawn: [UInt16] = []
+        for keyCode: UInt16 in [0, 1] {
+            let key = viewModel.liveKeys[keyCode]
+            withObservationTracking { _ = key.value } onChange: {
+                MainActor.assumeIsolated { redrawn.append(keyCode) }
+            }
+        }
+
+        viewModel.simulateTcpKeyInput(key: "a", action: "press")
+        XCTAssertEqual(redrawn, [0])
+        XCTAssertTrue(viewModel.liveKeys[0].value.isPressed)
+        XCTAssertFalse(viewModel.liveKeys[1].value.isPressed)
+
+        viewModel.simulateTcpKeyInput(key: "a", action: "release")
+        XCTAssertFalse(viewModel.liveKeys[0].value.isPressed)
     }
 
     // MARK: - TapActivated Dynamic Mapping Tests

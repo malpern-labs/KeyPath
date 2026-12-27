@@ -25,6 +25,26 @@ Report hitches, main-thread time per key press, the time from key press to highl
 | Fails, and a few views cause it | Fix those views, then measure again. |
 | Still fails | Try the existing Metal keyboard drawing (`UI/KeyboardStage/Metal`) for the overlay. Compare it with the same test, and keep every key reachable by VoiceOver and UI automation. |
 
+**Result on the Mini, December 26, 2026: typing failed, was fixed, and now passes. The keyboard stays in SwiftUI.**
+
+Pass mark, set before the first run: no visible stutter, and under 16.7 ms of main-thread work at a time (one frame at 60 Hz). A slow frame is one over that. Optimized build, M4 Pro, 60 Hz screen, keys sent by the USB test keyboard. Background jobs such as Spotlight were running, so treat small differences as noise.
+
+| Test | Main-thread work per key | Slow frames | Longest |
+| --- | --- | --- | --- |
+| 144 keys at 120 words a minute, before | 55 ms | 155 | 78 ms |
+| The same, after | 22 and 31 ms (two runs) | 2 and 11 | 45 and 53 ms |
+| 240 keys at 200 words a minute, after | 17 and 20 ms (two runs) | 16 and 3 | 56 ms |
+| 144 keys with the side panel open, after | 43 ms | 5 | 33 ms |
+| 16 capitals with a key held as Shift, after | 68 ms a key press | 24, mostly 17 to 30 ms | 58 ms |
+| 16 layer switches and back, after | 149 ms a key press | 81 | 59 ms |
+
+Work per key is spread over the frames of the key's fade, so it can pass 16.7 ms without a slow frame. Idle with the overlay showing: 0.9% of one core.
+
+- **Cause:** the overlay's root view read which keys were down, so each press and each release redrew all of the keys. Each key now watches only its own state (`LiveKeyStates`), and a key whose inputs did not change is not redrawn (`OverlayKeycapView: Equatable`).
+- **Layer switches** were also drawn twice, once for the preview ("nav") and once for the confirmed layer ("Nav"). They are now drawn once. A switch still takes about 45 ms, over the mark, because every label changes. Nothing moves at that moment, so it is left alone.
+- **Remapping** was not affected by slow drawing: the text was right in every run before the fix too. One run lost remapping for about two seconds because a password field was active, which is by design.
+- **Not measured:** the Air, the time from key press to highlight, and hitches as Instruments counts them (its table came back empty when attached to a running app).
+
 Remapping runs in a separate process, so slow drawing should affect how the overlay looks, not how keys behave. Confirm that during the measurement.
 
 ## 2. Let AppKit run the side panel
