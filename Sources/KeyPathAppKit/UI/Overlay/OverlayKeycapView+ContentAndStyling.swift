@@ -218,20 +218,10 @@ extension OverlayKeycapView {
                 loadAppIconIfNeeded()
                 loadFaviconIfNeeded()
             }
-            .onChange(of: layerKeyInfo?.appLaunchIdentifier) { _, newValue in
-                if newValue != nil {
-                    loadAppIconIfNeeded()
-                } else {
-                    appIcon = nil
-                }
-            }
-            .onChange(of: layerKeyInfo?.urlIdentifier) { _, newValue in
-                if newValue != nil {
-                    loadFaviconIfNeeded()
-                } else {
-                    faviconImage = nil
-                }
-            }
+            // Loading also clears an icon that no longer applies, and goes back to
+            // the Quick Launcher icon after a layer with its own.
+            .onChange(of: layerKeyInfo?.appLaunchIdentifier) { _, _ in loadAppIconIfNeeded() }
+            .onChange(of: layerKeyInfo?.urlIdentifier) { _, _ in loadFaviconIfNeeded() }
             .onChange(of: launcherMapping?.id) { _, newValue in
                 // Reload icons when launcher mapping changes
                 if newValue != nil {
