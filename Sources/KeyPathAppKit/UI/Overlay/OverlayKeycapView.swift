@@ -10,7 +10,7 @@ struct OverlayKeycapView: View {
     @Environment(\.overlayAssignmentCommands) var assignmentCommands
     let key: PhysicalKey
     let baseLabel: String
-    let isPressed: Bool
+    var isPressed: Bool
     /// Scale factor from keyboard resize (1.0 = default size)
     let scale: CGFloat
     var actionLegendCapacity = KeycapActionLegend.visibleLimit
@@ -457,5 +457,60 @@ struct OverlayKeycapView: View {
 
     var body: some View {
         keycapBody
+    }
+}
+
+/// Lets `.equatable()` skip every key that a press did not touch. Without it one
+/// press redraws the whole keyboard. A new display input belongs here too:
+/// `OverlayKeycapViewEquatableTests` fails until it is added.
+extension OverlayKeycapView: @MainActor Equatable {
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.key == rhs.key
+            && lhs.baseLabel == rhs.baseLabel
+            && lhs.isPressed == rhs.isPressed
+            && lhs.scale == rhs.scale
+            && lhs.actionLegendCapacity == rhs.actionLegendCapacity
+            && lhs.isDarkMode == rhs.isDarkMode
+            && lhs.isCapsLockOn == rhs.isCapsLockOn
+            && lhs.fadeAmount == rhs.fadeAmount
+            && lhs.currentLayerName == rhs.currentLayerName
+            && lhs.isLoadingLayerMap == rhs.isLoadingLayerMap
+            && lhs.layerKeyInfo == rhs.layerKeyInfo
+            && lhs.isEmphasized == rhs.isEmphasized
+            && lhs.isOneShot == rhs.isOneShot
+            && lhs.isCapsWordActive == rhs.isCapsWordActive
+            && lhs.holdLabel == rhs.holdLabel
+            && lhs.isHoldActive == rhs.isHoldActive
+            && lhs.tapHoldIdleLabel == rhs.tapHoldIdleLabel
+            && hasSameActions(lhs, rhs)
+            && hasSameStyle(lhs, rhs)
+    }
+
+    /// The menu only depends on which actions exist. The actions themselves read
+    /// the overlay's current state when they run.
+    private static func hasSameActions(_ lhs: Self, _ rhs: Self) -> Bool {
+        (lhs.onKeyClick == nil) == (rhs.onKeyClick == nil)
+            && (lhs.onKeyDoubleClick == nil) == (rhs.onKeyDoubleClick == nil)
+            && (lhs.onKeyRemap == nil) == (rhs.onKeyRemap == nil)
+            && (lhs.onKeyReset == nil) == (rhs.onKeyReset == nil)
+            && lhs.isResettable == rhs.isResettable
+    }
+
+    private static func hasSameStyle(_ lhs: Self, _ rhs: Self) -> Bool {
+        lhs.colorway == rhs.colorway
+            && lhs.layoutTotalWidth == rhs.layoutTotalWidth
+            && lhs.useFloatingLabels == rhs.useFloatingLabels
+            && lhs.showScoopedHomeRow == rhs.showScoopedHomeRow
+            && lhs.isSelected == rhs.isSelected
+            && lhs.showsAppliedRemap == rhs.showsAppliedRemap
+            && lhs.isHoveredByRule == rhs.isHoveredByRule
+            && lhs.isInspectorVisible == rhs.isInspectorVisible
+            && lhs.customIcon == rhs.customIcon
+            && lhs.shiftLabelOverride == rhs.shiftLabelOverride
+            && lhs.isLauncherMode == rhs.isLauncherMode
+            && lhs.launcherMapping == rhs.launcherMapping
+            && lhs.isKeymapTransitioning == rhs.isKeymapTransitioning
+            && lhs.zoneColor == rhs.zoneColor
+            && lhs.zoneSubtitle == rhs.zoneSubtitle
     }
 }

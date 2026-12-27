@@ -17,27 +17,23 @@ struct OverlayKeyboardView: View {
     let layout: PhysicalLayout
     let keymap: LogicalKeymap
     let includeKeymapPunctuation: Bool
-    let pressedKeyCodes: Set<UInt16>
     var isDarkMode: Bool = false
     var fadeAmount: CGFloat = 0 // 0 = fully visible, 1 = fully faded (global overlay fade)
     var currentLayerName: String = "base"
     var isLoadingLayerMap: Bool = false
     /// Key mapping for current layer: keyCode -> LayerKeyInfo
     var layerKeyMap: [UInt16: LayerKeyInfo] = [:]
-    /// Physical key codes currently pressed (from Kanata TCP KeyInput, shows physical key not output)
-    var effectivePressedKeyCodes: Set<UInt16> = []
+    /// Physical keys pressed or held (from Kanata TCP KeyInput, not the remapped output).
+    /// Read by each key's own view, never by this one: see `LiveKeycap`.
+    var liveKeys: LiveKeyStates?
     /// Key codes to emphasize (highlight with accent color for layer hints)
     var emphasizedKeyCodes: Set<UInt16> = []
     /// Key codes with active one-shot modifiers (show temporary modifier badge)
     var oneShotKeyCodes: Set<UInt16> = []
     /// Key codes lit while Caps Word is on
     var capsWordKeyCodes: Set<UInt16> = []
-    /// Hold labels for tap-hold keys in hold state: keyCode -> display label
-    var holdLabels: [UInt16: String] = [:]
     /// Idle labels for tap-hold inputs (show tap output when not pressed)
     var tapHoldIdleLabels: [UInt16: String] = [:]
-    /// Keys currently in hold-active state (for orange styling)
-    var holdActiveKeyCodes: Set<UInt16> = []
     /// Custom icons for keys set via push-msg: keyCode -> icon name
     var customIcons: [UInt16: String] = [:]
     /// Callback when a key is clicked (not dragged) - selects key in drawer mapper when visible
@@ -360,9 +356,14 @@ struct OverlayKeyboardView: View {
         .aspectRatio(layout.totalWidth / layout.totalHeight, contentMode: .fit)
         // Also disable at container level for any inherited animations
         .animation(nil, value: isLauncherMode)
-        .onChange(of: effectivePressedKeyCodes) { _, _ in
-            // Update caps lock state when any key changes (captures toggle)
-            isCapsLockOn = NSEvent.modifierFlags.contains(.capsLock)
+        .background {
+            if let liveKeys {
+                // Any key may be the one that toggles Caps Lock.
+                AnyKeyChangeWatcher(liveKeys: liveKeys) {
+                    let capsLock = NSEvent.modifierFlags.contains(.capsLock)
+                    if capsLock != isCapsLockOn { isCapsLockOn = capsLock }
+                }
+            }
         }
         .onChange(of: isCapsLockOn) { _, newValue in
             // Kanata toggles caps lock via IOHIDSetModifierLockState which updates
@@ -463,17 +464,6 @@ struct OverlayKeyboardView: View {
         scale: CGFloat,
         labelVisibility: FloatingLabelVisibility?
     ) -> some View {
-        // Use TCP KeyInput for physical key detection (no CGEvent fallback)
-        // TCP KeyInput shows the physical key pressed, not the remapped output
-        // Requires Kanata built from keypath-v1.10.0-base branch
-        let isPressed = effectivePressedKeyCodes.contains(key.keyCode)
-
-        if key.keyCode == 57, isPressed || holdLabels[key.keyCode] != nil {
-            AppLogger.shared.debug(
-                "🧪 [Overlay] keyCode=57 pressed=\(isPressed) holdLabel=\(holdLabels[key.keyCode] ?? "nil") layerLabel=\(layerKeyMap[key.keyCode]?.displayLabel ?? "nil")"
-            )
-        }
-
         let baseLabel = keymap.displayLabel(
             for: key,
             includeExtraKeys: includeKeymapPunctuation
@@ -500,10 +490,10 @@ struct OverlayKeyboardView: View {
 
         let shouldSuppressKeycapLabel = labelVisibility?.suppressesKeycapContent(baseLabel) ?? false
 
-        return OverlayKeycapView(
+        let keycap = OverlayKeycapView(
             key: key,
             baseLabel: baseLabel,
-            isPressed: isPressed,
+            isPressed: false,
             scale: scale,
             actionLegendCapacity: OverlayKeycapView.actionLegendCapacity(
                 width: keyWidth(for: key, scale: scale),
@@ -518,8 +508,6 @@ struct OverlayKeyboardView: View {
             isEmphasized: emphasizedKeyCodes.contains(key.keyCode),
             isOneShot: oneShotKeyCodes.contains(key.keyCode),
             isCapsWordActive: capsWordKeyCodes.contains(key.keyCode),
-            holdLabel: holdLabels[key.keyCode],
-            isHoldActive: holdActiveKeyCodes.contains(key.keyCode),
             tapHoldIdleLabel: tapHoldIdleLabels[key.keyCode],
             onKeyClick: onKeyClick,
             onKeyDoubleClick: onKeyDoubleClick,
@@ -554,15 +542,16 @@ struct OverlayKeyboardView: View {
             zoneColor: resolvedZoneColor,
             zoneSubtitle: resolvedZoneSubtitle
         )
-        .frame(
-            width: keyWidth(for: key, scale: scale),
-            height: keyHeight(for: key, scale: scale)
-        )
-        .rotationEffect(.degrees(key.rotation))
-        .position(
-            x: keyPositionX(for: key, scale: scale),
-            y: keyPositionY(for: key, scale: scale)
-        )
+        return LiveKeycap(live: liveKeys?[key.keyCode], keycap: keycap)
+            .frame(
+                width: keyWidth(for: key, scale: scale),
+                height: keyHeight(for: key, scale: scale)
+            )
+            .rotationEffect(.degrees(key.rotation))
+            .position(
+                x: keyPositionX(for: key, scale: scale),
+                y: keyPositionY(for: key, scale: scale)
+            )
     }
 
     // MARK: - Layout Calculations
@@ -649,6 +638,41 @@ struct OverlayKeyboardView: View {
     }
 }
 
+// MARK: - Live Keys
+
+/// Adds what one key shows while it is down. Only this view reads that key's
+/// state, so a press redraws one key and not the keyboard.
+private struct LiveKeycap: View {
+    let live: LiveKeyState?
+    let keycap: OverlayKeycapView
+
+    var body: some View {
+        current.equatable()
+    }
+
+    private var current: OverlayKeycapView {
+        guard let state = live?.value else { return keycap }
+        var keycap = keycap
+        keycap.isPressed = state.appearsPressed
+        keycap.isHoldActive = state.isHoldActive
+        keycap.holdLabel = state.holdLabel
+        return keycap
+    }
+}
+
+/// Runs an action when any key changes, without redrawing the keyboard.
+private struct AnyKeyChangeWatcher: View {
+    let liveKeys: LiveKeyStates
+    let action: () -> Void
+
+    var body: some View {
+        Color.clear
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .onChange(of: liveKeys.changeCount) { _, _ in action() }
+    }
+}
+
 // MARK: - Preview
 
 #Preview("Overlay Keyboard - Pressed Keys") {
@@ -656,7 +680,11 @@ struct OverlayKeyboardView: View {
         layout: .macBookUS,
         keymap: .qwertyUS,
         includeKeymapPunctuation: false,
-        pressedKeyCodes: [0, 56, 55] // a, leftshift, leftmeta
+        liveKeys: {
+            let keys = LiveKeyStates()
+            keys.update(from: [0: .init(isPressed: true), 56: .init(isPressed: true), 55: .init(isPressed: true)])
+            return keys
+        }()
     )
     .padding()
     .frame(width: 600, height: 250)
@@ -667,8 +695,7 @@ struct OverlayKeyboardView: View {
     OverlayKeyboardView(
         layout: .macBookUS,
         keymap: .colemakDH,
-        includeKeymapPunctuation: true,
-        pressedKeyCodes: []
+        includeKeymapPunctuation: true
     )
     .padding()
     .frame(width: 600, height: 250)

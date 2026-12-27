@@ -47,7 +47,9 @@ extension KeyboardVisualizationViewModel {
     }
 
     private func displayLayer(_ targetLayerName: String) {
-        guard currentLayerName != targetLayerName else { return }
+        // A layer preview says "nav" and the confirmed layer says "Nav". They are one
+        // layer: drawing it twice made every switch redraw the keyboard twice.
+        guard currentLayerName.caseInsensitiveCompare(targetLayerName) != .orderedSame else { return }
 
         let wasLauncherMode = isLauncherModeActive
 
@@ -213,7 +215,9 @@ extension KeyboardVisualizationViewModel {
         if let cached = prebuiltLayerMappings[cacheKey] {
             layerKeyMap = cached
             remapOutputMap = LayerMappingBuilder.buildRemapOutputMap(from: cached)
+            isLoadingLayerMap = false
         } else {
+            isLoadingLayerMap = true
             // Cache miss (layer not yet warmed): clear the stale previous-layer map so
             // keys don't render with the prior layer's collection color during the async
             // rebuild below. Otherwise F-row keys — owned by the "macOS Function Keys"
@@ -225,7 +229,6 @@ extension KeyboardVisualizationViewModel {
             remapOutputMap = [:]
         }
 
-        isLoadingLayerMap = true
         AppLogger.shared.info("🗺️ [KeyboardViz] Starting layer mapping build for '\(targetLayerName)'...")
 
         layerMapTask = Task { [weak self] in

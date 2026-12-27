@@ -23,6 +23,43 @@ struct KeyVisualState: Equatable {
     }
 }
 
+/// The state of one key, watched by that key's view alone.
+@MainActor
+@Observable
+final class LiveKeyState {
+    fileprivate(set) var value: KeyVisualState
+
+    init(_ value: KeyVisualState = .init()) {
+        self.value = value
+    }
+}
+
+@MainActor
+@Observable
+final class LiveKeyStates {
+    @ObservationIgnored private var keys: [UInt16: LiveKeyState] = [:]
+    @ObservationIgnored private var states: [UInt16: KeyVisualState] = [:]
+    /// Goes up when any key changes, for the few things that follow all of them.
+    private(set) var changeCount = 0
+
+    subscript(keyCode: UInt16) -> LiveKeyState {
+        if let key = keys[keyCode] { return key }
+        let key = LiveKeyState(states[keyCode] ?? .init())
+        keys[keyCode] = key
+        return key
+    }
+
+    func update(from newStates: [UInt16: KeyVisualState]) {
+        guard newStates != states else { return }
+        states = newStates
+        changeCount += 1
+        for (keyCode, key) in keys {
+            let value = newStates[keyCode] ?? .init()
+            if key.value != value { key.value = value }
+        }
+    }
+}
+
 /// ViewModel for keyboard visualization that tracks pressed keys
 @MainActor
 @Observable
@@ -30,7 +67,14 @@ class KeyboardVisualizationViewModel {
     // MARK: - Key State
 
     /// Unified per-key visual state map (source of truth for press/hold/fade state)
-    var keyVisualStates: [UInt16: KeyVisualState] = [:]
+    /// The keyboard must not read this while drawing: every press changes it, and
+    /// would redraw every key. It reads `liveKeys` instead.
+    var keyVisualStates: [UInt16: KeyVisualState] = [:] {
+        didSet { liveKeys.update(from: keyVisualStates) }
+    }
+
+    /// The same states, one object per key, so a press redraws one key.
+    @ObservationIgnored let liveKeys = LiveKeyStates()
 
     var layout: PhysicalLayout = .macBookUS
     /// Fade level for outline state (0 = fully visible, 1 = outline-only faded)

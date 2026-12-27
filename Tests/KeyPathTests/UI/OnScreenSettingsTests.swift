@@ -41,7 +41,7 @@ struct OnScreenSettingsTests {
         func picture(_ layer: String, _ layout: PhysicalLayout) async throws -> [UInt8] {
             await Task.yield()
             let keyboard = OverlayKeyboardView(
-                layout: layout, keymap: .qwertyUS, includeKeymapPunctuation: false, pressedKeyCodes: [],
+                layout: layout, keymap: .qwertyUS, includeKeymapPunctuation: false,
                 currentLayerName: layer, layerKeyMap: [0: severalActions]
             )
             .frame(width: 900, height: 340)

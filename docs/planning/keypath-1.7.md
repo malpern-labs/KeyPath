@@ -12,7 +12,7 @@ One session owns each lane, in its own worktree. Work inside a lane is one PR af
 | --- | --- | --- |
 | **Mapper** | 1. **Try It** after adding a behavior. 2. Retire the Input Capture Experiment once recording matches it. | [Mapper](mapper-1.7.md), [test plan](mapper-1.7-testing.md) |
 | **Settings** | 1. Leader Key moves to Rules. 2. Repair/Remove becomes Advanced. 3. Reassignable global shortcuts. 4. Script approvals. 5. Retire the broad AI Config Generation controls. | [Settings roadmap](settings-roadmap.md#17--improve-editing-and-guidance) |
-| **Overlay** | Measure drawing speed. | [Overlay](overlay-1.7.md) |
+| **Overlay** | Measure drawing speed. Done on the Mini: typing was too slow and is fixed. The Air is still to be measured. | [Overlay](overlay-1.7.md) |
 
 Leader Key and Advanced must ship in the same release, so settings move once.
 

@@ -22,7 +22,7 @@ final class OverlayDrawerPointerTests: XCTestCase {
         let key = PhysicalKey(keyCode: 0xFFFF, label: "🔒", x: 0, y: 0, width: 1, height: 1)
         let view = OverlayKeyboardView(
             layout: PhysicalLayout(id: "drawer-test", name: "Drawer", keys: [key]),
-            keymap: .qwertyUS, includeKeymapPunctuation: false, pressedKeyCodes: [],
+            keymap: .qwertyUS, includeKeymapPunctuation: false,
             onKeyClick: { clicked, _ in
                 XCTAssertEqual(clicked.keyCode, 0xFFFF)
                 clickedOnce.fulfill()
