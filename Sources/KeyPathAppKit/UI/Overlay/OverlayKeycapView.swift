@@ -8,6 +8,7 @@ import SwiftUI
 /// and optical adjustments (based on label) for visual harmony.
 struct OverlayKeycapView: View {
     @Environment(\.overlayAssignmentCommands) var assignmentCommands
+    @Environment(\.overlayRedrawProbe) private var redrawProbe
     let key: PhysicalKey
     let baseLabel: String
     var isPressed: Bool
@@ -333,6 +334,7 @@ struct OverlayKeycapView: View {
     }
 
     var body: some View {
+        let _ = redrawProbe?.record(key.keyCode)
         keycapBody
     }
 }
