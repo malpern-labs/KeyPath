@@ -72,7 +72,7 @@ class ReleasePictureTests(unittest.TestCase):
     def test_release_always_runs_it_on_the_commit_it_builds(self):
         text = (SCRIPTS / "release.sh").read_text()
         call = text.index("if ! ./Scripts/release-picture-tests.sh; then")
-        self.assertLess(text.rindex('git rev-parse origin/master'), call)
+        self.assertLess(text.rindex('release_base_guard "$RELEASE_BASE"'), call)
         self.assertLess(call, text.index('echo "🔨 Building release..."'))
 
 
