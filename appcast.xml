@@ -20,6 +20,37 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         -->
         <!-- Releases go here (newest first) -->
         <item>
+            <title>1.6.1</title>
+            <pubDate>Sun, 27 Dec 2026 03:20:05 -0800</pubDate>
+            <link>https://keypath-app.com</link>
+            <sparkle:fullReleaseNotesLink>https://github.com/malpern-labs/KeyPath/releases/tag/v1.6.1</sparkle:fullReleaseNotesLink>
+            <sparkle:phasedRolloutInterval>86400</sparkle:phasedRolloutInterval>
+            <sparkle:version>18</sparkle:version>
+            <sparkle:shortVersionString>1.6.1</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
+            <description><![CDATA[<style>
+    :root { color-scheme: light dark; }
+    body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; font-size: 13px; line-height: 1.6; padding: 8px; }
+    h2 { font-size: 18px; margin: 0 0 8px; }
+    h3 { font-size: 13px; margin: 14px 0 2px; }
+    p { margin: 6px 0; }
+</style>
+
+<h2>KeyPath 1.6.1</h2>
+<p>Three fixes for 1.6.</p>
+
+<h3>Saving a rule while you type</h3>
+<p>Saving a rule no longer drops a letter you were in the middle of typing, and a layer key you’re holding stays held.</p>
+
+<h3>Two modifiers at once</h3>
+<p>Letting go of two modifiers together no longer leaves one of them held.</p>
+
+<h3>The command line</h3>
+<p><code>keypath-cli remap</code> no longer crashes, and the examples in the guides work.</p>
+]]></description>
+            <enclosure url="https://github.com/malpern-labs/KeyPath/releases/download/v1.6.1/KeyPath-1.6.1.zip" length="58792250" type="application/octet-stream" sparkle:edSignature="kFjzqqBl1n1TJJHyMrDmS3oIXCHQfKZkq5QHoQST7bbILEZlbZX42Cah1d2LpQswHSePgMXhOhg+XqN4TS3BCg=="/>
+        </item>
+        <item>
             <title>1.6.0</title>
             <pubDate>Fri, 25 Dec 2026 19:31:37 -0800</pubDate>
             <link>https://keypath-app.com</link>
@@ -278,6 +309,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: 8UtU08kFLHRngpQtEicir3vOvRm5r2etHvUFDbxFT4cV8uU1Ft1tuoDqZjcO93AbV8CxGHXfBcutZvlo4P7lAg==
-length: 18479
+edSignature: 7XDab/Hw/oZBYE6pCVoYaXk6fzo76g6LZv9MHlnWYcUC8aRvPz3ZEyx/1qO7W7swtAbz5wZdqOTPs4C5BCuCDw==
+length: 20144
 -->
