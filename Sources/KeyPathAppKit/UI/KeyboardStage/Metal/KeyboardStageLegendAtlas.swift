@@ -92,7 +92,8 @@ struct KeyboardStageLegendAtlasSignature: Hashable, Sendable {
 
 enum KeyboardStageLegendAtlasLayout {
     static let textureWidth = 2048
-    static let textureHeight = 1024
+    /// 128 labels: a whole keyboard (about 80) with room for labels changing on a layer switch.
+    static let textureHeight = 2048
     static let cellWidth = 256
     static let cellHeight = 128
     static let columnCount = textureWidth / cellWidth
@@ -137,6 +138,7 @@ final class KeyboardStageLegendAtlasCache: @unchecked Sendable {
 
     private let lock = NSLock()
     private var snapshots: [CacheKey: KeyboardStageLegendAtlasSnapshot] = [:]
+    private var last: (device: DeviceKey, descriptors: [KeyboardStageLegendAtlasDescriptor], snapshot: KeyboardStageLegendAtlasSnapshot)?
 
     func atlas(
         for descriptors: Set<KeyboardStageLegendAtlasDescriptor>,
@@ -149,16 +151,25 @@ final class KeyboardStageLegendAtlasCache: @unchecked Sendable {
         for descriptors: [KeyboardStageLegendAtlasDescriptor],
         device: any MTLDevice
     ) throws -> KeyboardStageLegendAtlasSnapshot {
-        let signature = try KeyboardStageLegendAtlasSignature(descriptors: descriptors)
-        let cacheKey = CacheKey(device: DeviceKey(device: device), signature: signature)
+        // Most frames ask for the labels the last frame asked for. Answer those
+        // without sorting and hashing every label again.
+        let deviceKey = DeviceKey(device: device)
         lock.lock()
         defer { lock.unlock() }
-        if let snapshot = snapshots[cacheKey] {
-            return snapshot
+        if let last, last.device == deviceKey, last.descriptors == descriptors {
+            return last.snapshot
         }
 
-        let snapshot = try Self.makeAtlas(signature: signature, device: device)
-        snapshots[cacheKey] = snapshot
+        let signature = try KeyboardStageLegendAtlasSignature(descriptors: descriptors)
+        let cacheKey = CacheKey(device: deviceKey, signature: signature)
+        let snapshot: KeyboardStageLegendAtlasSnapshot
+        if let cached = snapshots[cacheKey] {
+            snapshot = cached
+        } else {
+            snapshot = try Self.makeAtlas(signature: signature, device: device)
+            snapshots[cacheKey] = snapshot
+        }
+        last = (deviceKey, descriptors, snapshot)
         return snapshot
     }
 

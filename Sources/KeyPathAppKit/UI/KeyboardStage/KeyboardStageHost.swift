@@ -221,6 +221,25 @@ struct KeyboardStageHost: View {
     }
 }
 
+/// Which renderer is really drawing the keyboard, and why when it is not Metal.
+@MainActor
+@Observable
+final class KeyboardStageBackendReport {
+    private(set) var fallbackReason: String?
+
+    func record(_ backend: KeyboardStageRendererBackend, reason: String?) {
+        let new = backend == .metal ? nil : (reason ?? "unknown")
+        if new != fallbackReason { fallbackReason = new }
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var keyboardStageBackendReport: KeyboardStageBackendReport?
+    /// False for a keyboard that is watched, not clicked: Metal then draws it
+    /// with no per-key SwiftUI views on top.
+    @Entry var keyboardStageIsInteractive = true
+}
+
 enum KeyboardStageTimelinePolicy {
     static func shouldPause(isAnimating: Bool) -> Bool {
         !isAnimating
@@ -236,6 +255,8 @@ private final class KeyboardStageMetalFailureState {
     func record(_ error: Error) {
         failed = true
         message = error.localizedDescription
+        // The keyboard still appears, drawn by SwiftUI, so say why Metal is not drawing it.
+        AppLogger.shared.error("⌨️ [KeyboardStage] Metal failed, drawing with SwiftUI: \(error.localizedDescription)")
     }
 }
 
@@ -245,6 +266,16 @@ private struct KeyboardStageRenderedContent: View {
     let metalFailure: KeyboardStageMetalFailureState
     let onPointerPressChange: @MainActor @Sendable (UInt16, Bool) -> Void
     let onFirstFramePresented: @MainActor @Sendable () -> Void
+
+    @Environment(\.keyboardStageBackendReport) private var backendReport
+    @Environment(\.keyboardStageIsInteractive) private var isInteractive
+
+    private func fallbackReason(_ policy: KeyboardStageRendererPolicy) -> String {
+        if policy.displayMode.reduceMotion { return "Reduce Motion is on" }
+        if !policy.metalAvailable { return "Metal or its shaders are not available" }
+        if policy.metalFailed { return metalFailure.message ?? "Metal failed" }
+        return "SwiftUI was asked for"
+    }
 
     var body: some View {
         let policy = KeyboardStageRendererPolicy(
@@ -279,13 +310,21 @@ private struct KeyboardStageRenderedContent: View {
                     }
             }
 
-            KeyboardStageSemanticOverlay(
-                frame: frame,
-                rendersKeyLegends: policy.backend == .swiftUI,
-                onPointerPressChange: onPointerPressChange
-            )
+            // A label and a click target for every key, rebuilt on each animation
+            // frame. A keyboard that is only watched can leave it out; without
+            // Metal it still draws the labels.
+            if isInteractive || policy.backend == .swiftUI {
+                KeyboardStageSemanticOverlay(
+                    frame: frame,
+                    rendersKeyLegends: policy.backend == .swiftUI,
+                    onPointerPressChange: onPointerPressChange
+                )
+            }
         }
         .clipped()
+        .onChange(of: policy, initial: true) { _, policy in
+            backendReport?.record(policy.backend, reason: fallbackReason(policy))
+        }
     }
 }
 

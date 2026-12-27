@@ -26,6 +26,12 @@ final class OverlayStageSceneTests: XCTestCase {
         XCTAssertEqual(try key(0, in: base).legend.primary, "A")
         XCTAssertNil(try key(0, in: base).tint, "a plain key keeps the keyboard's own material")
         XCTAssertTrue(base.glyphs.isEmpty)
+        // Over the limit, Metal gives up and SwiftUI draws the keyboard instead.
+        // A layer switch shows the old and new label of a key at once.
+        XCTAssertLessThanOrEqual(
+            Set(base.scene.keys.map(\.legend.primary)).count * 3 / 2, KeyboardStageLegendAtlasLayout.capacity,
+            "every label of a full keyboard must fit the Metal label sheet"
+        )
 
         faces.context = .init(layerName: "nav", unmappedStyle: .dimmed)
         faces.layerKeyMap = [
