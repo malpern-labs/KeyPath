@@ -7,6 +7,10 @@ Versioning once public release tags are established.
 
 ## [Unreleased]
 
+## [1.6.1]
+
+Three fixes for 1.6.
+
 ### Fixed
 
 - **Saving a rule while you type no longer drops a letter.** A key still

@@ -261,13 +261,26 @@ if [ "$REFRESH_KEYBOARD_DATA" = true ]; then
     ./Scripts/refresh-keyboard-detection-data.sh
 fi
 
-# The release commit, its tag and the release PR are built on HEAD, so HEAD
-# must be exactly origin/master: no other branch, no unpushed commits.
-git fetch -q origin master
-if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/master)" ]; then
-    echo "❌ HEAD is not origin/master. Release from an up-to-date master: git pull --ff-only" >&2
+# The release commit and its tag are built on HEAD, so HEAD must be exactly
+# the pushed base: no other branch, no unpushed commits. The base is master,
+# or a maintenance branch (KEYPATH_RELEASE_BASE=maint/1.6) for a fix release
+# that must not carry master's newer work.
+RELEASE_BASE="${KEYPATH_RELEASE_BASE:-master}"
+git fetch -q origin master "$RELEASE_BASE"
+if [ "$(git rev-parse HEAD)" != "$(git rev-parse "origin/$RELEASE_BASE")" ]; then
+    echo "❌ HEAD is not origin/$RELEASE_BASE. Release from an up-to-date $RELEASE_BASE." >&2
     git checkout -q -- "$INFO_PLIST"
     exit 1
+fi
+if [ "$RELEASE_BASE" != master ]; then
+    # The appcast PR below copies these two files onto master, so master must
+    # not have changed them since the maintenance branch left it.
+    MAINT_FORK=$(git merge-base HEAD origin/master)
+    if ! git diff --quiet "$MAINT_FORK" origin/master -- appcast.xml Sources/KeyPathApp/Info.plist; then
+        echo "❌ master changed appcast.xml or Info.plist since $RELEASE_BASE branched; a maintenance release would overwrite that." >&2
+        git checkout -q -- "$INFO_PLIST"
+        exit 1
+    fi
 fi
 
 # Build the release
@@ -361,7 +374,19 @@ rm -f "$RELEASE_NOTES_FILE"
 echo "🔀 Opening the release PR..."
 # master accepts changes only through the merge queue. Sparkle users get the
 # update once this merges, because SUFeedURL reads appcast.xml from master.
-RELEASE_PR_URL=$(gh pr create --base master --head "$RELEASE_BRANCH" \
+RELEASE_PR_HEAD="$RELEASE_BRANCH"
+if [ "$RELEASE_BASE" != master ]; then
+    # master must not take the maintenance branch's history: give it only the
+    # signed appcast and the version, on a branch cut from master.
+    RELEASE_PR_HEAD="release/v${VERSION}-appcast"
+    APPCAST_WORKTREE=$(mktemp -d)
+    git worktree add -q -b "$RELEASE_PR_HEAD" "$APPCAST_WORKTREE" origin/master
+    git -C "$APPCAST_WORKTREE" checkout -q "$RELEASE_COMMIT" -- appcast.xml Sources/KeyPathApp/Info.plist
+    git -C "$APPCAST_WORKTREE" commit -q -m "chore: release ${VERSION} (version bump and signed appcast)"
+    git push -q origin "$RELEASE_PR_HEAD"
+    git worktree remove --force "$APPCAST_WORKTREE"
+fi
+RELEASE_PR_URL=$(gh pr create --base master --head "$RELEASE_PR_HEAD" \
     --title "chore: release ${VERSION} (version bump and signed appcast)" \
     --body "Signed Sparkle appcast and version bump for [v${VERSION}](https://github.com/malpern-labs/KeyPath/releases/tag/v${VERSION}). Sparkle users get the update when this merges.")
 RELEASE_PR_STATUS="queued to merge"
