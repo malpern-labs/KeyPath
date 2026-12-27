@@ -96,8 +96,13 @@ struct OverlayComparisonView: View {
 }
 
 /// Prototype looks for a held layer. They change the real overlay too.
+enum OverlayComparisonBacklight {
+    static let key = "KeyPath.OverlayComparison.MacBookBacklight"
+}
+
 private struct OverlayComparisonLookPickers: View {
     @Bindable var preferences: PreferencesService
+    @AppStorage(OverlayComparisonBacklight.key) private var isBacklit = false
 
     var body: some View {
         HStack(spacing: 16) {
@@ -111,6 +116,9 @@ private struct OverlayComparisonLookPickers: View {
             }
             .accessibilityIdentifier("overlay-comparison-unused-keys")
             .frame(width: 220)
+            Toggle("MacBook backlight", isOn: $isBacklit)
+                .accessibilityIdentifier("overlay-comparison-backlight")
+                .help("Metal keyboard only, in dark mode")
             Spacer()
         }
     }
@@ -176,16 +184,14 @@ private struct OverlayComparisonMetalKeyboard: View {
     @Environment(\.services) private var services
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage("overlayColorwayId") private var colorwayId = GMKColorway.default.id
+    @AppStorage(OverlayComparisonBacklight.key) private var isBacklit = false
     @State private var entrance = KeyboardStageEntranceController(settled: true)
 
     var body: some View {
         let stage = OverlayStageScene.make(
             faces: faces,
             colorway: GMKColorway.find(id: colorwayId) ?? .default,
-            displayMode: KeyboardStageDisplayMode(
-                appearance: colorScheme == .dark ? .dark : .light,
-                reduceMotion: false, reduceTransparency: false, increaseContrast: false
-            ),
+            displayMode: displayMode,
             appIcon: { [iconResolver = services.iconResolver] in iconResolver.resolveAppIcon(for: $0) }
         )
         ZStack {
@@ -194,6 +200,15 @@ private struct OverlayComparisonMetalKeyboard: View {
                 .equatable()
                 .allowsHitTesting(false)
         }
+    }
+
+    private var displayMode: KeyboardStageDisplayMode {
+        var mode = KeyboardStageDisplayMode(
+            appearance: colorScheme == .dark ? .dark : .light,
+            reduceMotion: false, reduceTransparency: false, increaseContrast: false
+        )
+        mode.backlit = isBacklit
+        return mode
     }
 
     private var faces: OverlayKeyFaceSource {

@@ -105,7 +105,7 @@ struct KeyboardStagePalette: Equatable, Sendable {
         case .light:
             lightStyle(for: role)
         case .dark:
-            darkStyle(for: role)
+            (displayMode.backlit ? backlitStyle(for: role) : nil) ?? darkStyle(for: role)
         }
 
         guard displayMode.increaseContrast else { return style }
@@ -273,6 +273,44 @@ struct KeyboardStagePalette: Equatable, Sendable {
                 legend: KeyboardStageRGBA(0.294, 0.29, 0.286),
                 borderStrength: 0.46
             )
+        }
+    }
+
+    /// The backlight's own color: the neutral white of a MacBook's LEDs.
+    static let backlight = KeyboardStageRGBA(1.0, 0.975, 0.94)
+
+    /// A MacBook in the dark: every plain key is the same matte black with a
+    /// white legend, and the light around it is the backlight's. Roles that
+    /// carry a meaning keep their dark look.
+    private func backlitStyle(for role: KeyboardStageKeyRole) -> KeyboardStageSurfaceStyle? {
+        switch role {
+        case .deck:
+            KeyboardStageSurfaceStyle(
+                fill: KeyboardStageRGBA(0.085, 0.087, 0.092),
+                accent: KeyboardStageRGBA(0.24, 0.245, 0.26),
+                legend: KeyboardStageRGBA(0.96, 0.96, 0.96),
+                borderStrength: 0.22
+            )
+        case .standard, .modifier:
+            KeyboardStageSurfaceStyle(
+                fill: KeyboardStageRGBA(0.030, 0.031, 0.034),
+                accent: KeyboardStageRGBA(0.20, 0.205, 0.22),
+                glow: Self.backlight,
+                // Above 1 on purpose: the legend is the light source, so it
+                // carries enough excess to bloom a little.
+                legend: KeyboardStageRGBA(1.16, 1.15, 1.12),
+                borderStrength: 0.10
+            )
+        case .dimmed:
+            KeyboardStageSurfaceStyle(
+                fill: KeyboardStageRGBA(0.030, 0.031, 0.034),
+                accent: KeyboardStageRGBA(0.16, 0.165, 0.18),
+                glow: Self.backlight,
+                legend: KeyboardStageRGBA(0.62, 0.62, 0.62),
+                borderStrength: 0.06
+            )
+        default:
+            nil
         }
     }
 

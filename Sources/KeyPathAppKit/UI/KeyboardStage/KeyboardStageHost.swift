@@ -182,7 +182,7 @@ struct KeyboardStageHost: View {
     }
 
     private var environmentDisplayMode: KeyboardStageDisplayMode {
-        KeyboardStageDisplayMode(
+        var mode = KeyboardStageDisplayMode(
             appearance: colorScheme == .dark ? .dark : .light,
             reduceMotion: effectiveReduceMotion,
             reduceTransparency: reduceTransparency || scene.displayMode.reduceTransparency,
@@ -190,6 +190,8 @@ struct KeyboardStageHost: View {
             differentiateWithoutColor: differentiateWithoutColor
                 || scene.displayMode.differentiateWithoutColor
         )
+        mode.backlit = scene.displayMode.backlit
+        return mode
     }
 
     private func updatePointerPress(keyCode: UInt16, isPressed: Bool) {

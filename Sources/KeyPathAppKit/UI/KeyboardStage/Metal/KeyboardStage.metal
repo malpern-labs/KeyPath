@@ -9,7 +9,7 @@ struct KeyboardStageInstance {
     float4 parameters;    // pressure, glow, opacity, border strength
     float4 treatment;     // rotation, corner ratio, shadow margin in pixels, reserved
     float4 lighting;      // illumination, transient glow, shadow strength, interaction level
-    float4 material;      // wear level, stable per-key seed, reserved
+    float4 material;      // wear level, stable per-key seed, homing bar, backlight halo
 };
 
 struct KeyboardStageUniforms {
@@ -52,7 +52,7 @@ struct KeyboardStageVertexOut {
     float cornerRadiusPixels;
     float2 stageUV;
     float materialKind;
-    float3 material;
+    float4 material;
 };
 
 struct KeyboardStageLegendVertexOut {
@@ -116,7 +116,7 @@ vertex KeyboardStageVertexOut keypath_keyboard_stage_vertex(
         0.5 - output.position.y * 0.5
     );
     output.materialKind = instance.treatment.w;
-    output.material = instance.material.xyz;
+    output.material = instance.material;
     return output;
 }
 
@@ -484,8 +484,19 @@ fragment float4 keypath_keyboard_stage_fragment(
         + pressGlowAlpha * (1.0 - roleGlowAlpha);
     float entranceGlowAlpha = diffuserBacklight + tightBacklight + broadBacklight;
     entranceGlowAlpha *= 1.0 - surfaceAlpha;
+    // A MacBook in the dark: the diffuser under each cap shows as an even,
+    // thin line of light around it, a little stronger along the near edge.
+    // Unlike the entrance backlight this stays on at the settled exposure.
+    float halo = isKey ? saturate(input.material.w) : 0.0;
+    float haloLine = 1.0 - smoothstep(0.8, 3.6, outsideDistance);
+    float haloSpill = exp(-outsideDistance * 0.34) * 0.07;
+    float haloAlpha = halo
+        * saturate(haloLine * 0.20 + haloSpill)
+        * (0.84 + 0.16 * saturate(normalizedCapPosition.y * 0.5 + 0.5))
+        * (1.0 - surfaceAlpha);
     float glowAlpha = roleGlowAlpha
         + entranceGlowAlpha * (1.0 - roleGlowAlpha);
+    glowAlpha = glowAlpha + haloAlpha * (1.0 - glowAlpha);
 
     float bevelWidth = isDeck
         ? min(8.0, min(input.halfSizePixels.x, input.halfSizePixels.y) * 0.10)
@@ -895,9 +906,9 @@ fragment float4 keypath_keyboard_stage_fragment(
         float3(0.82, 0.89, 1.0),
         illumination
     );
-    float glowWeight = roleGlowAlpha + entranceGlowAlpha;
+    float glowWeight = roleGlowAlpha + entranceGlowAlpha + haloAlpha;
     float3 resolvedGlowColor = (
-        input.glowColor.rgb * roleGlowAlpha
+        input.glowColor.rgb * (roleGlowAlpha + haloAlpha)
         + entranceGlowColor * entranceGlowAlpha
     ) / max(0.001, glowWeight);
     float3 nonGlowColor = mix(
