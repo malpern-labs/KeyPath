@@ -141,7 +141,7 @@ struct OverlayStageScene: Equatable {
 
     private static func role(for fill: OverlayKeyFace.Fill, isModifier: Bool) -> KeyboardStageKeyRole {
         switch fill {
-        case .dark: .dimmed
+        case .dark, .outline: .dimmed
         case .modifier: .modifier
         default: isModifier ? .modifier : .standard
         }
@@ -152,7 +152,7 @@ struct OverlayStageScene: Equatable {
     @MainActor
     private static func tint(for fill: OverlayKeyFace.Fill, colorway: GMKColorway) -> KeyboardStageRGBA? {
         switch fill {
-        case .alpha, .modifier, .accent, .dark, .pressed, .inlineWash:
+        case .alpha, .modifier, .accent, .dark, .outline, .pressed, .inlineWash:
             return nil
         default:
             guard let color = NSColor(fill.color(colorway: colorway)).usingColorSpace(.sRGB) else { return nil }

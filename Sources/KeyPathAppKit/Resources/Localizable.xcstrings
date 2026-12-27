@@ -15753,6 +15753,9 @@
         }
       }
     },
+    "Faded" : {
+
+    },
     "failed" : {
       "comment" : "VoiceOver status value",
       "localizations" : {
@@ -16862,6 +16865,9 @@
           }
         }
       }
+    },
+    "Fn keys" : {
+
     },
     "Focus" : {
 
@@ -28740,6 +28746,9 @@
         }
       }
     },
+    "Outlined" : {
+
+    },
     "Output" : {
       "localizations" : {
         "en" : {
@@ -39918,6 +39927,9 @@
         }
       }
     },
+    "Three kinds" : {
+
+    },
     "Three wins, already working" : {
       "localizations" : {
         "en" : {
@@ -39945,6 +39957,9 @@
       }
     },
     "Tiles" : {
+
+    },
+    "Tiling" : {
 
     },
     "Time" : {
@@ -41767,6 +41782,9 @@
         }
       }
     },
+    "Unmapped keys become outlines" : {
+
+    },
     "Unmapped keys dim so mappings stand out" : {
       "localizations" : {
         "ja" : {
@@ -41776,6 +41794,9 @@
           }
         }
       }
+    },
+    "Unmapped keys keep their legends, faded" : {
+
     },
     "Unmapped keys look like the base layer" : {
       "localizations" : {
@@ -41797,6 +41818,9 @@
           }
         }
       }
+    },
+    "Unmapped keys show nothing" : {
+
     },
     "Unsupported" : {
       "localizations" : {
@@ -41874,6 +41898,9 @@
           }
         }
       }
+    },
+    "Unused keys" : {
+
     },
     "unverified" : {
       "comment" : "VoiceOver status value",

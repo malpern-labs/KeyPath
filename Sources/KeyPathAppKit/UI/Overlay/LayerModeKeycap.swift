@@ -42,6 +42,11 @@ struct LayerModeKeycap: View {
         holdLabel ?? baseLabel
     }
 
+    /// Under the three-kinds rule a word stays on one line and shrinks to fit.
+    private var wordLineLimit: Int {
+        face.context.labelStyle == .threeKinds ? 1 : 2
+    }
+
     private var isArrowKey: Bool {
         key.layoutRole == .arrow
     }
@@ -86,7 +91,9 @@ struct LayerModeKeycap: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         case .unmapped:
-            unmappedContent
+            if face.context.unmappedStyle != .blank {
+                unmappedContent
+            }
         }
     }
 
@@ -129,7 +136,7 @@ struct LayerModeKeycap: View {
                 .font(.system(size: 16 * scale, weight: .semibold))
                 .foregroundStyle(Color.white.opacity(0.9))
         case let .word(word):
-            KeycapSymbols.dynamicTextLabel(word, scale: scale, capitalize: false)
+            KeycapSymbols.dynamicTextLabel(word, scale: scale, capitalize: false, lineLimit: wordLineLimit)
                 .help(layerKeyInfo?.displayLabel ?? word)
         case let .symbol(name):
             Image(systemName: name)
@@ -138,7 +145,7 @@ struct LayerModeKeycap: View {
                 .shadow(color: .black.opacity(0.3), radius: 1, y: 0.5)
                 .help(layerKeyInfo?.displayLabel ?? "")
         case let .text(text):
-            KeycapSymbols.dynamicTextLabel(text, scale: scale)
+            KeycapSymbols.dynamicTextLabel(text, scale: scale, lineLimit: wordLineLimit)
                 .help(text)
         }
     }

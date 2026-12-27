@@ -27,14 +27,18 @@ extension OverlayKeycapView {
     }
 
     var keyStroke: Color {
-        // No borders at any time - keys rely on shadows for separation
-        // (User preference: cleaner look without outlines, including during fade)
-        Color.white.opacity(0)
+        // No borders - keys rely on shadows for separation (user preference:
+        // cleaner look without outlines, including during fade). The one
+        // exception is the outlined look for keys a layer does not use.
+        isOutlined ? Color.white.opacity(0.28 * (1 - fadeAmount)) : Color.white.opacity(0)
     }
 
     var strokeWidth: CGFloat {
-        // No border stroke width at any time
-        0
+        isOutlined ? max(1, scale) : 0
+    }
+
+    private var isOutlined: Bool {
+        face.fill(isPressed: isPressed, isHoldActive: isHoldActive) == .outline
     }
 
     var shadowColor: Color {

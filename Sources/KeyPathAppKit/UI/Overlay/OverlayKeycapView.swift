@@ -104,7 +104,8 @@ struct OverlayKeycapView: View {
             context: OverlayKeyFace.Context(
                 layerName: currentLayerName,
                 isLauncherMode: isLauncherMode,
-                unmappedStyle: services.preferences.unmappedLayerKeyStyle
+                unmappedStyle: services.preferences.unmappedLayerKeyStyle,
+                labelStyle: services.preferences.layerKeyLabelStyle
             )
         )
     }

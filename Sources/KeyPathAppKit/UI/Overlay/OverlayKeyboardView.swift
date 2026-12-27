@@ -77,7 +77,8 @@ struct OverlayKeyboardView: View {
         OverlayKeyFace.Context(
             layerName: currentLayerName,
             isLauncherMode: isLauncherMode,
-            unmappedStyle: services.preferences.unmappedLayerKeyStyle
+            unmappedStyle: services.preferences.unmappedLayerKeyStyle,
+            labelStyle: services.preferences.layerKeyLabelStyle
         )
     }
 
@@ -238,7 +239,7 @@ struct OverlayKeyboardView: View {
         // by remappedLabels / zoneSubtitleLabels, so only unmapped keys gain them.
         // Read via the same injected `services` the keycaps use, so both halves
         // of the feature always agree on the preference instance.
-        let baseStyleUnmapped = services.preferences.unmappedLayerKeyStyle == .baseLayer
+        let baseStyleUnmapped = services.preferences.unmappedLayerKeyStyle.keepsBaseLook
         return FloatingLabelVisibility(
             labelToKeyCode: ltk,
             isLauncherMode: isLauncherMode,
@@ -295,6 +296,8 @@ struct OverlayKeyboardView: View {
                     ? floatingLabelVisibility
                     : nil
             let faces = faceSource
+            // A floating letter fades with the key it sits on.
+            let fadedKeyCodes = Set(keys.filter { faces.face(for: $0).restingOpacity < 1 }.map(\.keyCode))
             ZStack(alignment: .topLeading) {
                 // Layer 1: Keycap backgrounds (stable positions)
                 ForEach(keys, id: \.id) { key in
@@ -348,6 +351,10 @@ struct OverlayKeyboardView: View {
                         // Skip re-rendering labels whose display inputs are unchanged
                         // when the parent re-renders for unrelated state (#485).
                         .equatable()
+                        .opacity(
+                            visibility.labelToKeyCode[label.uppercased()].map(fadedKeyCodes.contains) == true
+                                ? OverlayKeyFace.fadedOpacity : 1
+                        )
                     }
                 }
             }
@@ -540,6 +547,7 @@ struct OverlayKeyboardView: View {
                 width: keyWidth(for: key, scale: scale),
                 height: keyHeight(for: key, scale: scale)
             )
+            .opacity(face.restingOpacity)
             .rotationEffect(.degrees(key.rotation))
             .position(
                 x: keyPositionX(for: key, scale: scale),

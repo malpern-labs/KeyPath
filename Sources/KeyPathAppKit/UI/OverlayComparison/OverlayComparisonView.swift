@@ -24,6 +24,7 @@ struct OverlayComparisonView: View {
     @AppStorage(KeymapPreferences.keymapIdKey) private var selectedKeymapId = LogicalKeymap.defaultId
     @AppStorage(KeymapPreferences.includePunctuationStoreKey) private var punctuationStore = "{}"
     @State private var installedPackIDs: Set<String> = []
+    @Environment(\.services) private var services
 
     private var layout: PhysicalLayout {
         PhysicalLayout.find(id: selectedLayoutId) ?? .macBookUS
@@ -51,6 +52,7 @@ struct OverlayComparisonView: View {
                 Spacer()
                 OverlayComparisonLayerName(viewModel: viewModel)
             }
+            OverlayComparisonLookPickers(preferences: services.preferences)
             if showing != .metal {
                 pane("SwiftUI") {
                     OverlayComparisonSwiftUIKeyboard(
@@ -90,6 +92,27 @@ struct OverlayComparisonView: View {
                     .padding(4)
                     .allowsHitTesting(false)
             }
+    }
+}
+
+/// Prototype looks for a held layer. They change the real overlay too.
+private struct OverlayComparisonLookPickers: View {
+    @Bindable var preferences: PreferencesService
+
+    var body: some View {
+        HStack(spacing: 16) {
+            Picker("Key labels", selection: $preferences.layerKeyLabelStyle) {
+                ForEach(LayerKeyLabelStyle.allCases, id: \.self) { Text($0.displayName).tag($0) }
+            }
+            .accessibilityIdentifier("overlay-comparison-key-labels")
+            .frame(width: 220)
+            Picker("Unused keys", selection: $preferences.unmappedLayerKeyStyle) {
+                ForEach(UnmappedLayerKeyStyle.allCases, id: \.self) { Text($0.displayName).tag($0) }
+            }
+            .accessibilityIdentifier("overlay-comparison-unused-keys")
+            .frame(width: 220)
+            Spacer()
+        }
     }
 }
 
@@ -191,7 +214,8 @@ private struct OverlayComparisonMetalKeyboard: View {
             context: OverlayKeyFace.Context(
                 layerName: layer,
                 isLauncherMode: viewModel.isLauncherModeActive,
-                unmappedStyle: services.preferences.unmappedLayerKeyStyle
+                unmappedStyle: services.preferences.unmappedLayerKeyStyle,
+                labelStyle: services.preferences.layerKeyLabelStyle
             ),
             systemActionSymbol: { [iconResolver = services.iconResolver] in iconResolver.systemActionSymbol(for: $0) }
         )

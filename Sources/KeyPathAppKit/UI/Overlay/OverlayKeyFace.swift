@@ -15,6 +15,7 @@ struct OverlayKeyFace: Equatable {
         var layerName = "base"
         var isLauncherMode = false
         var unmappedStyle = UnmappedLayerKeyStyle.baseLayer
+        var labelStyle = LayerKeyLabelStyle.today
 
         var lowercasedLayerName: String {
             layerName.lowercased()
@@ -68,6 +69,8 @@ struct OverlayKeyFace: Equatable {
         case launcherMapped
         case dark
         case collection(UUID?)
+        /// No fill: the key is drawn as an outline.
+        case outline
         case inlineWash
         case alpha
         case modifier
@@ -214,7 +217,7 @@ struct OverlayKeyFace: Equatable {
         // Under base-style, an unmapped key leaves layer mode so it renders
         // like the base layer instead of dimming.
         let isLayerMode = context.isLayerStyled
-            && !(context.unmappedStyle == .baseLayer && isVisuallyUnmapped)
+            && !(context.unmappedStyle.keepsBaseLook && isVisuallyUnmapped)
         self.isLayerMode = isLayerMode
 
         let hasLayerMapping: Bool = {
@@ -304,14 +307,14 @@ struct OverlayKeyFace: Equatable {
                 if info?.collectionId != nil, hasLayerMapping || isNavIdentityMapping {
                     return .collection(info?.collectionId)
                 }
-                return .dark
+                return context.unmappedStyle == .outlined ? .outline : .dark
             }
             // Inline layer: unmapped keys stay normal; mapped keys take their rule's color.
             // A faint accent wash read as disabled, so it is only the fallback for keys no rule owns.
             if context.isInlineLayer, hasLayerMapping {
                 return info?.collectionId == nil ? .inlineWash : .collection(info?.collectionId)
             }
-            if context.unmappedStyle == .baseLayer, !context.isBaseLayer, isVisuallyUnmapped {
+            if context.unmappedStyle.keepsBaseLook, !context.isBaseLayer, isVisuallyUnmapped {
                 return .alpha
             }
             if isModifierKey { return .modifier }
@@ -332,6 +335,15 @@ struct OverlayKeyFace: Equatable {
         if let zoneColor { return .zone(zoneColor) }
         return .pressed
     }
+
+    /// How strongly the whole key is drawn while nothing is pressed: an unused
+    /// key on a layer fades under the faded style.
+    var restingOpacity: Double {
+        context.unmappedStyle == .faded && context.isLayerStyled && isVisuallyUnmapped
+            ? Self.fadedOpacity : 1
+    }
+
+    static let fadedOpacity = 0.3
 
     /// The label to show: hold label, then tap-hold idle label, then the pack's
     /// label on a layer, then the layer's mapping, then the keymap or physical label.
@@ -402,6 +414,41 @@ struct OverlayKeyFace: Equatable {
     /// How the key is laid out on a layer. An icon that has not loaded falls
     /// back to the next thing the key can show, so say which icons are ready.
     func layerContent(hasAppIcon: Bool, hasFavicon: Bool) -> LayerContent {
+        let content = todaysLayerContent(hasAppIcon: hasAppIcon, hasFavicon: hasFavicon)
+        guard context.labelStyle == .threeKinds else { return content }
+        // One thing in the center, the key's own letter in the corner at one strength.
+        let corner: Double? = key.layoutRole == .arrow ? nil : Self.cornerOpacity
+        switch content {
+        case .navIdentity:
+            // A key that opens another layer names it; one that sends itself keeps its letter.
+            guard info?.isLayerSwitch == true, let word = Self.layerWord(for: info?.collectionId) else { return content }
+            return .action(.word(word), cornerOpacity: corner)
+        case let .zoneSubtitle(glyph), let .action(glyph, _):
+            return .action(glyph, cornerOpacity: corner)
+        case let .windowSymbol(symbol):
+            return .action(.symbol(symbol), cornerOpacity: corner)
+        case .windowManager, .fnKey, .unmapped:
+            return content
+        }
+    }
+
+    static let cornerOpacity = 0.7
+
+    /// The word for a key that opens a pack's layer.
+    static func layerWord(for collectionId: UUID?) -> String? {
+        switch collectionId {
+        case RuleCollectionIdentifier.windowSnapping: String(localized: "Window")
+        case RuleCollectionIdentifier.windowManagerMenu: String(localized: "Tiling")
+        case RuleCollectionIdentifier.symbolLayer: String(localized: "Symbol")
+        case RuleCollectionIdentifier.numpadLayer: String(localized: "Numpad")
+        case RuleCollectionIdentifier.funLayer: String(localized: "Fn keys")
+        case RuleCollectionIdentifier.launcher: String(localized: "Launch")
+        case RuleCollectionIdentifier.neovimTerminal: String(localized: "Neovim")
+        default: nil
+        }
+    }
+
+    private func todaysLayerContent(hasAppIcon: Bool, hasFavicon: Bool) -> LayerContent {
         let isArrowKey = key.layoutRole == .arrow
         if isNavIdentityMapping {
             return .navIdentity(baseLabel.uppercased())
@@ -540,6 +587,7 @@ extension OverlayKeyFace.Fill {
         case .launcherMapped: KeyPathColors.keycapMapped
         case .dark: KeyPathColors.keycapDark
         case let .collection(id): KeycapSymbols.collectionColor(for: id)
+        case .outline: Color.clear
         case .inlineWash: Color.accentColor.opacity(0.15)
         case .alpha: colorway.alphaBaseColor
         case .modifier: colorway.modBaseColor
