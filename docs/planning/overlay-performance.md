@@ -161,9 +161,10 @@ with the table above):
 | SwiftUI only | 41 ms a key | 86 |
 | Metal only | 43 ms a key | 109 |
 
-Metal as hosted today is not cheaper for typing. The time goes to the SwiftUI
-layer its host rebuilds on every animation frame (first point above), not to
-Metal's drawing. Fixing that is the first step before judging Metal on speed;
+Metal as hosted today is not cheaper for typing. The likely cause, from reading
+the code and not yet confirmed in a profile, is the SwiftUI layer its host
+rebuilds on every animation frame (first point above). Confirm that, then fix
+it, before judging Metal on speed;
 until then the prototype is for judging how it looks and feels.
 
 Not in the prototype: website icons, hold labels while pressed, function-key
