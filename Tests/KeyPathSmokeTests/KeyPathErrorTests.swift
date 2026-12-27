@@ -26,6 +26,9 @@ struct KeyPathErrorTests {
         )
         #expect(validationFailed.errorDescription?.contains("error1") == true)
         #expect(validationFailed.errorDescription?.contains("error2") == true)
+        // A reason that already says so is not introduced twice.
+        let nested = KeyPathError.configuration(.validationFailed(errors: [validationFailed.errorDescription ?? ""]))
+        #expect(nested.errorDescription == validationFailed.errorDescription)
 
         let parseError = KeyPathError.configuration(.parseError(line: 42, message: "invalid syntax"))
         #expect(parseError.errorDescription?.contains("line 42") == true)

@@ -419,6 +419,8 @@ struct MapperKeycapView: View {
                         .multilineTextAlignment(.center)
                         .lineSpacing(2)
                         .minimumScaleFactor(minFontSize / outputFontSize)
+                        // A word as wide as the keycap ("option") otherwise runs into its edges.
+                        .padding(.horizontal, 8)
                 }
             }
             .modifier(TextGlowModifier(fadeAmount: fadeAmount))
