@@ -80,18 +80,38 @@ struct OverlayKeycapView: View {
     /// Subtitle from active system pack (e.g., "⌃" under Q for hold modifier)
     var zoneSubtitle: String?
 
+    /// What this key shows on the current layer, worked out by the keyboard
+    /// once for every key. Nil when the keycap is built on its own (previews,
+    /// tests); it then works the answer out from its own inputs.
+    var resolvedFace: OverlayKeyFace?
+
+    var face: OverlayKeyFace {
+        resolvedFace ?? OverlayKeyFace(
+            key: key,
+            baseLabel: baseLabel,
+            info: layerKeyInfo,
+            launcherMapping: launcherMapping,
+            zoneColor: zoneColor,
+            zoneSubtitle: zoneSubtitle,
+            tapHoldIdleLabel: tapHoldIdleLabel,
+            customIcon: customIcon,
+            systemActionSymbol: systemActionIcon,
+            highlight: OverlayKeyFace.Highlight(
+                isCapsWordActive: isCapsWordActive, isOneShot: isOneShot, isEmphasized: isEmphasized
+            ),
+            showScoopedHomeRow: showScoopedHomeRow,
+            context: OverlayKeyFace.Context(
+                layerName: currentLayerName,
+                isLauncherMode: isLauncherMode,
+                unmappedStyle: services.preferences.unmappedLayerKeyStyle
+            )
+        )
+    }
+
     /// Home Row Mods use the same visual treatment as pack subtitles: keep the
     /// alpha/punctuation key as the primary legend and show the held modifier below it.
     var rendersHomeRowModSubtitle: Bool {
-        guard currentLayerName.lowercased() == "base",
-              let info = layerKeyInfo,
-              info.collectionId == RuleCollectionIdentifier.homeRowMods,
-              let zoneSubtitle,
-              !zoneSubtitle.isEmpty
-        else {
-            return false
-        }
-        return zoneSubtitle == info.displayLabel
+        face.rendersHomeRowModSubtitle
     }
 
     /// Once Kanata resolves a tap-hold key into hold state, render the single
@@ -107,113 +127,32 @@ struct OverlayKeycapView: View {
 
     // MARK: - Layer Mode (Vim/Nav)
 
-    /// Whether we're in a non-base layer (e.g., nav, vim) but not launcher mode
+    /// Whether this key uses the layer style. See `OverlayKeyFace.isLayerMode`.
     var isLayerMode: Bool {
-        guard !isLauncherMode, !isInlineLayer, currentLayerName.lowercased() != "base" else {
-            return false
-        }
-        // Under base-style, an unmapped key leaves layer mode so it renders
-        // like the base/inline layer instead of dimming. Unmapped = transparent
-        // (production), explicit blockers, or nil (hand-built maps).
-        if services.preferences.unmappedLayerKeyStyle == .baseLayer,
-           isVisuallyUnmappedLayerKey
-        {
-            return false
-        }
-        return true
+        face.isLayerMode
     }
 
-    /// Whether this layer entry represents "nothing active here" for visual
-    /// styling. Kanata can express that as transparent passthrough, omitted
-    /// info, or an explicit `XX` blocker with no label/output.
     var isVisuallyUnmappedLayerKey: Bool {
-        guard let info = layerKeyInfo else { return true }
-        if info.isTransparent {
-            return true
-        }
-        if info.isLayerSwitch {
-            return false
-        }
-        if info.appLaunchIdentifier != nil || info.systemActionIdentifier != nil || info.urlIdentifier != nil {
-            return false
-        }
-        if isNavIdentityMapping {
-            return false
-        }
-        if key.layoutRole == .narrowModifier {
-            return true
-        }
-        if let outputKey = info.outputKey {
-            return LayerKeyMapper.normalizeKeyName(outputKey) == LayerKeyMapper.normalizeKeyName(inputKeyName)
-        }
-        return info.displayLabel.isEmpty || info.displayLabel.uppercased() == baseLabel.uppercased()
+        face.isVisuallyUnmapped
     }
 
-    /// "Inline" layers render like the base layer — unmapped keys keep their
-    /// normal appearance, mapped keys swap in their action. Use for simple
-    /// layers where most of the keyboard stays the same (e.g., Home Row Arrows).
     var isInlineLayer: Bool {
-        Self.inlineLayerNames.contains(currentLayerName.lowercased())
+        face.isInlineLayer
     }
 
-    static let inlineLayerNames: Set<String> = ["home-arrows"]
+    static let inlineLayerNames = OverlayKeyFace.inlineLayerNames
 
     /// Whether this key has a meaningful layer mapping (not transparent/identity)
     var hasLayerMapping: Bool {
-        guard let info = layerKeyInfo else { return false }
-
-        // Bottom row modifier keys (fn, ctrl, opt, cmd) should never show as mapped in layer modes
-        // They are fundamental modifiers that should look consistent across all layers
-        if key.layoutRole == .narrowModifier {
-            return false
-        }
-        // Has a mapping if it's not transparent and has actual content
-        if info.isTransparent {
-            return false
-        }
-        if info.isLayerSwitch {
-            return true
-        }
-        if info.appLaunchIdentifier != nil {
-            return true
-        }
-        if info.systemActionIdentifier != nil {
-            return true
-        }
-        if info.urlIdentifier != nil {
-            return true
-        }
-        // Check if output differs from input (not identity mapping)
-        if let outputKey = info.outputKey {
-            return outputKey.lowercased() != inputKeyName
-        }
-        return !info.displayLabel.isEmpty && info.displayLabel.lowercased() != inputKeyName
+        face.hasLayerMapping
     }
 
-    /// Whether current layer is a navigation layer
-    var isNavLayer: Bool {
-        let lower = currentLayerName.lowercased()
-        return lower == "nav" || lower == "navigation"
-    }
-
-    /// Identity-style mapping: mapped output matches the physical key label
-    /// (used to simplify nav layer visuals for explicit identity mappings)
     var isIdentityLayerMapping: Bool {
-        guard let info = layerKeyInfo else { return false }
-        guard info.collectionId != nil else { return false }
-        guard !baseLabel.isEmpty else { return false }
-        guard info.appLaunchIdentifier == nil,
-              info.systemActionIdentifier == nil,
-              info.urlIdentifier == nil else { return false }
-
-        let outputMatchesInput = info.outputKey?.lowercased() == inputKeyName
-        let displayMatchesInput = !info.displayLabel.isEmpty
-            && info.displayLabel.uppercased() == baseLabel.uppercased()
-        return outputMatchesInput || displayMatchesInput
+        face.isIdentityLayerMapping
     }
 
     var isNavIdentityMapping: Bool {
-        isNavLayer && isIdentityLayerMapping
+        face.isNavIdentityMapping
     }
 
     /// Size thresholds for typography adaptation
@@ -225,12 +164,9 @@ struct OverlayKeycapView: View {
         scale >= 1.5
     }
 
-    /// Home row keyCodes (A, S, D, F, J, K, L, ;)
-    private static let homeRowKeyCodes: Set<UInt16> = [0, 1, 2, 3, 38, 40, 37, 41]
-
     /// Whether this key is a home row key
     var isHomeRowKey: Bool {
-        Self.homeRowKeyCodes.contains(key.keyCode)
+        face.isHomeRowKey
     }
 
     /// Whether this keycap has visible content (not Color.clear)
@@ -276,78 +212,19 @@ struct OverlayKeycapView: View {
         return false
     }
 
-    /// The effective label to display (hold label > zone subtitle (layer mode) > layer mapping > keymap/physical)
+    /// The label to display. See `OverlayKeyFace.label`.
     var effectiveLabel: String {
-        // When key is pressed with a hold label, show the hold label
-        if isPressed, let holdLabel {
-            return holdLabel
-        }
-
-        if !isPressed,
-           let tapHoldIdleLabel,
-           shouldShowTapHoldIdleLabel,
-           !TapHoldLabelPrecedence.idleLabelAddsNoNewVisualInformation(tapHoldIdleLabel, baseLabel: baseLabel, keyLabel: key.label)
-        {
-            return tapHoldIdleLabel
-        }
-
-        // In layer mode, zone subtitles become the primary label (e.g., nav icons)
-        if isLayerMode, let subtitle = zoneSubtitle {
-            return subtitle
-        }
-
-        if rendersHomeRowModSubtitle {
-            return baseLabel.isEmpty ? key.label : baseLabel
-        }
-
-        guard let info = layerKeyInfo else {
-            return baseLabel
-        }
-
-        // Empty displayLabel means no meaningful mapping - fall back to base label
-        // Exception: if layer explicitly blocked the key, show empty
-        if info.displayLabel.isEmpty {
-            // Fall back to physical key label (e.g., for number keys that passthrough)
-            return baseLabel.isEmpty ? key.label : baseLabel
-        }
-
-        if shouldUseBaseLabel, baseLabel != key.label {
-            return baseLabel
-        }
-
-        return info.displayLabel
-    }
-
-    private var shouldShowTapHoldIdleLabel: Bool {
-        guard !isLauncherMode else { return false }
-        return currentLayerName.lowercased() == "base"
+        face.label(isPressed: isPressed, holdLabel: holdLabel)
     }
 
     /// Input key name (kanata/TCP) for identity mapping checks
     var inputKeyName: String {
-        OverlayKeyboardView.keyCodeToKanataName(key.keyCode).lowercased()
+        face.inputKeyName
     }
 
     /// Whether the overlay should fall back to the base label (keymap or physical)
     var shouldUseBaseLabel: Bool {
-        guard let info = layerKeyInfo else { return true }
-        if info.isTransparent {
-            return true
-        }
-        if info.isLayerSwitch {
-            return false
-        }
-        if info.appLaunchIdentifier != nil || info.systemActionIdentifier != nil || info.urlIdentifier != nil {
-            return false
-        }
-        // Prefer mapped labels (including modifier-only outputs like Hyper) when they differ from input.
-        if !info.displayLabel.isEmpty, info.displayLabel.lowercased() != inputKeyName {
-            return false
-        }
-        if let outputKey = info.outputKey {
-            return outputKey.lowercased() == inputKeyName
-        }
-        return true
+        face.shouldUseBaseLabel
     }
 
     /// Optical adjustments for current label
@@ -482,6 +359,7 @@ extension OverlayKeycapView: @MainActor Equatable {
             && lhs.holdLabel == rhs.holdLabel
             && lhs.isHoldActive == rhs.isHoldActive
             && lhs.tapHoldIdleLabel == rhs.tapHoldIdleLabel
+            && lhs.resolvedFace == rhs.resolvedFace
             && hasSameActions(lhs, rhs)
             && hasSameStyle(lhs, rhs)
     }

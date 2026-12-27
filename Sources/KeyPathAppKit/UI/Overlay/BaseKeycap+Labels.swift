@@ -5,59 +5,15 @@ import SwiftUI
 
 extension BaseKeycap {
     var effectiveLabel: String {
-        if isPressed, let holdLabel {
-            return holdLabel
-        }
-        if !isPressed,
-           let tapHoldIdleLabel,
-           shouldShowTapHoldIdleLabel,
-           !TapHoldLabelPrecedence.idleLabelAddsNoNewVisualInformation(tapHoldIdleLabel, baseLabel: baseLabel, keyLabel: key.label)
-        {
-            return tapHoldIdleLabel
-        }
-        if isLayerMode, let subtitle = zoneSubtitle {
-            return subtitle
-        }
-        if rendersHomeRowModSubtitle {
-            return baseLabel.isEmpty ? key.label : baseLabel
-        }
-        guard let info = layerKeyInfo else {
-            return baseLabel
-        }
-        if info.displayLabel.isEmpty {
-            return baseLabel.isEmpty ? key.label : baseLabel
-        }
-        if shouldUseBaseLabel, baseLabel != key.label {
-            return baseLabel
-        }
-        return info.displayLabel
-    }
-
-    var shouldShowTapHoldIdleLabel: Bool {
-        guard !isLauncherMode else { return false }
-        return currentLayerName.lowercased() == "base"
+        face.label(isPressed: isPressed, holdLabel: holdLabel)
     }
 
     var inputKeyName: String {
-        OverlayKeyboardView.keyCodeToKanataName(key.keyCode).lowercased()
+        face.inputKeyName
     }
 
     var shouldUseBaseLabel: Bool {
-        guard let info = layerKeyInfo else { return true }
-        if info.isTransparent { return true }
-        if info.isLayerSwitch { return false }
-        if info.appLaunchIdentifier != nil || info.systemActionIdentifier != nil
-            || info.urlIdentifier != nil
-        {
-            return false
-        }
-        if !info.displayLabel.isEmpty, info.displayLabel.lowercased() != inputKeyName {
-            return false
-        }
-        if let outputKey = info.outputKey {
-            return outputKey.lowercased() == inputKeyName
-        }
-        return true
+        face.shouldUseBaseLabel
     }
 
     var metadata: LabelMetadata {
@@ -80,11 +36,7 @@ extension BaseKeycap {
     }
 
     var isNumpadKey: Bool {
-        let numpadKeyCodes: Set<UInt16> = [
-            65, 67, 69, 71, 75, 76, 78, 81,
-            82, 83, 84, 85, 86, 87, 88, 89, 91, 92
-        ]
-        return numpadKeyCodes.contains(key.keyCode)
+        face.isNumpadKey
     }
 
     var hasAppLaunch: Bool {
@@ -100,42 +52,7 @@ extension BaseKeycap {
     }
 
     var hasSpecialLabel: Bool {
-        let specialLabels: Set = [
-            "Home", "End", "PgUp", "PgDn", "Del", "Lyr", "Fn", "Mod", "\u{2726}", "\u{25C6}",
-            "\u{21A9}", "\u{232B}", "\u{21E5}", "\u{21EA}", "esc", "\u{238B}",
-            "\u{25C0}", "\u{25B6}", "\u{25B2}", "\u{25BC}", "\u{2190}", "\u{2192}", "\u{2191}", "\u{2193}",
-            "`", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=",
-            "prt", "scr", "pse",
-            "ins", "del", "home", "end", "pgup", "pgdn",
-            "INS", "DEL", "HOME", "END", "PGUP", "PGDN",
-            "\u{2326}",
-            "num",
-            "mute", "v-", "v+",
-            "play", "next", "prev", "stop", "eject",
-            "bri+", "bri-",
-            "clr", "CLR", "/", "*", "+", ".",
-            "\u{00A7}", "#",
-            "\u{00A5}", "\u{82F1}\u{6570}", "\u{304B}\u{306A}", "_", "^", ":", "@", "fn", "Fn",
-            "kana", "henk", "mhen",
-            "~", "(", ")", "{", "}", "<", ">",
-            "help",
-            "\u{2630}", "\u{25A4}",
-            "\u{23CE}", "\u{2305}",
-            "Shift", "shift", "\u{21E7}",
-            "Control", "control", "Ctrl", "ctrl", "\u{2303}",
-            "Option", "option", "Alt", "alt", "\u{2325}",
-            "Command", "command", "Cmd", "cmd", "\u{2318}",
-            "Lower", "lower", "Lwr", "lwr",
-            "Raise", "raise", "Rse", "rse",
-            "Adjust", "adjust", "Adj", "adj"
-        ]
-        if specialLabels.contains(key.label) || specialLabels.contains(baseLabel) {
-            return true
-        }
-        if PhysicalLayout.isLayerKeyLabel(key.label) {
-            return true
-        }
-        return specialLabels.contains(effectiveLabel)
+        face.hasSpecialLabel(effectiveLabel: effectiveLabel)
     }
 
     var navigationWordLabel: String? {
@@ -183,20 +100,11 @@ extension BaseKeycap {
     }
 
     var isRemappedKey: Bool {
-        if isKeymapTransitioning {
-            return false
-        }
-        guard let info = layerKeyInfo else { return false }
-        return !info.displayLabel.isEmpty && info.displayLabel.uppercased() != baseLabel.uppercased()
+        face.isRemapped(isKeymapTransitioning: isKeymapTransitioning)
     }
 
     var navOverlaySymbol: String? {
-        guard key.layoutRole == .centered, let info = layerKeyInfo else { return nil }
-        let arrowLabels: Set = ["\u{2190}", "\u{2192}", "\u{2191}", "\u{2193}"]
-        if arrowLabels.contains(info.displayLabel) {
-            return info.displayLabel
-        }
-        return nil
+        face.navOverlaySymbol
     }
 
     var zoneSubtitleRenderedInline: Bool {

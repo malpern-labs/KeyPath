@@ -5,9 +5,7 @@ import SwiftUI
 
 extension OverlayKeycapView {
     var navOverlaySymbol: String? {
-        guard key.layoutRole == .centered, let info = layerKeyInfo else { return nil }
-        let arrowLabels: Set = ["←", "→", "↑", "↓"]
-        return arrowLabels.contains(info.displayLabel) ? info.displayLabel : nil
+        face.navOverlaySymbol
     }
 
     var zoneSubtitleRenderedInline: Bool {

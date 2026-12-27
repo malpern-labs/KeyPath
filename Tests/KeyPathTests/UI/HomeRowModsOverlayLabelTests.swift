@@ -120,6 +120,7 @@ final class HomeRowModsOverlayLabelTests: XCTestCase {
             collectionId: RuleCollectionIdentifier.homeRowMods
         )
         let keycap = BaseKeycap(
+            face: OverlayKeyFace(key: key, baseLabel: "A", info: info, zoneSubtitle: "⇧", tapHoldIdleLabel: "A"),
             key: key,
             baseLabel: "A",
             scale: 1.0,
@@ -160,6 +161,7 @@ final class HomeRowModsOverlayLabelTests: XCTestCase {
             collectionId: RuleCollectionIdentifier.homeRowMods
         )
         let keycap = BaseKeycap(
+            face: OverlayKeyFace(key: key, baseLabel: "A", info: info, zoneSubtitle: "⇧", tapHoldIdleLabel: "A"),
             key: key,
             baseLabel: "A",
             scale: 1.0,
@@ -197,10 +199,11 @@ final class HomeRowModsOverlayLabelTests: XCTestCase {
         let icon = NSImage(size: NSSize(width: 8, height: 8))
         func keycap(_ info: LayerKeyInfo) -> LayerModeKeycap {
             LayerModeKeycap(
-                key: PhysicalKey(keyCode: 4, label: "h", x: 0, y: 0, width: 1, height: 1),
-                baseLabel: "h", holdLabel: nil, scale: 1, currentLayerName: "nav", layerKeyInfo: info,
-                customIcon: nil, zoneSubtitle: nil, foregroundColor: .white, appIcon: icon, faviconImage: icon,
-                systemActionIcon: nil, hasLayerMapping: true, isNavIdentityMapping: false
+                face: OverlayKeyFace(
+                    key: PhysicalKey(keyCode: 4, label: "h", x: 0, y: 0, width: 1, height: 1),
+                    baseLabel: "h", info: info, context: .init(layerName: "nav", unmappedStyle: .dimmed)
+                ),
+                holdLabel: nil, scale: 1, foregroundColor: .white, appIcon: icon, faviconImage: icon
             )
         }
 

@@ -10,6 +10,8 @@ import SwiftUI
 struct BaseKeycap: View {
     @Environment(\.services) var services
     @Environment(\.keyLabelStyle) var keyLabelStyle
+    /// What the key shows on this layer: the one place its label rules live.
+    let face: OverlayKeyFace
     let key: PhysicalKey
     let baseLabel: String
     let scale: CGFloat
@@ -38,15 +40,7 @@ struct BaseKeycap: View {
     /// Home Row Mods render like the Vallack subtitle pattern: primary key
     /// legend above, held modifier as the smaller subtitle below.
     var rendersHomeRowModSubtitle: Bool {
-        guard currentLayerName.lowercased() == "base",
-              let info = layerKeyInfo,
-              info.collectionId == RuleCollectionIdentifier.homeRowMods,
-              let zoneSubtitle,
-              !zoneSubtitle.isEmpty
-        else {
-            return false
-        }
-        return zoneSubtitle == info.displayLabel
+        face.rendersHomeRowModSubtitle
     }
 
     /// Once the tap-hold ambiguity has resolved into hold state, show only the

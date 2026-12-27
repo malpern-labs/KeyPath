@@ -103,10 +103,10 @@ final class VimLayerReferenceTests: XCTestCase {
 
     func testOverlayDrawsAnArrowOnlyWhenTheKeysOwnLabelIsAnArrow() {
         let append = LayerKeyInfo.mapped(displayLabel: "→", outputKey: "right", outputKeyCode: 124, vimLabel: "After")
-        XCTAssertNil(LayerModeKeycap.arrowGlyph(for: append), "a sends → but reads After")
+        XCTAssertNil(OverlayKeyFace.arrowGlyph(for: append), "a sends → but reads After")
         let left = LayerKeyInfo.mapped(displayLabel: "←", outputKey: "left", outputKeyCode: 123, vimLabel: "←")
-        XCTAssertEqual(LayerModeKeycap.arrowGlyph(for: left), "←")
+        XCTAssertEqual(OverlayKeyFace.arrowGlyph(for: left), "←")
         let plainArrow = LayerKeyInfo.mapped(displayLabel: "↓", outputKey: "down", outputKeyCode: 125)
-        XCTAssertEqual(LayerModeKeycap.arrowGlyph(for: plainArrow), "↓", "keys with no label still show their arrow")
+        XCTAssertEqual(OverlayKeyFace.arrowGlyph(for: plainArrow), "↓", "keys with no label still show their arrow")
     }
 }

@@ -72,30 +72,33 @@ struct OverlayKeyboardView: View {
 
     // MARK: - Layer Mode (Vim/Nav)
 
-    /// Whether we're in a non-base layer (e.g., nav, vim) but not launcher mode
-    private var isLayerMode: Bool {
-        !isLauncherMode && !isInlineLayer && currentLayerName.lowercased() != "base"
+    /// What every key shares when working out what it shows.
+    private var faceContext: OverlayKeyFace.Context {
+        OverlayKeyFace.Context(
+            layerName: currentLayerName,
+            isLauncherMode: isLauncherMode,
+            unmappedStyle: services.preferences.unmappedLayerKeyStyle
+        )
     }
 
-    private var isInlineLayer: Bool {
-        OverlayKeycapView.inlineLayerNames.contains(currentLayerName.lowercased())
-    }
-
-    private func homeRowModSubtitle(for info: LayerKeyInfo?, key: PhysicalKey) -> String? {
-        guard currentLayerName.lowercased() == "base",
-              key.layoutRole == .centered,
-              let info,
-              info.collectionId == RuleCollectionIdentifier.homeRowMods,
-              !info.displayLabel.isEmpty,
-              !info.isTransparent,
-              !info.isLayerSwitch,
-              info.appLaunchIdentifier == nil,
-              info.systemActionIdentifier == nil,
-              info.urlIdentifier == nil
-        else {
-            return nil
-        }
-        return info.displayLabel
+    /// Works out what each key shows, once per key, for every renderer.
+    private var faceSource: OverlayKeyFaceSource {
+        OverlayKeyFaceSource(
+            layout: layout,
+            keymap: keymap,
+            includeKeymapPunctuation: includeKeymapPunctuation,
+            layerKeyMap: layerKeyMap,
+            launcherMappings: launcherMappings,
+            zoneColors: activeZoneColors,
+            zoneSubtitles: activeZoneSubtitles,
+            emphasizedKeyCodes: emphasizedKeyCodes,
+            oneShotKeyCodes: oneShotKeyCodes,
+            capsWordKeyCodes: capsWordKeyCodes,
+            tapHoldIdleLabels: tapHoldIdleLabels,
+            customIcons: customIcons,
+            context: faceContext,
+            systemActionSymbol: { [iconResolver = services.iconResolver] in iconResolver.systemActionSymbol(for: $0) }
+        )
     }
 
     /// Track caps lock state from system
@@ -239,7 +242,7 @@ struct OverlayKeyboardView: View {
         return FloatingLabelVisibility(
             labelToKeyCode: ltk,
             isLauncherMode: isLauncherMode,
-            isLayerMode: baseStyleUnmapped ? false : isLayerMode,
+            isLayerMode: baseStyleUnmapped ? false : faceContext.isLayerStyled,
             vimHintsActive: vimHintsActive,
             remappedLabels: remapped,
             zoneSubtitleLabels: zoneSubs
@@ -291,10 +294,11 @@ struct OverlayKeyboardView: View {
                 !reduceMotion && activeColorway.legendStyle == .standard
                     ? floatingLabelVisibility
                     : nil
+            let faces = faceSource
             ZStack(alignment: .topLeading) {
                 // Layer 1: Keycap backgrounds (stable positions)
                 ForEach(keys, id: \.id) { key in
-                    keyView(key: key, scale: scale, labelVisibility: labelVisibility)
+                    keyView(key: key, faces: faces, scale: scale, labelVisibility: labelVisibility)
                 }
 
                 // Layer 3: KindaVim hints (renders only while pack is
@@ -461,25 +465,13 @@ struct OverlayKeyboardView: View {
 
     private func keyView(
         key: PhysicalKey,
+        faces: OverlayKeyFaceSource,
         scale: CGFloat,
         labelVisibility: FloatingLabelVisibility?
     ) -> some View {
-        let baseLabel = keymap.displayLabel(
-            for: key,
-            includeExtraKeys: includeKeymapPunctuation
-        )
-        let layerInfo = layerKeyMap[key.keyCode]
-        let homeRowModSubtitle = homeRowModSubtitle(for: layerInfo, key: key)
-        let resolvedZoneColor = homeRowModSubtitle == nil
-            ? activeZoneColors[key.keyCode]
-            : KeycapSymbols.collectionColor(for: RuleCollectionIdentifier.homeRowMods)
-        let resolvedZoneSubtitle = homeRowModSubtitle ?? activeZoneSubtitles[key.keyCode]
-
-        // Look up launcher mapping for this key by kanata name first (handles special keys
-        // like enter/rightshift whose display labels differ from their mapping keys),
-        // then fall back to display label for standard letter/number/punctuation keys
-        let kanataName = OverlayKeyboardView.keyCodeToKanataName(key.keyCode).lowercased()
-        let launcherMapping = launcherMappings[kanataName] ?? launcherMappings[baseLabel.lowercased()]
+        let face = faces.face(for: key)
+        let baseLabel = face.baseLabel
+        let layerInfo = face.info
 
         // Look up per-key shift label from system keymap when active
         let shiftOverride: String? = if keymap.id == LogicalKeymap.systemId {
@@ -513,7 +505,7 @@ struct OverlayKeyboardView: View {
             onKeyDoubleClick: onKeyDoubleClick,
             onKeyRemap: onKeyRemap,
             onKeyReset: onKeyReset,
-            isResettable: resettableInputs.contains(Self.keyCodeToKanataName(key.keyCode).lowercased()),
+            isResettable: resettableInputs.contains(face.inputKeyName),
             colorway: activeColorway,
             // Pass layout width for rainbow gradient calculation
             layoutTotalWidth: layout.totalWidth,
@@ -536,11 +528,12 @@ struct OverlayKeyboardView: View {
             shiftLabelOverride: shiftOverride,
             // Launcher mode state
             isLauncherMode: isLauncherMode,
-            launcherMapping: launcherMapping,
+            launcherMapping: face.launcherMapping,
             // Keymap transition flag (bypasses remap gating for animation)
             isKeymapTransitioning: isKeymapTransitioning,
-            zoneColor: resolvedZoneColor,
-            zoneSubtitle: resolvedZoneSubtitle
+            zoneColor: face.zoneColor,
+            zoneSubtitle: face.zoneSubtitle,
+            resolvedFace: face
         )
         return LiveKeycap(live: liveKeys?[key.keyCode], keycap: keycap)
             .frame(
