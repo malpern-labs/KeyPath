@@ -271,13 +271,18 @@ if [ "$REFRESH_KEYBOARD_DATA" = true ]; then
     ./Scripts/refresh-keyboard-detection-data.sh
 fi
 
-# The release commit, its tag and the release PR are built on HEAD, so HEAD
-# must be exactly origin/master: no other branch, no unpushed commits.
-git fetch -q origin master
-if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/master)" ]; then
-    echo "❌ HEAD is not origin/master. Release from an up-to-date master: git pull --ff-only" >&2
+# The release commit and its tag are built on HEAD, so HEAD must be exactly
+# the pushed base: no other branch, no unpushed commits. See lib/release-base.sh.
+RELEASE_BASE="${KEYPATH_RELEASE_BASE:-master}"
+# shellcheck source=Scripts/lib/release-base.sh
+source "$SCRIPT_DIR/lib/release-base.sh"
+if ! release_base_guard "$RELEASE_BASE"; then
     git checkout -q -- "$INFO_PLIST"
     exit 1
+fi
+if [ "$RELEASE_BASE" != master ]; then
+    # An older line must not replace the newer build installed on this Mac.
+    export SKIP_DEPLOY="${SKIP_DEPLOY:-1}"
 fi
 
 # Also run with --no-doctor: nothing else checks the pictures before a release.
@@ -377,7 +382,11 @@ rm -f "$RELEASE_NOTES_FILE"
 echo "🔀 Opening the release PR..."
 # master accepts changes only through the merge queue. Sparkle users get the
 # update once this merges, because SUFeedURL reads appcast.xml from master.
-RELEASE_PR_URL=$(gh pr create --base master --head "$RELEASE_BRANCH" \
+RELEASE_PR_HEAD="$RELEASE_BRANCH"
+if [ "$RELEASE_BASE" != master ]; then
+    RELEASE_PR_HEAD=$(release_appcast_branch "$VERSION" "$RELEASE_COMMIT")
+fi
+RELEASE_PR_URL=$(gh pr create --base master --head "$RELEASE_PR_HEAD" \
     --title "chore: release ${VERSION} (version bump and signed appcast)" \
     --body "Signed Sparkle appcast and version bump for [v${VERSION}](https://github.com/malpern-labs/KeyPath/releases/tag/v${VERSION}). Sparkle users get the update when this merges.")
 RELEASE_PR_STATUS="queued to merge"
