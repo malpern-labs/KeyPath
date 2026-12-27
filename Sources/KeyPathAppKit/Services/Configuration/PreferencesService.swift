@@ -83,8 +83,8 @@ public enum LayerKeyLabelStyle: String, CaseIterable, Sendable {
     /// One thing in the center (a symbol, an icon or a word) and the key's own
     /// letter in the corner, always at the same strength.
     case cornerLetter
-    /// As above, but a key that opens another layer shows that layer's icon
-    /// from the layer picker instead of its name, and words keep two lines.
+    /// As above, but a key that opens another layer shows the stacked-layers
+    /// icon instead of the layer's name, and words keep two lines.
     case layerIcon
 
     public var displayName: String {
