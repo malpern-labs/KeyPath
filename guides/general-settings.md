@@ -23,7 +23,7 @@ Open KeyPath → Settings → **On Screen**. The two pictures show your own Navi
 - **More…** has the settings you change once:
   - **Global shortcuts** lets you toggle the overlay (⌥⌘K), reset and center it (⌥⌘L), and toggle the inspector (⌥⌘D) while other apps are active. Turn it off to use those shortcuts only in KeyPath. Remapping continues when you close the last window.
   - **Layer change notification** controls the banner and sound.
-  - **Hide Overlay in Specific Apps** hides the keyboard and shortcut hints and mutes KeyPath sounds in the apps you add. Your remaps still work there. KeyPath always hides the keyboard and shortcut hints in System Settings and macOS authentication prompts.
+  - **Hide in specific apps** hides the keyboard and shortcut hints and mutes KeyPath sounds in the apps you add. Your remaps still work there. KeyPath always hides the keyboard and shortcut hints in System Settings and macOS authentication prompts.
 
 Both pictures are off by default. When either is on, KeyPath waits for a layer instead of opening the keyboard at launch. A keyboard you open yourself with ⌥⌘K stays open when you leave the layer. The menu bar’s **On-Screen Hints** submenu has the same layer and sequence choices.
 

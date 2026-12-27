@@ -17931,7 +17931,11 @@
         }
       }
     },
+    "Hide in specific apps" : {
+
+    },
     "Hide Overlay in Specific Apps" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
