@@ -110,6 +110,21 @@ package actor RuleCollectionStore {
         return try decoder.decode([RuleCollection].self, from: data)
     }
 
+    /// What `loadCollections()` returns, for a caller that will save it back.
+    /// `loadCollections()` answers a file it cannot read or decode with the
+    /// defaults, which is right for display and wrong before a save: saving
+    /// that answer replaces the person's rules. This refuses instead, and
+    /// leaves the file as it is.
+    package func loadCollectionsForEditing() throws -> [RuleCollection] {
+        guard fileManager.fileExists(atPath: fileURL.path) else { return catalog.defaultCollections() }
+        do {
+            let data = try HeldRules.split(Data(contentsOf: fileURL), hiding: catalog.hidden).shown
+            return try decodeAllCollections(from: data)
+        } catch {
+            throw RuleSourceUnreadableError(fileURL: fileURL, reason: error.localizedDescription)
+        }
+    }
+
     package func loadCollectionsDetailed() -> LoadResult {
         guard fileManager.fileExists(atPath: fileURL.path) else {
             return LoadResult(collections: catalog.defaultCollections(), failedCollectionNames: [], wasFullReset: false)
@@ -309,3 +324,23 @@ struct FailableDecodable<T: Decodable>: Decodable {
         }
     }
 #endif
+
+/// A rules file exists and could not be read in full, so nothing was saved over it.
+public struct RuleSourceUnreadableError: Error, CustomStringConvertible, LocalizedError {
+    public let fileURL: URL
+    public let reason: String
+
+    package init(fileURL: URL, reason: String) {
+        self.fileURL = fileURL
+        self.reason = reason
+    }
+
+    public var description: String {
+        "Nothing was changed: KeyPath could not read your rules at \(fileURL.path) (\(reason)). "
+            + "Fix or restore that file, or run 'keypath-cli config restore' with a backup, then try again."
+    }
+
+    public var errorDescription: String? {
+        description
+    }
+}
