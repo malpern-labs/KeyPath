@@ -41,10 +41,11 @@ struct OverlayComparisonView: View {
         let aspect = layout.totalWidth / layout.totalHeight
         VStack(spacing: 10) {
             HStack {
-                Picker("", selection: $showing) {
+                Picker("Show", selection: $showing) {
                     ForEach(Showing.allCases) { Text($0.rawValue).tag($0) }
                 }
                 .pickerStyle(.segmented)
+                .accessibilityIdentifier("overlay-comparison-showing")
                 .labelsHidden()
                 .frame(width: 240)
                 Spacer()
