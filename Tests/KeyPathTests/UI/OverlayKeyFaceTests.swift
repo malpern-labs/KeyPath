@@ -81,6 +81,12 @@ final class OverlayKeyFaceTests: XCTestCase {
         XCTAssertEqual(content(h, arrow, .cornerLetter), .action(.arrow("←"), cornerOpacity: corner))
         XCTAssertEqual(content(w, opensWindow, .today), .navIdentity("W"))
         XCTAssertEqual(content(w, opensWindow, .cornerLetter), .action(.word("Window"), cornerOpacity: corner))
+        // The icon is the layer picker's, so a key and the picker never disagree.
+        XCTAssertEqual(
+            content(w, opensWindow, .layerIcon),
+            .action(.symbol(LayerInfo.iconName(for: "window")), cornerOpacity: corner)
+        )
+        XCTAssertEqual(content(h, arrow, .layerIcon), .action(.arrow("←"), cornerOpacity: corner))
     }
 
     func testAPressChangesTheColorAndNothingElse() {

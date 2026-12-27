@@ -415,13 +415,17 @@ struct OverlayKeyFace: Equatable {
     /// back to the next thing the key can show, so say which icons are ready.
     func layerContent(hasAppIcon: Bool, hasFavicon: Bool) -> LayerContent {
         let content = todaysLayerContent(hasAppIcon: hasAppIcon, hasFavicon: hasFavicon)
-        guard context.labelStyle == .cornerLetter else { return content }
+        guard context.labelStyle != .today else { return content }
         // One thing in the center, the key's own letter in the corner at one strength.
         let corner: Double? = key.layoutRole == .arrow ? nil : Self.cornerOpacity
         switch content {
         case .navIdentity:
             // A key that opens another layer names it; one that sends itself keeps its letter.
             guard info?.isLayerSwitch == true, let word = Self.layerWord(for: info?.collectionId) else { return content }
+            if context.labelStyle == .layerIcon, let icon = Self.layerIcon(for: info?.collectionId) {
+                // The layer picker's own icon for that layer, so the two match.
+                return .action(.symbol(icon), cornerOpacity: corner)
+            }
             return .action(.word(word), cornerOpacity: corner)
         case let .zoneSubtitle(glyph), let .action(glyph, _):
             return .action(glyph, cornerOpacity: corner)
@@ -433,6 +437,21 @@ struct OverlayKeyFace: Equatable {
     }
 
     static let cornerOpacity = 0.7
+
+    /// The layer picker's icon for the layer a pack's key opens.
+    static func layerIcon(for collectionId: UUID?) -> String? {
+        let layer: String? = switch collectionId {
+        case RuleCollectionIdentifier.windowSnapping: "window"
+        case RuleCollectionIdentifier.windowManagerMenu: WindowManagerMenu.layer
+        case RuleCollectionIdentifier.symbolLayer: "sym"
+        case RuleCollectionIdentifier.numpadLayer: "num"
+        case RuleCollectionIdentifier.funLayer: "fun"
+        case RuleCollectionIdentifier.launcher: "launcher"
+        case RuleCollectionIdentifier.neovimTerminal: "neovim"
+        default: nil
+        }
+        return layer.map(LayerInfo.iconName(for:))
+    }
 
     /// The word for a key that opens a pack's layer.
     static func layerWord(for collectionId: UUID?) -> String? {
