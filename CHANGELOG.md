@@ -7,6 +7,15 @@ Versioning once public release tags are established.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Saving a rule while you type no longer drops a letter.** A key still
+  deciding between tap and hold could vanish as the new rules loaded.
+- **A layer key you're holding stays held when rules are saved.** Before, the
+  layer let go and the next keys typed plain letters.
+- **Letting go of two modifiers together no longer leaves one held.**
+- **`keypath-cli remap` no longer crashes**, and the examples in the guides work.
+
 ## [1.6.0]
 
 You only have so many keys, and even fewer spare brain cells for remembering
