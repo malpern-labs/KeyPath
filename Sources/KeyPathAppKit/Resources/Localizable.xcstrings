@@ -13796,6 +13796,9 @@
         }
       }
     },
+    "Did anything else happen?" : {
+
+    },
     "Didn't see a permission prompt?" : {
       "localizations" : {
         "ja" : {
@@ -16664,6 +16667,9 @@
         }
       }
     },
+    "Find other apps’ shortcuts with HotkeyClash" : {
+
+    },
     "Find the '%@' section" : {
       "localizations" : {
         "ja" : {
@@ -19357,6 +19363,9 @@
           }
         }
       }
+    },
+    "If another app has a Hyper shortcut on the same key, it runs too. Try It presses the shortcut once, and %@ acts on this window." : {
+
     },
     "If Caps Lock closed the menu, its new Escape action worked. Open it again whenever you want." : {
       "localizations" : {
@@ -22256,6 +22265,9 @@
         }
       }
     },
+    "KeyPath checks macOS and its own rules. It can’t see shortcuts other apps use." : {
+
+    },
     "KeyPath could no longer verify its Caps Lock mapping on the chosen keyboard, so it stopped and restored it. If another app changed Caps Lock, or a second identical keyboard is connected, fix that, then quit and reopen KeyPath." : {
       "localizations" : {
         "ja" : {
@@ -23852,6 +23864,12 @@
         }
       }
     },
+    "Leave %@ out of the menu" : {
+
+    },
+    "Leave Out" : {
+
+    },
     "left" : {
       "comment" : "Very short Vim command hint shown on a keycap\nVim motion: move the cursor left",
       "localizations" : {
@@ -23972,6 +23990,9 @@
           }
         }
       }
+    },
+    "Left out of the menu" : {
+
     },
     "left/down/up/right" : {
       "comment" : "Vim command meaning, shown next to its keys",
@@ -24685,6 +24706,9 @@
 
     },
     "macOS uses %@ too. KeyPath gets it while it runs." : {
+
+    },
+    "macOS uses it for “%@”, so both happen." : {
 
     },
     "macOS uses your original keys there. KeyPath normally says so only the first three times." : {
@@ -26327,6 +26351,9 @@
         }
       }
     },
+    "No" : {
+
+    },
     "No active key mappings" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -27034,6 +27061,9 @@
           }
         }
       }
+    },
+    "No, nothing else happened for %@" : {
+
     },
     "None" : {
       "localizations" : {
@@ -30631,6 +30661,9 @@
         }
       }
     },
+    "Put %@ back in the menu" : {
+
+    },
     "Put a favorite app on a letter" : {
       "comment" : "Title of the Quick Launcher onboarding lesson.",
       "localizations" : {
@@ -30647,6 +30680,9 @@
           }
         }
       }
+    },
+    "Put Back" : {
+
     },
     "Q" : {
       "comment" : "Example letter in the onboarding Quick Launcher shortcut field.",
@@ -36350,6 +36386,9 @@
     "Something changed" : {
 
     },
+    "Something else uses these shortcuts too" : {
+
+    },
     "Something it needs isn't available." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -40646,6 +40685,9 @@
         }
       }
     },
+    "Try %@" : {
+
+    },
     "Try `}` and `{` for paragraph jumps" : {
       "localizations" : {
         "ja" : {
@@ -40968,6 +41010,12 @@
           }
         }
       }
+    },
+    "Turn Off Rule" : {
+
+    },
+    "Turn off the rule %@" : {
+
     },
     "Turn On Anyway" : {
       "localizations" : {
@@ -43663,6 +43711,9 @@
     "Workspace %@" : {
 
     },
+    "Worth trying: %lld use every modifier, like your Hyper key" : {
+
+    },
     "Would do: %@" : {
       "localizations" : {
         "ja" : {
@@ -43751,6 +43802,9 @@
           }
         }
       }
+    },
+    "Yes, Leave It Out" : {
+
     },
     "You already have this key mapped. Choose which mapping to keep." : {
       "localizations" : {
@@ -44446,6 +44500,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "右手がテンキーになり、左手で演算子を入力します。スペースバーを押したまま;を押すと有効になります。\n\nVimナビゲーションまたはほかのリーダーパックが必要です。"
+          }
+        }
+      }
+    },
+    "Your rule “%@” sends it too, so %@ answers that rule as well." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your rule “%1$@” sends it too, so %2$@ answers that rule as well."
           }
         }
       }

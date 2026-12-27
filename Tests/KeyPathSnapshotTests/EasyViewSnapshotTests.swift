@@ -1,4 +1,5 @@
 @testable import KeyPathAppKit
+@testable import KeyPathRulesCore
 import SnapshotTesting
 import SwiftUI
 import XCTest
@@ -6,6 +7,32 @@ import XCTest
 /// Snapshot tests for views with clean dependency injection.
 /// These views accept simple value types, bindings, and closures — no singletons needed.
 final class EasyViewSnapshotTests: ScreenshotTestCase {
+    // MARK: - Window manager clashes
+
+    @MainActor
+    func testWindowManagerClashes() throws {
+        let suite = "WindowManagerClashes.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let hyper: WindowManagerShortcut.Modifiers = [.control, .option, .shift, .command]
+        let main: WindowManagerShortcut.Modifiers = [.control, .option, .command]
+        let workspace = WindowManagerShortcut(modifiers: main, key: "1", action: WindowManagerShortcut.goToWorkspace("1"))
+        let focus = WindowManagerShortcut(modifiers: main, key: "left", action: WindowManagerShortcut.focus(.left))
+        let moves = [("h", WindowManagerShortcut.Direction.left), ("l", .right)].map {
+            WindowManagerShortcut(modifiers: hyper, key: $0.0, action: WindowManagerShortcut.move($0.1))
+        }
+        let float = WindowManagerShortcut(modifiers: main, key: "f", action: WindowManagerShortcut.float)
+        let menu = WindowManagerMenu(appName: "Spaceman", bundleID: "anomaly.spaceman", shortcuts: [workspace, focus] + moves)
+        let service = WindowManagerMenuService.sample(menu, clashes: [
+            ShortcutClash(shortcut: focus, party: .macOS(name: "Move left a space")),
+            ShortcutClash(shortcut: workspace, party: .keyPathRule(name: "Open Mail", rule: .custom(UUID()))),
+        ] + moves.map { ShortcutClash(shortcut: $0, party: .unchecked) }, leftOut: [float])
+        let view = WindowManagerStatusBlock(reading: service)
+            .environment(\.services, ServiceContainer(preferences: PreferencesService(defaults: defaults)))
+            .padding(20)
+        assertScreenshot(of: view, size: CGSize(width: 520, height: 560), named: "window-manager-clashes")
+    }
+
     // MARK: - KeymapCard
 
     func testKeymapCardSelected() throws {

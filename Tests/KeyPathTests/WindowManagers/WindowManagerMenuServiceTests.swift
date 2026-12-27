@@ -26,6 +26,8 @@ final class WindowManagerMenuServiceTests: KeyPathTestCase {
         /// The slow retry goes on for as long as the app runs, so it waits forever unless a test sets this.
         var onRetry: (() -> Void)?
         var typesUSLetters = true
+        var macOS: [OwnedShortcut] = []
+        var pressed: [WindowManagerShortcut] = []
     }
 
     private actor Runner: SubprocessRunning {
@@ -104,13 +106,26 @@ final class WindowManagerMenuServiceTests: KeyPathTestCase {
                 }
                 world.onPause()
             },
-            watch: { _, changed in world.fileChanged = changed }
+            watch: { _, changed in world.fileChanged = changed },
+            choices: defaults.defaults,
+            press: { world.pressed.append($0) }
         )
         service.connect(
             isEnabled: { await collections.loadCollections().contains { $0.id == ID.windowManagerMenu && $0.isEnabled } },
             apply: { menu in
                 await BackendCapabilityProfile.$testOverride.withValue(SessionBridgeTestFixture.profile) {
                     await manager.applyWindowManagerMenu(menu)
+                }
+            },
+            otherShortcuts: {
+                .init(macOS: world.macOS, rules: ShortcutClashFinder.ruleOutputs(
+                    collections: manager.ruleCollections, customRules: manager.customRules
+                ))
+            },
+            turnOff: { rule in
+                guard case let .custom(id) = rule else { return XCTFail("\(rule)") }
+                await BackendCapabilityProfile.$testOverride.withValue(SessionBridgeTestFixture.profile) {
+                    _ = await manager.toggleCustomRule(id: id, isEnabled: false)
                 }
             }
         )
@@ -240,6 +255,73 @@ final class WindowManagerMenuServiceTests: KeyPathTestCase {
         let withoutApp = try await typed(menu("d:h t:30 u:h"))
         XCTAssertFalse(withoutApp.contains("lmet"), withoutApp)
         XCTAssertEqual(try savedRules(), saved)
+    }
+
+    /// Turning the menu on with clashes still turns it on; the page lists them and each choice lasts.
+    func testClashesAreListedAndEachChoiceLasts() async throws {
+        func listed() -> [String] {
+            service.clashes.map { clash in
+                let who = switch clash.party {
+                case let .macOS(name): name
+                case let .keyPathRule(name, _): "rule \(name)"
+                case .unchecked: "try it"
+                }
+                return "\(WindowManagerStatusBlock.keys(clash.shortcut)) \(who)"
+            }
+        }
+        func save(_ rule: CustomRule) async {
+            await BackendCapabilityProfile.$testOverride.withValue(SessionBridgeTestFixture.profile) {
+                _ = await manager.saveCustomRule(rule)
+            }
+            await service.rulesChanged()
+        }
+        world.macOS = [OwnedShortcut(name: "Mission Control", modifiers: [.option], key: "h")]
+        await save(CustomRule(title: "Mail", input: "f17", action: .keystroke(key: "A-1")))
+        await apps([aeroSpace])
+        XCTAssertEqual(listed(), [], "Nothing is checked before the person turns it on")
+
+        await turnOn()
+        XCTAssertEqual(service.menu?.appName, "AeroSpace", "A clash doesn't stop the menu")
+        XCTAssertEqual(listed(), ["⌥H Mission Control", "⌥1 rule Mail"])
+
+        // Left out: the menu stops sending it, and stays that way when the app comes back.
+        let focusLeft = try XCTUnwrap(service.clashes.first?.shortcut)
+        await service.leaveOut(focusLeft)
+        XCTAssertEqual(listed(), ["⌥1 rule Mail"])
+        XCTAssertEqual(service.leftOut, [focusLeft])
+        let plainH = try await typed(menu("d:h t:30 u:h"))
+        XCTAssertFalse(plainH.contains("lalt"), plainH)
+        let shiftH = try await typed(menu("d:lsft t:30 d:h t:30 u:h t:30 u:lsft"))
+        XCTAssertEqual(shiftH, "lsft lalt h", "Only that one shortcut is left out")
+        await apps([])
+        XCTAssertEqual(service.leftOut, [])
+        await apps([aeroSpace])
+        XCTAssertEqual(service.leftOut, [focusLeft])
+
+        guard case let .keyPathRule(_, rule) = service.clashes.first?.party else { return XCTFail("\(service.clashes)") }
+        await service.turnOffRule(rule)
+        XCTAssertEqual(listed(), [])
+        XCTAssertEqual(manager.customRules.first { $0.title == "Mail" }?.isEnabled, false)
+
+        await service.putBack(focusLeft)
+        XCTAssertEqual(listed(), ["⌥H Mission Control"])
+        XCTAssertEqual(service.leftOut, [])
+        let back = try await typed(menu("d:h t:30 u:h"))
+        XCTAssertEqual(back, "lalt h")
+
+        // With a Hyper key, a shortcut on all four modifiers is offered to try, and pressed only when asked.
+        await save(CustomRule(title: "Hyper", input: "f16", action: .hyper))
+        await apps([aeroSpace, spaceman])
+        XCTAssertEqual(listed().count, 18)
+        XCTAssertEqual(listed().first, "⌃⌥⇧⌘` try it")
+        XCTAssertEqual(world.pressed, [])
+        let sendToOne = try XCTUnwrap(service.clashes.first?.shortcut)
+        service.tryOut(sendToOne)
+        XCTAssertEqual(world.pressed, [sendToOne])
+        service.nothingElseHappened(sendToOne)
+        XCTAssertEqual(listed().first, "⌃⌥⇧⌘H try it")
+        await service.refresh()
+        XCTAssertEqual(listed().count, 17, "The answer is remembered")
     }
 
     /// A public build opens the files of a local one, with the menu on and in the live config.

@@ -28,7 +28,7 @@ Leader Key and Advanced must ship in the same release, so settings move once.
 **Window Manager Shortcuts** is finished and on Micah's Mac, but stays out of the public 1.7 (Micah's decision,
 December 26, 2026) until both are true:
 
-- [ ] Turning it on finds shortcut conflicts and helps the person resolve them ([plan](app-shortcuts.md#finding-conflicts-before-the-public-release)).
+- [x] Turning it on finds shortcut conflicts and helps the person resolve them ([plan](app-shortcuts.md#finding-conflicts-before-the-public-release)). *Built December 27; tested with made-up apps, not yet with a real one running.*
 - [ ] Micah has used it with a real window manager for a while.
 
 How the hold works:
