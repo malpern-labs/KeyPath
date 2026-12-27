@@ -757,10 +757,7 @@ final class KeyboardStageMetalRenderer: NSObject, MTKViewDelegate, @unchecked Se
 
             let weight = legendWeight(for: key.role)
             let alignment = atlasAlignment(for: key.legend.alignment)
-            let settledColor = palette.style(
-                for: key.role,
-                interactionLevel: key.interactionLevel
-            ).legend
+            let settledColor = palette.style(for: key).legend
             let progress = min(1, max(0, key.legend.transitionProgress))
             if let previous = key.legend.previous,
                !previous.isEmpty,
@@ -959,10 +956,7 @@ final class KeyboardStageMetalRenderer: NSObject, MTKViewDelegate, @unchecked Se
             return makeInstance(
                 frame: materialKeyFrame(projection.projectKey(key)),
                 rotationRadians: key.rotationRadians,
-                style: palette.style(
-                    for: key.role,
-                    interactionLevel: key.interactionLevel
-                ),
+                style: palette.style(for: key),
                 opacity: key.opacity,
                 pressure: key.pressure,
                 glow: visibleGlow,

@@ -275,6 +275,8 @@ struct KeyboardStageKey: Identifiable, Equatable, Sendable {
     var scale: Float
     var translation: KeyboardStagePoint
     var accessibilityRole: KeyboardStageAccessibilityRole?
+    /// A color of the caller's own for this key, in place of its role's color.
+    var tint: KeyboardStageRGBA?
 
     var transformedFrame: KeyboardStageRect {
         let width = frame.size.width * scale
@@ -321,7 +323,8 @@ struct KeyboardStageKey: Identifiable, Equatable, Sendable {
                 to: end.translation,
                 progress: progress
             ),
-            accessibilityRole: progress < 0.5 ? start.accessibilityRole : end.accessibilityRole
+            accessibilityRole: progress < 0.5 ? start.accessibilityRole : end.accessibilityRole,
+            tint: progress < 0.5 ? start.tint : end.tint
         )
     }
 }

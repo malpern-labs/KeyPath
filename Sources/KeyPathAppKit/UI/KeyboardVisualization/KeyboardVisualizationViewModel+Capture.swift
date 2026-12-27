@@ -45,7 +45,7 @@ extension KeyboardVisualizationViewModel {
     }
 
     func stopCapturing() {
-        guard isCapturing else { return }
+        guard isCapturing, captureHolds == 0 else { return }
 
         isCapturing = false
 

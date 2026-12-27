@@ -4,31 +4,29 @@ import KeyPathRulesCore
 import SwiftUI
 
 struct LayerModeKeycap: View {
-    /// The arrow to draw for a key, or nil. A key's own label wins: `a` (After) sends →
-    /// but reads "After", like h/j/k/l read as arrows because their label is an arrow.
-    static func arrowGlyph(for info: LayerKeyInfo?) -> String? {
-        guard let info else { return nil }
-        let arrows: Set = ["←", "→", "↑", "↓"]
-        if let label = info.vimLabel, !label.isEmpty {
-            return arrows.contains(label) ? label : nil
-        }
-        return arrows.contains(info.displayLabel) ? info.displayLabel : nil
-    }
-
-    let key: PhysicalKey
-    let baseLabel: String
+    /// What the key shows on this layer. Every choice below comes from it.
+    let face: OverlayKeyFace
     let holdLabel: String?
     let scale: CGFloat
-    let currentLayerName: String
-    let layerKeyInfo: LayerKeyInfo?
-    let customIcon: String?
-    let zoneSubtitle: String?
     let foregroundColor: Color
     let appIcon: NSImage?
     let faviconImage: NSImage?
-    let systemActionIcon: String?
-    let hasLayerMapping: Bool
-    let isNavIdentityMapping: Bool
+
+    private var key: PhysicalKey {
+        face.key
+    }
+
+    private var baseLabel: String {
+        face.baseLabel
+    }
+
+    private var layerKeyInfo: LayerKeyInfo? {
+        face.info
+    }
+
+    private var currentLayerName: String {
+        face.context.layerName
+    }
 
     /// Every key also holds the icon of its Quick Launcher shortcut, ready for that
     /// layer. On any other layer an icon shows only if the key opens something there.
@@ -49,54 +47,45 @@ struct LayerModeKeycap: View {
     }
 
     var body: some View {
-        if isNavIdentityMapping {
+        switch face.layerContent(hasAppIcon: appIcon != nil, hasFavicon: faviconImage != nil) {
+        case .navIdentity:
             navIdentityContent
-        } else if let legends = layerKeyInfo?.windowManagerLegends, !legends.isEmpty {
-            WindowManagerKeycap(legends: legends, keyLabel: keyLabel, scale: scale, isShort: isArrowKey)
-        } else if hasLayerMapping || zoneSubtitle != nil {
-            if key.label == "fn" {
-                fnKeyFallback
-            } else if let subtitle = zoneSubtitle, !hasLayerMapping {
-                ZStack(alignment: .topLeading) {
-                    if !isArrowKey {
-                        topLeftLabel(opacity: 0.25)
-                    }
-                    zoneSubtitleIcon(subtitle)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .windowManager:
+            WindowManagerKeycap(
+                legends: layerKeyInfo?.windowManagerLegends ?? [],
+                keyLabel: keyLabel, scale: scale, isShort: isArrowKey
+            )
+        case .fnKey:
+            fnKeyFallback
+        case let .zoneSubtitle(glyph):
+            ZStack(alignment: .topLeading) {
+                if !isArrowKey {
+                    topLeftLabel(opacity: 0.25)
                 }
-            } else {
-                let useWindowSymbol = currentLayerName.lowercased().contains("window")
-                let windowSymbol = useWindowSymbol
-                    ? KeycapSymbols.windowActionSymbol(from: layerKeyInfo?.displayLabel ?? "", layerName: currentLayerName)
-                    : nil
+                glyphView(glyph)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        case let .windowSymbol(symbol):
+            ZStack(alignment: .topLeading) {
+                Image(systemName: symbol)
+                    .font(.system(size: 16 * scale, weight: .semibold))
+                    .foregroundStyle(Color.white)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                if let symbol = windowSymbol {
-                    ZStack(alignment: .topLeading) {
-                        Image(systemName: symbol)
-                            .font(.system(size: 16 * scale, weight: .semibold))
-                            .foregroundStyle(Color.white)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                        if !isArrowKey {
-                            topLeftLabel(opacity: 0.7)
-                        }
-                    }
-                } else {
-                    let isArrowAction = Self.arrowGlyph(for: layerKeyInfo) != nil
-                    let hasActionSymbol = KeycapSymbols.sfSymbolForAction(layerKeyInfo?.displayLabel ?? "") != nil
-                        || LabelMetadata.sfSymbol(forOutputLabel: layerKeyInfo?.displayLabel ?? "") != nil
-
-                    ZStack(alignment: .topLeading) {
-                        if !isArrowKey, !isArrowAction {
-                            topLeftLabel(opacity: hasActionSymbol ? 0.25 : 0.7)
-                        }
-
-                        actionContent
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    }
+                if !isArrowKey {
+                    topLeftLabel(opacity: 0.7)
                 }
             }
-        } else {
+        case let .action(glyph, cornerOpacity):
+            ZStack(alignment: .topLeading) {
+                if let cornerOpacity {
+                    topLeftLabel(opacity: cornerOpacity)
+                }
+
+                glyphView(glyph)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        case .unmapped:
             unmappedContent
         }
     }
@@ -117,73 +106,51 @@ struct LayerModeKeycap: View {
             .padding(3 * scale)
     }
 
+    /// Draws the one thing a layer key shows.
     @ViewBuilder
-    private var actionContent: some View {
-        if let iconName = customIcon {
-            Image(systemName: iconName)
+    private func glyphView(_ glyph: OverlayKeyFace.Glyph) -> some View {
+        switch glyph {
+        case .none:
+            EmptyView()
+        case let .customSymbol(name):
+            Image(systemName: name)
                 .font(.system(size: 18 * scale, weight: .medium))
                 .foregroundStyle(Color.accentColor.opacity(0.9))
-        } else if let icon = ownAppIcon {
-            Image(nsImage: icon)
-                .resizable()
-                .aspectRatio(contentMode: .fit)
-                .frame(width: 18 * scale, height: 18 * scale)
-                .clipShape(RoundedRectangle(cornerRadius: 4 * scale))
-        } else if let favicon = ownFavicon {
-            Image(nsImage: favicon)
-                .resizable()
-                .aspectRatio(contentMode: .fit)
-                .frame(width: 18 * scale, height: 18 * scale)
-                .clipShape(RoundedRectangle(cornerRadius: 4 * scale))
-        } else if let iconName = systemActionIcon {
-            Image(systemName: iconName)
+        case .appIcon:
+            iconImage(appIcon)
+        case .favicon:
+            iconImage(faviconImage)
+        case let .systemActionSymbol(name):
+            Image(systemName: name)
                 .font(.system(size: 14 * scale, weight: .medium))
                 .foregroundStyle(Color.white.opacity(0.9))
-        } else if let info = layerKeyInfo {
-            if let arrow = Self.arrowGlyph(for: info) {
-                Text(arrow)
-                    .font(.system(size: 16 * scale, weight: .semibold))
-                    .foregroundStyle(Color.white.opacity(0.9))
-            } else if let vimLabel = info.vimLabel, !vimLabel.isEmpty {
-                KeycapSymbols.dynamicTextLabel(vimLabel, scale: scale, capitalize: false)
-                    .help(info.displayLabel)
-            } else if !info.displayLabel.isEmpty {
-                let skipSymbolConversion = KeycapSymbols.isModifierOrSpecialKey(info.displayLabel)
-
-                if !skipSymbolConversion, let actionSymbol = KeycapSymbols.sfSymbolForAction(info.displayLabel) {
-                    Image(systemName: actionSymbol)
-                        .font(.system(size: 14 * scale, weight: .semibold))
-                        .foregroundStyle(Color.white)
-                        .shadow(color: .black.opacity(0.3), radius: 1, y: 0.5)
-                        .help(info.displayLabel)
-                } else if !skipSymbolConversion, let sfSymbol = LabelMetadata.sfSymbol(forOutputLabel: info.displayLabel) {
-                    Image(systemName: sfSymbol)
-                        .font(.system(size: 14 * scale, weight: .semibold))
-                        .foregroundStyle(Color.white)
-                        .shadow(color: .black.opacity(0.3), radius: 1, y: 0.5)
-                        .help(info.displayLabel)
-                } else {
-                    KeycapSymbols.dynamicTextLabel(info.displayLabel, scale: scale)
-                        .help(info.displayLabel)
-                }
-            }
+        case let .arrow(arrow):
+            Text(arrow)
+                .font(.system(size: 16 * scale, weight: .semibold))
+                .foregroundStyle(Color.white.opacity(0.9))
+        case let .word(word):
+            KeycapSymbols.dynamicTextLabel(word, scale: scale, capitalize: false)
+                .help(layerKeyInfo?.displayLabel ?? word)
+        case let .symbol(name):
+            Image(systemName: name)
+                .font(.system(size: 14 * scale, weight: .semibold))
+                .foregroundStyle(Color.white)
+                .shadow(color: .black.opacity(0.3), radius: 1, y: 0.5)
+                .help(layerKeyInfo?.displayLabel ?? "")
+        case let .text(text):
+            KeycapSymbols.dynamicTextLabel(text, scale: scale)
+                .help(text)
         }
     }
 
     @ViewBuilder
-    private func zoneSubtitleIcon(_ subtitle: String) -> some View {
-        let arrowLabels: Set = ["←", "→", "↑", "↓"]
-        if arrowLabels.contains(subtitle) {
-            Text(subtitle)
-                .font(.system(size: 16 * scale, weight: .semibold))
-                .foregroundStyle(Color.white.opacity(0.9))
-        } else if let actionSymbol = KeycapSymbols.sfSymbolForAction(subtitle) {
-            Image(systemName: actionSymbol)
-                .font(.system(size: 14 * scale, weight: .semibold))
-                .foregroundStyle(Color.white)
-                .shadow(color: .black.opacity(0.3), radius: 1, y: 0.5)
-        } else {
-            KeycapSymbols.dynamicTextLabel(subtitle, scale: scale)
+    private func iconImage(_ image: NSImage?) -> some View {
+        if let image {
+            Image(nsImage: image)
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .frame(width: 18 * scale, height: 18 * scale)
+                .clipShape(RoundedRectangle(cornerRadius: 4 * scale))
         }
     }
 

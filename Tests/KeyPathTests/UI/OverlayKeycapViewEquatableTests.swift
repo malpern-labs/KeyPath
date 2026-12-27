@@ -57,7 +57,8 @@ final class OverlayKeycapViewEquatableTests: XCTestCase {
             "launcherMapping": with { $0.launcherMapping = mapping },
             "isKeymapTransitioning": with { $0.isKeymapTransitioning = true },
             "zoneColor": with { $0.zoneColor = .red },
-            "zoneSubtitle": with { $0.zoneSubtitle = "⌃" }
+            "zoneSubtitle": with { $0.zoneSubtitle = "⌃" },
+            "resolvedFace": with { $0.resolvedFace = OverlayKeyFace(key: key, baseLabel: "a", highlight: .oneShot) }
         ]
         for (name, view) in changed {
             XCTAssertNotEqual(view, base, "\(name) must take part in ==")

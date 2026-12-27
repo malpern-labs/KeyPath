@@ -45,6 +45,11 @@ struct KeyboardStageDrawRecovery: Equatable, Sendable {
     }
 }
 
+extension EnvironmentValues {
+    /// The Metal keyboard normally waits for its window to be the key window.
+    @Entry var keyboardStageDrawsWhenNotKey = false
+}
+
 struct KeyboardStageMetalView: NSViewRepresentable {
     let frame: KeyboardStagePresentedFrame
     let onFirstFramePresented: @MainActor @Sendable () -> Void
@@ -63,6 +68,7 @@ struct KeyboardStageMetalView: NSViewRepresentable {
 
     func makeNSView(context: Context) -> KeyboardStageMTKView {
         let view = KeyboardStageMTKView(frame: .zero)
+        view.drawsWhenNotKey = context.environment.keyboardStageDrawsWhenNotKey
         view.colorPixelFormat = KeyboardStageMetalLibrary.colorPixelFormat
         view.clearColor = MTLClearColorMake(0, 0, 0, 0)
         view.framebufferOnly = true
@@ -382,6 +388,9 @@ final class KeyboardStageMTKView: MTKView {
     /// The entrance clock must not start behind another app. A fresh request is
     /// retained while inactive and retried by the key/occlusion observers when
     /// the onboarding window is actually in front of the user.
+    /// A window that shows the keyboard while the person types elsewhere sets this.
+    var drawsWhenNotKey = false
+
     private var isDrawableActive: Bool {
         !isHiddenOrHasHiddenAncestor
             && bounds.width > 0
@@ -390,7 +399,7 @@ final class KeyboardStageMTKView: MTKView {
             && window?.isMiniaturized == false
             && window?.screen != nil
             && window?.occlusionState.contains(.visible) == true
-            && window?.isKeyWindow == true
+            && (drawsWhenNotKey || window?.isKeyWindow == true)
     }
 
     private func cancelRetryTask() {

@@ -371,13 +371,7 @@ extension OverlayKeycapView {
     // MARK: - Launcher Mode Exclusions
 
     var preservesBaseInLauncher: Bool {
-        if launcherMapping != nil { return false }
-        return switch key.keyCode {
-        case 36, 48, 49, 51, 53: true // Return, Tab, Space, Delete, Esc
-        case 54, 55, 56, 58, 59, 60, 61, 63: true // Modifiers: Cmd, Shift, Opt, Ctrl, Fn
-        case 123, 124, 125, 126: true // Arrow keys
-        default: false
-        }
+        face.preservesBaseInLauncher
     }
 
     // MARK: - Content Routing by Layout Role
@@ -429,25 +423,18 @@ extension OverlayKeycapView {
         // Layer mode (Vim/Nav): ALL keys use layer styling (action in center, label in top-left)
         else if isLayerMode {
             LayerModeKeycap(
-                key: key,
-                baseLabel: baseLabel,
+                face: face,
                 holdLabel: holdLabel,
                 scale: scale,
-                currentLayerName: currentLayerName,
-                layerKeyInfo: layerKeyInfo,
-                customIcon: customIcon,
-                zoneSubtitle: zoneSubtitle,
                 foregroundColor: foregroundColor,
                 appIcon: appIcon,
-                faviconImage: faviconImage,
-                systemActionIcon: systemActionIcon,
-                hasLayerMapping: hasLayerMapping,
-                isNavIdentityMapping: isNavIdentityMapping
+                faviconImage: faviconImage
             )
         }
         // Base layer content (multi-legend, novelty, function, app launch, URL, system action, layout roles)
         else {
             BaseKeycap(
+                face: face,
                 key: key,
                 baseLabel: baseLabel,
                 scale: scale,

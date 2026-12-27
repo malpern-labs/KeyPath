@@ -62,30 +62,17 @@ extension OverlayKeycapView {
 
     /// Whether this key is a modifier (shift, ctrl, opt, cmd, fn, etc.)
     var isModifierKey: Bool {
-        let modifierLabels = ["⇧", "⌃", "⌥", "⌘", "fn", "shift", "ctrl", "control", "opt", "option", "alt", "cmd", "command", "⇪", "caps"]
-        let label = baseLabel.lowercased()
-        return modifierLabels.contains { label.contains($0.lowercased()) }
-            || key.width >= 1.5 // Wide keys are typically modifiers
-            || key.keyCode == 63 // fn key
-            || (key.keyCode >= 54 && key.keyCode <= 61) // modifier key codes
+        face.isModifierKey
     }
 
     /// Whether this key should use accent colors (enter, escape, etc.)
     var isAccentKey: Bool {
-        let accentLabels = ["⏎", "↵", "return", "enter", "esc", "escape", "⌫", "delete", "⇥", "tab"]
-        let label = baseLabel.lowercased()
-        return accentLabels.contains { label.contains($0.lowercased()) }
+        face.isAccentKey
     }
 
     /// Whether this key is a numpad key (doesn't show shift symbols)
-    /// Numpad keyCodes on macOS: 65 (.), 67 (*), 69 (+), 71 (clear), 75 (/),
-    /// 76 (enter), 78 (-), 81 (=), 82-92 (0-9 and operators)
     var isNumpadKey: Bool {
-        let numpadKeyCodes: Set<UInt16> = [
-            65, 67, 69, 71, 75, 76, 78, 81, // operators and special
-            82, 83, 84, 85, 86, 87, 88, 89, 91, 92 // numbers 0-9
-        ]
-        return numpadKeyCodes.contains(key.keyCode)
+        face.isNumpadKey
     }
 
     var foregroundColor: Color {
@@ -100,65 +87,7 @@ extension OverlayKeycapView {
     }
 
     var backgroundColor: Color {
-        if isPressed, isHoldActive {
-            KeyPathColors.layerModifier
-        } else if isPressed, let zc = zoneColor {
-            zc // Pressed activator/zone key stays in-palette
-        } else if isPressed {
-            Color.accentColor
-        } else if isCapsWordActive {
-            KeyPathColors.layerModifier
-        } else if isOneShot {
-            KeyPathColors.layerTeal
-        } else if isEmphasized {
-            KeyPathColors.layerOrange
-        }
-        // System pack zone coloring (e.g., blue modifiers, orange activators, green nav)
-        else if let color = zoneColor {
-            color
-        }
-        // Launcher mode: blue/teal background for mapped keys
-        else if isLauncherMode, hasLauncherMapping {
-            KeyPathColors.keycapMapped
-        }
-        // Launcher mode: dark gray for ALL unmapped keys including modifiers/fn
-        else if isLauncherMode {
-            KeyPathColors.keycapDark
-        }
-        // Layer mode: collection-specific color for mapped keys that belong to a collection
-        // or have a zone color (zone-colored keys already handled above, so this catches
-        // collection-owned keys like vim nav that don't use zone coloring)
-        else if isLayerMode, layerKeyInfo?.collectionId != nil, hasLayerMapping || isNavIdentityMapping {
-            KeycapSymbols.collectionColor(for: layerKeyInfo?.collectionId)
-        }
-        // Layer mode: dark gray for unmapped keys (same as launcher)
-        else if isLayerMode {
-            KeyPathColors.keycapDark
-        }
-        // Inline layer: unmapped keys stay normal; mapped keys take their rule's color
-        // (Home Row Arrows is navigation green, like Vim). A faint accent wash read as
-        // disabled, so it is only the fallback for keys no rule owns.
-        else if isInlineLayer, hasLayerMapping {
-            if let collectionId = layerKeyInfo?.collectionId {
-                KeycapSymbols.collectionColor(for: collectionId)
-            } else {
-                Color.accentColor.opacity(0.15)
-            }
-        } else if services.preferences.unmappedLayerKeyStyle == .baseLayer,
-                  currentLayerName.lowercased() != "base",
-                  isVisuallyUnmappedLayerKey
-        {
-            colorway.alphaBaseColor
-        } else if isModifierKey {
-            colorway.modBaseColor
-        } else if isAccentKey {
-            colorway.accentBaseColor
-        } else if showScoopedHomeRow, isHomeRowKey {
-            // Kinesis home row keys have a different color (darker/accent shade)
-            colorway.modBaseColor
-        } else {
-            colorway.alphaBaseColor
-        }
+        face.fill(isPressed: isPressed, isHoldActive: isHoldActive).color(colorway: colorway)
     }
 
     // MARK: - Glow (dynamic based on fade)

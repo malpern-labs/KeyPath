@@ -21,10 +21,7 @@ struct KeyboardStageSemanticOverlay: View {
                     KeyboardStageKeyLegendOverlay(
                         key: key,
                         frame: keyFrame,
-                        style: palette.style(
-                            for: key.role,
-                            interactionLevel: key.interactionLevel
-                        ),
+                        style: palette.style(for: key),
                         lighting: lighting.lighting(for: key),
                         rendersVisualLegend: rendersKeyLegends,
                         visibility: keyLegendVisibility(

@@ -1,5 +1,6 @@
 @testable import KeyPathAppKit
 import KeyPathCore
+import KeyPathRulesCore
 import XCTest
 
 final class OverlayEffectiveLabelTests: XCTestCase {
@@ -27,13 +28,23 @@ final class OverlayEffectiveLabelTests: XCTestCase {
 
     func testTapHoldIdleLabelShownOnBaseLayerWhenNotPressed() {
         let view = makeKeycapState(
+            baseLabel: "⇪",
+            isPressed: false,
+            tapHoldIdleLabel: "⎋",
+            currentLayerName: "base",
+            layerKeyInfo: .mapped(displayLabel: "✦", outputKey: "lctl", outputKeyCode: nil)
+        )
+        XCTAssertEqual(view.effectiveLabel, "⎋")
+
+        // A tap label that only repeats the key's own letter adds nothing, so the hold shows.
+        let repeated = makeKeycapState(
             baseLabel: "a",
             isPressed: false,
             tapHoldIdleLabel: "a",
             currentLayerName: "base",
             layerKeyInfo: .mapped(displayLabel: "✦", outputKey: "lctl", outputKeyCode: nil)
         )
-        XCTAssertEqual(view.effectiveLabel, "a")
+        XCTAssertEqual(repeated.effectiveLabel, "✦")
     }
 
     func testTapHoldIdleLabelHiddenOnNonBaseLayer() {
@@ -174,78 +185,32 @@ final class OverlayEffectiveLabelTests: XCTestCase {
         currentLayerName: String = "base",
         keyCode: UInt16 = 0,
         layerKeyInfo: LayerKeyInfo?
-    ) -> OverlayKeycapTestProxy {
-        OverlayKeycapTestProxy(
-            baseLabel: baseLabel,
+    ) -> KeycapState {
+        KeycapState(
+            face: OverlayKeyFace(
+                key: PhysicalKey(keyCode: keyCode, label: "", x: 0, y: 0, width: 1, height: 1),
+                baseLabel: baseLabel,
+                info: layerKeyInfo,
+                tapHoldIdleLabel: tapHoldIdleLabel,
+                context: .init(layerName: currentLayerName)
+            ),
             isPressed: isPressed,
-            holdLabel: holdLabel,
-            tapHoldIdleLabel: tapHoldIdleLabel,
-            currentLayerName: currentLayerName,
-            keyCode: keyCode,
-            layerKeyInfo: layerKeyInfo,
-            isLauncherMode: false
+            holdLabel: holdLabel
         )
     }
 }
 
-/// Test proxy that mirrors OverlayKeycapView's effectiveLabel and shouldUseBaseLabel logic
-/// without requiring SwiftUI view instantiation.
-private struct OverlayKeycapTestProxy {
-    let baseLabel: String
+/// The app's own label rules for one key in one state.
+private struct KeycapState {
+    let face: OverlayKeyFace
     let isPressed: Bool
     let holdLabel: String?
-    let tapHoldIdleLabel: String?
-    let currentLayerName: String
-    let keyCode: UInt16
-    let layerKeyInfo: LayerKeyInfo?
-    let isLauncherMode: Bool
-
-    var inputKeyName: String {
-        OverlayKeyboardView.keyCodeToKanataName(keyCode).lowercased()
-    }
-
-    private var shouldShowTapHoldIdleLabel: Bool {
-        guard !isLauncherMode else { return false }
-        return currentLayerName.lowercased() == "base"
-    }
 
     var effectiveLabel: String {
-        if isPressed, let holdLabel {
-            return holdLabel
-        }
-
-        if !isPressed, let tapHoldIdleLabel, shouldShowTapHoldIdleLabel {
-            return tapHoldIdleLabel
-        }
-
-        guard let info = layerKeyInfo else {
-            return baseLabel
-        }
-
-        if info.displayLabel.isEmpty {
-            return baseLabel.isEmpty ? "" : baseLabel
-        }
-
-        if shouldUseBaseLabel, baseLabel != "" {
-            return baseLabel
-        }
-
-        return info.displayLabel
+        face.label(isPressed: isPressed, holdLabel: holdLabel)
     }
 
     var shouldUseBaseLabel: Bool {
-        guard let info = layerKeyInfo else { return true }
-        if info.isTransparent { return true }
-        if info.isLayerSwitch { return false }
-        if info.appLaunchIdentifier != nil || info.systemActionIdentifier != nil || info.urlIdentifier != nil {
-            return false
-        }
-        if !info.displayLabel.isEmpty, info.displayLabel.lowercased() != inputKeyName {
-            return false
-        }
-        if let outputKey = info.outputKey {
-            return outputKey.lowercased() == inputKeyName
-        }
-        return true
+        face.shouldUseBaseLabel
     }
 }

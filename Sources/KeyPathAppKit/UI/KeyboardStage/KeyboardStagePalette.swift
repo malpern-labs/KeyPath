@@ -13,6 +13,10 @@ struct KeyboardStageRGBA: Equatable, Sendable {
         self.alpha = alpha
     }
 
+    var luminance: Float {
+        0.2126 * red + 0.7152 * green + 0.0722 * blue
+    }
+
     var color: Color {
         Color(
             .sRGB,
@@ -111,6 +115,24 @@ struct KeyboardStagePalette: Equatable, Sendable {
             ? KeyboardStageRGBA(0.06, 0.065, 0.075)
             : KeyboardStageRGBA(1, 1, 1)
         return contrasted
+    }
+
+    /// A key's look, with its own color when it carries one.
+    func style(for key: KeyboardStageKey) -> KeyboardStageSurfaceStyle {
+        var resolved = style(for: key.role, interactionLevel: key.interactionLevel)
+        guard let tint = key.tint else { return resolved }
+        let level = min(1, max(0, key.interactionLevel))
+        let rest = KeyboardStageSurfaceStyle(
+            fill: tint,
+            accent: tint.interpolated(to: KeyboardStageRGBA(1, 1, 1), progress: 0.25),
+            legend: tint.luminance > 0.6 ? KeyboardStageRGBA(0.06, 0.065, 0.075) : KeyboardStageRGBA(1, 1, 1),
+            borderStrength: resolved.borderStrength
+        )
+        resolved.fill = rest.fill.interpolated(to: KeyboardStageRGBA(0.010, 0.022, 0.048), progress: 0.16 * level)
+        resolved.accent = rest.accent.interpolated(to: resolved.accent, progress: level)
+        resolved.glow = rest.glow.interpolated(to: resolved.glow, progress: level)
+        resolved.legend = rest.legend
+        return resolved
     }
 
     /// Resolves a physical press without changing the key's instructional role.

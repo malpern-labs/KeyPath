@@ -83,6 +83,7 @@ public extension FeatureFlags {
     private static let keyboardSuppressionDebugEnabledKey = "KEYBOARD_SUPPRESSION_DEBUG_ENABLED"
     private static let learningTipsModeKey = "LEARNING_TIPS_MODE"
     private static let keyboardStageRendererKey = "KEYBOARD_STAGE_RENDERER"
+    private static let overlayComparisonEnabledKey = "OVERLAY_COMPARISON_ENABLED"
 
     // MARK: - Active Feature Flags
 
@@ -94,6 +95,16 @@ public extension FeatureFlags {
 
     package static func setSimulatorAndVirtualKeysEnabled(_ enabled: Bool) {
         testOverrides?.values.withLock { $0[simulatorAndVirtualKeysEnabledKey] = .bool(enabled) }
+    }
+
+    /// Shows the Help menu command that compares the SwiftUI and Metal overlay
+    /// keyboards side by side (prototype; on in debug builds).
+    static var overlayComparisonEnabled: Bool {
+        #if DEBUG
+            boolFlag(forKey: overlayComparisonEnabledKey, default: true)
+        #else
+            boolFlag(forKey: overlayComparisonEnabledKey, default: false)
+        #endif
     }
 
     /// Verbose logging for keyboard suppression decisions (default OFF).
