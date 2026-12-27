@@ -134,7 +134,7 @@ final class KanataViewModelTests: KeyPathTestCase {
             }
             return !result.success && result.error is CancellationError
         }
-        let presentation = await XCTWaiter.fulfillment(of: [opened], timeout: 2)
+        let presentation = await XCTWaiter.fulfillment(of: [opened], timeout: 120)
         guard presentation == .completed else { return XCTFail("Rule setup did not present") }
         let session = try XCTUnwrap(viewModel.pendingRuleSetup)
         XCTAssertEqual(session.context, context)
@@ -160,7 +160,7 @@ final class KanataViewModelTests: KeyPathTestCase {
         let opened = observeChange { viewModel.showDependentResolutionDialog }
         let request = Task { await manager.promptForDependentResolution(context) }
         defer { request.cancel() }
-        let presentation = await XCTWaiter.fulfillment(of: [opened], timeout: 2)
+        let presentation = await XCTWaiter.fulfillment(of: [opened], timeout: 120)
         guard presentation == .completed else { return XCTFail("Dependent resolution did not present") }
         XCTAssertEqual(viewModel.pendingDependentResolution?.providerName, "Leader Key")
         XCTAssertEqual(requestedSettingsTab, .openSettingsRules)

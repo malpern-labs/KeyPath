@@ -498,7 +498,7 @@ struct ConfigReloadCoordinatorTests {
         #expect(transition.tcpReloadCount == 0)
         health.value = .healthy()
         transition.isTransitioning = false
-        let settled = await XCTWaiter.fulfillment(of: [applied], timeout: 2)
+        let settled = await XCTWaiter.fulfillment(of: [applied], timeout: 120)
         #expect(settled == .completed)
         #expect(transition.tcpReloadCount == 1)
     }

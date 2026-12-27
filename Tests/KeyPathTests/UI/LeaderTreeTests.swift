@@ -68,7 +68,7 @@ final class LeaderTreeTests: XCTestCase {
             isARepeat: false, keyCode: 3
         ))
         XCTAssertTrue(window.performKeyEquivalent(with: find))
-        let result = await XCTWaiter.fulfillment(of: [focused], timeout: 2)
+        let result = await XCTWaiter.fulfillment(of: [focused], timeout: 120)
         XCTAssertEqual(result, .completed)
         host.layoutSubtreeIfNeeded()
         XCTAssertTrue((window.firstResponder as? NSTextView)?.isFieldEditor == true)

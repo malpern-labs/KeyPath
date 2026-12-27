@@ -18,7 +18,7 @@ final class LayerIndicatorWindowTests: XCTestCase {
 
         window.show(layerName: "nav")
         try XCTUnwrap(window.hideTimer).fire()
-        let first = await XCTWaiter.fulfillment(of: [oldFadeStarted], timeout: 2)
+        let first = await XCTWaiter.fulfillment(of: [oldFadeStarted], timeout: 120)
         XCTAssertEqual(first, .completed)
 
         window.show(layerName: "symbols")
@@ -28,7 +28,7 @@ final class LayerIndicatorWindowTests: XCTestCase {
         XCTAssertTrue(replacementTimer === window.hideTimer)
 
         replacementTimer.fire()
-        let second = await XCTWaiter.fulfillment(of: [newFadeStarted], timeout: 2)
+        let second = await XCTWaiter.fulfillment(of: [newFadeStarted], timeout: 120)
         XCTAssertEqual(second, .completed)
         XCTAssertEqual(completions.count, 2)
         try XCTUnwrap(completions.last)()

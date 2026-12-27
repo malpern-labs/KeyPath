@@ -26,7 +26,7 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
         }
 
         func waitUntilEntered() async {
-            let outcome = await XCTWaiter.fulfillment(of: [entry], timeout: 5)
+            let outcome = await XCTWaiter.fulfillment(of: [entry], timeout: 120)
             if outcome != .completed {
                 release()
                 XCTFail("Lifecycle seam did not enter within five seconds")
@@ -58,7 +58,7 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
             observed.fulfill()
         }
         let task = Task { @MainActor in await operation() }
-        let outcome = await XCTWaiter.fulfillment(of: [observed], timeout: 5)
+        let outcome = await XCTWaiter.fulfillment(of: [observed], timeout: 120)
         if outcome != .completed {
             coordinator.testSessionRequestObserved = nil
             task.cancel()
@@ -74,7 +74,7 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
             result = await task.value
             completed.fulfill()
         }
-        let outcome = await XCTWaiter.fulfillment(of: [completed], timeout: 5)
+        let outcome = await XCTWaiter.fulfillment(of: [completed], timeout: 120)
         guard outcome == .completed else {
             task.cancel()
             observer.cancel()

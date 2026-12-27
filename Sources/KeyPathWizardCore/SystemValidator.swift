@@ -13,15 +13,18 @@ public final class SystemValidator: WizardSystemValidating {
     private let systemStateProvider: SystemStateProvider
     private let runtimeEvidence: @MainActor @Sendable () async -> (running: Bool, responding: Bool)
     private let snapshotProvider: (@MainActor () -> SystemSnapshot)?
+    private let captureTimeout: TimeInterval
 
     package init(
         systemStateProvider: SystemStateProvider = .shared,
         runtimeEvidence: @escaping @MainActor @Sendable () async -> (running: Bool, responding: Bool) = { (false, false) },
-        snapshotProvider: (@MainActor () -> SystemSnapshot)? = nil
+        snapshotProvider: (@MainActor () -> SystemSnapshot)? = nil,
+        captureTimeout: TimeInterval = SystemValidator.canonicalCaptureTimeout
     ) {
         self.systemStateProvider = systemStateProvider
         self.runtimeEvidence = runtimeEvidence
         self.snapshotProvider = snapshotProvider
+        self.captureTimeout = captureTimeout
     }
 
     public func checkSystem() async -> SystemSnapshot {
@@ -33,7 +36,7 @@ public final class SystemValidator: WizardSystemValidating {
             return snapshotProvider()
         }
 
-        return await Self.boundedCapture(timeout: Self.canonicalCaptureTimeout) {
+        return await Self.boundedCapture(timeout: captureTimeout) {
             await self.captureSessionSnapshot(freshness: freshness)
         }
     }
