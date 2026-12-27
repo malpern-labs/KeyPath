@@ -67,7 +67,7 @@ final class OverlayKeyFaceTests: XCTestCase {
         }
     }
 
-    func testThreeKindsPutTheKeysLetterInTheCornerAtOneStrength() {
+    func testCornerLetterPutsTheKeysLetterInTheCornerAtOneStrength() {
         let w = PhysicalKey(keyCode: 13, label: "w", x: 0, y: 0, width: 1, height: 1)
         func content(_ key: PhysicalKey, _ info: LayerKeyInfo, _ style: LayerKeyLabelStyle) -> OverlayKeyFace.LayerContent {
             let context = OverlayKeyFace.Context(layerName: "nav", unmappedStyle: .dimmed, labelStyle: style)
@@ -78,9 +78,9 @@ final class OverlayKeyFaceTests: XCTestCase {
         let opensWindow = LayerKeyInfo.layerSwitch(displayLabel: "w", collectionId: RuleCollectionIdentifier.windowSnapping)
         let corner = OverlayKeyFace.cornerOpacity
         XCTAssertEqual(content(h, arrow, .today), .action(.arrow("←"), cornerOpacity: nil))
-        XCTAssertEqual(content(h, arrow, .threeKinds), .action(.arrow("←"), cornerOpacity: corner))
+        XCTAssertEqual(content(h, arrow, .cornerLetter), .action(.arrow("←"), cornerOpacity: corner))
         XCTAssertEqual(content(w, opensWindow, .today), .navIdentity("W"))
-        XCTAssertEqual(content(w, opensWindow, .threeKinds), .action(.word("Window"), cornerOpacity: corner))
+        XCTAssertEqual(content(w, opensWindow, .cornerLetter), .action(.word("Window"), cornerOpacity: corner))
     }
 
     func testAPressChangesTheColorAndNothingElse() {

@@ -42,9 +42,9 @@ struct LayerModeKeycap: View {
         holdLabel ?? baseLabel
     }
 
-    /// Under the three-kinds rule a word stays on one line and shrinks to fit.
+    /// Under the letter-in-every-corner rule a word stays on one line and shrinks to fit.
     private var wordLineLimit: Int {
-        face.context.labelStyle == .threeKinds ? 1 : 2
+        face.context.labelStyle == .cornerLetter ? 1 : 2
     }
 
     private var isArrowKey: Bool {
