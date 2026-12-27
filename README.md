@@ -135,7 +135,7 @@ The Kanata engine is bundled. This driverless version does not install a Karabin
 
 ## Uninstall
 
-Use **Settings → Repair/Remove → Uninstall KeyPath** to back up your settings to Downloads, remove your rules and preferences, and move the app to the Trash. See [uninstall options](guides/uninstall.md) for the CLI and permission reset.
+Use **Settings → Advanced → Uninstall…** to back up your settings to Downloads, remove your rules and preferences, and move the app to the Trash. See [uninstall options](guides/uninstall.md) for the CLI and permission reset.
 
 ---
 

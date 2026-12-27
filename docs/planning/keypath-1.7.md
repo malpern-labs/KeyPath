@@ -54,9 +54,9 @@ Grade each batch with the [rubric](../ITERATION_WORKFLOW.md#evaluating-a-run), i
 - [x] No path saves rules after failing to read them. `RuleCollectionStore.loadCollections()` answers an unreadable file with the defaults, and the command-line collection commands and the Karabiner import then save what they got. The app's own rule edits already refuse.
 - [ ] Mapper tried on a physical keyboard, including Hold, Double Tap and Triple Tap.
 - [ ] A short physical-keyboard session after each day of work.
-- [ ] Leader Key page tried on a Mac (#1863): click both pictures and change the delay, by keyboard and with VoiceOver, and once with a sequence turned on.
-- [ ] Every row in Advanced opened and closed again on a Mac (#1863), including the Uninstall prompt without confirming it.
+- [ ] Leader Key page tried on a Mac (#1863): click both pictures and change the delay, by keyboard and with VoiceOver, and once with a sequence turned on. *Done on the Mini on December 27 by pointer: both pictures, and Short, Custom and Long, each saved. Every control has a spoken name. Still to do: Tab and Space from the keyboard, VoiceOver itself, and once with a sequence on.*
+- [x] Every row in Advanced opened and closed again on a Mac (#1863), including the Uninstall prompt without confirming it. *Mini, December 27: all seven.*
 - [ ] Reference pictures refreshed for every changed screen. The PR checks do not compare them; add the `pictures` label to [see them](../testing/pictures.md).
-- [ ] The four out-of-date overlay pictures re-recorded on a Mac. They are [listed here](../testing/pictures.md#pictures-that-already-differ), and the release check compares them.
+- [x] The four out-of-date overlay pictures re-recorded on a Mac. They are [listed here](../testing/pictures.md#pictures-that-already-differ), and the release check compares them. *Not needed: on December 27 `Scripts/release-picture-tests.sh` passed all 88 on the Mini, which makes the release. They differ only on GitHub's Mac.*
 - [ ] Features frozen before the last day, which is only for signed checks, guides and release notes.
-- [ ] Guides name the new locations of Leader Key and Advanced.
+- [x] Guides name the new locations of Leader Key and Advanced. *Checked December 27: the guides already did; the README's Uninstall line was the last.*
