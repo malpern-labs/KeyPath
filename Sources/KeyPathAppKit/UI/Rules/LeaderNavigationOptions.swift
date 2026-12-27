@@ -8,9 +8,11 @@ struct LeaderNavigationOptions: View {
     @Environment(\.services) private var services
     @Environment(KanataViewModel.self) private var kanataManager
     @State private var applying = false
+    /// The choice just made, shown at once while it is saved.
+    @State private var pending: ShortcutListGenerationInput?
 
     var body: some View {
-        let input = services.preferences.shortcutListGenerationInput
+        let input = pending ?? services.preferences.shortcutListGenerationInput
         let leader = services.preferences.leaderKeyPreference
         let sequences = SequencesConfig.active(in: kanataManager.ruleCollections, leader: leader)
         let key = Self.keyName(leader)
@@ -52,7 +54,6 @@ struct LeaderNavigationOptions: View {
                 }
             }
         }
-        .disabled(applying)
     }
 
     private func holdDelayRow(_ input: ShortcutListGenerationInput, key: String) -> some View {
@@ -96,17 +97,23 @@ struct LeaderNavigationOptions: View {
         holdDelayPreset: ContextHUDHoldDelayPreset? = nil,
         customHoldDelayMs: Int? = nil
     ) {
-        let input = services.preferences.shortcutListGenerationInput
+        let input = pending ?? services.preferences.shortcutListGenerationInput
         let candidate = ShortcutListGenerationInput(
             triggerMode: triggerMode ?? input.triggerMode,
             holdDelayPreset: holdDelayPreset ?? input.holdDelayPreset,
             customHoldDelayMs: customHoldDelayMs ?? input.customHoldDelayMs
         )
-        guard !applying, candidate != input else { return }
+        guard candidate != input else { return }
+        // The choice shows at once, and a second click during a save is kept, not dropped.
+        pending = candidate
+        guard !applying else { return }
         applying = true
         Task {
-            defer { applying = false }
-            _ = await kanataManager.applyShortcutListGenerationInput(candidate)
+            defer { (applying, pending) = (false, nil) }
+            while let next = pending {
+                _ = await kanataManager.applyShortcutListGenerationInput(next)
+                if pending == next { break }
+            }
         }
     }
 }

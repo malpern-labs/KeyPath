@@ -164,7 +164,7 @@ struct OnScreenSettingsTabView: View {
                     Divider()
                     LayerIndicatorToggle()
                     Divider()
-                    Text("Hide Overlay in Specific Apps").font(.body.weight(.medium))
+                    Text("Hide in specific apps").font(.body.weight(.medium))
                     OverlayExclusionsView()
                 }
             }
