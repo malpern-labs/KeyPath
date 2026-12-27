@@ -97,7 +97,7 @@ extension AppSettings {
             choice("unused-keys", "How keys the layer doesn't use look", in: preferences, \.unmappedLayerKeyStyle,
                    [("normal", .baseLayer), ("dimmed", .dimmed), ("faded", .faded), ("outlined", .outlined), ("blank", .blank)]),
             choice("layer-key-labels", "How keys a layer uses are labeled (prototype)", in: preferences, \.layerKeyLabelStyle,
-                   [("today", .today), ("corner-letter", .cornerLetter)]),
+                   [("today", .today), ("corner-letter", .cornerLetter), ("layer-icon", .layerIcon)]),
             choice("action-labels", "Labels on keys with several actions", in: preferences, \.overlayHidesActionLegends,
                    [("all", false), ("fewer", true)]),
             number("overlay-opacity", "How solid the on-screen keyboard is, in percent", 30 ... 100, preference: "overlayOpacity",
