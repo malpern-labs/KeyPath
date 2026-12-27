@@ -82,12 +82,12 @@ public enum LayerKeyLabelStyle: String, CaseIterable, Sendable {
     case today
     /// One thing in the center (a symbol, an icon or a word) and the key's own
     /// letter in the corner, always at the same strength.
-    case threeKinds
+    case cornerLetter
 
     public var displayName: String {
         switch self {
         case .today: String(localized: "Today")
-        case .threeKinds: String(localized: "Three kinds")
+        case .cornerLetter: String(localized: "Letter in every corner")
         }
     }
 }

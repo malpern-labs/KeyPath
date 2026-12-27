@@ -24047,6 +24047,9 @@
         }
       }
     },
+    "Letter in every corner" : {
+
+    },
     "Letters would appear %lld ms later." : {
 
     },
@@ -39932,9 +39935,6 @@
           }
         }
       }
-    },
-    "Three kinds" : {
-
     },
     "Three wins, already working" : {
       "localizations" : {

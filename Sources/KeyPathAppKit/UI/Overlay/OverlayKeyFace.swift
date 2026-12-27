@@ -415,7 +415,7 @@ struct OverlayKeyFace: Equatable {
     /// back to the next thing the key can show, so say which icons are ready.
     func layerContent(hasAppIcon: Bool, hasFavicon: Bool) -> LayerContent {
         let content = todaysLayerContent(hasAppIcon: hasAppIcon, hasFavicon: hasFavicon)
-        guard context.labelStyle == .threeKinds else { return content }
+        guard context.labelStyle == .cornerLetter else { return content }
         // One thing in the center, the key's own letter in the corner at one strength.
         let corner: Double? = key.layoutRole == .arrow ? nil : Self.cornerOpacity
         switch content {
