@@ -51,7 +51,7 @@ Grade each batch with the [rubric](../ITERATION_WORKFLOW.md#evaluating-a-run), i
 
 ## Before release
 
-- [ ] No path saves rules after failing to read them. `RuleCollectionStore.loadCollections()` answers an unreadable file with the defaults, and the command-line collection commands and the Karabiner import then save what they got. The app's own rule edits already refuse.
+- [x] No path saves rules after failing to read them. `RuleCollectionStore.loadCollections()` answers an unreadable file with the defaults, and the command-line collection commands and the Karabiner import then save what they got. The app's own rule edits already refuse.
 - [ ] Mapper tried on a physical keyboard, including Hold, Double Tap and Triple Tap.
 - [ ] A short physical-keyboard session after each day of work.
 - [ ] Leader Key page tried on a Mac (#1863): click both pictures and change the delay, by keyboard and with VoiceOver, and once with a sequence turned on.

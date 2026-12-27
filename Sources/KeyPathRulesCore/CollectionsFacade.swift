@@ -50,7 +50,7 @@ public struct CollectionsFacade: Sendable {
 
     public func enableCollection(nameOrId: String) async throws -> String? {
         try await withMutation {
-            var collections = await store.loadCollections()
+            var collections = try await store.loadCollectionsForEditing()
             guard let index = try resolveCollectionIndex(nameOrId: nameOrId, in: collections) else {
                 return nil
             }
@@ -71,7 +71,7 @@ public struct CollectionsFacade: Sendable {
 
     public func disableCollection(nameOrId: String) async throws -> String? {
         try await withMutation {
-            var collections = await store.loadCollections()
+            var collections = try await store.loadCollectionsForEditing()
             guard let index = try resolveCollectionIndex(nameOrId: nameOrId, in: collections) else {
                 return nil
             }
@@ -100,7 +100,7 @@ public struct CollectionsFacade: Sendable {
 
     public func createCollection(name: String, category: String?, summary: String?) async throws -> CLIRuleCollection {
         try await withMutation {
-            var collections = await store.loadCollections()
+            var collections = try await store.loadCollectionsForEditing()
             let cat: RuleCollectionCategory = if let category {
                 RuleCollectionCategory(rawValue: category) ?? .custom
             } else {
@@ -120,7 +120,7 @@ public struct CollectionsFacade: Sendable {
 
     public func renameCollection(nameOrId: String, newName: String) async throws -> String? {
         try await withMutation {
-            var collections = await store.loadCollections()
+            var collections = try await store.loadCollectionsForEditing()
             guard let index = try resolveCollectionIndex(nameOrId: nameOrId, in: collections) else {
                 return nil
             }
@@ -133,7 +133,7 @@ public struct CollectionsFacade: Sendable {
 
     public func deleteCollection(nameOrId: String) async throws -> Bool {
         try await withMutation {
-            var collections = await store.loadCollections()
+            var collections = try await store.loadCollectionsForEditing()
             guard let index = try resolveCollectionIndex(nameOrId: nameOrId, in: collections) else {
                 return false
             }
@@ -145,7 +145,7 @@ public struct CollectionsFacade: Sendable {
 
     public func duplicateCollection(nameOrId: String, newName: String?) async throws -> CLIRuleCollection? {
         try await withMutation {
-            var collections = await store.loadCollections()
+            var collections = try await store.loadCollectionsForEditing()
             guard let index = try resolveCollectionIndex(nameOrId: nameOrId, in: collections) else {
                 return nil
             }
@@ -165,7 +165,7 @@ public struct CollectionsFacade: Sendable {
 
     public func reorderCollection(nameOrId: String, position: Int) async throws -> Bool {
         try await withMutation {
-            var collections = await store.loadCollections()
+            var collections = try await store.loadCollectionsForEditing()
             guard let index = try resolveCollectionIndex(nameOrId: nameOrId, in: collections) else {
                 return false
             }
@@ -194,7 +194,7 @@ public struct CollectionsFacade: Sendable {
 
     public func importCollection(_ exported: CLIExportedCollection, onConflict: CLIConflictStrategy = .fail) async throws -> CLIRuleCollection {
         try await withMutation {
-            var collections = await store.loadCollections()
+            var collections = try await store.loadCollectionsForEditing()
             let existingIndex = collections.firstIndex(where: { $0.name == exported.name })
 
             if let existingIndex {
@@ -318,7 +318,7 @@ public struct CollectionsFacade: Sendable {
 
     public func createLayer(name: String) async throws -> CLIRuleCollection {
         try await withMutation {
-            var collections = await store.loadCollections()
+            var collections = try await store.loadCollectionsForEditing()
             let layer = Self.parseLayer(name)
             let collection = RuleCollection(
                 name: "\(name) Layer",
@@ -335,7 +335,7 @@ public struct CollectionsFacade: Sendable {
 
     public func deleteLayer(name: String) async throws -> Int {
         try await withMutation {
-            var collections = await store.loadCollections()
+            var collections = try await store.loadCollectionsForEditing()
             let targetName = Self.parseLayer(name).kanataName
             let before = collections.count
             collections.removeAll { $0.targetLayer.kanataName == targetName }
@@ -350,7 +350,7 @@ public struct CollectionsFacade: Sendable {
     public func renameLayer(oldName: String, newName: String) async throws -> Int {
         try await withMutation {
 
-            var collections = await store.loadCollections()
+            var collections = try await store.loadCollectionsForEditing()
             let oldLayerName = Self.parseLayer(oldName).kanataName
             let newLayer = Self.parseLayer(newName)
             var updated = 0

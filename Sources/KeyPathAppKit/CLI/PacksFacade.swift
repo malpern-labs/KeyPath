@@ -69,7 +69,7 @@ public struct PacksFacade: Sendable {
             }
 
             try validateQuickSettings(settingValues, for: pack)
-            await loadPackSources(into: manager)
+            try await loadPackSources(into: manager)
             let configured = try options.isEmpty ? nil : PackOptions.applying(options, to: collection(for: pack, in: manager))
 
             if dryRun {
@@ -168,7 +168,7 @@ public struct PacksFacade: Sendable {
                 )
             }
 
-            await loadPackSources(into: manager)
+            try await loadPackSources(into: manager)
             try await PackInstaller.shared.uninstall(packID: pack.id, manager: manager, installedPackTracker: installedPackTracker, mutationPermit: permit)
 
             return CLIPackInstallResult(
@@ -228,7 +228,7 @@ public struct PacksFacade: Sendable {
                 )
             }
 
-            await loadPackSources(into: manager)
+            try await loadPackSources(into: manager)
             try await PackInstaller.shared.updateQuickSettings(
                 packID: pack.id,
                 newValues: settingValues,
@@ -289,7 +289,7 @@ public struct PacksFacade: Sendable {
     @MainActor
     public func options(nameOrId: String) async throws -> CLIPackOptions {
         try await withPackOperation { manager, _ in
-            await loadPackSources(into: manager)
+            try await loadPackSources(into: manager)
             return try await target(nameOrId, in: manager).result()
         }
     }
@@ -301,7 +301,7 @@ public struct PacksFacade: Sendable {
         resolving: CLIPackResolution = [], dryRun: Bool = false
     ) async throws -> CLIPackOptions {
         try await withPackOperation { manager, permit in
-            await loadPackSources(into: manager)
+            try await loadPackSources(into: manager)
             var target = try await target(nameOrId, in: manager)
             guard target.isOn else { throw CLIPackNotInstalled(packName: target.name) }
             guard let current = target.collection else { throw PackOptions.Problem(message: "\(target.name) has no options.") }
@@ -351,7 +351,7 @@ public struct PacksFacade: Sendable {
     @MainActor
     public func setCollection(nameOrId: String, enabled: Bool, resolving: CLIPackResolution = []) async throws -> String? {
         try await withPackOperation { manager, permit in
-            await loadPackSources(into: manager)
+            try await loadPackSources(into: manager)
             guard let index = try RuleCollectionLookup.index(nameOrId: nameOrId, in: manager.ruleCollections) else { return nil }
             let collection = manager.ruleCollections[index]
             if let owner = await installedPackTracker.packManagingCollection(collection.id) {
@@ -478,9 +478,15 @@ public struct PacksFacade: Sendable {
     /// Load source state only after admission, immediately before a real mutation.
     /// Dry-run and already-installed/not-installed exits do not hydrate or write sources.
     @MainActor
-    private func loadPackSources(into manager: RuleCollectionsManager) async {
-        manager.ruleCollections = await RuleCollectionDeduplicator.dedupe(manager.ruleCollectionStore.loadCollections())
-        manager.customRules = await manager.customRulesStore.loadRules()
+    private func loadPackSources(into manager: RuleCollectionsManager) async throws {
+        // A pack change saves both files back, so an unreadable one stops it here.
+        manager.ruleCollections = try await RuleCollectionDeduplicator.dedupe(manager.ruleCollectionStore.loadCollectionsForEditing())
+        do {
+            manager.customRules = try await manager.customRulesStore.loadForMutation()
+        } catch {
+            let url = await manager.customRulesStore.persistenceURL
+            throw RuleSourceUnreadableError(fileURL: url, reason: error.localizedDescription)
+        }
     }
 
     @MainActor
