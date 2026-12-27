@@ -24598,6 +24598,9 @@
         }
       }
     },
+    "MacBook backlight" : {
+
+    },
     "macOS already uses %@. KeyPath would get it instead while it runs." : {
 
     },
@@ -25196,6 +25199,9 @@
 
     },
     "Menu anywhere" : {
+
+    },
+    "Metal keyboard only, in dark mode" : {
 
     },
     "Migrate Existing Kanata Config" : {

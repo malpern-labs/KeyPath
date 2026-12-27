@@ -129,6 +129,9 @@ struct KeyboardStageDisplayMode: Equatable, Sendable {
     var increaseContrast: Bool
     var reduceTransparency: Bool
     var differentiateWithoutColor: Bool
+    /// Prototype: matte black caps lit from underneath, as on a MacBook in
+    /// the dark, with light leaking around each key. Dark appearance only.
+    var backlit = false
 
     init(
         appearance: Appearance = .light,

@@ -49,4 +49,42 @@ final class OverlayStageSceneTests: XCTestCase {
         XCTAssertEqual(nav.glyphs.map(\.id), [safari.id])
         XCTAssertFalse(try key(2, in: nav).legend.primary.isEmpty, "an app with no icon still says what it is")
     }
+
+    /// The backlit look is one switch: black caps for every plain key, the
+    /// backlight's color around them, and nothing changes while it is off or
+    /// in light mode. A faded key carries its strength to Metal too.
+    func testTheMacBookBacklightLook() throws {
+        func palette(_ appearance: KeyboardStageDisplayMode.Appearance, backlit: Bool) -> KeyboardStagePalette {
+            var mode = KeyboardStageDisplayMode(
+                appearance: appearance, reduceMotion: false, reduceTransparency: false, increaseContrast: false
+            )
+            mode.backlit = backlit
+            return KeyboardStagePalette(displayMode: mode)
+        }
+        let lit = palette(.dark, backlit: true)
+        XCTAssertEqual(lit.style(for: .standard).fill, lit.style(for: .modifier).fill, "one black for every plain key")
+        XCTAssertEqual(lit.style(for: .standard).glow, KeyboardStagePalette.backlight)
+        XCTAssertLessThan(lit.style(for: .standard).fill.luminance, 0.05)
+        for role in [KeyboardStageKeyRole.standard, .modifier, .dimmed, .deck, .next] {
+            XCTAssertEqual(
+                palette(.light, backlit: true).style(for: role), palette(.light, backlit: false).style(for: role),
+                "light mode has no backlight"
+            )
+        }
+        XCTAssertEqual(lit.style(for: .next), palette(.dark, backlit: false).style(for: .next), "meaning keeps its color")
+
+        var faces = OverlayKeyFaceSource(layout: .macBookUS, keymap: .qwertyUS, includeKeymapPunctuation: false)
+        faces.context = .init(layerName: "nav", unmappedStyle: .faded)
+        faces.layerKeyMap = [4: .mapped(displayLabel: "←", outputKey: "left", outputKeyCode: 123,
+                                        collectionId: RuleCollectionIdentifier.vimNavigation)]
+        let stage = OverlayStageScene.make(
+            faces: faces, colorway: .default,
+            displayMode: KeyboardStageDisplayMode(reduceMotion: false, reduceTransparency: false, increaseContrast: false),
+            appIcon: { _ in nil }
+        )
+        let used = try XCTUnwrap(stage.scene.keys.first { $0.keyCode == 4 })
+        let unused = try XCTUnwrap(stage.scene.keys.first { $0.keyCode == 0 })
+        XCTAssertGreaterThan(used.opacity, 0.9)
+        XCTAssertLessThan(unused.opacity, 0.4, "an unused key fades on the Metal keyboard as it does in SwiftUI")
+    }
 }
