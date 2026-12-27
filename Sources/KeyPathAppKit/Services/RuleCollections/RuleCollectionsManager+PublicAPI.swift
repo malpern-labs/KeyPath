@@ -1195,9 +1195,11 @@ extension RuleCollectionsManager {
 
     /// Get existing custom rule for the given input key, if any
     func getCustomRule(forInput input: String, layer: RuleCollectionLayer? = nil) -> CustomRule? {
-        customRules.first {
-            $0.input.caseInsensitiveCompare(input) == .orderedSame && (layer == nil || $0.targetLayer == layer)
-        }
+        let onLayer = customRules.filter { layer == nil || $0.targetLayer == layer }
+        if let exact = onLayer.first(where: { $0.input.caseInsensitiveCompare(input) == .orderedSame }) { return exact }
+        // One key has several names ("ralt", "rightalt"); a rule saved under another is the same rule.
+        let key = KanataKeyConverter.convertToKanataKey(input)
+        return onLayer.first { KanataKeyConverter.convertToKanataKey($0.input) == key }
     }
 }
 

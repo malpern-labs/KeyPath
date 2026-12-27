@@ -22,6 +22,15 @@ struct LoneModifierCaptureTests {
         #expect(capture.flagsChanged(keyCode: keyCode, flags: Self.none) == name)
     }
 
+    @Test("Every recorded key gets a name Kanata accepts, or is not recorded", arguments: [
+        (UInt16(115), "home"), (116, "pgup"), (117, "del"), (119, "end"), (121, "pgdn"), (106, "f16"), (0, "a"),
+        (200, nil)
+    ] as [(UInt16, String?)])
+    @MainActor func namesKeys(keyCode: UInt16, name: String?) {
+        #expect(MapperViewModel.keyName(keyCode: keyCode, modifiers: []) == name)
+        #expect(MapperViewModel.keyName(keyCode: keyCode, modifiers: .command) == name.map { "M-" + $0 })
+    }
+
     @Test("Events without side information still record")
     func recordsWithoutSideBits() {
         var capture = LoneModifierCapture()

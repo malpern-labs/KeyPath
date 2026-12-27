@@ -26,7 +26,11 @@ extension MapperViewModel {
                 return nil
             }
 
-            let keyName = Self.keyNameFromEvent(event)
+            // A key KeyPath has no name for is not captured: saving one breaks the configuration.
+            guard let keyName = Self.keyName(keyCode: event.keyCode, modifiers: event.modifierFlags) else {
+                NSSound.beep()
+                return nil
+            }
             onCapture(keyName)
             self?.stopSimpleKeyCapture()
             return nil
@@ -154,17 +158,15 @@ extension MapperViewModel {
     }
 
     /// Convert key event to kanata key name
-    static func keyNameFromEvent(_ event: NSEvent) -> String {
-        let keyCode = event.keyCode
-        let modifiers = event.modifierFlags
-
+    /// Nil for a key KeyPath has no Kanata name for.
+    static func keyName(keyCode: UInt16, modifiers: NSEvent.ModifierFlags) -> String? {
         var prefix = ""
         if modifiers.contains(.command) { prefix += "M-" }
         if modifiers.contains(.control) { prefix += "C-" }
         if modifiers.contains(.option) { prefix += "A-" }
         if modifiers.contains(.shift) { prefix += "S-" }
 
-        let keyName = switch keyCode {
+        let keyName: String? = switch keyCode {
         case 0: "a"
         case 1: "s"
         case 2: "d"
@@ -247,10 +249,16 @@ extension MapperViewModel {
         case 124: "right"
         case 125: "down"
         case 126: "up"
-        default: "k\(keyCode)"
+        default: Self.sharedKeyName(keyCode)
         }
 
-        return prefix + keyName
+        return keyName.map { prefix + $0 }
+    }
+
+    /// Keys this file's table leaves out (Home, Page Up, Forward Delete, F16 and up), by the shared table.
+    private static func sharedKeyName(_ keyCode: UInt16) -> String? {
+        let name = KanataKeyCodeMap.overlayName(for: keyCode)
+        return name.hasPrefix("unknown-") ? nil : KanataKeyConverter.convertToKanataKey(name)
     }
 
     func startInputRecording() {

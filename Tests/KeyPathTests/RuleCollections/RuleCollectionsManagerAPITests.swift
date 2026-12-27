@@ -186,6 +186,19 @@ final class RuleCollectionsManagerAPITests: XCTestCase {
         XCTAssertNotNil(found)
     }
 
+    func testGetCustomRule_FindsARuleSavedUnderTheKeysOtherName() throws {
+        let manager = try makeManager()
+        let other = CustomRule(input: "rightalt", action: .keystroke(key: "esc"))
+        let existing = CustomRule(input: "ralt", action: .keystroke(key: "tab"))
+        manager.customRules = [existing]
+
+        XCTAssertEqual(manager.getCustomRule(forInput: "rightalt")?.id, existing.id)
+        // The rule saved under the name asked for comes first.
+        manager.customRules = [existing, other]
+        XCTAssertEqual(manager.getCustomRule(forInput: "rightalt")?.id, other.id)
+        XCTAssertNil(manager.getCustomRule(forInput: "lalt"))
+    }
+
     func testGetCustomRule_NotFound() throws {
         let manager = try makeManager()
         manager.customRules = []

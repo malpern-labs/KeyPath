@@ -273,6 +273,12 @@ public enum KeyPathError: Error, LocalizedError {
 
     // MARK: - Private Error Descriptions
 
+    /// A reason that already says validation failed is not introduced a second time.
+    static func validationFailedMessage(_ reasons: String) -> String {
+        let lead = String(localized: "Configuration validation failed: \("")")
+        return reasons.hasPrefix(lead) ? reasons : String(localized: "Configuration validation failed: \(reasons)")
+    }
+
     private func configurationErrorDescription(_ error: ConfigurationError) -> String {
         switch error {
         case let .fileNotFound(path):
@@ -282,7 +288,7 @@ public enum KeyPathError: Error, LocalizedError {
         case let .saveFailed(reason):
             String(localized: "Failed to save configuration: \(reason)")
         case let .validationFailed(errors):
-            String(localized: "Configuration validation failed: \(errors.joined(separator: ", "))")
+            Self.validationFailedMessage(errors.joined(separator: ", "))
         case let .invalidFormat(reason):
             String(localized: "Invalid configuration format: \(reason)")
         case let .watchingFailed(reason):
