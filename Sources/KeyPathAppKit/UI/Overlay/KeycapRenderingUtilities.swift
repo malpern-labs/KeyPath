@@ -181,7 +181,7 @@ enum KeycapSymbols {
 
     /// - Parameter capitalize: false for labels a rule wrote itself (Vim's "gg", "db"),
     ///   where case carries meaning and capitalizing would turn gg into "Gg".
-    static func dynamicTextLabel(_ text: String, scale: CGFloat, capitalize: Bool = true) -> some View {
+    static func dynamicTextLabel(_ text: String, scale: CGFloat, capitalize: Bool = true, lineLimit: Int = 2) -> some View {
         GeometryReader { geometry in
             let availableWidth = geometry.size.width - 4 * scale
             let availableHeight = geometry.size.height - 4 * scale
@@ -195,7 +195,7 @@ enum KeycapSymbols {
             Text(capitalize ? text.capitalized : text)
                 .font(.system(size: fontSize, weight: .medium, design: useMono ? .monospaced : .default))
                 .foregroundStyle(Color.white.opacity(0.9))
-                .lineLimit(2)
+                .lineLimit(lineLimit)
                 .multilineTextAlignment(.center)
                 .minimumScaleFactor(0.5)
                 .frame(maxWidth: availableWidth, maxHeight: availableHeight)

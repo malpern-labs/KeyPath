@@ -84,6 +84,10 @@ struct OnScreenSettingsTabView: View {
             Picker("Keys this layer doesn’t use", selection: $preferences.unmappedLayerKeyStyle) {
                 Text("Normal", comment: "Overlay idle appearance: full opacity").tag(UnmappedLayerKeyStyle.baseLayer)
                 Text("Dimmed", comment: "Overlay idle appearance: dimmed").tag(UnmappedLayerKeyStyle.dimmed)
+                // A prototype look chosen elsewhere still needs a segment to select.
+                if !UnmappedLayerKeyStyle.shipped.contains(preferences.unmappedLayerKeyStyle) {
+                    Text(preferences.unmappedLayerKeyStyle.displayName).tag(preferences.unmappedLayerKeyStyle)
+                }
             }
             .onScreenSegments("settings-unmapped-layer-keys")
         }

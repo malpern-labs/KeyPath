@@ -39,11 +39,29 @@ public enum UnmappedLayerKeyStyle: String, CaseIterable, Sendable {
     /// Dim unmapped keys to a dark keycap with a plain single label, so the
     /// layer's actual mappings stand out.
     case dimmed
+    /// Prototype: the base-layer look at reduced strength.
+    case faded
+    /// Prototype: no fill, a thin outline and a quiet label.
+    case outlined
+    /// Prototype: a dark keycap with nothing on it.
+    case blank
+
+    /// The looks offered in Settings. The rest are prototypes, chosen in the
+    /// overlay comparison window or with `keypath-cli settings`.
+    public static let shipped: [UnmappedLayerKeyStyle] = [.baseLayer, .dimmed]
+
+    /// Whether an unused key keeps its base-layer legends.
+    public var keepsBaseLook: Bool {
+        self == .baseLayer || self == .faded
+    }
 
     public var displayName: String {
         switch self {
         case .baseLayer: String(localized: "Base layer")
         case .dimmed: String(localized: "Dimmed")
+        case .faded: String(localized: "Faded")
+        case .outlined: String(localized: "Outlined")
+        case .blank: String(localized: "Blank")
         }
     }
 
@@ -51,6 +69,25 @@ public enum UnmappedLayerKeyStyle: String, CaseIterable, Sendable {
         switch self {
         case .baseLayer: String(localized: "Unmapped keys look like the base layer")
         case .dimmed: String(localized: "Unmapped keys dim so mappings stand out")
+        case .faded: String(localized: "Unmapped keys keep their legends, faded")
+        case .outlined: String(localized: "Unmapped keys become outlines")
+        case .blank: String(localized: "Unmapped keys show nothing")
+        }
+    }
+}
+
+/// Prototype: how a mapped key on a layer is labeled.
+public enum LayerKeyLabelStyle: String, CaseIterable, Sendable {
+    /// Each kind of mapping has its own layout.
+    case today
+    /// One thing in the center (a symbol, an icon or a word) and the key's own
+    /// letter in the corner, always at the same strength.
+    case threeKinds
+
+    public var displayName: String {
+        switch self {
+        case .today: String(localized: "Today")
+        case .threeKinds: String(localized: "Three kinds")
         }
     }
 }
@@ -214,6 +251,14 @@ final class PreferencesService: Sendable {
         didSet {
             defaults.set(unmappedLayerKeyStyle.rawValue, forKey: Keys.unmappedLayerKeyStyle)
             AppLogger.shared.log("🎨 [Preferences] unmappedLayerKeyStyle = \(unmappedLayerKeyStyle.rawValue)")
+        }
+    }
+
+    /// Prototype: how mapped keys on a layer are labeled.
+    var layerKeyLabelStyle: LayerKeyLabelStyle {
+        didSet {
+            defaults.set(layerKeyLabelStyle.rawValue, forKey: Keys.layerKeyLabelStyle)
+            AppLogger.shared.log("🎨 [Preferences] layerKeyLabelStyle = \(layerKeyLabelStyle.rawValue)")
         }
     }
 
@@ -442,6 +487,7 @@ final class PreferencesService: Sendable {
         static let neovimReferenceTopicsVersion = "KeyPath.Neovim.ReferenceTopicsVersion"
         static let keyLabelStyle = "KeyPath.Display.KeyLabelStyle"
         static let unmappedLayerKeyStyle = "KeyPath.Overlay.UnmappedLayerKeyStyle"
+        static let layerKeyLabelStyle = "KeyPath.Overlay.LayerKeyLabelStyle"
         static let overlayOpacity = "KeyPath.Overlay.Opacity"
         static let overlayHidesActionLegends = "KeyPath.Overlay.HidesActionLegends"
         static let overlayFadesWhenIdle = "KeyPath.Overlay.FadesWhenIdle"
@@ -517,6 +563,8 @@ final class PreferencesService: Sendable {
         let unmappedLayerKeyStyleString = defaults.string(forKey: Keys.unmappedLayerKeyStyle)
             ?? Defaults.unmappedLayerKeyStyle.rawValue
         unmappedLayerKeyStyle = UnmappedLayerKeyStyle(rawValue: unmappedLayerKeyStyleString) ?? Defaults.unmappedLayerKeyStyle
+        layerKeyLabelStyle = defaults.string(forKey: Keys.layerKeyLabelStyle)
+            .flatMap(LayerKeyLabelStyle.init(rawValue:)) ?? .today
         overlayOpacity = Self.clampedOverlayOpacity(
             defaults.object(forKey: Keys.overlayOpacity) as? Double ?? Defaults.overlayOpacity
         )
