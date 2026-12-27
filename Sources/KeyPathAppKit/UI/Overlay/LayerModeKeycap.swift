@@ -30,6 +30,16 @@ struct LayerModeKeycap: View {
     let hasLayerMapping: Bool
     let isNavIdentityMapping: Bool
 
+    /// Every key also holds the icon of its Quick Launcher shortcut, ready for that
+    /// layer. On any other layer an icon shows only if the key opens something there.
+    var ownAppIcon: NSImage? {
+        layerKeyInfo?.appLaunchIdentifier == nil ? nil : appIcon
+    }
+
+    var ownFavicon: NSImage? {
+        layerKeyInfo?.urlIdentifier == nil ? nil : faviconImage
+    }
+
     private var keyLabel: String {
         holdLabel ?? baseLabel
     }
@@ -113,13 +123,13 @@ struct LayerModeKeycap: View {
             Image(systemName: iconName)
                 .font(.system(size: 18 * scale, weight: .medium))
                 .foregroundStyle(Color.accentColor.opacity(0.9))
-        } else if let icon = appIcon {
+        } else if let icon = ownAppIcon {
             Image(nsImage: icon)
                 .resizable()
                 .aspectRatio(contentMode: .fit)
                 .frame(width: 18 * scale, height: 18 * scale)
                 .clipShape(RoundedRectangle(cornerRadius: 4 * scale))
-        } else if let favicon = faviconImage {
+        } else if let favicon = ownFavicon {
             Image(nsImage: favicon)
                 .resizable()
                 .aspectRatio(contentMode: .fit)

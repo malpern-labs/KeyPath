@@ -190,4 +190,24 @@ final class HomeRowModsOverlayLabelTests: XCTestCase {
         XCTAssertTrue(keycap.isResolvedHomeRowModHold)
         XCTAssertFalse(keycap.zoneSubtitleRenderedInline)
     }
+
+    /// Vim Navigation's H, J, K and L showed YouTube, X, Messages and LinkedIn,
+    /// the Quick Launcher shortcuts on the same keys.
+    func testALayerShowsAnIconOnlyOnKeysThatOpenSomethingThere() {
+        let icon = NSImage(size: NSSize(width: 8, height: 8))
+        func keycap(_ info: LayerKeyInfo) -> LayerModeKeycap {
+            LayerModeKeycap(
+                key: PhysicalKey(keyCode: 4, label: "h", x: 0, y: 0, width: 1, height: 1),
+                baseLabel: "h", holdLabel: nil, scale: 1, currentLayerName: "nav", layerKeyInfo: info,
+                customIcon: nil, zoneSubtitle: nil, foregroundColor: .white, appIcon: icon, faviconImage: icon,
+                systemActionIcon: nil, hasLayerMapping: true, isNavIdentityMapping: false
+            )
+        }
+
+        let left = keycap(.mapped(displayLabel: "←", outputKey: "left", outputKeyCode: 123))
+        XCTAssertNil(left.ownAppIcon)
+        XCTAssertNil(left.ownFavicon)
+        XCTAssertNotNil(keycap(.appLaunch(appIdentifier: "com.apple.Safari")).ownAppIcon)
+        XCTAssertNotNil(keycap(.webURL(url: "example.com")).ownFavicon)
+    }
 }
