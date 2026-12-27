@@ -73,6 +73,10 @@ def wait_until(probe, seconds, message):
         time.sleep(0.1)
 
 
+ENGINE_NOT_ANSWERING = 'Could not connect to Kanata TCP server'
+ENGINE_ANSWERS_WITHIN = 20  # seconds
+
+
 class KeyPath:
     def __init__(self, app):
         self.cli_path = str(app / 'Contents/MacOS/keypath-cli')
@@ -102,7 +106,16 @@ class KeyPath:
     def apply(self, *arguments):
         """Make a change and load it. The CLI fails unless the engine itself
         says that it loaded the new configuration."""
-        self.cli(*arguments, '--apply')
+        # Just after KeyPath starts, status says running a moment before the
+        # engine accepts connections. That is a wait, not a failure.
+        deadline = time.monotonic() + ENGINE_ANSWERS_WITHIN
+        while True:
+            try:
+                return self.cli(*arguments, '--apply')
+            except Failure as failure:
+                if ENGINE_NOT_ANSWERING not in str(failure) or time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.5)
 
 
 def digests(folder):

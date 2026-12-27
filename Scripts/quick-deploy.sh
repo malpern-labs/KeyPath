@@ -526,6 +526,11 @@ if [ -f "$BUILD_INFO" ]; then
     /usr/libexec/PlistBuddy -c "Set :GitCommit $(git -C "$PROJECT_DIR" rev-parse --short=9 HEAD)" "$BUILD_INFO" 2>/dev/null \
         || /usr/libexec/PlistBuddy -c "Add :GitCommit string $(git -C "$PROJECT_DIR" rev-parse --short=9 HEAD)" "$BUILD_INFO"
     /usr/libexec/PlistBuddy -c "Set :BuildDate $(date -u +%Y-%m-%dT%H:%M:%SZ)" "$BUILD_INFO" 2>/dev/null || true
+    # The version too: after a release bumps Info.plist, About and
+    # `keypath-cli status` went on naming the previous version.
+    for key in CFBundleShortVersionString CFBundleVersion; do
+        /usr/libexec/PlistBuddy -c "Set :$key $(plutil -extract "$key" raw -o - "$PROJECT_DIR/Sources/KeyPathApp/Info.plist")" "$BUILD_INFO" 2>/dev/null || true
+    done
 fi
 
 echo "✍️  Signing..."
