@@ -29,6 +29,16 @@ final class WindowManagerMenuService {
     private(set) var status = Status.off
     /// What the live config has now.
     private(set) var menu: WindowManagerMenu?
+    /// Shortcuts in the menu that something else on this Mac also answers to.
+    private(set) var clashes: [ShortcutClash] = []
+    /// Shortcuts the person took out of the menu.
+    private(set) var leftOut: [WindowManagerShortcut] = []
+
+    /// What a menu shortcut can clash with.
+    struct OtherShortcuts {
+        var macOS: [OwnedShortcut] = []
+        var rules = ShortcutClashFinder.RuleOutputs()
+    }
 
     @ObservationIgnored private let access: WindowManagerAccess
     @ObservationIgnored private let runningApps: @MainActor () -> [RunningApp]
@@ -36,6 +46,14 @@ final class WindowManagerMenuService {
     @ObservationIgnored private let watch: (_ path: String?, _ changed: @escaping @MainActor () -> Void) -> Void
     @ObservationIgnored private var isEnabled: @MainActor () async -> Bool = { false }
     @ObservationIgnored private var apply: @MainActor (WindowManagerMenu?) async -> Bool = { _ in false }
+    @ObservationIgnored private var otherShortcuts: @MainActor () -> OtherShortcuts = { OtherShortcuts() }
+    @ObservationIgnored private var turnOff: @MainActor (ShortcutClash.Rule) async -> Void = { _ in }
+    @ObservationIgnored private let choices: UserDefaults
+    @ObservationIgnored private let press: @MainActor (WindowManagerShortcut) -> Void
+    /// Everything the running app has, before the person's choices.
+    @ObservationIgnored private var found: (bundleID: String, shortcuts: [WindowManagerShortcut])?
+    private static let leftOutKey = "KeyPath.WindowManagers.LeftOutOfMenu"
+    private static let triedKey = "KeyPath.WindowManagers.TriedAndFine"
 
     /// A new AeroSpace needs a moment before its command line tool answers.
     private static let launchPauses: [Duration] = [.milliseconds(500), .seconds(1), .seconds(2), .seconds(4)]
@@ -44,6 +62,7 @@ final class WindowManagerMenuService {
     /// Reading again is harmless, but each failed save may reload the engine.
     private static let maxFailedSaves = 3
     @ObservationIgnored private var failedSaves = 0
+    @ObservationIgnored private var isSample = false
     @ObservationIgnored private var retryTask: Task<Void, Never>?
     @ObservationIgnored private var readsInProgress = 0
     @ObservationIgnored private var currentLayer = ""
@@ -56,9 +75,13 @@ final class WindowManagerMenuService {
         access: WindowManagerAccess = .live,
         runningApps: @escaping @MainActor () -> [RunningApp] = WindowManagerMenuService.supportedAppsRunning,
         pause: @escaping @MainActor (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
-        watch: ((String?, @escaping @MainActor () -> Void) -> Void)? = nil
+        watch: ((String?, @escaping @MainActor () -> Void) -> Void)? = nil,
+        choices: UserDefaults = .standard,
+        press: @escaping @MainActor (WindowManagerShortcut) -> Void = WindowManagerMenuService.pressForReal
     ) {
         self.access = access
+        self.choices = choices
+        self.press = press
         self.runningApps = runningApps
         self.pause = pause
         if let watch {
@@ -74,16 +97,37 @@ final class WindowManagerMenuService {
 
     // MARK: Start
 
-    func connect(isEnabled: @escaping @MainActor () async -> Bool, apply: @escaping @MainActor (WindowManagerMenu?) async -> Bool) {
+    func connect(
+        isEnabled: @escaping @MainActor () async -> Bool, apply: @escaping @MainActor (WindowManagerMenu?) async -> Bool,
+        otherShortcuts: @escaping @MainActor () -> OtherShortcuts = { OtherShortcuts() },
+        turnOff: @escaping @MainActor (ShortcutClash.Rule) async -> Void = { _ in }
+    ) {
         self.isEnabled = isEnabled
         self.apply = apply
+        self.otherShortcuts = otherShortcuts
+        self.turnOff = turnOff
     }
 
     func start(manager: RuleCollectionsManager) async {
         let store = manager.ruleCollectionStore
         connect(
             isEnabled: { await store.loadCollections().contains { $0.id == RuleCollectionIdentifier.windowManagerMenu && $0.isEnabled } },
-            apply: { [weak manager] in await manager?.applyWindowManagerMenu($0) ?? false }
+            apply: { [weak manager] in await manager?.applyWindowManagerMenu($0) ?? false },
+            otherShortcuts: { [weak manager] in
+                let hotkeys = CFPreferencesCopyAppValue("AppleSymbolicHotKeys" as CFString, "com.apple.symbolichotkeys" as CFString)
+                return OtherShortcuts(
+                    macOS: ShortcutClashFinder.macOSShortcuts(hotkeys as? [String: Any] ?? [:]),
+                    rules: ShortcutClashFinder.ruleOutputs(
+                        collections: manager?.ruleCollections ?? [], customRules: manager?.customRules ?? []
+                    )
+                )
+            },
+            turnOff: { [weak manager] rule in
+                switch rule {
+                case let .collection(id): _ = await manager?.toggleCollection(id: id, isEnabled: false)
+                case let .custom(id): await manager?.toggleCustomRule(id: id, isEnabled: false)
+                }
+            }
         )
         // These apps have no Dock icon, and macOS posts no launch notification for such apps.
         observers.append(NSWorkspace.shared.observe(\.runningApplications) { [weak self] _, _ in
@@ -140,6 +184,7 @@ final class WindowManagerMenuService {
     }
 
     func rulesChanged() async {
+        findClashes()
         guard await isEnabled() != (status != .off) || failedSaves >= Self.maxFailedSaves else { return }
         startRefresh()
     }
@@ -170,7 +215,16 @@ final class WindowManagerMenuService {
         await refreshTask?.value
     }
 
+    /// The page as it looks with these clashes, for previews and picture tests. It reads and saves nothing.
+    static func sample(_ menu: WindowManagerMenu, clashes: [ShortcutClash], leftOut: [WindowManagerShortcut]) -> WindowManagerMenuService {
+        let sample = WindowManagerMenuService(runningApps: { [] }, watch: { _, _ in }, choices: UserDefaults(), press: { _ in })
+        sample.isSample = true
+        (sample.status, sample.menu, sample.clashes, sample.leftOut) = (.showing(menu), menu, clashes, leftOut)
+        return sample
+    }
+
     private func startRefresh(retryingAfter pauses: [Duration] = [], untilChanged: Bool = false) {
+        guard !isSample else { return }
         let previous = refreshTask
         previous?.cancel()
         retryTask?.cancel()
@@ -204,8 +258,11 @@ final class WindowManagerMenuService {
                 follow(path)
                 let reading = try await reader.read(path, newest.version, access)
                 guard !Task.isCancelled else { return }
+                self.found = (reader.bundleID, reading.shortcuts)
+                let out = chosen(Self.leftOutKey, for: reader.bundleID)
                 let found = WindowManagerMenu(
-                    appName: reader.name, bundleID: reader.bundleID, shortcuts: reading.shortcuts, note: reading.note
+                    appName: reader.name, bundleID: reader.bundleID,
+                    shortcuts: reading.shortcuts.filter { $0.chordID.map(out.contains) != true }, note: reading.note
                 )
                 failure = ""
                 if untilChanged, status == .showing(found) { continue }
@@ -237,7 +294,81 @@ final class WindowManagerMenuService {
         if await !setMenu(wanted), let appName {
             status = .unsaved(appName: appName)
         }
+        findClashes()
         if !canRead || (failedSaves > 0 && failedSaves < Self.maxFailedSaves) { retryLater() }
+    }
+
+    // MARK: Clashes
+
+    /// Cheap enough to run whenever a rule or the menu changes: it reads one preference and the rules in memory.
+    private func findClashes() {
+        guard case let .showing(menu) = status, let found, found.bundleID == menu.bundleID else {
+            (clashes, leftOut) = ([], [])
+            return
+        }
+        let out = chosen(Self.leftOutKey, for: menu.bundleID)
+        let tried = chosen(Self.triedKey, for: menu.bundleID)
+        leftOut = found.shortcuts.filter { $0.chordID.map(out.contains) == true }
+        let others = otherShortcuts()
+        clashes = ShortcutClashFinder.clashes(
+            for: menu.rows.map(\.shortcut), macOS: others.macOS, sentByRules: others.rules.sent, hasHyperKey: others.rules.hasHyperKey
+        ).filter { $0.isKnown || $0.shortcut.chordID.map(tried.contains) != true }
+    }
+
+    /// The menu stops offering this shortcut. The window manager keeps it.
+    func leaveOut(_ shortcut: WindowManagerShortcut) async {
+        choose(Self.leftOutKey, shortcut, true)
+        await refresh()
+    }
+
+    func putBack(_ shortcut: WindowManagerShortcut) async {
+        choose(Self.leftOutKey, shortcut, false)
+        await refresh()
+    }
+
+    func turnOffRule(_ rule: ShortcutClash.Rule) async {
+        await turnOff(rule)
+        findClashes()
+    }
+
+    /// Presses the shortcut as the menu would, for the person to watch what answers.
+    func tryOut(_ shortcut: WindowManagerShortcut) {
+        press(shortcut)
+    }
+
+    /// The person tried it and only the window manager answered.
+    func nothingElseHappened(_ shortcut: WindowManagerShortcut) {
+        choose(Self.triedKey, shortcut, true)
+        findClashes()
+    }
+
+    private func chosen(_ key: String, for bundleID: String) -> Set<String> {
+        Set((choices.dictionary(forKey: key)?[bundleID] as? [String]) ?? [])
+    }
+
+    private func choose(_ key: String, _ shortcut: WindowManagerShortcut, _ isChosen: Bool) {
+        guard let bundleID = found?.bundleID, let id = shortcut.chordID else { return }
+        var all = choices.dictionary(forKey: key) ?? [:]
+        var mine = chosen(key, for: bundleID)
+        if isChosen { mine.insert(id) } else { mine.remove(id) }
+        all[bundleID] = mine.sorted()
+        choices.set(all, forKey: key)
+    }
+
+    static func pressForReal(_ shortcut: WindowManagerShortcut) {
+        guard let key = shortcut.key, let code = KanataKeyCodeMap.keyCode(for: KanataKeyConverter.convertToKanataKey(key)),
+              let source = CGEventSource(stateID: .hidSystemState)
+        else { return }
+        var flags: CGEventFlags = []
+        if shortcut.modifiers.contains(.control) { flags.insert(.maskControl) }
+        if shortcut.modifiers.contains(.option) { flags.insert(.maskAlternate) }
+        if shortcut.modifiers.contains(.shift) { flags.insert(.maskShift) }
+        if shortcut.modifiers.contains(.command) { flags.insert(.maskCommand) }
+        for isDown in [true, false] {
+            let event = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: isDown)
+            event?.flags = flags
+            event?.post(tap: .cghidEventTap)
+        }
     }
 
     private func retryLater() {

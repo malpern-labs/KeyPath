@@ -11,14 +11,25 @@ package struct ShortcutClash: Equatable, Sendable {
         /// A shortcut turned on in System Settings › Keyboard › Keyboard Shortcuts.
         case macOS(name: String)
         /// A KeyPath rule that sends the same shortcut.
-        case keyPathRule(name: String)
+        case keyPathRule(name: String, rule: Rule)
         /// Every modifier at once, while a Hyper key sends exactly that: any
         /// app's Hyper shortcut on this key fires too. Not known to clash.
         case unchecked
     }
 
+    /// The rule to turn off: a rule group, or one of the person's own rules.
+    package enum Rule: Hashable, Sendable {
+        case collection(UUID)
+        case custom(UUID)
+    }
+
     package let shortcut: WindowManagerShortcut
     package let party: Party
+
+    package init(shortcut: WindowManagerShortcut, party: Party) {
+        self.shortcut = shortcut
+        self.party = party
+    }
 
     package var isKnown: Bool {
         party != .unchecked
@@ -31,9 +42,12 @@ package struct OwnedShortcut: Equatable, Sendable {
     package let modifiers: WindowManagerShortcut.Modifiers
     /// Kanata's name for the key.
     package let key: String
+    /// The KeyPath rule that sends it, when one does.
+    package let rule: ShortcutClash.Rule?
 
-    package init(name: String, modifiers: WindowManagerShortcut.Modifiers, key: String) {
+    package init(name: String, modifiers: WindowManagerShortcut.Modifiers, key: String, rule: ShortcutClash.Rule? = nil) {
         self.name = name
+        self.rule = rule
         self.modifiers = modifiers
         self.key = KanataKeyConverter.convertToKanataKey(key)
     }
@@ -48,11 +62,16 @@ package enum ShortcutClashFinder {
         var unchecked: [ShortcutClash] = []
         for shortcut in shortcuts {
             guard let key = shortcut.key.map(KanataKeyConverter.convertToKanataKey) else { continue }
-            func owners(_ all: [OwnedShortcut]) -> [String] {
-                all.filter { $0.modifiers == shortcut.modifiers && $0.key == key }.map(\.name)
+            func owners(_ all: [OwnedShortcut]) -> [OwnedShortcut] {
+                all.filter { $0.modifiers == shortcut.modifiers && $0.key == key }
             }
-            let found = owners(macOS).map { ShortcutClash(shortcut: shortcut, party: .macOS(name: $0)) }
-                + owners(sentByRules).map { ShortcutClash(shortcut: shortcut, party: .keyPathRule(name: $0)) }
+            var found = owners(macOS).map { ShortcutClash(shortcut: shortcut, party: .macOS(name: $0.name)) }
+            // A rule group that sends it from several keys is one thing to turn off.
+            for owner in owners(sentByRules) {
+                guard let rule = owner.rule else { continue }
+                let clash = ShortcutClash(shortcut: shortcut, party: .keyPathRule(name: owner.name, rule: rule))
+                if !found.contains(clash) { found.append(clash) }
+            }
             known += found
             if found.isEmpty, hasHyperKey, shortcut.modifiers == [.control, .option, .shift, .command] {
                 unchecked.append(ShortcutClash(shortcut: shortcut, party: .unchecked))
@@ -66,6 +85,8 @@ package enum ShortcutClashFinder {
     package struct RuleOutputs: Equatable, Sendable {
         package var sent: [OwnedShortcut] = []
         package var hasHyperKey = false
+
+        package init() {}
     }
 
     /// Shortcuts the enabled rules send, and whether any of them is a Hyper key.
@@ -75,7 +96,7 @@ package enum ShortcutClashFinder {
         collections: [RuleCollection], customRules: [CustomRule], excluding excluded: Set<UUID> = [RuleCollectionIdentifier.windowManagerMenu]
     ) -> RuleOutputs {
         var outputs = RuleOutputs()
-        func read(_ name: String, _ action: KeyAction, _ behavior: MappingBehavior?, _ extra: [String?]) {
+        func read(_ name: String, _ rule: ShortcutClash.Rule, _ action: KeyAction, _ behavior: MappingBehavior?, _ extra: [String?]) {
             if action == .hyper { outputs.hasHyperKey = true }
             var words = extra.compactMap(\.self)
             if case let .keystroke(key) = action { words.append(key) }
@@ -86,16 +107,16 @@ package enum ShortcutClashFinder {
             }
             for word in words {
                 if word.lowercased() == "hyper" { outputs.hasHyperKey = true }
-                if let chord = chord(word) { outputs.sent.append(OwnedShortcut(name: name, modifiers: chord.modifiers, key: chord.key)) }
+                if let chord = chord(word) { outputs.sent.append(OwnedShortcut(name: name, modifiers: chord.modifiers, key: chord.key, rule: rule)) }
             }
         }
         for collection in collections where collection.isEnabled && !excluded.contains(collection.id) {
             for mapping in KanataConfiguration.effectiveMappings(for: collection) {
-                read(collection.name, mapping.action, mapping.behavior, [mapping.shiftedOutput, mapping.ctrlOutput])
+                read(collection.name, .collection(collection.id), mapping.action, mapping.behavior, [mapping.shiftedOutput, mapping.ctrlOutput])
             }
         }
         for rule in customRules where rule.isEnabled {
-            read(rule.displayTitle, rule.action, rule.behavior, [rule.shiftedOutput])
+            read(rule.displayTitle, .custom(rule.id), rule.action, rule.behavior, [rule.shiftedOutput])
         }
         return outputs
     }
@@ -174,4 +195,11 @@ package enum ShortcutClashFinder {
         100: "f8", 101: "f9", 103: "f11", 109: "f10", 111: "f12", 115: "home", 116: "pageup", 117: "del", 118: "f4",
         119: "end", 120: "f2", 121: "pagedown", 122: "f1", 123: "left", 124: "right", 125: "down", 126: "up",
     ]
+}
+
+package extension WindowManagerShortcut {
+    /// Names this shortcut in the choices the person has made about it.
+    var chordID: String? {
+        key.map { "\(modifiers.rawValue)+\(KanataKeyConverter.convertToKanataKey($0))" }
+    }
 }

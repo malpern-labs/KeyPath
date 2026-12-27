@@ -70,10 +70,17 @@ Not covered:
 
 ## Finding conflicts, before the public release
 
-Not built. On Micah's Mac, Spaceman's Move left (Control-Option-Shift-Command-H) also opened Dia. KeyPath had no
+Built on December 27; not yet used by Micah, and not yet tried with a real window manager running.
+
+On Micah's Mac, Spaceman's Move left (Control-Option-Shift-Command-H) also opened Dia. KeyPath had no
 such rule, so the shortcut belongs to another app.
 
-- KeyPath can check its own rules and macOS's own shortcuts.
-- It can't rely on macOS to find shortcuts held by other apps. Registering that one exclusively reported it as free.
-- For the rest, consider asking the person to try a shortcut and say whether anything else happened.
-- Any shortcut with all four modifiers deserves a warning when the person has a Hyper key.
+- Turning the menu on never waits for clashes. The page lists them under the status, and looks again whenever
+  a rule, the window manager's settings or the page changes.
+- KeyPath checks macOS's own keyboard shortcuts and the shortcuts its enabled rules send. Each clash offers
+  Open Keyboard Settings or Turn Off Rule, and Leave Out of Menu.
+- It can't see shortcuts other apps hold. Registering Micah's one exclusively reported it as free. So when the
+  person has a Hyper key, every menu shortcut on all four modifiers is listed as worth trying. Try It presses it
+  once, only when asked, and the page asks "Did anything else happen?". No is remembered. Yes leaves it out.
+- Left-out shortcuts stay listed with Put Back. The window manager keeps them; only the menu stops sending them.
+- The page links to HotkeyClash for other apps' shortcuts. KeyPath uses none of its code.

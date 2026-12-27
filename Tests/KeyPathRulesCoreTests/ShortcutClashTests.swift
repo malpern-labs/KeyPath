@@ -4,6 +4,7 @@ import Testing
 
 struct ShortcutClashTests {
     private static let hyper: WindowManagerShortcut.Modifiers = [.control, .option, .shift, .command]
+    private static let sender = UUID()
     private static let shortcuts = [
         WindowManagerShortcut(modifiers: [.control], key: "left", action: WindowManagerShortcut.focus(.left)),
         WindowManagerShortcut(modifiers: [.option, .shift], key: "h", action: WindowManagerShortcut.move(.left)),
@@ -28,8 +29,9 @@ struct ShortcutClashTests {
         ])
         let rules = ShortcutClashFinder.ruleOutputs(
             collections: [
-                RuleCollection(name: "Sends it", summary: "", category: .custom,
-                               mappings: [KeyMapping(input: "f5", action: .keystroke(key: "A-1"))]),
+                RuleCollection(id: Self.sender, name: "Sends it", summary: "", category: .custom, mappings: [
+                    KeyMapping(input: "f5", action: .keystroke(key: "A-1")), KeyMapping(input: "f7", action: .keystroke(key: "A-1")),
+                ]),
                 RuleCollection(name: "Off", summary: "", category: .custom,
                                mappings: [KeyMapping(input: "f6", action: .keystroke(key: "A-S-h"))], isEnabled: false),
                 RuleCollection(id: RuleCollectionIdentifier.windowManagerMenu, name: "The menu itself", summary: "", category: .custom,
@@ -42,13 +44,20 @@ struct ShortcutClashTests {
             ]
         )
         #expect(rules.hasHyperKey)
-        #expect(rules.sent.map(\.name) == ["Sends it"])
+        #expect(rules.sent.map(\.name) == ["Sends it", "Sends it"])
 
         let found = ShortcutClashFinder.clashes(for: Self.shortcuts, macOS: macOS, sentByRules: rules.sent, hasHyperKey: rules.hasHyperKey)
-        #expect(found.map { "\($0.shortcut.modifiers.symbols)\($0.shortcut.key ?? "?"): \($0.party)" } == [
-            "⌃left: macOS(name: \"Move left a space\")",
-            "⌥⇧h: macOS(name: \"a macOS keyboard shortcut\")",
-            "⌥1: keyPathRule(name: \"Sends it\")",
+        #expect(found.map { clash in
+            let who = switch clash.party {
+            case let .macOS(name): "macOS, \(name)"
+            case let .keyPathRule(name, rule): "rule, \(name), \(rule == .collection(Self.sender) ? "its group" : "?")"
+            case .unchecked: "unchecked"
+            }
+            return "\(clash.shortcut.modifiers.symbols)\(clash.shortcut.key ?? "?"): \(who)"
+        } == [
+            "⌃left: macOS, Move left a space",
+            "⌥⇧h: macOS, a macOS keyboard shortcut",
+            "⌥1: rule, Sends it, its group",
             "⌃⌥⇧⌘h: unchecked",
         ])
         #expect(found.map(\.isKnown) == [true, true, true, false])
