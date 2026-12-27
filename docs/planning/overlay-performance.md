@@ -152,20 +152,37 @@ drawing. And it adds its own:
 - **Reduce Motion and no-Metal machines fall back to SwiftUI**, so both
   renderers stay.
 
-First measurement of the prototype (Mini, debug build, 144 keys at 120 wpm, the
-real overlay also on screen, so compare the two rows with each other and not
-with the table above):
+Measured on the Mini (debug build, 144 keys at 120 wpm, the real overlay
+hidden, one keyboard showing in the comparison window). Compare the rows with
+each other, not with the table at the top:
 
-| Comparison window showing | Main thread | Slow frames |
+| Keyboard | Main thread | Slow frames |
 | --- | --- | --- |
-| SwiftUI only | 41 ms a key | 86 |
-| Metal only | 43 ms a key | 109 |
+| SwiftUI keycaps | 45 ms a key | 60 |
+| Metal, as first hosted | 44 ms a key | 84 |
+| Metal, after the two fixes below | 28 ms a key | 20 |
 
-Metal as hosted today is not cheaper for typing. The likely cause, from reading
-the code and not yet confirmed in a profile, is the SwiftUI layer its host
-rebuilds on every animation frame (first point above). Confirm that, then fix
-it, before judging Metal on speed;
-until then the prototype is for judging how it looks and feels.
+What the profile showed for Metal as first hosted: Metal's own drawing was 7%
+of the main thread. The rest was SwiftUI work repeated on every animation
+frame: a legend view and a click target for each key
+(`KeyboardStageSemanticOverlay`), and the label sheet's descriptors being put in
+a set, sorted and hashed again for every frame.
+
+Fixed: a keyboard that is only watched leaves the per-key SwiftUI views out
+(`keyboardStageIsInteractive`), and the label sheet answers a repeat request
+without sorting. Still open: the host compares whole scenes several times a
+frame (about 100 ms of the run), and the animation clock is still a SwiftUI
+`TimelineView`.
+
+Two things found on the way:
+
+- **The first version of the prototype was not Metal at all.** The label sheet
+  held 64 labels, a full keyboard needs about 75, so Metal gave up and the
+  SwiftUI stand-in drew the keyboard with nothing on screen or in the log to say
+  so. The sheet now holds 128, the failure is logged, and the comparison window
+  says in red when the lower keyboard is not Metal.
+- **A hidden overlay still redraws its keys** while anything keeps key capture
+  on. The numbers above include that cost for every row.
 
 Not in the prototype: website icons, hold labels while pressed, function-key
 symbols, shift symbols, the scooped home row, editing, the layout-switch

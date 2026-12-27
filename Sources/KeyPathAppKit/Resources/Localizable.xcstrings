@@ -27147,6 +27147,9 @@
         }
       }
     },
+    "Not Metal: %@" : {
+
+    },
     "Not receiving events from Kanata" : {
       "localizations" : {
         "ja" : {
@@ -35495,7 +35498,6 @@
       }
     },
     "Show" : {
-      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {

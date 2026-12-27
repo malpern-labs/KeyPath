@@ -205,10 +205,26 @@ private struct OverlayComparisonMetalHost: View {
     let entrance: KeyboardStageEntranceController
 
     @State private var interaction = KeyboardStageInteractionState.idle
+    /// Says when the keyboard below is the SwiftUI stand-in, so nobody judges it as Metal.
+    @State private var backendReport = KeyboardStageBackendReport()
 
     var body: some View {
         KeyboardStageHost(scene: scene, interaction: interaction, renderer: .metal, entrance: entrance)
             .environment(\.keyboardStageDrawsWhenNotKey, true)
+            .environment(\.keyboardStageBackendReport, backendReport)
+            .environment(\.keyboardStageIsInteractive, false)
+            .overlay(alignment: .bottom) {
+                if let reason = backendReport.fallbackReason {
+                    Text("Not Metal: \(reason)")
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(.red.opacity(0.85), in: Capsule())
+                        .foregroundStyle(.white)
+                        .padding(6)
+                        .accessibilityIdentifier("overlay-comparison-fallback-note")
+                }
+            }
             .onChange(of: viewModel.keyVisualStates, initial: true) { _, states in
                 let pressed = Set(states.filter(\.value.isPressed).keys)
                 let held = Set(states.filter(\.value.isHoldActive).keys)
@@ -288,7 +304,7 @@ final class OverlayComparisonWindowController: NSWindowController, NSWindowDeleg
         // The keyboards fit whatever size the window has, so the window keeps its own.
         hosting.sizingOptions = []
         panel.contentViewController = hosting
-        panel.setContentSize(NSSize(width: 760, height: 640))
+        panel.setContentSize(NSSize(width: 760, height: 730))
         panel.contentMinSize = NSSize(width: 520, height: 300)
         panel.center()
         panel.delegate = self
