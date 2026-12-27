@@ -44,7 +44,8 @@ struct ExplicitReloadCooldownTests {
     }
 
     @Test func manualStopDuringWaitDoesNotReload() async {
-        let monitor = ReloadSafetyMonitor()
+        // A clock that stands still: with the real one, a 2 s stall ends the cooldown and the reload goes through.
+        let monitor = ReloadSafetyMonitor(now: { Date(timeIntervalSince1970: 1000) })
         await monitor.recordReloadAttempt(succeeded: true)
         let state = State()
         let sut = coordinator(monitor, state: state) { _ in
@@ -57,7 +58,8 @@ struct ExplicitReloadCooldownTests {
     }
 
     @Test func cancelledWaitDoesNotReload() async {
-        let monitor = ReloadSafetyMonitor()
+        // A clock that stands still: with the real one, a 2 s stall ends the cooldown and the reload goes through.
+        let monitor = ReloadSafetyMonitor(now: { Date(timeIntervalSince1970: 1000) })
         await monitor.recordReloadAttempt(succeeded: true)
         let state = State()
         let sut = coordinator(monitor, state: state) { _ in throw CancellationError() }

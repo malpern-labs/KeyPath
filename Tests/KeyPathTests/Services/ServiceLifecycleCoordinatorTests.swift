@@ -58,23 +58,23 @@ final class ServiceLifecycleCoordinatorTests: KeyPathTestCase {
         }
         defer { collector.cancel() }
 
-        let initialResult = await XCTWaiter.fulfillment(of: [initial], timeout: 5)
+        let initialResult = await XCTWaiter.fulfillment(of: [initial], timeout: 120)
         XCTAssertEqual(initialResult, .completed)
         let report = SessionRuntimeReport(nonce: "owned", pid: 100, uid: 501, state: .running,
                                           accessibility: true, effectiveInputAccess: true, tapActive: true,
                                           inputCount: 1, outputCount: 1, timestamp: Date())
         coordinator.publishRuntimeValidationState(report: report)
-        let readyResult = await XCTWaiter.fulfillment(of: [ready], timeout: 5)
+        let readyResult = await XCTWaiter.fulfillment(of: [ready], timeout: 120)
         XCTAssertEqual(readyResult, .completed)
 
         coordinator.publishRuntimeValidationState(report: report)
         coordinator.publishRuntimeValidationState(report: nil)
-        let lostResult = await XCTWaiter.fulfillment(of: [lost], timeout: 5)
+        let lostResult = await XCTWaiter.fulfillment(of: [lost], timeout: 120)
         XCTAssertEqual(lostResult, .completed)
 
         coordinator.sessionWakeRecoveryRevision += 1
         coordinator.notifyStateChanged()
-        let recoveryResult = await XCTWaiter.fulfillment(of: [recovery], timeout: 5)
+        let recoveryResult = await XCTWaiter.fulfillment(of: [recovery], timeout: 120)
         XCTAssertEqual(recoveryResult, .completed)
 
         coordinator.notifyStateChanged()

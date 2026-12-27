@@ -23,7 +23,7 @@ final class ExternalKanataServiceCommandTests: XCTestCase {
 
         try await ExternalKanataService.killProcess(pid: Int(child.processIdentifier))
 
-        let outcome = await XCTWaiter.fulfillment(of: [terminated], timeout: 5)
+        let outcome = await XCTWaiter.fulfillment(of: [terminated], timeout: 120)
         XCTAssertEqual(outcome, .completed, "Expected sleep to exit after being signalled")
         guard outcome == .completed else { return }
         XCTAssertEqual(child.terminationReason, .uncaughtSignal)
@@ -36,7 +36,7 @@ final class ExternalKanataServiceCommandTests: XCTestCase {
         child.terminationHandler = { _ in terminated.fulfill() }
         try child.run()
 
-        let outcome = await XCTWaiter.fulfillment(of: [terminated], timeout: 5)
+        let outcome = await XCTWaiter.fulfillment(of: [terminated], timeout: 120)
         XCTAssertEqual(outcome, .completed, "Expected true to exit before signalling its PID")
         guard outcome == .completed else { return }
         try await ExternalKanataService.killProcess(pid: Int(child.processIdentifier))

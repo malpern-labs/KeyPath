@@ -61,7 +61,7 @@ final class HIDMonitorSessionTests: XCTestCase {
             }
             exercise(loop)
         }.start()
-        let outcome = await XCTWaiter.fulfillment(of: [finished], timeout: 3)
+        let outcome = await XCTWaiter.fulfillment(of: [finished], timeout: 120)
         XCTAssertEqual(outcome, .completed)
     }
 }

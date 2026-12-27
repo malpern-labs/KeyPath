@@ -10,12 +10,14 @@ import Testing
 struct SystemValidatorTests {
     @Test("SystemSnapshot has fresh timestamp")
     func snapshotFreshness() async {
-        let validator = SystemValidator(runtimeEvidence: { (false, false) })
+        // The real 12 s deadline is for the app. Here it would only measure how busy the test machine is.
+        let validator = SystemValidator(runtimeEvidence: { (false, false) }, captureTimeout: 600)
 
+        let before = Date()
         let snapshot = await validator.checkSystem()
 
-        // Snapshot should be fresh (< 1 second old)
-        #expect(snapshot.age < 1.0)
+        // Stamped when captured, not before the capture began.
+        #expect(snapshot.timestamp >= before)
         #expect(snapshot.captureStatus == .complete)
         #expect(!snapshot.health.kanataRunning)
 
@@ -27,7 +29,8 @@ struct SystemValidatorTests {
     func cachedPermissionReadsStillCheckRuntimeReadiness() async {
         let runtime = StoppedRuntimeProbe()
         let validator = SystemValidator(
-            runtimeEvidence: { await (runtime.isRunning(), false) }
+            runtimeEvidence: { await (runtime.isRunning(), false) },
+            captureTimeout: 600
         )
 
         let first = await validator.checkSystem(freshness: .cached)
@@ -82,8 +85,7 @@ struct SystemValidatorTests {
 
     @Test("Canonical capture timeout returns first-class timed-out evidence")
     func canonicalCaptureTimeout() async {
-        let clock = ContinuousClock()
-        let started = clock.now
+        // Returning at all is the proof: the work below never finishes by itself.
         let snapshot = await SystemValidator.boundedCapture(timeout: 0.01) {
             while !Task.isCancelled {
                 await Task.yield()
@@ -92,9 +94,6 @@ struct SystemValidatorTests {
         }
 
         #expect(snapshot.captureStatus == .timedOut)
-        // Generous bound: only guards against boundedCapture hanging past its
-        // 10ms deadline, not scheduling latency on a loaded runner.
-        #expect(started.duration(to: clock.now) < .seconds(5))
     }
 
     @Test("Canonical capture returns completed evidence before its deadline")

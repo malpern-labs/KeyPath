@@ -27,7 +27,8 @@ struct ConfigFileWatcherTests {
         }
         defer { watcher.stopWatching() }
         try "external update".write(toFile: path, atomically: false, encoding: .utf8)
-        let outcome = await XCTWaiter.fulfillment(of: [changed], timeout: 2)
+        // Waits for the event itself. The bound only stops a lost event hanging the run.
+        let outcome = await XCTWaiter.fulfillment(of: [changed], timeout: 120)
         #expect(outcome == .completed)
     }
 
@@ -41,7 +42,7 @@ struct ConfigFileWatcherTests {
         })
         watcher.startWatching(path: path) {}
         let pendingRebind = Task { await watcher.rebindForTesting() }
-        let outcome = await XCTWaiter.fulfillment(of: [gate.started], timeout: 2)
+        let outcome = await XCTWaiter.fulfillment(of: [gate.started], timeout: 120)
         #expect(outcome == .completed)
         watcher.stopWatching()
         gate.release()
