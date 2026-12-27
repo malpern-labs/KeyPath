@@ -21,10 +21,7 @@ struct SwiftUIKeyboardStageView: View {
                     KeyboardStageSwiftUIKeySurface(
                         frame: projection.projectKey(key),
                         rotationRadians: key.rotationRadians,
-                        style: palette.style(
-                            for: key.role,
-                            interactionLevel: key.interactionLevel
-                        ),
+                        style: palette.style(for: key),
                         opacity: key.opacity,
                         pressure: key.pressure,
                         glow: key.glow,

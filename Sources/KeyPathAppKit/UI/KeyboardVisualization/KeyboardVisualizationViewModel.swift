@@ -266,6 +266,9 @@ class KeyboardVisualizationViewModel {
     // MARK: - Idle Monitoring
 
     @ObservationIgnored var isCapturing = false
+    /// Other windows that show this keyboard while the overlay is hidden (the
+    /// comparison window). Capture goes on while there are any.
+    @ObservationIgnored var captureHolds = 0
     @ObservationIgnored var idleMonitorTask: Task<Void, Never>?
     @ObservationIgnored var lastInteraction: Date = .init()
 

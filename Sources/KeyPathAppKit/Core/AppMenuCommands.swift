@@ -188,6 +188,13 @@ struct AppMenuCommands: Commands {
                 FirstSuccessTourPreviewWindowController.show()
             }
             .accessibilityIdentifier("menu-preview-keypath-tour")
+
+            if FeatureFlags.overlayComparisonEnabled {
+                Button("Compare Overlay Keyboards (Prototype)…") {
+                    OverlayComparisonWindowController.show()
+                }
+                .accessibilityIdentifier("menu-compare-overlay-keyboards")
+            }
         }
     }
 
