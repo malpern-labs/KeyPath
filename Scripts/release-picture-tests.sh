@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # Run the picture tests for a release and fail unless they really ran.
 #
-# A plain test run skips these tests and still passes, and no GitHub check runs
-# them, so an outdated screen could ship unnoticed. release.sh calls this on the
-# commit it is about to build.
+# A plain test run skips these tests. Pull requests run this after the full
+# lane, and release.sh runs it on the commit it is about to build.
 set -euo pipefail
 
 SCRIPT_DIR=$(cd "$(dirname "$0")" >/dev/null && pwd)
