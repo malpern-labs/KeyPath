@@ -64,7 +64,7 @@ extension OverlayKeycapView {
             // Glow layers for dark mode backlight effect
             // Glow increases as keyboard fades out for ethereal effect
             // Skip glow when content is Color.clear (floating labels handle glow instead)
-            if isDarkMode, hasVisibleContent {
+            if isDarkMode, hasVisibleContent, atlasPaint == nil {
                 keyContent
                     .blur(radius: glowOuterRadius)
                     .opacity(glowOuterOpacity)

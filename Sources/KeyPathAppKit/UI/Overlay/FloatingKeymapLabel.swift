@@ -113,7 +113,7 @@ struct FloatingKeymapLabel: View, Equatable {
         ZStack {
             // Glow layers for dark mode backlight effect (same as keycap)
             // Glow increases as keyboard fades out for ethereal effect
-            if isDarkMode {
+            if isDarkMode, colorway.atlas == nil {
                 labelContent
                     .blur(radius: glowOuterRadius)
                     .opacity(glowOuterOpacity)

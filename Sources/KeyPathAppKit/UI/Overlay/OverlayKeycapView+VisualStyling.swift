@@ -20,7 +20,8 @@ extension OverlayKeycapView {
 
     var keyBackground: Color {
         if fadeAmount > 0 {
-            backgroundColor.opacity(1 - 0.9 * fadeAmount)
+            // Printed ink needs its own backing even when the overlay is idle.
+            backgroundColor.opacity(1 - (atlasPaint == nil ? 0.9 : 0.18) * fadeAmount)
         } else {
             backgroundColor
         }

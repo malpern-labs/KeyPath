@@ -682,6 +682,15 @@ final class ScenarioSnapshotTests: ScreenshotTestCase {
 }
 
 extension ScenarioSnapshotTests {
+    func testAtlasIdle() {
+        for (id, dark) in [("olivia-light", true), ("skiidata", false)] {
+            requiredSnapshotDefaults.set(id, forKey: "overlayColorwayId")
+            let board = OverlayKeyboardView(layout: .macBookUS, keymap: .qwertyUS, includeKeymapPunctuation: false, isDarkMode: dark, fadeAmount: 1)
+                .background(dark ? Color.black : Color.white)
+            assertScreenshot(of: board, size: CGSize(width: 646, height: 254), named: "idle-" + id, colorScheme: dark ? .dark : .light)
+        }
+    }
+
     func testAtlasPreview() {
         for set in GMKColorway.picker where ["bento", "mizu", "dots-dark", "taro"].contains(set.id) {
             requiredSnapshotDefaults.set(set.id, forKey: "overlayColorwayId")
