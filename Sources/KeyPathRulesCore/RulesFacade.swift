@@ -96,8 +96,8 @@ public struct RulesFacade: Sendable {
     public func addSimpleRemap(input: String, output: String) async throws -> Bool {
         try await withMutation {
             var rules = await store.loadRules()
-            let hadExisting = rules.contains { $0.input == input }
-            rules.removeAll { $0.input == input }
+            let hadExisting = rules.contains { $0.isForKey(input) }
+            rules.removeAll { $0.isForKey(input) }
             let rule = CustomRule(input: input, action: .keystroke(key: output))
             rules.append(rule)
             try await store.saveRules(rules)
@@ -109,8 +109,8 @@ public struct RulesFacade: Sendable {
     public func addTapHoldRemap(input: String, tap: String, hold: String, timeout: Int = 200) async throws -> Bool {
         try await withMutation {
             var rules = await store.loadRules()
-            let hadExisting = rules.contains { $0.input == input }
-            rules.removeAll { $0.input == input }
+            let hadExisting = rules.contains { $0.isForKey(input) }
+            rules.removeAll { $0.isForKey(input) }
             let rule = CustomRule(
                 input: input,
                 action: .keystroke(key: tap),
@@ -140,7 +140,7 @@ public struct RulesFacade: Sendable {
         try await withMutation {
             var rules = await store.loadRules()
             let baseline = rules
-            let existingIndex = rules.firstIndex(where: { $0.input == input })
+            let existingIndex = rules.firstIndex(where: { $0.isForKey(input) })
 
             if let existingIndex {
                 switch onConflict {
@@ -149,7 +149,7 @@ public struct RulesFacade: Sendable {
                 case .skip:
                     return .skipped
                 case .replace:
-                    rules.removeAll { $0.input == input }
+                    rules.removeAll { $0.isForKey(input) }
                 case .merge:
                     let existing = rules[existingIndex]
                     let merged = try Self.mergeRules(existing: existing, newAction: action, newBehavior: behavior)
@@ -216,7 +216,7 @@ public struct RulesFacade: Sendable {
         try await withMutation {
             var rules = await store.loadRules()
             let before = rules.count
-            rules.removeAll { $0.input == input }
+            rules.removeAll { $0.isForKey(input) }
             if rules.count == before {
                 return false
             }
@@ -228,7 +228,7 @@ public struct RulesFacade: Sendable {
     public func enableRule(input: String) async throws -> String? {
         try await withMutation {
             var rules = await store.loadRules()
-            guard let index = rules.firstIndex(where: { $0.input.caseInsensitiveCompare(input) == .orderedSame }) else {
+            guard let index = rules.firstIndex(where: { $0.isForKey(input) }) else {
                 return nil
             }
             rules[index].isEnabled = true
@@ -240,7 +240,7 @@ public struct RulesFacade: Sendable {
     public func disableRule(input: String) async throws -> String? {
         try await withMutation {
             var rules = await store.loadRules()
-            guard let index = rules.firstIndex(where: { $0.input.caseInsensitiveCompare(input) == .orderedSame }) else {
+            guard let index = rules.firstIndex(where: { $0.isForKey(input) }) else {
                 return nil
             }
             rules[index].isEnabled = false

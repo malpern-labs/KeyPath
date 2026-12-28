@@ -234,6 +234,23 @@ final class CLIRuleCRUDTests: XCTestCase {
         XCTAssertTrue(rules.isEmpty)
     }
 
+    /// One key has several names. A rule saved under one is found, replaced and removed under the other.
+    func testAKeysOtherNameIsTheSameRule() async throws {
+        _ = try await facade.addRule(input: "ralt", action: .keystroke(key: "esc"))
+        let found = await facade.showRule(input: "rightalt")
+        XCTAssertNotNil(found)
+        _ = try await facade.addRule(input: "rightalt", action: .keystroke(key: "tab"), onConflict: .replace)
+        let afterReplace = await facade.listRules()
+        XCTAssertEqual(afterReplace.count, 1, "the second name must not make a second rule")
+        let removed = try await facade.removeRemap(input: "ralt")
+        XCTAssertTrue(removed)
+        let afterRemove = await facade.listRules()
+        XCTAssertTrue(afterRemove.isEmpty)
+        // Different keys stay different, and sequences are compared as written.
+        XCTAssertFalse(KanataKeyConverter.isSameKey("ralt", "lalt"))
+        XCTAssertFalse(KanataKeyConverter.isSameKey("a b", "a c"))
+    }
+
     func testRuleRemoveNonexistentReturnsFalse() async throws {
         let removed = try await facade.removeRemap(input: "nonexistent")
         XCTAssertFalse(removed)

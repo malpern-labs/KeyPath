@@ -307,3 +307,20 @@ public enum KanataKeyConverter {
         return token.count > 1
     }
 }
+
+public extension CustomRule {
+    /// Whether this rule is for `key`. One key has several names ("ralt", "rightalt"), and a rule
+    /// saved under one is the same rule under the other.
+    func isForKey(_ key: String) -> Bool {
+        KanataKeyConverter.isSameKey(input, key)
+    }
+}
+
+public extension KanataKeyConverter {
+    static func isSameKey(_ a: String, _ b: String) -> Bool {
+        if a.caseInsensitiveCompare(b) == .orderedSame { return true }
+        // Only single keys have other names; sequences and chords are compared as written.
+        guard !a.contains(" "), !b.contains(" ") else { return false }
+        return convertToKanataKey(a) == convertToKanataKey(b)
+    }
+}
