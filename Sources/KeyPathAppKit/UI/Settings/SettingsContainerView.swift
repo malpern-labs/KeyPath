@@ -41,6 +41,7 @@ struct SettingsContainerView: View {
     @State private var showingCapsWord = false
     @State private var sequencesEditState: SequencesEditState?
     @State private var selection: SettingsTab = .status
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         @Bindable var kanataManager = kanataManager
@@ -127,6 +128,7 @@ struct SettingsContainerView: View {
             idealHeight: 700
         )
         .background(ResizableWindow())
+        .background(WindowFitsTab(tab: selection, animated: !reduceMotion))
         .onAppear {
             LiveKeyboardOverlayController.shared.autoHideOnceForSettings()
             applyPendingSettingsNavigationIfNeeded()

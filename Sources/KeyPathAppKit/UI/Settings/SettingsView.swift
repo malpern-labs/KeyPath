@@ -19,6 +19,9 @@ struct StatusSettingsTabView: View {
     @State var wizardIssues: [WizardIssue] = []
     @State var duplicateAppCopies: [String] = []
     @State private var showingCapsKeyboards = false
+    @State private var fixedCount = 0
+    @State private var isHoveringForget = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var capsManaged = false
     @State private var lastDuplicateScan: Date?
     @State private var launchAtLogin = LaunchAtLoginController.shared
@@ -48,6 +51,22 @@ struct StatusSettingsTabView: View {
             + kanataManager.customRules.filter(\.isEnabled).count
             // A Caps Lock tap is already counted by Caps Lock Remap.
             + (CapsWordTriggers(kanataManager.ruleCollections).bothShifts ? 1 : 0)
+    }
+
+    /// The status mark. A new identity each time a problem is put right makes the
+    /// check mark draw itself in; at any other time it simply appears.
+    private var healthMark: some View {
+        Image(systemName: systemHealthIcon)
+            .font(.largeTitle)
+            .foregroundColor(systemHealthTint)
+            .id(fixedCount)
+            .transition(AsymmetricTransition(insertion: .symbolEffect(.drawOn), removal: .identity))
+    }
+
+    /// The check mark draws itself only when a problem has just been put right, not
+    /// each time the window opens or the runtime is switched back on.
+    static func isJustFixed(from old: OverallHealthLevel, to new: OverallHealthLevel) -> Bool {
+        new == .success && (old == .warning || old == .critical)
     }
 
     private var isSystemHealthy: Bool {
@@ -99,9 +118,7 @@ struct StatusSettingsTabView: View {
                                     .frame(width: 80, height: 80)
 
                                 Button(action: fixSystemIssues) {
-                                    Image(systemName: systemHealthIcon)
-                                        .font(.largeTitle)
-                                        .foregroundColor(systemHealthTint)
+                                    healthMark
                                 }
                                 .buttonStyle(.plain)
                                 .accessibilityIdentifier("status-system-health-button")
@@ -181,10 +198,6 @@ struct StatusSettingsTabView: View {
                             .accessibilityIdentifier("status-service-toggle")
                             .accessibilityLabel("KeyPath Runtime")
                             .accessibilityValue(effectiveServiceRunning ? "on" : "off")
-
-                            Text(effectiveServiceRunning ? "ON" : "OFF")
-                                .font(.body.weight(.medium))
-                                .foregroundColor(effectiveServiceRunning ? .green : .secondary)
                         }
                     }
                     .frame(minWidth: 220)
@@ -276,6 +289,10 @@ struct StatusSettingsTabView: View {
                 await refreshStatus()
             }
         }
+        .onChange(of: overallHealthLevel) { old, new in
+            guard Self.isJustFixed(from: old, to: new), !reduceMotion else { return }
+            withAnimation { fixedCount += 1 }
+        }
         .onChange(of: isServiceRunning) { _, _ in
             // Sync local optimistic state when actual service state updates
             localServiceRunning = nil
@@ -312,7 +329,10 @@ struct StatusSettingsTabView: View {
                         }
                         .buttonStyle(.plain)
                         .font(.callout)
-                        .foregroundColor(.red)
+                        // Quiet until pointed at: it is rarely wanted, and red beside a
+                        // healthy keyboard reads as a fault.
+                        .foregroundColor(isHoveringForget ? .red : .secondary)
+                        .onHover { isHoveringForget = $0 }
                         .help("Forget This Keyboard")
                         .accessibilityLabel("Forget This Keyboard")
                         .accessibilityIdentifier("status-forget-keyboard-button")
