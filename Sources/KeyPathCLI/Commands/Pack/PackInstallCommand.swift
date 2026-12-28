@@ -13,6 +13,9 @@ struct PackInstall: AsyncParsableCommand, PreviewsChanges, Sendable {
     @OptionGroup var globals: GlobalOptions
     @OptionGroup var resolution: PackResolutionOptions
 
+    @Flag(help: "Keep customized settings when the pack would ask about replacing them")
+    var keepSettings = false
+
     @Argument(help: "Pack name, slug, or ID (e.g., 'vim-navigation', 'Home Row Mods')")
     var nameOrId: String
 
@@ -34,7 +37,8 @@ struct PackInstall: AsyncParsableCommand, PreviewsChanges, Sendable {
         let ctx = globals.outputContext
 
         let changes = try packOptionChanges(settings, context: ctx)
-        let resolving = try resolution.resolution(globals.onConflict, context: ctx)
+        var resolving = try resolution.resolution(globals.onConflict, context: ctx)
+        if keepSettings { resolving.insert(.keepSettings) }
 
         let facade = operation.packs
         let spinner = CLISpinner(context: ctx)

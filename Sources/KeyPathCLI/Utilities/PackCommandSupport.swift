@@ -61,6 +61,7 @@ func packFailure(_ error: Error, context: OutputContext) -> Error {
 private func hint(for fix: CLIPackResolution?) -> String {
     switch fix {
     case .some(.replaceClashes): "Nothing was changed. Add --on-conflict replace to go ahead and turn off what it clashes with."
+    case .some(.keepSettings): "Nothing was changed. Add --keep-settings to keep your changes, or choose the settings in KeyPath."
     case .some(.enableRequired): "Nothing was changed. Add --enable-required to do that."
     default: "Nothing was changed."
     }

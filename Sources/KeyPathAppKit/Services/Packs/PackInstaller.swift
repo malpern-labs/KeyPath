@@ -19,11 +19,11 @@ public final class PackInstaller {
     }
 
     private let applyManagedDefault: (@MainActor () -> Bool)?
-    private let restoreManagedDefaults: (@MainActor () -> Bool)?
+    private let restoreManagedDefaults: (@MainActor () throws -> Bool)?
 
     init(
         applyManagedDefault: (@MainActor () -> Bool)? = nil,
-        restoreManagedDefaults: (@MainActor () -> Bool)? = nil
+        restoreManagedDefaults: (@MainActor () throws -> Bool)? = nil
     ) {
         self.applyManagedDefault = applyManagedDefault
         self.restoreManagedDefaults = restoreManagedDefaults
@@ -1202,6 +1202,13 @@ public final class PackInstaller {
         }
     }
 
+    static func needsSettingsChoice(_ managed: ManagedCollectionDefault, current: RuleCollection,
+                                    catalogConfiguration: RuleCollectionConfiguration?) -> Bool
+    {
+        guard current.isEnabled, let recommended = managed.defaultConfiguration else { return false }
+        return current.configuration != recommended && current.configuration != catalogConfiguration
+    }
+
     private func shouldApplyManagedDefault(
         _ managed: ManagedCollectionDefault,
         to existingCollection: RuleCollection,
@@ -1210,10 +1217,8 @@ public final class PackInstaller {
         policy: ManagedDefaultInstallPolicy
     ) -> Bool {
         guard policy == .promptWhenCustomized,
-              existingCollection.isEnabled,
-              let recommended = managed.defaultConfiguration,
-              existingCollection.configuration != recommended,
-              existingCollection.configuration != catalogConfiguration
+              Self.needsSettingsChoice(managed, current: existingCollection, catalogConfiguration: catalogConfiguration),
+              let recommended = managed.defaultConfiguration
         else {
             return true
         }
@@ -1298,7 +1303,7 @@ public final class PackInstaller {
         let shouldRestore: Bool = if !userModified {
             true
         } else if let restoreManagedDefaults {
-            restoreManagedDefaults()
+            try restoreManagedDefaults()
         } else {
             PackSettingsPrompts.restorePrevious(packName: pack.name, diffs: allDiffs)
         }

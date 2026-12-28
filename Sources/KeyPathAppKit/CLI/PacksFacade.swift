@@ -70,6 +70,16 @@ public struct PacksFacade: Sendable {
 
             try validateQuickSettings(settingValues, for: pack)
             try await loadPackSources(into: manager)
+            if !pack.managedDefaults.isEmpty, !resolving.contains(.keepSettings) {
+                let catalog = RuleCollectionCatalog().defaultCollections()
+                for managed in pack.managedDefaults {
+                    guard let current = manager.ruleCollections.first(where: { $0.id == managed.collectionID }) else { continue }
+                    let original = catalog.first { $0.id == managed.collectionID }?.configuration
+                    if PackInstaller.needsSettingsChoice(managed, current: current, catalogConfiguration: original) {
+                        throw Self.settingsChoice(pack.name, details: [managed.displayName])
+                    }
+                }
+            }
             let configured = try options.isEmpty ? nil : PackOptions.applying(options, to: collection(for: pack, in: manager))
 
             if dryRun {
@@ -137,9 +147,24 @@ public struct PacksFacade: Sendable {
         }
     }
 
+    private static func settingsChoice(_ name: String, details: [String] = []) -> CLIPackNeedsChoice {
+        CLIPackNeedsChoice(message: "“\(name)” needs a decision about customized settings.", details: details, fix: .keepSettings)
+    }
+
+    /// Commands have no window. Always keep the current settings once the
+    /// caller has made that choice, including during a pack replacement.
+    @MainActor
+    private static func commandInstaller(_ pack: Pack, keepSettings: Bool) -> PackInstaller {
+        PackInstaller(applyManagedDefault: { false }, restoreManagedDefaults: {
+            guard keepSettings else { throw settingsChoice(pack.name) }
+            return false
+        })
+    }
+
     @MainActor
     public func uninstallPack(
         nameOrId: String,
+        keepSettings: Bool = false,
         dryRun: Bool = false
     ) async throws -> CLIPackInstallResult {
         try await withPackOperation { manager, permit in
@@ -169,7 +194,7 @@ public struct PacksFacade: Sendable {
             }
 
             try await loadPackSources(into: manager)
-            try await PackInstaller.shared.uninstall(packID: pack.id, manager: manager, installedPackTracker: installedPackTracker, mutationPermit: permit)
+            try await Self.commandInstaller(pack, keepSettings: keepSettings).uninstall(packID: pack.id, manager: manager, installedPackTracker: installedPackTracker, mutationPermit: permit)
 
             return CLIPackInstallResult(
                 packID: pack.id,
@@ -258,7 +283,7 @@ public struct PacksFacade: Sendable {
         questions.answer(for: manager)
         func attempt(_ admission: PackInstallAdmission) async throws -> InstalledPackRecord {
             do {
-                return try await PackInstaller.shared.install(
+                return try await Self.commandInstaller(pack, keepSettings: resolving.contains(.keepSettings)).install(
                     pack, quickSettingValues: settingValues, collectionConfiguration: configuration, manager: manager,
                     installedPackTracker: installedPackTracker, mutationPermit: permit, admission: admission
                 )
@@ -553,6 +578,7 @@ public struct CLIPackResolution: OptionSet, Sendable {
     public static let replaceClashes = CLIPackResolution(rawValue: 1)
     /// Turn on what the pack needs.
     public static let enableRequired = CLIPackResolution(rawValue: 2)
+    public static let keepSettings = CLIPackResolution(rawValue: 4)
 }
 
 public struct CLIPackOptions: Codable, Sendable {

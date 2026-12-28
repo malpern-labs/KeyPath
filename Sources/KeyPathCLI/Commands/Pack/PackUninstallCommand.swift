@@ -12,6 +12,9 @@ struct PackUninstall: AsyncParsableCommand, PreviewsChanges, Sendable {
 
     @OptionGroup var globals: GlobalOptions
 
+    @Flag(help: "Keep customized settings when the pack would ask about replacing them")
+    var keepSettings = false
+
     @Argument(help: "Pack name, slug, or ID (e.g., 'vim-navigation', 'Home Row Mods')")
     var nameOrId: String
 
@@ -40,6 +43,7 @@ struct PackUninstall: AsyncParsableCommand, PreviewsChanges, Sendable {
 
             let result = try await facade.uninstallPack(
                 nameOrId: nameOrId,
+                keepSettings: keepSettings,
                 dryRun: globals.dryRun
             )
 
