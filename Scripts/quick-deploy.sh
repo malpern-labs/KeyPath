@@ -349,6 +349,21 @@ if [[ "$BUILD_SCOPE" == "full" ]]; then
     done
 fi
 
+# Finding a certificate does not prove this session can use its private key.
+# Sign a disposable copy before unloading the agent or touching the live app.
+probe_signing() (
+    local probe
+    probe=$(mktemp "$PROJECT_DIR/.build/signing-probe.XXXXXX") || return 1
+    trap 'rm -f "$probe"' EXIT
+    cp "$DEBUG_BIN" "$probe" || return 1
+    codesign --force --options=runtime --timestamp=none --sign "${SIGNING_IDENTITY:--}" "$probe"
+)
+if ! probe_signing; then
+    echo "❌ Could not sign the build. KeyPath was left untouched. Retry from the logged-in Mac session." >&2
+    log_build_event "FAILED_SIGNING_PROBE"
+    exit 1
+fi
+
 # Unload the KeepAlive LaunchAgent first. Without this, the kill below is
 # futile: launchd respawns KeyPath within ThrottleInterval, and the respawned
 # process is alive during the in-place re-sign — producing a crash report with
