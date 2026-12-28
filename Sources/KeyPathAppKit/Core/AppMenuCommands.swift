@@ -159,6 +159,9 @@ struct AppMenuCommands: Commands {
         // Extend the standard View menu with the overlay controls.
         CommandGroup(after: .toolbar) {
             GlobalShortcutMenuItems()
+            Divider()
+            Button("Discover Mechanical Keyboards…") { TourDiscover.show() }
+                .accessibilityIdentifier("menu-discover-keyboards")
         }
 
         // Help menu -- single entry opens navigable help browser

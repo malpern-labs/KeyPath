@@ -134,6 +134,7 @@ final class FirstSuccessOnboardingSession {
         case failed
     }
 
+    private(set) var movingBack = false
     var step: Step = .capsLock
     var capsLockPhase: LessonPhase = .explaining
     var hyperPhase: LessonPhase = .explaining
@@ -157,6 +158,11 @@ final class FirstSuccessOnboardingSession {
         return launcherPhase == .explaining || launcherPhase == .blocked
     }
 
+    var canAdvanceWithoutInstalling: Bool {
+        !isApplying && (currentPhase.isInstalled || currentPhase == .blocked ||
+            (step == .launcher && !hyperPhase.isInstalled))
+    }
+
     var currentPhase: LessonPhase {
         switch step {
         case .capsLock: capsLockPhase
@@ -173,6 +179,7 @@ final class FirstSuccessOnboardingSession {
         failure = nil
         savedButNotActive = nil
         inactiveReason = nil
+        movingBack = false
         step = next
         return true
     }
@@ -184,6 +191,7 @@ final class FirstSuccessOnboardingSession {
         failure = nil
         savedButNotActive = nil
         inactiveReason = nil
+        movingBack = true
         step = previous
         return true
     }
@@ -269,7 +277,7 @@ final class FirstSuccessOnboardingActionCoordinator {
 
     private(set) var isActionInFlight = false {
         didSet {
-            actionStateDidChange?(isActionInFlight)
+            actionStateDidChange?(installingNavigation || isActionInFlight)
         }
     }
 
@@ -280,8 +288,12 @@ final class FirstSuccessOnboardingActionCoordinator {
         self.session = session
     }
 
+    var installingNavigation = false {
+        didSet { actionStateDidChange?(installingNavigation || isActionInFlight) }
+    }
+
     var canDismiss: Bool {
-        !isActionInFlight && !session.isApplying
+        !installingNavigation && !isActionInFlight && !session.isApplying
     }
 
     var buttonState: FirstSuccessOnboardingButtonState {
