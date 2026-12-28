@@ -362,5 +362,6 @@ extension OverlayMapperSection {
         if let manager = kanataViewModel?.underlyingManager {
             viewModel.loadBehaviorFromExistingRule(kanataManager: manager)
         }
+        leaveUnavailableDraft()
     }
 }
