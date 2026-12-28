@@ -50,6 +50,7 @@ final class OverlayKeycapViewEquatableTests: XCTestCase {
             "isSelected": with { $0.isSelected = true },
             "showsAppliedRemap": with { $0.showsAppliedRemap = true },
             "isHoveredByRule": with { $0.isHoveredByRule = true },
+            "isLitByPack": with { $0.isLitByPack = true },
             "isInspectorVisible": with { $0.isInspectorVisible = true },
             "customIcon": with { $0.customIcon = "house" },
             "shiftLabelOverride": with { $0.shiftLabelOverride = "!" },
