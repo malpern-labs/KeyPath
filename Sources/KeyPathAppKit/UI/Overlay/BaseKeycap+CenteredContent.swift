@@ -32,6 +32,10 @@ extension BaseKeycap {
                 navOverlayContent(arrow: navSymbol, letter: baseLabel)
             } else if let subtitle = zoneSubtitle, !isLayerMode, !isLauncherMode, zoneSubtitleRenderedInline {
                 inlineSubtitleContent(primary: effectiveLabel, subtitle: subtitle)
+            } else if let printStyle = colorway.atlas, !isNumpadKey, !isRemappedKey,
+                      effectiveLabel.count == 1, holdLabel == nil, zoneSubtitle == nil, key.keyCode != 49
+            {
+                AtlasLegend(label: effectiveLabel, shift: metadata.shiftSymbol, printStyle: printStyle, scale: scale, ink: foregroundColor)
             } else if let shiftSymbol = metadata.shiftSymbol, !isNumpadKey {
                 dualSymbolContent(main: effectiveLabel, shift: shiftSymbol)
             } else if let sfSymbol = LabelMetadata.sfSymbol(forOutputLabel: effectiveLabel) {

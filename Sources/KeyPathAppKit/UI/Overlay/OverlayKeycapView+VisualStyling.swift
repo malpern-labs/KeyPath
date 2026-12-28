@@ -20,7 +20,8 @@ extension OverlayKeycapView {
 
     var keyBackground: Color {
         if fadeAmount > 0 {
-            backgroundColor.opacity(1 - 0.9 * fadeAmount)
+            // Printed ink needs its own backing even when the overlay is idle.
+            backgroundColor.opacity(1 - (atlasPaint == nil ? 0.9 : 0.18) * fadeAmount)
         } else {
             backgroundColor
         }
@@ -79,7 +80,18 @@ extension OverlayKeycapView {
         face.isNumpadKey
     }
 
+    var atlasPaint: AtlasPrint.Paint? {
+        guard colorway.atlas != nil else { return nil }
+        switch face.fill(isPressed: isPressed, isHoldActive: isHoldActive) {
+        case .alpha, .modifier, .accent:
+            return colorway.paint(code: key.keyCode, modifier: isModifierKey)
+        default: return nil
+        }
+    }
+
     var foregroundColor: Color {
+        if let atlasPaint { return Color(hex: atlasPaint.ink) }
+        if colorway.atlas != nil { return .white }
         let baseColor: Color = if isModifierKey {
             colorway.modLegendColor
         } else if isAccentKey {
@@ -91,7 +103,8 @@ extension OverlayKeycapView {
     }
 
     var backgroundColor: Color {
-        face.fill(isPressed: isPressed, isHoldActive: isHoldActive).color(colorway: colorway)
+        if let atlasPaint { return Color(hex: atlasPaint.base) }
+        return face.fill(isPressed: isPressed, isHoldActive: isHoldActive).color(colorway: colorway)
     }
 
     // MARK: - Glow (dynamic based on fade)

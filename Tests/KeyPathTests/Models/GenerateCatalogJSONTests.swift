@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 @testable import KeyPathAppKit
 import KeyPathRulesCore
@@ -6,9 +7,56 @@ import XCTest
 final class ExternalizedDataTests: XCTestCase {
     // MARK: - Colorway JSON
 
-    func test_colorwaysJSONLoadsCorrectly() {
-        let colorways = GMKColorway.all
-        XCTAssertEqual(colorways.count, 14, "Expected 14 colorways in catalog")
+    func test_colorwaysJSONLoadsCorrectly() throws {
+        XCTAssertEqual(Set(GMKColorway.all.map(\.id)).count, GMKColorway.all.count)
+        XCTAssertEqual(
+            Array(GMKColorway.picker.map(\.id)),
+            [
+                "default",
+                "olivia-light",
+                "botanical",
+                "mizu",
+                "nautilus",
+                "laser",
+                "carbon",
+                "pulse",
+                "oblivion",
+                "serika",
+                "bento",
+                "dots-dark",
+                "9009",
+                "modern-dolch",
+                "hyperfuse",
+                "dolch",
+                "skiidata",
+                "red-samurai",
+                "godspeed",
+                "taro",
+                "camping"
+            ]
+        )
+        for theme in GMKColorway.picker.dropFirst() {
+            let printStyle = try XCTUnwrap(theme.atlas)
+            for symbol in Set(printStyle.symbols.values) {
+                XCTAssertNotNil(NSImage(systemSymbolName: symbol, accessibilityDescription: nil), "\(theme.id) needs \(symbol)")
+            }
+            XCTAssertEqual(printStyle.secondary("Q"), ["laser", "bento", "serika"].contains(theme.id) ? "た" : nil)
+            XCTAssertEqual(theme.sourceURL?.hasPrefix("https://malpern.github.io/keyboard-photo-atlas/#"), true)
+            for color in [theme.alphaBase, theme.modBase, theme.accentBase, theme.alphaLegend, theme.modLegend, theme.accentLegend] + printStyle.overrides.values.flatMap({ [$0.base, $0.ink] }) {
+                XCTAssertNotNil(color.range(of: "^#[0-9a-fA-F]{6}$", options: .regularExpression), theme.id)
+            }
+        }
+        for (id, code, expected) in [
+            ("olivia-light", 49, "#e8bcae"), ("mizu", 36, "#fafafa"), ("9009", 53, "#d99c92"),
+            ("carbon", 96, "#ed6b21"), ("carbon", 122, "#575d5e"), ("nautilus", 123, "#1f2a44"),
+            ("hyperfuse", 123, "#532b72"), ("camping", 49, "#eee2d0")
+        ] {
+            XCTAssertEqual(GMKColorway.find(id: id)?.paint(code: UInt16(code), modifier: true)?.base, expected, id)
+        }
+        let dots = try XCTUnwrap(GMKColorway.find(id: "dots-dark"))
+        XCTAssertEqual(dots.paint(code: 56, modifier: true)?.ink, "#fac53d")
+        XCTAssertEqual(dots.paint(code: 36, modifier: true)?.ink, "#4fc491")
+        XCTAssertNil(GMKColorway.default.paint(code: 49, modifier: true))
     }
 
     func test_colorwayDefaultExists() {

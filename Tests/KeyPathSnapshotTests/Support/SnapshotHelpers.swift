@@ -288,7 +288,7 @@ class ScreenshotTestCase: XCTestCase {
         }
     }
 
-    private var requiredSnapshotDefaults: UserDefaults {
+    var requiredSnapshotDefaults: UserDefaults {
         guard let snapshotDefaults else {
             preconditionFailure("Snapshot defaults accessed before test setup")
         }

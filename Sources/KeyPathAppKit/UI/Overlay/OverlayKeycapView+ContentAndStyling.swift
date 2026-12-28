@@ -64,7 +64,7 @@ extension OverlayKeycapView {
             // Glow layers for dark mode backlight effect
             // Glow increases as keyboard fades out for ethereal effect
             // Skip glow when content is Color.clear (floating labels handle glow instead)
-            if isDarkMode, hasVisibleContent {
+            if isDarkMode, hasVisibleContent, atlasPaint == nil {
                 keyContent
                     .blur(radius: glowOuterRadius)
                     .opacity(glowOuterOpacity)
@@ -284,7 +284,7 @@ extension OverlayKeycapView {
         }
 
         // For dots legend style, describe the visual representation
-        if colorway.legendStyle == .dots {
+        if colorway.legendStyle == .dots, colorway.atlas == nil {
             let colorDescription = dotsColorAccessibilityDescription
             if let info = layerKeyInfo, !info.displayLabel.isEmpty, info.displayLabel != keyName {
                 return isModifierKey
@@ -388,6 +388,36 @@ extension OverlayKeycapView {
 
     @ViewBuilder
     var keyContent: some View {
+        if colorway.atlas != nil,
+           isLayerMode || isLauncherMode || hasLayerMapping || holdLabel != nil || customIcon != nil || zoneSubtitle != nil || tapHoldIdleLabel != nil || face
+           .isRemapped(isKeymapTransitioning: isKeymapTransitioning)
+        {
+            standardKeyContent
+        } else if colorway.atlas?.teaKeys?.contains(key.keyCode) == true {
+            TeaLegend()
+                .foregroundStyle(foregroundColor)
+                .frame(width: 18 * scale, height: 18 * scale)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if let symbol = colorway.atlas?.symbols[String(key.keyCode)] {
+            Image(systemName: symbol)
+                .font(.system(size: 13 * scale, weight: .medium))
+                .foregroundStyle(foregroundColor)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if let control = atlasControl {
+            Text(verbatim: control)
+                .font(.system(size: (key.layoutRole == .arrow ? 13 : 9) * scale, weight: .semibold))
+                .foregroundStyle(foregroundColor)
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
+                .padding(.horizontal, 3 * scale)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            printedKeyContent
+        }
+    }
+
+    @ViewBuilder
+    private var printedKeyContent: some View {
         // Check legend style first - dots overrides normal content for most keys
         switch colorway.legendStyle {
         case .dots:

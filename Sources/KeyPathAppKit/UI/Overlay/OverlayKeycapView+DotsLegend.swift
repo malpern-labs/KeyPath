@@ -7,7 +7,18 @@ extension OverlayKeycapView {
     var dotsLegendContent: some View {
         let config = colorway.dotsConfig ?? .default
 
-        if key.layoutRole == .functionKey {
+        if colorway.atlas != nil, key.keyCode == 49 {
+            Color.clear
+        } else if colorway.atlas != nil, key.layoutRole != .touchId, key.layoutRole != .functionKey {
+            if key.width >= 1.4, key.keyCode != 53 {
+                Capsule().fill(foregroundColor)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 8 * scale)
+                    .padding(.horizontal, 10 * scale)
+            } else {
+                dotShape(config: config, isModifier: false, sizeMultiplier: key.layoutRole == .arrow ? 0.7 : 1)
+            }
+        } else if key.layoutRole == .functionKey {
             functionKeyWithMappingContent
         } else if key.layoutRole == .touchId {
             touchIdContent
@@ -49,6 +60,7 @@ extension OverlayKeycapView {
 
     /// Calculate dot color based on key position and config
     func dotColorForCurrentKey(config: DotsLegendConfig) -> Color {
+        if colorway.atlas != nil { return foregroundColor }
         let fallbackColor = isModifierKey ? colorway.modLegendColor : colorway.alphaLegendColor
         return config.dotColor(forColumn: Int(key.x), totalColumns: Int(layoutTotalWidth), fallbackColor: fallbackColor)
     }
