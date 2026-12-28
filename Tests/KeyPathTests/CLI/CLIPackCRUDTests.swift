@@ -245,6 +245,48 @@ final class CLIPackCRUDTests: XCTestCase {
 
     // MARK: - installPack / uninstallPack
 
+    func testQuickLauncherAsksInTheTerminalBeforeChangingCustomCaps() async throws {
+        let store = RuleCollectionStore(fileURL: tempDir.appendingPathComponent("RuleCollections.json"))
+        var caps = try XCTUnwrap(RuleCollectionCatalog().defaultCollections().first { $0.id == RuleCollectionIdentifier.capsLockRemap })
+        caps.isEnabled = true
+        caps.configuration = .tapHoldPicker(TapHoldPickerConfig(
+            inputKey: "caps", tapOptions: caps.configuration.tapHoldPickerConfig?.tapOptions ?? [],
+            holdOptions: caps.configuration.tapHoldPickerConfig?.holdOptions ?? [],
+            selectedTapOutput: "bspc", selectedHoldOutput: "hyper"
+        ))
+        try await store.saveCollections([caps])
+        let launcher = PackRegistry.launcher.id
+        for preview in [true, false] {
+            do {
+                _ = try await facade.installPack(nameOrId: launcher, dryRun: preview)
+                XCTFail("The command must surface the settings decision")
+            } catch let issue as CLIPackNeedsChoice {
+                XCTAssertEqual(issue.fix, .keepSettings)
+            }
+            let record = await installedPacks.record(for: launcher)
+            XCTAssertNil(record)
+        }
+        let installed = try await facade.installPack(nameOrId: launcher, resolving: .keepSettings)
+        XCTAssertEqual(installed.action, "installed")
+        let current = try await store.loadForMutation()
+        XCTAssertEqual(current.first { $0.id == caps.id }?.configuration, caps.configuration)
+        for preview in [true, false] {
+            do {
+                _ = try await facade.uninstallPack(nameOrId: launcher, dryRun: preview)
+                XCTFail("Uninstall must also surface the choice")
+            } catch let issue as CLIPackNeedsChoice {
+                XCTAssertEqual(issue.fix, .keepSettings)
+            }
+        }
+        let preview = try await facade.uninstallPack(nameOrId: launcher, keepSettings: true, dryRun: true)
+        XCTAssertEqual(preview.action, "would-uninstall")
+        let remaining = await installedPacks.record(for: launcher)
+        XCTAssertNotNil(remaining)
+        _ = try await facade.uninstallPack(nameOrId: launcher, keepSettings: true)
+        let final = try await store.loadForMutation()
+        XCTAssertEqual(final.first { $0.id == caps.id }?.configuration, caps.configuration)
+    }
+
     func testInstallAndUninstallRoundTrip() async throws {
         try await ensureUninstalled(testPackID)
 

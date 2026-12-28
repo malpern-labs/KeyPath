@@ -135,6 +135,8 @@ keypath-cli pack list                 # List available packs
 keypath-cli pack show vim-navigation  # Show pack details
 keypath-cli pack install vim-navigation  # Install a pack
 keypath-cli pack uninstall vim-navigation  # Uninstall
+# If asked about customized settings, keep them without a dialog
+keypath-cli pack install quick-launcher --keep-settings --apply
 keypath-cli pack configure home-row-mods --setting holdTimeout=180 --apply  # Change a setting
 ```
 

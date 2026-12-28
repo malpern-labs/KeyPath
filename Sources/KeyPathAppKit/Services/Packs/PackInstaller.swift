@@ -19,11 +19,11 @@ public final class PackInstaller {
     }
 
     private let applyManagedDefault: (@MainActor () -> Bool)?
-    private let restoreManagedDefaults: (@MainActor () -> Bool)?
+    private let restoreManagedDefaults: (@MainActor (String) throws -> Bool)?
 
     init(
         applyManagedDefault: (@MainActor () -> Bool)? = nil,
-        restoreManagedDefaults: (@MainActor () -> Bool)? = nil
+        restoreManagedDefaults: (@MainActor (String) throws -> Bool)? = nil
     ) {
         self.applyManagedDefault = applyManagedDefault
         self.restoreManagedDefaults = restoreManagedDefaults
@@ -1202,6 +1202,13 @@ public final class PackInstaller {
         }
     }
 
+    static func needsSettingsChoice(_ managed: ManagedCollectionDefault, current: RuleCollection,
+                                    catalogConfiguration: RuleCollectionConfiguration?) -> Bool
+    {
+        guard current.isEnabled, let recommended = managed.defaultConfiguration else { return false }
+        return current.configuration != recommended && current.configuration != catalogConfiguration
+    }
+
     private func shouldApplyManagedDefault(
         _ managed: ManagedCollectionDefault,
         to existingCollection: RuleCollection,
@@ -1210,10 +1217,8 @@ public final class PackInstaller {
         policy: ManagedDefaultInstallPolicy
     ) -> Bool {
         guard policy == .promptWhenCustomized,
-              existingCollection.isEnabled,
-              let recommended = managed.defaultConfiguration,
-              existingCollection.configuration != recommended,
-              existingCollection.configuration != catalogConfiguration
+              Self.needsSettingsChoice(managed, current: existingCollection, catalogConfiguration: catalogConfiguration),
+              let recommended = managed.defaultConfiguration
         else {
             return true
         }
@@ -1235,6 +1240,16 @@ public final class PackInstaller {
     ) -> Bool? {
         guard let decision, collection.isEnabled, collection.configuration == decision.previousConfiguration else { return nil }
         return decision.useRecommended
+    }
+
+    /// Check the same snapshot and choices as uninstall, on a local copy.
+    func previewManagedRemoval(pack: Pack, manager: RuleCollectionsManager, installed: InstalledPackRecord?) throws {
+        var copy = manager.ruleCollections
+        try restoreOrKeepOnUninstall(
+            pack: pack, collections: &copy,
+            configDirectory: URL(fileURLWithPath: manager.configurationService.configDirectory, isDirectory: true),
+            installedSnapshot: installed?.managedCollectionSnapshot
+        )
     }
 
     @discardableResult
@@ -1298,7 +1313,7 @@ public final class PackInstaller {
         let shouldRestore: Bool = if !userModified {
             true
         } else if let restoreManagedDefaults {
-            restoreManagedDefaults()
+            try restoreManagedDefaults(pack.name)
         } else {
             PackSettingsPrompts.restorePrevious(packName: pack.name, diffs: allDiffs)
         }
