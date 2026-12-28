@@ -27502,6 +27502,7 @@
       }
     },
     "OFF" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -27555,6 +27556,7 @@
       }
     },
     "ON" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {

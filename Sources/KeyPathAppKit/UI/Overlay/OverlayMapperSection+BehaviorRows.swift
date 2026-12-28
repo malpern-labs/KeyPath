@@ -45,6 +45,9 @@ struct MapperBehaviorRows: Equatable {
 
     let rows: [Row]
     let additions: [Addition]
+    /// The row being edited. Tap when the row asked for is a draft that cannot be added
+    /// any more, as after the rule it built on was removed outside the editor.
+    let selected: Kind
 
     /// - Parameters:
     ///   - tap: what a single tap sends (the key itself when unchanged)
@@ -67,9 +70,19 @@ struct MapperBehaviorRows: Equatable {
         }
         if let blocked {
             self.rows = rows
+            self.selected = .tap
             additions = [Kind.hold, .multiTap(2), .multiTap(3)].map { Addition(kind: $0, unavailableReason: blocked) }
             return
         }
+        let hasHoldSaved = !hold.isEmpty
+        let hasMultiTapSaved = !doubleTap.isEmpty || !tripleTap.isEmpty
+        let selected: Kind = switch selected {
+        case .hold where hold.isEmpty && hasMultiTapSaved: .tap
+        case .multiTap(2) where doubleTap.isEmpty && hasHoldSaved: .tap
+        case .multiTap(3) where tripleTap.isEmpty && (hasHoldSaved || doubleTap.isEmpty): .tap
+        default: selected
+        }
+        self.selected = selected
         if !hold.isEmpty || selected == .hold {
             rows.append(Row(kind: .hold, action: hold))
         }
@@ -204,6 +217,12 @@ extension OverlayMapperSection {
             isAppScoped: viewModel.selectedAppCondition != nil,
             hasMacroOrCombo: viewModel.macroBehavior?.isValid == true || viewModel.advancedBehavior.hasValidCombo
         )
+    }
+
+    /// After the saved rule changed under the editor, stop editing a row that is gone.
+    func leaveUnavailableDraft() {
+        guard !isAnyRecordingActive else { return }
+        selectBehavior(behaviorRows.selected)
     }
 
     func selectBehavior(_ kind: MapperBehaviorRows.Kind) {
