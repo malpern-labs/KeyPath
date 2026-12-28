@@ -19,6 +19,7 @@ enum FirstSuccessOnboardingPresentationSource: Equatable, Sendable {
 @MainActor
 final class FirstSuccessOnboardingWindowController: NSWindowController {
     private static var currentController: FirstSuccessOnboardingWindowController?
+    private var music: TourMusic?
     private let actionCoordinator: FirstSuccessOnboardingActionCoordinator
 
     static var isPresented: Bool {
@@ -147,7 +148,30 @@ final class FirstSuccessOnboardingWindowController: NSWindowController {
 
         self.actionCoordinator = actionCoordinator
         super.init(window: window)
-        window.contentViewController = NSHostingController(rootView: dialog)
+        let tour = KeyPathTour(
+            lessons: dialog,
+            navigationEnabled: kanataViewModel?.underlyingManager.rulesManager.ruleCollections.contains {
+                $0.id == RuleCollectionIdentifier.vimNavigation && $0.isEnabled
+            } ?? false,
+            defaults: .standard, previewOnly: Self.usesNonMutatingVisualPreviewActions()
+        ) {
+            if Self.usesNonMutatingVisualPreviewActions() { return }
+            guard let kanataViewModel else { throw CocoaError(.featureUnsupported) }
+            let manager = kanataViewModel.underlyingManager
+            let rules = manager.rulesManager
+            if rules.ruleCollections.contains(where: { $0.id == RuleCollectionIdentifier.vimNavigation && $0.isEnabled }) { return }
+            _ = try await PackInstaller.shared.install(
+                PackRegistry.vimNavigation, autoResolveCollectionConflicts: false,
+                manager: rules, reloadHandler: {
+                    await manager.applyPersistedRuleChanges(recoverStoppedRuntime: true)
+                }, admission: .checked
+            )
+        }
+        let soundtrack = Self.usesNonMutatingVisualPreviewActions() ? nil : TourMusic(defaults: .standard)
+        music = soundtrack
+        window.contentViewController = NSHostingController(rootView: tour.overlay(alignment: .topTrailing) {
+            if let soundtrack { TourMusicControls(music: soundtrack).environment(\.colorScheme, .dark) }
+        })
         window.delegate = self
         actionCoordinator.actionStateDidChange = { [weak window] isActionInFlight in
             window?.standardWindowButton(.closeButton)?.isEnabled = !isActionInFlight
@@ -829,7 +853,16 @@ extension FirstSuccessOnboardingWindowController: NSWindowDelegate {
         return true
     }
 
+    func windowDidBecomeKey(_: Notification) {
+        music?.focus(true)
+    }
+
+    func windowDidResignKey(_: Notification) {
+        music?.focus(false)
+    }
+
     func windowWillClose(_: Notification) {
+        music?.focus(false)
         let overlay = LiveKeyboardOverlayController.shared
         overlay.resetSettingsAutoHideGuard()
         overlay.setOnboardingCompleted(true)

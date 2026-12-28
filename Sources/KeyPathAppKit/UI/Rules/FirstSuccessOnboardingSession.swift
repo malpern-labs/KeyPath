@@ -280,8 +280,12 @@ final class FirstSuccessOnboardingActionCoordinator {
         self.session = session
     }
 
+    var installingNavigation = false {
+        didSet { actionStateDidChange?(installingNavigation || isActionInFlight) }
+    }
+
     var canDismiss: Bool {
-        !isActionInFlight && !session.isApplying
+        !installingNavigation && !isActionInFlight && !session.isApplying
     }
 
     var buttonState: FirstSuccessOnboardingButtonState {

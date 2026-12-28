@@ -1,0 +1,67 @@
+@testable import KeyPathAppKit
+import XCTest
+
+@MainActor
+final class KeyPathTourStyleTests: XCTestCase {
+    func testTourStyleDoesNotOverwriteAnExistingChoiceOnReplay() throws {
+        let name = "KeyPathTourStyleTests.\(UUID().uuidString)"
+        let store = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { store.removePersistentDomain(forName: name) }
+        let key = "overlayColorwayId"
+        let options = GMKColorway.picker.filter { $0.atlas != nil }
+        XCTAssertEqual(options.count, 20)
+        var tour = TourStyle(defaults: store)
+        XCTAssertEqual(tour.selection, "olivia-light")
+        XCTAssertNil(store.string(forKey: key))
+        tour.commit(to: store)
+        XCTAssertEqual(store.string(forKey: key), "olivia-light")
+        for style in GMKColorway.all {
+            tour = TourStyle(defaults: store)
+            tour.selection = style.id
+            tour.commit(to: store)
+            XCTAssertEqual(store.string(forKey: key), style.id)
+            XCTAssertEqual(TourStyle(defaults: store).selection, style.id)
+        }
+        store.set("future-style", forKey: key)
+        tour = TourStyle(defaults: store)
+        tour.commit(to: store)
+        XCTAssertEqual(store.string(forKey: key), "future-style")
+    }
+
+    func testAllAtlasTilesAndPracticeControls() {
+        for style in GMKColorway.picker where style.atlas != nil {
+            XCTAssertNotNil(KeyPathAppKitResources.url(forResource: "tour-" + style.id, withExtension: "png"), style.name)
+        }
+        var exercise = TourExercise()
+        exercise.tap(0)
+        XCTAssertEqual(exercise.status, "h")
+        exercise.arrows = true
+        for key in [3, 3, 2] {
+            exercise.tap(key)
+        }
+        XCTAssertTrue(exercise.won)
+        let coordinator = FirstSuccessOnboardingActionCoordinator()
+        coordinator.installingNavigation = true
+        XCTAssertFalse(coordinator.canDismiss)
+        coordinator.installingNavigation = false
+        XCTAssertTrue(coordinator.canDismiss)
+    }
+
+    func testTourMusicKeepsMuteAcrossTracksAndReopening() throws {
+        let name = "KeyPathTourMusic.\(UUID().uuidString)"
+        let store = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { store.removePersistentDomain(forName: name) }
+        let music = TourMusic(defaults: store)
+        XCTAssertFalse(music.muted)
+        music.toggle()
+        for index in TourMusic.titles.indices {
+            music.choose(index)
+            XCTAssertFalse(music.failed)
+            XCTAssertEqual(music.selected, index)
+            XCTAssertTrue(music.muted)
+        }
+        let reopened = TourMusic(defaults: store)
+        XCTAssertTrue(reopened.muted)
+        XCTAssertEqual(reopened.selected, 3)
+    }
+}

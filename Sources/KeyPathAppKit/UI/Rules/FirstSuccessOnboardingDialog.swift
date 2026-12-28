@@ -324,6 +324,13 @@ struct FirstSuccessOnboardingDialog: View {
         _launcherChoice = State(initialValue: launcherChoice)
     }
 
+    private var returnToIntroduction: (() -> Void)?
+    func withIntroduction(_ action: @escaping () -> Void) -> Self {
+        var dialog = self
+        dialog.returnToIntroduction = action
+        return dialog
+    }
+
     private var session: FirstSuccessOnboardingSession {
         actionCoordinator.session
     }
@@ -409,7 +416,19 @@ struct FirstSuccessOnboardingDialog: View {
 
     private var dialogContent: some View {
         VStack(spacing: 0) {
-            FirstSuccessProgressHeader(step: session.step)
+            if returnToIntroduction != nil {
+                HStack {
+                    Text("\(session.step.ordinal + 2) of \(FirstSuccessOnboardingSession.Step.allCases.count + 2)", bundle: KeyPathAppKitResources.bundle)
+                        .font(.callout).foregroundStyle(.secondary).accessibilityIdentifier("first-success-onboarding-progress")
+                    Spacer()
+                    if session.step == .rules {
+                        Button("Discover Mechanical Keyboards") { TourDiscover.show() }
+                            .accessibilityIdentifier("tour-discover").padding(.trailing, 260)
+                    }
+                }.padding(.horizontal, 42).frame(minHeight: 68).offset(y: 10)
+            } else {
+                FirstSuccessProgressHeader(step: session.step)
+            }
             FirstSuccessSeparator(horizontalInset: 36)
 
             FirstSuccessJourneyContent(
@@ -444,7 +463,7 @@ struct FirstSuccessOnboardingDialog: View {
                         comment: "Button that returns to the previous first-success lesson."
                     ),
                     action: goBack,
-                    isEnabled: actionCoordinator.buttonState.backEnabled
+                    isEnabled: actionCoordinator.buttonState.backEnabled || (returnToIntroduction != nil && actionCoordinator.canDismiss)
                 ),
                 primary: .init(
                     title: primaryTitle,
@@ -590,7 +609,8 @@ struct FirstSuccessOnboardingDialog: View {
     }
 
     private func goBack() {
-        actionCoordinator.moveBack()
+        if session.step == .capsLock, actionCoordinator.canDismiss { returnToIntroduction?() }
+        else { actionCoordinator.moveBack() }
     }
 
     private func skipTour() {

@@ -3466,6 +3466,9 @@
         }
       }
     },
+    "←, ↑, H or K" : {
+
+    },
     "→" : {
       "localizations" : {
         "en" : {
@@ -4496,6 +4499,12 @@
         }
       }
     },
+    "60%" : {
+
+    },
+    "75%" : {
+
+    },
     "150 ms · Fastest fallback; requires the most precise press" : {
       "localizations" : {
         "ja" : {
@@ -4567,6 +4576,12 @@
           }
         }
       }
+    },
+    "A bump under your finger" : {
+
+    },
+    "A bump you can hear" : {
+
     },
     "A capital I: hold A and tap I." : {
 
@@ -4674,6 +4689,9 @@
     "A layer already uses this shortcut’s private name." : {
 
     },
+    "A layer gives keys a second job. Try the letters, then switch to arrows and move the dot to the star." : {
+
+    },
     "A layer key that also does something else cannot be imported" : {
 
     },
@@ -4706,6 +4724,9 @@
           }
         }
       }
+    },
+    "A mechanism inside the switch makes a distinct click as you press through the bump." : {
+
     },
     "A mistaken or malicious script runs unchecked" : {
       "extractionState" : "stale",
@@ -8003,6 +8024,9 @@
     "Browse all 100 keysets" : {
 
     },
+    "Browse all 100 keysets ↗" : {
+
+    },
     "Browse Applications Folder..." : {
       "localizations" : {
         "ja" : {
@@ -9052,6 +9076,9 @@
     "Change Action…" : {
 
     },
+    "Change how your Mac keyboard looks and works." : {
+
+    },
     "Change in System Settings" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -10023,6 +10050,12 @@
         }
       }
     },
+    "Choose your overlay" : {
+
+    },
+    "Choose your style." : {
+
+    },
     "Choose..." : {
       "localizations" : {
         "ja" : {
@@ -10664,6 +10697,9 @@
         }
       }
     },
+    "Clicky" : {
+
+    },
     "Clicky, loud" : {
       "localizations" : {
         "ja" : {
@@ -11070,6 +11106,9 @@
           }
         }
       }
+    },
+    "Compact. Arrows and function keys usually live on a layer." : {
+
     },
     "Compare Overlay Keyboards (Prototype)…" : {
 
@@ -13076,6 +13115,9 @@
         }
       }
     },
+    "Dedicated arrows and a function row, without a number pad." : {
+
+    },
     "Deep, thocky" : {
       "localizations" : {
         "ja" : {
@@ -13595,6 +13637,9 @@
         }
       }
     },
+    "Designers pick the colors, lettering and symbols for a set of keycaps. Fans often order together in a group buy before production begins. Delivery can take months. KeyPath lets you try the look on your own screen." : {
+
+    },
     "Destination already exists: %@" : {
       "localizations" : {
         "ja" : {
@@ -14002,6 +14047,15 @@
           }
         }
       }
+    },
+    "Discover mechanical keyboards" : {
+
+    },
+    "Discover Mechanical Keyboards" : {
+
+    },
+    "Discover Mechanical Keyboards…" : {
+
     },
     "dismiss" : {
       "localizations" : {
@@ -14975,6 +15029,9 @@
         }
       }
     },
+    "Enable Vim Navigation" : {
+
+    },
     "enabled" : {
       "localizations" : {
         "ja" : {
@@ -15071,6 +15128,9 @@
       }
     },
     "End Practice" : {
+
+    },
+    "End Practice (Esc)" : {
 
     },
     "end word" : {
@@ -17190,6 +17250,9 @@
     "Full screen" : {
 
     },
+    "Full size" : {
+
+    },
     "Full Vim Modes" : {
       "localizations" : {
         "ja" : {
@@ -17707,6 +17770,9 @@
           }
         }
       }
+    },
+    "H moves left, J down, K up and L right." : {
+
     },
     "H=Left, L=Right, Y/U/B/N corners" : {
       "localizations" : {
@@ -19095,6 +19161,9 @@
           }
         }
       }
+    },
+    "How much desk space?" : {
+
     },
     "How to add Login Items:" : {
       "extractionState" : "stale",
@@ -21464,6 +21533,9 @@
         }
       }
     },
+    "Keep your fingers on the home row." : {
+
+    },
     "Keep your mappings available when you log in to your Mac." : {
       "localizations" : {
         "ja" : {
@@ -22711,6 +22783,9 @@
         }
       }
     },
+    "KeyPath previews illustrate styles. Links open in your browser." : {
+
+    },
     "KeyPath Ready" : {
       "localizations" : {
         "ja" : {
@@ -22840,6 +22915,9 @@
           }
         }
       }
+    },
+    "KeyPath shows your keys and shortcuts on screen. Continue saves this style to your overlay." : {
+
     },
     "KeyPath superpowers: remap Caps Lock with different actions for taps and holds, arrows on the home row, tile windows without the mouse, launch anything from a key" : {
       "localizations" : {
@@ -24164,6 +24242,9 @@
           }
         }
       }
+    },
+    "Linear" : {
+
     },
     "Link %@" : {
 
@@ -29777,6 +29858,9 @@
     "Practice Again" : {
 
     },
+    "Practice arrows" : {
+
+    },
     "Practice key %@" : {
       "localizations" : {
         "ja" : {
@@ -29829,6 +29913,9 @@
           }
         }
       }
+    },
+    "Practice with Keyboard" : {
+
     },
     "Prefer letters" : {
       "localizations" : {
@@ -29920,6 +30007,9 @@
         }
       }
     },
+    "Press A" : {
+
+    },
     "Press a few vim keys (h, j, k, l) to populate your stats. Insights will sharpen as you go." : {
       "localizations" : {
         "ja" : {
@@ -29979,6 +30069,9 @@
           }
         }
       }
+    },
+    "Press A to see a silent switch demo, then compare keyboard sizes." : {
+
     },
     "Press and hold this key. Then try a quick tap." : {
       "localizations" : {
@@ -30123,6 +30216,9 @@
           }
         }
       }
+    },
+    "Press the illustrated switch" : {
+
     },
     "Press the same key twice within %lld ms. Hold the second press to repeat the letter instead of starting a shortcut." : {
       "localizations" : {
@@ -32523,6 +32619,9 @@
         }
       }
     },
+    "Resistance" : {
+
+    },
     "Resize" : {
 
     },
@@ -32903,6 +33002,9 @@
         }
       }
     },
+    "Return, →, ↓, L or J" : {
+
+    },
     "Returns the currently active keyboard layer." : {
       "localizations" : {
         "ja" : {
@@ -33115,6 +33217,9 @@
           }
         }
       }
+    },
+    "Room for navigation keys and a separate number pad." : {
+
     },
     "Rotate Clockwise" : {
       "localizations" : {
@@ -34385,6 +34490,9 @@
         }
       }
     },
+    "See all 20 styles" : {
+
+    },
     "See what else is possible" : {
       "localizations" : {
         "en" : {
@@ -34400,6 +34508,9 @@
           }
         }
       }
+    },
+    "See what goes into a keyboard, from the switch under each key to the letters on top." : {
+
     },
     "See what your keyboard is actually doing" : {
       "localizations" : {
@@ -36204,6 +36315,9 @@
         }
       }
     },
+    "Size" : {
+
+    },
     "sk-ant-..." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -36306,6 +36420,9 @@
           }
         }
       }
+    },
+    "Smooth from top to bottom" : {
+
     },
     "Smooth linear" : {
       "localizations" : {
@@ -36831,6 +36948,9 @@
     "Start with a group" : {
 
     },
+    "Start with a size you like. Check which switches and keycaps fit before you buy." : {
+
+    },
     "Start with your Leader key, then type a path. With the Navigation preset, press N then H to move left. Pause to see the next keys." : {
       "localizations" : {
         "ja" : {
@@ -37336,6 +37456,9 @@
         }
       }
     },
+    "Switch" : {
+
+    },
     "Switch direction" : {
 
     },
@@ -37829,6 +37952,9 @@
 
     },
     "Tabs" : {
+
+    },
+    "Tactile" : {
 
     },
     "Tactile bump" : {
@@ -39382,6 +39508,9 @@
       }
     },
     "The shortcut list is off, so the full shortcuts won’t appear when you open the menu." : {
+
+    },
+    "The spring pushes back steadily as you press. There’s no bump along the way." : {
 
     },
     "The standard French keyboard layout used in France and Belgium." : {
@@ -42228,6 +42357,9 @@
         }
       }
     },
+    "Use KeyPath Default" : {
+
+    },
     "Use KeyPath's Installation Wizard to install Kanata automatically" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -42788,6 +42920,9 @@
         }
       }
     },
+    "Vim Navigation is enabled in KeyPath" : {
+
+    },
     "Vim terms" : {
       "comment" : "Vim key-name style: Vim's own words",
       "localizations" : {
@@ -43061,6 +43196,9 @@
         }
       }
     },
+    "Want this outside practice? Hold your Leader key for arrows and other Vim shortcuts." : {
+
+    },
     "warning" : {
       "comment" : "VoiceOver status value",
       "localizations" : {
@@ -43305,6 +43443,9 @@
           }
         }
       }
+    },
+    "What’s under a key?" : {
+
     },
     "When a layer is active" : {
       "localizations" : {
@@ -43899,6 +44040,9 @@
         }
       }
     },
+    "You feel a small rise and drop in resistance as the key registers." : {
+
+    },
     "You finished %lld of %lld exercises. Continue picks up at the next one." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -44043,6 +44187,9 @@
           }
         }
       }
+    },
+    "You reached the star!" : {
+
     },
     "You spend a lot of time in Keyboard-strategy apps" : {
       "localizations" : {
@@ -44341,6 +44488,9 @@
         }
       }
     },
+    "Your first mechanical keyboard." : {
+
+    },
     "Your hold shortcut stays Hyper" : {
       "localizations" : {
         "en" : {
@@ -44417,6 +44567,9 @@
         }
       }
     },
+    "Your keyboard, reimagined." : {
+
+    },
     "Your keyboard’s normal media controls remain managed by macOS." : {
       "localizations" : {
         "ja" : {
@@ -44450,6 +44603,9 @@
       }
     },
     "Your Leader key is the starting key for KeyPath layers." : {
+
+    },
+    "Your letters will appear here" : {
 
     },
     "Your local rules stay in place unless you select an update. Applying an update creates a restorable backup first." : {

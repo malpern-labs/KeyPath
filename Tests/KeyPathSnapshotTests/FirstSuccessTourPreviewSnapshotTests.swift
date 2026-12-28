@@ -6,6 +6,15 @@ import XCTest
 /// Capture the composed tour, including the copy column, footer, and app label.
 @MainActor
 final class FirstSuccessTourPreviewSnapshotTests: ScreenshotTestCase {
+    func testKeyPathIntroduction() {
+        requiredSnapshotDefaults.removeObject(forKey: "overlayColorwayId")
+        let tour = KeyPathTour(lessons: FirstSuccessTourPreviewModel().dialog(), navigationEnabled: false,
+                               defaults: requiredSnapshotDefaults, previewOnly: true, enableNavigation: {})
+        assertScreenshot(of: tour, size: CGSize(width: 1120, height: 720), named: "keypath-welcome")
+        let picker = TourStyleSheet(choice: .constant(TourStyle(defaults: requiredSnapshotDefaults)))
+        assertScreenshot(of: picker, size: CGSize(width: 820, height: 575), named: "keypath-styles")
+    }
+
     func testComposedTourPages() {
         FeatureFlags.$testOverrides.withValue(.init()) {
             FeatureFlags.setKeyboardStageRendererPreference(.swiftUI)

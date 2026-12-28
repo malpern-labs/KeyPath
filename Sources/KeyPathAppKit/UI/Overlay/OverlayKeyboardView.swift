@@ -131,9 +131,12 @@ struct OverlayKeyboardView: View {
     /// Selected colorway ID from user preferences
     @AppStorage("overlayColorwayId") private var selectedColorwayId: String = GMKColorway.default.id
 
+    /// Overrides only this preview, never the user’s active keyboard.
+    var previewColorway: GMKColorway?
+
     /// The active GMK colorway
     private var activeColorway: GMKColorway {
-        GMKColorway.find(id: selectedColorwayId) ?? .default
+        previewColorway ?? GMKColorway.find(id: selectedColorwayId) ?? .default
     }
 
     /// Size of a standard 1u key in points
