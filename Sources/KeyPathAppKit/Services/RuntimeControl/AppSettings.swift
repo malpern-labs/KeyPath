@@ -94,8 +94,6 @@ extension AppSettings {
                    [("keyboard", .overlayOnly), ("shortcut-list", .hudOnly), ("both", .both), ("off", .none)]),
             choice("key-labels", "How special keys are labeled on the on-screen keyboard", in: preferences, \.keyLabelStyle,
                    [("automatic", .automatic), ("symbols", .symbols), ("words", .text)]),
-            choice("unused-keys", "How keys the layer doesn't use look", in: preferences, \.unmappedLayerKeyStyle,
-                   [("normal", .baseLayer), ("dimmed", .dimmed), ("faded", .faded), ("outlined", .outlined), ("blank", .blank)]),
             choice("layer-key-labels", "How keys a layer uses are labeled (prototype)", in: preferences, \.layerKeyLabelStyle,
                    [("today", .today), ("corner-letter", .cornerLetter), ("layer-icon", .layerIcon)]),
             choice("action-labels", "Labels on keys with several actions", in: preferences, \.overlayHidesActionLegends,

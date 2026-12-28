@@ -40,7 +40,6 @@ final class PreferencesServicePersistenceTests: XCTestCase {
         "KeyPath.Neovim.ReferenceTopics",
         "KeyPath.Neovim.ReferenceTopicsVersion",
         "KeyPath.Display.KeyLabelStyle",
-        "KeyPath.Overlay.UnmappedLayerKeyStyle",
         "KeyPath.Education.OverlayHiddenHintShowCount",
         "KeyPath.Overlay.SuppressedBundleIDs",
         "KeyPath.Overlay.Opacity",
@@ -85,7 +84,6 @@ final class PreferencesServicePersistenceTests: XCTestCase {
             writer.verboseKanataLogging = false
             writer.accessibilityTestMode = true
             writer.keyLabelStyle = .text
-            writer.unmappedLayerKeyStyle = .dimmed
             writer.leaderKeyPreference = leader
             writer.overlayHiddenHintShowCount = 3
             writer.overlaySuppressedBundleIDs = Set(["com.example.Editor", "com.example.Terminal"])
@@ -105,7 +103,6 @@ final class PreferencesServicePersistenceTests: XCTestCase {
             XCTAssertFalse(loaded.verboseKanataLogging)
             XCTAssertTrue(loaded.accessibilityTestMode)
             XCTAssertEqual(loaded.keyLabelStyle, .text)
-            XCTAssertEqual(loaded.unmappedLayerKeyStyle, .dimmed)
             XCTAssertEqual(loaded.leaderKeyPreference, leader)
             XCTAssertEqual(loaded.overlayHiddenHintShowCount, 3)
             XCTAssertEqual(loaded.overlaySuppressedBundleIDs, Set(["com.example.Editor", "com.example.Terminal"]))
@@ -140,7 +137,6 @@ final class PreferencesServicePersistenceTests: XCTestCase {
     func testLoadFallsBackForInvalidStoredEnumsAndLeaderPreference() {
         withPreservedDefaults {
             defaults.set("emoji", forKey: "KeyPath.Display.KeyLabelStyle")
-            defaults.set("invisible", forKey: "KeyPath.Overlay.UnmappedLayerKeyStyle")
             defaults.set("drawer", forKey: "KeyPath.ContextHUD.DisplayMode")
             defaults.set("doubleTap", forKey: "KeyPath.ContextHUD.TriggerMode")
             defaults.set("instant", forKey: "KeyPath.ContextHUD.HoldDelayPreset")
@@ -151,7 +147,6 @@ final class PreferencesServicePersistenceTests: XCTestCase {
             let prefs = makePreferences()
 
             XCTAssertEqual(prefs.keyLabelStyle, .automatic)
-            XCTAssertEqual(prefs.unmappedLayerKeyStyle, .baseLayer)
             XCTAssertEqual(prefs.contextHUDDisplayMode, .none)
             XCTAssertEqual(prefs.contextHUDTriggerMode, .holdToShow)
             XCTAssertEqual(prefs.contextHUDHoldDelayPreset, .long)

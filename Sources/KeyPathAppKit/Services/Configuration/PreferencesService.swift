@@ -39,16 +39,13 @@ public enum UnmappedLayerKeyStyle: String, CaseIterable, Sendable {
     /// Dim unmapped keys to a dark keycap with a plain single label, so the
     /// layer's actual mappings stand out.
     case dimmed
-    /// Prototype: the base-layer look at reduced strength.
+    /// The look KeyPath uses: the base-layer look at reduced strength, so the
+    /// layer's keys stand out and every legend is still there.
     case faded
     /// Prototype: no fill, a thin outline and a quiet label.
     case outlined
     /// Prototype: a dark keycap with nothing on it.
     case blank
-
-    /// The looks offered in Settings. The rest are prototypes, chosen in the
-    /// overlay comparison window or with `keypath-cli settings`.
-    public static let shipped: [UnmappedLayerKeyStyle] = [.baseLayer, .dimmed]
 
     /// Whether an unused key keeps its base-layer legends.
     public var keepsBaseLook: Bool {
@@ -250,13 +247,11 @@ final class PreferencesService: Sendable {
         }
     }
 
-    /// How unmapped keys render on non-base layers (base-layer style vs dimmed).
-    var unmappedLayerKeyStyle: UnmappedLayerKeyStyle {
-        didSet {
-            defaults.set(unmappedLayerKeyStyle.rawValue, forKey: Keys.unmappedLayerKeyStyle)
-            AppLogger.shared.log("🎨 [Preferences] unmappedLayerKeyStyle = \(unmappedLayerKeyStyle.rawValue)")
-        }
-    }
+    /// How unmapped keys render on non-base layers. Always faded: it was a
+    /// setting (Normal or Dimmed) until one look was chosen on 2026-12-27, and an
+    /// old stored choice is ignored. Only the overlay comparison window and tests
+    /// change it, for as long as the app runs.
+    var unmappedLayerKeyStyle = UnmappedLayerKeyStyle.faded
 
     /// Prototype: how mapped keys on a layer are labeled.
     var layerKeyLabelStyle: LayerKeyLabelStyle {
@@ -490,7 +485,6 @@ final class PreferencesService: Sendable {
         static let neovimReferenceTopics = "KeyPath.Neovim.ReferenceTopics"
         static let neovimReferenceTopicsVersion = "KeyPath.Neovim.ReferenceTopicsVersion"
         static let keyLabelStyle = "KeyPath.Display.KeyLabelStyle"
-        static let unmappedLayerKeyStyle = "KeyPath.Overlay.UnmappedLayerKeyStyle"
         static let layerKeyLabelStyle = "KeyPath.Overlay.LayerKeyLabelStyle"
         static let overlayOpacity = "KeyPath.Overlay.Opacity"
         static let overlayHidesActionLegends = "KeyPath.Overlay.HidesActionLegends"
@@ -513,7 +507,6 @@ final class PreferencesService: Sendable {
             static let verboseKanataLogging = false // Release builds favor smaller logs
         #endif
         static let keyLabelStyle = KeyLabelStyle.automatic
-        static let unmappedLayerKeyStyle = UnmappedLayerKeyStyle.baseLayer
         static let overlayOpacity = 1.0
         static let overlayFadesWhenIdle = true
         static let accessibilityTestMode = false
@@ -563,10 +556,6 @@ final class PreferencesService: Sendable {
             ?? Defaults.keyLabelStyle.rawValue
         keyLabelStyle = KeyLabelStyle(rawValue: keyLabelStyleString) ?? Defaults.keyLabelStyle
 
-        // Unmapped-key rendering on non-base layers
-        let unmappedLayerKeyStyleString = defaults.string(forKey: Keys.unmappedLayerKeyStyle)
-            ?? Defaults.unmappedLayerKeyStyle.rawValue
-        unmappedLayerKeyStyle = UnmappedLayerKeyStyle(rawValue: unmappedLayerKeyStyleString) ?? Defaults.unmappedLayerKeyStyle
         layerKeyLabelStyle = defaults.string(forKey: Keys.layerKeyLabelStyle)
             .flatMap(LayerKeyLabelStyle.init(rawValue:)) ?? .today
         overlayOpacity = Self.clampedOverlayOpacity(

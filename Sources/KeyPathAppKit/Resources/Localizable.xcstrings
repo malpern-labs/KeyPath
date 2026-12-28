@@ -23067,9 +23067,6 @@
         }
       }
     },
-    "Keys this layer doesn’t use" : {
-
-    },
     "Keys with several actions" : {
 
     },
@@ -27081,6 +27078,7 @@
     },
     "Normal" : {
       "comment" : "Overlay idle appearance: full opacity",
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {

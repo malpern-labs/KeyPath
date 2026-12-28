@@ -286,12 +286,13 @@ final class UnmappedLayerKeyStyleTests: XCTestCase {
 
     // MARK: - Persistence
 
-    func testPreference_persistsAcrossReload() throws {
-        let fixture = try IsolatedPreferenceDefaults()
-        let writer = PreferencesService(leaderDefaults: fixture.defaults, defaults: fixture.defaults)
-        writer.unmappedLayerKeyStyle = .dimmed
-        // A fresh instance hydrates from UserDefaults in init().
-        let reloaded = PreferencesService(leaderDefaults: fixture.defaults, defaults: fixture.defaults)
-        XCTAssertEqual(reloaded.unmappedLayerKeyStyle, .dimmed, "Value should survive a UserDefaults round-trip")
+    /// One look was chosen for everyone, so an earlier stored choice no longer counts.
+    func testEveryoneGetsFadedWhateverTheyChoseBefore() throws {
+        for stored in ["baseLayer", "dimmed", nil] {
+            let fixture = try IsolatedPreferenceDefaults()
+            fixture.defaults.set(stored, forKey: "KeyPath.Overlay.UnmappedLayerKeyStyle")
+            let preferences = PreferencesService(leaderDefaults: fixture.defaults, defaults: fixture.defaults)
+            XCTAssertEqual(preferences.unmappedLayerKeyStyle, .faded, stored ?? "nothing stored")
+        }
     }
 }

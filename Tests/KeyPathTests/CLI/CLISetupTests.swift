@@ -94,7 +94,7 @@ final class CLISetupTests: XCTestCase {
         let elsewhere = [
             "contextHUDHoldDelayCustomMs": "leader-hold-delay sets it", "leaderKeyPreference": "the Leader Key collection's options",
             "accessibilityTestMode": "for testing KeyPath", "secureInputBadgeCount": "a counter", "overlayHiddenHintShowCount": "a counter",
-            "hintsSuppressedForApp": "not saved"
+            "hintsSuppressedForApp": "not saved", "unmappedLayerKeyStyle": "one look for everyone, not saved"
         ]
         let covered = Set(settings.settings.compactMap(\.preference)).union(elsewhere.keys)
         let stored = Mirror(reflecting: preferences).children.compactMap(\.label).filter { $0.hasPrefix("_") && !$0.hasPrefix("_$") }.map { String($0.dropFirst()) }
