@@ -6,6 +6,23 @@ import KeyPathRulesCore
 import KeyPathWizardCore
 import SwiftUI
 
+/// A temporary layer reveal should never turn into a permanently open keyboard.
+struct SettingsSheetOverlay {
+    private(set) var isOpen = false
+    private(set) var restore = false
+
+    mutating func begin(visibleByChoice: Bool) {
+        guard !isOpen else { return }
+        isOpen = true
+        restore = visibleByChoice
+    }
+
+    mutating func end() -> Bool {
+        defer { self = Self() }
+        return restore
+    }
+}
+
 // Controls the floating live keyboard overlay window.
 // Creates an always-on-top borderless window that shows the live keyboard state.
 // Uses CGEvent tap for reliable key detection (same as "See Keymap" feature).
@@ -26,6 +43,22 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
     let uiState = LiveKeyboardOverlayUIState()
     private(set) var hasAutoHiddenForCurrentSettingsSession = false
     private var wasVisibleBeforeAutoHide = false
+    private var settingsSheet = SettingsSheetOverlay()
+
+    /// Settings normally hides the overlay once, but it can be reopened by shortcut.
+    func settingsSheetChanged(isOpen: Bool) {
+        if isOpen {
+            settingsSheet.begin(visibleByChoice: isVisibleByChoice)
+            if isVisible { hideWindow() }
+        } else if settingsSheet.end(), !userExplicitlyHidden {
+            if isAppSuppressed {
+                wasVisibleBeforeAppSuppression = true
+            } else {
+                showWindow()
+            }
+        }
+    }
+
     var collapsedFrameBeforeInspector: NSRect?
     var lastWindowFrame: NSRect?
     var isAdjustingHeight = false
@@ -188,7 +221,7 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
 
     @discardableResult
     func canShowOverlay(reason: String) -> Bool {
-        guard !isAppSuppressed else { return false }
+        guard !isAppSuppressed, !settingsSheet.isOpen else { return false }
         if onboardingCompleted { return true }
         blockOverlayBeforeOnboarding(reason: reason)
         return false
@@ -621,7 +654,7 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
 
         // Permission windows must be unobstructed immediately. Also makes a
         // rapid return observe a hidden window instead of an unfinished fade.
-        if isAppSuppressed {
+        if isAppSuppressed || settingsSheet.isOpen {
             window?.orderOut(nil)
             window?.contentView?.alphaValue = 1.0
             window?.contentView?.layer?.transform = CATransform3DIdentity

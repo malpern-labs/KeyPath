@@ -100,6 +100,22 @@ final class ScenarioSnapshotTests: ScreenshotTestCase {
 
     // MARK: - Overlay Keycap Scenarios
 
+    /// Both layouts need the full controls row, including Cancel and Save.
+    func testLeaderSheetControls() throws {
+        for height: CGFloat in [574, 340] {
+            let suite = UUID().uuidString
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+            defer { defaults.removePersistentDomain(forName: suite) }
+            let editor = SequencesModalView(
+                config: .init(sequences: [.navigationPreset]), leaderInstruction: "Tap Caps", leaderGesture: "Tap Caps",
+                collections: [], configPath: FileManager.default.temporaryDirectory.appendingPathComponent(suite).path, defaults: defaults,
+                onOpenRule: { _ in XCTFail() }, onSave: { _ in XCTFail() }, onCancel: { XCTFail() }
+            )
+            let size = CGSize(width: SettingsWindowFit.width, height: height)
+            assertScreenshot(of: editor.frame(width: size.width, height: height), size: size, named: "leader-\(Int(height))", colorScheme: .dark)
+        }
+    }
+
     func testHeldKeyKeepsItsHoldMark() {
         var info = LayerKeyInfo.mapped(displayLabel: "⇧", outputKey: "lsft", outputKeyCode: nil, collectionId: RuleCollectionIdentifier.homeRowMods)
         info.actionLegends = [

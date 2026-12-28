@@ -121,9 +121,9 @@ struct SettingsContainerView: View {
             }
         }
         .frame(
-            minWidth: 680,
-            idealWidth: 680,
-            maxWidth: 680,
+            minWidth: SettingsWindowFit.width,
+            idealWidth: SettingsWindowFit.width,
+            maxWidth: SettingsWindowFit.width,
             minHeight: 400,
             idealHeight: 700
         )
@@ -134,6 +134,7 @@ struct SettingsContainerView: View {
             applyPendingSettingsNavigationIfNeeded()
         }
         .onDisappear {
+            LiveKeyboardOverlayController.shared.settingsSheetChanged(isOpen: false)
             LiveKeyboardOverlayController.shared.resetSettingsAutoHideGuard()
         }
         .onReceive(NotificationCenter.default.publisher(for: .openSettingsGeneral)) { _ in

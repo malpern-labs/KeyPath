@@ -3,6 +3,18 @@ import KeyPathRulesCore
 import XCTest
 
 final class OverlayLayerRevealPolicyTests: XCTestCase {
+    func testSettingsSheetRestoresOnlyAKeyboardOpenedByChoice() {
+        for visible in [false, true] {
+            var sheet = SettingsSheetOverlay()
+            sheet.begin(visibleByChoice: visible)
+            XCTAssertTrue(sheet.isOpen)
+            sheet.begin(visibleByChoice: false)
+            XCTAssertEqual(sheet.end(), visible)
+            XCTAssertFalse(sheet.isOpen)
+            XCTAssertFalse(sheet.end())
+        }
+    }
+
     private func holdPolicy() -> OverlayLayerRevealPolicy {
         OverlayLayerRevealPolicy(configuration: .make(displayMode: .overlayOnly))
     }
