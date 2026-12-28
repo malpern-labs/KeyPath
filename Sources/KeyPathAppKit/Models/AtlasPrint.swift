@@ -11,6 +11,7 @@ struct AtlasPrint: Codable, Equatable {
     let kana: Bool
     let overrides: [String: Paint]
     let symbols: [String: String]
+    let teaKeys: [UInt16]?
 
     private static let hiragana = Dictionary(uniqueKeysWithValues: zip(
         "QWERTYUIOPASDFGHJKLZXCVBNM1234567890-,./;[]",

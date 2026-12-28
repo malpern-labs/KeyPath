@@ -53,3 +53,27 @@ extension OverlayKeycapView {
         }
     }
 }
+
+/// A small one-ink bubble tea illustration for Taro.
+struct TeaLegend: View {
+    var body: some View {
+        Canvas { context, size in
+            context.scaleBy(x: size.width / 20, y: size.height / 20)
+            var cup = Path()
+            cup.move(to: CGPoint(x: 3, y: 5))
+            cup.addLine(to: CGPoint(x: 17, y: 5))
+            cup.move(to: CGPoint(x: 4, y: 5))
+            cup.addLine(to: CGPoint(x: 6, y: 18))
+            cup.addLine(to: CGPoint(x: 14, y: 18))
+            cup.addLine(to: CGPoint(x: 16, y: 5))
+            cup.move(to: CGPoint(x: 11, y: 5))
+            cup.addLine(to: CGPoint(x: 13, y: 1))
+            cup.move(to: CGPoint(x: 5, y: 9))
+            cup.addLine(to: CGPoint(x: 15, y: 9))
+            context.stroke(cup, with: .foreground, style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+            for point in [CGPoint(x: 8.5, y: 14), CGPoint(x: 11.5, y: 15), CGPoint(x: 11, y: 12)] {
+                context.fill(Path(ellipseIn: CGRect(x: point.x - 1, y: point.y - 1, width: 2, height: 2)), with: .foreground)
+            }
+        }
+    }
+}

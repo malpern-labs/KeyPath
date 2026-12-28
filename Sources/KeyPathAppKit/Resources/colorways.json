@@ -801,11 +801,12 @@
           "ink": "#170b19"
         }
       },
-      "symbols": {
-        "53": "cup.and.straw",
-        "54": "cup.and.straw",
-        "55": "cup.and.straw"
-      }
+      "symbols": {},
+      "teaKeys": [
+        53,
+        54,
+        55
+      ]
     }
   },
   {

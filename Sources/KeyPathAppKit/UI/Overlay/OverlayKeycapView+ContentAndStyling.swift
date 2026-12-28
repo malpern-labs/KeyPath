@@ -393,6 +393,11 @@ extension OverlayKeycapView {
            .isRemapped(isKeymapTransitioning: isKeymapTransitioning)
         {
             standardKeyContent
+        } else if colorway.atlas?.teaKeys?.contains(key.keyCode) == true {
+            TeaLegend()
+                .foregroundStyle(foregroundColor)
+                .frame(width: 18 * scale, height: 18 * scale)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if let symbol = colorway.atlas?.symbols[String(key.keyCode)] {
             Image(systemName: symbol)
                 .font(.system(size: 13 * scale, weight: .medium))

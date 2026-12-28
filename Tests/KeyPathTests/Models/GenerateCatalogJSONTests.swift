@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 @testable import KeyPathAppKit
 import KeyPathRulesCore
@@ -36,6 +37,9 @@ final class ExternalizedDataTests: XCTestCase {
         )
         for theme in GMKColorway.picker.dropFirst() {
             let printStyle = try XCTUnwrap(theme.atlas)
+            for symbol in Set(printStyle.symbols.values) {
+                XCTAssertNotNil(NSImage(systemSymbolName: symbol, accessibilityDescription: nil), "\(theme.id) needs \(symbol)")
+            }
             XCTAssertEqual(printStyle.secondary("Q"), ["laser", "bento", "serika"].contains(theme.id) ? "た" : nil)
             XCTAssertEqual(theme.sourceURL?.hasPrefix("https://malpern.github.io/keyboard-photo-atlas/#"), true)
             for color in [theme.alphaBase, theme.modBase, theme.accentBase, theme.alphaLegend, theme.modLegend, theme.accentLegend] + printStyle.overrides.values.flatMap({ [$0.base, $0.ink] }) {
