@@ -44713,6 +44713,9 @@
     "Your rules haven’t changed. KeyPath tries again when a rule changes or a window manager opens or quits." : {
 
     },
+    "Your rules overlap with Vim Navigation. Continue without it and review the conflicts in Rules." : {
+
+    },
     "Your saved Keychain key is kept but unused. To use it, unset the variable and relaunch KeyPath." : {
       "extractionState" : "stale",
       "localizations" : {
