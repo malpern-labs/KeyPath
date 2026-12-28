@@ -22,6 +22,10 @@ final class FirstSuccessOnboardingWindowController: NSWindowController {
     private var music: TourMusic?
     private let actionCoordinator: FirstSuccessOnboardingActionCoordinator
 
+    static func presentationSize(available: NSSize) -> NSSize {
+        NSSize(width: min(1080, available.width), height: min(832, available.height))
+    }
+
     static var isPresented: Bool {
         currentController != nil
     }
@@ -136,16 +140,6 @@ final class FirstSuccessOnboardingWindowController: NSWindowController {
         window.backgroundColor = FirstSuccessOnboardingStyle.initialBackgroundNSColor
         window.isOpaque = true
         window.isMovableByWindowBackground = false
-        window.contentMinSize = NSSize(width: 960, height: 520)
-        if let screen = window.screen ?? NSScreen.main {
-            let available = window.contentRect(forFrameRect: screen.visibleFrame).size
-            window.setContentSize(NSSize(
-                width: min(1120, available.width),
-                height: min(720, available.height)
-            ))
-        }
-        window.center()
-
         self.actionCoordinator = actionCoordinator
         super.init(window: window)
         let tour = KeyPathTour(
@@ -169,9 +163,18 @@ final class FirstSuccessOnboardingWindowController: NSWindowController {
         }
         let soundtrack = Self.usesNonMutatingVisualPreviewActions() ? nil : TourMusic(defaults: .standard)
         music = soundtrack
-        window.contentViewController = NSHostingController(rootView: tour.overlay(alignment: .topTrailing) {
+        let host = NSHostingController(rootView: tour.overlay(alignment: .topTrailing) {
             if let soundtrack { TourMusicControls(music: soundtrack).environment(\.colorScheme, .dark) }
         })
+        // Keep the introduction at its designed size across SwiftUI page changes.
+        host.sizingOptions = []
+        window.contentViewController = host
+        window.contentMinSize = NSSize(width: 960, height: 520)
+        if let screen = window.screen ?? NSScreen.main {
+            let available = window.contentRect(forFrameRect: screen.visibleFrame).size
+            window.setContentSize(Self.presentationSize(available: available))
+        }
+        window.center()
         window.delegate = self
         actionCoordinator.actionStateDidChange = { [weak window] isActionInFlight in
             window?.standardWindowButton(.closeButton)?.isEnabled = !isActionInFlight

@@ -79,11 +79,11 @@ struct KeyPathTour: View {
                     }
                     footer
                 }
-                .frame(width: 920, height: 640)
-                .scaleEffect(min(1, geometry.size.height / 650, geometry.size.width / 930))
+                .frame(width: 920, height: 708)
+                .scaleEffect(min(1.14, geometry.size.height / 724, geometry.size.width / 948))
                 .frame(width: geometry.size.width, height: geometry.size.height)
             }
-            .padding(.top, 28)
+            .padding(.top, 40)
             .background {
                 RadialGradient(colors: [style.accentBaseColor.opacity(0.22), .clear], center: .top, startRadius: 0, endRadius: 680)
                     .background(Color(white: 0.074)).ignoresSafeArea()
@@ -117,56 +117,60 @@ struct KeyPathTour: View {
     }
 
     private var intro: some View {
-        introContent(reference: reference)
-    }
-
-    private func introContent(reference: NSImage?) -> some View {
-        VStack(spacing: 14) {
-            Spacer()
+        let artwork = reference
+        return VStack(spacing: 12) {
+            Spacer(minLength: 0)
             switch page {
             case .welcome:
-                Text("Welcome to KeyPath", bundle: KeyPathAppKitResources.bundle).font(.system(size: 46, weight: .semibold))
-                Text("Change how your Mac keyboard looks and works.", bundle: KeyPathAppKitResources.bundle).font(.title2).foregroundStyle(.secondary)
+                VStack(spacing: 12) {
+                    Text("Welcome to KeyPath", bundle: KeyPathAppKitResources.bundle).font(.system(size: 46, weight: .semibold))
+                    Text("Change how your Mac keyboard looks and works.", bundle: KeyPathAppKitResources.bundle)
+                        .font(.title2).foregroundStyle(.secondary)
+                }.frame(height: 180)
             case .movie:
-                Text("Your keyboard, reimagined.", bundle: KeyPathAppKitResources.bundle).font(.largeTitle.bold())
-                if reference == nil { Text(verbatim: style.name + "  ·  " + style.designer).font(.title3) }
+                if let artwork {
+                    photo(artwork, width: 672, height: 256)
+                } else {
+                    Text("Your keyboard, reimagined.", bundle: KeyPathAppKitResources.bundle).font(.largeTitle.bold())
+                }
+                Text(verbatim: style.name + "  ·  " + style.designer)
+                    .font(.headline).foregroundStyle(style.accentBaseColor)
             default:
-                Text("Choose your style.", bundle: KeyPathAppKitResources.bundle).font(.largeTitle.bold())
-                Text("KeyPath shows your keys and shortcuts on screen. Continue saves this style to your overlay.", bundle: KeyPathAppKitResources.bundle)
-                    .foregroundStyle(.secondary)
-                HStack(spacing: 12) {
-                    ForEach(TourStyle.featured) { item in
-                        TourStyleTile(style: item, selected: choice.selection == item.id) { choice.selection = item.id }
-                            .frame(width: 158)
-                    }
-                    Button("See all 20 styles") { sheet = true }
-                        .accessibilityIdentifier("tour-all-styles")
-                }
-                if reference == nil { Text(verbatim: style.name + "  ·  " + style.designer).font(.callout) }
+                HStack(spacing: 26) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Choose your style.", bundle: KeyPathAppKitResources.bundle).font(.largeTitle.bold())
+                        Text(verbatim: style.name + "  ·  " + style.designer).font(.callout).foregroundStyle(.secondary)
+                        Text("Continue saves this style to your KeyPath overlay.", bundle: KeyPathAppKitResources.bundle)
+                            .fixedSize(horizontal: false, vertical: true)
+                        HStack(spacing: 8) {
+                            ForEach(TourStyle.featured) { item in
+                                TourStyleTile(style: item, selected: choice.selection == item.id) { choice.selection = item.id }
+                                    .frame(width: 112)
+                            }
+                        }
+                        Button("See all 20 styles") { sheet = true }
+                            .accessibilityIdentifier("tour-all-styles")
+                    }.frame(width: 356, alignment: .leading)
+                    if let artwork { photo(artwork, width: 442, height: 250) }
+                }.frame(height: 270)
             }
-            if let reference {
-                HStack(alignment: .top, spacing: 18) {
-                    VStack(spacing: 12) {
-                        Image(nsImage: reference).resizable().interpolation(.high).scaledToFill()
-                            .frame(width: 442, height: 246).clipped()
-                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                            .id(style.id).transition(.opacity)
-                            .accessibilityLabel(Text(verbatim: style.name))
-                        Text(verbatim: style.name + "  ·  " + style.designer)
-                    }
-                    VStack(spacing: 12) {
-                        TourKeyboard(style: style).scaleEffect(0.515).frame(width: 442, height: 246)
-                            .background(.black.opacity(0.24), in: RoundedRectangle(cornerRadius: 18))
-                        Text("Your KeyPath overlay", bundle: KeyPathAppKitResources.bundle)
-                    }
-                }
-                .font(.callout.weight(.medium)).foregroundStyle(.secondary)
-                .animation(reduceMotion ? nil : .easeInOut(duration: 0.36), value: style.id)
-            } else {
-                TourKeyboard(style: style)
-            }
-            Spacer()
+            TourKeyboard(style: style)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: style.name + " keyboard preview"))
+            Spacer(minLength: 0)
         }.frame(maxHeight: .infinity)
+    }
+
+    private func photo(_ image: NSImage, width: CGFloat, height: CGFloat) -> some View {
+        ZStack {
+            Image(nsImage: image).resizable().interpolation(.high).scaledToFill()
+                .frame(width: width, height: height).clipped()
+                .id(style.id).transition(.opacity)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(.white.opacity(0.12)))
+        .accessibilityLabel(Text(verbatim: style.name))
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.42), value: style.id)
     }
 
     private var footer: some View {

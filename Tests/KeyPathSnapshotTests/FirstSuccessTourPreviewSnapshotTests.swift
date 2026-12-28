@@ -10,7 +10,7 @@ final class FirstSuccessTourPreviewSnapshotTests: ScreenshotTestCase {
         requiredSnapshotDefaults.removeObject(forKey: "overlayColorwayId")
         let tour = KeyPathTour(lessons: FirstSuccessTourPreviewModel().dialog(), navigationEnabled: false,
                                defaults: requiredSnapshotDefaults, previewOnly: true, enableNavigation: {})
-        assertScreenshot(of: tour, size: CGSize(width: 1120, height: 720), named: "keypath-welcome")
+        assertScreenshot(of: tour, size: CGSize(width: 1080, height: 832), named: "keypath-welcome")
         let picker = TourStyleSheet(choice: .constant(TourStyle(defaults: requiredSnapshotDefaults)))
         assertScreenshot(of: picker, size: CGSize(width: 820, height: 575), named: "keypath-styles")
     }

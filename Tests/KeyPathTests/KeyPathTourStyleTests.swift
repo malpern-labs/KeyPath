@@ -65,6 +65,13 @@ final class KeyPathTourStyleTests: XCTestCase {
         XCTAssertEqual(reopened.selected, 3)
     }
 
+    func testTourUsesHeightOnAirAndFitsShorterDisplays() {
+        XCTAssertEqual(FirstSuccessOnboardingWindowController.presentationSize(available: NSSize(width: 1470, height: 900)),
+                       NSSize(width: 1080, height: 832))
+        let compact = NSSize(width: 1024, height: 710)
+        XCTAssertEqual(FirstSuccessOnboardingWindowController.presentationSize(available: compact), compact)
+    }
+
     func testNavigationCannotConfirmRemaps() {
         let session = FirstSuccessOnboardingSession()
         XCTAssertFalse(session.canAdvanceWithoutInstalling)

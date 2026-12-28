@@ -11810,6 +11810,9 @@
         }
       }
     },
+    "Continue saves this style to your KeyPath overlay." : {
+
+    },
     "Continue Setup" : {
       "localizations" : {
         "ja" : {
@@ -22921,9 +22924,6 @@
           }
         }
       }
-    },
-    "KeyPath shows your keys and shortcuts on screen. Continue saves this style to your overlay." : {
-
     },
     "KeyPath superpowers: remap Caps Lock with different actions for taps and holds, arrows on the home row, tile windows without the mouse, launch anything from a key" : {
       "localizations" : {
@@ -44594,9 +44594,6 @@
           }
         }
       }
-    },
-    "Your KeyPath overlay" : {
-
     },
     "your Leader key" : {
       "comment" : "Fills a sentence such as 'Press your Leader key, then L'",
