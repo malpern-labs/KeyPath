@@ -82,7 +82,7 @@ enum RuntimeControlHandler {
         do {
             switch request.operation {
             case .reload:
-                let result = await manager.triggerConfigReload(waitForCooldown: true)
+                let result = await manager.triggerRequestedConfigReload()
                 answer = await response(ok: result.isSuccess, operation: .reload,
                                         status: manager.currentRuntimeStatusInternal(),
                                         lastError: result.isSuccess ? nil : result.errorMessage)

@@ -153,32 +153,6 @@ final class UtilitiesTests: XCTestCase {
         XCTAssertTrue(true, "Logging with file information should work")
     }
 
-    func testLoggerConcurrentAccess() throws {
-        // Flaky on the loaded self-hosted CI runner: 10 .background-QoS tasks
-        // can starve past the 5s timeout under parallel-lane load. The test
-        // asserts nothing real (XCTAssertTrue(true) — it only checks the logger
-        // doesn't deadlock), so gating it on CI loses no coverage. Should be
-        // rewritten as a deterministic concurrency check or removed. Tracked
-        // in #922.
-        if ProcessInfo.processInfo.environment["CI_ENVIRONMENT"] == "true" {
-            throw XCTSkip("Skipped on CI — timing flake, no real assertion (#922)")
-        }
-        let logger = testLogger!
-        let expectation = expectation(description: "Concurrent logging")
-        expectation.expectedFulfillmentCount = 10
-
-        // Test concurrent logging from multiple queues
-        for i in 0 ..< 10 {
-            DispatchQueue.global(qos: .background).async {
-                logger.log("Concurrent message \(i)")
-                expectation.fulfill()
-            }
-        }
-
-        wait(for: [expectation], timeout: 5.0)
-        XCTAssertTrue(true, "Concurrent logging should be thread-safe")
-    }
-
     func testLoggerRotationBehavior() {
         let logger = testLogger!
 
