@@ -7,7 +7,7 @@ extension PackInstaller {
     ) -> PackInstaller {
         PackInstaller(
             applyManagedDefault: { applyManagedDefault },
-            restoreManagedDefaults: { restoreManagedDefaults }
+            restoreManagedDefaults: { _ in restoreManagedDefaults }
         )
     }
 }

@@ -270,12 +270,16 @@ final class CLIPackCRUDTests: XCTestCase {
         XCTAssertEqual(installed.action, "installed")
         let current = try await store.loadForMutation()
         XCTAssertEqual(current.first { $0.id == caps.id }?.configuration, caps.configuration)
-        do {
-            _ = try await facade.uninstallPack(nameOrId: launcher)
-            XCTFail("Uninstall must also surface the choice")
-        } catch let issue as CLIPackNeedsChoice {
-            XCTAssertEqual(issue.fix, .keepSettings)
+        for preview in [true, false] {
+            do {
+                _ = try await facade.uninstallPack(nameOrId: launcher, dryRun: preview)
+                XCTFail("Uninstall must also surface the choice")
+            } catch let issue as CLIPackNeedsChoice {
+                XCTAssertEqual(issue.fix, .keepSettings)
+            }
         }
+        let preview = try await facade.uninstallPack(nameOrId: launcher, keepSettings: true, dryRun: true)
+        XCTAssertEqual(preview.action, "would-uninstall")
         let remaining = await installedPacks.record(for: launcher)
         XCTAssertNotNil(remaining)
         _ = try await facade.uninstallPack(nameOrId: launcher, keepSettings: true)

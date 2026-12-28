@@ -19,11 +19,11 @@ public final class PackInstaller {
     }
 
     private let applyManagedDefault: (@MainActor () -> Bool)?
-    private let restoreManagedDefaults: (@MainActor () throws -> Bool)?
+    private let restoreManagedDefaults: (@MainActor (String) throws -> Bool)?
 
     init(
         applyManagedDefault: (@MainActor () -> Bool)? = nil,
-        restoreManagedDefaults: (@MainActor () throws -> Bool)? = nil
+        restoreManagedDefaults: (@MainActor (String) throws -> Bool)? = nil
     ) {
         self.applyManagedDefault = applyManagedDefault
         self.restoreManagedDefaults = restoreManagedDefaults
@@ -1242,6 +1242,16 @@ public final class PackInstaller {
         return decision.useRecommended
     }
 
+    /// Check the same snapshot and choices as uninstall, on a local copy.
+    func previewManagedRemoval(pack: Pack, manager: RuleCollectionsManager, installed: InstalledPackRecord?) throws {
+        var copy = manager.ruleCollections
+        try restoreOrKeepOnUninstall(
+            pack: pack, collections: &copy,
+            configDirectory: URL(fileURLWithPath: manager.configurationService.configDirectory, isDirectory: true),
+            installedSnapshot: installed?.managedCollectionSnapshot
+        )
+    }
+
     @discardableResult
     private func restoreOrKeepOnUninstall(
         pack: Pack,
@@ -1303,7 +1313,7 @@ public final class PackInstaller {
         let shouldRestore: Bool = if !userModified {
             true
         } else if let restoreManagedDefaults {
-            try restoreManagedDefaults()
+            try restoreManagedDefaults(pack.name)
         } else {
             PackSettingsPrompts.restorePrevious(packName: pack.name, diffs: allDiffs)
         }

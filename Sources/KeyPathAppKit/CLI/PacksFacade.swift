@@ -154,9 +154,9 @@ public struct PacksFacade: Sendable {
     /// Commands have no window. Always keep the current settings once the
     /// caller has made that choice, including during a pack replacement.
     @MainActor
-    private static func commandInstaller(_ pack: Pack, keepSettings: Bool) -> PackInstaller {
-        PackInstaller(applyManagedDefault: { false }, restoreManagedDefaults: {
-            guard keepSettings else { throw settingsChoice(pack.name) }
+    private static func commandInstaller(keepSettings: Bool) -> PackInstaller {
+        PackInstaller(applyManagedDefault: { false }, restoreManagedDefaults: { name in
+            guard keepSettings else { throw settingsChoice(name) }
             return false
         })
     }
@@ -183,7 +183,13 @@ public struct PacksFacade: Sendable {
                 )
             }
 
+            let installer = Self.commandInstaller(keepSettings: keepSettings)
             if dryRun {
+                if pack.isSystemPack {
+                    try await loadPackSources(into: manager)
+                    let record = await installedPackTracker.record(for: pack.id)
+                    try installer.previewManagedRemoval(pack: pack, manager: manager, installed: record)
+                }
                 return CLIPackInstallResult(
                     packID: pack.id,
                     packName: pack.name,
@@ -194,7 +200,7 @@ public struct PacksFacade: Sendable {
             }
 
             try await loadPackSources(into: manager)
-            try await Self.commandInstaller(pack, keepSettings: keepSettings).uninstall(packID: pack.id, manager: manager, installedPackTracker: installedPackTracker, mutationPermit: permit)
+            try await installer.uninstall(packID: pack.id, manager: manager, installedPackTracker: installedPackTracker, mutationPermit: permit)
 
             return CLIPackInstallResult(
                 packID: pack.id,
@@ -283,7 +289,7 @@ public struct PacksFacade: Sendable {
         questions.answer(for: manager)
         func attempt(_ admission: PackInstallAdmission) async throws -> InstalledPackRecord {
             do {
-                return try await Self.commandInstaller(pack, keepSettings: resolving.contains(.keepSettings)).install(
+                return try await Self.commandInstaller(keepSettings: resolving.contains(.keepSettings)).install(
                     pack, quickSettingValues: settingValues, collectionConfiguration: configuration, manager: manager,
                     installedPackTracker: installedPackTracker, mutationPermit: permit, admission: admission
                 )
@@ -501,7 +507,7 @@ public struct PacksFacade: Sendable {
     }
 
     /// Load source state only after admission, immediately before a real mutation.
-    /// Dry-run and already-installed/not-installed exits do not hydrate or write sources.
+    /// Previews also read sources when needed to surface a settings decision.
     @MainActor
     private func loadPackSources(into manager: RuleCollectionsManager) async throws {
         // A pack change saves both files back, so an unreadable one stops it here.
