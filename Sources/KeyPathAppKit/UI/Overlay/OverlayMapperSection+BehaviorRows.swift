@@ -123,6 +123,14 @@ extension MapperBehaviorRows {
         return AppIconResolver.appName(for: parsed) ?? KeycapActionLegend(trigger: .tap, action: parsed).actionName
     }
 
+    /// How a rule list names the key a rule is on. A keycap shows one symbol for both
+    /// Options; a list has no keyboard beside it, so the right-hand one says so.
+    static func inputLabel(for key: String) -> String {
+        let symbol = label(for: key)
+        guard ["ralt", "rmet", "rctl", "rsft"].contains(key.lowercased()) else { return symbol }
+        return String(localized: "Right \(symbol)")
+    }
+
     /// The icon of the app a saved action opens, if it opens one.
     static func appIcon(for action: String) -> NSImage? {
         let parsed = KanataBehaviorRenderer.parseActionString(action)
@@ -136,7 +144,7 @@ extension KeyAction {
     /// What a rule list shows: an app, site or folder by name, never the saved command text.
     var ruleListLabel: String {
         switch KanataBehaviorRenderer.parseActionString(kanataOutput) {
-        case .keystroke, .rawKanata: displayName
+        case .rawKanata: displayName
         default: MapperBehaviorRows.label(for: kanataOutput)
         }
     }

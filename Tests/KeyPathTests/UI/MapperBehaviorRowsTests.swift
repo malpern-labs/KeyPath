@@ -1,4 +1,5 @@
 @testable import KeyPathAppKit
+import KeyPathRulesCore
 import XCTest
 
 final class MapperBehaviorRowsTests: XCTestCase {
@@ -38,6 +39,19 @@ final class MapperBehaviorRowsTests: XCTestCase {
         XCTAssertEqual(kinds(model), [.tap, .multiTap(2)])
         XCTAssertNotNil(reason(model, .hold) ?? nil)
         XCTAssertEqual(reason(model, .multiTap(3)), .some(nil))
+    }
+
+    /// The side panel's rule list names keys as the keycaps do, never by an internal name.
+    @MainActor
+    func testRuleListNamesKeysAsKeycapsDo() {
+        for (key, label) in [("ralt", "⌥"), ("lmet", "⌘"), ("caps", "⇪"), ("d", "D"), ("f13", "F13")] {
+            XCTAssertEqual(KeyAction.keystroke(key: key).ruleListLabel, label, key)
+            XCTAssertEqual(Rows.label(for: key), label, key)
+        }
+        XCTAssertEqual(KeyAction.keystroke(key: "C-c").ruleListLabel, "⌃C")
+        XCTAssertEqual(Rows.inputLabel(for: "ralt"), "Right ⌥")
+        XCTAssertEqual(Rows.inputLabel(for: "lalt"), "⌥")
+        XCTAssertEqual(Rows.inputLabel(for: "d"), "D")
     }
 
     func testEverythingSetOffersNothingMoreExceptBlockedHold() {
