@@ -33,6 +33,7 @@ import time
 HOME = Path.home()
 RULES = HOME / '.config/keypath'
 PENDING = HOME / '.local/state/keypath/installed-check-backup'
+EVIDENCE = HOME / 'Library/Logs/KeyPath/typing-check'
 RULE_FILES = ('CustomRules.json', 'RuleCollections.json', 'installed-packs.json',
               'keypath-apps.kbd', 'keypath.kbd')
 PACK = 'Caps Lock Remap'
@@ -335,10 +336,26 @@ def fixture_token():
     raise Failure('KEYPATH_FIXTURE_TOKEN is not available')
 
 
+def keep_evidence(capture):
+    """Every key that arrived, and KeyPath's own log of the same seconds. The log
+    is rewritten within minutes of typing, and a fault that shows once in a dozen
+    runs cannot be studied without both."""
+    folder = EVIDENCE / time.strftime('%Y%m%d-%H%M%S')
+    try:
+        folder.mkdir(parents=True)
+        (folder / 'capture.json').write_text(json.dumps(capture, indent=1))
+        for log in (HOME / 'Library/Logs/KeyPath').glob('keypath-debug.log*'):
+            shutil.copy2(log, folder)
+    except OSError as error:
+        return 'nothing, because %s' % error
+    return str(folder)
+
+
 def check_capture(capture, expected):
     require(capture['focused'], 'the capture window lost focus')
-    require(capture['received'] == expected,
-            'typed text is wrong\n  expected %r\n  received %r' % (expected, capture['received']))
+    if capture['received'] != expected:
+        raise Failure('typed text is wrong\n  expected %r\n  received %r\n  kept for study: %s'
+                      % (expected, capture['received'], keep_evidence(capture)))
     require(not capture['pressedKeyCodes'] and not capture['activeModifiers'], 'a key stayed down')
     require(not capture['repeatEvents'], 'a key repeated by itself')
 
@@ -394,6 +411,9 @@ def main():
         shutil.rmtree(PENDING)
         # Said even after a failure: a check must not leave KeyPath off unnoticed.
         step('Your rules are back and remapping is running', check_back_to_normal, keypath)
+    if arguments.typing:
+        # release-installed-checks.sh looks for this line: without it no key was pressed.
+        print('✅ Checked with real key presses: %d steps' % (len(SCENARIOS) + len(INTERRUPTIONS)), flush=True)
 
 
 def handled_keys():
