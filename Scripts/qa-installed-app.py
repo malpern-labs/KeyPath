@@ -6,7 +6,7 @@ nothing: it changes a setting, a pack option and three custom rules through the
 installed CLI and waits for the running engine to load them.
 
 --typing also presses real keys on the ESP32 test keyboard and reads what
-arrives in the HID capture window: Tap, Hold, Double Tap, fast typing, a rule
+arrives in the HID capture window: Tap, Hold, Double Tap, Triple Tap, fast typing, a rule
 saved while typing, a restart, and the keyboard unplugged with a key held down.
 
 The rules folder is backed up first with the product's own `config backup`,
@@ -39,14 +39,15 @@ RULE_FILES = ('CustomRules.json', 'RuleCollections.json', 'installed-packs.json'
 PACK = 'Caps Lock Remap'
 
 # Temporary rules on ordinary letters, so the typing also mixes them with
-# untouched keys. J types z; D is d, or Shift when held; K is k, or y twice.
+# untouched keys. J types z; D is d, or Shift when held; K is k, y twice, or x three times.
 RULES_UNDER_TEST = (
     ('j', ['z']),
     ('d', ['--tap', 'd', '--hold', 'lsft', '--tap-timeout', '200']),
     ('k', ['--action', json.dumps({'keystroke': {'key': 'k'}}), '--behavior', json.dumps(
         {'tapOrTapDance': {'tapDance': {'_0': {'windowMs': 200, 'steps': [
             {'label': 'Single tap', 'action': {'keystroke': {'key': 'k'}}},
-            {'label': 'Double tap', 'action': {'keystroke': {'key': 'y'}}}]}}}})]),
+            {'label': 'Double tap', 'action': {'keystroke': {'key': 'y'}}},
+            {'label': 'Triple tap', 'action': {'keystroke': {'key': 'x'}}}]}}}})]),
 )
 
 
@@ -182,6 +183,8 @@ SCENARIOS = (
     ('Tap', typed('jdk', every=500, hold=50), 'zdk'),
     ('Hold', [('d', 0, 700), ('a', 350, 400), ('b', 500, 550), ('c', 900, 950)], 'ABc'),
     ('Double Tap', [('k', 0, 40), ('k', 110, 150), ('k', 900, 940), ('k', 1500, 1540)], 'ykk'),
+    ('Triple Tap', [('k', 0, 40), ('k', 110, 150), ('k', 220, 260), ('k', 1000, 1040),
+                    ('a', 1600, 1640)], 'xka'),
     ('Fast typing', typed(SENTENCE * 3), SENTENCE.replace('j', 'z') * 3),
     ('Fast typing with keys overlapping', typed(SENTENCE * 3, every=70, hold=95),
      SENTENCE.replace('j', 'z') * 3),
