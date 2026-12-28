@@ -44,6 +44,12 @@ chmod +x "$output"
         (scripts / 'quick-deploy.sh').write_text(source + 'exit 91\n')
         for name in ('launchctl', 'pgrep', 'pkill', 'open'):
             self.stub(name, 'echo "$0 $*" >> touched-app\nexit 1')
+        self.stub('codesign', """
+[[ "$FAIL" != signing ]] || {
+    echo "${!#}: errSecInternalComponent" >&2
+    exit 1
+}
+""")
         self.stub('pandoc', 'exit 0')
         self.stub('git', 'echo fixture')
         self.stub('swift', '''
@@ -80,6 +86,12 @@ touch build/kanata-host-bridge/libkeypath_kanata_host_bridge.dylib
         self.assertIn('BUILD_FAILED', self.invoke())
         self.assertFalse(self.lock.exists())
         self.assertFalse(self.shared.exists())
+
+    def test_locked_signing_key_leaves_app_running(self):
+        self.assertIn('FAILED_SIGNING_PROBE', self.invoke(fail='signing'))
+        self.assertFalse(self.shared.exists())
+        self.assertFalse(self.lock.exists())
+        self.assertFalse(list((self.root / '.build').glob('signing-probe.*')))
 
     def test_bridge_failure_leaves_app_running(self):
         self.invoke(fail='bridge')
