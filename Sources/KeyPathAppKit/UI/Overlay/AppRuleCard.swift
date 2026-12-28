@@ -208,7 +208,7 @@ struct GlobalRulesCard: View {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 8) {
                         // Input key chip
-                        GlobalKeyChip(text: rule.input)
+                        GlobalKeyChip(text: MapperBehaviorRows.inputLabel(for: rule.input))
 
                         // Arrow (matching Settings style)
                         Image(systemName: "arrow.right")
@@ -227,6 +227,10 @@ struct GlobalRulesCard: View {
 
                     if let shiftedOutput = rule.shiftedOutput {
                         RuleModifierVariantView(label: String(localized: "⇧ Shift"), output: shiftedOutput)
+                    }
+                    // A key that also holds or multi-taps says so, as the Rules window does.
+                    if let behavior = rule.behavior {
+                        RuleBehaviorSummaryView(behavior: behavior)
                     }
                 }
 

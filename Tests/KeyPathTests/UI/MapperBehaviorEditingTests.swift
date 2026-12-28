@@ -347,7 +347,7 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
         XCTAssertEqual(KeyAction.rawKanata(finder).ruleListLabel, "Finder")
         let legend = KeycapActionLegend(trigger: .hold, action: .launchApp(name: "com.apple.finder", bundleId: "com.apple.finder"))
         XCTAssertTrue(legend.hoverLine.hasSuffix("Finder"))
-        XCTAssertEqual(KeyAction.keystroke(key: "a").ruleListLabel, KeyAction.keystroke(key: "a").displayName)
+        XCTAssertEqual(KeyAction.keystroke(key: "a").ruleListLabel, "A", "a key reads as its keycap does")
         XCTAssertEqual(MapperBehaviorRows.label(for: "(push-msg \"launch:com.example.gone\")"), "com.example.gone")
     }
 
