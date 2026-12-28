@@ -41006,6 +41006,7 @@
       }
     },
     "Turn off pack" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -41099,6 +41100,7 @@
       }
     },
     "Turn on pack" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {

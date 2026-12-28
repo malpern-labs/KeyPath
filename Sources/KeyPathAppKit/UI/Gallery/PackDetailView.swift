@@ -336,7 +336,8 @@ struct PackDetailView: View {
                             .onTapGesture { showManagedAlert = true }
                     }
                 }
-                .accessibilityLabel(isInstalled ? "Turn off pack" : "Turn on pack")
+                // The switch says on or off itself; its name is the thing it turns on.
+                .accessibilityLabel(Text(verbatim: pack.name))
                 .accessibilityIdentifier("pack-detail-toggle")
             }
         }
