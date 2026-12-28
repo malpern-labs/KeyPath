@@ -680,3 +680,13 @@ final class ScenarioSnapshotTests: ScreenshotTestCase {
         )
     }
 }
+
+extension ScenarioSnapshotTests {
+    func testAtlasPreview() {
+        for set in GMKColorway.picker where ["bento", "mizu", "dots-dark"].contains(set.id) {
+            requiredSnapshotDefaults.set(set.id, forKey: "overlayColorwayId")
+            let board = OverlayKeyboardView(layout: .macBookUS, keymap: .qwertyUS, includeKeymapPunctuation: false, isDarkMode: true)
+            assertScreenshot(of: board, size: CGSize(width: 1120, height: 440), named: "atlas-" + set.id)
+        }
+    }
+}

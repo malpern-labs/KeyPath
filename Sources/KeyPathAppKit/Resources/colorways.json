@@ -20,6 +20,845 @@
     }
   },
   {
+    "id": "olivia-light",
+    "name": "Olivia",
+    "designer": "olivia",
+    "year": 2018,
+    "alphaBase": "#f8f7f2",
+    "alphaLegend": "#393634",
+    "modBase": "#393634",
+    "modLegend": "#e8bcae",
+    "accentBase": "#e8bcae",
+    "accentLegend": "#393634",
+    "sourceURL": "https://malpern.github.io/keyboard-photo-atlas/#olivia",
+    "legendStyle": "standard",
+    "dotsConfig": null,
+    "noveltyConfig": {
+      "escNovelty": null,
+      "enterNovelty": null,
+      "useAccentColor": false
+    },
+    "atlas": {
+      "kana": false,
+      "overrides": {
+        "49": {
+          "base": "#e8bcae",
+          "ink": "#393634"
+        }
+      },
+      "symbols": {}
+    }
+  },
+  {
+    "id": "botanical",
+    "name": "Botanical",
+    "designer": "Hazzy",
+    "year": 2020,
+    "alphaBase": "#e3e9ee",
+    "alphaLegend": "#365450",
+    "modBase": "#3e5d58",
+    "modLegend": "#9db8ad",
+    "accentBase": "#9db8ad",
+    "accentLegend": "#365450",
+    "sourceURL": "https://malpern.github.io/keyboard-photo-atlas/#botanical",
+    "legendStyle": "iconMods",
+    "dotsConfig": null,
+    "noveltyConfig": {
+      "escNovelty": null,
+      "enterNovelty": null,
+      "useAccentColor": false
+    },
+    "atlas": {
+      "kana": false,
+      "overrides": {},
+      "symbols": {
+        "53": "leaf.fill",
+        "36": "leaf"
+      }
+    }
+  },
+  {
+    "id": "mizu",
+    "name": "Mizu",
+    "designer": "Rensuya",
+    "year": 2019,
+    "alphaBase": "#add0ea",
+    "alphaLegend": "#172839",
+    "modBase": "#172839",
+    "modLegend": "#fafafa",
+    "accentBase": "#fafafa",
+    "accentLegend": "#172839",
+    "sourceURL": "https://malpern.github.io/keyboard-photo-atlas/#mizu",
+    "legendStyle": "iconMods",
+    "dotsConfig": null,
+    "noveltyConfig": {
+      "escNovelty": null,
+      "enterNovelty": null,
+      "useAccentColor": false
+    },
+    "atlas": {
+      "kana": false,
+      "overrides": {
+        "49": {
+          "base": "#fafafa",
+          "ink": "#172839"
+        }
+      },
+      "symbols": {}
+    }
+  },
+  {
+    "id": "nautilus",
+    "name": "Nautilus",
+    "designer": "Zambumon",
+    "year": 2017,
+    "alphaBase": "#1b365d",
+    "alphaLegend": "#00b5b8",
+    "modBase": "#1f2a44",
+    "modLegend": "#ffd232",
+    "accentBase": "#ffd232",
+    "accentLegend": "#1f2a44",
+    "sourceURL": "https://malpern.github.io/keyboard-photo-atlas/#nautilus",
+    "legendStyle": "standard",
+    "dotsConfig": null,
+    "noveltyConfig": {
+      "escNovelty": null,
+      "enterNovelty": null,
+      "useAccentColor": false
+    },
+    "atlas": {
+      "kana": false,
+      "overrides": {},
+      "symbols": {}
+    }
+  },
+  {
+    "id": "laser",
+    "name": "Laser",
+    "designer": "MiTo",
+    "year": 2017,
+    "alphaBase": "#352777",
+    "alphaLegend": "#78daf4",
+    "modBase": "#272343",
+    "modLegend": "#f22c68",
+    "accentBase": "#e91f56",
+    "accentLegend": "#261638",
+    "sourceURL": "https://malpern.github.io/keyboard-photo-atlas/#laser",
+    "legendStyle": "standard",
+    "dotsConfig": null,
+    "noveltyConfig": {
+      "escNovelty": null,
+      "enterNovelty": null,
+      "useAccentColor": false
+    },
+    "atlas": {
+      "kana": true,
+      "overrides": {
+        "53": {
+          "base": "#272343",
+          "ink": "#f22c68"
+        },
+        "123": {
+          "base": "#e91f56",
+          "ink": "#261638"
+        },
+        "124": {
+          "base": "#e91f56",
+          "ink": "#261638"
+        },
+        "125": {
+          "base": "#e91f56",
+          "ink": "#261638"
+        },
+        "126": {
+          "base": "#e91f56",
+          "ink": "#261638"
+        }
+      },
+      "symbols": {
+        "53": "paperplane"
+      }
+    }
+  },
+  {
+    "id": "carbon",
+    "name": "Carbon",
+    "designer": "T0mb3ry",
+    "year": 2015,
+    "alphaBase": "#e3d9c6",
+    "alphaLegend": "#575d5e",
+    "modBase": "#575d5e",
+    "modLegend": "#ed6b21",
+    "accentBase": "#ed6b21",
+    "accentLegend": "#575d5e",
+    "sourceURL": "https://malpern.github.io/keyboard-photo-atlas/#carbon",
+    "legendStyle": "standard",
+    "dotsConfig": null,
+    "noveltyConfig": {
+      "escNovelty": null,
+      "enterNovelty": null,
+      "useAccentColor": false
+    },
+    "atlas": {
+      "kana": false,
+      "overrides": {
+        "122": {
+          "base": "#575d5e",
+          "ink": "#ed6b21"
+        },
+        "120": {
+          "base": "#575d5e",
+          "ink": "#ed6b21"
+        },
+        "99": {
+          "base": "#575d5e",
+          "ink": "#ed6b21"
+        },
+        "118": {
+          "base": "#575d5e",
+          "ink": "#ed6b21"
+        },
+        "101": {
+          "base": "#575d5e",
+          "ink": "#ed6b21"
+        },
+        "109": {
+          "base": "#575d5e",
+          "ink": "#ed6b21"
+        },
+        "103": {
+          "base": "#575d5e",
+          "ink": "#ed6b21"
+        },
+        "111": {
+          "base": "#575d5e",
+          "ink": "#ed6b21"
+        },
+        "96": {
+          "base": "#ed6b21",
+          "ink": "#575d5e"
+        },
+        "97": {
+          "base": "#ed6b21",
+          "ink": "#575d5e"
+        },
+        "98": {
+          "base": "#ed6b21",
+          "ink": "#575d5e"
+        },
+        "100": {
+          "base": "#ed6b21",
+          "ink": "#575d5e"
+        }
+      },
+      "symbols": {}
+    }
+  },
+  {
+    "id": "pulse",
+    "name": "Pulse",
+    "designer": "MiTo",
+    "year": 2014,
+    "alphaBase": "#16191b",
+    "alphaLegend": "#00d5da",
+    "modBase": "#00d5da",
+    "modLegend": "#16191b",
+    "accentBase": "#00d5da",
+    "accentLegend": "#16191b",
+    "sourceURL": "https://malpern.github.io/keyboard-photo-atlas/#pulse",
+    "legendStyle": "standard",
+    "dotsConfig": null,
+    "noveltyConfig": {
+      "escNovelty": null,
+      "enterNovelty": null,
+      "useAccentColor": false
+    },
+    "atlas": {
+      "kana": false,
+      "overrides": {},
+      "symbols": {}
+    }
+  },
+  {
+    "id": "oblivion",
+    "name": "Oblivion",
+    "designer": "Oblotzky",
+    "year": 2017,
+    "alphaBase": "#656666",
+    "alphaLegend": "#e9e7dd",
+    "modBase": "#373839",
+    "modLegend": "#e9e7dd",
+    "accentBase": "#373839",
+    "accentLegend": "#94bd74",
+    "sourceURL": "https://malpern.github.io/keyboard-photo-atlas/#oblivion",
+    "legendStyle": "standard",
+    "dotsConfig": null,
+    "noveltyConfig": {
+      "escNovelty": null,
+      "enterNovelty": null,
+      "useAccentColor": false
+    },
+    "atlas": {
+      "kana": false,
+      "overrides": {
+        "53": {
+          "base": "#373839",
+          "ink": "#f37570"
+        },
+        "58": {
+          "base": "#373839",
+          "ink": "#f37570"
+        },
+        "61": {
+          "base": "#373839",
+          "ink": "#f37570"
+        },
+        "48": {
+          "base": "#373839",
+          "ink": "#c298da"
+        },
+        "51": {
+          "base": "#373839",
+          "ink": "#c298da"
+        },
+        "57": {
+          "base": "#373839",
+          "ink": "#94bd74"
+        },
+        "36": {
+          "base": "#373839",
+          "ink": "#94bd74"
+        },
+        "56": {
+          "base": "#373839",
+          "ink": "#f6ce78"
+        },
+        "60": {
+          "base": "#373839",
+          "ink": "#f6ce78"
+        },
+        "59": {
+          "base": "#373839",
+          "ink": "#72b5ee"
+        },
+        "62": {
+          "base": "#373839",
+          "ink": "#72b5ee"
+        }
+      },
+      "symbols": {}
+    }
+  },
+  {
+    "id": "serika",
+    "name": "Serika",
+    "designer": "Zambumon",
+    "year": 2018,
+    "alphaBase": "#ebe8d9",
+    "alphaLegend": "#343537",
+    "modBase": "#ffcd00",
+    "modLegend": "#343537",
+    "accentBase": "#343537",
+    "accentLegend": "#f8f7ef",
+    "sourceURL": "https://malpern.github.io/keyboard-photo-atlas/#serika",
+    "legendStyle": "standard",
+    "dotsConfig": null,
+    "noveltyConfig": {
+      "escNovelty": null,
+      "enterNovelty": null,
+      "useAccentColor": false
+    },
+    "atlas": {
+      "kana": true,
+      "overrides": {},
+      "symbols": {}
+    }
+  },
+  {
+    "id": "bento",
+    "name": "Bento",
+    "designer": "biip",
+    "year": 2019,
+    "alphaBase": "#f8f2ed",
+    "alphaLegend": "#345d77",
+    "modBase": "#406c87",
+    "modLegend": "#ff8487",
+    "accentBase": "#f37379",
+    "accentLegend": "#fffaf6",
+    "sourceURL": "https://malpern.github.io/keyboard-photo-atlas/#bento",
+    "legendStyle": "standard",
+    "dotsConfig": null,
+    "noveltyConfig": {
+      "escNovelty": null,
+      "enterNovelty": null,
+      "useAccentColor": false
+    },
+    "atlas": {
+      "kana": true,
+      "overrides": {
+        "54": {
+          "base": "#f37379",
+          "ink": "#fffaf6"
+        },
+        "55": {
+          "base": "#f37379",
+          "ink": "#fffaf6"
+        }
+      },
+      "symbols": {
+        "53": "cup.and.saucer",
+        "36": "fork.knife",
+        "54": "takeoutbag.and.cup.and.straw",
+        "55": "takeoutbag.and.cup.and.straw"
+      }
+    }
+  },
+  {
+    "id": "dots-dark",
+    "name": "Dots",
+    "designer": "biip",
+    "year": 2019,
+    "alphaBase": "#292e43",
+    "alphaLegend": "#ffffff",
+    "modBase": "#292e43",
+    "modLegend": "#8591aa",
+    "accentBase": "#292e43",
+    "accentLegend": "#4fc491",
+    "sourceURL": "https://malpern.github.io/keyboard-photo-atlas/#dots",
+    "legendStyle": "dots",
+    "dotsConfig": {
+      "colorMode": "monochrome",
+      "dotSize": 0.26,
+      "oblongWidthMultiplier": 3.6
+    },
+    "noveltyConfig": {
+      "escNovelty": null,
+      "enterNovelty": null,
+      "useAccentColor": false
+    },
+    "atlas": {
+      "kana": false,
+      "overrides": {
+        "53": {
+          "base": "#292e43",
+          "ink": "#8591aa"
+        },
+        "48": {
+          "base": "#292e43",
+          "ink": "#8591aa"
+        },
+        "51": {
+          "base": "#292e43",
+          "ink": "#8591aa"
+        },
+        "57": {
+          "base": "#292e43",
+          "ink": "#f34b4c"
+        },
+        "56": {
+          "base": "#292e43",
+          "ink": "#fac53d"
+        },
+        "60": {
+          "base": "#292e43",
+          "ink": "#fac53d"
+        },
+        "54": {
+          "base": "#292e43",
+          "ink": "#3eb6f1"
+        },
+        "55": {
+          "base": "#292e43",
+          "ink": "#3eb6f1"
+        },
+        "59": {
+          "base": "#292e43",
+          "ink": "#8c5af2"
+        },
+        "62": {
+          "base": "#292e43",
+          "ink": "#8c5af2"
+        },
+        "58": {
+          "base": "#292e43",
+          "ink": "#8c5af2"
+        },
+        "61": {
+          "base": "#292e43",
+          "ink": "#8c5af2"
+        },
+        "63": {
+          "base": "#292e43",
+          "ink": "#fd9140"
+        },
+        "122": {
+          "base": "#292e43",
+          "ink": "#ffffff"
+        },
+        "120": {
+          "base": "#292e43",
+          "ink": "#ffffff"
+        },
+        "99": {
+          "base": "#292e43",
+          "ink": "#ffffff"
+        },
+        "118": {
+          "base": "#292e43",
+          "ink": "#ffffff"
+        },
+        "101": {
+          "base": "#292e43",
+          "ink": "#ffffff"
+        },
+        "109": {
+          "base": "#292e43",
+          "ink": "#ffffff"
+        },
+        "103": {
+          "base": "#292e43",
+          "ink": "#ffffff"
+        },
+        "111": {
+          "base": "#292e43",
+          "ink": "#ffffff"
+        },
+        "96": {
+          "base": "#292e43",
+          "ink": "#ffffff"
+        },
+        "97": {
+          "base": "#292e43",
+          "ink": "#ffffff"
+        },
+        "98": {
+          "base": "#292e43",
+          "ink": "#ffffff"
+        },
+        "100": {
+          "base": "#292e43",
+          "ink": "#ffffff"
+        }
+      },
+      "symbols": {}
+    }
+  },
+  {
+    "id": "9009",
+    "name": "9009",
+    "designer": "justnits (GMK revival)",
+    "year": 2016,
+    "alphaBase": "#dedbcd",
+    "alphaLegend": "#171717",
+    "modBase": "#b4ad97",
+    "modLegend": "#171717",
+    "accentBase": "#98b695",
+    "accentLegend": "#171717",
+    "sourceURL": "https://malpern.github.io/keyboard-photo-atlas/#9009",
+    "legendStyle": "iconMods",
+    "dotsConfig": null,
+    "noveltyConfig": {
+      "escNovelty": null,
+      "enterNovelty": null,
+      "useAccentColor": false
+    },
+    "atlas": {
+      "kana": false,
+      "overrides": {
+        "53": {
+          "base": "#d99c92",
+          "ink": "#171717"
+        },
+        "114": {
+          "base": "#d99c92",
+          "ink": "#171717"
+        }
+      },
+      "symbols": {}
+    }
+  },
+  {
+    "id": "modern-dolch",
+    "name": "Modern Dolch",
+    "designer": "janglad & G Bur",
+    "year": 2018,
+    "alphaBase": "#797d80",
+    "alphaLegend": "#f8f8f8",
+    "modBase": "#474b50",
+    "modLegend": "#f8f8f8",
+    "accentBase": "#474b50",
+    "accentLegend": "#f8f8f8",
+    "sourceURL": "https://malpern.github.io/keyboard-photo-atlas/#modern-dolch",
+    "legendStyle": "iconMods",
+    "dotsConfig": null,
+    "noveltyConfig": {
+      "escNovelty": null,
+      "enterNovelty": null,
+      "useAccentColor": false
+    },
+    "atlas": {
+      "kana": false,
+      "overrides": {},
+      "symbols": {}
+    }
+  },
+  {
+    "id": "hyperfuse",
+    "name": "HyperFuse",
+    "designer": "BunnyLake",
+    "year": 2013,
+    "alphaBase": "#d0d3d4",
+    "alphaLegend": "#532b72",
+    "modBase": "#737879",
+    "modLegend": "#6adce0",
+    "accentBase": "#44c4c8",
+    "accentLegend": "#532b72",
+    "sourceURL": "https://malpern.github.io/keyboard-photo-atlas/#hyperfuse",
+    "legendStyle": "standard",
+    "dotsConfig": null,
+    "noveltyConfig": {
+      "escNovelty": null,
+      "enterNovelty": null,
+      "useAccentColor": false
+    },
+    "atlas": {
+      "kana": false,
+      "overrides": {
+        "54": {
+          "base": "#532b72",
+          "ink": "#44c4c8"
+        },
+        "55": {
+          "base": "#532b72",
+          "ink": "#44c4c8"
+        },
+        "123": {
+          "base": "#532b72",
+          "ink": "#44c4c8"
+        },
+        "124": {
+          "base": "#532b72",
+          "ink": "#44c4c8"
+        },
+        "125": {
+          "base": "#532b72",
+          "ink": "#44c4c8"
+        },
+        "126": {
+          "base": "#532b72",
+          "ink": "#44c4c8"
+        }
+      },
+      "symbols": {}
+    }
+  },
+  {
+    "id": "dolch",
+    "name": "Dolch",
+    "designer": "Vintage Dolch / community revivals",
+    "year": 2014,
+    "alphaBase": "#686662",
+    "alphaLegend": "#f5f3ea",
+    "modBase": "#373938",
+    "modLegend": "#f5f3ea",
+    "accentBase": "#12958c",
+    "accentLegend": "#f5f3ea",
+    "sourceURL": "https://malpern.github.io/keyboard-photo-atlas/#dolch",
+    "legendStyle": "standard",
+    "dotsConfig": null,
+    "noveltyConfig": {
+      "escNovelty": null,
+      "enterNovelty": null,
+      "useAccentColor": false
+    },
+    "atlas": {
+      "kana": false,
+      "overrides": {},
+      "symbols": {}
+    }
+  },
+  {
+    "id": "skiidata",
+    "name": "SkIIdata",
+    "designer": "TheKeyCompany (2019 project)",
+    "year": 2019,
+    "alphaBase": "#303234",
+    "alphaLegend": "#ff821c",
+    "modBase": "#303234",
+    "modLegend": "#ff821c",
+    "accentBase": "#303234",
+    "accentLegend": "#ff821c",
+    "sourceURL": "https://malpern.github.io/keyboard-photo-atlas/#skiidata",
+    "legendStyle": "iconMods",
+    "dotsConfig": null,
+    "noveltyConfig": {
+      "escNovelty": null,
+      "enterNovelty": null,
+      "useAccentColor": false
+    },
+    "atlas": {
+      "kana": false,
+      "overrides": {},
+      "symbols": {}
+    }
+  },
+  {
+    "id": "red-samurai",
+    "name": "Red Samurai",
+    "designer": "RedSuns",
+    "year": 2018,
+    "alphaBase": "#651d32",
+    "alphaLegend": "#b9975b",
+    "modBase": "#25282a",
+    "modLegend": "#b9975b",
+    "accentBase": "#b9975b",
+    "accentLegend": "#651d32",
+    "sourceURL": "https://malpern.github.io/keyboard-photo-atlas/#red-samurai",
+    "legendStyle": "standard",
+    "dotsConfig": null,
+    "noveltyConfig": {
+      "escNovelty": null,
+      "enterNovelty": null,
+      "useAccentColor": false
+    },
+    "atlas": {
+      "kana": false,
+      "overrides": {},
+      "symbols": {}
+    }
+  },
+  {
+    "id": "godspeed",
+    "name": "Godspeed",
+    "designer": "MiTo",
+    "year": 2016,
+    "alphaBase": "#f2efd9",
+    "alphaLegend": "#203650",
+    "modBase": "#7698bd",
+    "modLegend": "#fffced",
+    "accentBase": "#f4c94e",
+    "accentLegend": "#203650",
+    "sourceURL": "https://malpern.github.io/keyboard-photo-atlas/#godspeed",
+    "legendStyle": "standard",
+    "dotsConfig": null,
+    "noveltyConfig": {
+      "escNovelty": null,
+      "enterNovelty": null,
+      "useAccentColor": false
+    },
+    "atlas": {
+      "kana": false,
+      "overrides": {
+        "53": {
+          "base": "#bc4141",
+          "ink": "#fffced"
+        }
+      },
+      "symbols": {
+        "123": "moon.stars",
+        "124": "sun.max",
+        "125": "sparkles",
+        "126": "triangle"
+      }
+    }
+  },
+  {
+    "id": "taro",
+    "name": "Taro",
+    "designer": "pwade3",
+    "year": 2018,
+    "alphaBase": "#8e71a2",
+    "alphaLegend": "#170b19",
+    "modBase": "#170b19",
+    "modLegend": "#8e71a2",
+    "accentBase": "#39bfc2",
+    "accentLegend": "#170b19",
+    "sourceURL": "https://malpern.github.io/keyboard-photo-atlas/#taro",
+    "legendStyle": "standard",
+    "dotsConfig": null,
+    "noveltyConfig": {
+      "escNovelty": null,
+      "enterNovelty": null,
+      "useAccentColor": false
+    },
+    "atlas": {
+      "kana": false,
+      "overrides": {
+        "123": {
+          "base": "#39bfc2",
+          "ink": "#170b19"
+        },
+        "124": {
+          "base": "#39bfc2",
+          "ink": "#170b19"
+        },
+        "125": {
+          "base": "#39bfc2",
+          "ink": "#170b19"
+        },
+        "126": {
+          "base": "#39bfc2",
+          "ink": "#170b19"
+        }
+      },
+      "symbols": {
+        "53": "cup.and.straw",
+        "54": "cup.and.straw",
+        "55": "cup.and.straw"
+      }
+    }
+  },
+  {
+    "id": "camping",
+    "name": "Camping",
+    "designer": "Monkey Six & kingnestea",
+    "year": 2016,
+    "alphaBase": "#eee2d0",
+    "alphaLegend": "#5b7c5b",
+    "modBase": "#5b7c5b",
+    "modLegend": "#eee2d0",
+    "accentBase": "#733636",
+    "accentLegend": "#eee2d0",
+    "sourceURL": "https://malpern.github.io/keyboard-photo-atlas/#camping",
+    "legendStyle": "standard",
+    "dotsConfig": null,
+    "noveltyConfig": {
+      "escNovelty": null,
+      "enterNovelty": null,
+      "useAccentColor": false
+    },
+    "atlas": {
+      "kana": false,
+      "overrides": {
+        "123": {
+          "base": "#733636",
+          "ink": "#eee2d0"
+        },
+        "124": {
+          "base": "#733636",
+          "ink": "#eee2d0"
+        },
+        "125": {
+          "base": "#733636",
+          "ink": "#eee2d0"
+        },
+        "126": {
+          "base": "#733636",
+          "ink": "#eee2d0"
+        }
+      },
+      "symbols": {
+        "53": "flame.fill",
+        "36": "mountain.2.fill",
+        "51": "fish",
+        "123": "arrowtriangle.left",
+        "124": "arrowtriangle.right",
+        "125": "arrowtriangle.down",
+        "126": "arrowtriangle.up"
+      }
+    }
+  },
+  {
     "id": "olivia-dark",
     "name": "Olivia Dark",
     "designer": "Olivia",
@@ -30,26 +869,6 @@
     "modLegend": "#F1BEB0",
     "accentBase": "#F1BEB0",
     "accentLegend": "#2B2B2B",
-    "sourceURL": "https://geekhack.org/index.php?topic=94386.0",
-    "legendStyle": "standard",
-    "dotsConfig": null,
-    "noveltyConfig": {
-      "escNovelty": "♥",
-      "enterNovelty": null,
-      "useAccentColor": true
-    }
-  },
-  {
-    "id": "olivia-light",
-    "name": "Olivia Light",
-    "designer": "Olivia",
-    "year": 2018,
-    "alphaBase": "#E1DBD1",
-    "alphaLegend": "#F1BEB0",
-    "modBase": "#E1DBD1",
-    "modLegend": "#F1BEB0",
-    "accentBase": "#F1BEB0",
-    "accentLegend": "#E1DBD1",
     "sourceURL": "https://geekhack.org/index.php?topic=94386.0",
     "legendStyle": "standard",
     "dotsConfig": null,
@@ -77,86 +896,6 @@
       "escNovelty": null,
       "enterNovelty": null,
       "useAccentColor": false
-    }
-  },
-  {
-    "id": "laser",
-    "name": "Laser",
-    "designer": "MiTo",
-    "year": 2017,
-    "alphaBase": "#1a1a2e",
-    "alphaLegend": "#ff2a6d",
-    "modBase": "#1a1a2e",
-    "modLegend": "#05d9e8",
-    "accentBase": "#ff2a6d",
-    "accentLegend": "#1a1a2e",
-    "sourceURL": "https://mitormk.com/laser",
-    "legendStyle": "standard",
-    "dotsConfig": null,
-    "noveltyConfig": {
-      "escNovelty": "☀",
-      "enterNovelty": null,
-      "useAccentColor": true
-    }
-  },
-  {
-    "id": "red-samurai",
-    "name": "Red Samurai",
-    "designer": "RedSuns",
-    "year": 2018,
-    "alphaBase": "#25282A",
-    "alphaLegend": "#B9975B",
-    "modBase": "#651D32",
-    "modLegend": "#B9975B",
-    "accentBase": "#651D32",
-    "accentLegend": "#B9975B",
-    "sourceURL": "https://geekhack.org/index.php?topic=89970.0",
-    "legendStyle": "standard",
-    "dotsConfig": null,
-    "noveltyConfig": {
-      "escNovelty": "侍",
-      "enterNovelty": null,
-      "useAccentColor": false
-    }
-  },
-  {
-    "id": "botanical",
-    "name": "Botanical",
-    "designer": "Omnitype",
-    "year": 2020,
-    "alphaBase": "#DDE5ED",
-    "alphaLegend": "#92ACA0",
-    "modBase": "#3E5D58",
-    "modLegend": "#92ACA0",
-    "accentBase": "#92ACA0",
-    "accentLegend": "#3E5D58",
-    "sourceURL": "https://geekhack.org/index.php?topic=102350.0",
-    "legendStyle": "standard",
-    "dotsConfig": null,
-    "noveltyConfig": {
-      "escNovelty": "🌿",
-      "enterNovelty": null,
-      "useAccentColor": false
-    }
-  },
-  {
-    "id": "bento",
-    "name": "Bento",
-    "designer": "Biip",
-    "year": 2019,
-    "alphaBase": "#EEE2D0",
-    "alphaLegend": "#2A4D69",
-    "modBase": "#2A4D69",
-    "modLegend": "#EEE2D0",
-    "accentBase": "#E87F7F",
-    "accentLegend": "#2A4D69",
-    "sourceURL": "https://geekhack.org/index.php?topic=97855.0",
-    "legendStyle": "standard",
-    "dotsConfig": null,
-    "noveltyConfig": {
-      "escNovelty": "🍱",
-      "enterNovelty": null,
-      "useAccentColor": true
     }
   },
   {
@@ -200,46 +939,6 @@
     }
   },
   {
-    "id": "hyperfuse",
-    "name": "Hyperfuse",
-    "designer": "BunnyLake",
-    "year": 2015,
-    "alphaBase": "#C6C9C7",
-    "alphaLegend": "#5D437E",
-    "modBase": "#727474",
-    "modLegend": "#00A4A9",
-    "accentBase": "#00A4A9",
-    "accentLegend": "#5D437E",
-    "sourceURL": "https://geekhack.org/index.php?topic=68198.0",
-    "legendStyle": "standard",
-    "dotsConfig": null,
-    "noveltyConfig": {
-      "escNovelty": null,
-      "enterNovelty": null,
-      "useAccentColor": false
-    }
-  },
-  {
-    "id": "godspeed",
-    "name": "Godspeed",
-    "designer": "MiTo",
-    "year": 2017,
-    "alphaBase": "#f5e6c8",
-    "alphaLegend": "#3a6ea5",
-    "modBase": "#f5e6c8",
-    "modLegend": "#e8873a",
-    "accentBase": "#3a6ea5",
-    "accentLegend": "#f5e6c8",
-    "sourceURL": "https://geekhack.org/index.php?topic=84090.0",
-    "legendStyle": "standard",
-    "dotsConfig": null,
-    "noveltyConfig": {
-      "escNovelty": "🚀",
-      "enterNovelty": null,
-      "useAccentColor": true
-    }
-  },
-  {
     "id": "dots",
     "name": "Dots Rainbow",
     "designer": "Biip",
@@ -250,30 +949,6 @@
     "modLegend": "#1a1a1a",
     "accentBase": "#ff6b6b",
     "accentLegend": "#f0ebe1",
-    "sourceURL": "https://geekhack.org/index.php?topic=100890.0",
-    "legendStyle": "dots",
-    "dotsConfig": {
-      "colorMode": "rainbow",
-      "dotSize": 0.22,
-      "oblongWidthMultiplier": 3.0
-    },
-    "noveltyConfig": {
-      "escNovelty": null,
-      "enterNovelty": null,
-      "useAccentColor": false
-    }
-  },
-  {
-    "id": "dots-dark",
-    "name": "Dots Dark",
-    "designer": "Biip",
-    "year": 2019,
-    "alphaBase": "#2b2b2b",
-    "alphaLegend": "#f5f5f5",
-    "modBase": "#2b2b2b",
-    "modLegend": "#f5f5f5",
-    "accentBase": "#ff6b6b",
-    "accentLegend": "#2b2b2b",
     "sourceURL": "https://geekhack.org/index.php?topic=100890.0",
     "legendStyle": "dots",
     "dotsConfig": {

@@ -18,15 +18,22 @@ extension OverlayInspectorPanel {
     // MARK: - Keycaps Content
 
     var keycapsContent: some View {
-        // Colorway cards in 2-column grid
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-            ForEach(GMKColorway.all) { colorway in
-                ColorwayCard(
-                    colorway: colorway,
-                    isSelected: selectedColorwayId == colorway.id,
-                    isDark: isDark
-                ) {
-                    selectedColorwayId = colorway.id
+        VStack(spacing: 12) {
+            if let url = URL(string: "https://malpern.github.io/keyboard-photo-atlas/") {
+                Link(destination: url) {
+                    Label("Browse all 100 keysets", systemImage: "arrow.up.right.square")
+                }
+                .accessibilityIdentifier("keycaps-atlas")
+            }
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                ForEach(GMKColorway.picker) { colorway in
+                    ColorwayCard(
+                        colorway: colorway,
+                        isSelected: selectedColorwayId == colorway.id,
+                        isDark: isDark
+                    ) {
+                        selectedColorwayId = colorway.id
+                    }
                 }
             }
         }

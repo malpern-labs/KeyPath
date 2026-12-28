@@ -163,7 +163,9 @@ struct FloatingKeymapLabel: View, Equatable {
 
     @ViewBuilder
     private var labelContent: some View {
-        if let shift = shiftSymbol {
+        if let printStyle = colorway.atlas, label.count == 1 {
+            AtlasLegend(label: label, shift: shiftSymbol, printStyle: printStyle, scale: scale, ink: colorway.alphaLegendColor)
+        } else if let shift = shiftSymbol {
             // Dual symbol layout: shift on top, main on bottom
             VStack(spacing: dualSymbolSpacing) {
                 Text(shift)
