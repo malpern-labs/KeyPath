@@ -152,7 +152,7 @@ struct BehaviorSlotKeycap: View {
                         .font(.system(size: 42, weight: .medium))
                         .foregroundStyle(foregroundColor)
                         // One word shrinks to fit; it never breaks in the middle ("HOM", "E").
-                        .lineLimit(word.contains(" ") ? nil : 1)
+                        .lineLimit(word.contains(" ") ? 2 : 1)
                         .minimumScaleFactor(0.3)
                         .padding(.horizontal, 8)
                 }
@@ -429,7 +429,7 @@ struct MapperKeycapView: View {
                         .multilineTextAlignment(.center)
                         .lineSpacing(2)
                         // One word shrinks to fit; it never breaks in the middle ("HOM", "E").
-                        .lineLimit(displayLabel.contains(" ") ? nil : 1)
+                        .lineLimit(displayLabel.contains(" ") ? 2 : 1)
                         .minimumScaleFactor(minFontSize / outputFontSize)
                         // A word as wide as the keycap ("option") otherwise runs into its edges.
                         .padding(.horizontal, 8)
