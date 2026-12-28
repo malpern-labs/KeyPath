@@ -12,6 +12,8 @@ permalink: /guides/keyboard-layouts/
 
 Whether you type on a MacBook, a full-size desktop keyboard, or a 34-key split ergonomic board, KeyPath adapts to match. Select your keyboard and the overlay shows your actual layout — the right keys in the right positions, so your rules and visual feedback always make sense.
 
+When a layer is active, unused keys fade so you can spot the shortcuts. They stay darker against a light background to keep their labels readable.
+
 ---
 
 ## Why it matters

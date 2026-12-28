@@ -67,9 +67,6 @@ struct OnScreenSettingsTests {
             ("Symbols on a US MacBook", "base", .macBookUS, { preferences.keyLabelStyle = .symbols }),
             ("Words on a split keyboard", "base", corne, { preferences.keyLabelStyle = .text }),
             ("Symbols on a European MacBook", "base", iso, { preferences.keyLabelStyle = .symbols }),
-            ("Keys this layer doesn’t use", "nav", .macBookUS, {
-                preferences.unmappedLayerKeyStyle = preferences.unmappedLayerKeyStyle == .dimmed ? .baseLayer : .dimmed
-            }),
             ("Keys with several actions", "nav", .macBookUS, { preferences.overlayHidesActionLegends.toggle() })
         ]
         #expect(PhysicalLayout.all.flatMap(\.keys).allSatisfy { $0.keyCode != 49 || $0.label != "?" }, "The space bar is blank")

@@ -80,18 +80,6 @@ struct OnScreenSettingsTabView: View {
             .onScreenSegments("settings-key-labels")
         }
         Divider()
-        OnScreenOptionRow(title: String(localized: "Keys this layer doesn’t use")) {
-            Picker("Keys this layer doesn’t use", selection: $preferences.unmappedLayerKeyStyle) {
-                Text("Normal", comment: "Overlay idle appearance: full opacity").tag(UnmappedLayerKeyStyle.baseLayer)
-                Text("Dimmed", comment: "Overlay idle appearance: dimmed").tag(UnmappedLayerKeyStyle.dimmed)
-                // A prototype look chosen elsewhere still needs a segment to select.
-                if !UnmappedLayerKeyStyle.shipped.contains(preferences.unmappedLayerKeyStyle) {
-                    Text(preferences.unmappedLayerKeyStyle.displayName).tag(preferences.unmappedLayerKeyStyle)
-                }
-            }
-            .onScreenSegments("settings-unmapped-layer-keys")
-        }
-        Divider()
         OnScreenOptionRow(title: String(localized: "Keys with several actions")) {
             Picker("Keys with several actions", selection: $preferences.overlayHidesActionLegends) {
                 Text("All labels", comment: "Overlay keys with several actions: show every label").tag(false)

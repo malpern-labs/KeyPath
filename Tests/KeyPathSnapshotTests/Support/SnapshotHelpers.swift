@@ -157,7 +157,6 @@ class ScreenshotTestCase: XCTestCase {
             "keymapIncludePunctuation": "true",
             "selectedLayoutId": "ansi-100",
             "overlayColorwayId": "default",
-            "KeyPath.Overlay.UnmappedLayerKeyStyle": "baseLayer",
             "inspectorSettingsSection": "keymaps",
             "launcherWelcomeSeenForBuild": "999",
         ]

@@ -63,6 +63,16 @@ Give one AppKit owner the window size, the reveal and the panel state, with a si
 - Reduce Motion skips the animation.
 - The drawer key still works with a real click. Run the [drawer pointer check](../bugs/drawer-pointer-gesture-conflict.md).
 
+## 3. One look for keys a layer does not use
+
+Decided by Micah, December 27, 2026, after comparing real captures: **Faded**. While a layer is on, keys it does not use are drawn at 30% strength in dark appearance and 75% in light appearance, legends included. It replaces the Normal / Dimmed setting, in Settings and on the command line, and an earlier choice is ignored.
+
+The overlay keeps its SwiftUI drawing, with softly glowing legends and no light around the keys. The backlit Metal look was compared and set aside.
+
+- [x] Compared the navigation overlay in both appearances. At 75% in light, unused keys keep a dark background behind their labels. The original dark reference still passes at 30%.
+
+Still to decide: how keys that open a layer are labelled, whether the hold mark stays visible while a key is held, and which themes to keep.
+
 ## Not planned
 
 - **Settings, rule editors, Tune Typing, the shortcut list and help** stay in SwiftUI. Nothing found so far justifies the risk to accessibility, translations and appearance.

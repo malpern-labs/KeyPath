@@ -51,7 +51,7 @@ struct OverlayStageScene: Equatable {
                 rotationRadians: Float(key.rotation * .pi / 180),
                 legend: KeyboardStageLegend(primary: content.text),
                 role: role(for: fill, isModifier: face.isModifierKey),
-                opacity: (content.isQuiet ? 0.62 : 0.95) * Float(face.restingOpacity),
+                opacity: (content.isQuiet ? 0.62 : 0.95) * Float(face.restingOpacity(isDarkMode: displayMode.appearance == .dark)),
                 pressure: 0,
                 glow: fill == .emphasized || fill == .oneShot || fill == .capsWord ? 0.5 : 0,
                 interactionLevel: 0,

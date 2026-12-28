@@ -299,7 +299,7 @@ struct OverlayKeyboardView: View {
                     : nil
             let faces = faceSource
             // A floating letter fades with the key it sits on.
-            let fadedKeyCodes = Set(keys.filter { faces.face(for: $0).restingOpacity < 1 }.map(\.keyCode))
+            let fadedKeyCodes = Set(keys.filter { faces.face(for: $0).restingOpacity(isDarkMode: isDarkMode) < 1 }.map(\.keyCode))
             ZStack(alignment: .topLeading) {
                 // Layer 1: Keycap backgrounds (stable positions)
                 ForEach(keys, id: \.id) { key in
@@ -355,7 +355,7 @@ struct OverlayKeyboardView: View {
                         .equatable()
                         .opacity(
                             visibility.labelToKeyCode[label.uppercased()].map(fadedKeyCodes.contains) == true
-                                ? OverlayKeyFace.fadedOpacity : 1
+                                ? OverlayKeyFace.fadedOpacity(isDarkMode: isDarkMode) : 1
                         )
                     }
                 }
@@ -550,7 +550,7 @@ struct OverlayKeyboardView: View {
                 width: keyWidth(for: key, scale: scale),
                 height: keyHeight(for: key, scale: scale)
             )
-            .opacity(face.restingOpacity)
+            .opacity(face.restingOpacity(isDarkMode: isDarkMode))
             .rotationEffect(.degrees(key.rotation))
             .position(
                 x: keyPositionX(for: key, scale: scale),

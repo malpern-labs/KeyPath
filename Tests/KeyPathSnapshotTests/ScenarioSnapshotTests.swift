@@ -405,6 +405,7 @@ final class ScenarioSnapshotTests: ScreenshotTestCase {
             isMapperAvailable: true,
             kanataViewModel: nil
         )
+        assertScreenshot(of: view, size: CGSize(width: 1200, height: 450), named: "overlay-nav-dark", colorScheme: .dark)
         assertScreenshot(
             of: view,
             size: CGSize(width: 1200, height: 450),

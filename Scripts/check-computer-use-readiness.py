@@ -79,7 +79,6 @@ REQUIRED_SNIPPETS: dict[str, list[str]] = {
         '"settings-on-screen-keyboard"',
         '"settings-on-screen-list"',
         '"settings-key-labels"',
-        '"settings-unmapped-layer-keys"',
         '"settings-sequence-hints"',
         '"settings-hint-delay"',
     ],
