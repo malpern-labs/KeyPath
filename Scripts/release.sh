@@ -243,6 +243,8 @@ if [ "$DRY_RUN" = true ]; then
     STEP=$((STEP + 1))
     echo "   ${STEP}. Generate and verify the signed Sparkle appcast"
     STEP=$((STEP + 1))
+    echo "   ${STEP}. Try the installed build with the test keyboard"
+    STEP=$((STEP + 1))
     echo ""
     echo "   Then you would:"
     echo "   ${STEP}. Commit the version bump and signed appcast on release/v${VERSION}"
@@ -283,6 +285,16 @@ fi
 if [ "$RELEASE_BASE" != master ]; then
     # An older line must not replace the newer build installed on this Mac.
     export SKIP_DEPLOY="${SKIP_DEPLOY:-1}"
+    # So this command cannot try that build, and somebody has to say who did.
+    if [ -z "${KEYPATH_RELEASE_TRIED_ON:-}" ]; then
+        echo "❌ A release from $RELEASE_BASE is not installed on this Mac, so this command cannot try it." >&2
+        echo "   Build the same commit with Scripts/release-candidate.sh, install it where it may replace" >&2
+        echo "   KeyPath (a lab VM) and type on it. Then run this again with" >&2
+        echo "   KEYPATH_RELEASE_TRIED_ON=\"where, and what you tried\"." >&2
+        git checkout -q -- "$INFO_PLIST"
+        exit 1
+    fi
+    echo "⚠️  This command does not try the build. Tried elsewhere: $KEYPATH_RELEASE_TRIED_ON"
 fi
 
 # Also run with --no-doctor: nothing else checks the pictures before a release.
@@ -323,6 +335,14 @@ echo "   • $SPARKLE_ZIP"
 echo "   • $SPARKLE_DMG"
 echo "   • $SPARKLE_APPCAST"
 echo ""
+
+# The build is installed on this Mac now. Nothing below may publish a build
+# that nobody has typed on. Also run with --no-doctor.
+if [ "$RELEASE_BASE" = master ] && ! ./Scripts/release-installed-checks.sh dist/KeyPath.app; then
+    echo "   Nothing was published. This Mac now runs the build that failed." >&2
+    git checkout -q -- "$INFO_PLIST"
+    exit 1
+fi
 
 # --- Automated release steps ---
 
