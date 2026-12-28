@@ -77,14 +77,18 @@ final class OverlayStageSceneTests: XCTestCase {
         faces.context = .init(layerName: "nav", unmappedStyle: .faded)
         faces.layerKeyMap = [4: .mapped(displayLabel: "←", outputKey: "left", outputKeyCode: 123,
                                         collectionId: RuleCollectionIdentifier.vimNavigation)]
-        let stage = OverlayStageScene.make(
-            faces: faces, colorway: .default,
-            displayMode: KeyboardStageDisplayMode(reduceMotion: false, reduceTransparency: false, increaseContrast: false),
-            appIcon: { _ in nil }
-        )
-        let used = try XCTUnwrap(stage.scene.keys.first { $0.keyCode == 4 })
-        let unused = try XCTUnwrap(stage.scene.keys.first { $0.keyCode == 0 })
-        XCTAssertGreaterThan(used.opacity, 0.9)
-        XCTAssertLessThan(unused.opacity, 0.4, "an unused key fades on the Metal keyboard as it does in SwiftUI")
+        for (appearance, strength) in [(KeyboardStageDisplayMode.Appearance.light, Float(0.75)), (.dark, Float(0.30))] {
+            let stage = OverlayStageScene.make(
+                faces: faces, colorway: .default,
+                displayMode: KeyboardStageDisplayMode(
+                    appearance: appearance, reduceMotion: false, reduceTransparency: false, increaseContrast: false
+                ),
+                appIcon: { _ in nil }
+            )
+            let used = try XCTUnwrap(stage.scene.keys.first { $0.keyCode == 4 })
+            let unused = try XCTUnwrap(stage.scene.keys.first { $0.keyCode == 0 })
+            XCTAssertEqual(used.opacity, 0.95, accuracy: 0.001)
+            XCTAssertEqual(unused.opacity, 0.95 * strength, accuracy: 0.001)
+        }
     }
 }

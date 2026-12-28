@@ -42,7 +42,7 @@ final class OverlayKeyFaceTests: XCTestCase {
     func testPrototypeLooksForUnusedKeys() {
         let cases: [(UnmappedLayerKeyStyle, OverlayKeyFace.Route, OverlayKeyFace.Fill, Double)] = [
             (.baseLayer, .base, .alpha, 1),
-            (.faded, .base, .alpha, OverlayKeyFace.fadedOpacity),
+            (.faded, .base, .alpha, 0.3),
             (.dimmed, .layer, .dark, 1),
             (.outlined, .layer, .outline, 1),
             (.blank, .layer, .dark, 1),
@@ -56,14 +56,15 @@ final class OverlayKeyFaceTests: XCTestCase {
             let unused = OverlayKeyFace(key: h, baseLabel: "h", context: context)
             XCTAssertEqual(unused.route, route, "\(style)")
             XCTAssertEqual(unused.restingFill, fill, "\(style)")
-            XCTAssertEqual(unused.restingOpacity, opacity, "\(style)")
+            XCTAssertEqual(unused.restingOpacity(isDarkMode: true), opacity, "\(style)")
+            XCTAssertEqual(unused.restingOpacity(isDarkMode: false), style == .faded ? 0.75 : 1)
             // A key the layer uses, and every key on the base layer, never changes.
             let used = OverlayKeyFace(key: h, baseLabel: "h", info: left, context: context)
             XCTAssertEqual(used.restingFill, .collection(RuleCollectionIdentifier.vimNavigation), "\(style)")
-            XCTAssertEqual(used.restingOpacity, 1, "\(style)")
+            XCTAssertEqual(used.restingOpacity(isDarkMode: true), 1, "\(style)")
             let base = OverlayKeyFace(key: h, baseLabel: "h", context: .init(unmappedStyle: style))
             XCTAssertEqual(base.restingFill, .alpha, "\(style)")
-            XCTAssertEqual(base.restingOpacity, 1, "\(style)")
+            XCTAssertEqual(base.restingOpacity(isDarkMode: true), 1, "\(style)")
         }
     }
 

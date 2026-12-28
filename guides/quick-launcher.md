@@ -57,7 +57,7 @@ for an explanation of requirement warnings and each available action.
 3. **Press a letter** to launch that app/URL/folder
 4. Release Hyper — you're back to normal typing
 
-Unmapped keys appear dimmed. The overlay disappears automatically after you launch something.
+Unused keys fade. The overlay disappears automatically after you launch something.
 
 ---
 

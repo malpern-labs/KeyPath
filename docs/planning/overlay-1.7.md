@@ -65,11 +65,11 @@ Give one AppKit owner the window size, the reveal and the panel state, with a si
 
 ## 3. One look for keys a layer does not use
 
-Decided by Micah, December 27, 2026, after comparing real captures: **Faded**. While a layer is on, keys it does not use are drawn at 30% strength, legends included. It replaces the Normal / Dimmed setting, in Settings and on the command line, and an earlier choice is ignored.
+Decided by Micah, December 27, 2026, after comparing real captures: **Faded**. While a layer is on, keys it does not use are drawn at 30% strength in dark appearance and 75% in light appearance, legends included. It replaces the Normal / Dimmed setting, in Settings and on the command line, and an earlier choice is ignored.
 
 The overlay keeps its SwiftUI drawing, with softly glowing legends and no light around the keys. The backlit Metal look was compared and set aside.
 
-- [ ] Check it in light appearance before merging. The decision was made from dark captures. In the light reference picture the whole key fades to gray and its legend is hard to read; fading only the legend, or a higher strength in light, may be needed.
+- [x] Compared the navigation overlay in both appearances. At 75% in light, unused keys keep a dark background behind their labels. The original dark reference still passes at 30%.
 
 Still to decide: how keys that open a layer are labelled, whether the hold mark stays visible while a key is held, and which themes to keep.
 

@@ -338,12 +338,14 @@ struct OverlayKeyFace: Equatable {
 
     /// How strongly the whole key is drawn while nothing is pressed: an unused
     /// key on a layer fades under the faded style.
-    var restingOpacity: Double {
+    func restingOpacity(isDarkMode: Bool) -> Double {
         context.unmappedStyle == .faded && context.isLayerStyled && isVisuallyUnmapped
-            ? Self.fadedOpacity : 1
+            ? Self.fadedOpacity(isDarkMode: isDarkMode) : 1
     }
 
-    static let fadedOpacity = 0.3
+    static func fadedOpacity(isDarkMode: Bool) -> Double {
+        isDarkMode ? 0.3 : 0.75
+    }
 
     /// The label to show: hold label, then tap-hold idle label, then the pack's
     /// label on a layer, then the layer's mapping, then the keymap or physical label.
