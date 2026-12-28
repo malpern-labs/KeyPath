@@ -159,6 +159,7 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
 
     // Configuration file watching for hot reload
     @ObservationIgnored var configFileWatcher: ConfigFileWatcher?
+    @ObservationIgnored let requestedReload = RequestedReload<ReloadResult>()
     let configHotReloadService = ConfigHotReloadService.shared
     @ObservationIgnored private let preferencesTabOpener: (Notification.Name, [AnyHashable: Any]?) -> Void
     @ObservationIgnored private let ruleQuestions: RuleQuestions
@@ -811,6 +812,14 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
         await configReloadCoordinator.triggerConfigReload(waitForCooldown: waitForCooldown)
     }
 
+    /// Load the rules file because the command line asked. It has just written
+    /// the file, so the file watcher is about to report the same bytes.
+    func triggerRequestedConfigReload() async -> ReloadResult {
+        await requestedReload.run(fingerprint: RequestedReload<ReloadResult>.fingerprint(ofFileAt: configPath)) { [self] in
+            await configReloadCoordinator.triggerConfigReload(waitForCooldown: true)
+        }
+    }
+
     /// Apply rule changes that have already been validated and persisted.
     ///
     /// Most rule saves reach this through `onRulesChanged`. Transactions that
@@ -915,7 +924,14 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
             configurationService: configurationService,
             reloadHandler: { [weak self] in
                 guard let self else { return .failed("Coordinator deallocated") }
-                let result = await triggerConfigReload()
+                let result: ReloadResult
+                let onDisk = RequestedReload<ReloadResult>.fingerprint(ofFileAt: configPath)
+                if let requested = await requestedReload.outcome(for: onDisk) {
+                    AppLogger.shared.log("📡 [Reload] The engine has this file from a requested reload; not loading it again")
+                    result = requested
+                } else {
+                    result = await triggerConfigReload()
+                }
                 return ConfigHotReloadService.ReloadOutcome(
                     disposition: result.disposition,
                     message: result.errorMessage

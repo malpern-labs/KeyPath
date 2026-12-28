@@ -60,3 +60,4 @@ Grade each batch with the [rubric](../ITERATION_WORKFLOW.md#evaluating-a-run), i
 - [x] The four out-of-date overlay pictures re-recorded on a Mac. They are [listed here](../testing/pictures.md#pictures-that-already-differ), and the release check compares them. *Not needed: on December 27 `Scripts/release-picture-tests.sh` passed all 88 on the Mini, which makes the release. They differ only on GitHub's Mac.*
 - [ ] Features frozen before the last day, which is only for signed checks, guides and release notes.
 - [x] Guides name the new locations of Leader Key and Advanced. *Checked December 27: the guides already did; the README's Uninstall line was the last.*
+- [x] A save from the command line reloads the engine once. *December 27: it reloaded twice, the second time about 3.5 seconds later, because KeyPath took the command line's own write for an edit made by hand. Checked on the Mini: four saves, four reloads.*
