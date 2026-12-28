@@ -52,6 +52,7 @@ final class LeaderTreeTests: XCTestCase {
             onOpenRule: { _ in XCTFail() }, onSave: { _ in XCTFail() }, onCancel: { XCTFail() }
         )
         let host = NSHostingView(rootView: editor)
+        XCTAssertLessThanOrEqual(host.fittingSize.width, SettingsWindowFit.width, "Leader Shortcuts must fit the Settings window")
         let window = EditorWindow(contentRect: NSRect(origin: .zero, size: host.fittingSize),
                                   styleMask: .titled, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false

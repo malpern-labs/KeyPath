@@ -59,7 +59,7 @@ struct SequencesModalView: View {
         GeometryReader { geometry in
             editor(compact: geometry.size.height < 420)
         }
-        .frame(width: 826)
+        .frame(width: SettingsWindowFit.width)
         .frame(minHeight: 204, idealHeight: height, maxHeight: height)
         .background(Color(nsColor: .windowBackgroundColor))
         .disabled(command != nil)
@@ -104,7 +104,7 @@ struct SequencesModalView: View {
             .frame(height: compact ? 44 : 59)
             Divider()
             HStack(spacing: 0) {
-                outline(compact: compact).frame(width: 362).disabled(practice != nil)
+                outline(compact: compact).frame(width: 286).disabled(practice != nil)
                 Divider()
                 inspector
             }
@@ -173,7 +173,7 @@ struct SequencesModalView: View {
 
     private func header(compact: Bool) -> some View {
         HStack(spacing: compact ? 10 : 16) {
-            Text("Leader Shortcuts").font(.title2.weight(.semibold))
+            Text("Leader Shortcuts").font(compact ? .headline : .title2.weight(.semibold))
             Spacer()
             HStack(spacing: 7) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
@@ -199,7 +199,7 @@ struct SequencesModalView: View {
                         .accessibilityIdentifier("leader-clear-search")
                 }
             }
-            .padding(.horizontal, 10).frame(width: compact ? 184 : 260, height: 29)
+            .padding(.horizontal, 10).frame(width: compact ? 156 : 240, height: 29)
             .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(focus == .search ? Color.accentColor : Color.clear, lineWidth: 2))
             Button("Sequence Timing", systemImage: "timer") { showTiming.toggle() }
