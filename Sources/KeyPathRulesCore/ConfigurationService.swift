@@ -37,6 +37,9 @@ public final class ConfigurationService {
     /// (phase 4e), so a refused save names the rule. Wired by `RuntimeCoordinator`.
     @MainActor package var sessionRefusalAttribution: (() -> [String])?
 
+    /// Tells the person about a refused configuration when the caller does not.
+    @MainActor package var announceValidationFailure: @MainActor ([String], String) -> Void = ConfigurationService.postValidationFailure
+
     private let ruleCollectionStore: RuleCollectionStore
     private let customRulesStore: CustomRulesStore
     let sessionValidationRuntimeHost: KanataRuntimeHost

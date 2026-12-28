@@ -77,13 +77,16 @@ extension RuleCollectionsManager {
                     AppLogger.shared.log("🔄 [RuleCollections] Custom rules to save: \(customRules.map { "'\($0.input)' → '\($0.action.displayName)'" }.joined(separator: ", "))")
                     // Validate before replacing the generated file and both source stores.
                     // The write journal restores the prior set if a persistence stage fails.
-                    try await configurationService.saveRuleState(
-                        ruleCollections: ruleCollections,
-                        customRules: customRules,
-                        collectionStore: ruleCollectionStore,
-                        customStore: customRulesStore,
-                        mutationPermit: permit
-                    )
+                    // A refusal is shown below, in this save's own alert.
+                    try await ConfigurationService.$callerShowsValidationFailure.withValue(true) {
+                        try await configurationService.saveRuleState(
+                            ruleCollections: ruleCollections,
+                            customRules: customRules,
+                            collectionStore: ruleCollectionStore,
+                            customStore: customRulesStore,
+                            mutationPermit: permit
+                        )
+                    }
                     AppLogger.shared.log("✅ [RuleCollections] configurationService.saveRuleState succeeded")
 
                     // The generated file and both stores are committed before notification.
