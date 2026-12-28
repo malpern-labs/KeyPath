@@ -110,7 +110,18 @@ struct KeyPathTour: View {
         }
     }
 
+    /// Local atlas artwork stays outside the distribution. Never contact third-party image hosts on launch.
+    private var reference: NSImage? {
+        guard !previewOnly, style.atlas != nil else { return nil }
+        return NSImage(contentsOf: URL.applicationSupportDirectory
+            .appending(path: "KeyPath/Atlas/\(style.id).jpg"))
+    }
+
     private var intro: some View {
+        introContent(reference: reference)
+    }
+
+    private func introContent(reference: NSImage?) -> some View {
         VStack(spacing: 14) {
             Spacer()
             switch page {
@@ -119,7 +130,7 @@ struct KeyPathTour: View {
                 Text("Change how your Mac keyboard looks and works.", bundle: KeyPathAppKitResources.bundle).font(.title2).foregroundStyle(.secondary)
             case .movie:
                 Text("Your keyboard, reimagined.", bundle: KeyPathAppKitResources.bundle).font(.largeTitle.bold())
-                Text(verbatim: style.name + "  ·  " + style.designer).font(.title3)
+                if reference == nil { Text(verbatim: style.name + "  ·  " + style.designer).font(.title3) }
             default:
                 Text("Choose your style.", bundle: KeyPathAppKitResources.bundle).font(.largeTitle.bold())
                 Text("KeyPath shows your keys and shortcuts on screen. Continue saves this style to your overlay.", bundle: KeyPathAppKitResources.bundle)
@@ -132,9 +143,29 @@ struct KeyPathTour: View {
                     Button("See all 20 styles") { sheet = true }
                         .accessibilityIdentifier("tour-all-styles")
                 }
-                Text(verbatim: style.name + "  ·  " + style.designer).font(.callout)
+                if reference == nil { Text(verbatim: style.name + "  ·  " + style.designer).font(.callout) }
             }
-            TourKeyboard(style: style)
+            if let reference {
+                HStack(alignment: .top, spacing: 18) {
+                    VStack(spacing: 12) {
+                        Image(nsImage: reference).resizable().interpolation(.high).scaledToFill()
+                            .frame(width: 442, height: 246).clipped()
+                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                            .id(style.id).transition(.opacity)
+                            .accessibilityLabel(Text(verbatim: style.name))
+                        Text(verbatim: style.name + "  ·  " + style.designer)
+                    }
+                    VStack(spacing: 12) {
+                        TourKeyboard(style: style).scaleEffect(0.515).frame(width: 442, height: 246)
+                            .background(.black.opacity(0.24), in: RoundedRectangle(cornerRadius: 18))
+                        Text("Your KeyPath overlay", bundle: KeyPathAppKitResources.bundle)
+                    }
+                }
+                .font(.callout.weight(.medium)).foregroundStyle(.secondary)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.36), value: style.id)
+            } else {
+                TourKeyboard(style: style)
+            }
             Spacer()
         }.frame(maxHeight: .infinity)
     }
