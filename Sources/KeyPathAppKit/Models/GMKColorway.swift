@@ -94,6 +94,7 @@ struct DotsLegendConfig: Codable, Equatable {
 /// A GMK keycap colorway definition with hex colors for each key type.
 /// Colors sourced from MatrixZJ database and official Geekhack IC threads.
 struct GMKColorway: Identifiable, Codable, Equatable {
+    var atlas: AtlasPrint?
     let id: String
     let name: String
     let designer: String
