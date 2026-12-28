@@ -42935,7 +42935,13 @@
         }
       }
     },
+    "Vim Navigation is already in your rules." : {
+
+    },
     "Vim Navigation is enabled in KeyPath" : {
+
+    },
+    "Vim Navigation is saved. KeyPath hasn’t confirmed it’s active yet." : {
 
     },
     "Vim terms" : {

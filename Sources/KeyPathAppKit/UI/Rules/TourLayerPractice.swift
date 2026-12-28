@@ -1,16 +1,23 @@
 import KeyPathRulesCore
 import SwiftUI
 
+enum TourNavigationState: Equatable {
+    case available, configured, saved, active
+
+    static func afterInstall(_ disposition: ReloadDisposition?) -> Self {
+        disposition == .applied ? .active : .saved
+    }
+}
+
 /// Practice is local. Only the explicit enable button can change the keyboard.
 struct TourLayerPractice: View {
-    let enabled: Bool
     let previewOnly: Bool
-    let enable: () async throws -> Void
+    let enable: @MainActor () async throws -> TourNavigationState
     @Binding var practicing: Bool
     @Binding var busy: Bool
     @Binding var exercise: TourExercise
     @State private var failure: String?
-    @Binding var installed: Bool
+    @Binding var navigation: TourNavigationState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -50,9 +57,14 @@ struct TourLayerPractice: View {
                 Button("Reset") { exercise = TourExercise() }.accessibilityIdentifier("tour-practice-reset")
             }.controlSize(.large)
             Divider()
-            if enabled || installed {
+            switch navigation {
+            case .configured:
+                Text("Vim Navigation is already in your rules.", bundle: KeyPathAppKitResources.bundle)
+            case .saved:
+                Text("Vim Navigation is saved. KeyPath hasn’t confirmed it’s active yet.", bundle: KeyPathAppKitResources.bundle)
+            case .active:
                 Label("Vim Navigation is enabled in KeyPath", systemImage: "checkmark.circle.fill")
-            } else {
+            case .available:
                 HStack(spacing: 18) {
                     Text("Want this outside practice? Hold your Leader key for arrows and other Vim shortcuts.", bundle: KeyPathAppKitResources.bundle)
                     Button("Enable Vim Navigation") {
@@ -63,8 +75,7 @@ struct TourLayerPractice: View {
                         Task { @MainActor in
                             defer { busy = false }
                             do {
-                                try await enable()
-                                installed = true
+                                navigation = try await enable()
                             } catch PackInstaller.InstallError.needsReview {
                                 failure = String(localized: "Your rules overlap with Vim Navigation. Continue without it and review the conflicts in Rules.", bundle: KeyPathAppKitResources.bundle)
                             } catch {

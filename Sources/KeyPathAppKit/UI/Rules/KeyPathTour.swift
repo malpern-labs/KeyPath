@@ -5,14 +5,13 @@ import SwiftUI
 struct KeyPathTour: View {
     enum Page { case welcome, movie, style, layer, lessons }
     let lessons: FirstSuccessOnboardingDialog
-    let navigationEnabled: Bool
-    let enableNavigation: @MainActor () async throws -> Void
+    let enableNavigation: @MainActor () async throws -> TourNavigationState
     let defaults: UserDefaults
     let previewOnly: Bool
     @State private var page: Page = .welcome
     @State private var choice: TourStyle
     @State private var example: GMKColorway?
-    @State private var installed = false
+    @State private var navigation: TourNavigationState
     @State private var sheet = false
     @State private var practicing = false
     @State private var exercise = TourExercise()
@@ -20,10 +19,10 @@ struct KeyPathTour: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(lessons: FirstSuccessOnboardingDialog, navigationEnabled: Bool, defaults: UserDefaults, previewOnly: Bool,
-         enableNavigation: @escaping @MainActor () async throws -> Void)
+         enableNavigation: @escaping @MainActor () async throws -> TourNavigationState)
     {
         self.lessons = lessons
-        self.navigationEnabled = navigationEnabled
+        _navigation = State(initialValue: navigationEnabled ? .configured : .available)
         self.defaults = defaults
         self.previewOnly = previewOnly
         self.enableNavigation = enableNavigation
@@ -81,12 +80,12 @@ struct KeyPathTour: View {
                     ZStack {
                         if page == .layer {
                             TourLayerPractice(
-                                enabled: navigationEnabled, previewOnly: previewOnly,
+                                previewOnly: previewOnly,
                                 enable: enableNavigation,
                                 practicing: $practicing,
                                 busy: $coordinator.installingNavigation,
                                 exercise: $exercise,
-                                installed: $installed
+                                navigation: $navigation
                             ).transition(travel(from: .trailing))
                         } else {
                             intro.transition(travel(from: .leading))

@@ -9,7 +9,7 @@ final class FirstSuccessTourPreviewSnapshotTests: ScreenshotTestCase {
     func testKeyPathIntroduction() {
         requiredSnapshotDefaults.removeObject(forKey: "overlayColorwayId")
         let tour = KeyPathTour(lessons: FirstSuccessTourPreviewModel().dialog(), navigationEnabled: false,
-                               defaults: requiredSnapshotDefaults, previewOnly: true, enableNavigation: {})
+                               defaults: requiredSnapshotDefaults, previewOnly: true, enableNavigation: { .available })
         assertScreenshot(of: tour, size: CGSize(width: 1080, height: 832), named: "keypath-welcome")
         let picker = TourStyleSheet(choice: .constant(TourStyle(defaults: requiredSnapshotDefaults)))
         assertScreenshot(of: picker, size: CGSize(width: 820, height: 575), named: "keypath-styles")

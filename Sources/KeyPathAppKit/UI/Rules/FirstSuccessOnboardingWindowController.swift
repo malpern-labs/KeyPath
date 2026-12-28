@@ -149,17 +149,21 @@ final class FirstSuccessOnboardingWindowController: NSWindowController {
             } ?? false,
             defaults: .standard, previewOnly: Self.usesNonMutatingVisualPreviewActions()
         ) {
-            if Self.usesNonMutatingVisualPreviewActions() { return }
+            if Self.usesNonMutatingVisualPreviewActions() { return .available }
             guard let kanataViewModel else { throw CocoaError(.featureUnsupported) }
             let manager = kanataViewModel.underlyingManager
             let rules = manager.rulesManager
-            if rules.ruleCollections.contains(where: { $0.id == RuleCollectionIdentifier.vimNavigation && $0.isEnabled }) { return }
+            if rules.ruleCollections.contains(where: { $0.id == RuleCollectionIdentifier.vimNavigation && $0.isEnabled }) { return .configured }
+            var application: ReloadDisposition?
             _ = try await PackInstaller.shared.install(
                 PackRegistry.vimNavigation, autoResolveCollectionConflicts: false,
                 manager: rules, reloadHandler: {
-                    await manager.applyPersistedRuleChanges(recoverStoppedRuntime: true)
+                    let result = await manager.applyPersistedRuleChanges(recoverStoppedRuntime: true)
+                    if application == nil { application = result.disposition }
+                    return result
                 }, admission: .checked
             )
+            return .afterInstall(application)
         }
         let soundtrack = Self.usesNonMutatingVisualPreviewActions() ? nil : TourMusic(defaults: .standard)
         music = soundtrack

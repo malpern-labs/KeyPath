@@ -72,6 +72,14 @@ final class KeyPathTourStyleTests: XCTestCase {
         XCTAssertEqual(FirstSuccessOnboardingWindowController.presentationSize(available: compact), compact)
     }
 
+    func testOnlyConfirmedNavigationShowsActive() {
+        XCTAssertEqual(TourNavigationState.afterInstall(.applied), .active)
+        XCTAssertEqual(TourNavigationState.afterInstall(.pending), .saved)
+        XCTAssertEqual(TourNavigationState.afterInstall(.failed), .saved)
+        XCTAssertEqual(TourNavigationState.afterInstall(.rejected), .saved)
+        XCTAssertEqual(TourNavigationState.afterInstall(nil), .saved)
+    }
+
     func testLessonMotionFollowsSuccessfulNavigation() {
         let session = FirstSuccessOnboardingSession()
         XCTAssertTrue(session.moveForward())
