@@ -251,6 +251,7 @@ final class SaveCoordinator {
         restoringManagedBackup: Bool = false,
         resolvesMappingConflicts: Bool = true,
         automatic: Bool = false,
+        callerShowsRefusal: Bool = false,
         reloadHandler: (() async -> ReloadResult)?
     ) async -> SaveResult {
         do {
@@ -268,19 +269,22 @@ final class SaveCoordinator {
                         // Choosing keyboards changes no rules, and cannot share a write with packs.
                         let packs = deviceSelections == nil
                             ? await manager.recordingPacksTurnedOff(in: packRecord) : (change: packRecord, turnedOff: [])
-                        staged = try await configurationService.stageRuleState(
-                            ruleCollections: manager.ruleCollections, customRules: manager.customRules,
-                            collectionStore: manager.ruleCollectionStore, customStore: manager.customRulesStore,
-                            mutationPermit: permit, packRecord: packs.change,
-                            preferenceDefaults: manager.preferencesService.persistenceDefaults,
-                            preferenceChanges: preferenceChanges,
-                            leaderKeyPreference: leaderKeyPreference,
-                            shortcutListGenerationInput: shortcutListGenerationInput,
-                            deviceSelections: deviceSelections,
-                            restoringBackupContent: restoringBackupContent,
-                            restoringManagedBackup: restoringManagedBackup,
-                            keepsBackup: !automatic
-                        )
+                        // A caller with its own alert says so, and the person is told once.
+                        staged = try await ConfigurationService.$callerShowsValidationFailure.withValue(callerShowsRefusal) {
+                            try await configurationService.stageRuleState(
+                                ruleCollections: manager.ruleCollections, customRules: manager.customRules,
+                                collectionStore: manager.ruleCollectionStore, customStore: manager.customRulesStore,
+                                mutationPermit: permit, packRecord: packs.change,
+                                preferenceDefaults: manager.preferencesService.persistenceDefaults,
+                                preferenceChanges: preferenceChanges,
+                                leaderKeyPreference: leaderKeyPreference,
+                                shortcutListGenerationInput: shortcutListGenerationInput,
+                                deviceSelections: deviceSelections,
+                                restoringBackupContent: restoringBackupContent,
+                                restoringManagedBackup: restoringManagedBackup,
+                                keepsBackup: !automatic
+                            )
+                        }
                         try Task.checkCancellation()
                         if !automatic { playWriteSound() }
                         let result = await reloadHandler?()

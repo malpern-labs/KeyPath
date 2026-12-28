@@ -21,7 +21,7 @@ extension ConfigurationService {
         if case .valid = result { return }
         let attribution = await MainActor.run { sessionRefusalAttribution?() ?? [] }
         let errors = [SessionConfigurationRefusal.message(result, attribution: attribution) ?? result.logSummary]
-        notifyValidationFailure(errors, context: "session")
+        await notifyValidationFailure(errors, context: "session")
         throw KeyPathError.configuration(.validationFailed(errors: errors))
     }
 
@@ -38,8 +38,20 @@ extension ConfigurationService {
         }
     }
 
-    private func notifyValidationFailure(_ errors: [String], context: String) {
-        guard !errors.isEmpty, !TestEnvironment.isRunningTests else { return }
+    /// True while the caller shows the refusal to the person itself. A rule
+    /// save does, in its own alert, and the sheet raised here said the same
+    /// thing a second time on top of it.
+    @TaskLocal package static var callerShowsValidationFailure = false
+
+    private func notifyValidationFailure(_ errors: [String], context: String) async {
+        guard !errors.isEmpty, !Self.callerShowsValidationFailure else { return }
+        await MainActor.run { announceValidationFailure(errors, context) }
+    }
+
+    /// The sheet the overlay shows for a configuration nothing else explains,
+    /// such as a file edited by hand.
+    @MainActor package static func postValidationFailure(_ errors: [String], context: String) {
+        guard !TestEnvironment.isRunningTests else { return }
         NotificationCenter.default.post(
             name: .configValidationFailed,
             object: nil,

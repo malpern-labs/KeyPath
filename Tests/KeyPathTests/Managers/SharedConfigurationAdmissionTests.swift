@@ -269,6 +269,28 @@ final class SharedConfigurationAdmissionTests: KeyPathTestCase {
         }
     }
 
+    /// The save's own alert and the validation sheet used to say the same thing,
+    /// one on top of the other. A file edited by hand has only the sheet.
+    func testARefusedConfigurationIsShownOnce() async throws {
+        try await withFixture { service, manager, _ in
+            var sheets: [[String]] = []
+            var alerts: [String] = []
+            service.announceValidationFailure = { errors, _ in sheets.append(errors) }
+            manager.onError = { alerts.append($0) }
+
+            let saved = await manager.saveCustomRule(manager.makeCustomRule(input: "a", output: "(no-such-action 1)"))
+            XCTAssertFalse(saved)
+            XCTAssertEqual(alerts.count, 1)
+            XCTAssertTrue(alerts.first?.hasPrefix("Configuration validation failed") == true, alerts.first ?? "")
+            XCTAssertEqual(sheets, [])
+
+            let edited = await service.validateConfiguration("(defcfg)\n(defsrc a)\n(deflayer base (no-such-action 1))")
+            XCTAssertFalse(edited.isValid)
+            XCTAssertEqual(sheets.count, 1)
+            XCTAssertEqual(alerts.count, 1)
+        }
+    }
+
     func testStandalonePersistenceHoldsAdmissionThroughReload() async throws {
         try await withFixture { _, manager, _ in
             let entered = self.expectation(description: "standalone reload entered")

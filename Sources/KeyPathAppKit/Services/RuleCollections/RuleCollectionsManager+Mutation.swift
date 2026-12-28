@@ -116,6 +116,7 @@ extension RuleCollectionsManager {
                 mutationPermit: permit,
                 preferenceChanges: changes,
                 shortcutListGenerationInput: input,
+                callerShowsRefusal: true,
                 reloadHandler: onRulesChanged
             )
             guard result.success else {
@@ -151,6 +152,7 @@ extension RuleCollectionsManager {
                 manager: self,
                 mutationPermit: permit,
                 deviceSelections: selections,
+                callerShowsRefusal: true,
                 reloadHandler: reloadHandler
             )
             guard result.success else {
@@ -357,6 +359,7 @@ extension RuleCollectionsManager {
             leaderKeyPreference: leaderPreferenceBefore == nil ? nil : preparedLeaderPreference,
             resolvesMappingConflicts: resolvesMappingConflicts,
             automatic: automatic,
+            callerShowsRefusal: !automatic,
             reloadHandler: skipReload ? nil : (reloadHandler ?? onRulesChanged)
         )
         pendingLeaderKeyPreference = nil
