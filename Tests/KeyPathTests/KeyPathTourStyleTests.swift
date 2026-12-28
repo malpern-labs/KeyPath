@@ -64,4 +64,25 @@ final class KeyPathTourStyleTests: XCTestCase {
         XCTAssertTrue(reopened.muted)
         XCTAssertEqual(reopened.selected, 3)
     }
+
+    func testNavigationCannotConfirmRemaps() {
+        let session = FirstSuccessOnboardingSession()
+        XCTAssertFalse(session.canAdvanceWithoutInstalling)
+        session.capsLockPhase = .applying
+        XCTAssertFalse(session.canAdvanceWithoutInstalling)
+        session.capsLockPhase = .installed
+        XCTAssertTrue(session.canAdvanceWithoutInstalling)
+        session.step = .hyper
+        XCTAssertFalse(session.canAdvanceWithoutInstalling)
+        session.hyperPhase = .blocked
+        XCTAssertTrue(session.canAdvanceWithoutInstalling)
+        session.step = .launcher
+        XCTAssertTrue(session.canAdvanceWithoutInstalling)
+        session.hyperPhase = .installed
+        XCTAssertFalse(session.canAdvanceWithoutInstalling)
+        session.launcherPhase = .installed
+        XCTAssertTrue(session.canAdvanceWithoutInstalling)
+        session.step = .rules
+        XCTAssertTrue(session.canAdvanceWithoutInstalling)
+    }
 }

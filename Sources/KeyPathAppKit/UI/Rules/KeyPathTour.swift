@@ -55,8 +55,7 @@ struct KeyPathTour: View {
                         else { _ = coordinator.moveBack() }
                     case .rightArrow, .downArrow, "l", "j":
                         // Navigation never approves an installation or writes a shortcut.
-                        guard session.currentPhase.isInstalled || session.currentPhase == .blocked ||
-                            (session.step == .launcher && !session.hyperPhase.isInstalled) else { return .ignored }
+                        guard session.canAdvanceWithoutInstalling else { return .ignored }
                         if session.step == .rules { lessons.finishInKeyboard() }
                         else { _ = coordinator.moveForward() }
                     default: return .ignored
@@ -68,7 +67,7 @@ struct KeyPathTour: View {
                 VStack(spacing: 10) {
                     if page == .layer {
                         TourLayerPractice(
-                            enabled: navigationEnabled,
+                            enabled: navigationEnabled, previewOnly: previewOnly,
                             enable: enableNavigation,
                             practicing: $practicing,
                             busy: $coordinator.installingNavigation,

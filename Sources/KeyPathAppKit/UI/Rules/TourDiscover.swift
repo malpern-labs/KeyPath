@@ -96,7 +96,7 @@ struct TourDiscover: View {
                 VStack(alignment: .leading, spacing: 18) {
                     Picker("Switch", selection: $selectedSwitch) {
                         Text("Linear").tag(0); Text("Tactile").tag(1); Text("Clicky").tag(2)
-                    }.accessibilityIdentifier("discover-switch").pickerStyle(.segmented).labelsHidden().onChange(of: selectedSwitch) { press() }
+                    }.accessibilityIdentifier("discover-switch-type").pickerStyle(.segmented).labelsHidden().onChange(of: selectedSwitch) { press() }
                     Text(["Smooth from top to bottom", "A bump under your finger", "A bump you can hear"][selectedSwitch]).font(.title2.weight(.semibold))
                     Text([
                         "The spring pushes back steadily as you press. There’s no bump along the way.",

@@ -7230,6 +7230,9 @@
         }
       }
     },
+    "Audio unavailable" : {
+
+    },
     "Authentication cancelled" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -9494,6 +9497,9 @@
 
     },
     "Choose a group." : {
+
+    },
+    "Choose a jazz score" : {
 
     },
     "Choose a Key" : {
@@ -25922,6 +25928,9 @@
         }
       }
     },
+    "Music" : {
+
+    },
     "Mute" : {
       "comment" : "Short media key label: F10 mutes sound\nSystem action or shortcut name",
       "localizations" : {
@@ -25932,6 +25941,9 @@
           }
         }
       }
+    },
+    "Mute music" : {
+
     },
     "My Custom Keyboard" : {
       "localizations" : {
@@ -29686,6 +29698,9 @@
           }
         }
       }
+    },
+    "Play music" : {
+
     },
     "Play/Pause" : {
       "comment" : "Key or shortcut label\nSystem action or shortcut name",
@@ -44579,6 +44594,9 @@
           }
         }
       }
+    },
+    "Your KeyPath overlay" : {
+
     },
     "your Leader key" : {
       "comment" : "Fills a sentence such as 'Press your Leader key, then L'",

@@ -157,6 +157,11 @@ final class FirstSuccessOnboardingSession {
         return launcherPhase == .explaining || launcherPhase == .blocked
     }
 
+    var canAdvanceWithoutInstalling: Bool {
+        !isApplying && (currentPhase.isInstalled || currentPhase == .blocked ||
+            (step == .launcher && !hyperPhase.isInstalled))
+    }
+
     var currentPhase: LessonPhase {
         switch step {
         case .capsLock: capsLockPhase
@@ -269,7 +274,7 @@ final class FirstSuccessOnboardingActionCoordinator {
 
     private(set) var isActionInFlight = false {
         didSet {
-            actionStateDidChange?(isActionInFlight)
+            actionStateDidChange?(installingNavigation || isActionInFlight)
         }
     }
 

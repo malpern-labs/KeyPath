@@ -4,6 +4,7 @@ import SwiftUI
 /// Practice is local. Only the explicit enable button can change the keyboard.
 struct TourLayerPractice: View {
     let enabled: Bool
+    let previewOnly: Bool
     let enable: () async throws -> Void
     @Binding var practicing: Bool
     @Binding var busy: Bool
@@ -64,11 +65,13 @@ struct TourLayerPractice: View {
                             do {
                                 try await enable()
                                 installed = true
+                            } catch PackInstaller.InstallError.needsReview {
+                                failure = String(localized: "Your rules overlap with Vim Navigation. Continue without it and review the conflicts in Rules.", bundle: KeyPathAppKitResources.bundle)
                             } catch {
                                 failure = error.localizedDescription
                             }
                         }
-                    }.accessibilityIdentifier("tour-enable-navigation")
+                    }.disabled(previewOnly).accessibilityIdentifier("tour-enable-navigation")
                 }
                 if let failure {
                     Text(verbatim: failure).foregroundStyle(.orange).lineLimit(2).help(failure)

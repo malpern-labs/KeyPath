@@ -161,7 +161,6 @@ struct AppMenuCommands: Commands {
             GlobalShortcutMenuItems()
             Divider()
             Button("Discover Mechanical Keyboards…") { TourDiscover.show() }
-                .keyboardShortcut("d", modifiers: .command)
                 .accessibilityIdentifier("menu-discover-keyboards")
         }
 
