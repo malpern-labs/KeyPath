@@ -100,6 +100,19 @@ final class ScenarioSnapshotTests: ScreenshotTestCase {
 
     // MARK: - Overlay Keycap Scenarios
 
+    func testHeldKeyKeepsItsHoldMark() {
+        var info = LayerKeyInfo.mapped(displayLabel: "⇧", outputKey: "lsft", outputKeyCode: nil, collectionId: RuleCollectionIdentifier.homeRowMods)
+        info.actionLegends = [
+            KeycapActionLegend(trigger: .tap, action: .keystroke(key: "a")),
+            KeycapActionLegend(trigger: .hold, action: .keystroke(key: "lsft"))
+        ]
+        let view = OverlayKeycapView(
+            key: makePhysicalKey(keyCode: 0, label: "A"), baseLabel: "A", isPressed: true,
+            scale: 3, isDarkMode: true, layerKeyInfo: info, holdLabel: "⇧", isHoldActive: true, tapHoldIdleLabel: "A"
+        )
+        assertScreenshot(of: view, size: CGSize(width: 120, height: 120), named: "held-shift", precision: 0.998, colorScheme: .dark)
+    }
+
     func testKeycap_DefaultIdle() {
         let key = makePhysicalKey(keyCode: 0, label: "A")
         let view = OverlayKeycapView(

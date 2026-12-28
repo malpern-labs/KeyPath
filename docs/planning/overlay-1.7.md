@@ -71,7 +71,9 @@ The overlay keeps its SwiftUI drawing, with softly glowing legends and no light 
 
 - [x] Compared the navigation overlay in both appearances. At 75% in light, unused keys keep a dark background behind their labels. The original dark reference still passes at 30%.
 
-Still to decide: how keys that open a layer are labelled, whether the hold mark stays visible while a key is held, and which themes to keep.
+Decided December 28: keep the small hold mark visible while the key is held. When A doubles as Shift, the A and corner ⇧ stay together.
+
+Still to decide: how keys that open a layer are labelled and which themes to keep.
 
 ## Not planned
 
