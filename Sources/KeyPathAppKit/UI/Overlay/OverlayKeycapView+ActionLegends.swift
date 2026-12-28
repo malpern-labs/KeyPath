@@ -6,10 +6,17 @@ extension OverlayKeycapView {
     var showsActionLegends: Bool {
         guard !isLauncherMode, key.layoutRole != .touchId,
               !useFloatingLabels, customIcon == nil,
-              !(isPressed && isHoldActive && holdLabel != nil),
               (layerKeyInfo?.actionLegends.count ?? 0) > 1,
               !services.preferences.overlayHidesActionLegends
         else { return false }
+
+        // Keep the tap and hold pair in place when the hold resolves. If the
+        // corner mark was not visible, keep showing the resolved output.
+        if isPressed, isHoldActive, holdLabel != nil {
+            guard face.context.isBaseLayer,
+                  layerKeyInfo?.actionLegends.prefix(actionLegendCapacity).contains(where: { $0.trigger == .hold }) == true
+            else { return false }
+        }
 
         switch colorway.legendStyle {
         case .blank, .dots:
