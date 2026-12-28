@@ -70,6 +70,9 @@ struct PackUninstall: AsyncParsableCommand, PreviewsChanges, Sendable {
             if result.action == "uninstalled" {
                 try await applyConfigurationOrHint(apply: apply, context: ctx, facade: operation.config)
             }
+        } catch let choice as CLIPackNeedsChoice {
+            spinner.stop()
+            throw packFailure(choice, context: ctx)
         } catch let notFound as CLIPackNotFound {
             spinner.fail("Pack not found: '\(notFound.query)'")
             let allPacks = await facade.listPacks()
