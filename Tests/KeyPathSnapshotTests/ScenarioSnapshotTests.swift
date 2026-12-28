@@ -446,12 +446,25 @@ final class ScenarioSnapshotTests: ScreenshotTestCase {
 
     // MARK: - Launcher Mode Keycap Scenarios
 
-    func testKeycap_LauncherMode_WithAppMapping() {
+    func testKeycap_LauncherMode_WithAppMapping() throws {
+        // A headless runner can return a generic Launch Services placeholder.
+        // Exercise real icon loading with a badge owned by this test.
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".tiff")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let badge = NSImage(size: NSSize(width: 32, height: 32), flipped: false) { rect in
+            NSColor(srgbRed: 0.16, green: 0.51, blue: 0.98, alpha: 1).setFill()
+            rect.fill()
+            NSColor.white.setFill()
+            NSBezierPath(ovalIn: rect.insetBy(dx: 7, dy: 7)).fill()
+            return true
+        }
+        try XCTUnwrap(badge.tiffRepresentation).write(to: file)
         let key = makePhysicalKey(keyCode: 1, label: "S")
-        let mapping = MockFactories.launcherMapping(
+        var mapping = MockFactories.launcherMapping(
             key: "s",
-            action: .launchApp(name: "Safari", bundleId: "com.apple.Safari")
+            action: .launchApp(name: "Sample", bundleId: "test." + UUID().uuidString)
         )
+        mapping.customIconPath = file.path
         let view = OverlayKeycapView(
             key: key,
             baseLabel: "S",

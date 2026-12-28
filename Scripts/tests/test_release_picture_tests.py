@@ -69,6 +69,13 @@ class ReleasePictureTests(unittest.TestCase):
             "KEYPATH_TEST_FILTER": "Nothing", "SNAPSHOT_RECORD": "1", "KEYPATH_ALLOW_NONZERO_TEST_SUCCESS": "1"})
         self.assertEqual(seen, "snapshot filter= record= excuse=")
 
+    def test_pull_requests_check_pictures_before_reporting_success(self):
+        workflow = (SCRIPTS.parent / ".github/workflows/ci.yml").read_text()
+        lane = workflow.split("./Scripts/test-lane.sh full || rc=$?", 1)[1].split("TEST_STATUS=passed", 1)[0]
+        self.assertIn('if [ "$rc" -eq 0 ] && [ "$GITHUB_EVENT_NAME" = pull_request ]; then', lane)
+        self.assertIn("./Scripts/release-picture-tests.sh || rc=$?", lane)
+        self.assertIn("test_output.release-pictures.txt", workflow)
+
     def test_release_always_runs_it_on_the_commit_it_builds(self):
         text = (SCRIPTS / "release.sh").read_text()
         call = text.index("if ! ./Scripts/release-picture-tests.sh; then")

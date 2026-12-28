@@ -284,6 +284,12 @@ jobs:
         rc=0
         lane_start=$(date -u +%Y-%m-%dT%H:%M:%SZ)
         ./Scripts/test-lane.sh full || rc=$?
+        # The full lane skips screenshots. Use the release gate on PRs while
+        # the build is warm, including the light and dark navigation overlay.
+        if [ "$rc" -eq 0 ] && [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+          unset KEYPATH_ALLOW_TEST_RUNNER_CRASH_SUCCESS
+          ./Scripts/release-picture-tests.sh || rc=$?
+        fi
         if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
           # Overlap is proven only by two different runners whose test windows
           # intersect; record both so the result cannot be misread.
@@ -319,6 +325,7 @@ jobs:
         name: test-results-${{ matrix.lane }}
         path: |
           test_output.safe.txt
+          test_output.release-pictures.txt
           test-results/installer-reliability/
         if-no-files-found: ignore
         retention-days: 7
