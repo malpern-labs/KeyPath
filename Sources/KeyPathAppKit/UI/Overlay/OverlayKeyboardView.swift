@@ -50,6 +50,8 @@ struct OverlayKeyboardView: View {
     var appliedRemapKeyCode: UInt16?
     /// Key code being hovered in rules/launcher tabs (for secondary highlight)
     var hoveredRuleKeyCode: UInt16?
+    /// Keys lit for a moment because their pack was just turned on.
+    var packLitKeyCodes: Set<UInt16> = []
 
     /// Whether the KindaVim hint layer should render on top of the keycap
     /// grid. Driven by the parent (LiveKeyboardOverlayView) from the pack
@@ -527,6 +529,7 @@ struct OverlayKeyboardView: View {
             showsAppliedRemap: appliedRemapKeyCode == key.keyCode,
             // Rule hover highlight (from Custom Rules or Launcher tabs)
             isHoveredByRule: hoveredRuleKeyCode == key.keyCode,
+            isLitByPack: packLitKeyCodes.contains(key.keyCode),
             // Inspector/drawer state for click vs drag behavior
             isInspectorVisible: isInspectorVisible,
             // Custom icon from push-msg

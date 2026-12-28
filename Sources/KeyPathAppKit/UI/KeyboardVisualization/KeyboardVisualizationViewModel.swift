@@ -125,6 +125,11 @@ class KeyboardVisualizationViewModel {
 
     /// Key code being hovered in rules/launcher tabs (for secondary highlight)
     var hoveredRuleKeyCode: UInt16?
+    /// Keys lit for a moment because their pack was just turned on.
+    var packLitKeyCodes: Set<UInt16> = []
+    @ObservationIgnored var knownEnabledPackIDs: Set<UUID>?
+    @ObservationIgnored var packKeyCodesWaiting: Set<UInt16> = []
+    @ObservationIgnored var packGlowTask: Task<Void, Never>?
     /// Key mapping for the current layer: keyCode -> LayerKeyInfo
     var layerKeyMap: [UInt16: LayerKeyInfo] = [:]
     /// Idle labels for tap-hold inputs (show tap output when not pressed)
