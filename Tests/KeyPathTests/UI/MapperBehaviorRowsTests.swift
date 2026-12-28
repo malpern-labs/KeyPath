@@ -40,6 +40,22 @@ final class MapperBehaviorRowsTests: XCTestCase {
         XCTAssertEqual(reason(model, .multiTap(3)), .some(nil))
     }
 
+    /// A rule removed outside the editor can leave it on a row that may no longer be added.
+    func testADraftThatCanNoLongerBeAddedIsNotShown() {
+        let stale: [(Rows, String)] = [
+            (Rows(tap: "K", hold: "", doubleTap: "", tripleTap: "", selected: .multiTap(3)), "Triple Tap without Double Tap"),
+            (Rows(tap: "K", hold: "⇧", doubleTap: "", tripleTap: "", selected: .multiTap(2)), "Double Tap beside Hold"),
+            (Rows(tap: "K", hold: "", doubleTap: "Y", tripleTap: "", selected: .hold), "Hold beside Double Tap"),
+        ]
+        for (model, name) in stale {
+            XCTAssertEqual(model.selected, .tap, name)
+            XCTAssertFalse(model.rows.contains { $0.action.isEmpty }, name)
+        }
+        let allowed = Rows(tap: "K", hold: "", doubleTap: "Y", tripleTap: "", selected: .multiTap(3))
+        XCTAssertEqual(allowed.selected, .multiTap(3))
+        XCTAssertEqual(kinds(allowed), [.tap, .multiTap(2), .multiTap(3)])
+    }
+
     func testEverythingSetOffersNothingMoreExceptBlockedHold() {
         let model = Rows(tap: "F", hold: "", doubleTap: "⇥", tripleTap: "⏎", selected: .multiTap(3))
         XCTAssertEqual(kinds(model), [.tap, .multiTap(2), .multiTap(3)])
