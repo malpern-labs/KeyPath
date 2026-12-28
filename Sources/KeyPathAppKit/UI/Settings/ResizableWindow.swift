@@ -13,11 +13,24 @@ struct ResizableWindow: NSViewRepresentable {
 }
 
 final class ResizableWindowView: NSView {
+    @objc private func sheetChanged(_ notification: Notification) {
+        LiveKeyboardOverlayController.shared.settingsSheetChanged(isOpen: notification.name == NSWindow.willBeginSheetNotification)
+    }
+
     private var observation: NSKeyValueObservation?
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        observation = window?.observe(\.styleMask, options: [.initial, .new]) { window, _ in
+        let center = NotificationCenter.default
+        center.removeObserver(self, name: NSWindow.willBeginSheetNotification, object: nil)
+        center.removeObserver(self, name: NSWindow.didEndSheetNotification, object: nil)
+        guard let window else {
+            observation = nil
+            return
+        }
+        center.addObserver(self, selector: #selector(sheetChanged(_:)), name: NSWindow.willBeginSheetNotification, object: window)
+        center.addObserver(self, selector: #selector(sheetChanged(_:)), name: NSWindow.didEndSheetNotification, object: window)
+        observation = window.observe(\.styleMask, options: [.initial, .new]) { window, _ in
             MainActor.assumeIsolated {
                 if !window.styleMask.contains(.resizable) { window.styleMask.insert(.resizable) }
             }
@@ -46,6 +59,8 @@ extension SettingsTab {
 }
 
 enum SettingsWindowFit {
+    static let width: CGFloat = 680
+
     /// The window's frame at a new height: same top edge and width, and never taller
     /// than the screen allows.
     static func frame(current: CGRect, height: CGFloat, visible: CGRect?) -> CGRect {
