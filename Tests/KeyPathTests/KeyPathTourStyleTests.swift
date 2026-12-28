@@ -72,6 +72,17 @@ final class KeyPathTourStyleTests: XCTestCase {
         XCTAssertEqual(FirstSuccessOnboardingWindowController.presentationSize(available: compact), compact)
     }
 
+    func testLessonMotionFollowsSuccessfulNavigation() {
+        let session = FirstSuccessOnboardingSession()
+        XCTAssertTrue(session.moveForward())
+        XCTAssertFalse(session.movingBack)
+        XCTAssertTrue(session.moveBack())
+        XCTAssertTrue(session.movingBack)
+        XCTAssertFalse(session.moveBack())
+        XCTAssertTrue(session.moveForward())
+        XCTAssertFalse(session.movingBack)
+    }
+
     func testNavigationCannotConfirmRemaps() {
         let session = FirstSuccessOnboardingSession()
         XCTAssertFalse(session.canAdvanceWithoutInstalling)

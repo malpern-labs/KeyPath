@@ -38,7 +38,19 @@ struct KeyPathTour: View {
         lessons.actionCoordinator
     }
 
+    private func travel(from edge: Edge) -> AnyTransition {
+        reduceMotion ? .identity : .move(edge: edge)
+    }
+
     var body: some View {
+        ZStack {
+            pages
+        }
+        .clipped()
+        .animation(reduceMotion ? nil : .smooth(duration: 0.48), value: page)
+    }
+
+    @ViewBuilder private var pages: some View {
         @Bindable var coordinator = coordinator
         if page == .lessons {
             lessons.withIntroduction { page = .layer }
@@ -62,21 +74,24 @@ struct KeyPathTour: View {
                     }
                     return .handled
                 }
+                .transition(travel(from: .trailing))
         } else {
             GeometryReader { geometry in
                 VStack(spacing: 10) {
-                    if page == .layer {
-                        TourLayerPractice(
-                            enabled: navigationEnabled, previewOnly: previewOnly,
-                            enable: enableNavigation,
-                            practicing: $practicing,
-                            busy: $coordinator.installingNavigation,
-                            exercise: $exercise,
-                            installed: $installed
-                        )
-                    } else {
-                        intro
-                    }
+                    ZStack {
+                        if page == .layer {
+                            TourLayerPractice(
+                                enabled: navigationEnabled, previewOnly: previewOnly,
+                                enable: enableNavigation,
+                                practicing: $practicing,
+                                busy: $coordinator.installingNavigation,
+                                exercise: $exercise,
+                                installed: $installed
+                            ).transition(travel(from: .trailing))
+                        } else {
+                            intro.transition(travel(from: .leading))
+                        }
+                    }.clipped()
                     footer
                 }
                 .frame(width: 920, height: 708)
@@ -104,8 +119,14 @@ struct KeyPathTour: View {
                     example = item
                     do { try await Task.sleep(for: .seconds(2)) } catch { return }
                 }
+                // Finish on the chosen design before the same image moves into the picker.
+                if example?.id != choice.selection {
+                    example = choice.current
+                    do { try await Task.sleep(for: .milliseconds(650)) } catch { return }
+                }
                 if !Task.isCancelled, page == .movie { page = .style }
             }
+            .transition(travel(from: .leading))
         }
     }
 
@@ -120,26 +141,19 @@ struct KeyPathTour: View {
         let artwork = reference
         return VStack(spacing: 12) {
             Spacer(minLength: 0)
-            switch page {
-            case .welcome:
-                VStack(spacing: 12) {
-                    Text("Welcome to KeyPath", bundle: KeyPathAppKitResources.bundle).font(.system(size: 46, weight: .semibold))
-                    Text("Change how your Mac keyboard looks and works.", bundle: KeyPathAppKitResources.bundle)
-                        .font(.title2).foregroundStyle(.secondary)
-                }.frame(height: 180)
-            case .movie:
-                if let artwork {
-                    photo(artwork, width: 672, height: 256)
-                } else {
-                    Text("Your keyboard, reimagined.", bundle: KeyPathAppKitResources.bundle).font(.largeTitle.bold())
+            // A single image and keyboard stay mounted across the three compositions.
+            // Animate their frames directly so a page change never replaces either surface.
+            ZStack {
+                if page == .welcome {
+                    VStack(spacing: 12) {
+                        Text("Welcome to KeyPath", bundle: KeyPathAppKitResources.bundle).font(.system(size: 46, weight: .semibold))
+                        Text("Change how your Mac keyboard looks and works.", bundle: KeyPathAppKitResources.bundle)
+                            .font(.title2).foregroundStyle(.secondary)
+                    }.transition(travel(from: .top))
                 }
-                Text(verbatim: style.name + "  ·  " + style.designer)
-                    .font(.headline).foregroundStyle(style.accentBaseColor)
-            default:
-                HStack(spacing: 26) {
+                if page == .style {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Choose your style.", bundle: KeyPathAppKitResources.bundle).font(.largeTitle.bold())
-                        Text(verbatim: style.name + "  ·  " + style.designer).font(.callout).foregroundStyle(.secondary)
                         Text("Continue saves this style to your KeyPath overlay.", bundle: KeyPathAppKitResources.bundle)
                             .fixedSize(horizontal: false, vertical: true)
                         HStack(spacing: 8) {
@@ -151,9 +165,28 @@ struct KeyPathTour: View {
                         Button("See all 20 styles") { sheet = true }
                             .accessibilityIdentifier("tour-all-styles")
                     }.frame(width: 356, alignment: .leading)
-                    if let artwork { photo(artwork, width: 442, height: 250) }
-                }.frame(height: 270)
+                        .offset(x: artwork == nil ? 0 : -234)
+                        .transition(travel(from: .leading))
+                }
+                if page != .welcome, let artwork {
+                    photo(artwork, width: page == .movie ? 672 : 442, height: page == .movie ? 256 : 230)
+                        .offset(x: page == .movie ? 0 : 191, y: page == .movie ? -17 : -14)
+                        .transition(travel(from: .bottom))
+                }
+                if page == .movie, artwork == nil {
+                    Text("Your keyboard, reimagined.", bundle: KeyPathAppKitResources.bundle)
+                        .font(.largeTitle.bold()).transition(travel(from: .top))
+                }
+                if page != .welcome {
+                    Text(verbatim: style.name + "  ·  " + style.designer)
+                        .font(.headline).foregroundStyle(.secondary)
+                        .offset(x: page == .style && artwork != nil ? 191 : 0,
+                                y: page == .style ? 119 : artwork == nil ? 44 : 130)
+                        .transition(travel(from: .bottom))
+                }
             }
+            .frame(width: 860, height: page == .welcome ? 180 : page == .movie ? 290 : 270)
+            .clipped()
             TourKeyboard(style: style)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: style.name + " keyboard preview"))
@@ -165,7 +198,7 @@ struct KeyPathTour: View {
         ZStack {
             Image(nsImage: image).resizable().interpolation(.high).scaledToFill()
                 .frame(width: width, height: height).clipped()
-                .id(style.id).transition(.opacity)
+                .id(style.id).transition(reduceMotion ? .identity : .opacity)
         }
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 20).stroke(.white.opacity(0.12)))
@@ -186,8 +219,10 @@ struct KeyPathTour: View {
             }
             Button(action: advance) {
                 HStack(spacing: 9) {
-                    if page == .welcome { Text("Get Started", bundle: KeyPathAppKitResources.bundle) }
-                    else { Text("Continue", bundle: KeyPathAppKitResources.bundle) }
+                    Group {
+                        if page == .welcome { Text("Get Started", bundle: KeyPathAppKitResources.bundle) }
+                        else { Text("Continue", bundle: KeyPathAppKitResources.bundle) }
+                    }.transition(.identity)
                     Image(systemName: "return").font(.caption2).frame(width: 20, height: 15)
                         .overlay(RoundedRectangle(cornerRadius: 4).stroke(.white.opacity(0.5)))
                         .accessibilityHidden(true)
@@ -200,7 +235,9 @@ struct KeyPathTour: View {
     private func advance() {
         guard coordinator.canDismiss, !sheet else { return }
         switch page {
-        case .welcome: page = reduceMotion ? .style : .movie
+        case .welcome:
+            example = TourStyle.featured.first
+            page = reduceMotion ? .style : .movie
         case .movie: page = .style
         case .style:
             if !previewOnly { choice.commit(to: defaults) }

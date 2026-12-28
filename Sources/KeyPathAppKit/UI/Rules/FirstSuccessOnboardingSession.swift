@@ -134,6 +134,7 @@ final class FirstSuccessOnboardingSession {
         case failed
     }
 
+    private(set) var movingBack = false
     var step: Step = .capsLock
     var capsLockPhase: LessonPhase = .explaining
     var hyperPhase: LessonPhase = .explaining
@@ -178,6 +179,7 @@ final class FirstSuccessOnboardingSession {
         failure = nil
         savedButNotActive = nil
         inactiveReason = nil
+        movingBack = false
         step = next
         return true
     }
@@ -189,6 +191,7 @@ final class FirstSuccessOnboardingSession {
         failure = nil
         savedButNotActive = nil
         inactiveReason = nil
+        movingBack = true
         step = previous
         return true
     }

@@ -781,6 +781,7 @@ private struct FirstSuccessLessonCopy: View {
     @Environment(\.firstSuccessOnboardingPalette) private var palette
     @Environment(\.firstSuccessCompactHeight) private var compactHeight
     @State private var scrollMetrics = FirstSuccessCopyScrollMetrics()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Lesson copy can exceed the column on the launcher step. The scroll view
     /// hides its indicators, so without a fade the overflow reads as text
@@ -821,8 +822,12 @@ private struct FirstSuccessLessonCopy: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.trailing, 6)
         }
-        // Each lesson starts at its heading, even after scrolling the previous one.
+        // Only the lesson copy moves. The shared keyboard and action bar stay mounted.
         .id(session.step)
+        .transition(reduceMotion ? .identity : .asymmetric(
+            insertion: .move(edge: session.movingBack ? .leading : .trailing),
+            removal: .move(edge: session.movingBack ? .trailing : .leading)
+        ))
         .scrollIndicators(.hidden)
         .onScrollGeometryChange(for: FirstSuccessCopyScrollMetrics.self) { geometry in
             FirstSuccessCopyScrollMetrics(
@@ -845,6 +850,8 @@ private struct FirstSuccessLessonCopy: View {
                 endPoint: .bottom
             )
         }
+        .clipped()
+        .animation(reduceMotion ? nil : .smooth(duration: 0.38), value: session.step)
         .animation(.easeOut(duration: 0.15), value: showsOverflowFade)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("first-success-onboarding-copy")
