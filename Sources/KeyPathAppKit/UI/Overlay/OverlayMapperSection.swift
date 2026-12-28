@@ -129,6 +129,7 @@ struct OverlayMapperSection: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         Spacer(minLength: 20)
+                            .id(Self.topID)
 
                         // Custom keycap layout with labels on top
                         GeometryReader { proxy in
@@ -289,6 +290,10 @@ struct OverlayMapperSection: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: scrollProxy.size.height, alignment: .leading)
                 }
+                // Another key starts at its keycaps, not where the last key was scrolled to.
+                .onChange(of: viewModel.inputKeyCode) { _, _ in
+                    reader.scrollTo(Self.topID, anchor: .top)
+                }
                 // The panel is short, so a message with buttons, and practice most of all,
                 // could open below its edge. Scroll only as far as needed to show all of it.
                 .onChange(of: viewModel.statusWaitsForAnswer ? viewModel.statusMessage : nil) { _, waiting in
@@ -304,6 +309,7 @@ struct OverlayMapperSection: View {
     }
 
     private static let statusID = "overlay-mapper-status-line"
+    private static let topID = "overlay-mapper-top"
 
     private var multiTapPanelContent: some View {
         MultiTapSlideOverView(viewModel: viewModel, sourceKey: viewModel.inputLabel, onClear: { removeBehavior(.multiTap($0)) })

@@ -1174,7 +1174,7 @@ extension RuleCollectionsManager {
     func makeCustomRule(input: String, output: String, layer: RuleCollectionLayer? = nil) -> CustomRule {
         let action: KeyAction = output.hasPrefix("(") ? .rawKanata(output) : .keystroke(key: output)
         if let existing = customRules.first(where: {
-            $0.input.caseInsensitiveCompare(input) == .orderedSame && (layer == nil || $0.targetLayer == layer)
+            $0.isForKey(input) && (layer == nil || $0.targetLayer == layer)
         }) {
             return CustomRule(
                 id: existing.id,
@@ -1196,10 +1196,8 @@ extension RuleCollectionsManager {
     /// Get existing custom rule for the given input key, if any
     func getCustomRule(forInput input: String, layer: RuleCollectionLayer? = nil) -> CustomRule? {
         let onLayer = customRules.filter { layer == nil || $0.targetLayer == layer }
-        if let exact = onLayer.first(where: { $0.input.caseInsensitiveCompare(input) == .orderedSame }) { return exact }
-        // One key has several names ("ralt", "rightalt"); a rule saved under another is the same rule.
-        let key = KanataKeyConverter.convertToKanataKey(input)
-        return onLayer.first { KanataKeyConverter.convertToKanataKey($0.input) == key }
+        // The rule saved under the name asked for comes before one saved under the key's other name.
+        return onLayer.first { $0.input.caseInsensitiveCompare(input) == .orderedSame } ?? onLayer.first { $0.isForKey(input) }
     }
 }
 

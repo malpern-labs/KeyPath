@@ -157,6 +157,14 @@ final class RuleCollectionsManagerAPITests: XCTestCase {
         XCTAssertEqual(rule.id, existing.id)
     }
 
+    func testMakeCustomRule_AKeysOtherNameKeepsTheRule() throws {
+        let manager = try makeManager()
+        let existing = CustomRule(input: "ralt", action: .keystroke(key: "esc"))
+        manager.customRules = [existing]
+
+        XCTAssertEqual(manager.makeCustomRule(input: "rightalt", output: "tab").id, existing.id)
+    }
+
     func testMakeCustomRule_RawKanataOutput() throws {
         let manager = try makeManager()
         manager.customRules = []

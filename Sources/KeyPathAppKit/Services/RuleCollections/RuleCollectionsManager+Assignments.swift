@@ -84,7 +84,7 @@ extension RuleCollectionsManager {
     }
 
     static func assignmentRule(input: String, layer: RuleCollectionLayer, in rules: [CustomRule]) -> CustomRule? {
-        let matches = rules.filter { $0.targetLayer.kanataName == layer.kanataName && $0.input.caseInsensitiveCompare(input) == .orderedSame }
+        let matches = rules.filter { $0.targetLayer.kanataName == layer.kanataName && $0.isForKey(input) }
         guard matches.count == 1, let rule = matches.first, KeyAssignment(rule: rule) != nil else { return nil }
         return rule
     }
@@ -106,7 +106,7 @@ extension RuleCollectionsManager {
                 guard assignment.isSupported else { return .failed }
                 let existing = Self.assignmentRule(input: input, layer: layer, in: customRules)
                 guard existing != nil || !customRules.contains(where: {
-                    $0.targetLayer.kanataName == layer.kanataName && $0.input.caseInsensitiveCompare(input) == .orderedSame
+                    $0.targetLayer.kanataName == layer.kanataName && $0.isForKey(input)
                 }) else { return .failed }
                 candidates = [assignment.applied(to: existing ?? CustomRule(input: input, action: assignment.action, targetLayer: layer))]
             }

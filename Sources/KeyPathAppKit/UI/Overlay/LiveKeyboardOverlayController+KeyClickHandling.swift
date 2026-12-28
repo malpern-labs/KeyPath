@@ -128,7 +128,7 @@ extension LiveKeyboardOverlayController {
     /// other layers are excluded: Reset removes exactly what the key shows here.
     static func resettableRule(input: String, layer: String, in rules: [CustomRule]) -> CustomRule? {
         rules.first {
-            $0.packSource == nil && $0.input.caseInsensitiveCompare(input) == .orderedSame
+            $0.packSource == nil && $0.isForKey(input)
                 && $0.targetLayer.kanataName == layer.lowercased()
         }
     }

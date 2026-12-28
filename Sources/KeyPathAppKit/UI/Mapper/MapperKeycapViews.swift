@@ -147,9 +147,14 @@ struct BehaviorSlotKeycap: View {
                             .foregroundStyle(foregroundColor)
                     }
                 } else {
-                    Text(label)
+                    let word = MapperKeycapView.keycapWord(label)
+                    Text(word)
                         .font(.system(size: 42, weight: .medium))
                         .foregroundStyle(foregroundColor)
+                        // One word shrinks to fit; it never breaks in the middle ("HOM", "E").
+                        .lineLimit(word.contains(" ") ? nil : 1)
+                        .minimumScaleFactor(0.3)
+                        .padding(.horizontal, 8)
                 }
             }
             .modifier(TextGlowModifier(fadeAmount: fadeAmount))
@@ -260,6 +265,11 @@ struct MapperKeycapView: View {
     /// Calculate font size - shrinks if content won't fit in max height (for input keycaps)
     private var dynamicFontSize: CGFloat {
         dynamicFontSizeFor(baseFontSize)
+    }
+
+    /// A key's name reads as it does on a Mac keyboard: "home", not "HOME".
+    static func keycapWord(_ label: String) -> String {
+        label.count > 1 && label.allSatisfy(\.isLetter) ? label.lowercased() : label
     }
 
     /// Calculate output font size - shrinks if content won't fit (for output keycaps)
@@ -412,12 +422,14 @@ struct MapperKeycapView: View {
                             .foregroundStyle(foregroundColor)
                     }
                 } else {
-                    let displayLabel = LabelMetadata.forLabel(label).wordLabel ?? label
+                    let displayLabel = Self.keycapWord(LabelMetadata.forLabel(label).wordLabel ?? label)
                     Text(displayLabel)
                         .font(.system(size: dynamicOutputFontSize, weight: .medium))
                         .foregroundStyle(foregroundColor)
                         .multilineTextAlignment(.center)
                         .lineSpacing(2)
+                        // One word shrinks to fit; it never breaks in the middle ("HOM", "E").
+                        .lineLimit(displayLabel.contains(" ") ? nil : 1)
                         .minimumScaleFactor(minFontSize / outputFontSize)
                         // A word as wide as the keycap ("option") otherwise runs into its edges.
                         .padding(.horizontal, 8)

@@ -31,6 +31,11 @@ struct LoneModifierCaptureTests {
         #expect(MapperViewModel.keyName(keyCode: keyCode, modifiers: .command) == name.map { "M-" + $0 })
     }
 
+    @Test("Keycap words read as on a Mac keyboard", arguments: [("HOME", "home"), ("A", "A"), ("F16", "F16"), ("⌥", "⌥")])
+    @MainActor func keycapWords(label: String, shown: String) {
+        #expect(MapperKeycapView.keycapWord(label) == shown)
+    }
+
     @Test("Events without side information still record")
     func recordsWithoutSideBits() {
         var capture = LoneModifierCapture()
