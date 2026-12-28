@@ -8,6 +8,7 @@ import SwiftUI
 /// and optical adjustments (based on label) for visual harmony.
 struct OverlayKeycapView: View {
     @Environment(\.overlayAssignmentCommands) var assignmentCommands
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.overlayRedrawProbe) private var redrawProbe
     let key: PhysicalKey
     let baseLabel: String
@@ -61,6 +62,8 @@ struct OverlayKeycapView: View {
     var showsAppliedRemap = false
     /// Whether this key is being hovered in the rules/launcher list (shows secondary highlight)
     var isHoveredByRule: Bool = false
+    /// Whether this key is lit for a moment because its pack was just turned on
+    var isLitByPack: Bool = false
     /// Whether the inspector/drawer is visible (determines click vs drag behavior)
     var isInspectorVisible: Bool = false
     /// Custom icon name set via push-msg (e.g., "arrow-left", "safari")
@@ -385,6 +388,7 @@ extension OverlayKeycapView: @MainActor Equatable {
             && lhs.isSelected == rhs.isSelected
             && lhs.showsAppliedRemap == rhs.showsAppliedRemap
             && lhs.isHoveredByRule == rhs.isHoveredByRule
+            && lhs.isLitByPack == rhs.isLitByPack
             && lhs.isInspectorVisible == rhs.isInspectorVisible
             && lhs.customIcon == rhs.customIcon
             && lhs.shiftLabelOverride == rhs.shiftLabelOverride

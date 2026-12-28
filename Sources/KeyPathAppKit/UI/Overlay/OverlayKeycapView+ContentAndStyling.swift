@@ -44,6 +44,16 @@ extension OverlayKeycapView {
                     .shadow(color: Color.accentColor.opacity(0.4), radius: 4 * scale)
             }
 
+            // A pack just turned on: its keys light once, then settle. Always in the
+            // tree so the light can fade; Reduce Motion shows and removes it plainly.
+            RoundedRectangle(cornerRadius: cornerRadius)
+                .stroke(Color.accentColor.opacity(0.9), lineWidth: 2 * scale)
+                .shadow(color: Color.accentColor.opacity(0.6), radius: 6 * scale)
+                .opacity(isLitByPack ? 1 : 0)
+                .animation(reduceMotion ? nil : .easeInOut(duration: isLitByPack ? 0.25 : 0.7), value: isLitByPack)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+
             if showsAppliedRemap {
                 RoundedRectangle(cornerRadius: cornerRadius)
                     .stroke(Color.green, lineWidth: 2.5 * scale)

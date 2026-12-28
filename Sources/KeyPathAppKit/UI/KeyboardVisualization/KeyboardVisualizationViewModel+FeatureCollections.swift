@@ -10,6 +10,7 @@ extension KeyboardVisualizationViewModel {
             let collections = await RuleCollectionStore.shared.loadCollections()
             isTypingSoundsEnabled = collections.first { $0.id == RuleCollectionIdentifier.typingSounds }?.isEnabled ?? false
             updateTapHoldIdleLabels(from: collections)
+            notePacks(collections)
         }
     }
 

@@ -225,6 +225,7 @@ extension LiveKeyboardOverlayView {
                     appliedRemapKeyCode: viewModel.appliedRemapLayer?.lowercased() == viewModel.currentLayerName.lowercased()
                         ? viewModel.appliedRemapKeyCode : nil,
                     hoveredRuleKeyCode: viewModel.hoveredRuleKeyCode,
+                    packLitKeyCodes: viewModel.packLitKeyCodes,
                     vimHintsActive: kindaVimPackInstalled && VimHintLayer.isCurrentlyRendering,
                     isLauncherMode: viewModel.isLauncherModeActive || (uiState.isInspectorOpen && inspectorSection == .launchers),
                     launcherMappings: viewModel.launcherMappings,
