@@ -113,9 +113,17 @@ class MapperViewModel {
     /// propagate. Cleared each time the picker opens.
     var launchAppSearchText: String = ""
 
+    /// Limit destructive actions to the exact saved rule opened for editing.
+    var presetRuleID: UUID?
+
     /// Key code of the captured input (for overlay-style rendering)
     /// Default to 0 (A key) so the default state shows the A key selected
-    var inputKeyCode: UInt16? = 0
+    var inputKeyCode: UInt16? = 0 {
+        didSet {
+            if oldValue != inputKeyCode { presetRuleID = nil }
+        }
+    }
+
     /// Apps that have a mapping for the currently selected input key
     var appsWithCurrentKeyMapping: [AppKeymap] = []
 

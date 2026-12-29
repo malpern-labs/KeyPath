@@ -8,15 +8,42 @@ import XCTest
 @MainActor
 final class OverlayKeyRemapContextMenuTests: XCTestCase {
     override func tearDown() async throws {
-        MapperDrawerSelectionRequest.pending = nil
+        MapperDrawerSelectionRequest.shared.pending = nil
         try await super.tearDown()
     }
 
     func testPendingSelectionIsConsumedOnce() {
-        MapperDrawerSelectionRequest.pending = ["keyCode": UInt16(57), "inputKey": "caps", "outputKey": "esc"]
-        let first = MapperDrawerSelectionRequest.take()
+        let request = MapperDrawerSelectionRequest(center: NotificationCenter())
+        request.pending = ["keyCode": UInt16(57), "inputKey": "caps", "outputKey": "esc"]
+        let first = request.take()
         XCTAssertEqual(first?["inputKey"] as? String, "caps")
-        XCTAssertNil(MapperDrawerSelectionRequest.take(), "A consumed selection must not reselect on the next drawer open")
+        XCTAssertNil(request.take(), "A consumed selection must not reselect on the next drawer open")
+    }
+
+    func testMatchingOnlyTheSavedRuleDoesNotTargetItsReplacement() {
+        let old = rule("z", layer: .navigation)
+        let replacement = rule("z", layer: .navigation)
+        XCTAssertNil(LiveKeyboardOverlayController.resettableRule(
+            input: "z", layer: old.targetLayer.kanataName, in: [replacement], matching: old.id
+        ))
+    }
+
+    func testReversingCloseDeliversToAlreadyMountedEditor() {
+        let center = NotificationCenter()
+        let request = MapperDrawerSelectionRequest(center: center)
+        let state = LiveKeyboardOverlayUIState()
+        state.isInspectorClosing = true
+        let token = center.addObserver(forName: .mapperDrawerKeySelected, object: nil, queue: nil) { note in
+            let input = note.userInfo?["inputKey"] as? String
+            MainActor.assumeIsolated {
+                XCTAssertFalse(state.isInspectorClosing)
+                XCTAssertEqual(input, "z")
+                _ = request.take()
+            }
+        }
+        defer { center.removeObserver(token) }
+        request.deliver(["inputKey": "z"]) { state.isInspectorClosing = false }
+        XCTAssertNil(request.take())
     }
 
     func testRightClickSelectionMatchesLeftClickPayload() {
@@ -35,7 +62,7 @@ final class OverlayKeyRemapContextMenuTests: XCTestCase {
         let drawerKey = PhysicalKey(keyCode: 0xFFFF, label: "🔒", x: 0, y: 0, width: 1, height: 1)
         XCTAssertEqual(drawerKey.layoutRole, .touchId)
         controller.openMapper(for: drawerKey, layerInfo: nil)
-        XCTAssertNil(MapperDrawerSelectionRequest.pending)
+        XCTAssertNil(MapperDrawerSelectionRequest.shared.pending)
     }
 
     // MARK: - Reset to Default
