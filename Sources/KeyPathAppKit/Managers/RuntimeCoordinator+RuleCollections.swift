@@ -157,14 +157,15 @@ extension RuntimeCoordinator {
 
     @discardableResult
     func saveCustomRule(_ rule: CustomRule, skipReload: Bool = false, autoResolveConflicts: Bool = false) async -> Bool {
-        let saved = await ruleCollectionsManager.saveCustomRule(rule, skipReload: skipReload, autoResolveConflicts: autoResolveConflicts)
+        let expected = ruleCollectionsManager.customRules.first { $0.id == rule.id }
+        let saved = await ruleCollectionsManager.saveCustomRule(rule, expected: expected, skipReload: skipReload, autoResolveConflicts: autoResolveConflicts)
         refreshRuleMappings()
         if saved { SoundManager.shared.playGlassSound() }
         return saved
     }
 
-    func removeCustomRule(withID id: UUID) async {
-        await ruleCollectionsManager.removeCustomRule(id: id)
+    func removeCustomRule(withID id: UUID, expected: CustomRule? = nil) async {
+        await ruleCollectionsManager.removeCustomRule(id: id, expected: expected)
         refreshRuleMappings()
     }
 

@@ -146,14 +146,13 @@ extension RuleCollectionsManager {
     }
 
     func prepareHoldLayerRemap(
-        input: String, source: RuleCollectionLayer, target: RuleCollectionLayer, fallbackTap: KeyAction
+        input: String, source: RuleCollectionLayer, target: RuleCollectionLayer, fallbackTap: KeyAction, ruleID: UUID? = nil
     ) -> HoldLayerRemap? {
         let hold = KeyAction.rawKanata("(layer-while-held \(target.kanataName))")
         guard target != .base, target != source, hold.heldLayerName == target.kanataName else { return nil }
 
-        let previous = getCustomRule(forInput: input, layer: source)
-        // Keep disabled assignments available to re-enable from Settings.
-        guard previous?.isEnabled != false else { return nil }
+        let previous = getCustomRule(forInput: input, layer: source).flatMap { $0.isEnabled ? $0 : nil }
+        guard ruleID == nil || previous?.id == ruleID else { return nil }
         let original = previous?.asKeyMapping()
         var rule = previous ?? CustomRule(input: input, action: fallbackTap, targetLayer: source)
         guard rule.packSource == nil, rule.deviceOverrides?.isEmpty != false else { return nil }
@@ -207,7 +206,8 @@ extension RuleCollectionsManager {
         await withRuleMutation(failure: RemapSaveOutcome.failed) { [self] permit in
             let rule = assignment.rule
             guard let before = await recoverAndSnapshotRuleState(mutationPermit: permit),
-                  getCustomRule(forInput: rule.input, layer: rule.targetLayer) == assignment.previousRule,
+                  getCustomRule(forInput: rule.input, layer: rule.targetLayer).flatMap({ $0.isEnabled ? $0.id : nil }) == assignment.previousRule?.id,
+                  assignment.previousRule.map({ matchesPersistedRule($0) }) ?? true,
                   conflictInfo(for: rule) == assignment.conflict,
                   reviewAdmission(forProposed: rule).refusal == nil
             else { return .failed }
