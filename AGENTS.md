@@ -210,6 +210,12 @@ Notes:
   for a combined signed internal build. Verify the installed commit, signature
   and runtime. Keep public release, update publication and distribution
   separate. They still need an explicit user request.
+- Claude and Codex are approved alternatives. To select Codex, run
+  pre-push checks, push the clean branch, then run
+  `./Scripts/review-gate.sh --codex --publish` before opening the PR.
+  Only a successful maintainer status on the reviewed head and merge base
+  satisfies the GitHub review job. Re-review after changes. Never switch
+  providers to dismiss findings or count a partial review as a pass.
 - Before creating any PR, run `./Scripts/review-gate.sh` against the branch
   diff and address findings. If local review tooling is unavailable, exit code
   2 means `remote review gate selected`; record that in the PR and do not merge

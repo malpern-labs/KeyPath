@@ -28,6 +28,18 @@ End-to-end process for shepherding code from initial request through to a clean 
 
 ## Phase 2.5: Review Gate
 
+Claude remains the default. Codex is an approved alternative. For Codex,
+squash first, run the pre-push checks, push the clean branch, and run
+`./Scripts/review-gate.sh --codex --publish` before creating the PR.
+The maintainer account records pending and then success or failure for
+the reviewed SHA. GitHub accepts success only from malpern (user ID 290917)
+for that head and merge base. With no matching status GitHub uses Claude.
+A failed or unfinished Codex review blocks the review job. Address findings,
+repeat the checks on any changed commit, and rerun the GitHub review job
+if it ran before publication. Never use the other reviewer to dismiss a
+finding. For local-only use, omit `--publish`. Neither path changes the
+build, quality or queue requirements.
+
 6b. **Run `./Scripts/review-gate.sh`** — before creating the PR, run the
 review gate against the branch diff. If local review tooling is available, the
 script runs it over the branch's commits, uncommitted changes and untracked

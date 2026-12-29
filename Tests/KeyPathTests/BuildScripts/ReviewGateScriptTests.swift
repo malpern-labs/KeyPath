@@ -68,6 +68,22 @@ final class ReviewGateScriptTests: XCTestCase {
         exit "${STUB_EXIT:-0}"
         """.write(to: stub, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: stub.path)
+        for (name, body) in [
+            ("codex", """
+            [[ "$1" == exec && "$2" == --sandbox && "$3" == read-only && "$4" == --ephemeral && "$5" == --output-last-message ]] || exit 9
+            cat > "$HOME/stdin.txt"
+            printf '%s\\n' "$RESULT" > "$6"
+            exit "${STUB_EXIT:-0}"
+            """),
+            ("gh", """
+            echo "$*" >> "$HOME/statuses"
+            exit "${GH_EXIT:-0}"
+            """)
+        ] {
+            let file = stubs.appendingPathComponent(name)
+            try ("#!/bin/bash\n" + body).write(to: file, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
+        }
         try git("init", "-q", "-b", "master")
         try "base\n".write(to: repo.appendingPathComponent("README"), atomically: true, encoding: .utf8)
         try git("add", "-A")
@@ -84,6 +100,36 @@ final class ReviewGateScriptTests: XCTestCase {
         try "committed change\n".write(to: repo.appendingPathComponent("committed.txt"), atomically: true, encoding: .utf8)
         try git("add", "-A")
         try git("commit", "-q", "-m", "change")
+    }
+
+    private func codex(_ result: String, exit: String = "0", publishExit: String = "0") throws -> Int32 {
+        try run("/bin/bash", ["Scripts/review-gate.sh", "--codex", "--publish"],
+                env: ["RESULT": result, "STUB_EXIT": exit, "GH_EXIT": publishExit]).code
+    }
+
+    func testCodexPinsAndPublishesReviewedCommit() throws {
+        try commitChange()
+        let head = try run("/usr/bin/git", ["rev-parse", "HEAD"]).out.trimmingCharacters(in: .whitespacesAndNewlines)
+        XCTAssertEqual(try codex("REVIEW-VERDICT: PASS"), 0)
+        XCTAssertTrue(reviewed.contains(head))
+        let statuses = try String(contentsOf: stubs.appendingPathComponent("statuses"), encoding: .utf8)
+        XCTAssertTrue(statuses.contains("statuses/\(head)"))
+        XCTAssertTrue(statuses.contains("state=pending"))
+        XCTAssertTrue(statuses.contains("state=success"))
+    }
+
+    func testCodexFailsClosed() throws {
+        try commitChange()
+        for result in ["", "REVIEW-VERDICT: FAIL", "REVIEW-VERDICT: FAIL\nREVIEW-VERDICT: PASS", "REVIEW-VERDICT: PASS\nmore"] {
+            XCTAssertEqual(try codex(result), 1)
+        }
+        XCTAssertEqual(try codex("REVIEW-VERDICT: PASS", exit: "3"), 1)
+        XCTAssertNotEqual(try codex("REVIEW-VERDICT: PASS", publishExit: "1"), 0)
+        try "dirty".write(to: repo.appendingPathComponent("new"), atomically: true, encoding: .utf8)
+        XCTAssertEqual(try codex("REVIEW-VERDICT: PASS"), 1)
+        let statuses = try String(contentsOf: stubs.appendingPathComponent("statuses"), encoding: .utf8)
+        XCTAssertTrue(statuses.contains("state=failure"))
+        XCTAssertFalse(statuses.contains("state=success"))
     }
 
     func testPassesOnlyOnAnExplicitPassVerdictAndRunsTwice() throws {
