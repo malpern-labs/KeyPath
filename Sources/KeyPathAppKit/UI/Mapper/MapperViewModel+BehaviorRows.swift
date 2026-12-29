@@ -51,14 +51,22 @@ extension MapperViewModel {
 
     /// Put the key's saved Hold or multi-tap back on a rule rebuilt for a new tap.
     func keepAddedBehavior(in rule: inout CustomRule, kanataManager: RuntimeCoordinator) {
-        guard selectedDeviceCondition == nil, let stored = storedRule(kanataManager: kanataManager) else { return }
+        guard let stored = storedRule(kanataManager: kanataManager), stored.id == rule.id else { return }
+        guard stored.isEnabled || stored.id == presetRuleID else {
+            rule.shiftedOutput = nil
+            return
+        }
+        guard selectedDeviceCondition == nil else { return }
+        if rule.id == presetRuleID, stored.id == rule.id { rule.isEnabled = stored.isEnabled }
         rule.behavior = stored.behavior?.replacingTap(with: KanataBehaviorRenderer.parseActionString(rule.action.kanataOutput))
     }
 
     /// What a single tap sends now. Editing another row passes the saved tap
     /// through untouched: the editor cannot show every kind of tap action.
     func tapOutput(keepingStoredTap: Bool, kanataManager: RuntimeCoordinator) -> String? {
-        if keepingStoredTap, let stored = storedRule(kanataManager: kanataManager), stored.deviceOverrides?.isEmpty != false {
+        if keepingStoredTap, selectedAppCondition == nil, let stored = storedRule(kanataManager: kanataManager), stored.isEnabled || stored.id == presetRuleID,
+           stored.deviceOverrides?.isEmpty != false
+        {
             return (stored.behavior?.tapAction ?? stored.action).kanataOutput
         }
         if let outputSequence {
@@ -124,6 +132,9 @@ extension MapperViewModel {
             return false
         }
         if sameKey {
+            if !kanataManager.rulesManager.customRules.contains(where: { $0.id == stored.id }) {
+                forgetRemovedRule(stored.id)
+            }
             lastSavedRuleID = nil
             showTransientStatus(String(localized: "✓ Removed"))
         }
@@ -152,11 +163,14 @@ extension MapperViewModel {
     /// The rule the editor loaded for this key, by either name the key can be saved under.
     func storedRule(kanataManager: RuntimeCoordinator) -> CustomRule? {
         let layer = layerFromString(currentLayer)
-        let names = [inputKeyCode.map { OverlayKeyboardView.keyCodeToKanataName($0) }, currentInputKanataString()]
-        for name in names.compactMap({ $0 }) {
-            if let rule = kanataManager.getCustomRule(forInput: name, layer: layer) { return rule }
-        }
-        return nil
+        guard let input = currentInputKanataString() else { return nil }
+        return kanataManager.getCustomRule(forInput: input, layer: layer)
+    }
+
+    var hasSequenceInput: Bool {
+        guard let inputSequence else { return false }
+        return inputSequence.keys.count > 1 || inputSequence.keys.first?.modifiers.isEmpty == false ||
+            inputSequence.keys.first?.baseKey.contains(" ") == true
     }
 
     private func hasEditorAction(for behavior: AddedBehavior) -> Bool {

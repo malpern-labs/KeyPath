@@ -13,9 +13,9 @@ extension OverlayMapperSection {
             }
         }
 
-        let withAppear = base.onAppear {
+        let withAppear = base.onChange(of: shouldShowHealthGate, initial: true) { _, blocked in
             refreshInstalledPacks()
-            guard !shouldShowHealthGate, let kanataViewModel else { return }
+            guard !blocked, let kanataViewModel else { return }
             viewModel.configure(kanataManager: kanataViewModel.underlyingManager)
             viewModel.setLayer(editingLayer)
             let remapApplied = onRemapApplied
@@ -24,16 +24,17 @@ extension OverlayMapperSection {
                 guard let mapper else { return }
                 remapApplied?(keyCode, layer, undo, mapper)
             }
-            if let pending = MapperDrawerSelectionRequest.take() {
+            if let pending = MapperDrawerSelectionRequest.shared.take() {
                 applyDrawerKeySelection(pending)
                 onKeySelected?(viewModel.inputKeyCode)
                 updateConfiguredBehaviorSlots()
                 return
             }
+            viewModel.presetRuleID = nil
             let defaultKeyCode: UInt16 = 0
             let layerInfo = layerKeyMap[defaultKeyCode]
             let inputLabel = "a"
-            let outputLabel = layerInfo?.displayLabel ?? "a"
+            let outputLabel = layerInfo?.outputKey ?? layerInfo?.displayLabel ?? "a"
             viewModel.setInputFromKeyClick(
                 keyCode: defaultKeyCode,
                 inputLabel: inputLabel,
@@ -42,6 +43,7 @@ extension OverlayMapperSection {
                 systemActionIdentifier: layerInfo?.systemActionIdentifier,
                 urlIdentifier: layerInfo?.urlIdentifier
             )
+            applyAppScope(layerInfo)
             viewModel.loadBehaviorFromExistingRule(kanataManager: kanataViewModel.underlyingManager)
             onKeySelected?(viewModel.inputKeyCode)
             updateConfiguredBehaviorSlots()
@@ -72,9 +74,10 @@ extension OverlayMapperSection {
         }
 
         let withLayerChange = withInputChange.onChange(of: editingLayer) { _, layer in
+            guard layer.caseInsensitiveCompare(viewModel.currentLayer) != .orderedSame else { return }
             viewModel.stopKeyCapture()
             viewModel.setLayer(layer)
-            refreshFromLayerMap(viewModel.inputKeyCode.flatMap { layerKeyMap[$0] }, allowUnmapped: true)
+            refreshFromLayerMap(viewModel.inputKeyCode.flatMap { layerKeyMap[$0] })
         }
 
         let withDrawerSelection = withLayerChange.onReceive(
@@ -87,6 +90,7 @@ extension OverlayMapperSection {
             NotificationCenter.default.publisher(for: .openMapperAppConditionPicker)
         ) { _ in
             guard !shouldShowHealthGate else { return }
+            showingEditor = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
                 isAppConditionPickerOpen = true
             }
@@ -219,6 +223,11 @@ extension OverlayMapperSection {
         }
         let selectedKeyInfo: LayerKeyInfo? = viewModel.inputKeyCode.flatMap { layerKeyMap[$0] }
         let withLayerMapRefresh = withHoldLayerConfirmation.onChange(of: selectedKeyInfo) { _, newInfo in
+            guard !viewModel.hasSequenceInput, viewModel.currentLayer.caseInsensitiveCompare(editingLayer) == .orderedSame,
+                  viewModel.selectedAppCondition == nil, viewModel.selectedDeviceCondition == nil else { return }
+            // The effective layer can be empty while loading and never includes
+            // a disabled rule explicitly opened from Rules.
+            if kanataViewModel?.customRules.contains(where: { viewModel.keepsPresetDuringRefresh($0, overrideBundleID: newInfo?.overrideBundleID) }) == true { return }
             refreshFromLayerMap(newInfo)
         }
 
@@ -265,14 +274,26 @@ extension OverlayMapperSection {
 
     private func autosaveCurrentMapping(keepingStoredTap: Bool = false) {
         guard let manager = kanataViewModel?.underlyingManager else { return }
+        let generation = viewModel.captureGeneration
+        let input = viewModel.currentInputKanataString()
+        let layer = viewModel.currentLayer
+        let device = viewModel.selectedDeviceCondition
+        let app = viewModel.selectedAppCondition
         Task {
+            guard viewModel.captureGeneration == generation, viewModel.currentInputKanataString() == input,
+                  viewModel.currentLayer == layer, viewModel.selectedDeviceCondition == device,
+                  viewModel.selectedAppCondition?.bundleIdentifier == app?.bundleIdentifier else { return }
             await viewModel.save(kanataManager: manager, keepingStoredTap: keepingStoredTap)
             updateConfiguredBehaviorSlots()
         }
     }
 
     private func handleDrawerKeySelection(_ notification: Notification) {
-        MapperDrawerSelectionRequest.pending = nil
+        guard !shouldShowHealthGate, kanataViewModel != nil else {
+            MapperDrawerSelectionRequest.shared.pending = notification.userInfo as? [String: Any]
+            return
+        }
+        MapperDrawerSelectionRequest.shared.pending = nil
         applyDrawerKeySelection(notification.userInfo ?? [:])
     }
 
@@ -283,7 +304,9 @@ extension OverlayMapperSection {
               let outputKey = userInfo["outputKey"] as? String
         else { return }
 
-        viewModel.setLayer(userInfo["layer"] as? String ?? editingLayer)
+        if isAnyRecordingActive { cancelAllRecording() }
+        let layer = userInfo["layer"] as? String ?? editingLayer
+        viewModel.selectDrawerLayer(layer, display: onSelectEditingLayer)
         let appId = userInfo["appIdentifier"] as? String
         let systemId = userInfo["systemActionIdentifier"] as? String
         let urlId = userInfo["urlIdentifier"] as? String
@@ -300,14 +323,17 @@ extension OverlayMapperSection {
             shiftedOutputKey: shiftedOutputKey
         )
 
+        viewModel.presetRuleID = userInfo["ruleID"] as? UUID
         if let displayLabel, displayLabel != outputKey {
             viewModel.outputLabel = viewModel.formatKeyForDisplay(displayLabel)
         }
-        selectedTapOutputMode = shiftedOutputKey == nil ? .default : .shifted
-
-        if let manager = kanataViewModel?.underlyingManager {
-            viewModel.loadBehaviorFromExistingRule(kanataManager: manager)
-        }
+        showingEditor = false
+        isAppConditionPickerOpen = false
+        isSystemActionPickerOpen = false
+        showMultiTapSlideOver = false
+        selectedBehaviorSlot = .tap
+        selectedTapCount = 1
+        selectedTapOutputMode = .default
 
         if let bundleId = userInfo["appBundleId"] as? String,
            let displayName = userInfo["appDisplayName"] as? String
@@ -317,6 +343,9 @@ extension OverlayMapperSection {
                 displayName: displayName,
                 icon: appIcon(bundleIdentifier: bundleId)
             )
+        }
+        if let manager = kanataViewModel?.underlyingManager {
+            viewModel.loadBehaviorFromExistingRule(kanataManager: manager)
         }
     }
 
@@ -331,6 +360,7 @@ extension OverlayMapperSection {
             displayName: displayName,
             icon: appIcon(bundleIdentifier: bundleId)
         )
+        showingEditor = true
         viewModel.resetForNewMapping()
     }
 
@@ -343,8 +373,14 @@ extension OverlayMapperSection {
         return NSImage(systemSymbolName: "app.fill", accessibilityDescription: nil) ?? NSImage()
     }
 
-    private func refreshFromLayerMap(_ newInfo: LayerKeyInfo?, allowUnmapped: Bool = false) {
-        guard let keyCode = viewModel.inputKeyCode, newInfo != nil || allowUnmapped else { return }
+    private func applyAppScope(_ info: LayerKeyInfo?) {
+        guard let bundle = info?.overrideBundleID else { return }
+        viewModel.selectedAppCondition = AppConditionInfo(bundleIdentifier: bundle, displayName: info?.overrideAppName ?? bundle, icon: appIcon(bundleIdentifier: bundle))
+    }
+
+    private func refreshFromLayerMap(_ newInfo: LayerKeyInfo?) {
+        // Turning off the last rule can remove the key from the map entirely.
+        guard let keyCode = viewModel.inputKeyCode else { return }
         let inputKey = OverlayKeyboardView.keyCodeToKanataName(keyCode)
         let outputKey = newInfo?.outputKey ?? newInfo?.displayLabel ?? inputKey
         guard !outputKey.isEmpty else { return }
@@ -356,6 +392,7 @@ extension OverlayMapperSection {
             systemActionIdentifier: newInfo?.systemActionIdentifier,
             urlIdentifier: newInfo?.urlIdentifier
         )
+        applyAppScope(newInfo)
         if let newInfo, !newInfo.displayLabel.isEmpty, newInfo.displayLabel != outputKey {
             viewModel.outputLabel = viewModel.formatKeyForDisplay(newInfo.displayLabel)
         }
