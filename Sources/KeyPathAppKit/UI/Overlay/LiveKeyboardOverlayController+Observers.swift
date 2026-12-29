@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import KeyPathCore
+import KeyPathRulesCore
 import SwiftUI
 
 extension LiveKeyboardOverlayController {
@@ -22,19 +23,21 @@ extension LiveKeyboardOverlayController {
             object: nil,
             queue: NotificationObserverManager.mainOperationQueue
         ) { [weak self] (notification: Foundation.Notification) in
-            let inputKey = notification.userInfo?["inputKey"] as? String
-            let outputKey = notification.userInfo?["outputKey"] as? String
-            let shiftedOutputKey = notification.userInfo?["shiftedOutputKey"] as? String
-            let appBundleId = notification.userInfo?["appBundleId"] as? String
-            let appDisplayName = notification.userInfo?["appDisplayName"] as? String
+            let rule = notification.userInfo?["rule"] as? CustomRule
+            let input = notification.userInfo?["inputKey"] as? String
+            let output = notification.userInfo?["outputKey"] as? String
+            let bundle = notification.userInfo?["appBundleId"] as? String
+            let name = notification.userInfo?["appDisplayName"] as? String
             Task { @MainActor in
-                self?.openWithMapperTabAndPreset(
-                    inputKey: inputKey,
-                    outputKey: outputKey,
-                    shiftedOutputKey: shiftedOutputKey,
-                    appBundleId: appBundleId,
-                    appDisplayName: appDisplayName
-                )
+                guard let self else { return }
+                let selection: [String: Any]?
+                if let rule {
+                    selection = MapperDrawerSelectionRequest.preset(rule)
+                } else if let input, let output, let bundle, let name {
+                    selection = MapperDrawerSelectionRequest.appPreset(input: input, output: output, bundleID: bundle, name: name)
+                } else { return }
+                guard let selection else { return }
+                MapperDrawerSelectionRequest.shared.deliver(selection) { self.openWithMapperTab() }
             }
         }
     }
@@ -46,57 +49,7 @@ extension LiveKeyboardOverlayController {
         }
 
         showResetCentered()
-        openInspector(animated: true)
-
-        DispatchQueue.main.asyncAfter(
-            deadline: .now() + 0.1,
-            execute: DispatchWorkItem {
-                Foundation.NotificationCenter.default.post(
-                    name: Foundation.Notification.Name.switchToMapperTab,
-                    object: nil
-                )
-            }
-        )
-    }
-
-    @MainActor
-    func openWithMapperTabAndPreset(
-        inputKey: String?,
-        outputKey: String?,
-        shiftedOutputKey: String?,
-        appBundleId: String?,
-        appDisplayName: String?
-    ) {
-        for window in NSApp.windows where window.title == "KeyPath Settings" {
-            window.close()
-        }
-
-        showResetCentered()
-        openInspector(animated: true)
-
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1, execute: DispatchWorkItem {
-            var notificationUserInfo: [String: Any] = [:]
-            if let inputKey {
-                notificationUserInfo["inputKey"] = inputKey
-            }
-            if let outputKey {
-                notificationUserInfo["outputKey"] = outputKey
-            }
-            if let shiftedOutputKey {
-                notificationUserInfo["shiftedOutputKey"] = shiftedOutputKey
-            }
-            if let appBundleId {
-                notificationUserInfo["appBundleId"] = appBundleId
-            }
-            if let appDisplayName {
-                notificationUserInfo["appDisplayName"] = appDisplayName
-            }
-            Foundation.NotificationCenter.default.post(
-                name: Foundation.Notification.Name.switchToMapperTab,
-                object: nil,
-                userInfo: notificationUserInfo.isEmpty ? nil : notificationUserInfo
-            )
-        })
+        openInspector(animated: true, section: .mapper)
     }
 
     static func resolveAccessibilityTestMode() -> Bool {

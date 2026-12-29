@@ -320,7 +320,11 @@ public extension KanataKeyConverter {
     static func isSameKey(_ a: String, _ b: String) -> Bool {
         if a.caseInsensitiveCompare(b) == .orderedSame { return true }
         // Only single keys have other names; sequences and chords are compared as written.
-        guard !a.contains(" "), !b.contains(" ") else { return false }
+        guard chordKeys(in: a) == nil, chordKeys(in: b) == nil else { return false }
+        // Capture, the overlay and saved rules use different names for these
+        // physical keys. Leave layout-sensitive aliases (like Hanja) alone.
+        if let code = KanataKeyCodeMap.keyCode(for: a), code == KanataKeyCodeMap.keyCode(for: b),
+           [24, 27, 30, 33, 39, 41, 42, 43, 44, 47, 50, 71, 76, 117].contains(code) { return true }
         return convertToKanataKey(a) == convertToKanataKey(b)
     }
 }

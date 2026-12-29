@@ -257,6 +257,659 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
         XCTAssertNil(vm.multiTapAction(for: 2))
     }
 
+    func testReselectingSameKeyDiscardsUnfinishedCapture() async throws {
+        try await withBridge {
+            let vm = mapper()
+            vm.keyboardCapture = StubCapture()
+            vm.startOutputRecording()
+            vm.applyCapturedOutput(KeySequence(keys: [KeyPress(baseKey: "tab", modifiers: [], keyCode: 48)], captureMode: .sequence))
+            vm.stopRecording()
+            vm.setInputFromKeyClick(keyCode: 3, inputLabel: "f", outputLabel: "b")
+            await vm.pendingCaptureSave?.value
+            XCTAssertFalse(vm.isSaving)
+            XCTAssertTrue(rules.isEmpty)
+            XCTAssertNil(vm.statusMessage)
+        }
+    }
+
+    func testSwitchingKeysDiscardsUnfinishedCapture() async throws {
+        try await withBridge {
+            let vm = mapper()
+            vm.keyboardCapture = StubCapture()
+            vm.startOutputRecording()
+            vm.applyCapturedOutput(KeySequence(keys: [KeyPress(baseKey: "tab", modifiers: [], keyCode: 48)], captureMode: .sequence))
+            vm.setInputFromKeyClick(keyCode: 0, inputLabel: "a", outputLabel: "b")
+            await vm.pendingCaptureSave?.value
+            XCTAssertFalse(vm.isSaving)
+            XCTAssertTrue(rules.isEmpty)
+            XCTAssertNil(vm.statusMessage)
+        }
+    }
+
+    func testShortcutReplacesURLOnlyWhenCaptured() {
+        let vm = mapper()
+        vm.keyboardCapture = StubCapture()
+        vm.selectedURL = "https://example.com"
+        vm.startOutputRecording()
+        vm.stopRecording()
+        XCTAssertEqual(vm.selectedURL, "https://example.com")
+        vm.startOutputRecording()
+        vm.applyCapturedOutput(KeySequence(keys: [KeyPress(baseKey: "tab", modifiers: [], keyCode: 48)], captureMode: .sequence))
+        XCTAssertNil(vm.selectedURL)
+        XCTAssertEqual(vm.outputSequence?.keys.first?.baseKey, "tab")
+        vm.kanataManager = nil
+        vm.stopRecording()
+    }
+
+    func testScopedEditsCannotRevertOrReplaceGlobalRule() async throws {
+        try await withBridge {
+            let vm = mapper()
+            await vm.save(kanataManager: coordinator)
+            let original = try XCTUnwrap(rules.first)
+            vm.selectedAppCondition = AppConditionInfo(bundleIdentifier: "test.editor", displayName: "Editor", icon: NSImage())
+            vm.revertToKeystroke()
+            XCTAssertFalse(vm.canClearGlobalMapping)
+            XCTAssertTrue(vm.statusIsError)
+            vm.selectedURL = "https://example.com"
+            await vm.saveURLMapping(kanataManager: coordinator)
+            XCTAssertTrue(vm.statusIsError)
+            XCTAssertEqual(rules.first?.action, original.action)
+            XCTAssertEqual(rules.count, 1)
+        }
+    }
+
+    func testSequenceDropsInferredAppScope() {
+        let vm = mapper()
+        var info = LayerKeyInfo.mapped(displayLabel: "B", outputKey: "b", outputKeyCode: 11)
+        info.overrideBundleID = "test.first"
+        vm.keyboardCapture = StubCapture()
+        vm.startInputRecording()
+        let f = KeyPress(baseKey: "f", modifiers: [], keyCode: 3)
+        vm.inputKeyCode = 3
+        vm.inputSequence = KeySequence(keys: [f], captureMode: .sequence)
+        vm.updateRecordedOutput(3, mapping: ("base", info))
+        XCTAssertEqual(vm.selectedAppCondition?.bundleIdentifier, "test.first")
+        vm.inputSequence = KeySequence(keys: [f, KeyPress(baseKey: "g", modifiers: [], keyCode: 5)], captureMode: .sequence)
+        vm.updateRecordedOutput(3, mapping: ("base", info))
+        vm.stopRecording()
+        XCTAssertNil(vm.selectedAppCondition)
+        XCTAssertNotEqual(vm.outputSequence?.keys.first?.baseKey, "b")
+    }
+
+    func testEditingEnabledRuleByIDPreservesItsBehaviors() async throws {
+        try await withBridge {
+            let vm = mapper()
+            vm.holdAction = "lctl"
+            await vm.save(kanataManager: coordinator)
+            var saved = try XCTUnwrap(rules.first)
+            saved.isEnabled = true
+            saved.shiftedOutput = "tab"
+            coordinator.ruleCollectionsManager.customRules = [saved]
+
+            let editor = mapper()
+            editor.presetRuleID = saved.id
+            editor.loadBehaviorFromExistingRule(kanataManager: coordinator)
+            XCTAssertEqual(editor.holdAction, "lctl")
+            XCTAssertTrue(editor.hasShiftedOutputConfigured)
+            editor.applyCapturedOutput(KeySequence(keys: [KeyPress(baseKey: "b", modifiers: [], keyCode: 11)], captureMode: .single))
+            await editor.save(kanataManager: coordinator)
+            XCTAssertEqual(rules.first?.id, saved.id)
+            XCTAssertEqual(rules.first?.behavior?.tapAction, .keystroke(key: "b"))
+            XCTAssertEqual(rules.first?.shiftedOutput, "tab")
+            XCTAssertEqual(rules.first?.isEnabled, true)
+        }
+    }
+
+    func testEditingDisabledRuleByIDPreservesItsBehaviors() async throws {
+        try await withBridge {
+            let vm = mapper()
+            vm.holdAction = "lctl"
+            await vm.save(kanataManager: coordinator)
+            var saved = try XCTUnwrap(rules.first)
+            saved.isEnabled = false
+            saved.shiftedOutput = "tab"
+            coordinator.ruleCollectionsManager.customRules = [saved]
+
+            let editor = mapper()
+            editor.presetRuleID = saved.id
+            editor.loadBehaviorFromExistingRule(kanataManager: coordinator)
+            XCTAssertEqual(editor.holdAction, "lctl")
+            XCTAssertTrue(editor.hasShiftedOutputConfigured)
+            editor.applyCapturedOutput(KeySequence(keys: [KeyPress(baseKey: "b", modifiers: [], keyCode: 11)], captureMode: .single))
+            await editor.save(kanataManager: coordinator)
+            XCTAssertEqual(rules.first?.id, saved.id)
+            XCTAssertEqual(rules.first?.behavior?.tapAction, .keystroke(key: "b"))
+            XCTAssertEqual(rules.first?.shiftedOutput, "tab")
+            XCTAssertEqual(rules.first?.isEnabled, false)
+        }
+    }
+
+    func testClearNonDefaultKeyAfterEditorResets() async throws {
+        try await withBridge {
+            let vm = mapper()
+            await vm.save(kanataManager: coordinator)
+            XCTAssertEqual(rules.first?.input, "f")
+            let removal = try XCTUnwrap(vm.clear())
+            let removed = await removal.value
+            XCTAssertTrue(removed)
+            XCTAssertTrue(rules.isEmpty)
+        }
+    }
+
+    func testReassignAfterResetTargetsReplacement() async throws {
+        try await withBridge {
+            let vm = mapper()
+            vm.holdAction = "lctl"
+            await vm.save(kanataManager: coordinator)
+            _ = try XCTUnwrap(rules.first)
+            coordinator.ruleCollectionsManager.customRules[0].isEnabled = false
+            let id = try XCTUnwrap(rules.first?.id)
+            vm.presetRuleID = id
+            await vm.resetSelectedRule(id, manager: coordinator)
+            XCTAssertTrue(rules.isEmpty)
+            XCTAssertNil(vm.presetRuleID)
+            XCTAssertNil(vm.lastSavedRuleID)
+            XCTAssertEqual(vm.holdAction, "")
+            XCTAssertEqual(vm.outputSequence?.keys.first?.baseKey, "f")
+            vm.applyCapturedOutput(KeySequence(keys: [KeyPress(baseKey: "b", modifiers: [], keyCode: 11)], captureMode: .single))
+            await vm.save(kanataManager: coordinator)
+            XCTAssertNotEqual(try XCTUnwrap(rules.first?.id), id)
+            XCTAssertTrue(vm.canClearGlobalMapping)
+        }
+    }
+
+    func testAppAssignmentDoesNotRestoreDisabledShift() async throws {
+        try await withBridge {
+            let vm = mapper()
+            coordinator.ruleCollectionsManager.customRules = [
+                CustomRule(input: "f", action: .keystroke(key: "b"), shiftedOutput: "tab", isEnabled: false)
+            ]
+            let app = AppLaunchInfo(name: "Calendar", bundleIdentifier: "com.apple.iCal", icon: NSImage())
+            var saved = coordinator.makeCustomRule(input: "f", output: app.kanataOutput, layer: .base)
+            vm.keepAddedBehavior(in: &saved, kanataManager: coordinator)
+            XCTAssertTrue(saved.isEnabled)
+            XCTAssertNil(saved.shiftedOutput)
+            vm.selectedApp = app
+            await vm.saveAppLaunchMapping(kanataManager: coordinator)
+            let persisted = try XCTUnwrap(rules.first, vm.statusMessage ?? "")
+            XCTAssertTrue(persisted.isEnabled)
+            XCTAssertNil(persisted.shiftedOutput)
+        }
+    }
+
+    func testCancellingPickedKeystrokeKeepsSavedRemap() async throws {
+        try await withBridge {
+            let vm = mapper()
+            await vm.save(kanataManager: coordinator)
+            let saved = try XCTUnwrap(rules.first)
+            vm.keyboardCapture = StubCapture()
+            vm.startPickedKeystroke()
+            XCTAssertTrue(vm.isRecordingOutput)
+            vm.stopRecording()
+            XCTAssertEqual(vm.outputSequence?.keys.first?.baseKey, "esc")
+            XCTAssertEqual(vm.lastSavedRuleID, saved.id)
+            XCTAssertFalse(vm.isSaving)
+        }
+    }
+
+    func testTurningOffAnOpenPresetLeavesItsEffectiveKey() async throws {
+        try await withBridge {
+            let vm = mapper()
+            vm.holdAction = "lctl"
+            await vm.save(kanataManager: coordinator)
+            let saved = try XCTUnwrap(rules.first)
+            vm.presetRuleID = saved.id
+            vm.finishedTurningOff(saved.id, manager: coordinator)
+            XCTAssertEqual(vm.presetRuleID, saved.id)
+            coordinator.ruleCollectionsManager.customRules[0].isEnabled = false
+            vm.finishedTurningOff(saved.id, manager: coordinator)
+            XCTAssertNil(vm.presetRuleID)
+            XCTAssertEqual(vm.holdAction, "")
+            XCTAssertEqual(vm.outputSequence?.keys.first?.baseKey, "f")
+        }
+    }
+
+    func testEnabledPresetAcceptsUndoRefresh() {
+        let vm = mapper()
+        var saved = CustomRule(input: "f", action: .keystroke(key: "b"))
+        vm.presetRuleID = saved.id
+        XCTAssertFalse(vm.keepsPresetDuringRefresh(saved))
+        XCTAssertTrue(vm.keepsPresetDuringRefresh(saved, overrideBundleID: "test.editor"))
+        saved.isEnabled = false
+        XCTAssertTrue(vm.keepsPresetDuringRefresh(saved))
+    }
+
+    func testRejectedResetKeepsSavedActionAndHold() async throws {
+        try await withBridge {
+            let vm = mapper()
+            vm.holdAction = "lctl"
+            await vm.save(kanataManager: coordinator)
+            let original = try XCTUnwrap(rules.first)
+            reloadSucceeds = false
+            let reset = try XCTUnwrap(vm.revertToKeystroke())
+            let removed = await reset.value
+            XCTAssertFalse(removed)
+            XCTAssertTrue(vm.statusIsError)
+            XCTAssertEqual(vm.outputSequence?.keys.first?.baseKey, "esc")
+            XCTAssertEqual(vm.holdAction, "lctl")
+            XCTAssertEqual(rules.first?.id, original.id)
+        }
+    }
+
+    func testShortcutReplacesExistingMacro() async throws {
+        try await withBridge {
+            let vm = mapper()
+            vm.macroBehavior = MacroBehavior(text: "hello", source: .text)
+            await vm.save(kanataManager: coordinator)
+            XCTAssertNotNil(rules.first?.behavior)
+            vm.applyCapturedOutput(KeySequence(keys: [KeyPress(baseKey: "b", modifiers: [], keyCode: 11)], captureMode: .single))
+            await vm.save(kanataManager: coordinator)
+            XCTAssertEqual(rules.first?.action, .keystroke(key: "b"))
+            XCTAssertNil(rules.first?.behavior)
+        }
+    }
+
+    func testCancellingInputReturnsToPreviousKeyAndRule() {
+        let vm = mapper()
+        let rule = CustomRule(input: "f", action: .keystroke(key: "esc"))
+        coordinator.ruleCollectionsManager.customRules = [rule, CustomRule(input: "a", action: .keystroke(key: "b"))]
+        vm.presetRuleID = rule.id
+        vm.keyboardCapture = StubCapture()
+        vm.startInputRecording()
+        vm.stopRecording()
+        XCTAssertEqual(vm.inputKeyCode, 3)
+        XCTAssertEqual(vm.inputSequence?.keys.first?.baseKey, "f")
+        XCTAssertEqual(vm.presetRuleID, rule.id)
+        XCTAssertEqual(vm.storedRule(kanataManager: coordinator)?.id, rule.id)
+    }
+
+    func testSequenceDoesNotOwnFirstKeysRule() throws {
+        let vm = mapper()
+        let plain = CustomRule(input: "f", action: .keystroke(key: "esc"))
+        coordinator.ruleCollectionsManager.customRules = [plain]
+        vm.inputSequence = KeySequence(keys: [
+            KeyPress(baseKey: "f", modifiers: [], keyCode: 3),
+            KeyPress(baseKey: "g", modifiers: [], keyCode: 5)
+        ], captureMode: .sequence)
+        XCTAssertNil(vm.storedRule(kanataManager: coordinator))
+        XCTAssertNil(vm.layerAssignmentInput)
+        XCTAssertFalse(vm.canInheritPhysicalHold)
+        let sequence = CustomRule(input: "f g", action: .keystroke(key: "b"))
+        coordinator.ruleCollectionsManager.customRules = [plain, sequence]
+        XCTAssertEqual(vm.storedRule(kanataManager: coordinator)?.id, sequence.id)
+        let preset = try XCTUnwrap(MapperDrawerSelectionRequest.preset(sequence))
+        XCTAssertEqual(preset["inputKey"] as? String, "f g")
+        XCTAssertNotNil(MapperDrawerSelectionRequest.appPreset(input: "rctl a", output: "b", bundleID: "test.editor", name: "Editor"))
+    }
+
+    func testAddingHoldCannotRemoveSavedShift() async throws {
+        try await withBridge {
+            let vm = mapper()
+            vm.applyShiftedOutputPreset("tab")
+            await vm.save(kanataManager: coordinator)
+            XCTAssertEqual(rules.first?.shiftedOutput, "tab")
+            vm.holdAction = "lctl"
+            await vm.save(kanataManager: coordinator, keepingStoredTap: true)
+            XCTAssertEqual(rules.first?.shiftedOutput, "tab")
+            XCTAssertNil(rules.first?.behavior)
+            XCTAssertTrue(vm.statusIsError)
+        }
+    }
+
+    func testLayerRefreshWaitsForCompleteInput() {
+        let vm = mapper()
+        vm.keyboardCapture = StubCapture()
+        vm.startInputRecording()
+        vm.inputKeyCode = 3
+        vm.inputSequence = KeySequence(keys: [KeyPress(baseKey: "f", modifiers: [], keyCode: 3)], captureMode: .sequence)
+        XCTAssertFalse(vm.acceptsLayerRefresh)
+        vm.stopRecording()
+        XCTAssertTrue(vm.acceptsLayerRefresh)
+    }
+
+    func testRecordingOutputBeforeInputTimerKeepsHold() async throws {
+        try await withBridge {
+            let original = mapper()
+            original.holdAction = "lctl"
+            await original.save(kanataManager: coordinator)
+            let vm = mapper()
+            vm.keyboardCapture = StubCapture()
+            vm.startInputRecording()
+            vm.inputKeyCode = 3
+            vm.inputSequence = KeySequence(keys: [KeyPress(baseKey: "f", modifiers: [], keyCode: 3)], captureMode: .single)
+            vm.toggleOutputRecording()
+            XCTAssertEqual(vm.holdAction, "lctl")
+            vm.stopRecording()
+        }
+    }
+
+    func testRecordingAnAppOverrideSelectsItsScope() {
+        let vm = mapper()
+        var info = LayerKeyInfo.mapped(displayLabel: "B", outputKey: "b", outputKeyCode: 11)
+        info.overrideBundleID = "test.editor"
+        info.overrideAppName = "Editor"
+        vm.applyRecordedAppScope(info)
+        XCTAssertEqual(vm.selectedAppCondition?.bundleIdentifier, "test.editor")
+        XCTAssertFalse(vm.canClearGlobalMapping)
+    }
+
+    func testExplicitAppWinsOverEffectiveOverride() {
+        let vm = mapper()
+        vm.selectedAppCondition = AppConditionInfo(bundleIdentifier: "test.second", displayName: "Second", icon: NSImage())
+        var info = LayerKeyInfo.mapped(displayLabel: "B", outputKey: "b", outputKeyCode: 11)
+        info.overrideBundleID = "test.first"
+        vm.applyRecordedAppScope(info)
+        XCTAssertEqual(vm.selectedAppCondition?.bundleIdentifier, "test.second")
+    }
+
+    func testEditingAppPunctuationPreservesCapturedSpelling() {
+        var map = AppKeymap(bundleIdentifier: "test.first", displayName: "First", overrides: [])
+        MapperViewModel.setOverride(",", action: .keystroke(key: "b"), in: &map)
+        MapperViewModel.setOverride("comma", action: .keystroke(key: "c"), in: &map)
+        XCTAssertEqual(map.overrides.map(\.inputKey), [","])
+        XCTAssertEqual(map.overrides.first?.action, .keystroke(key: "c"))
+    }
+
+    func testModifiedPresetDoesNotRefreshFromPlainKey() {
+        let vm = mapper()
+        vm.setInputFromKeyClick(keyCode: 3, inputLabel: "C-f", outputLabel: "b")
+        XCTAssertFalse(vm.acceptsLayerRefresh)
+        XCTAssertEqual(vm.currentInputKanataString(), "C-f")
+        XCTAssertNil(vm.layerAssignmentInput)
+    }
+
+    func testAppOverrideRecognizesCapturedPhysicalAliases() {
+        for (key, name) in [("-", "minus"), ("=", "equal"), ("kpenter", "kprt"), ("clear", "nlck")] {
+            var map = AppKeymap(bundleIdentifier: "test.first", displayName: "First", overrides: [])
+            MapperViewModel.setOverride(key, action: .keystroke(key: "b"), in: &map)
+            MapperViewModel.setOverride(name, action: .keystroke(key: "c"), in: &map)
+            XCTAssertEqual(map.overrides.map(\.inputKey), [key])
+            XCTAssertEqual(map.overrides.first?.action, .keystroke(key: "c"))
+        }
+    }
+
+    func testDelayedBehaviorCaptureDoesNotBelongToNextInput() {
+        let vm = mapper()
+        vm.setAddedAction("lctl", for: .hold)
+        XCTAssertTrue(vm.behaviorCaptureIsCurrent)
+        vm.setInputFromKeyClick(keyCode: 0, inputLabel: "a", outputLabel: "a")
+        XCTAssertFalse(vm.behaviorCaptureIsCurrent)
+    }
+
+    func testEverywhereRestoresGlobalHoldAfterAppOverride() async throws {
+        try await withBridge {
+            let vm = mapper()
+            vm.holdAction = "lctl"
+            await vm.save(kanataManager: coordinator)
+            vm.selectedAppCondition = AppConditionInfo(bundleIdentifier: "test.editor", displayName: "Editor", icon: NSImage())
+            vm.loadBehaviorFromExistingRule(kanataManager: coordinator)
+            XCTAssertEqual(vm.holdAction, "")
+            vm.selectEverywhere()
+            XCTAssertEqual(vm.holdAction, "lctl")
+            vm.applyCapturedOutput(KeySequence(keys: [KeyPress(baseKey: "b", modifiers: [], keyCode: 11)], captureMode: .single))
+            await vm.save(kanataManager: coordinator)
+            XCTAssertNotNil(rules.first?.behavior)
+        }
+    }
+
+    func testMultipleModifiersRetainTheirOriginalSpelling() {
+        let vm = mapper()
+        vm.setInputFromKeyClick(keyCode: 3, inputLabel: "C-S-f", outputLabel: "b")
+        XCTAssertEqual(vm.currentInputKanataString(), "C-S-f")
+        for name in ["lcmd", "spacebar"] {
+            XCTAssertNotNil(MapperDrawerSelectionRequest.preset(CustomRule(input: name, action: .keystroke(key: "b"))))
+        }
+    }
+
+    func testEditingSecondRulePreservesFirstAndRejectsStalePreset() async throws {
+        try await withBridge {
+            let vm = mapper()
+            let first = CustomRule(input: "f", action: .keystroke(key: "b"))
+            let second = CustomRule(input: "f", action: .keystroke(key: "c"), isEnabled: false)
+            let savedFirst = await coordinator.saveCustomRule(first, skipReload: false)
+            let savedSecond = await coordinator.saveCustomRule(second, skipReload: false)
+            XCTAssertTrue(savedFirst && savedSecond)
+            XCTAssertEqual(Set(rules.map(\.id)), Set([first.id, second.id]))
+            vm.presetRuleID = second.id
+            XCTAssertEqual(vm.storedRule(kanataManager: coordinator)?.id, second.id)
+            await vm.save(kanataManager: coordinator)
+            XCTAssertEqual(rules.first(where: { $0.id == first.id })?.action, first.action)
+            XCTAssertEqual(rules.first(where: { $0.id == second.id })?.action, .keystroke(key: "esc"))
+            let held = coordinator.rulesManager.prepareHoldLayerRemap(input: "f", source: .base, target: .navigation, fallbackTap: .keystroke(key: "f"), ruleID: second.id)
+            XCTAssertNil(held, "An off preset cannot change an active rule's Hold")
+            await vm.resetSelectedRule(second.id, manager: coordinator)
+            XCTAssertEqual(vm.outputSequence?.keys.first?.baseKey, "b")
+            XCTAssertEqual(vm.presetRuleID, first.id)
+            let beforeStaleEdit = rules
+            XCTAssertEqual(beforeStaleEdit.map(\.id), [first.id])
+            vm.presetRuleID = second.id
+            await vm.save(kanataManager: coordinator)
+            XCTAssertTrue(vm.statusIsError)
+            XCTAssertEqual(rules, beforeStaleEdit)
+        }
+    }
+
+    func testShiftStillShowsExistingHold() {
+        let model = MapperBehaviorRows(tap: "A", hold: "Control", doubleTap: "", tripleTap: "", selected: .tap, hasCustomShift: true)
+        XCTAssertTrue(model.rows.contains { $0.kind == .hold })
+        XCTAssertTrue(model.additions.allSatisfy { $0.unavailableReason != nil })
+    }
+
+    func testSpacedAliasIsOneKey() throws {
+        let rule = CustomRule(input: "left shift", action: .keystroke(key: "b"))
+        let preset = try XCTUnwrap(MapperDrawerSelectionRequest.preset(rule))
+        XCTAssertEqual(preset["keyCode"] as? UInt16, 56)
+        let vm = mapper()
+        vm.setInputFromKeyClick(keyCode: 56, inputLabel: rule.input, outputLabel: "b")
+        XCTAssertFalse(vm.hasSequenceInput)
+        XCTAssertEqual(vm.currentInputKanataString(), rule.input)
+    }
+
+    func testKeyboardSelectionPrefersEnabledRuleAndAcceptsLayerAliases() {
+        let vm = mapper()
+        let off = CustomRule(input: "spc", action: .keystroke(key: "a"), isEnabled: false)
+        let active = CustomRule(input: "spc", action: .keystroke(key: "b"))
+        coordinator.ruleCollectionsManager.customRules = [off, active]
+        vm.setInputFromKeyClick(keyCode: 49, inputLabel: "space", outputLabel: "b")
+        XCTAssertTrue(vm.matchesLayerInput(active.input))
+        XCTAssertEqual(vm.storedRule(kanataManager: coordinator)?.id, active.id)
+        XCTAssertEqual(LiveKeyboardOverlayController.resettableRule(input: "space", layer: "base", in: rules)?.id, active.id)
+        XCTAssertEqual(LiveKeyboardOverlayController.resettableRule(input: "space", layer: "base", in: rules, matching: off.id)?.id, off.id)
+        XCTAssertEqual(coordinator.makeCustomRule(input: "space", output: "c", layer: .base).id, active.id)
+    }
+
+    func testAdvancedResetRespectsDisabledRulesAndReloadsSurvivors() async throws {
+        try await withBridge {
+            let vm = mapper()
+            let off = CustomRule(input: "f", action: .keystroke(key: "c"), isEnabled: false)
+            let active = CustomRule(input: "f", action: .keystroke(key: "b"))
+            _ = await coordinator.saveCustomRule(off, skipReload: false)
+            vm.finishedTurningOff(off.id, manager: coordinator)
+            XCTAssertFalse(vm.canClearGlobalMapping)
+            _ = await coordinator.saveCustomRule(active, skipReload: false)
+            vm.presetRuleID = off.id
+            let reset = try XCTUnwrap(vm.revertToKeystroke())
+            let removed = await reset.value
+            XCTAssertTrue(removed)
+            XCTAssertEqual(vm.outputSequence?.keys.first?.baseKey, "b")
+            XCTAssertEqual(vm.presetRuleID, active.id)
+            XCTAssertEqual(rules.map(\.id), [active.id])
+        }
+    }
+
+    func testResetMenuRecognizesAlias() {
+        let rule = CustomRule(input: "spc", action: .keystroke(key: "b"))
+        XCTAssertTrue(LiveKeyboardOverlayController.resettableInputs(in: [rule], layer: "base").contains("space"))
+    }
+
+    func testEverywhereLayerTapExcludesAppOutput() {
+        let vm = mapper(output: "f")
+        var info = LayerKeyInfo.mapped(displayLabel: "B", outputKey: "b", outputKeyCode: 11)
+        XCTAssertEqual(vm.layerFallbackTap(info, input: "f"), .keystroke(key: "b"))
+        info.overrideBundleID = "test.editor"
+        XCTAssertEqual(vm.layerFallbackTap(info, input: "f"), .keystroke(key: "f"))
+    }
+
+    func testLayerRefreshCannotInterruptAdvancedCaptureOrSave() {
+        let vm = mapper()
+        vm.isRecordingHold = true
+        XCTAssertFalse(vm.acceptsLayerRefresh)
+        vm.isRecordingHold = false
+        vm.isRecordingDoubleTap = true
+        XCTAssertFalse(vm.acceptsLayerRefresh)
+        vm.isRecordingDoubleTap = false
+        vm.isSaving = true
+        XCTAssertFalse(vm.acceptsLayerRefresh)
+    }
+
+    func testShiftedPickerKeepsPlainTap() async throws {
+        try await withBridge {
+            let vm = mapper()
+            vm.applyShiftedOutputPreset("tab")
+            vm.selectOutputKeystroke("b", shifted: true)
+            await vm.pendingCaptureSave?.value
+            XCTAssertEqual(rules.first?.action, .keystroke(key: "esc"))
+            XCTAssertEqual(rules.first?.shiftedOutput, "b")
+        }
+    }
+
+    func testResetUnavailableDuringInputCapture() {
+        let vm = mapper()
+        vm.keyboardCapture = StubCapture()
+        var rule = CustomRule(input: "f", action: .keystroke(key: "esc"))
+        rule.deviceOverrides = [DeviceKeyOverride(deviceHash: "test", output: .keystroke(key: "a"), behavior: nil)]
+        coordinator.ruleCollectionsManager.customRules = [rule]
+        vm.presetRuleID = rule.id
+        vm.startInputRecording()
+        XCTAssertFalse(vm.canClearGlobalMapping)
+        vm.stopRecording()
+        XCTAssertFalse(vm.canClearGlobalMapping)
+    }
+
+    func testRejectedRemovalCannotRestoreIntoAnotherPreset() async throws {
+        try await withBridge {
+            let vm = mapper()
+            vm.holdAction = "lctl"
+            await vm.save(kanataManager: coordinator)
+            let other = UUID()
+            coordinator.ruleCollectionsManager.onRulesChanged = {
+                vm.presetRuleID = other
+                vm.holdAction = "lalt"
+                return ReloadResult(success: false, response: nil, errorMessage: "injected", disposition: .rejected)
+            }
+            let removed = await vm.removeBehavior(.hold, kanataManager: coordinator)
+            XCTAssertFalse(removed)
+            XCTAssertEqual(vm.holdAction, "lalt")
+            coordinator.ruleCollectionsManager.onRulesChanged = nil
+        }
+    }
+
+    func testReassignAfterTurningOffKeepsOriginal() async throws {
+        try await withBridge {
+            let vm = mapper()
+            await vm.save(kanataManager: coordinator)
+            let id = try XCTUnwrap(rules.first?.id)
+            let manager = coordinator.ruleCollectionsManager
+            _ = await manager.toggleCustomRule(id: id, isEnabled: false)
+            vm.finishedTurningOff(id, manager: coordinator)
+            vm.selectOutputKeystroke("b")
+            await vm.pendingCaptureSave?.value
+            let replacement = try XCTUnwrap(rules.first(where: { $0.isEnabled }))
+            XCTAssertNotEqual(id, replacement.id)
+            XCTAssertEqual(replacement.action, .keystroke(key: "b"))
+            _ = await manager.toggleCustomRule(id: replacement.id, isEnabled: false)
+            _ = await manager.toggleCustomRule(id: id, isEnabled: true)
+            XCTAssertEqual(rules.first(where: { $0.isEnabled })?.action, .keystroke(key: "esc"))
+        }
+    }
+
+    func testJapaneseInputPresetsHaveHighlights() {
+        for input in ["eisu", "kana"] {
+            let rule = CustomRule(input: input, action: .keystroke(key: "esc"))
+            XCTAssertNotNil(MapperDrawerSelectionRequest.preset(rule))
+        }
+    }
+
+    func testEarlyStopCommitsCapturedMute() async throws {
+        try await withBridge {
+            let vm = mapper()
+            vm.keyboardCapture = StubCapture()
+            vm.startOutputRecording()
+            vm.applyCapturedOutput(KeySequence(keys: [KeyPress(baseKey: "mute", modifiers: [], keyCode: 1007)], captureMode: .single))
+            XCTAssertNil(vm.pendingCaptureSave)
+            vm.stopRecording()
+            await vm.pendingCaptureSave?.value
+            XCTAssertEqual(vm.selectedSystemAction?.id, "mute")
+            XCTAssertEqual(rules.first?.action.kanataOutput, "mute")
+        }
+    }
+
+    func testReopenMediaInputs() throws {
+        for input in ["mute", "volu", "vold", "pp"] {
+            let vm = mapper()
+            let rule = CustomRule(input: input, action: .keystroke(key: "esc"))
+            let info = try XCTUnwrap(MapperDrawerSelectionRequest.preset(rule))
+            let code = try XCTUnwrap(info["keyCode"] as? UInt16)
+            XCTAssertGreaterThanOrEqual(code, 1000)
+            vm.setInputFromKeyClick(keyCode: code, inputLabel: input, outputLabel: "esc")
+            XCTAssertEqual(vm.currentInputKanataString(), input)
+        }
+    }
+
+    func testRemovingRejectedHoldKeepsDisabledHold() async throws {
+        try await withBridge {
+            let vm = mapper(output: "f")
+            vm.holdAction = "lctl"
+            await vm.save(kanataManager: coordinator)
+            let saved = try XCTUnwrap(rules.first)
+            _ = await coordinator.ruleCollectionsManager.toggleCustomRule(id: saved.id, isEnabled: false)
+            vm.finishedTurningOff(saved.id, manager: coordinator)
+            let before = rules
+            vm.holdAction = "lalt"
+            reloadSucceeds = false
+            await vm.save(kanataManager: coordinator, keepingStoredTap: true)
+            XCTAssertTrue(vm.statusIsError)
+            reloadSucceeds = true
+            _ = await vm.removeBehavior(.hold, kanataManager: coordinator)
+            XCTAssertEqual(rules, before)
+            XCTAssertEqual(vm.holdAction, "")
+        }
+    }
+
+    func testDisabledTapIsNotRestoredByAddingHold() {
+        let vm = mapper(output: "f")
+        coordinator.ruleCollectionsManager.customRules = [
+            CustomRule(input: "f", action: .keystroke(key: "b"), isEnabled: false)
+        ]
+        vm.setAddedAction("lctl", for: .hold)
+        XCTAssertEqual(vm.tapOutput(keepingStoredTap: true, kanataManager: coordinator), "f")
+    }
+
+    func testAppPresetDoesNotLoadGlobalShift() {
+        let vm = mapper()
+        coordinator.ruleCollectionsManager.customRules = [
+            CustomRule(input: "f", action: .keystroke(key: "b"), shiftedOutput: "tab")
+        ]
+        vm.selectedAppCondition = AppConditionInfo(bundleIdentifier: "test.editor", displayName: "Editor", icon: NSImage())
+        vm.loadBehaviorFromExistingRule(kanataManager: coordinator)
+        XCTAssertNil(vm.shiftedOutputLabel)
+        XCTAssertFalse(vm.hasShiftedOutputConfigured)
+    }
+
+    func testPresetSelectsDisplayedLayerWithoutChangingLiveLayer() throws {
+        let keyboard = KeyboardVisualizationViewModel()
+        keyboard.updateLayer("base")
+        let vm = mapper()
+        let rule = CustomRule(input: "f", action: .keystroke(key: "b"), targetLayer: .navigation)
+        let payload = try XCTUnwrap(MapperDrawerSelectionRequest.preset(rule))
+        let layer = try XCTUnwrap(payload["layer"] as? String)
+        vm.selectDrawerLayer(layer) { keyboard.selectEditingLayer($0) }
+        XCTAssertEqual(keyboard.currentLayerName, vm.currentLayer)
+        XCTAssertEqual(keyboard.liveLayerName, "base")
+        keyboard.selectEditingLayer(nil)
+        XCTAssertEqual(keyboard.currentLayerName, "base")
+    }
+
     // MARK: - Choosing an action from the picker
 
     func testAPickedHoldActionLeavesTapAloneAndReloads() async throws {
