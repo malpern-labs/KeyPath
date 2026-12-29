@@ -262,6 +262,7 @@ extension MapperViewModel {
     }
 
     func startInputRecording() {
+        previousInput = (inputKeyCode, inputSequence, inputLabel, presetRuleID)
         isRecordingInput = true
         inputSequence = nil
         inputKeyCode = nil
@@ -308,6 +309,8 @@ extension MapperViewModel {
     }
 
     func startCapture(target: CaptureTarget) {
+        captureGeneration += 1
+        let generation = captureGeneration
         // Create keyboard capture if needed
         if keyboardCapture == nil {
             keyboardCapture = KeyboardCapture()
@@ -325,7 +328,7 @@ extension MapperViewModel {
             let viewModel = self
 
             Task { @MainActor [weak viewModel] in
-                guard let viewModel else { return }
+                guard let viewModel, viewModel.captureGeneration == generation else { return }
                 // Update the captured sequence (streaming updates)
                 if target == .input {
                     viewModel.inputSequence = sequence
@@ -368,6 +371,11 @@ extension MapperViewModel {
 
     /// Look up the current output for a key code from the overlay's layer map
     func lookupAndSetOutput(forKeyCode keyCode: UInt16) {
+        lastSavedRuleID = nil
+        selectedLayerOutput = nil
+        selectedFolder = nil
+        selectedScript = nil
+        advancedBehavior.reset()
         // Clear any selected app/system action since we're switching keys
         selectedApp = nil
         selectedSystemAction = nil
@@ -460,6 +468,17 @@ extension MapperViewModel {
     /// from the first moment and the save goes the system-action way; any
     /// other capture is a key sequence.
     func applyCapturedOutput(_ sequence: KeySequence) {
+        // Keep the old action when cancelled. Only a real capture replaces it.
+        guard !sequence.isEmpty else { return }
+        // A macro or chord owns the whole output. Hold and multi-tap still
+        // have an independent tap, so keep those when editing the tap.
+        macroBehavior = nil
+        advancedBehavior.comboKeys = []
+        advancedBehavior.comboOutput = ""
+        selectedURL = nil
+        selectedFolder = nil
+        selectedScript = nil
+        selectedLayerOutput = nil
         if sequence.keys.count == 1, let press = sequence.keys.first, press.keyCode >= 1000,
            let action = SystemActionInfo.find(byOutput: KeyMappingFormatter.toKanataFormat(sequence)),
            action.isSupportedInDriverlessSession
@@ -488,9 +507,12 @@ extension MapperViewModel {
     }
 
     func finalizeCapture() {
+        captureGeneration += 1
         finalizeTimer?.invalidate()
         finalizeTimer = nil
 
+        let selectingInput = isRecordingInput
+        previousInput = nil
         // Stop recording but keep the captured sequence
         keyboardCapture?.stopCapture()
         isRecordingInput = false
@@ -498,6 +520,11 @@ extension MapperViewModel {
         isRecordingShiftedOutput = false
         statusMessage = nil
 
+        // Choosing an input only selects the key. It is not an output edit.
+        if selectingInput {
+            if let kanataManager { reloadStoredBehavior(kanataManager: kanataManager) }
+            return
+        }
         AppLogger.shared.log("🎯 [MapperViewModel] finalizeCapture: canSave=\(canSave) selectedApp=\(selectedApp?.name ?? "nil") inputSeq=\(inputSequence?.displayString ?? "nil")")
 
         autosaveCapturedMapping()
@@ -517,7 +544,14 @@ extension MapperViewModel {
             statusIsError = true
             return
         }
+        let generation = captureGeneration
+        let key = inputKeyCode
+        let layer = currentLayer
+        let app = selectedAppCondition?.bundleIdentifier
+        let device = selectedDeviceCondition
         Task {
+            guard captureGeneration == generation, inputKeyCode == key, layer == currentLayer,
+                  selectedAppCondition?.bundleIdentifier == app, selectedDeviceCondition == device else { return }
             if selectedURL != nil {
                 AppLogger.shared.log("🎯 [MapperViewModel] Calling saveURLMapping")
                 await saveURLMapping(kanataManager: manager)
@@ -541,6 +575,7 @@ extension MapperViewModel {
     }
 
     func stopRecording(replacingOutput: Bool = false) {
+        captureGeneration += 1
         finalizeTimer?.invalidate()
         finalizeTimer = nil
         keyboardCapture?.stopCapture()
@@ -557,11 +592,17 @@ extension MapperViewModel {
         isRecordingShiftedOutput = false
         isRecordingMacro = false
 
-        // Picking an output should leave an unset input alone.
-        if inputSequence == nil, !replacingOutput {
+        if inputSequence == nil, let previousInput {
+            inputLabel = previousInput.label
+            inputSequence = previousInput.sequence
+            inputKeyCode = previousInput.code
+            presetRuleID = previousInput.preset
+        } else if inputSequence == nil, !replacingOutput {
             inputLabel = "A"
             inputKeyCode = 0 // Default to A key
         }
+
+        previousInput = nil
 
         // For output: restore saved state if nothing was captured during this recording session
         if wasRecordingOutput, outputSequence == nil {
