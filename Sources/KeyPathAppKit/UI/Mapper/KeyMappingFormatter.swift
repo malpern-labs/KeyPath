@@ -33,6 +33,17 @@ public enum KeyMappingFormatter {
         "eject": "eject"
     ]
 
+    /// A captured media key has a stable input code even without a visible keycap.
+    @MainActor
+    static func mediaCaptureCode(for key: String) -> UInt16? {
+        let token = key.lowercased()
+        for code in 0 ... 23 {
+            guard let name = KeyboardCapture.mediaKeyCodeToString(code) else { continue }
+            if token == name || token == keyNameMap[name] { return UInt16(1000 + code) }
+        }
+        return nil
+    }
+
     /// Convert KeySequence to kanata format string
     ///
     /// - Parameter sequence: The key sequence to convert

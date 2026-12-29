@@ -12,7 +12,7 @@ final class WindowAnchoredPopoverTests: KeyPathTestCase {
         var frame: CGRect = .zero
     }
 
-    private func popoverFrame(hostHeight: CGFloat) -> CGRect {
+    private func popoverFrame(hostHeight: CGFloat, pickerWidth: CGFloat = 100) -> CGRect {
         let measured = Measured()
         let root = HStack {
             Spacer()
@@ -20,8 +20,7 @@ final class WindowAnchoredPopoverTests: KeyPathTestCase {
                 .frame(width: 20, height: 20)
                 .windowAnchoredPopover(isPresented: .constant(true)) {
                     Color.red
-                        .frame(width: 100)
-                        .windowAnchoredPopoverHeight(340)
+                        .windowAnchoredPopoverSize(width: pickerWidth, height: 340)
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("host")) } action: {
                             measured.frame = $0
                         }
@@ -42,6 +41,13 @@ final class WindowAnchoredPopoverTests: KeyPathTestCase {
             settled = measured.frame.height > 0 && measured.frame == before ? settled + 1 : 0
         }
         return measured.frame
+    }
+
+    func testAppPickerFitsANarrowHost() {
+        let frame = popoverFrame(hostHeight: 405, pickerWidth: 460)
+        XCTAssertEqual(frame.width, 384, accuracy: 0.5)
+        XCTAssertGreaterThanOrEqual(frame.minX, 8)
+        XCTAssertLessThanOrEqual(frame.maxX, 392)
     }
 
     func testPopoverFitsInsideAShortWindow() {
