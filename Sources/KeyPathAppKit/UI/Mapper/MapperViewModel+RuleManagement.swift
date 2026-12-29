@@ -137,6 +137,11 @@ extension MapperViewModel {
         customRule.notes = "Created via Mapper [\(currentLayer) layer]"
         customRule.targetLayer = targetLayer
         customRule.shiftedOutput = shiftedOutputKanata
+        // Editing a rule from Rules is distinct from assigning an unused key.
+        if customRule.id == presetRuleID, let stored = storedRule(kanataManager: kanataManager), stored.id == customRule.id {
+            customRule.isEnabled = stored.isEnabled
+            if !stored.isEnabled, hasAdvancedBehavior { customRule.shiftedOutput = stored.shiftedOutput }
+        }
 
         // Add behavior based on configured actions
         // Priority: macro → chord → dualRole → tap-dance
@@ -307,7 +312,8 @@ extension MapperViewModel {
 
     /// Clear all values, delete the saved rule, and reset to original key context (or default)
     func clear() {
-        stopRecording()
+        guard canClearGlobalMapping else { return }
+        stopRecording(replacingOutput: true)
         selectedApp = nil
         selectedSystemAction = nil
         selectedURL = nil
@@ -380,8 +386,28 @@ extension MapperViewModel {
 
     /// Revert to keystroke mode - clears any actions and resets output to match input
     /// Used when switching from system action/app/URL back to plain keystroke
+    /// App overrides live in AppKeymap. Global-only actions must never fall
+    /// through to the rule for the same key in every app.
+    func allowsUnscopedOutput() -> Bool {
+        guard selectedAppCondition == nil else {
+            statusMessage = String(localized: "Failed to save app-specific rule")
+            statusIsError = true
+            return false
+        }
+        return true
+    }
+
+    var canClearGlobalMapping: Bool {
+        guard selectedAppCondition == nil, selectedDeviceCondition == nil else { return false }
+        guard let kanataManager, let rule = storedRule(kanataManager: kanataManager) else { return presetRuleID == nil }
+        return rule.deviceOverrides?.isEmpty != false && rule.packSource == nil &&
+            (presetRuleID == nil || rule.id == presetRuleID) &&
+            (lastSavedRuleID == nil || rule.id == lastSavedRuleID)
+    }
+
     func revertToKeystroke() {
-        stopRecording()
+        guard allowsUnscopedOutput(), canClearGlobalMapping else { return }
+        stopRecording(replacingOutput: true)
 
         // Clear all actions
         selectedApp = nil

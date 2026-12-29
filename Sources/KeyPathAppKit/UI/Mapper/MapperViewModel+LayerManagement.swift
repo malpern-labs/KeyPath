@@ -349,6 +349,7 @@ extension MapperViewModel {
 
     /// Save a mapping that opens a web URL
     func saveURLMapping(kanataManager: RuntimeCoordinator) async {
+        guard allowsUnscopedOutput() else { return }
         AppLogger.shared.log("🌐 [MapperViewModel] saveURLMapping called")
 
         guard let inputSeq = inputSequence, let url = selectedURL else {
@@ -429,6 +430,7 @@ extension MapperViewModel {
 
     /// Save a mapping that opens a folder
     func saveFolderMapping(kanataManager: RuntimeCoordinator) async {
+        guard allowsUnscopedOutput() else { return }
         guard let inputSeq = inputSequence, let folder = selectedFolder else {
             statusMessage = String(localized: "Set input key first")
             statusIsError = true
@@ -513,6 +515,7 @@ extension MapperViewModel {
 
     /// Save a mapping that runs a script
     func saveScriptMapping(kanataManager: RuntimeCoordinator) async {
+        guard allowsUnscopedOutput() else { return }
         guard let inputSeq = inputSequence, let script = selectedScript else {
             statusMessage = String(localized: "Set input key first")
             statusIsError = true
