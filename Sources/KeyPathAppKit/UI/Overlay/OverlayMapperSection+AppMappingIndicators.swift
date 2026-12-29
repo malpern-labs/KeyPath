@@ -281,6 +281,7 @@ extension OverlayMapperSection {
 
     /// Clear all behavior slots for the current key (tap, hold, combo)
     func clearAllBehaviorsForCurrentKey() {
+        guard viewModel.canClearGlobalMapping else { return }
         // Clear tap (remove any app/system/URL mapping)
         viewModel.revertToKeystroke()
 
@@ -372,6 +373,7 @@ extension OverlayMapperSection {
 
     /// Clear the action for the currently selected behavior slot
     func clearCurrentSlot() {
+        guard viewModel.canClearGlobalMapping else { return }
         AppLogger.shared
             .log(
                 "🧹 [OverlayMapper] clearCurrentSlot: slot=\(selectedBehaviorSlot), tapCount=\(selectedTapCount), tapMode=\(selectedTapOutputMode), input=\(viewModel.inputLabel), hasManager=\(viewModel.kanataManager != nil)"

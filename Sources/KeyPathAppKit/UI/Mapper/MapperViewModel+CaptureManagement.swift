@@ -308,6 +308,8 @@ extension MapperViewModel {
     }
 
     func startCapture(target: CaptureTarget) {
+        captureGeneration += 1
+        let generation = captureGeneration
         // Create keyboard capture if needed
         if keyboardCapture == nil {
             keyboardCapture = KeyboardCapture()
@@ -325,7 +327,7 @@ extension MapperViewModel {
             let viewModel = self
 
             Task { @MainActor [weak viewModel] in
-                guard let viewModel else { return }
+                guard let viewModel, viewModel.captureGeneration == generation else { return }
                 // Update the captured sequence (streaming updates)
                 if target == .input {
                     viewModel.inputSequence = sequence
@@ -460,6 +462,12 @@ extension MapperViewModel {
     /// from the first moment and the save goes the system-action way; any
     /// other capture is a key sequence.
     func applyCapturedOutput(_ sequence: KeySequence) {
+        // Keep the old action when cancelled. Only a real capture replaces it.
+        guard !sequence.isEmpty else { return }
+        selectedURL = nil
+        selectedFolder = nil
+        selectedScript = nil
+        selectedLayerOutput = nil
         if sequence.keys.count == 1, let press = sequence.keys.first, press.keyCode >= 1000,
            let action = SystemActionInfo.find(byOutput: KeyMappingFormatter.toKanataFormat(sequence)),
            action.isSupportedInDriverlessSession
@@ -488,6 +496,7 @@ extension MapperViewModel {
     }
 
     func finalizeCapture() {
+        captureGeneration += 1
         finalizeTimer?.invalidate()
         finalizeTimer = nil
 
@@ -517,7 +526,14 @@ extension MapperViewModel {
             statusIsError = true
             return
         }
+        let generation = captureGeneration
+        let key = inputKeyCode
+        let layer = currentLayer
+        let app = selectedAppCondition?.bundleIdentifier
+        let device = selectedDeviceCondition
         Task {
+            guard captureGeneration == generation, inputKeyCode == key, layer == currentLayer,
+                  selectedAppCondition?.bundleIdentifier == app, selectedDeviceCondition == device else { return }
             if selectedURL != nil {
                 AppLogger.shared.log("🎯 [MapperViewModel] Calling saveURLMapping")
                 await saveURLMapping(kanataManager: manager)
@@ -541,6 +557,7 @@ extension MapperViewModel {
     }
 
     func stopRecording(replacingOutput: Bool = false) {
+        captureGeneration += 1
         finalizeTimer?.invalidate()
         finalizeTimer = nil
         keyboardCapture?.stopCapture()
