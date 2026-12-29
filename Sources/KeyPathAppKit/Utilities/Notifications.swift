@@ -62,10 +62,6 @@ extension Notification.Name {
     static let hidKeyboardConnected = Notification.Name("KeyPath.HID.KeyboardConnected")
     /// HID keyboard disconnected (posted by HIDDeviceMonitor). object = HIDKeyboardEvent
     static let hidKeyboardDisconnected = Notification.Name("KeyPath.HID.KeyboardDisconnected")
-
-    /// Command palette requests a specific overlay inspector section.
-    /// userInfo["section"] = InspectorSection.rawValue (String)
-    static let commandPaletteSelectInspectorSection = Notification.Name("KeyPath.CommandPalette.SelectInspectorSection")
 }
 
 enum SettingsNavigationUserInfo {
@@ -107,10 +103,8 @@ public extension Notification.Name {
     static let openMapperAppConditionPicker = Notification.Name("openMapperAppConditionPicker")
     /// Posted when overlay should open with mapper tab selected (from Settings)
     static let openOverlayWithMapper = Notification.Name("openOverlayWithMapper")
-    /// Posted when overlay view should switch to mapper tab
-    static let switchToMapperTab = Notification.Name("switchToMapperTab")
     /// Posted when overlay should open with mapper tab and preset values for editing
-    /// UserInfo: inputKey (String), outputKey (String), optional shiftedOutputKey (String), optionally appBundleId (String)
+    /// UserInfo contains a CustomRule or the input, output and app identity for an app override.
     static let openOverlayWithMapperPreset = Notification.Name("openOverlayWithMapperPreset")
     /// Posted to set the app condition on the mapper (for adding a rule to a specific app)
     /// UserInfo: bundleId (String), displayName (String)
