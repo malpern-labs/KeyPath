@@ -24,6 +24,24 @@ enum InspectorSection: String, CaseIterable {
 }
 
 extension InspectorSection {
+    static func opening(
+        requested: Self?, mapperAvailable: Bool, hasCustomRules: Bool,
+        launcherEnabled: Bool = false, returningFromSettings: Bool = false
+    ) -> Self {
+        switch requested {
+        case .mapper where !mapperAvailable, .customRules where !hasCustomRules,
+             .launchers where !launcherEnabled, nil:
+            break
+        case let section?:
+            return section
+        }
+        if !mapperAvailable {
+            if hasCustomRules { return .customRules }
+            return launcherEnabled ? .launchers : .keyboard
+        }
+        return hasCustomRules && !returningFromSettings ? .customRules : .mapper
+    }
+
     var isSettingsShelf: Bool {
         switch self {
         case .keycaps, .sounds, .keyboard, .layout, .devices:

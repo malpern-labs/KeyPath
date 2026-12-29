@@ -168,7 +168,7 @@ extension MapperViewModel {
 
         // Use makeCustomRule to reuse existing rule ID for the same input key
         // This prevents duplicate keys in defsrc which causes Kanata validation errors
-        var customRule = kanataManager.makeCustomRule(input: inputKanata, output: app.kanataOutput, layer: targetLayer)
+        guard var customRule = editingRule(kanataManager, input: inputKanata, output: app.kanataOutput, layer: targetLayer) else { return }
         customRule.notes = "Launch \(app.name) [\(currentLayer) layer]"
         customRule.targetLayer = targetLayer
         keepAddedBehavior(in: &customRule, kanataManager: kanataManager)
@@ -181,7 +181,17 @@ extension MapperViewModel {
             customRule.action = .keystroke(key: inputKanata)
         }
 
+        let device = selectedDeviceCondition
+        let savingPreset = presetRuleID
+        let savingGeneration = captureGeneration
         let success = await kanataManager.saveCustomRule(customRule, skipReload: false)
+        guard savingPreset == presetRuleID, savingGeneration == captureGeneration,
+              currentInputKanataString() == inputKanata, layerFromString(currentLayer) == targetLayer,
+              selectedDeviceCondition == device, selectedAppCondition == nil
+        else {
+            isSaving = false
+            return
+        }
         AppLogger.shared.log("🚀 [MapperViewModel] saveCustomRule returned: \(success)")
 
         if success {
@@ -220,7 +230,9 @@ extension MapperViewModel {
         // Auto-save if input is already set
         if let manager = kanataManager, inputSequence != nil {
             AppLogger.shared.log("⚙️ [MapperViewModel] Input already set, auto-saving...")
+            let editor = editorIdentity
             Task {
+                guard editorIdentity == editor else { return }
                 await saveSystemActionMapping(kanataManager: manager)
             }
         }
@@ -260,7 +272,7 @@ extension MapperViewModel {
 
         AppLogger.shared.log("⚙️ [MapperViewModel] Creating rule: input='\(inputKanata)' output='\(action.kanataOutput)' layer=\(targetLayer)")
 
-        var customRule = kanataManager.makeCustomRule(input: inputKanata, output: action.kanataOutput, layer: targetLayer)
+        guard var customRule = editingRule(kanataManager, input: inputKanata, output: action.kanataOutput, layer: targetLayer) else { return }
         customRule.notes = "\(action.name) [\(currentLayer) layer]"
         customRule.targetLayer = targetLayer
         keepAddedBehavior(in: &customRule, kanataManager: kanataManager)
@@ -273,7 +285,17 @@ extension MapperViewModel {
             customRule.action = .keystroke(key: inputKanata)
         }
 
+        let device = selectedDeviceCondition
+        let savingPreset = presetRuleID
+        let savingGeneration = captureGeneration
         let success = await kanataManager.saveCustomRule(customRule, skipReload: false)
+        guard savingPreset == presetRuleID, savingGeneration == captureGeneration,
+              currentInputKanataString() == inputKanata, layerFromString(currentLayer) == targetLayer,
+              selectedDeviceCondition == device, selectedAppCondition == nil
+        else {
+            isSaving = false
+            return
+        }
         AppLogger.shared.log("⚙️ [MapperViewModel] saveCustomRule returned: \(success)")
 
         if success {
@@ -331,6 +353,7 @@ extension MapperViewModel {
         Task {
             let favicon = await FaviconFetcher.shared.fetchFavicon(for: trimmed)
             await MainActor.run {
+                guard self.selectedURL == trimmed else { return }
                 self.selectedURLFavicon = favicon
                 if favicon != nil {
                     AppLogger.shared.log("🖼️ [MapperViewModel] Loaded favicon for \(trimmed)")
@@ -341,7 +364,9 @@ extension MapperViewModel {
         // Auto-save if input is already set
         if let manager = kanataManager, inputSequence != nil {
             AppLogger.shared.log("🌐 [MapperViewModel] Input already set, auto-saving...")
+            let editor = editorIdentity
             Task {
+                guard editorIdentity == editor else { return }
                 await saveURLMapping(kanataManager: manager)
             }
         }
@@ -349,6 +374,7 @@ extension MapperViewModel {
 
     /// Save a mapping that opens a web URL
     func saveURLMapping(kanataManager: RuntimeCoordinator) async {
+        guard allowsUnscopedOutput() else { return }
         AppLogger.shared.log("🌐 [MapperViewModel] saveURLMapping called")
 
         guard let inputSeq = inputSequence, let url = selectedURL else {
@@ -369,7 +395,7 @@ extension MapperViewModel {
 
         AppLogger.shared.log("🌐 [MapperViewModel] Creating rule: input='\(inputKanata)' output='\(outputKanata)' layer=\(targetLayer)")
 
-        var customRule = kanataManager.makeCustomRule(input: inputKanata, output: outputKanata, layer: targetLayer)
+        guard var customRule = editingRule(kanataManager, input: inputKanata, output: outputKanata, layer: targetLayer) else { return }
         customRule.notes = "Open \(url) [\(currentLayer) layer]"
         customRule.targetLayer = targetLayer
         keepAddedBehavior(in: &customRule, kanataManager: kanataManager)
@@ -382,7 +408,17 @@ extension MapperViewModel {
             customRule.action = .keystroke(key: inputKanata)
         }
 
+        let device = selectedDeviceCondition
+        let savingPreset = presetRuleID
+        let savingGeneration = captureGeneration
         let success = await kanataManager.saveCustomRule(customRule, skipReload: false)
+        guard savingPreset == presetRuleID, savingGeneration == captureGeneration,
+              currentInputKanataString() == inputKanata, layerFromString(currentLayer) == targetLayer,
+              selectedDeviceCondition == device, selectedAppCondition == nil
+        else {
+            isSaving = false
+            return
+        }
         AppLogger.shared.log("🌐 [MapperViewModel] saveCustomRule returned: \(success)")
 
         if success {
@@ -423,12 +459,17 @@ extension MapperViewModel {
         AppLogger.shared.log("📁 [MapperViewModel] Selected folder: \(path)")
 
         if let manager = kanataManager, inputSequence != nil {
-            Task { await saveFolderMapping(kanataManager: manager) }
+            let editor = editorIdentity
+            Task {
+                guard editorIdentity == editor else { return }
+                await saveFolderMapping(kanataManager: manager)
+            }
         }
     }
 
     /// Save a mapping that opens a folder
     func saveFolderMapping(kanataManager: RuntimeCoordinator) async {
+        guard allowsUnscopedOutput() else { return }
         guard let inputSeq = inputSequence, let folder = selectedFolder else {
             statusMessage = String(localized: "Set input key first")
             statusIsError = true
@@ -443,7 +484,7 @@ extension MapperViewModel {
         let targetLayer = layerFromString(currentLayer)
         clearShiftedOutput()
 
-        var customRule = kanataManager.makeCustomRule(input: inputKanata, output: action.kanataOutput, layer: targetLayer)
+        guard var customRule = editingRule(kanataManager, input: inputKanata, output: action.kanataOutput, layer: targetLayer) else { return }
         customRule.action = action
         customRule.notes = "Open \(folder.name ?? folder.path) [\(currentLayer) layer]"
         customRule.targetLayer = targetLayer
@@ -457,7 +498,17 @@ extension MapperViewModel {
             customRule.action = .keystroke(key: inputKanata)
         }
 
+        let device = selectedDeviceCondition
+        let savingPreset = presetRuleID
+        let savingGeneration = captureGeneration
         let success = await kanataManager.saveCustomRule(customRule, skipReload: false)
+        guard savingPreset == presetRuleID, savingGeneration == captureGeneration,
+              currentInputKanataString() == inputKanata, layerFromString(currentLayer) == targetLayer,
+              selectedDeviceCondition == device, selectedAppCondition == nil
+        else {
+            isSaving = false
+            return
+        }
 
         if success {
             lastSavedRuleID = customRule.id
@@ -507,12 +558,17 @@ extension MapperViewModel {
         AppLogger.shared.log("📜 [MapperViewModel] Selected script: \(path)")
 
         if let manager = kanataManager, inputSequence != nil {
-            Task { await saveScriptMapping(kanataManager: manager) }
+            let editor = editorIdentity
+            Task {
+                guard editorIdentity == editor else { return }
+                await saveScriptMapping(kanataManager: manager)
+            }
         }
     }
 
     /// Save a mapping that runs a script
     func saveScriptMapping(kanataManager: RuntimeCoordinator) async {
+        guard allowsUnscopedOutput() else { return }
         guard let inputSeq = inputSequence, let script = selectedScript else {
             statusMessage = String(localized: "Set input key first")
             statusIsError = true
@@ -527,7 +583,7 @@ extension MapperViewModel {
         let targetLayer = layerFromString(currentLayer)
         clearShiftedOutput()
 
-        var customRule = kanataManager.makeCustomRule(input: inputKanata, output: action.kanataOutput, layer: targetLayer)
+        guard var customRule = editingRule(kanataManager, input: inputKanata, output: action.kanataOutput, layer: targetLayer) else { return }
         customRule.action = action
         customRule.notes = "Run \(script.name ?? script.path) [\(currentLayer) layer]"
         customRule.targetLayer = targetLayer
@@ -541,7 +597,17 @@ extension MapperViewModel {
             customRule.action = .keystroke(key: inputKanata)
         }
 
+        let device = selectedDeviceCondition
+        let savingPreset = presetRuleID
+        let savingGeneration = captureGeneration
         let success = await kanataManager.saveCustomRule(customRule, skipReload: false)
+        guard savingPreset == presetRuleID, savingGeneration == captureGeneration,
+              currentInputKanataString() == inputKanata, layerFromString(currentLayer) == targetLayer,
+              selectedDeviceCondition == device, selectedAppCondition == nil
+        else {
+            isSaving = false
+            return
+        }
 
         if success {
             lastSavedRuleID = customRule.id

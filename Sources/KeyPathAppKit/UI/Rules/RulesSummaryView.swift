@@ -334,18 +334,7 @@ struct RulesTabView: View {
                                 onEditMapping: { id in
                                     // Open overlay with mapper tab and preset values for editing
                                     if let rule = kanataManager.customRules.first(where: { $0.id == id }) {
-                                        var userInfo: [String: Any] = [
-                                            "inputKey": rule.input,
-                                            "outputKey": rule.action.outputString
-                                        ]
-                                        if let shiftedOutput = rule.shiftedOutput {
-                                            userInfo["shiftedOutputKey"] = shiftedOutput
-                                        }
-                                        NotificationCenter.default.post(
-                                            name: .openOverlayWithMapperPreset,
-                                            object: nil,
-                                            userInfo: userInfo
-                                        )
+                                        NotificationCenter.default.post(name: .openOverlayWithMapperPreset, object: nil, userInfo: ["rule": rule])
                                     }
                                 },
                                 onDeleteMapping: { id in

@@ -28,6 +28,7 @@ struct OverlayInspectorPanel: View {
     /// Layer key map for looking up actual mappings (passed from parent view)
     var layerKeyMap: [UInt16: LayerKeyInfo] = [:]
     var editingLayer: String = "base"
+    var onSelectEditingLayer: ((String) -> Void)?
     var onRemapApplied: ((UInt16, String, RuleCollectionsManager.RemapUndo, MapperViewModel) -> Void)?
     /// Whether custom rules exist (for showing Custom Rules tab)
     var hasCustomRules: Bool = false
@@ -104,7 +105,7 @@ struct OverlayInspectorPanel: View {
     }
 
     private var isLauncherCollectionEnabled: Bool {
-        kanataViewModel?.ruleCollections.first(where: { $0.id == RuleCollectionIdentifier.launcher })?.isEnabled ?? false
+        kanataViewModel?.isOverlayLauncherEnabled ?? false
     }
 
     private var visibleInspectorWidth: CGFloat {
@@ -291,4 +292,10 @@ struct OverlayInspectorPanel: View {
     .padding(40)
     .frame(width: 760, height: 360)
     .background(Color(white: 0.2))
+}
+
+extension KanataViewModel {
+    var isOverlayLauncherEnabled: Bool {
+        ruleCollections.first(where: { $0.id == RuleCollectionIdentifier.launcher })?.isEnabled ?? false
+    }
 }
