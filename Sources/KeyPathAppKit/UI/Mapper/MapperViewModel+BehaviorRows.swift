@@ -51,14 +51,14 @@ extension MapperViewModel {
 
     /// Put the key's saved Hold or multi-tap back on a rule rebuilt for a new tap.
     func keepAddedBehavior(in rule: inout CustomRule, kanataManager: RuntimeCoordinator) {
-        guard selectedDeviceCondition == nil, let stored = storedRule(kanataManager: kanataManager) else { return }
+        guard selectedDeviceCondition == nil, let stored = storedRule(kanataManager: kanataManager), stored.isEnabled else { return }
         rule.behavior = stored.behavior?.replacingTap(with: KanataBehaviorRenderer.parseActionString(rule.action.kanataOutput))
     }
 
     /// What a single tap sends now. Editing another row passes the saved tap
     /// through untouched: the editor cannot show every kind of tap action.
     func tapOutput(keepingStoredTap: Bool, kanataManager: RuntimeCoordinator) -> String? {
-        if keepingStoredTap, let stored = storedRule(kanataManager: kanataManager), stored.deviceOverrides?.isEmpty != false {
+        if keepingStoredTap, selectedAppCondition == nil, let stored = storedRule(kanataManager: kanataManager), stored.isEnabled, stored.deviceOverrides?.isEmpty != false {
             return (stored.behavior?.tapAction ?? stored.action).kanataOutput
         }
         if let outputSequence {

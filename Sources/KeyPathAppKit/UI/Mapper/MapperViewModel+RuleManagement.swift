@@ -380,7 +380,23 @@ extension MapperViewModel {
 
     /// Revert to keystroke mode - clears any actions and resets output to match input
     /// Used when switching from system action/app/URL back to plain keystroke
+    /// App overrides live in AppKeymap. Global-only actions must never fall
+    /// through to the rule for the same key in every app.
+    func allowsUnscopedOutput() -> Bool {
+        guard selectedAppCondition == nil else {
+            statusMessage = String(localized: "Failed to save app-specific rule")
+            statusIsError = true
+            return false
+        }
+        return true
+    }
+
+    var canClearGlobalMapping: Bool {
+        selectedAppCondition == nil && selectedDeviceCondition == nil
+    }
+
     func revertToKeystroke() {
+        guard allowsUnscopedOutput(), selectedDeviceCondition == nil else { return }
         stopRecording()
 
         // Clear all actions

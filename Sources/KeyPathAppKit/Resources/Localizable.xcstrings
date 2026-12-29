@@ -7404,6 +7404,9 @@
         }
       }
     },
+    "Back to choices" : {
+
+    },
     "Back Up and Uninstall" : {
       "localizations" : {
         "ja" : {
@@ -7674,6 +7677,9 @@
           }
         }
       }
+    },
+    "Behaviors" : {
+
     },
     "Benefits" : {
       "extractionState" : "stale",
@@ -9069,6 +9075,9 @@
           }
         }
       }
+    },
+    "Change %@" : {
+
     },
     "Change Action" : {
 
@@ -12908,6 +12917,9 @@
         }
       }
     },
+    "Custom rule" : {
+
+    },
     "Custom Rules" : {
       "localizations" : {
         "en" : {
@@ -14148,6 +14160,9 @@
           }
         }
       }
+    },
+    "Do more when held" : {
+
     },
     "Do Not Disturb" : {
       "comment" : "System action or shortcut name",
@@ -23990,6 +24005,9 @@
         }
       }
     },
+    "Left Command" : {
+
+    },
     "Left Command → Right Command" : {
       "localizations" : {
         "ja" : {
@@ -24069,6 +24087,9 @@
         }
       }
     },
+    "Left Option" : {
+
+    },
     "Left Option → Right Option" : {
       "localizations" : {
         "ja" : {
@@ -24080,6 +24101,9 @@
       }
     },
     "Left out of the menu" : {
+
+    },
+    "Left Shift" : {
 
     },
     "left/down/up/right" : {
@@ -28052,6 +28076,9 @@
           }
         }
       }
+    },
+    "Open an app" : {
+
     },
     "Open Application…" : {
 
@@ -32443,6 +32470,9 @@
         }
       }
     },
+    "Reset %@ on this layer?" : {
+
+    },
     "Reset Activity Data?" : {
       "localizations" : {
         "ja" : {
@@ -32590,6 +32620,9 @@
           }
         }
       }
+    },
+    "Reset this key on the current layer" : {
+
     },
     "Reset to default config" : {
       "localizations" : {
@@ -33134,6 +33167,9 @@
         }
       }
     },
+    "Right Command" : {
+
+    },
     "Right Command → Left Command" : {
       "localizations" : {
         "ja" : {
@@ -33143,6 +33179,9 @@
           }
         }
       }
+    },
+    "Right Control" : {
+
     },
     "Right Half" : {
       "localizations" : {
@@ -33223,6 +33262,9 @@
         }
       }
     },
+    "Right Option" : {
+
+    },
     "Right Option → Left Option" : {
       "localizations" : {
         "ja" : {
@@ -33232,6 +33274,9 @@
           }
         }
       }
+    },
+    "Right Shift" : {
+
     },
     "Room for navigation keys and a separate number pad." : {
 
@@ -33513,6 +33558,9 @@
           }
         }
       }
+    },
+    "Run a shortcut" : {
+
     },
     "Run Once" : {
       "localizations" : {
@@ -34947,6 +34995,9 @@
           }
         }
       }
+    },
+    "Send another key" : {
+
     },
     "Send column to workspace above" : {
 
@@ -41166,6 +41217,9 @@
         }
       }
     },
+    "Turn off rule" : {
+
+    },
     "Turn Off Rule" : {
 
     },
@@ -43359,6 +43413,9 @@
         }
       }
     },
+    "What do you want this key to do?" : {
+
+    },
     "What gets in your way?" : {
 
     },
@@ -43477,6 +43534,18 @@
           }
         }
       }
+    },
+    "When double-tapped" : {
+
+    },
+    "When held" : {
+
+    },
+    "When tapped" : {
+
+    },
+    "When triple-tapped" : {
+
     },
     "When you are ready, a clean prefix plus one memorable letter can launch any app." : {
       "localizations" : {
@@ -43738,6 +43807,9 @@
           }
         }
       }
+    },
+    "With Shift" : {
+
     },
     "With Shift → %@" : {
 
