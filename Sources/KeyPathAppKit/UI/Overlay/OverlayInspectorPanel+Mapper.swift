@@ -24,6 +24,7 @@ extension OverlayInspectorPanel {
                 onKeySelected: onKeySelected,
                 layerKeyMap: layerKeyMap,
                 editingLayer: editingLayer,
+                onSelectEditingLayer: onSelectEditingLayer,
                 onRemapApplied: onRemapApplied
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

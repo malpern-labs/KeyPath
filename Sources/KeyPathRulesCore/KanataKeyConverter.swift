@@ -5,6 +5,33 @@ import KeyPathCore
 
 /// Utility class for converting keys between KeyPath and Kanata formats
 public enum KanataKeyConverter {
+    /// Known valid kanata key names that need no conversion (pass-through is safe)
+    private static let validKanataPassthrough: Set<String> = [
+        // Arrow keys
+        "up", "down", "left", "right",
+        // Navigation
+        "home", "end", "pgup", "pgdn", "del", "ins",
+        // Media/system
+        "brdn", "brup", "prev", "pp", "next", "mute", "vold", "volu",
+        // Modifiers (kanata native names)
+        "lsft", "rsft", "lctl", "rctl", "lalt", "ralt", "lmet", "rmet",
+        "caps", "esc", "ret", "spc", "tab", "bspc", "grv", "min", "eql",
+        // International
+        "nubs", "ro", "eisu", "kana", "help",
+        // Numpad
+        "kp0", "kp1", "kp2", "kp3", "kp4", "kp5", "kp6", "kp7", "kp8", "kp9",
+        "kprt", "kp+", "kp-", "kp*", "kp/", "kp.", "nlck",
+        // Other
+        "prtsc", "slck", "pause", "menu", "comp", "fn",
+        "ssrq", "102d"
+    ]
+
+    package static func isNamedInput(_ key: String) -> Bool {
+        let token = key.lowercased()
+        if token.hasPrefix("f"), let n = Int(token.dropFirst()), (1 ... 24).contains(n) { return true }
+        return validKanataPassthrough.contains(token) || BackendCapabilityProfile.shared.knowsKey(token) == true
+    }
+
     /// Convert KeyPath key to Kanata key format for use inside macros
     /// Inside macros, chord syntax like M-right requires UPPERCASE modifier prefixes
     /// This method preserves the case of modifier prefixes (M-, A-, C-, S-)
@@ -169,27 +196,6 @@ public enum KanataKeyConverter {
             return lowercased
         }
 
-        // Known valid kanata key names that need no conversion (pass-through is safe)
-        let validKanataPassthrough: Set = [
-            // Arrow keys
-            "up", "down", "left", "right",
-            // Navigation
-            "home", "end", "pgup", "pgdn", "del", "ins",
-            // Media/system
-            "brdn", "brup", "prev", "pp", "next", "mute", "vold", "volu",
-            // Modifiers (kanata native names)
-            "lsft", "rsft", "lctl", "rctl", "lalt", "ralt", "lmet", "rmet",
-            "caps", "esc", "ret", "spc", "tab", "bspc", "grv", "min", "eql",
-            // International
-            "nubs", "ro", "eisu", "kana", "help",
-            // Numpad
-            "kp0", "kp1", "kp2", "kp3", "kp4", "kp5", "kp6", "kp7", "kp8", "kp9",
-            "kprt", "kp+", "kp-", "kp*", "kp/", "kp.", "nlck",
-            // Other
-            "prtsc", "slck", "pause", "menu", "comp", "fn",
-            "ssrq", "102d"
-        ]
-
         if validKanataPassthrough.contains(lowercased) {
             return lowercased
         }
@@ -317,10 +323,21 @@ public extension CustomRule {
 }
 
 public extension KanataKeyConverter {
+    static func routingKey(_ input: String) -> String {
+        if let code = KanataKeyCodeMap.keyCode(for: input),
+           [24, 27, 30, 33, 39, 41, 42, 43, 44, 47, 50, 71, 76, 117].contains(code)
+        {
+            return convertToKanataKey(KanataKeyCodeMap.overlayName(for: code))
+        }
+        return convertToKanataKey(input)
+    }
+
     static func isSameKey(_ a: String, _ b: String) -> Bool {
         if a.caseInsensitiveCompare(b) == .orderedSame { return true }
         // Only single keys have other names; sequences and chords are compared as written.
-        guard !a.contains(" "), !b.contains(" ") else { return false }
-        return convertToKanataKey(a) == convertToKanataKey(b)
+        guard chordKeys(in: a) == nil, chordKeys(in: b) == nil else { return false }
+        // Capture, the overlay and saved rules use different names for these
+        // physical keys. Leave layout-sensitive aliases (like Hanja) alone.
+        return routingKey(a) == routingKey(b)
     }
 }

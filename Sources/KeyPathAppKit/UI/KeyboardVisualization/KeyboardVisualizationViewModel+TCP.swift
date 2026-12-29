@@ -131,9 +131,26 @@ extension KeyboardVisualizationViewModel {
         rebuildLayerMapping()
     }
 
+    /// Only the base action routes through the app switch. Other layers
+    /// inherit it on unassigned keys, even if the base tap isn't transparent.
+    static func explicitLayerKeys(_ layer: String, rules: [CustomRule], collections: [RuleCollection]) -> Set<UInt16> {
+        let layerName = layer.lowercased()
+        guard layerName != "base" else { return [] }
+        var keys = Set<UInt16>()
+        for collection in rules.asRuleCollections() + collections where collection.isEnabled {
+            if let activator = collection.momentaryActivator, activator.sourceLayer.kanataName.lowercased() == layerName,
+               let code = kanataNameToKeyCode(activator.input) { keys.insert(code) }
+            guard collection.targetLayer.kanataName.lowercased() == layerName else { continue }
+            for mapping in KanataConfiguration.effectiveMappings(for: collection) {
+                if let code = kanataNameToKeyCode(KanataKeyConverter.convertToKanataKey(mapping.input)) { keys.insert(code) }
+            }
+        }
+        return keys
+    }
+
     /// Apply app-specific overrides to the layer key map.
     /// Returns a new map with overrides applied for the current app.
-    func applyAppSpecificOverrides(to baseMap: [UInt16: LayerKeyInfo]) async -> [UInt16: LayerKeyInfo] {
+    func applyAppSpecificOverrides(to baseMap: [UInt16: LayerKeyInfo], layer: String, rules: [CustomRule], collections: [RuleCollection]) async -> [UInt16: LayerKeyInfo] {
         guard let bundleId = currentAppBundleId else { return baseMap }
 
         // Load app keymaps
@@ -147,6 +164,7 @@ extension KeyboardVisualizationViewModel {
         }
 
         // Apply overrides
+        let explicit = Self.explicitLayerKeys(layer, rules: rules, collections: collections)
         var modifiedMap = baseMap
         for override in appKeymap.overrides {
             // Find the keyCode for this input key
@@ -156,15 +174,19 @@ extension KeyboardVisualizationViewModel {
                 continue
             }
 
+            guard !explicit.contains(keyCode), layer.lowercased() == "base" || baseMap[keyCode]?.windowManagerLegends.isEmpty != false else { continue }
             // Create a new LayerKeyInfo with the override output
             let outputStr = override.action.outputString
             let displayLabel = formatOutputForDisplay(outputStr)
-            let newInfo = LayerKeyInfo.mapped(
+            var newInfo = LayerKeyInfo.mapped(
                 displayLabel: displayLabel,
                 outputKey: outputStr,
                 outputKeyCode: Self.kanataNameToKeyCode(outputStr)
             )
 
+            newInfo.appOverride = override
+            newInfo.overrideBundleID = bundleId
+            newInfo.overrideAppName = appKeymap.mapping.displayName
             modifiedMap[keyCode] = newInfo
             // From the app keymap, not a key press.
             AppLogger.shared.info("🔄 [KeyboardViz] Applied app override: \(override.inputKey) → \(outputStr) (keyCode \(keyCode))")

@@ -33,6 +33,32 @@ final class AppKeymapSaveTests: KeyPathTestCase {
         }
     }
 
+    func testGlobalTapSurvivesAddingAnAppOverride() async throws {
+        let rule = CustomRule(input: "c", action: .keystroke(key: "e"))
+        try await withFixture(customRules: [rule]) { fixture in
+            let result = await fixture.coordinator.saveAppKeymaps(store: fixture.store, mutate: Self.addOverride) {
+                Self.reload(.applied)
+            }
+            XCTAssertTrue(result.success)
+            let main = try String(contentsOf: fixture.directory.appendingPathComponent("keypath.kbd"), encoding: .utf8)
+            XCTAssertTrue(main.contains(" d break () e break)"))
+            let regenerated = try await fixture.service.generateConfiguration(ruleCollections: [], customRules: [rule])
+            XCTAssertTrue(regenerated.content.contains(" d break () e break)"))
+        }
+    }
+
+    func testMixedMinusUsesOneAppSwitchWithGlobalFallback() async throws {
+        let rule = CustomRule(input: "minus", action: .keystroke(key: "e"))
+        try await withFixture(customRules: [rule]) { fixture in
+            let result = await fixture.coordinator.saveAppKeymaps(store: fixture.store, mutate: { maps in
+                maps[0].overrides.append(AppKeyOverride(inputKey: "-", action: .keystroke(key: "d")))
+            }) { Self.reload(.applied) }
+            XCTAssertTrue(result.success)
+            let main = try String(contentsOf: fixture.directory.appendingPathComponent("keypath.kbd"), encoding: .utf8)
+            XCTAssertTrue(main.contains(" d break () e break)"))
+        }
+    }
+
     func testAppliedRevisionCommitsSourceIncludeAndMainWithOneReload() async throws {
         try await withFixture { fixture in
             var reloads = 0

@@ -12,6 +12,7 @@ package struct KanataGenerationInputs: Sendable {
     let chordGroups: [ChordGroupConfig]
     let sequences: HandwrittenSequences
     let appSpecificKeys: Set<String>
+    let appKeymaps: [AppKeymap]
     let navigationKeyCodes: [UInt16]
 
     package init(
@@ -22,6 +23,7 @@ package struct KanataGenerationInputs: Sendable {
         chordGroups: [ChordGroupConfig] = [],
         sequences: HandwrittenSequences = .empty,
         appSpecificKeys: Set<String> = [],
+        appKeymaps: [AppKeymap] = [],
         navigationKeyCodes: [UInt16]
     ) {
         self.leaderKeyPreference = leaderKeyPreference
@@ -31,6 +33,7 @@ package struct KanataGenerationInputs: Sendable {
         self.chordGroups = chordGroups
         self.sequences = sequences
         self.appSpecificKeys = appSpecificKeys
+        self.appKeymaps = appKeymaps
         self.navigationKeyCodes = navigationKeyCodes
     }
 }
@@ -125,11 +128,15 @@ public struct KanataConfiguration: Sendable {
         // App-only keys must enter defsrc too. An alias in the include that no
         // layer references is inert and absent from Kanata's parsed action tree,
         // so validating that tree would otherwise miss unsupported app outputs.
-        let existingSources = Set(rawBlocks.flatMap { $0.entries.map { $0.sourceKey.lowercased() } })
+        let existingSources = Set(rawBlocks.flatMap { $0.entries.map { KanataKeyConverter.routingKey($0.sourceKey) } })
+        // Preserve legacy alias names in keypath-apps.kbd, but use only one
+        // physical source per key even when different apps spell it differently.
+        let appNames = Dictionary(grouping: inputs.appSpecificKeys, by: KanataKeyConverter.routingKey)
+        let appSpecificKeys = Set(appNames.keys)
         let customPaths = sequencesConfig?.destinations.filter { !$0.bindings.isEmpty && $0.isValid } ?? []
         let extraInputs = customPaths.isEmpty ? Set<String>() : Set(customPaths.flatMap(\.bindings.keys))
-            .subtracting(existingSources.union(inputs.appSpecificKeys).map(SequenceDefinition.normalizedToken))
-        let appOnlyEntries = inputs.appSpecificKeys.union(extraInputs).subtracting(existingSources).sorted().map { key in
+            .subtracting(existingSources.union(appSpecificKeys).map(SequenceDefinition.normalizedToken))
+        let appOnlyEntries = appSpecificKeys.union(extraInputs).subtracting(existingSources).sorted().map { key in
             LayerEntry(sourceKey: key, baseOutput: key, layerOutputs: [:])
         }
         let appOnlyBlocks = appOnlyEntries.isEmpty ? [] : [CollectionBlock(
@@ -184,14 +191,17 @@ public struct KanataConfiguration: Sendable {
 
         let sourceBlock = renderDefsrcBlock(blocks)
 
-        let appSpecificKeys = inputs.appSpecificKeys
-
         func baseOutput(for entry: LayerEntry) -> String {
             // If this key has app-specific overrides, use the alias instead of the plain key
             // This enables the switch expression in keypath-apps.kbd to intercept the key
-            let keyName = entry.sourceKey.lowercased()
-            if appSpecificKeys.contains(keyName) {
-                return appSpecificAliasName(for: keyName)
+            let keyName = KanataKeyConverter.routingKey(entry.sourceKey)
+            if let spellings = appNames[keyName] {
+                // The include knows only the physical key. Render the same
+                // switch here when Everywhere resolves to a different action.
+                if entry.baseOutput != keyName || spellings.count > 1, let routed = AppConfigGenerator.routedOutput(
+                    key: keyName, fallback: entry.baseOutput, keymaps: inputs.appKeymaps
+                ) { return routed }
+                return appSpecificAliasName(for: spellings.first ?? keyName)
             }
             return entry.baseOutput
         }
