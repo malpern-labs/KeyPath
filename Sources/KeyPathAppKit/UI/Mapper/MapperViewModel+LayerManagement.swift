@@ -181,7 +181,14 @@ extension MapperViewModel {
             customRule.action = .keystroke(key: inputKanata)
         }
 
+        let device = selectedDeviceCondition
         let success = await kanataManager.saveCustomRule(customRule, skipReload: false)
+        guard currentInputKanataString() == inputKanata, layerFromString(currentLayer) == targetLayer,
+              selectedDeviceCondition == device, selectedAppCondition == nil
+        else {
+            isSaving = false
+            return
+        }
         AppLogger.shared.log("🚀 [MapperViewModel] saveCustomRule returned: \(success)")
 
         if success {
@@ -273,7 +280,14 @@ extension MapperViewModel {
             customRule.action = .keystroke(key: inputKanata)
         }
 
+        let device = selectedDeviceCondition
         let success = await kanataManager.saveCustomRule(customRule, skipReload: false)
+        guard currentInputKanataString() == inputKanata, layerFromString(currentLayer) == targetLayer,
+              selectedDeviceCondition == device, selectedAppCondition == nil
+        else {
+            isSaving = false
+            return
+        }
         AppLogger.shared.log("⚙️ [MapperViewModel] saveCustomRule returned: \(success)")
 
         if success {
@@ -349,6 +363,7 @@ extension MapperViewModel {
 
     /// Save a mapping that opens a web URL
     func saveURLMapping(kanataManager: RuntimeCoordinator) async {
+        guard allowsUnscopedOutput() else { return }
         AppLogger.shared.log("🌐 [MapperViewModel] saveURLMapping called")
 
         guard let inputSeq = inputSequence, let url = selectedURL else {
@@ -382,7 +397,14 @@ extension MapperViewModel {
             customRule.action = .keystroke(key: inputKanata)
         }
 
+        let device = selectedDeviceCondition
         let success = await kanataManager.saveCustomRule(customRule, skipReload: false)
+        guard currentInputKanataString() == inputKanata, layerFromString(currentLayer) == targetLayer,
+              selectedDeviceCondition == device, selectedAppCondition == nil
+        else {
+            isSaving = false
+            return
+        }
         AppLogger.shared.log("🌐 [MapperViewModel] saveCustomRule returned: \(success)")
 
         if success {
@@ -429,6 +451,7 @@ extension MapperViewModel {
 
     /// Save a mapping that opens a folder
     func saveFolderMapping(kanataManager: RuntimeCoordinator) async {
+        guard allowsUnscopedOutput() else { return }
         guard let inputSeq = inputSequence, let folder = selectedFolder else {
             statusMessage = String(localized: "Set input key first")
             statusIsError = true
@@ -457,7 +480,14 @@ extension MapperViewModel {
             customRule.action = .keystroke(key: inputKanata)
         }
 
+        let device = selectedDeviceCondition
         let success = await kanataManager.saveCustomRule(customRule, skipReload: false)
+        guard currentInputKanataString() == inputKanata, layerFromString(currentLayer) == targetLayer,
+              selectedDeviceCondition == device, selectedAppCondition == nil
+        else {
+            isSaving = false
+            return
+        }
 
         if success {
             lastSavedRuleID = customRule.id
@@ -513,6 +543,7 @@ extension MapperViewModel {
 
     /// Save a mapping that runs a script
     func saveScriptMapping(kanataManager: RuntimeCoordinator) async {
+        guard allowsUnscopedOutput() else { return }
         guard let inputSeq = inputSequence, let script = selectedScript else {
             statusMessage = String(localized: "Set input key first")
             statusIsError = true
@@ -541,7 +572,14 @@ extension MapperViewModel {
             customRule.action = .keystroke(key: inputKanata)
         }
 
+        let device = selectedDeviceCondition
         let success = await kanataManager.saveCustomRule(customRule, skipReload: false)
+        guard currentInputKanataString() == inputKanata, layerFromString(currentLayer) == targetLayer,
+              selectedDeviceCondition == device, selectedAppCondition == nil
+        else {
+            isSaving = false
+            return
+        }
 
         if success {
             lastSavedRuleID = customRule.id
