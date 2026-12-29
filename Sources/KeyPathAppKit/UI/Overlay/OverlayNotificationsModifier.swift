@@ -13,9 +13,7 @@ struct OverlayNotificationsModifier: ViewModifier {
     let onConfigReloadFailed: (Notification) -> Void
     let onConfigReloadRecovered: () -> Void
     let onSwitchToAppRulesTab: () -> Void
-    let onSwitchToMapperTab: (Notification) -> Void
     let onMapperKeySelected: (Notification) -> Void
-    let onSelectInspectorSection: (Notification) -> Void
 
     func body(content: Content) -> some View {
         content
@@ -48,15 +46,9 @@ struct OverlayNotificationsModifier: ViewModifier {
             .onReceive(NotificationCenter.default.publisher(for: .switchToAppRulesTab)) { _ in
                 onSwitchToAppRulesTab()
             }
-            .onReceive(NotificationCenter.default.publisher(for: .switchToMapperTab)) { notification in
-                onSwitchToMapperTab(notification)
-            }
             // Switch to Mapper tab when a key is clicked while in Rules tab
             .onReceive(NotificationCenter.default.publisher(for: .mapperDrawerKeySelected)) { notification in
                 onMapperKeySelected(notification)
-            }
-            .onReceive(NotificationCenter.default.publisher(for: .commandPaletteSelectInspectorSection)) { notification in
-                onSelectInspectorSection(notification)
             }
     }
 }
