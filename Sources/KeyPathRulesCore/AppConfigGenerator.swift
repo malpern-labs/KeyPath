@@ -145,7 +145,7 @@ public enum AppConfigGenerator {
                 appName[vkName] = keymap.mapping.displayName
             }
             for override in keymap.overrides {
-                counts[vkName, default: [:]][override.inputKey.lowercased(), default: 0] += 1
+                counts[vkName, default: [:]][KanataKeyConverter.routingKey(override.inputKey), default: 0] += 1
             }
         }
 
@@ -275,6 +275,14 @@ public enum AppConfigGenerator {
         return lines.joined(separator: "\n")
     }
 
+    static func routedOutput(key: String, fallback: String, keymaps: [AppKeymap]) -> String? {
+        let overrides = keymaps.filter(\.mapping.isEnabled).flatMap { map in
+            map.overrides.filter { KanataKeyConverter.routingKey($0.inputKey) == key }.map { (keymap: map, override: $0) }
+        }
+        guard !overrides.isEmpty else { return nil }
+        return generateSwitchExpression(inputKey: key, overrides: overrides, fallback: fallback)
+    }
+
     /// Generate a switch expression for a key with app-specific overrides.
     ///
     /// Kanata switch requires triples: <condition> <action> <break|fallthrough>
@@ -287,7 +295,7 @@ public enum AppConfigGenerator {
     /// ```
     private static func generateSwitchExpression(
         inputKey: String,
-        overrides: [(keymap: AppKeymap, override: AppKeyOverride)]
+        overrides: [(keymap: AppKeymap, override: AppKeyOverride)], fallback: String? = nil
     ) -> String {
         var parts = ["(switch"]
 
@@ -298,8 +306,8 @@ public enum AppConfigGenerator {
             parts.append("((\(KanataKeyword.inputVirtual) \(vkName))) \(output) break")
         }
 
-        // Default case: pass through the original key
-        let safeInputKey = escapeOutputAction(inputKey)
+        // Fall back to the resolved global action, or pass through an app-only key.
+        let safeInputKey = fallback ?? escapeOutputAction(inputKey)
         parts.append("() \(safeInputKey) break)")
 
         // Format based on number of cases

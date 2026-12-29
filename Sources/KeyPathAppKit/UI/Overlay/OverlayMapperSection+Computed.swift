@@ -3,6 +3,17 @@ import KeyPathRulesCore
 import SwiftUI
 
 extension OverlayMapperSection {
+    static func individualResetSlot(_ slot: BehaviorSlot, mode: TapOutputMode, customShift: Bool) -> BehaviorSlot? {
+        if slot == .shift || (slot == .tap && mode == .shifted) { return customShift ? .shift : nil }
+        return slot == .tap ? nil : slot
+    }
+
+    var resetSlot: BehaviorSlot? {
+        guard currentSlotIsConfigured else { return nil }
+        return Self.individualResetSlot(selectedBehaviorSlot, mode: selectedTapOutputMode,
+                                        customShift: viewModel.hasShiftedOutputConfigured && !viewModel.isShiftedOutputDefault)
+    }
+
     // MARK: - Computed Properties for Selected Slot
 
     /// The display label for the currently selected behavior slot's output
@@ -65,7 +76,8 @@ extension OverlayMapperSection {
 
     /// Whether any recording mode is active (for ESC cancel)
     var isAnyRecordingActive: Bool {
-        viewModel.isRecordingInput ||
+        viewModel.pendingRecordingStart != nil ||
+            viewModel.isRecordingInput ||
             viewModel.isRecordingOutput ||
             viewModel.isRecordingShiftedOutput ||
             viewModel.advancedBehavior.isAnyRecording
