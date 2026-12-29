@@ -75,7 +75,7 @@ extension LiveKeyboardOverlayController {
         let userInfo = mapperSelection(key: key, layerInfo: layerInfo)
         AppLogger.shared.log("🖱️ [OverlayController] Key clicked: \(key.label) (keyCode: \(key.keyCode)) -> \(userInfo["outputKey"] ?? inputKey) [layer: \(viewModel.currentLayerName)]")
 
-        guard isInspectorVisible else {
+        guard uiState.prepareKeyClick() else {
             AppLogger.shared.log("🖱️ [OverlayController] Key click ignored (drawer not visible)")
             return
         }
@@ -89,7 +89,7 @@ extension LiveKeyboardOverlayController {
     }
 
     var isInspectorVisible: Bool {
-        uiState.isInspectorOpen || uiState.isInspectorAnimating || uiState.inspectorReveal > 0
+        uiState.isInspectorVisible
     }
 
     /// Right-click "Remap…": show this key in the mapper, opening the drawer if needed.
@@ -101,15 +101,16 @@ extension LiveKeyboardOverlayController {
         AppLogger.shared.log("🖱️ [OverlayController] Remap requested from context menu: \(key.label) (keyCode: \(key.keyCode))")
         viewModel.selectedKeyCode = key.keyCode
         MapperDrawerSelectionRequest.pending = userInfo
-        UserDefaults.standard.set(InspectorSection.mapper.rawValue, forKey: "inspectorSection")
-        if isInspectorVisible {
+        if uiState.prepareMapperForKey() {
             Foundation.NotificationCenter.default.post(
                 name: Foundation.Notification.Name.mapperDrawerKeySelected,
                 object: nil,
                 userInfo: userInfo
             )
+        } else if uiState.isInspectorClosing {
+            openInspector(animated: true, section: .mapper)
         } else {
-            toggleInspectorPanel()
+            toggleInspectorPanel(opening: .mapper)
         }
     }
 

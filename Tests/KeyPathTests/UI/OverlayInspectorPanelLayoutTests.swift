@@ -3,6 +3,67 @@ import XCTest
 
 @MainActor
 final class OverlayInspectorPanelLayoutTests: XCTestCase {
+    func testMapperShortcutWinsOverSavedRulesWhenDrawerOpens() {
+        XCTAssertEqual(InspectorSection.opening(requested: .mapper, mapperAvailable: true, hasCustomRules: true), .mapper)
+    }
+
+    func testOrdinaryDrawerAndUnavailableMapperKeepTheirDefaults() {
+        XCTAssertEqual(InspectorSection.opening(requested: .customRules, mapperAvailable: true, hasCustomRules: false), .mapper)
+        XCTAssertEqual(InspectorSection.opening(requested: nil, mapperAvailable: true, hasCustomRules: true), .customRules)
+        XCTAssertEqual(InspectorSection.opening(requested: nil, mapperAvailable: true, hasCustomRules: false), .mapper)
+        XCTAssertEqual(InspectorSection.opening(requested: .mapper, mapperAvailable: false, hasCustomRules: true), .customRules)
+        XCTAssertEqual(InspectorSection.opening(requested: .mapper, mapperAvailable: false, hasCustomRules: false, launcherEnabled: true), .launchers)
+        XCTAssertEqual(InspectorSection.opening(requested: .mapper, mapperAvailable: false, hasCustomRules: false), .keyboard)
+        XCTAssertEqual(InspectorSection.opening(requested: .launchers, mapperAvailable: true, hasCustomRules: true), .customRules)
+        XCTAssertEqual(InspectorSection.opening(requested: .history, mapperAvailable: true, hasCustomRules: false), .history)
+    }
+
+    func testReturningFromSettingsRespectsExplicitDestinationOrOpensMapper() {
+        XCTAssertEqual(InspectorSection.opening(
+            requested: nil, mapperAvailable: true, hasCustomRules: true, returningFromSettings: true
+        ), .mapper)
+        XCTAssertEqual(InspectorSection.opening(
+            requested: .layout, mapperAvailable: true, hasCustomRules: true, returningFromSettings: true
+        ), .layout)
+    }
+
+    func testColdDrawerWaitsForRulesButShortcutDoesNot() {
+        let state = LiveKeyboardOverlayUIState()
+        state.inspectorOpening = .init(section: nil)
+        XCTAssertNil(state.readyOpening(rulesLoaded: false, mapperAvailable: true))
+        XCTAssertNotNil(state.readyOpening(rulesLoaded: true, mapperAvailable: true))
+        state.inspectorOpening = .init(section: .mapper)
+        XCTAssertEqual(state.readyOpening(rulesLoaded: false, mapperAvailable: true)?.section, .mapper)
+        XCTAssertNil(state.readyOpening(rulesLoaded: false, mapperAvailable: false))
+        state.inspectorOpening = .init(section: .customRules)
+        XCTAssertNil(state.readyOpening(rulesLoaded: false, mapperAvailable: true))
+        state.inspectorOpening = .init(section: .layout)
+        XCTAssertEqual(state.readyOpening(rulesLoaded: false, mapperAvailable: true)?.section, .layout)
+        state.inspectorOpening = nil
+        XCTAssertNil(state.readyOpening(rulesLoaded: true, mapperAvailable: true))
+    }
+
+    func testContextMenuRemapSupersedesPendingDefault() {
+        let state = LiveKeyboardOverlayUIState()
+        XCTAssertFalse(state.prepareMapperForKey())
+        state.isInspectorAnimating = true
+        state.inspectorOpening = .init(section: nil)
+        XCTAssertTrue(state.prepareMapperForKey())
+        XCTAssertEqual(state.readyOpening(rulesLoaded: true, mapperAvailable: true)?.section, .mapper)
+        state.isInspectorClosing = true
+        XCTAssertFalse(state.prepareMapperForKey())
+    }
+
+    func testVisibleDrawerPreservesUserActionsAcrossStartup() {
+        let state = LiveKeyboardOverlayUIState()
+        XCTAssertTrue(state.shouldResetShelfOnAppear(.layout))
+        state.isInspectorAnimating = true
+        XCTAssertFalse(state.shouldResetShelfOnAppear(.layout))
+        state.inspectorOpening = .init(section: nil)
+        XCTAssertTrue(state.prepareKeyClick())
+        XCTAssertNil(state.readyOpening(rulesLoaded: true, mapperAvailable: true))
+    }
+
     func testExpandedFrameKeepsOriginWhenNoOverflow() {
         let baseFrame = NSRect(x: 100, y: 50, width: 300, height: 200)
         let frame = InspectorPanelLayout.expandedFrame(

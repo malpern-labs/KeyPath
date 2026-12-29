@@ -203,16 +203,24 @@ extension OverlayMapperSection {
     }
 
     var behaviorRows: MapperBehaviorRows {
+        rowsForKey(usingNames: false)
+    }
+
+    func rowsForKey(usingNames: Bool) -> MapperBehaviorRows {
+        func describe(_ action: String) -> String {
+            if usingNames, let name = MapperKeyChoices.modifierName(action) { return name }
+            return MapperBehaviorRows.label(for: action)
+        }
         let holdLabel: String = if let layer = currentHoldLegend?.targetLayer {
             LayerInfo.displayName(for: layer)
         } else {
-            MapperBehaviorRows.label(for: viewModel.holdAction)
+            describe(viewModel.holdAction)
         }
         return MapperBehaviorRows(
             tap: viewModel.outputLabel,
             hold: holdLabel,
-            doubleTap: MapperBehaviorRows.label(for: viewModel.addedAction(for: .multiTap(2))),
-            tripleTap: MapperBehaviorRows.label(for: viewModel.addedAction(for: .multiTap(3))),
+            doubleTap: describe(viewModel.addedAction(for: .multiTap(2))),
+            tripleTap: describe(viewModel.addedAction(for: .multiTap(3))),
             selected: selectedBehaviorKind,
             isAppScoped: viewModel.selectedAppCondition != nil,
             hasMacroOrCombo: viewModel.macroBehavior?.isValid == true || viewModel.advancedBehavior.hasValidCombo
@@ -250,7 +258,8 @@ extension OverlayMapperSection {
     }
 
     /// Open the output picker for the selected row. Recording stops, so a search is not captured.
-    func openOutputPicker() {
+    func openOutputPicker(page: MapperViewModel.OutputPickerPage = .root) {
+        viewModel.outputPickerPage = page
         viewModel.outputPickerTarget = selectedBehaviorKind
         isSystemActionPickerOpen = true
         cancelAllRecording()
@@ -292,18 +301,22 @@ extension OverlayMapperSection {
     @ViewBuilder
     var behaviorRowsSection: some View {
         let model = behaviorRows
-        VStack(alignment: .leading, spacing: 2) {
-            if model.rows.count > 1 {
-                ForEach(model.rows) { row in
-                    behaviorRow(row)
+        VStack(alignment: .leading, spacing: 5) {
+            Divider().padding(.bottom, 3)
+            HStack {
+                Text("Behaviors")
+                    .font(.subheadline.weight(.semibold))
+                Spacer(minLength: 4)
+                if !model.additions.isEmpty {
+                    addBehaviorMenu(model.additions)
                 }
             }
-            if !model.additions.isEmpty {
-                addBehaviorMenu(model.additions)
+            ForEach(model.rows) { row in
+                behaviorRow(row)
             }
         }
-        .padding(.horizontal, 8)
-        .padding(.top, 4)
+        .padding(.horizontal, 6)
+        .padding(.vertical, 8)
     }
 
     private func behaviorRow(_ row: MapperBehaviorRows.Row) -> some View {
@@ -368,7 +381,7 @@ extension OverlayMapperSection {
             }
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 5)
+        .padding(.vertical, 8)
         .background(
             RoundedRectangle(cornerRadius: 6, style: .continuous)
                 .fill(isSelected ? Color.accentColor.opacity(0.18) : Color.primary.opacity(0.04))
@@ -396,7 +409,6 @@ extension OverlayMapperSection {
         }
         .menuStyle(.borderlessButton)
         .fixedSize()
-        .padding(.horizontal, 10)
         .padding(.vertical, 4)
         .accessibilityIdentifier("overlay-mapper-add-behavior")
     }

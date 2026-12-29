@@ -5,16 +5,14 @@ import SwiftUI
 extension OverlayMapperSection {
     // MARK: - Output-Type Picker (drill-down)
 
-    /// Fixed popover size. A stable frame is the whole point of the drill-down:
-    /// the picker swaps pages instead of growing in place, so the hoisted
-    /// window-anchored layer never has to re-measure or reposition mid-interaction
-    /// (which is what left the old inline-expand rows unresponsive).
+    /// Give app names room for two columns. Searching never changes the
+    /// popover frame. Short windows are capped by the popover host.
     private var outputPickerWidth: CGFloat {
-        280
+        viewModel.outputPickerPage == .launchApps ? 460 : 280
     }
 
     private var outputPickerHeight: CGFloat {
-        340
+        viewModel.outputPickerPage == .launchApps ? 400 : 340
     }
 
     /// Output-type picker. An iPhone-style drill-down: the root page lists the
@@ -47,7 +45,7 @@ extension OverlayMapperSection {
                 }
                 .transition(.move(edge: .trailing))
             case .launchApps:
-                outputPickerSubPage(title: String(localized: "Launch App")) {
+                outputPickerSubPage(title: String(localized: "Launch App"), scrolls: false) {
                     launchAppsExpandedContent
                 }
                 .transition(.move(edge: .trailing))
@@ -58,14 +56,9 @@ extension OverlayMapperSection {
                 .transition(.move(edge: .trailing))
             }
         }
-        .frame(width: outputPickerWidth, alignment: .top)
-        .windowAnchoredPopoverHeight(outputPickerHeight)
+        .windowAnchoredPopoverSize(width: outputPickerWidth, height: outputPickerHeight)
         .pickerPopoverChrome()
         .onAppear {
-            // Always open at the root list; the selected type is shown with a
-            // checkmark there, and a predictable entry point avoids surprising
-            // the user with a deep page on reopen.
-            viewModel.outputPickerPage = .root
             viewModel.launchAppSearchText = ""
             loadKnownApps()
         }
@@ -284,6 +277,7 @@ extension OverlayMapperSection {
     /// `SystemActionGridView`); each row selects and closes the popover.
     private func outputPickerSubPage(
         title: String,
+        scrolls: Bool = true,
         @ViewBuilder content: () -> some View
     ) -> some View {
         VStack(spacing: 0) {
@@ -310,11 +304,14 @@ extension OverlayMapperSection {
 
             PopoverListDivider()
 
-            ScrollView {
+            if scrolls {
+                ScrollView {
+                    content().padding(.vertical, 4)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+            } else {
                 content()
-                    .padding(.vertical, 4)
             }
-            .scrollBounceBehavior(.basedOnSize)
         }
     }
 

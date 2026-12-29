@@ -46,17 +46,7 @@ extension LiveKeyboardOverlayController {
         }
 
         showResetCentered()
-        openInspector(animated: true)
-
-        DispatchQueue.main.asyncAfter(
-            deadline: .now() + 0.1,
-            execute: DispatchWorkItem {
-                Foundation.NotificationCenter.default.post(
-                    name: Foundation.Notification.Name.switchToMapperTab,
-                    object: nil
-                )
-            }
-        )
+        openInspector(animated: true, section: .mapper)
     }
 
     @MainActor
@@ -72,7 +62,7 @@ extension LiveKeyboardOverlayController {
         }
 
         showResetCentered()
-        openInspector(animated: true)
+        openInspector(animated: true, section: .mapper)
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1, execute: DispatchWorkItem {
             var notificationUserInfo: [String: Any] = [:]

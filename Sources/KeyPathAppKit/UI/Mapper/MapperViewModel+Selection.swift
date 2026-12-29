@@ -156,7 +156,14 @@ extension MapperViewModel {
         dropStaleTryIt(kanataManager: kanataManager)
         let inputKey = OverlayKeyboardView.keyCodeToKanataName(keyCode)
 
-        guard let existingRule = kanataManager.getCustomRule(forInput: inputKey, layer: layerFromString(currentLayer)) else {
+        let rule = kanataManager.getCustomRule(forInput: inputKey, layer: layerFromString(currentLayer))
+        applyExistingBehavior(rule, for: inputKey)
+    }
+
+    func applyExistingBehavior(_ rule: CustomRule?, for inputKey: String) {
+        guard let existingRule = rule, existingRule.isEnabled else {
+            // A click can carry a custom Shift preset from a rule that is now off.
+            if rule?.isEnabled == false { clearShiftedOutput() }
             if !hasShiftedOutputConfigured, let defaultShift = defaultShiftSymbol {
                 shiftedOutputLabel = defaultShift
                 shiftedOutputSequence = KeySequence(

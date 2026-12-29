@@ -70,6 +70,7 @@ struct LiveKeyboardOverlayView: View {
 
     /// Whether custom rules exist (for showing Custom Rules tab)
     @State var hasCustomRules = false
+    @State var hasLoadedCustomRules = false
     /// Cached global custom rules for Custom Rules tab content
     @State var cachedCustomRules: [CustomRule] = []
     /// Cached app keymaps for Custom Rules tab content
@@ -162,6 +163,7 @@ struct LiveKeyboardOverlayView: View {
     // MARK: - Actions
 
     func selectInspectorSection(_ section: InspectorSection) {
+        uiState.inspectorOpening = nil
         if section.isSettingsShelf {
             settingsSection = section
             inspectorSection = section
@@ -177,6 +179,7 @@ struct LiveKeyboardOverlayView: View {
     }
 
     func toggleSettingsShelf() {
+        uiState.inspectorOpening = nil
         let animation: Animation? = reduceMotion ? nil : settingsShelfAnimation
         withAnimation(animation) {
             if isSettingsShelfActive {
@@ -382,8 +385,10 @@ struct LiveKeyboardOverlayView: View {
             selectedLayoutId: selectedLayoutId,
             isMapperAvailable: isMapperAvailable,
             hasCustomRules: hasCustomRules,
+            hasLoadedCustomRules: hasLoadedCustomRules,
+            launcherEnabled: kanataViewModel?.isOverlayLauncherEnabled ?? false,
             inspectorSection: inspectorSection,
-            setInspectorSection: { inspectorSection = $0 },
+            setInspectorSection: { selectInspectorSection($0) },
             setSettingsSection: { settingsSection = $0 },
             isSettingsShelfActive: isSettingsShelfActive,
             setIsSettingsShelfActive: { isSettingsShelfActive = $0 },
@@ -398,7 +403,7 @@ struct LiveKeyboardOverlayView: View {
                 if !isMapperAvailable, inspectorSection == .mapper {
                     inspectorSection = hasCustomRules ? .customRules : .launchers
                 }
-                if inspectorSection.isSettingsShelf {
+                if uiState.shouldResetShelfOnAppear(inspectorSection) {
                     settingsSection = inspectorSection
                     isSettingsShelfActive = false
                     inspectorSection = .mapper
@@ -442,6 +447,7 @@ struct LiveKeyboardOverlayView: View {
                 SoundManager.shared.playGlassSound()
             },
             onSwitchToAppRulesTab: {
+                uiState.inspectorOpening = nil
                 loadCustomRulesState()
                 isSettingsShelfActive = false
                 if hasCustomRules {
@@ -449,6 +455,7 @@ struct LiveKeyboardOverlayView: View {
                 }
             },
             onSwitchToMapperTab: { notification in
+                uiState.inspectorOpening = nil
                 isSettingsShelfActive = false
                 inspectorSection = .mapper
                 if let userInfo = notification.userInfo,
@@ -490,13 +497,6 @@ struct LiveKeyboardOverlayView: View {
                             )
                         }
                     }
-                }
-            },
-            onSelectInspectorSection: { notification in
-                if let rawValue = notification.userInfo?["section"] as? String,
-                   let section = InspectorSection(rawValue: rawValue)
-                {
-                    selectInspectorSection(section)
                 }
             }
         ))
