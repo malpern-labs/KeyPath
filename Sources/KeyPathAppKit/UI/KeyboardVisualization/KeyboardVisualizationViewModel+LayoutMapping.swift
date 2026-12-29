@@ -303,12 +303,13 @@ extension KeyboardVisualizationViewModel {
                     ruleCollections: scopedRuleCollections, currentLayerName: targetLayerName
                 )
 
-                // App-specific overrides replace the entire binding, including its trigger legends.
-                mapping = await applyAppSpecificOverrides(to: mapping)
                 mapping = LayerMappingBuilder.enrichWithCustomShiftLabels(
                     mapping: mapping,
                     customRules: customRules
                 )
+
+                // App-specific overrides replace the entire binding, including its trigger legends.
+                mapping = await applyAppSpecificOverrides(to: mapping, layer: targetLayerName, rules: customRules, collections: scopedRuleCollections)
 
                 // Update mapping (layer name was already set eagerly in updateLayer;
                 // re-assign here for the rebuildLayerMapping() path from setLayout)
