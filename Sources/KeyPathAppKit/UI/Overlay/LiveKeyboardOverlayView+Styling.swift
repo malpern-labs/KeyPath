@@ -125,8 +125,9 @@ extension LiveKeyboardOverlayView {
             onKeySelected: onKeySelected,
             layerKeyMap: viewModel.layerKeyMap,
             editingLayer: viewModel.currentLayerName,
+            onSelectEditingLayer: { viewModel.selectEditingLayer($0) },
             onRemapApplied: { keyCode, layer, undo, mapper in
-                viewModel.highlightAppliedRemap(keyCode: keyCode, layer: layer)
+                if let keyCode { viewModel.highlightAppliedRemap(keyCode: keyCode, layer: layer) }
                 guard let window = NSApp.windows.compactMap({ $0 as? OverlayWindow }).first,
                       let runtime = kanataViewModel?.underlyingManager
                 else { return }
@@ -136,7 +137,16 @@ extension LiveKeyboardOverlayView {
                         if await runtime.rulesManager.undoRemap(undo) {
                             runtime.refreshRuleMappings()
                             mapper?.lastSavedRuleID = nil
-                            mapper?.reloadStoredBehavior(kanataManager: runtime)
+                            if let mapper, mapper.acceptsLayerRefresh, mapper.selectedAppCondition == nil, mapper.selectedDeviceCondition == nil,
+                               let id = mapper.presetRuleID, let prior = undo.before.customRules.first(where: { $0.id == id && !$0.isEnabled }),
+                               prior.isForKey(mapper.currentInputKanataString() ?? ""), prior.targetLayer == mapper.layerFromString(mapper.currentLayer)
+                            {
+                                mapper.setInputFromKeyClick(keyCode: mapper.inputKeyCode, inputLabel: prior.input, outputLabel: prior.action.outputString)
+                                mapper.presetRuleID = prior.id
+                                mapper.applyExistingBehavior(prior, for: prior.input)
+                            } else {
+                                mapper?.reloadStoredBehavior(kanataManager: runtime)
+                            }
                             mapper?.showTransientStatus(String(localized: "Remap undone"))
                         } else {
                             mapper?.statusMessage = String(localized: "Could not undo the remap. Your current rules were kept.")
