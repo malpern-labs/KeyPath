@@ -444,7 +444,10 @@ actor KanataEventListener {
         sequenceHandler = onSequenceChange
         self.sequenceHintsEnabled = sequenceHintsEnabled
         AppLogger.shared.log("🌐 [EventListener] Starting event listener on \(endpoint)")
-        listenTask = Task(priority: .background) { [weak self] in
+        // This stream drives the visible layer, Caps Word and sequence hints.
+        // Discretionary work can be starved for seconds on a busy Mac.
+        // Keep the periodic health poll below at background priority.
+        listenTask = Task(priority: .medium) { [weak self] in
             guard let self else { return }
             await listenLoop()
         }

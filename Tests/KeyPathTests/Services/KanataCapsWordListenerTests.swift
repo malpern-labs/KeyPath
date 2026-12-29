@@ -67,7 +67,11 @@ final class KanataCapsWordListenerTests: XCTestCase {
             endpoint: .tcp(host: "127.0.0.1", port: port),
             onLayerChange: {
                 server.closeFirstConnection(after: $0)
-                if $0 == "done" { synchronized.fulfill() }
+                if $0 == "done" {
+                    XCTAssertGreaterThanOrEqual(Task.currentPriority, .medium,
+                                                "Live keyboard events must not run as discretionary background work")
+                    synchronized.fulfill()
+                }
             },
             onCapsWordChanged: { active in states.withLock { $0.append(active) } }
         )
