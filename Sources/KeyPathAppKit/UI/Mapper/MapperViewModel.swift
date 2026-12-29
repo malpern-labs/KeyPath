@@ -113,9 +113,17 @@ class MapperViewModel {
     /// propagate. Cleared each time the picker opens.
     var launchAppSearchText: String = ""
 
+    /// Limit destructive actions to the exact saved rule opened for editing.
+    var presetRuleID: UUID?
+
     /// Key code of the captured input (for overlay-style rendering)
     /// Default to 0 (A key) so the default state shows the A key selected
-    var inputKeyCode: UInt16? = 0
+    var inputKeyCode: UInt16? = 0 {
+        didSet {
+            if oldValue != inputKeyCode { presetRuleID = nil }
+        }
+    }
+
     /// Apps that have a mapping for the currently selected input key
     var appsWithCurrentKeyMapping: [AppKeymap] = []
 
@@ -143,7 +151,14 @@ class MapperViewModel {
 
     /// Counts finished Hold and multi-tap captures. Views save when it changes;
     /// a cancelled capture leaves it alone, so cancelling never writes.
-    var committedBehaviorCaptures = 0
+    @ObservationIgnored private var committedGeneration: Int?
+    var committedBehaviorCaptures = 0 {
+        didSet { committedGeneration = captureGeneration }
+    }
+
+    var behaviorCaptureIsCurrent: Bool {
+        committedGeneration == captureGeneration
+    }
 
     // MARK: - Advanced Behavior (Delegated to AdvancedBehaviorManager)
 
@@ -282,6 +297,7 @@ class MapperViewModel {
         kanataManager?.rulesManager
     }
 
+    @ObservationIgnored var captureGeneration = 0
     @ObservationIgnored var finalizeTimer: Timer?
     /// ID of the last saved custom rule (for clearing/deleting)
     @ObservationIgnored var lastSavedRuleID: UUID?
@@ -296,6 +312,7 @@ class MapperViewModel {
     @ObservationIgnored var originalLayer: String?
 
     /// State saved before starting output recording (for restore on cancel)
+    @ObservationIgnored var previousInput: (code: UInt16?, sequence: KeySequence?, label: String, preset: UUID?)?
     @ObservationIgnored var savedOutputLabel: String?
     @ObservationIgnored var savedOutputSequence: KeySequence?
     @ObservationIgnored var savedShiftedOutputLabel: String?
