@@ -12,7 +12,8 @@ extension MapperViewModel {
 
     /// Convert KeySequence to kanata format string
     func convertSequenceToKanataFormat(_ sequence: KeySequence) -> String {
-        KeyMappingFormatter.toKanataFormat(sequence)
+        if let originalSequenceInput, originalSequenceInput.id == sequence.id { return originalSequenceInput.spelling }
+        return KeyMappingFormatter.toKanataFormat(sequence)
     }
 
     /// Best-effort input kanata string for rule removal
