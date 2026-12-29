@@ -243,7 +243,7 @@ package actor AppKeymapStore {
     package func getAppsWithMapping(forInputKey inputKey: String) -> [AppKeymap] {
         let lowercased = inputKey.lowercased()
         return loadKeymaps().filter { keymap in
-            keymap.overrides.contains { $0.inputKey.lowercased() == lowercased }
+            keymap.overrides.contains { KanataKeyConverter.isSameKey($0.inputKey, lowercased) }
         }
     }
 
