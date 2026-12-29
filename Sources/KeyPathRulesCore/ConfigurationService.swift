@@ -662,7 +662,7 @@ public final class ConfigurationService {
             let previousKeys = Set(previous.filter(\.mapping.isEnabled).flatMap { $0.overrides.map { $0.inputKey.lowercased() } })
             let expected = try await generateConfiguration(
                 ruleCollections: collections.collections, customRules: rules,
-                appSpecificKeys: previousKeys, leaderKeyPreference: leaderKeyPreference,
+                appSpecificKeys: previousKeys, appKeymaps: previous, leaderKeyPreference: leaderKeyPreference,
                 shortcutListGenerationInput: persistedInputs.shortcut,
                 deviceGenerationInput: persistedInputs.device
             )
@@ -687,7 +687,7 @@ public final class ConfigurationService {
             }
             let configuration = try await generateConfiguration(
                 ruleCollections: collections.collections, customRules: rules,
-                appSpecificKeys: appKeys, leaderKeyPreference: leaderKeyPreference,
+                appSpecificKeys: appKeys, appKeymaps: keymaps, leaderKeyPreference: leaderKeyPreference,
                 shortcutListGenerationInput: persistedInputs.shortcut,
                 deviceGenerationInput: persistedInputs.device
             )
@@ -875,7 +875,7 @@ public final class ConfigurationService {
         let expected = try await generateConfiguration(
             ruleCollections: persistedCollections,
             customRules: persistedRules,
-            appSpecificKeys: inputs.appSpecificKeys,
+            appSpecificKeys: inputs.appSpecificKeys, appKeymaps: inputs.appKeymaps,
             leaderKeyPreference: persistedLeaderPreference(in: preferenceDefaults),
             shortcutListGenerationInput: inputs.shortcut,
             deviceGenerationInput: inputs.device
@@ -1015,6 +1015,7 @@ public final class ConfigurationService {
         let shortcut: ShortcutListGenerationInput
         let device: DeviceGenerationInput
         let appSpecificKeys: Set<String>
+        let appKeymaps: [AppKeymap]
     }
 
     private func persistedGlobalRuleGenerationInputs(
@@ -1034,7 +1035,7 @@ public final class ConfigurationService {
                 appKeymaps
                     .filter(\.mapping.isEnabled)
                     .flatMap { $0.overrides.map { $0.inputKey.lowercased() } }
-            )
+            ), appKeymaps: appKeymaps
         )
     }
 
@@ -1062,20 +1063,21 @@ public final class ConfigurationService {
         ruleCollections: [RuleCollection],
         customRules: [CustomRule] = [],
         appSpecificKeys: Set<String>? = nil,
+        appKeymaps: [AppKeymap]? = nil,
         leaderKeyPreference: LeaderKeyPreference? = nil,
         shortcutListGenerationInput: ShortcutListGenerationInput? = nil,
         deviceGenerationInput: DeviceGenerationInput? = nil,
         preferenceDefaults: UserDefaults? = nil
     ) async throws -> KanataConfiguration {
         let generationInputs: GlobalRuleGenerationInputs
-        if let appSpecificKeys, let shortcutListGenerationInput, let deviceGenerationInput {
-            generationInputs = .init(shortcut: shortcutListGenerationInput, device: deviceGenerationInput, appSpecificKeys: appSpecificKeys)
+        if let appSpecificKeys, let appKeymaps, let shortcutListGenerationInput, let deviceGenerationInput {
+            generationInputs = .init(shortcut: shortcutListGenerationInput, device: deviceGenerationInput, appSpecificKeys: appSpecificKeys, appKeymaps: appKeymaps)
         } else {
             let persisted = try await persistedGlobalRuleGenerationInputs(preferenceDefaults: preferenceDefaults)
             generationInputs = .init(
                 shortcut: shortcutListGenerationInput ?? persisted.shortcut,
                 device: deviceGenerationInput ?? persisted.device,
-                appSpecificKeys: appSpecificKeys ?? persisted.appSpecificKeys
+                appSpecificKeys: appSpecificKeys ?? persisted.appSpecificKeys, appKeymaps: appKeymaps ?? persisted.appKeymaps
             )
         }
 
@@ -1134,7 +1136,7 @@ public final class ConfigurationService {
             deviceGenerationInput: generationInputs.device,
             chordGroups: preservedChordGroups,
             sequences: preservedSequences,
-            appSpecificKeys: generationInputs.appSpecificKeys,
+            appSpecificKeys: generationInputs.appSpecificKeys, appKeymaps: generationInputs.appKeymaps,
             physicalLayout: PhysicalLayout.find(id: layoutID) ?? .macBookUS
         )
         let configContent = KanataConfiguration.generateFromCollections(combinedCollections, inputs: inputs)
