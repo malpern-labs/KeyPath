@@ -54,24 +54,24 @@ public extension View {
         modifier(WindowAnchoredPopoverHostModifier())
     }
 
-    /// Gives scrolling popover content a height, reduced when the host window is
-    /// shorter. The host clips, so taller content could never show its last rows.
-    internal func windowAnchoredPopoverHeight(_ height: CGFloat) -> some View {
-        modifier(WindowAnchoredPopoverHeightModifier(height: height))
+    /// Keep the full picker inside the host so its grid can reflow and
+    /// its scroll view can reach the last row even on short windows.
+    func windowAnchoredPopoverSize(width: CGFloat, height: CGFloat) -> some View {
+        modifier(WindowAnchoredPopoverSizeModifier(size: CGSize(width: width, height: height)))
     }
 }
 
-private struct WindowAnchoredPopoverHeightModifier: ViewModifier {
-    let height: CGFloat
-    @Environment(\.windowAnchoredPopoverMaxHeight) private var maxHeight
+private struct WindowAnchoredPopoverSizeModifier: ViewModifier {
+    let size: CGSize
+    @Environment(\.windowAnchoredPopoverMaxSize) private var maximum
 
     func body(content: Content) -> some View {
-        content.frame(height: min(height, maxHeight), alignment: .top)
+        content.frame(width: min(size.width, maximum.width), height: min(size.height, maximum.height), alignment: .top)
     }
 }
 
 private extension EnvironmentValues {
-    @Entry var windowAnchoredPopoverMaxHeight: CGFloat = .infinity
+    @Entry var windowAnchoredPopoverMaxSize: CGSize = .init(width: CGFloat.infinity, height: CGFloat.infinity)
 }
 
 // MARK: - Internal Entry
@@ -276,7 +276,10 @@ private struct WindowAnchoredPopoverContent: View {
         let center = position(for: edge, size: size)
 
         entry.content
-            .environment(\.windowAnchoredPopoverMaxHeight, max(0, hostSize.height - 2 * Self.inset))
+            .environment(\.windowAnchoredPopoverMaxSize, CGSize(
+                width: max(0, hostSize.width - 2 * Self.inset),
+                height: max(0, hostSize.height - 2 * Self.inset)
+            ))
             .background(
                 GeometryReader { proxy in
                     Color.clear.preference(
@@ -324,16 +327,18 @@ private struct WindowAnchoredPopoverContent: View {
         return entry.edge
     }
 
+    /// A flip can still leave the picker outside a compact host when
+    /// neither side is wide enough. Keep both horizontal edges reachable.
     private func position(for edge: WindowAnchoredPopoverEdge, size: CGSize) -> CGPoint {
         switch edge {
         case .leading:
             CGPoint(
-                x: triggerFrame.minX - entry.gap - size.width / 2,
+                x: clampHorizontal(centerX: triggerFrame.minX - entry.gap - size.width / 2, size: size),
                 y: clampVertical(centerY: triggerFrame.midY, size: size)
             )
         case .trailing:
             CGPoint(
-                x: triggerFrame.maxX + entry.gap + size.width / 2,
+                x: clampHorizontal(centerX: triggerFrame.maxX + entry.gap + size.width / 2, size: size),
                 y: clampVertical(centerY: triggerFrame.midY, size: size)
             )
         case .top:

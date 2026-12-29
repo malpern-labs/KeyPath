@@ -89,6 +89,44 @@ enum OverlayTCPStatusPresentation: Equatable {
 @Observable
 @MainActor
 final class LiveKeyboardOverlayUIState {
+    /// Each open chooses a destination once, independent of animation completion.
+    struct InspectorOpening: Equatable {
+        let section: InspectorSection?
+        private let id = UUID()
+    }
+
+    var inspectorOpening: InspectorOpening?
+    func readyOpening(rulesLoaded: Bool, mapperAvailable: Bool) -> InspectorOpening? {
+        guard let inspectorOpening else { return nil }
+        if rulesLoaded { return inspectorOpening }
+        switch inspectorOpening.section {
+        case .mapper: return mapperAvailable ? inspectorOpening : nil
+        case .launchers, .customRules, nil: return nil
+        default: return inspectorOpening
+        }
+    }
+
+    func prepareKeyClick() -> Bool {
+        guard isInspectorVisible, !isInspectorClosing else { return false }
+        if inspectorOpening?.section == nil { inspectorOpening = nil }
+        return true
+    }
+
+    func shouldResetShelfOnAppear(_ section: InspectorSection) -> Bool {
+        section.isSettingsShelf && !isInspectorVisible && inspectorOpening == nil
+    }
+
+    var isInspectorVisible: Bool {
+        isInspectorOpen || isInspectorAnimating || inspectorReveal > 0
+    }
+
+    /// True when the current drawer can receive the key without a new reveal.
+    func prepareMapperForKey() -> Bool {
+        guard !isInspectorClosing, isInspectorVisible else { return false }
+        inspectorOpening = .init(section: .mapper)
+        return true
+    }
+
     var isInspectorOpen = false
     var inspectorReveal: CGFloat = 0
     var isInspectorAnimating = false
