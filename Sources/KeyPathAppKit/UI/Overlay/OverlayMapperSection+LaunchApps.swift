@@ -12,54 +12,36 @@ extension OverlayMapperSection {
             : knownApps.filter { $0.name.localizedCaseInsensitiveContains(query) }
 
         return VStack(spacing: 0) {
-            // Search / filter field
-            launchAppSearchField
+            HStack(spacing: 10) {
+                launchAppSearchField
+                Button("Add App...") { pickAppForOutput() }
+                    .fixedSize()
+                    .accessibilityIdentifier("overlay-add-app-button")
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
 
-            // List of known apps (filtered)
-            if knownApps.isEmpty {
-                HStack {
+            ScrollView {
+                if knownApps.isEmpty {
                     Text("No apps configured yet")
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
-                    Spacer()
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-            } else if filteredApps.isEmpty {
-                HStack {
+                        .foregroundStyle(.secondary)
+                        .padding()
+                } else if filteredApps.isEmpty {
                     Text("No apps match “\(query)”")
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
-                    Spacer()
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-            } else {
-                ForEach(filteredApps, id: \.name) { app in
-                    knownAppRow(app)
+                        .foregroundStyle(.secondary)
+                        .padding()
+                } else {
+                    LazyVGrid(columns: [GridItem(filteredApps.count == 1 ? .flexible() : .adaptive(minimum: 205), spacing: 4)], spacing: 2) {
+                        ForEach(filteredApps, id: \.kanataOutput) { app in
+                            knownAppRow(app)
+                        }
+                    }
+                    .padding(.horizontal, 6)
+                    .padding(.bottom, 6)
                 }
             }
-
-            // "Add App..." option
-            Button {
-                pickAppForOutput()
-            } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "folder")
-                        .font(.body)
-                        .frame(width: 20)
-                    Text("Add App...")
-                        .font(.body)
-                    Spacer()
-                }
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(LayerPickerItemButtonStyle())
-            .focusable(false)
-            .accessibilityIdentifier("overlay-add-app-button")
+            .id(query)
+            .scrollBounceBehavior(.basedOnSize)
         }
     }
 
@@ -93,9 +75,6 @@ extension OverlayMapperSection {
             RoundedRectangle(cornerRadius: 6, style: .continuous)
                 .fill(Color.primary.opacity(0.06))
         )
-        .padding(.horizontal, 10)
-        .padding(.top, 8)
-        .padding(.bottom, 4)
     }
 
     /// Button for a known app in the list
@@ -124,12 +103,13 @@ extension OverlayMapperSection {
                 }
             }
             .foregroundStyle(.primary)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
             .contentShape(Rectangle())
         }
         .buttonStyle(LayerPickerItemButtonStyle())
         .focusable(false)
+        .help(app.name)
         .accessibilityIdentifier("overlay-known-app-\(appIdentifier)")
     }
 
