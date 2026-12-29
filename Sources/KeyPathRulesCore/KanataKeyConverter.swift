@@ -11,7 +11,7 @@ public enum KanataKeyConverter {
     public static func convertToKanataKeyForMacro(_ input: String) -> String {
         // Known modifier prefixes that must remain uppercase in macro context
         // Order matters - check longer prefixes first
-        let modifierPrefixes = ["M-S-", "C-S-", "A-S-", "M-", "A-", "C-", "S-"]
+        let modifierPrefixes = ["RA-", "RM-", "RC-", "RS-", "AG-", "M-", "A-", "C-", "S-"]
         let uppercasedInput = input.uppercased()
 
         for prefix in modifierPrefixes {
@@ -48,6 +48,27 @@ public enum KanataKeyConverter {
         return keys.count > 1 ? keys : nil
     }
 
+    /// Known valid kanata key names that need no conversion (pass-through is safe)
+    package static let validKanataPassthrough: Set = [
+        // Arrow keys
+        "up", "down", "left", "right",
+        // Navigation
+        "home", "end", "pgup", "pgdn", "del", "ins",
+        // Media/system
+        "brdn", "brup", "prev", "pp", "next", "mute", "vold", "volu",
+        // Modifiers (kanata native names)
+        "lsft", "rsft", "lctl", "rctl", "lalt", "ralt", "lmet", "rmet",
+        "caps", "esc", "ret", "spc", "tab", "bspc", "grv", "min", "eql",
+        // International
+        "nubs", "ro", "eisu", "kana", "help",
+        // Numpad
+        "kp0", "kp1", "kp2", "kp3", "kp4", "kp5", "kp6", "kp7", "kp8", "kp9",
+        "kprt", "kp+", "kp-", "kp*", "kp/", "kp.", "nlck",
+        // Other
+        "prtsc", "slck", "pause", "menu", "comp", "fn",
+        "ssrq", "102d"
+    ]
+
     /// Convert KeyPath input key to Kanata key format
     public static func convertToKanataKey(_ input: String) -> String {
         let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -61,7 +82,7 @@ public enum KanataKeyConverter {
 
         // Canonicalize modified keys (e.g. M-right, A-bspc) to a stable uppercase prefix.
         // This prevents false "unknown key" warnings for valid modified actions.
-        let modifierPrefixes = ["M-S-", "C-S-", "A-S-", "M-", "A-", "C-", "S-"]
+        let modifierPrefixes = ["RA-", "RM-", "RC-", "RS-", "AG-", "M-", "A-", "C-", "S-"]
         let uppercasedInput = trimmed.uppercased()
         for prefix in modifierPrefixes where uppercasedInput.hasPrefix(prefix) {
             let baseKey = String(trimmed.dropFirst(prefix.count))
@@ -92,6 +113,16 @@ public enum KanataKeyConverter {
             "rshift": "rsft",
             "lctrl": "lctl",
             "ctrl": "lctl",
+            "control": "lctl",
+            "shift": "lsft",
+            "alt": "lalt",
+            "option": "lalt",
+            "opt": "lalt",
+            "capslk": "caps",
+            "insert": "ins",
+            "voldwn": "vold",
+            "brdown": "brdn",
+            "brdwn": "brdn",
             "rctrl": "rctl",
             "lalt": "lalt",
             "ralt": "ralt",
@@ -104,6 +135,9 @@ public enum KanataKeyConverter {
             "dot": ".",
             "period": ".",
             "slash": "/",
+            "=": "eql",
+            "-": "min",
+            "`": "grv",
             "minus": "min",
             "equal": "eql",
             "equals": "eql",
@@ -168,27 +202,6 @@ public enum KanataKeyConverter {
         if lowercased.hasPrefix("f"), let num = Int(lowercased.dropFirst()), (1 ... 24).contains(num) {
             return lowercased
         }
-
-        // Known valid kanata key names that need no conversion (pass-through is safe)
-        let validKanataPassthrough: Set = [
-            // Arrow keys
-            "up", "down", "left", "right",
-            // Navigation
-            "home", "end", "pgup", "pgdn", "del", "ins",
-            // Media/system
-            "brdn", "brup", "prev", "pp", "next", "mute", "vold", "volu",
-            // Modifiers (kanata native names)
-            "lsft", "rsft", "lctl", "rctl", "lalt", "ralt", "lmet", "rmet",
-            "caps", "esc", "ret", "spc", "tab", "bspc", "grv", "min", "eql",
-            // International
-            "nubs", "ro", "eisu", "kana", "help",
-            // Numpad
-            "kp0", "kp1", "kp2", "kp3", "kp4", "kp5", "kp6", "kp7", "kp8", "kp9",
-            "kprt", "kp+", "kp-", "kp*", "kp/", "kp.", "nlck",
-            // Other
-            "prtsc", "slck", "pause", "menu", "comp", "fn",
-            "ssrq", "102d"
-        ]
 
         if validKanataPassthrough.contains(lowercased) {
             return lowercased
@@ -320,7 +333,7 @@ public extension KanataKeyConverter {
     static func isSameKey(_ a: String, _ b: String) -> Bool {
         if a.caseInsensitiveCompare(b) == .orderedSame { return true }
         // Only single keys have other names; sequences and chords are compared as written.
-        guard !a.contains(" "), !b.contains(" ") else { return false }
+        guard chordKeys(in: a) == nil, chordKeys(in: b) == nil else { return false }
         return convertToKanataKey(a) == convertToKanataKey(b)
     }
 }

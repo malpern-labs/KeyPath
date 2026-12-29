@@ -11,8 +11,13 @@ public struct CLIConfigurationOperation: Sendable {
     package let directory: String
     package let installedPackTracker: InstalledPackTracker
 
+    let preferenceDefaults: RecoverableRuleWrite.PreferenceDefaults?
+
     public var rules: RulesFacade {
-        RulesFacade(configDirectory: URL(fileURLWithPath: directory), gate: service.operationGate, permit: permit)
+        let leader = preferenceDefaults.map {
+            LeaderKeyPreference(persistedData: $0.value.data(forKey: RecoverableRuleWrite.PreferenceRole.leader.key))
+        }
+        return RulesFacade(configDirectory: URL(fileURLWithPath: directory), gate: service.operationGate, permit: permit, leader: leader)
     }
 
     public var collections: CollectionsFacade {
@@ -37,7 +42,7 @@ public struct CLIConfigurationOperation: Sendable {
     /// Test seam for command-owned rule/config, tracker and pack snapshot files.
     /// This remains internal rather than a public workspace API.
     static func run<Result: Sendable>(
-        configDirectory: String,
+        configDirectory: String, operationGate: ConfigurationOperationGate? = nil, preferenceDefaults: RecoverableRuleWrite.PreferenceDefaults? = nil,
         _ body: @escaping @Sendable (CLIConfigurationOperation) async throws -> Result
     ) async throws -> Result {
         let directory = URL(fileURLWithPath: configDirectory, isDirectory: true)
@@ -45,12 +50,14 @@ public struct CLIConfigurationOperation: Sendable {
             ConfigurationService(
                 configDirectory: configDirectory,
                 ruleCollectionStore: RuleCollectionStore(fileURL: directory.appendingPathComponent("RuleCollections.json")),
-                customRulesStore: CustomRulesStore(fileURL: directory.appendingPathComponent("CustomRules.json"))
+                customRulesStore: CustomRulesStore(fileURL: directory.appendingPathComponent("CustomRules.json")),
+                operationGate: operationGate
             )
         }
         return try await service.operationGate.withOperation { permit in
             try await body(Self(service: service, permit: permit, directory: configDirectory,
-                                installedPackTracker: InstalledPackTracker(fileURL: directory.appendingPathComponent("installed-packs.json"))))
+                                installedPackTracker: InstalledPackTracker(fileURL: directory.appendingPathComponent("installed-packs.json")),
+                                preferenceDefaults: preferenceDefaults))
         }
     }
 }

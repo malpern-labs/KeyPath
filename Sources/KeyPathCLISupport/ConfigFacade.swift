@@ -9,8 +9,8 @@ public struct ConfigFacade: Sendable {
     private let configDirectory: String
     private let ruleCollectionLoader: @Sendable () async -> [RuleCollection]
     private let customRuleLoader: @Sendable () async -> [CustomRule]
-    private let preferenceDefaultsOverride: RecoverableRuleWrite.PreferenceDefaults?
-    private let reloadHandler: (@Sendable () async -> Bool)?
+    private var preferenceDefaultsOverride: RecoverableRuleWrite.PreferenceDefaults?
+    private var reloadHandler: (@Sendable () async -> Bool)?
 
     public init(configDirectory: String = KeyPathConstants.Config.directory) {
         self.configDirectory = configDirectory
@@ -37,9 +37,11 @@ public struct ConfigFacade: Sendable {
         self.reloadHandler = reloadHandler
     }
 
-    init(operation: CLIConfigurationOperation) {
+    init(operation: CLIConfigurationOperation, reloadHandler: (@Sendable () async -> Bool)? = nil) {
         self.init(configDirectory: operation.directory)
         self.operation = operation
+        preferenceDefaultsOverride = operation.preferenceDefaults
+        self.reloadHandler = reloadHandler
     }
 
     /// An owned fake app endpoint, without changing routing for other facades.
@@ -78,8 +80,15 @@ public struct ConfigFacade: Sendable {
         }
     }
 
+    /// Validate staged rules under the caller's permit before any JSON write.
+    package func validateCandidate(_ rules: [CustomRule], dryRun: Bool = false) async throws {
+        guard let operation else { throw Self.error("Validation needs an active configuration operation.") }
+        _ = try await applyConfiguration(dryRun: true, service: operation.service, permit: operation.permit, proposed: rules)
+        if !dryRun { try await operation.service.recordVerifiedCLIConfig() }
+    }
+
     private func applyConfiguration(
-        dryRun: Bool, service: ConfigurationService, permit: ConfigurationOperationGate.Permit
+        dryRun: Bool, service: ConfigurationService, permit: ConfigurationOperationGate.Permit, proposed: [CustomRule]? = nil
     ) async throws -> CLIApplyResult {
         if dryRun {
             // Recovery can restore files and defaults and reload the running engine.
@@ -90,13 +99,14 @@ public struct ConfigFacade: Sendable {
                 mutationPermit: permit,
                 preferenceDefaults: preferenceDefaults
             )
+            try await service.recoverPendingAppKeymapWrite(mutationPermit: permit)
             _ = try await service.applyRecoveredRuntimeIfNeeded(
                 mutationPermit: permit,
                 reloadHandler: { await reloadResult() }
             )
         }
         let collections = await ruleCollectionLoader()
-        let customRules = await customRuleLoader()
+        let customRules = if let proposed { proposed } else { await customRuleLoader() }
         let enabledCount = collections.filter(\.isEnabled).count
 
         // Reconcile the leader key from the Leader Key collection's explicit `selectedOutput`
@@ -123,12 +133,22 @@ public struct ConfigFacade: Sendable {
         } ?? collections
 
         if dryRun {
+            try await service.verifySequenceSourceWithoutStores()
             let previewConfig = try await service.generateConfiguration(
                 ruleCollections: reconciledCollections,
                 customRules: customRules,
                 leaderKeyPreference: reconcile ?? current,
                 preferenceDefaults: preferenceDefaultsOverride?.value
             )
+            if proposed != nil {
+                let prior = try await service.generateConfiguration(
+                    ruleCollections: reconciledCollections,
+                    customRules: customRuleLoader(),
+                    leaderKeyPreference: reconcile ?? current,
+                    preferenceDefaults: preferenceDefaultsOverride?.value
+                )
+                try await service.verifyCLIEditSource(expected: prior.content)
+            }
             try await validateDryRunConfig(previewConfig.content)
 
             return CLIApplyResult(
@@ -250,6 +270,12 @@ public struct ConfigFacade: Sendable {
         defer {
             try? FileManager.default.removeItem(at: tempDirectory)
         }
+        // Resolve the generated include in the same isolated directory as the preview.
+        if content.split(whereSeparator: \.isNewline).contains(where: { $0.trimmingCharacters(in: .whitespaces) == "(include keypath-apps.kbd)" }) {
+            let include = URL(fileURLWithPath: configDirectory).appendingPathComponent("keypath-apps.kbd")
+            try FileManager.default.createDirectory(at: tempDirectory, withIntermediateDirectories: true)
+            try Data(contentsOf: include).write(to: tempDirectory.appendingPathComponent("keypath-apps.kbd"))
+        }
         let service = await MainActor.run { ConfigurationService(configDirectory: tempDirectory.path) }
         let validation = await service.validateConfiguration(content)
         guard validation.isValid else {
@@ -270,16 +296,7 @@ public struct ConfigFacade: Sendable {
 
     private func requireNoPendingRecoveryForPreview() throws {
         let directory = URL(fileURLWithPath: configDirectory, isDirectory: true)
-        let scopes: [RecoverableRuleWrite.Scope] = [.rules, .appKeymaps, .packRules, .rawConfig, .deviceRules]
-        for scope in scopes {
-            let journal = RecoverableRuleWrite.journalURL(directory, scope: scope)
-            var metadata = stat()
-            // lstat also catches dangling journal symlinks. An unreadable path must
-            // not be interpreted as proof that no recovery is pending.
-            if lstat(journal.path, &metadata) == 0 || errno != ENOENT {
-                throw Self.error("Configuration recovery is pending. Run a normal apply before previewing; dry run left existing files and settings unchanged.")
-            }
-        }
+        try RulesFacade.requireCommittedRules(in: directory)
     }
 
     private static func error(_ message: String) -> NSError {

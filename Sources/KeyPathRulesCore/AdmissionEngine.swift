@@ -130,20 +130,20 @@ package enum AdmissionEngine {
     /// in as collections) plus the leader key. Pure, so the save gate and the CLI
     /// call it directly. Order is the slot order of the claims; callers
     /// that need a total order sort (see `mappingConflicts`).
-    package static func conflicts(in collections: [RuleCollection], leaderKey: LeaderKeyPreference? = nil)
+    package static func conflicts(in collections: [RuleCollection], leaderKey: LeaderKeyPreference? = nil, checkChordGroupOverlaps: Bool = false)
         -> [AdmissionVerdict]
     {
         let owners: [(subject: AdmissionSubject, collection: RuleCollection)] =
             collections.filter(\.isEnabled).map { (.collection($0.id), $0) }
-        return conflicts(owners: owners, leaderKey: leaderKey)
+        return conflicts(owners: owners, leaderKey: leaderKey, checkChordGroupOverlaps: checkChordGroupOverlaps)
     }
 
     /// The same, for the save gate and the CLI, in the error type they report.
-    package static func mappingConflicts(in collections: [RuleCollection], leaderKey: LeaderKeyPreference? = nil)
+    package static func mappingConflicts(in collections: [RuleCollection], leaderKey: LeaderKeyPreference? = nil, checkChordGroupOverlaps: Bool = false)
         -> [KeyPathError.MappingConflictInfo]
     {
         let names = Dictionary(collections.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
-        return conflicts(in: collections, leaderKey: leaderKey).compactMap { verdict in
+        return conflicts(in: collections, leaderKey: leaderKey, checkChordGroupOverlaps: checkChordGroupOverlaps).compactMap { verdict in
             guard case let .conflict(key, layer, parties, details) = verdict.reason else { return nil }
             return KeyPathError.MappingConflictInfo(
                 inputKey: key, layer: layer,

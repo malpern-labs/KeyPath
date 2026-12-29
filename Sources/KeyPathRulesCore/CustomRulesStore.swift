@@ -57,14 +57,33 @@ package actor CustomRulesStore {
     }
 
     package func showRule(input: String) -> CLIRuleDetail? {
-        loadRules().first(where: { $0.isForKey(input) }).map(CLIRuleDetail.init(from:))
+        let rules = loadRules()
+        return RulesFacade.commandIndex(for: input, in: rules).map { CLIRuleDetail(from: rules[$0]) }
+    }
+
+    private func currentData() throws -> Data? {
+        do { return try Data(contentsOf: fileURL) }
+        catch let error as NSError where error.domain == NSCocoaErrorDomain && error.code == NSFileReadNoSuchFileError { return nil }
+    }
+
+    package func mutationSnapshot() throws -> (rules: [CustomRule], data: Data?) {
+        let data = try currentData()
+        return try (data.map { try decoder.decode([CustomRule].self, from: $0) } ?? [], data)
     }
 
     package func loadForMutation() throws -> [CustomRule] {
-        let data: Data
-        do { data = try Data(contentsOf: fileURL) }
-        catch let error as NSError where error.domain == NSCocoaErrorDomain && error.code == NSFileReadNoSuchFileError { return [] }
-        return try decoder.decode([CustomRule].self, from: data)
+        try mutationSnapshot().rules
+    }
+
+    package func requireRevision(_ original: Data?) throws {
+        guard try currentData() == original else {
+            throw EnsureValidationError(message: "CustomRules.json changed while checking the edit. Retry with the current rules.")
+        }
+    }
+
+    package func saveRules(_ rules: [CustomRule], replacing original: Data?) throws {
+        try requireRevision(original)
+        try saveRules(rules)
     }
 
     package func encodedRules(_ rules: [CustomRule]) throws -> Data {

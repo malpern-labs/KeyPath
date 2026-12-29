@@ -110,6 +110,7 @@ public final class ConfigurationService {
         configDirectory: String?,
         ruleCollectionStore: RuleCollectionStore,
         customRulesStore: CustomRulesStore,
+        operationGate: ConfigurationOperationGate? = nil,
         deviceSelectionStore: DeviceSelectionStore? = nil,
         sessionValidationRuntimeHost: KanataRuntimeHost? = nil,
         fallbackLeaderPreference: (@MainActor () -> LeaderKeyPreference)? = nil,
@@ -123,7 +124,7 @@ public final class ConfigurationService {
         self.configDirectory = configDirectory ?? KeyPathConstants.Config.directory
         let directory = URL(fileURLWithPath: self.configDirectory, isDirectory: true)
         configurationPath = "\(self.configDirectory)/\(configFileName)"
-        operationGate = ConfigurationOperationGate(configurationDirectory: directory)
+        self.operationGate = operationGate ?? ConfigurationOperationGate(configurationDirectory: directory)
         if let deviceSelectionStore {
             self.deviceSelectionStore = deviceSelectionStore
         } else if self.configDirectory == KeyPathConstants.Config.directory {
@@ -331,6 +332,9 @@ public final class ConfigurationService {
             try await recoverPendingRuleWrite(mutationPermit: permit, preferenceDefaults: preferenceDefaults)
             let files = ["config": URL(fileURLWithPath: configurationPath)]
             let before = try await snapshotRuleFiles(files)
+            if let checked = validatedCLIConfig, checked != before {
+                throw KeyPathError.configuration(.validationFailed(errors: ["The keyboard file changed after validation. Retry the edit."]))
+            }
             try verifySequenceSourceWithoutStores()
             let newConfig = try await preparedConfiguration(
                 ruleCollections: ruleCollections,
@@ -357,6 +361,7 @@ public final class ConfigurationService {
                 catch { throw RecoverableRuleWrite.WriteFailure(cause: cause, recoveryError: error) }
                 throw cause
             }
+            validatedCLIConfig = nil
             await publishSavedConfiguration(newConfig)
         }
     }
@@ -929,10 +934,44 @@ public final class ConfigurationService {
         return Self.hasGeneratedPreamble(existing) && (try? HandwrittenSequences.read(existing).containsDefinitions) == false
     }
 
-    /// Direct generation and first writes have no prior rule set to compare.
-    /// Accept a standalone fragment or a known managed file, including when
-    /// the only changes are in a complete handwritten sequence section.
-    private func verifySequenceSourceWithoutStores() throws {
+    // This service belongs to one command. An empty snapshot means the file
+    // did not yet exist. Nil means the command has no validated candidate.
+    private var validatedCLIConfig: [String: Data]?
+    private var verifiedLegacyConfig: String?
+
+    package func recordVerifiedCLIConfig() throws {
+        guard let content = verifiedLegacyConfig else { return }
+        let data = try Data(Self.generatedFingerprint(content).utf8)
+        try data.write(to: managedConfigFingerprintURL, options: [.withoutOverwriting])
+        verifiedLegacyConfig = nil
+    }
+
+    package func verifyCLIEditSource(expected: String) throws {
+        validatedCLIConfig = nil
+        verifiedLegacyConfig = nil
+        let bytes: Data
+        do { bytes = try Data(contentsOf: URL(fileURLWithPath: configurationPath)) }
+        catch let error as NSError where error.domain == NSCocoaErrorDomain && error.code == NSFileReadNoSuchFileError {
+            validatedCLIConfig = [:]
+            return
+        }
+        guard let existing = String(data: bytes, encoding: .utf8) else { throw HandwrittenSequences.unsafeWrite }
+        validatedCLIConfig = ["config": bytes]
+        if existing.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return }
+        let manual = try HandwrittenSequences.read(existing)
+        if manual.containsDefinitions, manual.managedPrefix.isEmpty { return }
+        if AppConfigGenerator.matchesManagedContent(existing, expected: expected) {
+            if !FileManager.default.fileExists(atPath: managedConfigFingerprintURL.path) { verifiedLegacyConfig = existing }
+            return
+        }
+        if let recorded = try? String(contentsOf: managedConfigFingerprintURL, encoding: .utf8),
+           recorded == (try? Self.generatedFingerprint(existing)) { return }
+        throw AppConfigError.validationFailed(errors: [
+            String(localized: "Your configuration was preserved. The visual editor cannot safely reproduce keypath.kbd. Convert it explicitly with a backup before editing global rules.")
+        ])
+    }
+
+    package func verifySequenceSourceWithoutStores() throws {
         let sequences = try loadPreservedSequences()
         guard sequences.managedPrefix.isEmpty || isUnchangedSinceManagedWrite(sequences.source.base) else {
             throw HandwrittenSequences.unsafeWrite

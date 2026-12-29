@@ -95,6 +95,11 @@ Create a JSON file with an array of rule specs, then apply all at once:
 ```bash
 keypath-cli rule ensure --from-file rules.json --apply --json
 ```
+
+`rule ensure` updates the base assignment in place, keeps Shift and device overrides, and re-enables a disabled rule. It refuses a hold action, Hyper or Meh with a Shift override or a shortcut that would change on reload. Other layers keep their mappings. If an enabled pack, app-specific mapping or Leader Key owns the key, `rule ensure` reports a conflict and leaves the rules unchanged. This also applies to `--dry-run`. With `--from-file`, one conflict prevents the entire batch from being saved. Choose a different key or turn off the conflicting mapping before retrying. Batch results describe each edit in order. If a key ends up as it started, all its entries report unchanged.
+
+When a key has multiple assignments, `rule show`, `enable`, `disable` and `remove` select the base assignment first. For ordinary tap-hold rules, --tap-timeout sets the tap-repress window and leaves the hold threshold unchanged. Opposite-hand modes use it for the hold threshold. Batch entries without a timeout use 200 ms. The minimum timeout is 1 ms. Only single keys support a separate hold action. Retrying `rule ensure --apply` requests a reload even if the saved mapping already matches. If a previous save was interrupted, run `keypath-cli config apply` to finish recovery before retrying the edit.
+
 Returns `{created, updated, unchanged}` counts plus per-rule actions. Only one config
 regeneration at the end (not N times).
 
