@@ -486,7 +486,7 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
         AppLogger.shared.log("🔧 [OverlayController] Window reset to defaults and centered")
     }
 
-    func toggleInspectorPanel() {
+    func toggleInspectorPanel(opening section: InspectorSection? = nil) {
         // Ignore toggle during animation to prevent race conditions
         guard !uiState.isInspectorAnimating else {
             AppLogger.shared.log("🔧 [OverlayController] toggleInspectorPanel ignored - animation in progress")
@@ -520,7 +520,7 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
             }
             AppLogger.shared.log("🔧 [OverlayController] Opening inspector...")
             dismissHintBubble()
-            openInspector(animated: true)
+            openInspector(animated: true, section: section)
         }
     }
 
