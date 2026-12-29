@@ -6,15 +6,31 @@ import KeyPathRulesCore
 
 /// Extension to integrate MapperViewModel with the per-app keymap system
 extension MapperViewModel {
+    nonisolated static func setOverride(_ inputKey: String, action: KeyAction, in keymap: inout AppKeymap) {
+        let spelling = keymap.overrides.first { KanataKeyConverter.isSameKey($0.inputKey, inputKey) }?.inputKey ?? inputKey.lowercased()
+        keymap.overrides.removeAll { KanataKeyConverter.isSameKey($0.inputKey, inputKey) }
+        keymap.overrides.append(AppKeyOverride(inputKey: spelling, action: action, description: "Created via Mapper"))
+    }
+
     /// Finish a Mapper save without widening the selected app scope.
     func saveScopedOutput(input: String, output: String, condition: AppConditionInfo, kanataManager: RuntimeCoordinator) async {
+        let layer = currentLayer
+        let device = selectedDeviceCondition
+        let savingPreset = presetRuleID
+        let savingGeneration = captureGeneration
         let success = await saveAppSpecificMapping(
             inputKey: input,
             outputAction: output,
             appCondition: condition,
             kanataManager: kanataManager
         )
+        defer { isSaving = false }
+        guard savingPreset == presetRuleID, savingGeneration == captureGeneration,
+              currentInputKanataString() == input, currentLayer == layer, selectedDeviceCondition == device,
+              selectedAppCondition?.bundleIdentifier == condition.bundleIdentifier else { return }
         if success {
+            await updateAppsWithMapping()
+            guard savingGeneration == captureGeneration, selectedAppCondition?.bundleIdentifier == condition.bundleIdentifier else { return }
             showTransientStatus(String(localized: "✓ Saved"))
             SoundPlayer.shared.playSuccessSound()
             AppLogger.shared.log("✅ [MapperViewModel] Saved app-specific mapping in \(condition.displayName)")
@@ -22,11 +38,10 @@ extension MapperViewModel {
             statusMessage = String(localized: "Failed to save app-specific rule")
             statusIsError = true
         }
-        isSaving = false
     }
 
     /// Save a mapping that only applies when a specific app is active.
-    /// - Returns: `true` if successful, `false` if failed. On failure, `statusMessage` is set with details.
+    /// - Returns: `true` if successful, `false` if failed.
     func saveAppSpecificMapping(
         inputKey: String,
         outputAction: String,
@@ -44,8 +59,7 @@ extension MapperViewModel {
                     displayName: appCondition.displayName,
                     overrides: []
                 )
-                keymap.overrides.removeAll { $0.inputKey.lowercased() == inputKey.lowercased() }
-                keymap.overrides.append(AppKeyOverride(inputKey: inputKey.lowercased(), action: action, description: "Created via Mapper"))
+                Self.setOverride(inputKey, action: action, in: &keymap)
                 AppKeymapStore.upsert(keymap, in: &keymaps)
             }
 
@@ -53,8 +67,6 @@ extension MapperViewModel {
             return true
         } catch {
             AppLogger.shared.error("❌ [MapperViewModel] Failed to save app-specific mapping: \(error)")
-            statusMessage = String(localized: "Failed to save: \(error.localizedDescription)")
-            statusIsError = true
             return false
         }
     }
@@ -68,10 +80,11 @@ extension MapperViewModel {
             guard let kanataManager else { throw AppConfigError.validationUnavailable }
             try await kanataManager.mutateAppKeymaps { keymaps in
                 guard let index = keymaps.firstIndex(where: { $0.mapping.bundleIdentifier == appCondition.bundleIdentifier }) else { return }
-                keymaps[index].overrides.removeAll { $0.inputKey.lowercased() == inputKey.lowercased() }
+                keymaps[index].overrides.removeAll { KanataKeyConverter.isSameKey($0.inputKey, inputKey) }
                 if keymaps[index].overrides.isEmpty { keymaps.remove(at: index) }
             }
 
+            await updateAppsWithMapping()
             AppLogger.shared.log("✅ [MapperViewModel] Removed app-specific mapping")
         } catch {
             AppLogger.shared.error("❌ [MapperViewModel] Failed to remove app-specific mapping: \(error)")
