@@ -262,6 +262,7 @@ extension MapperViewModel {
     }
 
     func startInputRecording() {
+        previousInput = (inputKeyCode, inputSequence, inputLabel, presetRuleID, appScopeInferred ? nil : selectedAppCondition)
         isRecordingInput = true
         inputSequence = nil
         inputKeyCode = nil
@@ -308,6 +309,8 @@ extension MapperViewModel {
     }
 
     func startCapture(target: CaptureTarget) {
+        captureGeneration += 1
+        let generation = captureGeneration
         // Create keyboard capture if needed
         if keyboardCapture == nil {
             keyboardCapture = KeyboardCapture()
@@ -325,7 +328,7 @@ extension MapperViewModel {
             let viewModel = self
 
             Task { @MainActor [weak viewModel] in
-                guard let viewModel else { return }
+                guard let viewModel, viewModel.captureGeneration == generation else { return }
                 // Update the captured sequence (streaming updates)
                 if target == .input {
                     viewModel.inputSequence = sequence
@@ -343,6 +346,7 @@ extension MapperViewModel {
                         viewModel.lookupAndSetOutput(forKeyCode: keyCode)
                     }
                 } else if target == .shiftedOutput {
+                    viewModel.isShiftedOutputDefault = false
                     viewModel.shiftedOutputSequence = sequence
                     viewModel.shiftedOutputLabel = sequence.displayString
                 } else {
@@ -367,7 +371,32 @@ extension MapperViewModel {
     }
 
     /// Look up the current output for a key code from the overlay's layer map
+    func applyRecordedAppScope(_ info: LayerKeyInfo) {
+        guard let bundle = info.overrideBundleID, selectedDeviceCondition == nil else { return }
+        if let explicit = selectedAppCondition {
+            if explicit.bundleIdentifier == bundle { appPresetOverride = info.appOverride }
+            return
+        }
+        appPresetOverride = info.appOverride
+        // Inferred scope belongs to this one key, never the next capture update.
+        appScopeInferred = true
+        appConditionManager.selectedAppCondition = AppConditionInfo(
+            bundleIdentifier: bundle,
+            displayName: info.overrideAppName ?? bundle,
+            icon: NSImage(systemSymbolName: "app.fill", accessibilityDescription: nil) ?? NSImage()
+        )
+    }
+
     func lookupAndSetOutput(forKeyCode keyCode: UInt16) {
+        updateRecordedOutput(keyCode, mapping: LiveKeyboardOverlayController.shared.lookupCurrentMapping(forKeyCode: keyCode))
+    }
+
+    func updateRecordedOutput(_ keyCode: UInt16, mapping: (layer: String, info: LayerKeyInfo)?) {
+        lastSavedRuleID = nil
+        selectedLayerOutput = nil
+        selectedFolder = nil
+        selectedScript = nil
+        advancedBehavior.reset()
         // Clear any selected app/system action since we're switching keys
         selectedApp = nil
         selectedSystemAction = nil
@@ -376,9 +405,27 @@ extension MapperViewModel {
 
         let inputKey = OverlayKeyboardView.keyCodeToKanataName(keyCode)
 
-        // Look up the current mapping from the overlay controller
-        if let mapping = LiveKeyboardOverlayController.shared.lookupCurrentMapping(forKeyCode: keyCode) {
+        // Each streaming update is a fresh lookup. Only an explicit scope
+        // from before capture belongs to the entire sequence.
+        appPresetOverride = nil
+        appScopeInferred = false
+        if let previousInput { appConditionManager.selectedAppCondition = previousInput.app }
+        if hasSequenceInput {
+            let fullInput = currentInputKanataString() ?? inputKey
+            let existing = kanataManager.flatMap { storedRule(kanataManager: $0) }
+            let output = selectedAppCondition == nil && existing?.isEnabled == true ? existing?.action.outputString : nil
+            outputLabel = formattedSequenceForDisplay(output ?? fullInput)
+            outputSequence = output.map { KeySequence(keys: [KeyPress(baseKey: $0, modifiers: [], keyCode: 0)], captureMode: .single) }
+            originalInputKey = fullInput
+            originalOutputKey = output
+            originalShiftedOutputKey = nil
+            return
+        }
+        if let mapping, mapping.info.overrideBundleID == nil ||
+            (selectedDeviceCondition == nil && (selectedAppCondition == nil || selectedAppCondition?.bundleIdentifier == mapping.info.overrideBundleID))
+        {
             let info = mapping.info
+            applyRecordedAppScope(info)
 
             if let appIdentifier = info.appLaunchIdentifier,
                let appInfo = appLaunchInfo(for: appIdentifier)
@@ -460,20 +507,46 @@ extension MapperViewModel {
     /// from the first moment and the save goes the system-action way; any
     /// other capture is a key sequence.
     func applyCapturedOutput(_ sequence: KeySequence) {
+        // Keep the old action when cancelled. Only a real capture replaces it.
+        guard !sequence.isEmpty else { return }
+        // A macro or chord owns the whole output. Hold and multi-tap still
+        // have an independent tap, so keep those when editing the tap.
+        macroBehavior = nil
+        advancedBehavior.comboKeys = []
+        advancedBehavior.comboOutput = ""
+        selectedURL = nil
+        selectedFolder = nil
+        selectedScript = nil
+        selectedLayerOutput = nil
         if sequence.keys.count == 1, let press = sequence.keys.first, press.keyCode >= 1000,
            let action = SystemActionInfo.find(byOutput: KeyMappingFormatter.toKanataFormat(sequence)),
            action.isSupportedInDriverlessSession
         {
-            selectSystemAction(action)
+            selectSystemAction(action, autosave: false)
             return
         }
+        selectedSystemAction = nil
+        selectedApp = nil
         outputSequence = sequence
         outputLabel = sequence.displayString
     }
 
     /// Choose a common output without entering keyboard recording.
-    func selectOutputKeystroke(_ key: String) {
+    func selectOutputKeystroke(_ key: String, shifted: Bool = false) {
         stopRecording(replacingOutput: true)
+        if shifted {
+            guard canUseShiftedOutput else {
+                statusMessage = shiftedOutputBlockingReason
+                statusIsError = true
+                return
+            }
+            let sequence = KeySequence(keys: [KeyPress(baseKey: key, modifiers: [], keyCode: 0)], captureMode: .single)
+            shiftedOutputSequence = sequence
+            shiftedOutputLabel = sequence.displayString
+            isShiftedOutputDefault = false
+            autosaveCapturedMapping(shifted: true)
+            return
+        }
         selectedApp = nil
         selectedSystemAction = nil
         selectedURL = nil
@@ -488,9 +561,13 @@ extension MapperViewModel {
     }
 
     func finalizeCapture() {
+        captureGeneration += 1
         finalizeTimer?.invalidate()
         finalizeTimer = nil
 
+        let selectingInput = isRecordingInput
+        let editingShift = isRecordingShiftedOutput
+        previousInput = nil
         // Stop recording but keep the captured sequence
         keyboardCapture?.stopCapture()
         isRecordingInput = false
@@ -498,15 +575,21 @@ extension MapperViewModel {
         isRecordingShiftedOutput = false
         statusMessage = nil
 
+        // Choosing an input only selects the key. It is not an output edit.
+        if selectingInput {
+            Task { await updateAppsWithMapping() }
+            if let kanataManager { reloadStoredBehavior(kanataManager: kanataManager) }
+            return
+        }
         AppLogger.shared.log("🎯 [MapperViewModel] finalizeCapture: canSave=\(canSave) selectedApp=\(selectedApp?.name ?? "nil") inputSeq=\(inputSequence?.displayString ?? "nil")")
 
-        autosaveCapturedMapping()
+        autosaveCapturedMapping(shifted: editingShift)
     }
 
     /// Auto-save when input is captured and we have either output or app/system action/URL/folder/script.
     /// Every way this can decline to save says so: the overlay has no Save button,
     /// so a silent return here looks to the user like a mapping that vanished.
-    private func autosaveCapturedMapping() {
+    func autosaveCapturedMapping(shifted: Bool = false) {
         guard canSave else {
             AppLogger.shared.log("🎯 [MapperViewModel] Autosave skipped: nothing saveable yet (canSave=false)")
             return
@@ -517,7 +600,19 @@ extension MapperViewModel {
             statusIsError = true
             return
         }
-        Task {
+        let editor = editorIdentity
+        let preceding = pendingCaptureSave
+        let token = UUID()
+        pendingSaveToken = token
+        pendingCaptureSave = Task {
+            defer { if pendingSaveToken == token { pendingCaptureSave = nil } }
+            await preceding?.value
+            guard editor == editorIdentity else { return }
+            statusIsError = false
+            if shifted {
+                await save(kanataManager: manager, keepingStoredTap: true, editingShift: true)
+                return
+            }
             if selectedURL != nil {
                 AppLogger.shared.log("🎯 [MapperViewModel] Calling saveURLMapping")
                 await saveURLMapping(kanataManager: manager)
@@ -541,30 +636,48 @@ extension MapperViewModel {
     }
 
     func stopRecording(replacingOutput: Bool = false) {
+        pendingRecordingStart?.cancel()
+        pendingRecordingStart = nil
+        // Entering Hold or multi-tap can stop an already-ended tap twice.
+        // The second stop must not invalidate its queued save.
+        if replacingOutput || isRecordingInput || isRecordingOutput || isRecordingShiftedOutput || isRecordingMacro {
+            captureGeneration += 1
+        }
         finalizeTimer?.invalidate()
         finalizeTimer = nil
         keyboardCapture?.stopCapture()
 
+        let pickedInput = isRecordingInput && inputSequence != nil
         let wasRecordingOutput = isRecordingOutput
         let wasRecordingShiftedOutput = isRecordingShiftedOutput
         let wasRecordingMacro = isRecordingMacro
         // Recording clears the sequence first, so one present now was captured
         // in this session; ending early (before the 0.8s finalize) must keep it.
-        let capturedOutput = (wasRecordingOutput && outputSequence != nil)
+        let capturedOutput = (wasRecordingOutput && (outputSequence != nil || selectedSystemAction != nil))
             || (wasRecordingShiftedOutput && shiftedOutputSequence != nil)
         isRecordingInput = false
         isRecordingOutput = false
         isRecordingShiftedOutput = false
         isRecordingMacro = false
 
-        // Picking an output should leave an unset input alone.
-        if inputSequence == nil, !replacingOutput {
+        if inputSequence == nil, let previousInput {
+            inputLabel = previousInput.label
+            inputSequence = previousInput.sequence
+            inputKeyCode = previousInput.code
+            presetRuleID = previousInput.preset
+        } else if inputSequence == nil, !replacingOutput {
             inputLabel = "A"
             inputKeyCode = 0 // Default to A key
         }
 
+        previousInput = nil
+        if pickedInput, !replacingOutput, let kanataManager {
+            Task { await updateAppsWithMapping() }
+            reloadStoredBehavior(kanataManager: kanataManager)
+        }
+
         // For output: restore saved state if nothing was captured during this recording session
-        if wasRecordingOutput, outputSequence == nil {
+        if wasRecordingOutput, outputSequence == nil, selectedSystemAction == nil {
             // Restore previous output state
             if let savedLabel = savedOutputLabel {
                 outputLabel = savedLabel
@@ -598,12 +711,39 @@ extension MapperViewModel {
         }
 
         statusMessage = nil
-        if capturedOutput, !replacingOutput { autosaveCapturedMapping() }
+        if capturedOutput, !replacingOutput { autosaveCapturedMapping(shifted: wasRecordingShiftedOutput) }
+    }
+
+    func discardRecording() {
+        // The drawer stays mounted behind the gate. Keep it from consuming
+        // further keystrokes or saving the last partial recording.
+        if isRecordingOutput {
+            outputSequence = nil
+            selectedSystemAction = nil
+        }
+        if isRecordingShiftedOutput { shiftedOutputSequence = nil }
+        stopRecording(replacingOutput: true)
+        stopAllRecording()
+        keyboardCapture = nil
+        showingURLDialog = false
+        scriptAwaitingPermission = nil
+    }
+
+    func acceptsDrawerPreset(_ info: [AnyHashable: Any]) -> Bool {
+        guard let id = info["ruleID"] as? UUID else { return true }
+        guard let original = info["ruleSnapshot"] as? CustomRule, original.id == id,
+              kanataManager?.rulesManager.matchesPersistedRule(original) == true
+        else {
+            statusMessage = String(localized: "This rule changed. Select the key again before editing.")
+            statusIsError = true
+            return false
+        }
+        return true
     }
 
     func stopKeyCapture() {
         stopRecording()
-        if advancedBehavior.isAnyRecording { stopAllRecording() }
+        stopAllRecording()
         keyboardCapture = nil
     }
 }
