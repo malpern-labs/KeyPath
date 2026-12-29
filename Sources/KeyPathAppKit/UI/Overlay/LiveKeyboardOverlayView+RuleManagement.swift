@@ -19,6 +19,7 @@ extension LiveKeyboardOverlayView {
                 let hasGlobalRules = !globalRules.isEmpty
                 let hasAppSpecificRules = !keymaps.isEmpty
                 hasCustomRules = hasGlobalRules || hasAppSpecificRules
+                hasLoadedCustomRules = true
                 // If we were on customRules tab but rules are gone, switch to mapper
                 if !hasCustomRules, inspectorSection == .customRules {
                     inspectorSection = .mapper

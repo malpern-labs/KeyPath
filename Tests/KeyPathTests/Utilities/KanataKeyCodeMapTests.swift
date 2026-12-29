@@ -25,7 +25,7 @@ struct KanataKeyCodeMapTests {
         #expect(KanataKeyCodeMap.keyCode(for: "rightctrl") == 62)
         #expect(KanataKeyCodeMap.keyCode(for: "rctl") == 62)
         #expect(KanataKeyCodeMap.overlayName(for: 62) == "rightctrl")
-        #expect(KanataKeyCodeMap.overlayName(for: 102) == "unknown-102")
+        #expect(KanataKeyCodeMap.overlayName(for: 102) == "eisu")
     }
 
     @Test("maps key codes to overlay names")
