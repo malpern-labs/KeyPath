@@ -75,7 +75,7 @@ extension LiveKeyboardOverlayController {
         let userInfo = mapperSelection(key: key, layerInfo: layerInfo)
         AppLogger.shared.log("🖱️ [OverlayController] Key clicked: \(key.label) (keyCode: \(key.keyCode)) -> \(userInfo["outputKey"] ?? inputKey) [layer: \(viewModel.currentLayerName)]")
 
-        guard isInspectorVisible else {
+        guard uiState.prepareKeyClick() else {
             AppLogger.shared.log("🖱️ [OverlayController] Key click ignored (drawer not visible)")
             return
         }
@@ -89,27 +89,23 @@ extension LiveKeyboardOverlayController {
     }
 
     var isInspectorVisible: Bool {
-        uiState.isInspectorOpen || uiState.isInspectorAnimating || uiState.inspectorReveal > 0
+        uiState.isInspectorVisible
     }
 
     /// Right-click "Remap…": show this key in the mapper, opening the drawer if needed.
     /// A drawer that is not on screen yet receives the key as a pending selection,
     /// because the mapper selects its default key when it appears.
-    func openMapper(for key: PhysicalKey, layerInfo: LayerKeyInfo?) {
+    func openMapper(for key: PhysicalKey, layerInfo: LayerKeyInfo?, request: MapperDrawerSelectionRequest = .shared) {
         guard key.layoutRole != .touchId, kanataViewModel != nil else { return }
         let userInfo = mapperSelection(key: key, layerInfo: layerInfo)
         AppLogger.shared.log("🖱️ [OverlayController] Remap requested from context menu: \(key.label) (keyCode: \(key.keyCode))")
         viewModel.selectedKeyCode = key.keyCode
-        MapperDrawerSelectionRequest.pending = userInfo
-        UserDefaults.standard.set(InspectorSection.mapper.rawValue, forKey: "inspectorSection")
-        if isInspectorVisible {
-            Foundation.NotificationCenter.default.post(
-                name: Foundation.Notification.Name.mapperDrawerKeySelected,
-                object: nil,
-                userInfo: userInfo
-            )
-        } else {
-            toggleInspectorPanel()
+        request.deliver(userInfo) {
+            if uiState.isInspectorClosing {
+                openInspector(animated: true, section: .mapper)
+            } else if !uiState.prepareMapperForKey() {
+                toggleInspectorPanel(opening: .mapper)
+            }
         }
     }
 
@@ -118,23 +114,23 @@ extension LiveKeyboardOverlayController {
     func resetKeyToDefault(_ key: PhysicalKey) {
         guard let kanataViewModel else { return }
         let input = OverlayKeyboardView.keyCodeToKanataName(key.keyCode)
-        guard let rule = Self.resettableRule(input: input, layer: viewModel.currentLayerName,
-                                             in: kanataViewModel.customRules) else { return }
+        guard viewModel.layerKeyMap[key.keyCode]?.overrideBundleID == nil, let rule = Self.resettableRule(input: input, layer: viewModel.currentLayerName,
+                                                                                                          in: kanataViewModel.customRules) else { return }
         AppLogger.shared.log("🖱️ [OverlayController] Reset to default from context menu: \(input) [layer: \(viewModel.currentLayerName)]")
         Task { await kanataViewModel.removeCustomRule(rule.id) }
     }
 
     /// Only rules the user made, for this input, on this layer. Pack rules and
     /// other layers are excluded: Reset removes exactly what the key shows here.
-    static func resettableRule(input: String, layer: String, in rules: [CustomRule]) -> CustomRule? {
+    static func resettableRule(input: String, layer: String, in rules: [CustomRule], matching ruleID: UUID? = nil) -> CustomRule? {
         rules.first {
-            $0.packSource == nil && $0.isForKey(input)
+            (ruleID == nil || $0.id == ruleID) && $0.deviceOverrides?.isEmpty != false && $0.packSource == nil && $0.isForKey(input)
                 && $0.targetLayer.kanataName == layer.lowercased()
         }
     }
 
     static func resettableInputs(in rules: [CustomRule], layer: String) -> Set<String> {
-        Set(rules.filter { $0.packSource == nil && $0.targetLayer.kanataName == layer.lowercased() }
+        Set(rules.filter { $0.deviceOverrides?.isEmpty != false && $0.packSource == nil && $0.targetLayer.kanataName == layer.lowercased() }
             .map { $0.input.lowercased() })
     }
 
@@ -166,6 +162,11 @@ extension LiveKeyboardOverlayController {
         }
         if let urlId = layerInfo?.urlIdentifier {
             userInfo["urlIdentifier"] = urlId
+        }
+        if let bundle = layerInfo?.overrideBundleID {
+            userInfo["appBundleId"] = bundle
+            userInfo["appDisplayName"] = layerInfo?.overrideAppName ?? bundle
+            return userInfo
         }
         let layer = RuleCollectionLayer(kanataName: currentLayer)
         if let shiftedOutput = kanataViewModel?.underlyingManager.getCustomRule(forInput: inputKey, layer: layer)?.shiftedOutput {
@@ -199,10 +200,62 @@ extension LiveKeyboardOverlayController {
 /// One-shot key selection for a mapper that is not on screen yet. Consumed when
 /// the mapper appears, or cleared when a visible mapper handles the selection.
 @MainActor
-enum MapperDrawerSelectionRequest {
-    static var pending: [String: Any]?
+final class MapperDrawerSelectionRequest {
+    static let shared = MapperDrawerSelectionRequest()
+    private let center: NotificationCenter
 
-    static func take() -> [String: Any]? {
+    init(center: NotificationCenter = .default) {
+        self.center = center
+    }
+
+    /// A sequence uses its first key for the highlight only. Keep its complete
+    /// input in the payload for saving and rule ownership.
+    private static func highlightCode(_ input: String) -> UInt16? {
+        var key = KanataKeyConverter.chordKeys(in: input)?.first ?? input
+        while ["C-", "A-", "S-", "M-"].contains(String(key.prefix(2)).uppercased()) {
+            key.removeFirst(2)
+        }
+        return KeyboardVisualizationViewModel.kanataNameToKeyCode(key)
+    }
+
+    static func preset(_ rule: CustomRule) -> [String: Any]? {
+        guard let code = highlightCode(rule.input) else { return nil }
+        var info: [String: Any] = [
+            "keyCode": code, "inputKey": rule.input, "outputKey": rule.action.outputString,
+            "layer": rule.targetLayer.kanataName, "ruleID": rule.id
+        ]
+        info["shiftedOutputKey"] = rule.shiftedOutput
+        return info
+    }
+
+    static func appPreset(input: String, output: String, bundleID: String, name: String) -> [String: Any]? {
+        guard let code = highlightCode(input) else { return nil }
+        return ["keyCode": code, "inputKey": input, "outputKey": output,
+                "appBundleId": bundleID, "appDisplayName": name, "layer": "base"]
+    }
+
+    /// A closing drawer can reverse without mounting Mapper again. Let a
+    /// mounted editor consume the request now, otherwise keep it for onAppear.
+    func deliver(_ info: [String: Any], reveal: () -> Void) {
+        pending = info
+        // Centering a new inspector first closes the old one synchronously.
+        revealing = true
+        reveal()
+        revealing = false
+        if let pending {
+            center.post(name: .mapperDrawerKeySelected, object: nil, userInfo: pending)
+        }
+    }
+
+    private var revealing = false
+
+    func drawerClosed() {
+        if !revealing { pending = nil }
+    }
+
+    var pending: [String: Any]?
+
+    func take() -> [String: Any]? {
         defer { pending = nil }
         return pending
     }
