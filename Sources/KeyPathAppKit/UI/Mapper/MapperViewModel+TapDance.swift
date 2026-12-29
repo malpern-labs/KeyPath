@@ -16,6 +16,7 @@ extension MapperViewModel {
     /// Toggle recording for tap-dance step at index
     func toggleTapDanceRecording(at index: Int) {
         guard index >= 0, index < tapDanceSteps.count else { return }
+        if !tapDanceSteps[index].isRecording, deferMultiTapStart(index + 3) { return }
         let previousMacro = macroBehavior
 
         // Clear macro if needed
