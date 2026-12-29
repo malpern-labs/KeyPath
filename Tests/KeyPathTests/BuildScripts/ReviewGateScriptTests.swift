@@ -57,6 +57,8 @@ final class ReviewGateScriptTests: XCTestCase {
         try FileManager.default.createDirectory(at: stubs, withIntermediateDirectories: true)
         try FileManager.default.copyItem(at: Self.repositoryRoot.appendingPathComponent("Scripts/review-gate.sh"),
                                          to: repo.appendingPathComponent("Scripts/review-gate.sh"))
+        try FileManager.default.copyItem(at: Self.repositoryRoot.appendingPathComponent("Scripts/codex-review-state.jq"),
+                                         to: repo.appendingPathComponent("Scripts/codex-review-state.jq"))
         // The stub records what it was asked to review and answers as told.
         let stub = stubs.appendingPathComponent("claude")
         try """
@@ -68,6 +70,31 @@ final class ReviewGateScriptTests: XCTestCase {
         exit "${STUB_EXIT:-0}"
         """.write(to: stub, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: stub.path)
+        for (name, body) in [
+            ("codex", """
+            [[ "$1" == exec && "$2" == --sandbox && "$3" == read-only && "$4" == --ephemeral && "$5" == --output-last-message ]] || exit 9
+            cat > "$HOME/stdin.txt"
+            printf '%s\\n' "$RESULT" > "$6"
+            exit "${STUB_EXIT:-0}"
+            """),
+            ("gh", """
+            echo "$*" >> "$HOME/statuses"
+            if [[ "$2" == --paginate ]]; then
+                if [[ -n "$HISTORY" ]]; then printf '%s\\n' "$HISTORY"; exit; fi
+                if [[ -f "$HOME/history" ]]; then cat "$HOME/history"; else echo '[]'; fi
+                exit
+            fi
+            [[ "${GH_EXIT:-0}" == 0 ]] || exit "$GH_EXIT"
+            printf '[{"state":"%s","context":"keypath/codex-review","creator":{"id":290917},"description":"%s"}]\\n' \\
+                "${6#state=}" "${8#description=}" > "$HOME/latest"
+            if [[ -f "$HOME/history" ]]; then cat "$HOME/history" >> "$HOME/latest"; fi
+            mv "$HOME/latest" "$HOME/history"
+            """)
+        ] {
+            let file = stubs.appendingPathComponent(name)
+            try ("#!/bin/bash\n" + body).write(to: file, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
+        }
         try git("init", "-q", "-b", "master")
         try "base\n".write(to: repo.appendingPathComponent("README"), atomically: true, encoding: .utf8)
         try git("add", "-A")
@@ -84,6 +111,68 @@ final class ReviewGateScriptTests: XCTestCase {
         try "committed change\n".write(to: repo.appendingPathComponent("committed.txt"), atomically: true, encoding: .utf8)
         try git("add", "-A")
         try git("commit", "-q", "-m", "change")
+    }
+
+    private func codex(_ result: String, exit: String = "0", publishExit: String = "0") throws -> Int32 {
+        try run("/bin/bash", ["Scripts/review-gate.sh", "--codex", "--publish"],
+                env: ["RESULT": result, "STUB_EXIT": exit, "GH_EXIT": publishExit]).code
+    }
+
+    func testCodexPinsAndPublishesReviewedCommit() throws {
+        try commitChange()
+        let head = try run("/usr/bin/git", ["rev-parse", "HEAD"]).out.trimmingCharacters(in: .whitespacesAndNewlines)
+        XCTAssertEqual(try codex("REVIEW-VERDICT: PASS"), 0)
+        XCTAssertTrue(reviewed.contains(head))
+        XCTAssertNotEqual(try codex("REVIEW-VERDICT: PASS"), 0)
+        let statuses = try String(contentsOf: stubs.appendingPathComponent("statuses"), encoding: .utf8)
+        XCTAssertTrue(statuses.contains("statuses/\(head)"))
+        XCTAssertTrue(statuses.contains("state=pending"))
+        XCTAssertTrue(statuses.contains("state=success"))
+    }
+
+    func testCodexRejectsOverlappingReviewsAndStaleStatusAcrossPages() throws {
+        try commitChange()
+        let base = try run("/usr/bin/git", ["rev-parse", "origin/master"]).out.trimmingCharacters(in: .whitespacesAndNewlines)
+        let pending = #"[{"state":"pending","context":"keypath/codex-review","creator":{"id":290917},"description":"Codex review from \#(base)"}]"#
+        let success = pending.replacingOccurrences(of: "pending", with: "success")
+        for history in [pending, success + "\n" + pending + "\n" + pending, success.replacingOccurrences(of: base, with: "old") + "\n" + pending] {
+            let result = try run("/bin/bash", ["Scripts/review-gate.sh", "--codex", "--publish"],
+                                 env: ["HISTORY": history, "RESULT": "REVIEW-VERDICT: PASS"])
+            XCTAssertNotEqual(result.code, 0)
+            XCTAssertTrue(result.err.contains(history == pending ? "found pending" : "found blocked"), result.err)
+            XCTAssertTrue(reviewed.isEmpty)
+        }
+    }
+
+    func testWorkflowsUsePinnedValidatorEvenWhenCheckoutChangesIt() throws {
+        let validator = "Scripts/codex-review-state.jq"
+        let pin = try run("/usr/bin/git", ["hash-object", validator]).out.trimmingCharacters(in: .whitespacesAndNewlines)
+        try "error(\"changed\")".write(to: repo.appendingPathComponent(validator), atomically: true, encoding: .utf8)
+        for workflow in ["ci", "claude-code-review"] {
+            let path = Self.repositoryRoot.appendingPathComponent(".github/workflows/\(workflow).yml")
+            let source = try String(contentsOf: path, encoding: .utf8)
+            XCTAssertTrue(source.contains("git cat-file blob \(pin)"))
+            XCTAssertFalse(source.contains("-f \(validator)"))
+        }
+        let original = try run("/usr/bin/git", ["cat-file", "blob", pin])
+        XCTAssertEqual(original.code, 0)
+        XCTAssertFalse(original.out.contains("changed"))
+    }
+
+    func testCodexFailsClosed() throws {
+        try commitChange()
+        for result in ["", "REVIEW-VERDICT: FAIL", "REVIEW-VERDICT: FAIL\nREVIEW-VERDICT: PASS", "REVIEW-VERDICT: PASS\nmore"] {
+            XCTAssertEqual(try codex(result), 1)
+            try FileManager.default.removeItem(at: stubs.appendingPathComponent("history"))
+        }
+        XCTAssertEqual(try codex("REVIEW-VERDICT: PASS", exit: "3"), 1)
+        try FileManager.default.removeItem(at: stubs.appendingPathComponent("history"))
+        XCTAssertNotEqual(try codex("REVIEW-VERDICT: PASS", publishExit: "1"), 0)
+        try "dirty".write(to: repo.appendingPathComponent("new"), atomically: true, encoding: .utf8)
+        XCTAssertEqual(try codex("REVIEW-VERDICT: PASS"), 1)
+        let statuses = try String(contentsOf: stubs.appendingPathComponent("statuses"), encoding: .utf8)
+        XCTAssertTrue(statuses.contains("state=failure"))
+        XCTAssertFalse(statuses.contains("state=success"))
     }
 
     func testPassesOnlyOnAnExplicitPassVerdictAndRunsTwice() throws {
