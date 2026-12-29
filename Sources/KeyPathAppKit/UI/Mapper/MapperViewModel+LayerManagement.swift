@@ -185,7 +185,9 @@ extension MapperViewModel {
         AppLogger.shared.log("🚀 [MapperViewModel] saveCustomRule returned: \(success)")
 
         if success {
-            lastSavedRuleID = customRule.id
+            if currentInputKanataString() == inputKanata, layerFromString(currentLayer) == targetLayer {
+                lastSavedRuleID = customRule.id
+            }
             // Note: .kanataConfigChanged notification is posted by onRulesChanged callback
             statusMessage = String(localized: "✓ Saved")
             statusIsError = false
@@ -277,7 +279,9 @@ extension MapperViewModel {
         AppLogger.shared.log("⚙️ [MapperViewModel] saveCustomRule returned: \(success)")
 
         if success {
-            lastSavedRuleID = customRule.id
+            if currentInputKanataString() == inputKanata, layerFromString(currentLayer) == targetLayer {
+                lastSavedRuleID = customRule.id
+            }
             // Note: .kanataConfigChanged notification is posted by onRulesChanged callback
             statusMessage = String(localized: "✓ Saved")
             statusIsError = false
@@ -349,6 +353,7 @@ extension MapperViewModel {
 
     /// Save a mapping that opens a web URL
     func saveURLMapping(kanataManager: RuntimeCoordinator) async {
+        guard allowsUnscopedOutput() else { return }
         AppLogger.shared.log("🌐 [MapperViewModel] saveURLMapping called")
 
         guard let inputSeq = inputSequence, let url = selectedURL else {
@@ -386,7 +391,9 @@ extension MapperViewModel {
         AppLogger.shared.log("🌐 [MapperViewModel] saveCustomRule returned: \(success)")
 
         if success {
-            lastSavedRuleID = customRule.id
+            if currentInputKanataString() == inputKanata, layerFromString(currentLayer) == targetLayer {
+                lastSavedRuleID = customRule.id
+            }
             statusMessage = String(localized: "✓ Saved")
             statusIsError = false
             AppLogger.shared.log("✅ [MapperViewModel] Saved URL mapping: \(inputSeq.displayString) → open:\(url) [layer: \(currentLayer)]")
@@ -429,6 +436,7 @@ extension MapperViewModel {
 
     /// Save a mapping that opens a folder
     func saveFolderMapping(kanataManager: RuntimeCoordinator) async {
+        guard allowsUnscopedOutput() else { return }
         guard let inputSeq = inputSequence, let folder = selectedFolder else {
             statusMessage = String(localized: "Set input key first")
             statusIsError = true
@@ -460,7 +468,9 @@ extension MapperViewModel {
         let success = await kanataManager.saveCustomRule(customRule, skipReload: false)
 
         if success {
-            lastSavedRuleID = customRule.id
+            if currentInputKanataString() == inputKanata, layerFromString(currentLayer) == targetLayer {
+                lastSavedRuleID = customRule.id
+            }
             statusMessage = String(localized: "✓ Saved")
             statusIsError = false
             AppLogger.shared.log("✅ [MapperViewModel] Saved folder mapping: \(inputSeq.displayString) → open:\(folder.path)")
@@ -513,6 +523,7 @@ extension MapperViewModel {
 
     /// Save a mapping that runs a script
     func saveScriptMapping(kanataManager: RuntimeCoordinator) async {
+        guard allowsUnscopedOutput() else { return }
         guard let inputSeq = inputSequence, let script = selectedScript else {
             statusMessage = String(localized: "Set input key first")
             statusIsError = true
@@ -544,7 +555,9 @@ extension MapperViewModel {
         let success = await kanataManager.saveCustomRule(customRule, skipReload: false)
 
         if success {
-            lastSavedRuleID = customRule.id
+            if currentInputKanataString() == inputKanata, layerFromString(currentLayer) == targetLayer {
+                lastSavedRuleID = customRule.id
+            }
             statusMessage = String(localized: "✓ Saved")
             statusIsError = false
             AppLogger.shared.log("✅ [MapperViewModel] Saved script mapping: \(inputSeq.displayString) → run:\(script.path)")
