@@ -117,14 +117,16 @@ extension OverlayMapperSection {
         return String(localized: "Configured for \(summary) taps.")
     }
 
-    private func removeShiftVariant() {
+    func removeShiftVariant() {
+        guard viewModel.canClearGlobalMapping else { return }
+        viewModel.stopRecording(replacingOutput: true)
         viewModel.clearShiftedOutput()
         selectedTapOutputMode = .default
 
         if viewModel.isIdentityKeystrokeMapping {
             viewModel.revertToKeystroke()
-        } else if let manager = kanataViewModel?.underlyingManager {
-            Task { await viewModel.save(kanataManager: manager) }
+        } else {
+            viewModel.autosaveCapturedMapping(shifted: true)
         }
     }
 
