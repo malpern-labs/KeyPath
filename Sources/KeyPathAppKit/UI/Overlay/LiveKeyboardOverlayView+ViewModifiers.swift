@@ -19,6 +19,8 @@ extension View {
         selectedLayoutId: String,
         isMapperAvailable: Bool,
         hasCustomRules: Bool,
+        hasLoadedCustomRules: Bool,
+        launcherEnabled: Bool,
         inspectorSection: InspectorSection,
         setInspectorSection: @escaping (InspectorSection) -> Void,
         setSettingsSection: @escaping (InspectorSection) -> Void,
@@ -55,22 +57,21 @@ extension View {
                 }
             }
         }
+        .onChange(of: uiState.readyOpening(rulesLoaded: hasLoadedCustomRules, mapperAvailable: isMapperAvailable), initial: true) { _, opening in
+            guard let opening, opening == uiState.inspectorOpening else { return }
+            uiState.inspectorOpening = nil
+            let destination = InspectorSection.opening(
+                requested: opening.section, mapperAvailable: isMapperAvailable,
+                hasCustomRules: hasCustomRules, launcherEnabled: launcherEnabled,
+                returningFromSettings: isSettingsShelfActive
+            )
+            setInspectorSection(destination)
+            if destination == .launchers, inspectorSection == .launchers {
+                viewModel.loadLauncherMappings()
+            }
+        }
         .onChange(of: uiState.isInspectorOpen) { _, isOpen in
-            if isOpen {
-                if isSettingsShelfActive || inspectorSection.isSettingsShelf {
-                    setIsSettingsShelfActive(false)
-                }
-                if !isMapperAvailable {
-                    setInspectorSection(hasCustomRules ? .customRules : .launchers)
-                } else if hasCustomRules, !isSettingsShelfActive {
-                    setInspectorSection(.customRules)
-                } else {
-                    setInspectorSection(.mapper)
-                }
-                if inspectorSection == .launchers {
-                    viewModel.loadLauncherMappings()
-                }
-            } else {
+            if !isOpen, !uiState.isInspectorAnimating {
                 viewModel.selectedKeyCode = nil
                 viewModel.hoveredRuleKeyCode = nil
             }
