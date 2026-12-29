@@ -460,6 +460,12 @@ extension MapperViewModel {
     /// from the first moment and the save goes the system-action way; any
     /// other capture is a key sequence.
     func applyCapturedOutput(_ sequence: KeySequence) {
+        // Keep the old action when cancelled. Only a real capture replaces it.
+        guard !sequence.isEmpty else { return }
+        selectedURL = nil
+        selectedFolder = nil
+        selectedScript = nil
+        selectedLayerOutput = nil
         if sequence.keys.count == 1, let press = sequence.keys.first, press.keyCode >= 1000,
            let action = SystemActionInfo.find(byOutput: KeyMappingFormatter.toKanataFormat(sequence)),
            action.isSupportedInDriverlessSession

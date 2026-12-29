@@ -55,11 +55,19 @@ extension MapperViewModel {
         }
     }
 
+    func selectDrawerLayer(_ name: String, display: ((String) -> Void)?) {
+        setLayer(name)
+        display?(name)
+    }
+
     /// Set the current layer.
     func setLayer(_ layer: String) {
         // A capture belongs to the key and layer it started on.
         if layer != currentLayer, advancedBehavior.isAnyRecording { stopAllRecording() }
-        if layer != currentLayer { dismissStatus() }
+        if layer != currentLayer {
+            presetRuleID = nil
+            dismissStatus()
+        }
         currentLayer = layer
         AppLogger.shared.log("🗂️ [MapperViewModel] Layer set to: \(layer)")
     }
@@ -153,10 +161,22 @@ extension MapperViewModel {
     /// Load behavior from existing custom rule for the current input key.
     func loadBehaviorFromExistingRule(kanataManager: RuntimeCoordinator) {
         guard let keyCode = inputKeyCode else { return }
+        if selectedAppCondition != nil {
+            clearShiftedOutput()
+            advancedBehavior.reset()
+            return
+        }
         dropStaleTryIt(kanataManager: kanataManager)
         let inputKey = OverlayKeyboardView.keyCodeToKanataName(keyCode)
 
-        guard let existingRule = kanataManager.getCustomRule(forInput: inputKey, layer: layerFromString(currentLayer)) else {
+        let rule = kanataManager.getCustomRule(forInput: inputKey, layer: layerFromString(currentLayer))
+        applyExistingBehavior(rule, for: inputKey)
+    }
+
+    func applyExistingBehavior(_ rule: CustomRule?, for inputKey: String) {
+        guard let existingRule = rule, existingRule.isEnabled else {
+            // A click can carry a custom Shift preset from a rule that is now off.
+            if rule?.isEnabled == false { clearShiftedOutput() }
             if !hasShiftedOutputConfigured, let defaultShift = defaultShiftSymbol {
                 shiftedOutputLabel = defaultShift
                 shiftedOutputSequence = KeySequence(

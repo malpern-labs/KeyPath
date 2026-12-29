@@ -8,24 +8,21 @@ extension LiveKeyboardOverlayController {
     /// Show the overlay with its panel open at `section`.
     func showInspector(section: InspectorSection) {
         if window?.isVisible != true { showResetCentered() }
-        openInspector(animated: true)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-            NotificationCenter.default.post(
-                name: .commandPaletteSelectInspectorSection,
-                object: nil,
-                userInfo: ["section": section.rawValue]
-            )
-        }
+        openInspector(animated: true, section: section)
     }
 
-    func openInspector(animated: Bool) {
+    func openInspector(animated: Bool, section: InspectorSection? = nil) {
         guard let window else { return }
         // Opening the editor is an explicit interaction. The passive overlay
         // can stay in front without taking keyboard focus from another app.
         NSApp.activate()
         window.makeKey()
+        if let section {
+            uiState.inspectorOpening = .init(section: section)
+        }
         // The window grows by the panel's width, so opening it twice would grow it twice.
         guard uiState.isInspectorClosing || !(uiState.isInspectorOpen || uiState.isInspectorAnimating) else { return }
+        if section == nil { uiState.inspectorOpening = .init(section: nil) }
         let token = UUID()
         inspectorAnimationToken = token
         let shouldAnimate = animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -82,6 +79,8 @@ extension LiveKeyboardOverlayController {
     }
 
     func closeInspector(animated: Bool) {
+        uiState.inspectorOpening = nil
+        MapperDrawerSelectionRequest.shared.pending = nil
         guard let window else { return }
         guard uiState.isInspectorOpen || uiState.inspectorReveal > 0 || uiState.isInspectorAnimating else {
             uiState.isInspectorClosing = false
