@@ -125,6 +125,7 @@ extension LiveKeyboardOverlayView {
             onKeySelected: onKeySelected,
             layerKeyMap: viewModel.layerKeyMap,
             editingLayer: viewModel.currentLayerName,
+            onSelectEditingLayer: { viewModel.selectEditingLayer($0) },
             onRemapApplied: { keyCode, layer, undo, mapper in
                 viewModel.highlightAppliedRemap(keyCode: keyCode, layer: layer)
                 guard let window = NSApp.windows.compactMap({ $0 as? OverlayWindow }).first,
