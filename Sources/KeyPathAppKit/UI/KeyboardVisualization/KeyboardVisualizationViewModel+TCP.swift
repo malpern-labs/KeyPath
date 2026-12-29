@@ -159,12 +159,14 @@ extension KeyboardVisualizationViewModel {
             // Create a new LayerKeyInfo with the override output
             let outputStr = override.action.outputString
             let displayLabel = formatOutputForDisplay(outputStr)
-            let newInfo = LayerKeyInfo.mapped(
+            var newInfo = LayerKeyInfo.mapped(
                 displayLabel: displayLabel,
                 outputKey: outputStr,
                 outputKeyCode: Self.kanataNameToKeyCode(outputStr)
             )
 
+            newInfo.overrideBundleID = bundleId
+            newInfo.overrideAppName = appKeymap.mapping.displayName
             modifiedMap[keyCode] = newInfo
             // From the app keymap, not a key press.
             AppLogger.shared.info("🔄 [KeyboardViz] Applied app override: \(override.inputKey) → \(outputStr) (keyCode \(keyCode))")
