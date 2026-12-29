@@ -63,6 +63,14 @@ extension MapperViewModel {
         let hasAdvancedBehavior = advancedBehavior.hasAdvancedConfig
         let hasShiftedOutput = canUseShiftedOutput && currentShiftedOutputKanataString() != nil
         let hasDeviceCondition = selectedDeviceCondition != nil
+        if hasAdvancedBehavior, currentShiftedOutputKanataString() != nil,
+           storedRule(kanataManager: kanataManager)?.behavior == nil
+        {
+            AppLogger.shared.log("[MapperViewModel] Save declined to preserve the custom Shift action")
+            statusMessage = String(localized: "Shift output isn't available with hold, combo, or multi-tap behaviors.")
+            statusIsError = true
+            return
+        }
         if inputKey == outputKey,
            selectedApp == nil,
            selectedSystemAction == nil,
@@ -137,6 +145,11 @@ extension MapperViewModel {
         customRule.notes = "Created via Mapper [\(currentLayer) layer]"
         customRule.targetLayer = targetLayer
         customRule.shiftedOutput = shiftedOutputKanata
+        // Editing a rule from Rules is distinct from assigning an unused key.
+        if customRule.id == presetRuleID, let stored = storedRule(kanataManager: kanataManager), stored.id == customRule.id {
+            customRule.isEnabled = stored.isEnabled
+            if !stored.isEnabled, hasAdvancedBehavior { customRule.shiftedOutput = stored.shiftedOutput }
+        }
 
         // Add behavior based on configured actions
         // Priority: macro → chord → dualRole → tap-dance
@@ -212,7 +225,7 @@ extension MapperViewModel {
         let editedLayer = currentLayer
         let packsBefore = kanataManager.rulesManager.ruleCollections.filter(\.isEnabled)
         let customRuleSaved: Bool
-        if let onRemapApplied, let inputKeyCode, inputSeq.keys.count == 1, !advancedBehavior.hasValidCombo {
+        if let onRemapApplied, let inputKeyCode, !hasSequenceInput, !advancedBehavior.hasValidCombo {
             let layer = targetLayer.kanataName
             let result = await kanataManager.rulesManager.saveRemap(customRule)
             kanataManager.refreshRuleMappings()
@@ -226,33 +239,44 @@ extension MapperViewModel {
         }
         AppLogger.shared.log("💾 [MapperViewModel] saveCustomRule returned: \(customRuleSaved)")
 
-        if customRuleSaved {
-            // A key set back to itself on Base leaves no rule.
-            lastSavedRuleID = kanataManager.rulesManager.customRules.contains { $0.id == customRule.id } ? customRule.id : nil
-            // Saving over a pack's key turns the pack off, so say which one.
-            let packsOn = Set(kanataManager.rulesManager.ruleCollections.filter(\.isEnabled).map(\.id))
-            let turnedOff = packsBefore.filter { !packsOn.contains($0.id) }.map(\.name)
-            // Another key may have been selected while this one was saving.
-            let isStillSelected = inputKeyCode == editedKey && currentLayer == editedLayer
-            let tryIt = editedKey.flatMap {
-                isStillSelected ? MapperTryIt.added(by: customRule, to: ruleBefore, keyCode: $0, keyLabel: inputLabel) : nil
-            }
-            if !turnedOff.isEmpty {
-                let names = turnedOff.formatted(.list(type: .and))
-                showSaved(
-                    String(localized: "✓ Saved. Turned off because it uses the same key: \(names)"),
-                    offering: tryIt, needsAnswer: true
-                )
-            } else if let note = review.notes.first {
-                showSaved(String(localized: "✓ Saved. \(note)"), offering: tryIt, duration: .seconds(6))
+        // Persistence finished. Show its result only in the originating editor.
+        if inputKeyCode == editedKey, currentLayer == editedLayer,
+           currentInputKanataString() == inputKanata, selectedAppCondition == nil
+        {
+            if customRuleSaved {
+                // A key set back to itself on Base leaves no rule.
+                if inputKeyCode == editedKey, currentLayer == editedLayer {
+                    if kanataManager.rulesManager.customRules.contains(where: { $0.id == customRule.id }) {
+                        lastSavedRuleID = customRule.id
+                    } else {
+                        forgetRemovedRule(customRule.id)
+                    }
+                }
+                // Saving over a pack's key turns the pack off, so say which one.
+                let packsOn = Set(kanataManager.rulesManager.ruleCollections.filter(\.isEnabled).map(\.id))
+                let turnedOff = packsBefore.filter { !packsOn.contains($0.id) }.map(\.name)
+                // Another key may have been selected while this one was saving.
+                let isStillSelected = inputKeyCode == editedKey && currentLayer == editedLayer
+                let tryIt = editedKey.flatMap {
+                    isStillSelected ? MapperTryIt.added(by: customRule, to: ruleBefore, keyCode: $0, keyLabel: inputLabel) : nil
+                }
+                if !turnedOff.isEmpty {
+                    let names = turnedOff.formatted(.list(type: .and))
+                    showSaved(
+                        String(localized: "✓ Saved. Turned off because it uses the same key: \(names)"),
+                        offering: tryIt, needsAnswer: true
+                    )
+                } else if let note = review.notes.first {
+                    showSaved(String(localized: "✓ Saved. \(note)"), offering: tryIt, duration: .seconds(6))
+                } else {
+                    showSaved(String(localized: "✓ Saved"), offering: tryIt)
+                }
+                AppLogger.shared.log("✅ [MapperViewModel] Saved mapping: \(inputSeq.displayString) → \(outputKanata) [layer: \(currentLayer)] (ruleID: \(customRule.id))")
             } else {
-                showSaved(String(localized: "✓ Saved"), offering: tryIt)
+                statusMessage = String(localized: "Rule save failed — config could not be applied")
+                statusIsError = true
+                AppLogger.shared.error("❌ [MapperViewModel] saveCustomRule returned false for input='\(inputKanata)', output='\(outputKanata)'")
             }
-            AppLogger.shared.log("✅ [MapperViewModel] Saved mapping: \(inputSeq.displayString) → \(outputKanata) [layer: \(currentLayer)] (ruleID: \(customRule.id))")
-        } else {
-            statusMessage = String(localized: "Rule save failed — config could not be applied")
-            statusIsError = true
-            AppLogger.shared.error("❌ [MapperViewModel] saveCustomRule returned false for input='\(inputKanata)', output='\(outputKanata)'")
         }
 
         isSaving = false
@@ -306,31 +330,34 @@ extension MapperViewModel {
     }
 
     /// Clear all values, delete the saved rule, and reset to original key context (or default)
-    func clear() {
-        stopRecording()
+    @discardableResult
+    func clear() -> Task<Bool, Never>? {
+        guard !isSaving, canClearGlobalMapping else { return nil }
+        stopRecording(replacingOutput: true)
+        if let manager = kanataManager, let rule = storedRule(kanataManager: manager) {
+            isSaving = true
+            let key = inputKeyCode
+            let layer = currentLayer
+            return Task {
+                guard await deleteValidatedRule(rule.id, manager: manager) else { return false }
+                if key == inputKeyCode, layer == currentLayer, canClearGlobalMapping {
+                    restoreOriginalContext()
+                }
+                return true
+            }
+        }
+        restoreOriginalContext()
+        return nil
+    }
+
+    private func restoreOriginalContext() {
         selectedApp = nil
         selectedSystemAction = nil
         selectedURL = nil
-
-        // Delete the saved rule if we have one, otherwise try to resolve by input
-        if let manager = kanataManager {
-            if let ruleID = lastSavedRuleID {
-                Task {
-                    await manager.removeCustomRule(withID: ruleID)
-                    // Note: .kanataConfigChanged notification is posted by onRulesChanged callback
-                    AppLogger.shared.log("🧹 [MapperViewModel] Deleted rule \(ruleID)")
-                }
-                lastSavedRuleID = nil
-            } else if let inputKanata = currentInputKanataString() {
-                // Use makeCustomRule to reuse existing rule ID for this input (if any)
-                let probeRule = manager.makeCustomRule(input: inputKanata, output: "xx", layer: layerFromString(currentLayer))
-                Task {
-                    await manager.removeCustomRule(withID: probeRule.id)
-                    AppLogger.shared.log("🧹 [MapperViewModel] Deleted rule by input \(inputKanata) (id: \(probeRule.id))")
-                }
-            }
-        }
-
+        selectedFolder = nil
+        selectedScript = nil
+        selectedLayerOutput = nil
+        advancedBehavior.reset()
         // Reset to original key context if opened from overlay, otherwise default
         if let origInput = originalInputKey, let origOutput = originalOutputKey {
             // Re-apply the original presets
@@ -380,48 +407,88 @@ extension MapperViewModel {
 
     /// Revert to keystroke mode - clears any actions and resets output to match input
     /// Used when switching from system action/app/URL back to plain keystroke
-    func revertToKeystroke() {
-        stopRecording()
+    /// App overrides live in AppKeymap. Global-only actions must never fall
+    /// through to the rule for the same key in every app.
+    func allowsUnscopedOutput() -> Bool {
+        guard selectedAppCondition == nil else {
+            statusMessage = String(localized: "Failed to save app-specific rule")
+            statusIsError = true
+            return false
+        }
+        return true
+    }
 
-        // Clear all actions
+    func resetSelectedRule(_ id: UUID, manager: RuntimeCoordinator) async {
+        guard !isSaving, canClearGlobalMapping,
+              storedRule(kanataManager: manager)?.id == id else { return }
+        isSaving = true
+        let code = inputKeyCode
+        let layer = currentLayer
+        guard await deleteValidatedRule(id, manager: manager),
+              code == inputKeyCode, layer == currentLayer, selectedAppCondition == nil,
+              selectedDeviceCondition == nil, let code,
+              storedRule(kanataManager: manager) == nil else { return }
+        let key = currentInputKanataString() ?? OverlayKeyboardView.keyCodeToKanataName(code)
+        advancedBehavior.reset()
+        setInputFromKeyClick(keyCode: code, inputLabel: key, outputLabel: key)
+    }
+
+    @discardableResult
+    private func deleteValidatedRule(_ id: UUID, manager: RuntimeCoordinator) async -> Bool {
+        defer { isSaving = false }
+        await manager.removeCustomRule(withID: id)
+        guard !manager.rulesManager.customRules.contains(where: { $0.id == id }) else {
+            statusIsError = true
+            statusMessage = String(localized: "Could not remove this action. Your current assignment was kept.")
+            return false
+        }
+        forgetRemovedRule(id)
+        return true
+    }
+
+    func forgetRemovedRule(_ id: UUID) {
+        if presetRuleID == id { presetRuleID = nil }
+        if lastSavedRuleID == id { lastSavedRuleID = nil }
+    }
+
+    var canClearGlobalMapping: Bool {
+        guard selectedAppCondition == nil, selectedDeviceCondition == nil else { return false }
+        guard let kanataManager, let rule = storedRule(kanataManager: kanataManager) else { return presetRuleID == nil }
+        return rule.deviceOverrides?.isEmpty != false && rule.packSource == nil &&
+            (presetRuleID == nil || rule.id == presetRuleID) &&
+            (lastSavedRuleID == nil || rule.id == lastSavedRuleID)
+    }
+
+    @discardableResult
+    func revertToKeystroke() -> Task<Bool, Never>? {
+        guard !isSaving, allowsUnscopedOutput(), canClearGlobalMapping else { return nil }
+        stopRecording(replacingOutput: true)
+        if let manager = kanataManager, let rule = storedRule(kanataManager: manager) {
+            let key = inputKeyCode
+            let layer = currentLayer
+            isSaving = true
+            return Task {
+                guard await deleteValidatedRule(rule.id, manager: manager) else { return false }
+                guard key == inputKeyCode, layer == currentLayer, canClearGlobalMapping else { return false }
+                restoreIdentity()
+                return true
+            }
+        }
+        restoreIdentity()
+        return Task { true }
+    }
+
+    private func restoreIdentity() {
         selectedApp = nil
         selectedSystemAction = nil
         selectedURL = nil
         selectedFolder = nil
         selectedScript = nil
+        selectedLayerOutput = nil
+        advancedBehavior.reset()
         clearShiftedOutput()
-
-        // Reset output to match input (identity mapping: A→A)
         outputLabel = inputLabel
         outputSequence = inputSequence
-
-        // Delete the saved rule if we have one
-        if let manager = kanataManager {
-            if let ruleID = lastSavedRuleID {
-                AppLogger.shared.log("🧹 [MapperViewModel] revertToKeystroke: deleting by lastSavedRuleID=\(ruleID)")
-                Task {
-                    await manager.removeCustomRule(withID: ruleID)
-                    NotificationCenter.default.post(name: .kanataConfigChanged, object: nil)
-                    AppLogger.shared.log("🧹 [MapperViewModel] Reverted to keystroke, deleted rule \(ruleID)")
-                }
-                lastSavedRuleID = nil
-            } else if let inputKanata = currentInputKanataString() {
-                AppLogger.shared.log("🧹 [MapperViewModel] revertToKeystroke: no lastSavedRuleID, probing by input='\(inputKanata)'")
-                let probeRule = manager.makeCustomRule(input: inputKanata, output: "xx", layer: layerFromString(currentLayer))
-                AppLogger.shared.log("🧹 [MapperViewModel] revertToKeystroke: probeRule.id=\(probeRule.id)")
-                Task {
-                    await manager.removeCustomRule(withID: probeRule.id)
-                    NotificationCenter.default.post(name: .kanataConfigChanged, object: nil)
-                    AppLogger.shared.log("🧹 [MapperViewModel] Reverted to keystroke, deleted rule by input \(inputKanata)")
-                }
-            } else {
-                AppLogger.shared.log("⚠️ [MapperViewModel] revertToKeystroke: no lastSavedRuleID and currentInputKanataString() is nil")
-            }
-        } else {
-            AppLogger.shared.log("⚠️ [MapperViewModel] revertToKeystroke: kanataManager is nil — cannot delete rule")
-        }
-
-        statusMessage = String(localized: "✓ Reverted to keystroke")
     }
 
     /// Reset entire keyboard by clearing all custom rules (preserves rule collections)

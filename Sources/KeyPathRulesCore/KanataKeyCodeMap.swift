@@ -52,6 +52,17 @@ package enum KanataKeyCodeMap {
         "intlbackslash": 10,
         // ABNT2 key (between slash and right shift on Brazilian keyboards)
         "intlro": 94,
+        // Capture tokens and saved rule aliases, also used for app overrides.
+        ",": 43, ".": 47, "/": 44, "[": 33, "]": 30,
+        "'": 39, "\\": 42, "`": 50, "-": 27, "=": 24,
+        "min": 27, "eql": 24, "forwarddelete": 117, "clear": 71, "kpenter": 76,
+        "nubs": 10, "ro": 94, "comm": 43, "period": 47, "slsh": 44,
+        "lbrc": 33, "rbrc": 30, "apos": 39, "bsls": 42, "leftbracket": 33,
+        "rightbracket": 30, "equals": 24, "kp.": 65, "kp*": 67, "kp+": 69,
+        "nlck": 71, "kp/": 75, "kprt": 76, "kp-": 78, "kp=": 81,
+        "kp0": 82, "kp1": 83, "kp2": 84, "kp3": 85, "kp4": 86,
+        "kp5": 87, "kp6": 88, "kp7": 89, "f20": 90, "kp8": 91,
+        "kp9": 92,
         // Korean language keys
         "hangeul": 104, "hanja": 104
     ]
@@ -176,6 +187,25 @@ package enum KanataKeyCodeMap {
         case 64: "f17"
         case 79: "f18"
         case 80: "f19"
+        case 65: "kp."
+        case 67: "kp*"
+        case 69: "kp+"
+        case 71: "nlck"
+        case 75: "kp/"
+        case 76: "kprt"
+        case 78: "kp-"
+        case 81: "kp="
+        case 82: "kp0"
+        case 83: "kp1"
+        case 84: "kp2"
+        case 85: "kp3"
+        case 86: "kp4"
+        case 87: "kp5"
+        case 88: "kp6"
+        case 89: "kp7"
+        case 90: "f20"
+        case 91: "kp8"
+        case 92: "kp9"
         case 105: "f13"
         case 106: "f16"
         case 107: "f14"
