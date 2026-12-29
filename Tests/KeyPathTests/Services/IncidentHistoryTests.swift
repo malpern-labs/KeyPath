@@ -106,9 +106,9 @@ final class IncidentHistoryTests: XCTestCase {
     func testEraseLimitIsDistinguishedFromGeneralOverrun() {
         var drain = SessionOutputDrain()
         for _ in 0 ..< SessionOutputDrain.eraseLimit {
-            XCTAssertTrue(drain.admit(.init(value: 1, usagePage: 7, usage: 42)))
+            XCTAssertEqual(drain.admit(.init(value: 1, usagePage: 7, usage: 42)), .forward)
         }
-        XCTAssertFalse(drain.admit(.init(value: 1, usagePage: 7, usage: 76)))
+        XCTAssertEqual(drain.admit(.init(value: 1, usagePage: 7, usage: 76)), .stop)
         XCTAssertEqual(drain.eraseCount, 4)
         XCTAssertEqual(RuntimeIncident.failure("output-queue-overrun", eraseBacklog: drain.eraseBlocked), .eraseBacklog)
         drain.observedEmpty()
