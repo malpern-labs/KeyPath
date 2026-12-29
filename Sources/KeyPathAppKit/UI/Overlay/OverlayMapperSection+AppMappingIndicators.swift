@@ -17,7 +17,7 @@ extension OverlayMapperSection {
             if !viewModel.appsWithCurrentKeyMapping.isEmpty,
                let keyCode = viewModel.inputKeyCode
             {
-                let inputKey = OverlayKeyboardView.keyCodeToKanataName(keyCode)
+                let inputKey = viewModel.currentInputKanataString() ?? OverlayKeyboardView.keyCodeToKanataName(keyCode)
                 FlowLayout(spacing: 4) {
                     ForEach(viewModel.appsWithCurrentKeyMapping) { appKeymap in
                         appMappingIcon(for: appKeymap, inputKey: inputKey)
@@ -32,7 +32,7 @@ extension OverlayMapperSection {
     func appMappingIcon(for appKeymap: AppKeymap, inputKey: String) -> some View {
         let bundleId = appKeymap.mapping.bundleIdentifier
         let displayName = appKeymap.mapping.displayName
-        let mapping = appKeymap.overrides.first { $0.inputKey.lowercased() == inputKey.lowercased() }
+        let mapping = appKeymap.overrides.first { KanataKeyConverter.isSameKey($0.inputKey, inputKey) }
         let output = mapping?.action.displayName ?? "?"
         let tooltip = "\(displayName): \(inputKey) → \(output)"
 
@@ -65,20 +65,15 @@ extension OverlayMapperSection {
         let icon = AppIconResolver.icon(forBundleIdentifier: bundleId)
             ?? NSImage(systemSymbolName: "app.fill", accessibilityDescription: displayName)!
 
-        // Create AppConditionInfo and set on view model
-        viewModel.selectedAppCondition = AppConditionInfo(
-            bundleIdentifier: bundleId,
-            displayName: displayName,
-            icon: icon
-        )
-
-        // Find the override for this input key and update output display
-        if let keyCode = viewModel.inputKeyCode {
-            let inputKey = OverlayKeyboardView.keyCodeToKanataName(keyCode)
-            if let override = appKeymap.overrides.first(where: { $0.inputKey.lowercased() == inputKey.lowercased() }) {
-                viewModel.outputLabel = KeyDisplayFormatter.format(override.action.displayName)
-            }
-        }
+        guard let input = viewModel.currentInputKanataString(),
+              let override = appKeymap.overrides.first(where: { KanataKeyConverter.isSameKey($0.inputKey, input) }) else { return }
+        viewModel.stopRecording(replacingOutput: true)
+        viewModel.stopAllRecording()
+        viewModel.presetRuleID = nil
+        viewModel.setInputFromKeyClick(keyCode: viewModel.inputKeyCode, inputLabel: input, outputLabel: override.action.outputString)
+        viewModel.selectedAppCondition = AppConditionInfo(bundleIdentifier: bundleId, displayName: displayName, icon: icon)
+        viewModel.outputLabel = KeyDisplayFormatter.format(override.action.displayName)
+        selectBehavior(.tap)
     }
 
     var behaviorSectionHeader: some View {
@@ -201,8 +196,7 @@ extension OverlayMapperSection {
     var everywhereOption: some View {
         let isSelected = viewModel.selectedAppCondition == nil && viewModel.selectedDeviceCondition == nil
         return Button {
-            viewModel.selectedAppCondition = nil
-            viewModel.selectedDeviceCondition = nil
+            viewModel.selectEverywhere()
             isAppConditionPickerOpen = false
         } label: {
             HStack(spacing: 10) {
@@ -281,16 +275,13 @@ extension OverlayMapperSection {
 
     /// Clear all behavior slots for the current key (tap, hold, combo)
     func clearAllBehaviorsForCurrentKey() {
-        // Clear tap (remove any app/system/URL mapping)
-        viewModel.revertToKeystroke()
-
-        // Clear all advanced behaviors (hold, multi-tap, timing, etc.)
-        viewModel.advancedBehavior.reset()
-
-        // Update UI state
-        updateConfiguredBehaviorSlots()
-        onKeySelected?(nil)
-        SoundPlayer.shared.playSuccessSound()
+        guard let reset = viewModel.revertToKeystroke() else { return }
+        Task {
+            guard await reset.value else { return }
+            updateConfiguredBehaviorSlots()
+            onKeySelected?(nil)
+            SoundPlayer.shared.playSuccessSound()
+        }
     }
 
     /// Perform the actual reset of entire keyboard to defaults, including app-specific rules
@@ -298,7 +289,7 @@ extension OverlayMapperSection {
         guard let manager = kanataViewModel?.underlyingManager else { return }
         Task {
             // Reset custom key mappings on all layers
-            await viewModel.resetAllToDefaults(kanataManager: manager)
+            guard await viewModel.resetAllToDefaults(kanataManager: manager) else { return }
 
             // Also delete ALL app-specific rules
             do {
@@ -372,6 +363,7 @@ extension OverlayMapperSection {
 
     /// Clear the action for the currently selected behavior slot
     func clearCurrentSlot() {
+        guard viewModel.canClearGlobalMapping else { return }
         AppLogger.shared
             .log(
                 "🧹 [OverlayMapper] clearCurrentSlot: slot=\(selectedBehaviorSlot), tapCount=\(selectedTapCount), tapMode=\(selectedTapOutputMode), input=\(viewModel.inputLabel), hasManager=\(viewModel.kanataManager != nil)"
@@ -383,24 +375,14 @@ extension OverlayMapperSection {
         }
         switch selectedBehaviorSlot {
         case .tap:
-            if selectedTapOutputMode == .shifted {
-                viewModel.clearShiftedOutput()
-            } else {
-                viewModel.revertToKeystroke()
-            }
+            if selectedTapOutputMode == .shifted { removeShiftVariant() }
+            else { clearAllBehaviorsForCurrentKey() }
+            return
         case .hold:
             return
         case .shift:
-            viewModel.clearShiftedOutput()
-            // Revert to system default if available
-            if let defaultShift = viewModel.defaultShiftSymbol {
-                viewModel.shiftedOutputLabel = defaultShift
-                viewModel.shiftedOutputSequence = KeySequence(
-                    keys: [KeyPress(baseKey: defaultShift, modifiers: [], keyCode: 0)],
-                    captureMode: .single
-                )
-                viewModel.isShiftedOutputDefault = true
-            }
+            removeShiftVariant()
+            return
         case .combo:
             viewModel.advancedBehavior.comboKeys = []
             viewModel.advancedBehavior.comboOutput = ""

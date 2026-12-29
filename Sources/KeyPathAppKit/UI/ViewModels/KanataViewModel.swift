@@ -240,14 +240,15 @@ class KanataViewModel {
         showToast(String(localized: "Rule saved"), type: .success)
     }
 
-    func toggleCustomRule(_ id: UUID, enabled: Bool) async {
+    @discardableResult
+    func toggleCustomRule(_ id: UUID, enabled: Bool) async -> Bool? {
         let reported = ruleFailure
         let result = await manager.ruleCollectionsManager.toggleCustomRule(id: id, isEnabled: enabled)
         manager.refreshRuleMappings()
-        guard let result else { return }
+        guard let result else { return nil }
         guard result.success else {
             showRefusal(result.error, unlessReportedSince: reported)
-            return
+            return false
         }
 
         SoundManager.shared.playTinkSound()
@@ -258,6 +259,7 @@ class KanataViewModel {
         } else {
             showToast(String(localized: "\(ruleName) disabled"), type: .info)
         }
+        return true
     }
 
     @discardableResult
