@@ -17,10 +17,14 @@ extension MapperViewModel {
     }
 
     var shiftedOutputBlockingReason: String? {
-        if selectedAppCondition != nil {
+        if selectedAppCondition != nil || selectedDeviceCondition != nil {
             return String(localized: "Shift output is only available for rules that apply everywhere.")
         }
-        if selectedApp != nil || selectedSystemAction != nil || selectedURL != nil {
+        let tap = kanataManager.flatMap { storedRule(kanataManager: $0) }?.action
+        if selectedApp != nil || selectedSystemAction != nil || selectedURL != nil ||
+            selectedFolder != nil || selectedScript != nil || selectedLayerOutput != nil ||
+            tap?.isKeystroke == false || outputSequence?.keys.first?.baseKey.hasPrefix("(") == true
+        {
             return String(localized: "Shift output works only with keystroke output.")
         }
         if advancedBehavior.hasAdvancedConfig {
@@ -55,18 +59,137 @@ extension MapperViewModel {
         }
     }
 
+    func selectDrawerLayer(_ name: String, display: ((String) -> Void)?) {
+        setLayer(name)
+        display?(name)
+    }
+
     /// Set the current layer.
+    var assignmentKeyCode: UInt16? {
+        guard layerAssignmentInput != nil, selectedAppCondition == nil, selectedDeviceCondition == nil,
+              loadedRule?.isEnabled != false else { return nil }
+        return inputKeyCode
+    }
+
+    var layerAssignmentInput: String? {
+        guard !hasSequenceInput, !isRecordingInput, let code = inputKeyCode,
+              let input = currentInputKanataString(),
+              KanataKeyConverter.isSameKey(input, OverlayKeyboardView.keyCodeToKanataName(code)) else { return nil }
+        return OverlayKeyboardView.keyCodeToKanataName(code)
+    }
+
+    struct EditorIdentity: Equatable {
+        let generation: Int
+        let preset: UUID?
+        let input: String?
+        let code: UInt16?
+        let layer: String
+        let app: String?
+        let device: DeviceConditionInfo?
+    }
+
+    var editorIdentity: EditorIdentity {
+        EditorIdentity(generation: captureGeneration, preset: presetRuleID, input: currentInputKanataString(),
+                       code: inputKeyCode, layer: currentLayer, app: selectedAppCondition?.bundleIdentifier,
+                       device: selectedDeviceCondition)
+    }
+
+    var canInheritPhysicalHold: Bool {
+        layerAssignmentInput != nil && selectedAppCondition == nil && selectedDeviceCondition == nil && presetRuleID == nil
+    }
+
+    func matchesLayerInput(_ input: String) -> Bool {
+        layerAssignmentInput.map { KanataKeyConverter.isSameKey($0, input) } ?? false
+    }
+
+    func prepareHeldLayer(manager: RuntimeCoordinator, target: RuleCollectionLayer, info: LayerKeyInfo?) -> RuleCollectionsManager.HoldLayerRemap? {
+        guard loadedRuleIsCurrent(manager), let input = layerAssignmentInput, selectedAppCondition == nil, selectedDeviceCondition == nil else { return nil }
+        return manager.rulesManager.prepareHoldLayerRemap(input: input, source: layerFromString(currentLayer), target: target, fallbackTap: layerFallbackTap(info, input: input), ruleID: presetRuleID)
+    }
+
+    func layerFallbackTap(_ info: LayerKeyInfo?, input: String) -> KeyAction {
+        // The effective map can contain a foreground app's override. The
+        // layer transaction resolves saved global rules and packs itself.
+        guard info?.overrideBundleID == nil else { return .keystroke(key: input) }
+        return info?.actionLegends.first { $0.trigger == .tap }?.action ??
+            KanataBehaviorRenderer.parseActionString(info?.outputKey ?? input)
+    }
+
+    var layerRefreshInput: String? {
+        currentInputKanataString() ?? inputKeyCode.map { OverlayKeyboardView.keyCodeToKanataName($0) }
+    }
+
+    var acceptsLayerRefresh: Bool {
+        !isSaving && !advancedBehavior.isAnyRecording &&
+            !isRecordingInput && !isRecordingOutput && !isRecordingShiftedOutput && !hasSequenceInput
+    }
+
+    func keepsPresetDuringRefresh(_ rule: CustomRule, overrideBundleID: String? = nil) -> Bool {
+        (!rule.isEnabled || overrideBundleID != nil) && presetRuleID == rule.id
+    }
+
+    func selectEverywhere() {
+        guard selectedAppCondition != nil || selectedDeviceCondition != nil else { return }
+        stopRecording(replacingOutput: true)
+        selectedAppCondition = nil
+        selectedDeviceCondition = nil
+        guard let kanataManager, let input = currentInputKanataString() else { return }
+        let rule = storedRule(kanataManager: kanataManager)
+        let output = rule.flatMap { $0.isEnabled || $0.id == presetRuleID ? $0.action.outputString : nil }
+        setInputFromKeyClick(keyCode: inputKeyCode, inputLabel: input, outputLabel: output ?? input)
+        reloadStoredBehavior(kanataManager: kanataManager)
+    }
+
+    func removeShiftVariant() {
+        guard canClearGlobalMapping else { return }
+        stopRecording(replacingOutput: true)
+        clearShiftedOutput()
+
+        if layerFromString(currentLayer) == .base, isIdentityKeystrokeMapping {
+            revertToKeystroke()
+        } else {
+            autosaveCapturedMapping(shifted: true)
+        }
+    }
+
+    func finishedTurningOff(_ id: UUID, manager: RuntimeCoordinator) {
+        guard let input = currentInputKanataString(), selectedAppCondition == nil, selectedDeviceCondition == nil,
+              presetRuleID == nil || presetRuleID == id,
+              let rule = manager.rulesManager.customRules.first(where: {
+                  $0.id == id && $0.targetLayer == layerFromString(currentLayer) && $0.isForKey(input)
+              }) else { return }
+        guard !rule.isEnabled else {
+            statusMessage = String(localized: "Failed to save")
+            statusIsError = true
+            return
+        }
+        forgetRemovedRule(id)
+        advancedBehavior.reset()
+        let active = storedRule(kanataManager: manager)
+        setInputFromKeyClick(keyCode: inputKeyCode, inputLabel: input, outputLabel: active?.action.outputString ?? input)
+        applyExistingBehavior(active, for: input)
+    }
+
+    func startPickedKeystroke() {
+        if !isRecordingOutput { toggleOutputRecording() }
+    }
+
     func setLayer(_ layer: String) {
         // A capture belongs to the key and layer it started on.
         if layer != currentLayer, advancedBehavior.isAnyRecording { stopAllRecording() }
-        if layer != currentLayer { dismissStatus() }
+        if layer != currentLayer {
+            stopRecording(replacingOutput: true)
+            presetRuleID = nil
+            loadedRule = nil
+            dismissStatus()
+        }
         currentLayer = layer
         AppLogger.shared.log("🗂️ [MapperViewModel] Layer set to: \(layer)")
     }
 
     /// Update input from a key click in the overlay (used by mapper drawer).
     func setInputFromKeyClick(
-        keyCode: UInt16,
+        keyCode: UInt16?,
         inputLabel: String,
         outputLabel: String,
         appIdentifier: String? = nil,
@@ -76,21 +199,44 @@ extension MapperViewModel {
     ) {
         // The drawer refreshes the same key when a save lands, which must not
         // take away what the save just said.
-        let isRefresh = keyCode == inputKeyCode && !isRecordingMacro && !isRecordingInput && !isRecordingOutput && !isRecordingShiftedOutput
-        if !isRefresh { stopRecording() }
-        if keyCode != inputKeyCode, advancedBehavior.isAnyRecording { stopAllRecording() }
+        let sameInput = keyCode == inputKeyCode && currentInputKanataString().map { KanataKeyConverter.isSameKey($0, inputLabel) } == true
+        let isRefresh = sameInput && !isRecordingMacro && !isRecordingInput && !isRecordingOutput && !isRecordingShiftedOutput
+        // Replacing the editor state also invalidates any queued save for
+        // an older capture, even if the user selected the same key again.
+        captureGeneration += 1
+        if !isRefresh { stopRecording(replacingOutput: true) }
+        if !sameInput { presetRuleID = nil }
+        if !sameInput, advancedBehavior.isAnyRecording { stopAllRecording() }
         lastSavedRuleID = nil
 
         inputKeyCode = keyCode
+        loadedRule = nil
         self.inputLabel = formatKeyForDisplay(inputLabel)
-        inputSequence = KeySequence(
-            keys: [KeyPress(baseKey: inputLabel, modifiers: [], keyCode: Int64(keyCode))],
-            captureMode: .single
-        )
+        let presses = (KanataKeyConverter.chordKeys(in: inputLabel) ?? [inputLabel]).map { token in
+            var key = String(token)
+            var flags: ModifierSet = []
+            let prefixes: [String: ModifierSet] = ["C-": .control, "A-": .option, "S-": .shift, "M-": .command]
+            while key.count > 2, let flag = prefixes[String(key.prefix(2)).uppercased()] {
+                flags.insert(flag)
+                key.removeFirst(2)
+            }
+            let code = KanataKeyCodeMap.keyCode(for: key) ?? keyCode
+            return KeyPress(baseKey: key, modifiers: flags, keyCode: Int64(code ?? 0))
+        }
+        let sequence = KeySequence(keys: presses, captureMode: presses.count > 1 ? .sequence : .single)
+        inputSequence = sequence
+        // A saved modifier chord has an ordered spelling. Rebuilding it from
+        // flags can change that order, causing a second rule to be created.
+        if keyCode == nil || presses.count > 1 || presses.first?.modifiers.isEmpty == false {
+            originalSequenceInput = (sequence.id, inputLabel)
+        }
 
         selectedApp = nil
         selectedSystemAction = nil
         selectedURL = nil
+        selectedFolder = nil
+        selectedScript = nil
+        selectedLayerOutput = nil
         selectedAppCondition = nil
         selectedDeviceCondition = nil
         clearShiftedOutput()
@@ -152,11 +298,25 @@ extension MapperViewModel {
 
     /// Load behavior from existing custom rule for the current input key.
     func loadBehaviorFromExistingRule(kanataManager: RuntimeCoordinator) {
-        guard let keyCode = inputKeyCode else { return }
+        if selectedAppCondition != nil {
+            if advancedBehavior.isAnyRecording { stopAllRecording() }
+            clearShiftedOutput()
+            advancedBehavior.reset()
+            return
+        }
         dropStaleTryIt(kanataManager: kanataManager)
-        let inputKey = OverlayKeyboardView.keyCodeToKanataName(keyCode)
+        guard let inputKey = layerRefreshInput else { return }
 
-        guard let existingRule = kanataManager.getCustomRule(forInput: inputKey, layer: layerFromString(currentLayer)) else {
+        let rule = storedRule(kanataManager: kanataManager, includingDisabled: true)
+        applyExistingBehavior(rule, for: inputKey)
+    }
+
+    func applyExistingBehavior(_ rule: CustomRule?, for inputKey: String) {
+        loadedRule = rule.flatMap { $0.isEnabled || $0.id == presetRuleID ? $0 : nil }
+        loadedVacancy = loadedRule == nil && presetRuleID == nil
+        guard let existingRule = rule, existingRule.isEnabled || existingRule.id == presetRuleID else {
+            // A click can carry a custom Shift preset from a rule that is now off.
+            if rule?.isEnabled == false { clearShiftedOutput() }
             if !hasShiftedOutputConfigured, let defaultShift = defaultShiftSymbol {
                 shiftedOutputLabel = defaultShift
                 shiftedOutputSequence = KeySequence(
@@ -238,12 +398,12 @@ extension MapperViewModel {
 
     /// Update the list of apps that have a mapping for the currently selected input key.
     func updateAppsWithMapping() async {
-        guard let keyCode = inputKeyCode else {
+        guard let inputKey = layerRefreshInput else {
             appsWithCurrentKeyMapping = []
             return
         }
-        let inputKey = OverlayKeyboardView.keyCodeToKanataName(keyCode)
-        appsWithCurrentKeyMapping = await AppKeymapStore.shared.getAppsWithMapping(forInputKey: inputKey)
+        let apps = await AppKeymapStore.shared.getAppsWithMapping(forInputKey: inputKey)
+        if inputKey == layerRefreshInput { appsWithCurrentKeyMapping = apps }
     }
 
     /// Apply preset values from overlay click.
