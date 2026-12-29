@@ -728,7 +728,10 @@ public final class SessionRuntimeWorker {
                 if Date().timeIntervalSince(lastReport) >= 0.5 { writeReport(.running) }
                 return
             case let .success(event?):
-                guard outputDrain.admit(event) else {
+                switch outputDrain.admit(event) {
+                case .forward: break
+                case .suppress: continue
+                case .stop:
                     AppLogger.shared.warn("[SessionWorker] Continuous output: \(outputDrain.summary)")
                     finish(.failed, reason: "output-queue-overrun")
                 }
@@ -1464,25 +1467,58 @@ struct SessionOutputDrain {
     private(set) var eraseBlocked = false
     private(set) var consecutive = 0
     private var repeats = 0
+    private var previousErase: KanataHostBridgePassthruOutputEvent?
+    private var alternatingEdges = 0
+    private var suppressedDown: UInt32?
+
+    enum Decision {
+        case forward, suppress, stop
+    }
 
     var summary: String {
         "events=\(consecutive) repeats=\(repeats) erases=\(eraseCount)"
     }
 
-    mutating func admit(_ event: KanataHostBridgePassthruOutputEvent) -> Bool {
-        guard consecutive < Self.burstLimit else { return false }
-        if event.usagePage == SessionKeyMap.keyboardPage, event.value != 0,
-           event.usage == 0x2A || event.usage == 0x4C
-        {
-            guard eraseCount < Self.eraseLimit else {
-                eraseBlocked = true
-                return false
-            }
-            eraseCount += 1
-        }
+    mutating func admit(_ event: KanataHostBridgePassthruOutputEvent) -> Decision {
+        guard consecutive < Self.burstLimit else { return .stop }
         consecutive += 1
         if event.value == 2 { repeats += 1 }
-        return true
+
+        guard event.usagePage == SessionKeyMap.keyboardPage, event.usage == 0x2A || event.usage == 0x4C else {
+            previousErase = nil
+            return .forward
+        }
+
+        // Managed Delete repeats arrive as alternating up/down edges. Only
+        // trim a continuous run of the same key. Mixed bursts still fail closed.
+        if let previousErase, previousErase.usage == event.usage,
+           previousErase.value <= 1, event.value <= 1, previousErase.value != event.value
+        {
+            alternatingEdges += 1
+        } else {
+            alternatingEdges = 1
+        }
+        previousErase = event
+
+        if suppressedDown == event.usage {
+            guard event.value == 0 else {
+                eraseBlocked = true
+                return .stop
+            }
+            suppressedDown = nil
+            return .suppress
+        }
+        guard event.value != 0 else { return .forward }
+        guard eraseCount < Self.eraseLimit else {
+            guard event.value == 1, alternatingEdges >= 2 * Self.eraseLimit + 1, suppressedDown == nil else {
+                eraseBlocked = true
+                return .stop
+            }
+            suppressedDown = event.usage
+            return .suppress
+        }
+        eraseCount += 1
+        return .forward
     }
 
     mutating func observedEmpty() {
@@ -1490,5 +1526,7 @@ struct SessionOutputDrain {
         repeats = 0
         eraseCount = 0
         eraseBlocked = false
+        previousErase = nil
+        // The matching key-up may arrive after an empty read. Keep suppressedDown.
     }
 }
