@@ -106,6 +106,7 @@ final class MediaKeyCaptureToSaveTests: KeyPathTestCase {
             let chord = KeyPress(baseKey: "4", modifiers: [.control, .shift, .command], keyCode: 21)
             vm.applyCapturedOutput(KeySequence(keys: [mute, chord], captureMode: .sequence))
             XCTAssertNotNil(vm.outputSequence)
+            XCTAssertNil(vm.selectedSystemAction)
         }
     }
 
