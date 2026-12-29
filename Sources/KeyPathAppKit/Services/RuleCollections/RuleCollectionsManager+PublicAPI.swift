@@ -945,14 +945,27 @@ extension RuleCollectionsManager {
         return true
     }
 
+    /// The store serializes creation dates to whole seconds. Subsecond
+    /// precision is not an edit. All assignment fields must still match.
+    func matchesPersistedRule(_ expected: CustomRule) -> Bool {
+        guard var current = customRules.first(where: { $0.id == expected.id }) else { return false }
+        current.createdAt = expected.createdAt
+        return current == expected
+    }
+
     /// Save or update a custom rule
     /// - Parameters:
     ///   - autoResolveConflicts: When true, automatically wins over conflicting rules without prompting.
     @discardableResult
-    func saveCustomRule(_ rule: CustomRule, skipReload: Bool = false, autoResolveConflicts: Bool = false, mutationPermit: ConfigurationOperationGate.Permit? = nil) async -> Bool {
+    func saveCustomRule(_ rule: CustomRule, expected: CustomRule? = nil, requireVacant: Bool = false, skipReload: Bool = false, autoResolveConflicts: Bool = false,
+                        mutationPermit: ConfigurationOperationGate.Permit? = nil) async -> Bool
+    {
         await withRuleMutation(using: mutationPermit, failure: false) { [self] permit in
             AppLogger.shared.log("💾 [CustomRules] saveCustomRule called: id=\(rule.id), input='\(rule.input)', action='\(rule.action.displayName)'")
             guard let snapshot = await recoverAndSnapshotRuleState(mutationPermit: permit) else { return false }
+            if let expected {
+                guard expected.id == rule.id, matchesPersistedRule(expected) else { return false }
+            } else if requireVacant, !inputIsVacant(for: rule) { return false }
 
             guard await updateCustomRuleInMemory(rule, autoResolveConflicts: autoResolveConflicts, mutationPermit: permit) else { return false }
 
@@ -972,9 +985,28 @@ extension RuleCollectionsManager {
         static let failed = Self(saved: false, undo: nil)
     }
 
+    /// A direct remap can replace the active rule seen by its caller.
     func saveRemap(_ rule: CustomRule) async -> RemapSaveOutcome {
+        let target = customRules.first { $0.id == rule.id } ?? customRules.first {
+            $0.isEnabled && $0.targetLayer == rule.targetLayer && $0.isForKey(rule.input)
+        }
+        return await saveRemap(rule, expected: target)
+    }
+
+    private func inputIsVacant(for rule: CustomRule) -> Bool {
+        !customRules.contains { $0.id == rule.id || ($0.isEnabled && $0.targetLayer == rule.targetLayer && $0.isForKey(rule.input)) }
+    }
+
+    /// A nil expectation means the editor saw an unassigned input.
+    func saveRemap(_ rule: CustomRule, expected: CustomRule?) async -> RemapSaveOutcome {
         await withRuleMutation(failure: RemapSaveOutcome.failed) { [self] permit in
             guard let before = await recoverAndSnapshotRuleState(mutationPermit: permit) else { return .failed }
+            if let expected {
+                guard matchesPersistedRule(expected), expected.isForKey(rule.input), expected.targetLayer == rule.targetLayer,
+                      expected.id == rule.id || (expected.isEnabled && !customRules.contains { $0.id == rule.id }) else { return .failed }
+            } else if !inputIsVacant(for: rule) {
+                return .failed
+            }
             if rule.isRedundantOnBase, customRules.contains(where: { $0.id == rule.id }) {
                 // Set back to itself: a leftover rule could clash with a pack later.
                 customRules.removeAll { $0.id == rule.id }
@@ -1145,9 +1177,12 @@ extension RuleCollectionsManager {
     }
 
     /// Remove a custom rule
-    func removeCustomRule(id: UUID, mutationPermit: ConfigurationOperationGate.Permit? = nil) async {
+    func removeCustomRule(id: UUID, expected: CustomRule? = nil, mutationPermit: ConfigurationOperationGate.Permit? = nil) async {
         await withRuleMutation(using: mutationPermit, failure: ()) { [self] permit in
             guard let snapshot = await recoverAndSnapshotRuleState(mutationPermit: permit) else { return }
+            if let expected {
+                guard expected.id == id, matchesPersistedRule(expected) else { return }
+            }
             let beforeCount = customRules.count
             AppLogger.shared.log("🗑️ [CustomRules] removeCustomRule called: id=\(id), beforeCount=\(beforeCount)")
             customRules.removeAll { $0.id == id }
@@ -1173,9 +1208,7 @@ extension RuleCollectionsManager {
     /// Create or update a custom rule for the given input/output
     func makeCustomRule(input: String, output: String, layer: RuleCollectionLayer? = nil) -> CustomRule {
         let action: KeyAction = output.hasPrefix("(") ? .rawKanata(output) : .keystroke(key: output)
-        if let existing = customRules.first(where: {
-            $0.isForKey(input) && (layer == nil || $0.targetLayer == layer)
-        }) {
+        if let existing = getCustomRule(forInput: input, layer: layer), existing.isEnabled {
             return CustomRule(
                 id: existing.id,
                 title: existing.title,
@@ -1195,9 +1228,10 @@ extension RuleCollectionsManager {
 
     /// Get existing custom rule for the given input key, if any
     func getCustomRule(forInput input: String, layer: RuleCollectionLayer? = nil) -> CustomRule? {
-        let onLayer = customRules.filter { layer == nil || $0.targetLayer == layer }
-        // The rule saved under the name asked for comes before one saved under the key's other name.
-        return onLayer.first { $0.input.caseInsensitiveCompare(input) == .orderedSame } ?? onLayer.first { $0.isForKey(input) }
+        let matches = customRules.filter { (layer == nil || $0.targetLayer == layer) && $0.isForKey(input) }
+        let enabled = matches.filter(\.isEnabled)
+        let candidates = enabled.isEmpty ? matches : enabled
+        return candidates.first { $0.input.caseInsensitiveCompare(input) == .orderedSame } ?? candidates.first
     }
 }
 
