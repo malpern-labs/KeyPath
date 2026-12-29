@@ -91,6 +91,7 @@ extension OverlayMapperSection {
 
     /// Select a layer as the output action
     func selectLayerOutput(_ layer: String) {
+        guard viewModel.allowsUnscopedOutput(), viewModel.selectedDeviceCondition == nil else { return }
         if viewModel.outputPickerTarget == .hold {
             selectHeldLayer(layer)
             return
@@ -213,6 +214,7 @@ extension OverlayMapperSection {
 
     /// Save a mapping that switches to a layer
     func saveLayerSwitchMapping(layer: String, kanataManager: RuntimeCoordinator) async {
+        guard viewModel.allowsUnscopedOutput(), viewModel.selectedDeviceCondition == nil else { return }
         guard let inputSeq = viewModel.inputKeyCode else { return }
 
         let inputKey = OverlayKeyboardView.keyCodeToKanataName(inputSeq)
