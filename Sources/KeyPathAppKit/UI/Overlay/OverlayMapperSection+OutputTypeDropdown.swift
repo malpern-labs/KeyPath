@@ -15,7 +15,16 @@ extension OverlayMapperSection {
         )
         .accessibilityLabel("Select output action type")
         .windowAnchoredPopover(isPresented: $isSystemActionPickerOpen) {
-            systemActionPopover
+            if viewModel.outputPickerIsShifted {
+                KeystrokePresetGridView(selectedKey: viewModel.currentShiftedOutputKanataString()) { key in
+                    isSystemActionPickerOpen = false
+                    viewModel.selectOutputKeystroke(key, shifted: true)
+                }
+                .padding(12)
+                .frame(width: 280)
+            } else {
+                systemActionPopover
+            }
         }
     }
 

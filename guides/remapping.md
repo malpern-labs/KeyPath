@@ -196,6 +196,12 @@ The keyboard overlay shows you what every key does right now. Remapped keys are 
 
 To see or change what a key does, right-click it and choose **Remap**. The settings drawer opens with that key selected, even if the drawer was closed. With the drawer already open, a plain click selects a key too. If you ever forget what you've changed, the overlay is your map.
 
+The Mapper shows what happens when you tap the key, hold it, or tap it more than once. Click a highlighted action to change it. To start a new remap, choose **Send another key**, **Run a shortcut**, **Open an app**, or **Do more when held**. A shortcut starts recording immediately. Press the keys together and wait for KeyPath to save the change.
+
+Choose **Reset** under an assignment to remove your custom rule for just this key on this layer. To keep the rule for later, use the power button instead.
+
+Choose **Advanced** for app-specific rules, multi-tap actions, and other options. **Back to choices** returns to the same key.
+
 Open the output menu to browse common keys or search for actions such as **Left Arrow**, **Copy**, or a known app. Use the arrow keys and Return to pick a search result, or Escape to dismiss the menu. Click the output keycap to record a shortcut or sequence.
 
 ---
@@ -205,6 +211,7 @@ Open the output menu to browse common keys or search for actions such as **Left 
 Changed your mind? Nothing is permanent:
 
 - **Settings → Rules** — turn off the pack's switch
+- **Mapper** — click the power button next to your rule to turn it off. The rule stays in your Rules list.
 - **Overlay** — right-click the key and choose **Reset to Default** (shown for remaps you made on the current layer)
 - **CLI** — `keypath-cli unmap caps`
 
@@ -216,7 +223,7 @@ Experiment freely.
 
 Open the overlay Mapper and choose a layer in the header. With the Mapper focused, press **Shift–Command–[** for the previous layer or **Shift–Command–]** for the next. The layer in the header is the one you’re editing. Your keyboard still uses its normal active layer in other apps.
 
-When a single-key remap takes effect, the edited key briefly gets a green outline. With the overlay focused, use **Edit → Undo Remap** to restore the previous assignment, including a rule or collection the save disabled. If a newer edit conflicts with that restoration, KeyPath keeps the current rules.
+When a single-key remap takes effect, the edited key briefly gets a green outline. With the overlay focused, use **Edit → Undo Remap** to restore the previous assignment, including a rule or pack the save disabled. If a newer edit conflicts with that restoration, KeyPath keeps the current rules.
 
 ### Rearrange assignments
 
