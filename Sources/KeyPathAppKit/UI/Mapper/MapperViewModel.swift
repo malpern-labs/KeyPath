@@ -11,7 +11,7 @@ import SwiftUI
 @Observable
 @MainActor
 class MapperViewModel {
-    var onRemapApplied: ((UInt16, String, RuleCollectionsManager.RemapUndo) -> Void)?
+    var onRemapApplied: ((UInt16?, String, RuleCollectionsManager.RemapUndo) -> Void)?
     var inputLabel: String = "A"
     var outputLabel: String = "A"
     var shiftedOutputLabel: String?
@@ -104,6 +104,7 @@ class MapperViewModel {
     var outputPickerPage: OutputPickerPage = .root
     /// The row the output picker edits, fixed when it opens. A URL, folder or
     /// script is chosen after the picker has closed, so this outlives it.
+    var outputPickerIsShifted = false
     var outputPickerTarget: MapperBehaviorRows.Kind = .tap
     /// Selected layer name for "Go to Layer" output (nil = not a layer output).
     var selectedLayerOutput: String?
@@ -113,16 +114,44 @@ class MapperViewModel {
     /// propagate. Cleared each time the picker opens.
     var launchAppSearchText: String = ""
 
+    /// Limit destructive actions to the exact saved rule opened for editing.
+    @ObservationIgnored var loadedVacancy = false
+    @ObservationIgnored var loadedRule: CustomRule? {
+        didSet { loadedVacancy = false }
+    }
+
+    var presetRuleID: UUID?
+
     /// Key code of the captured input (for overlay-style rendering)
     /// Default to 0 (A key) so the default state shows the A key selected
-    var inputKeyCode: UInt16? = 0
+    var inputKeyCode: UInt16? = 0 {
+        didSet {
+            if oldValue != inputKeyCode { presetRuleID = nil }
+        }
+    }
+
     /// Apps that have a mapping for the currently selected input key
+    var appScopeInferred = false
+    @ObservationIgnored var appPresetOverride: AppKeyOverride?
     var appsWithCurrentKeyMapping: [AppKeymap] = []
 
     // MARK: - Device Condition
 
     /// Selected device condition (nil = all keyboards)
-    var selectedDeviceCondition: DeviceConditionInfo?
+    var selectedDeviceCondition: DeviceConditionInfo? {
+        willSet {
+            if selectedDeviceCondition != newValue { cancelOutputForScopeChange() }
+        }
+    }
+
+    private func cancelOutputForScopeChange() {
+        // Input capture infers its own scope from the key under the cursor.
+        guard !isRecordingInput else { return }
+        if isRecordingOutput || isRecordingShiftedOutput || advancedBehavior.isAnyRecording {
+            stopRecording(replacingOutput: true)
+            stopAllRecording()
+        }
+    }
 
     // MARK: - App Condition (Delegated to AppConditionManager)
 
@@ -133,6 +162,21 @@ class MapperViewModel {
     var selectedAppCondition: AppConditionInfo? {
         get { appConditionManager.selectedAppCondition }
         set {
+            appScopeInferred = false
+            if isRecordingInput { previousInput?.app = newValue }
+            if appConditionManager.selectedAppCondition?.bundleIdentifier != newValue?.bundleIdentifier {
+                appPresetOverride = nil
+                let interrupted = isRecordingOutput || isRecordingShiftedOutput || advancedBehavior.isAnyRecording
+                cancelOutputForScopeChange()
+                if interrupted, let scope = newValue, let input = currentInputKanataString() {
+                    let map = appsWithCurrentKeyMapping.first { $0.mapping.bundleIdentifier == scope.bundleIdentifier }
+                    let action = map?.overrides.first { KanataKeyConverter.isSameKey($0.inputKey, input) }?.action
+                    let fallback = kanataManager.flatMap { storedRule(kanataManager: $0) }?.action
+                    presetRuleID = nil
+                    setInputFromKeyClick(keyCode: inputKeyCode, inputLabel: input,
+                                         outputLabel: (action ?? fallback)?.outputString ?? input)
+                }
+            }
             appConditionManager.selectedAppCondition = newValue
             if newValue != nil {
                 clearShiftedOutput()
@@ -143,7 +187,14 @@ class MapperViewModel {
 
     /// Counts finished Hold and multi-tap captures. Views save when it changes;
     /// a cancelled capture leaves it alone, so cancelling never writes.
-    var committedBehaviorCaptures = 0
+    @ObservationIgnored private var committedGeneration: Int?
+    var committedBehaviorCaptures = 0 {
+        didSet { committedGeneration = captureGeneration }
+    }
+
+    var behaviorCaptureIsCurrent: Bool {
+        committedGeneration == captureGeneration
+    }
 
     // MARK: - Advanced Behavior (Delegated to AdvancedBehaviorManager)
 
@@ -265,6 +316,7 @@ class MapperViewModel {
         keys: [KeyPress(baseKey: "a", modifiers: [], keyCode: 0)],
         captureMode: .single
     )
+    @ObservationIgnored var originalSequenceInput: (id: UUID, spelling: String)?
     @ObservationIgnored var inputSequence: KeySequence? = MapperViewModel.defaultAKeySequence
     @ObservationIgnored var outputSequence: KeySequence? = MapperViewModel.defaultAKeySequence
     @ObservationIgnored var shiftedOutputSequence: KeySequence?
@@ -282,6 +334,9 @@ class MapperViewModel {
         kanataManager?.rulesManager
     }
 
+    @ObservationIgnored var pendingSaveToken: UUID?
+    @ObservationIgnored var pendingCaptureSave: Task<Void, Never>?
+    @ObservationIgnored var captureGeneration = 0
     @ObservationIgnored var finalizeTimer: Timer?
     /// ID of the last saved custom rule (for clearing/deleting)
     @ObservationIgnored var lastSavedRuleID: UUID?
@@ -296,12 +351,8 @@ class MapperViewModel {
     @ObservationIgnored var originalLayer: String?
 
     /// State saved before starting output recording (for restore on cancel)
-    @ObservationIgnored var savedOutputLabel: String?
-    @ObservationIgnored var savedOutputSequence: KeySequence?
-    @ObservationIgnored var savedShiftedOutputLabel: String?
-    @ObservationIgnored var savedShiftedOutputSequence: KeySequence?
-    @ObservationIgnored var savedSelectedApp: AppLaunchInfo?
-    @ObservationIgnored var savedSelectedSystemAction: SystemActionInfo?
+    @ObservationIgnored var previousInput: (code: UInt16?, sequence: KeySequence?, label: String, preset: UUID?, app: AppConditionInfo?)?
+    @ObservationIgnored var restoreOutputDraft: (@MainActor (MapperViewModel) -> Void)?
     @ObservationIgnored var savedMacroBehavior: MacroBehavior?
 
     /// Delay before finalizing a sequence capture (allows for multi-key sequences)
@@ -364,39 +415,56 @@ class MapperViewModel {
         return kanata.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : kanata
     }
 
-    func toggleInputRecording() {
-        if isRecordingInput {
-            stopRecording()
-        } else {
-            // Stop output recording if active
-            if isRecordingOutput || isRecordingShiftedOutput {
-                stopRecording()
-            }
-            startInputRecording()
+    @ObservationIgnored var pendingRecordingStart: Task<Void, Never>?
+
+    private func switchRecording(to target: CaptureTarget) {
+        if pendingRecordingStart != nil {
+            pendingRecordingStart?.cancel()
+            pendingRecordingStart = nil
+            return
         }
+        let togglingOff = switch target {
+        case .input: isRecordingInput
+        case .output: isRecordingOutput
+        case .shiftedOutput: isRecordingShiftedOutput
+        }
+        if isRecordingInput || isRecordingOutput || isRecordingShiftedOutput { stopRecording() }
+        guard !togglingOff else { return }
+        if advancedBehavior.isAnyRecording { stopAllRecording() }
+
+        // Keep the originating editor intact while the last key is committed.
+        guard let pendingCaptureSave else {
+            beginRecording(target)
+            return
+        }
+        let editor = editorIdentity
+        pendingRecordingStart = Task { [weak self] in
+            await pendingCaptureSave.value
+            guard let self, !Task.isCancelled else { return }
+            pendingRecordingStart = nil
+            guard editor == editorIdentity, !statusIsError, !advancedBehavior.isAnyRecording else { return }
+            beginRecording(target)
+        }
+    }
+
+    private func beginRecording(_ target: CaptureTarget) {
+        switch target {
+        case .input: startInputRecording()
+        case .output: startOutputRecording()
+        case .shiftedOutput: startShiftedOutputRecording()
+        }
+    }
+
+    func toggleInputRecording() {
+        switchRecording(to: .input)
     }
 
     func toggleOutputRecording() {
-        if isRecordingOutput {
-            stopRecording()
-        } else {
-            // Stop input recording if active
-            if isRecordingInput || isRecordingShiftedOutput {
-                stopRecording()
-            }
-            startOutputRecording()
-        }
+        switchRecording(to: .output)
     }
 
     func toggleShiftedOutputRecording() {
-        if isRecordingShiftedOutput {
-            stopRecording()
-        } else {
-            if isRecordingInput || isRecordingOutput {
-                stopRecording()
-            }
-            startShiftedOutputRecording()
-        }
+        switchRecording(to: .shiftedOutput)
     }
 
     func toggleHoldRecording() {
@@ -416,7 +484,24 @@ class MapperViewModel {
         }
     }
 
+    /// Keep the tap editor stable until the queued save completes.
+    func deferMultiTapStart(_ count: Int) -> Bool {
+        if isRecordingOutput || isRecordingShiftedOutput { stopRecording() }
+        guard let pendingCaptureSave else { return false }
+        pendingRecordingStart?.cancel()
+        let editor = editorIdentity
+        pendingRecordingStart = Task { [weak self] in
+            await pendingCaptureSave.value
+            guard let self, !Task.isCancelled else { return }
+            pendingRecordingStart = nil
+            guard editorIdentity == editor, !statusIsError, !advancedBehavior.isAnyRecording else { return }
+            toggleMultiTapRecording(for: count)
+        }
+        return true
+    }
+
     func toggleDoubleTapRecording() {
+        if !isRecordingDoubleTap, deferMultiTapStart(2) { return }
         let previousMacro = macroBehavior
         // Clear macro if needed
         if macroBehavior?.isValid == true {
