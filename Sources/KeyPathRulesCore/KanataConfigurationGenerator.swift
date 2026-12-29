@@ -12,6 +12,7 @@ package struct KanataGenerationInputs: Sendable {
     let chordGroups: [ChordGroupConfig]
     let sequences: HandwrittenSequences
     let appSpecificKeys: Set<String>
+    let appKeymaps: [AppKeymap]
     let navigationKeyCodes: [UInt16]
 
     package init(
@@ -22,6 +23,7 @@ package struct KanataGenerationInputs: Sendable {
         chordGroups: [ChordGroupConfig] = [],
         sequences: HandwrittenSequences = .empty,
         appSpecificKeys: Set<String> = [],
+        appKeymaps: [AppKeymap] = [],
         navigationKeyCodes: [UInt16]
     ) {
         self.leaderKeyPreference = leaderKeyPreference
@@ -31,6 +33,7 @@ package struct KanataGenerationInputs: Sendable {
         self.chordGroups = chordGroups
         self.sequences = sequences
         self.appSpecificKeys = appSpecificKeys
+        self.appKeymaps = appKeymaps
         self.navigationKeyCodes = navigationKeyCodes
     }
 }
@@ -191,6 +194,11 @@ public struct KanataConfiguration: Sendable {
             // This enables the switch expression in keypath-apps.kbd to intercept the key
             let keyName = entry.sourceKey.lowercased()
             if appSpecificKeys.contains(keyName) {
+                // The include knows only the physical key. Render the same
+                // switch here when Everywhere resolves to a different action.
+                if entry.baseOutput != keyName, let routed = AppConfigGenerator.routedOutput(
+                    key: keyName, fallback: entry.baseOutput, keymaps: inputs.appKeymaps
+                ) { return routed }
                 return appSpecificAliasName(for: keyName)
             }
             return entry.baseOutput

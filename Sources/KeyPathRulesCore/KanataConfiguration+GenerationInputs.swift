@@ -10,6 +10,7 @@ package extension KanataGenerationInputs {
         chordGroups: [ChordGroupConfig] = [],
         sequences: HandwrittenSequences = .empty,
         appSpecificKeys: Set<String> = [],
+        appKeymaps: [AppKeymap] = [],
         physicalLayout: PhysicalLayout = .macBookUS
     ) {
         self.init(
@@ -19,7 +20,7 @@ package extension KanataGenerationInputs {
             deviceGenerationInput: deviceGenerationInput,
             chordGroups: chordGroups,
             sequences: sequences,
-            appSpecificKeys: appSpecificKeys,
+            appSpecificKeys: appSpecificKeys, appKeymaps: appKeymaps,
             navigationKeyCodes: physicalLayout.keys.map(\.keyCode).filter { $0 != PhysicalKey.unmappedKeyCode }
         )
     }
