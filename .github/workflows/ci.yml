@@ -598,6 +598,39 @@ jobs:
           echo "classifier=$CLASSIFIER docs_only=$DOCS_ONLY full=$FULL"
           [[ "$FULL" == success ]] || [[ "$CLASSIFIER" == success && "$DOCS_ONLY" == true ]]
 
+      # A status created after the PR workflow ran must still block the
+      # required check. The MERGE queue uses one two-parent commit per PR.
+      - name: Fetch queue history
+        if: github.event_name == 'merge_group'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          sparse-checkout: Scripts/codex-review-state.jq
+          sparse-checkout-cone-mode: false
+      - name: Recheck published Codex reviews before merge
+        if: github.event_name == 'merge_group'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.merge_group.base_sha }}
+        run: |
+          set -euo pipefail
+          validator=$(mktemp)
+          git cat-file blob f2f8d8d62811e20df3a6798f97a065f639a85c9a > "$validator"
+          merges=$(git rev-list --reverse --first-parent "$BASE_SHA..HEAD")
+          test -n "$merges"
+          while read -r merge; do
+            head=$(git rev-parse "$merge^2")
+            base=$(git merge-base "$BASE_SHA" "$head")
+            choice=$(git log -1 --format='%(trailers:key=KeyPath-Review,valueonly)' "$head")
+            required=false
+            if [[ "$choice" == Codex ]]; then required=true; fi
+            state=$(gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$head/statuses?per_page=100" |
+              jq -ers --argjson required "$required" --arg base "$base" -f "$validator")
+            echo "$head Codex review: $state"
+            [[ "$state" == absent || "$state" == success ]] || exit 1
+          done <<< "$merges"
+
   # On a dispatched load qualification quality-full is skipped, so this job
   # reports failure there by design; judge that run by its two test-full lanes.
   code-quality:

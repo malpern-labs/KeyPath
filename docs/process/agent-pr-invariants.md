@@ -26,6 +26,14 @@ What must be true at each phase boundary. The agent's job is to make these true 
 ## After Review Gate
 
 - [ ] `./Scripts/review-gate.sh` run against the branch diff
+- For a published Codex review include the exact commit trailer
+  `KeyPath-Review: Codex` (e.g. `git commit --trailer "KeyPath-Review: Codex"`).
+  The queue blocks a marked commit without a completed review. An unmarked
+  commit uses Claude and cannot start a late Codex publication.
+
+- [ ] For Codex, the maintainer published a passing `keypath/codex-review`
+      status on this exact head for its merge base before creating the PR.
+      Resolve findings and check the GitHub review job for either provider.
 - [ ] If `./Scripts/review-gate.sh` exits 2, PR records `remote review gate
       selected` and GitHub `claude-review` passes before merge
 - [ ] Do not report missing local review tools as a PR issue; exit 2 already
