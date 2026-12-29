@@ -91,6 +91,7 @@ extension OverlayMapperSection {
 
     /// Select a layer as the output action
     func selectLayerOutput(_ layer: String) {
+        guard viewModel.layerAssignmentInput != nil, viewModel.allowsUnscopedOutput(), viewModel.selectedDeviceCondition == nil else { return }
         if viewModel.outputPickerTarget == .hold {
             selectHeldLayer(layer)
             return
@@ -106,7 +107,10 @@ extension OverlayMapperSection {
 
         // Save the layer switch mapping
         if let manager = kanataViewModel?.underlyingManager, viewModel.inputKeyCode != nil {
+            let generation = viewModel.captureGeneration
+            let source = viewModel.currentLayer
             Task {
+                guard generation == viewModel.captureGeneration, source == viewModel.currentLayer else { return }
                 await saveLayerSwitchMapping(layer: layer, kanataManager: manager)
             }
         }
@@ -117,6 +121,7 @@ extension OverlayMapperSection {
         if !action.isEmpty {
             return KeycapActionLegend(trigger: .hold, action: KanataBehaviorRenderer.parseActionString(action))
         }
+        guard viewModel.canInheritPhysicalHold else { return nil }
         return viewModel.inputKeyCode.flatMap { layerKeyMap[$0] }?.actionLegends.first { $0.trigger == .hold }
     }
 
@@ -124,16 +129,13 @@ extension OverlayMapperSection {
         isSystemActionPickerOpen = false
         guard let manager = kanataViewModel?.underlyingManager, let keyCode = viewModel.inputKeyCode,
               !viewModel.isSaving else { return }
-        let input = OverlayKeyboardView.keyCodeToKanataName(keyCode)
+        guard let input = viewModel.layerAssignmentInput else { return }
         let source = RuleCollectionLayer(kanataName: viewModel.currentLayer)
         let target = RuleCollectionLayer(kanataName: name.lowercased())
-        let fallbackTap = layerKeyMap[keyCode]?.actionLegends.first { $0.trigger == .tap }?.action
-            ?? KanataBehaviorRenderer.parseActionString(
-                layerKeyMap[keyCode]?.outputKey ?? input
-            )
+        let fallbackTap = viewModel.layerFallbackTap(layerKeyMap[keyCode], input: input)
         guard viewModel.selectedAppCondition == nil, viewModel.selectedDeviceCondition == nil,
               let assignment = manager.rulesManager.prepareHoldLayerRemap(
-                  input: input, source: source, target: target, fallbackTap: fallbackTap
+                  input: input, source: source, target: target, fallbackTap: fallbackTap, ruleID: viewModel.presetRuleID
               )
         else {
             viewModel.statusMessage = String(localized: "This assignment needs to be changed before adding a layer to Hold.")
@@ -182,7 +184,8 @@ extension OverlayMapperSection {
     private func applyHoldLayerRemap(_ assignment: RuleCollectionsManager.HoldLayerRemap) {
         guard let manager = kanataViewModel?.underlyingManager, let keyCode = viewModel.inputKeyCode,
               !viewModel.isSaving,
-              OverlayKeyboardView.keyCodeToKanataName(keyCode) == assignment.rule.input,
+              viewModel.presetRuleID == nil || viewModel.presetRuleID == assignment.rule.id,
+              viewModel.matchesLayerInput(assignment.rule.input),
               RuleCollectionLayer(kanataName: viewModel.currentLayer) == assignment.rule.targetLayer
         else { return }
 
@@ -194,7 +197,7 @@ extension OverlayMapperSection {
             if let undo = result.undo {
                 onRemapApplied?(keyCode, assignment.rule.targetLayer.kanataName, undo, viewModel)
             }
-            guard viewModel.inputKeyCode == keyCode,
+            guard viewModel.matchesLayerInput(assignment.rule.input), viewModel.inputKeyCode == keyCode,
                   RuleCollectionLayer(kanataName: viewModel.currentLayer) == assignment.rule.targetLayer else { return }
             if result.saved {
                 viewModel.loadBehaviorFromExistingRule(kanataManager: manager)
@@ -213,18 +216,18 @@ extension OverlayMapperSection {
 
     /// Save a mapping that switches to a layer
     func saveLayerSwitchMapping(layer: String, kanataManager: RuntimeCoordinator) async {
-        guard let inputSeq = viewModel.inputKeyCode else { return }
-
-        let inputKey = OverlayKeyboardView.keyCodeToKanataName(inputSeq)
+        guard viewModel.layerAssignmentInput != nil, viewModel.allowsUnscopedOutput(), viewModel.selectedDeviceCondition == nil else { return }
+        guard let inputKey = viewModel.layerAssignmentInput else { return }
         let outputKanata = "(layer-switch \(layer))"
 
         let source = RuleCollectionLayer(kanataName: viewModel.currentLayer)
-        var customRule = kanataManager.makeCustomRule(input: inputKey, output: outputKanata, layer: source)
+        guard var customRule = viewModel.editingRule(kanataManager, input: inputKey, output: outputKanata, layer: source) else { return }
         customRule.notes = "Switch to \(layer) layer"
         customRule.shiftedOutput = nil
         viewModel.keepAddedBehavior(in: &customRule, kanataManager: kanataManager)
 
         let success = await kanataManager.saveCustomRule(customRule, skipReload: false)
+        guard viewModel.layerAssignmentInput == inputKey, RuleCollectionLayer(kanataName: viewModel.currentLayer) == source else { return }
         if success {
             viewModel.statusMessage = String(localized: "✓ Saved")
             SoundPlayer.shared.playSuccessSound()
@@ -267,7 +270,7 @@ extension OverlayMapperSection {
                             return
                         }
                         await viewModel.refreshAvailableLayers()
-                        guard viewModel.inputKeyCode == keyCode, viewModel.currentLayer == source,
+                        guard viewModel.layerAssignmentInput != nil, viewModel.inputKeyCode == keyCode, viewModel.currentLayer == source,
                               selectedBehaviorSlot == slot else { return }
                         selectLayerOutput(layer)
                     }

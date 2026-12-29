@@ -5,16 +5,14 @@ import SwiftUI
 extension OverlayMapperSection {
     // MARK: - Output-Type Picker (drill-down)
 
-    /// Fixed popover size. A stable frame is the whole point of the drill-down:
-    /// the picker swaps pages instead of growing in place, so the hoisted
-    /// window-anchored layer never has to re-measure or reposition mid-interaction
-    /// (which is what left the old inline-expand rows unresponsive).
+    /// Give app names room for two columns. Searching never changes the
+    /// popover frame. Short windows are capped by the popover host.
     private var outputPickerWidth: CGFloat {
-        280
+        viewModel.outputPickerPage == .launchApps ? 460 : 280
     }
 
     private var outputPickerHeight: CGFloat {
-        340
+        viewModel.outputPickerPage == .launchApps ? 400 : 340
     }
 
     /// Output-type picker. An iPhone-style drill-down: the root page lists the
@@ -47,7 +45,7 @@ extension OverlayMapperSection {
                 }
                 .transition(.move(edge: .trailing))
             case .launchApps:
-                outputPickerSubPage(title: String(localized: "Launch App")) {
+                outputPickerSubPage(title: String(localized: "Launch App"), scrolls: false) {
                     launchAppsExpandedContent
                 }
                 .transition(.move(edge: .trailing))
@@ -58,14 +56,9 @@ extension OverlayMapperSection {
                 .transition(.move(edge: .trailing))
             }
         }
-        .frame(width: outputPickerWidth, alignment: .top)
-        .windowAnchoredPopoverHeight(outputPickerHeight)
+        .windowAnchoredPopoverSize(width: outputPickerWidth, height: outputPickerHeight)
         .pickerPopoverChrome()
         .onAppear {
-            // Always open at the root list; the selected type is shown with a
-            // checkmark there, and a predictable entry point avoids surprising
-            // the user with a deep page on reopen.
-            viewModel.outputPickerPage = .root
             viewModel.launchAppSearchText = ""
             loadKnownApps()
         }
@@ -131,21 +124,15 @@ extension OverlayMapperSection {
         return selection
     }
 
-    /// Keystroke: an added row records its key; Tap goes back to the key itself.
+    /// Picking Keystroke starts a replacement. Only Reset deletes a mapping.
     private func chooseKeystroke() {
         isSystemActionPickerOpen = false
         let kind = viewModel.outputPickerTarget
-        if kind != .tap {
-            selectBehavior(kind)
-            toggleRecordingForCurrentSlot()
-            return
-        }
-        viewModel.selectedLayerOutput = nil
-        if viewModel.advancedBehavior.hasAdvancedConfig, let key = viewModel.inputSequence?.keys.first?.baseKey {
-            // Reverting deletes the whole rule, and Hold or multi-tap with it.
-            viewModel.selectOutputKeystroke(key)
+        selectBehavior(kind)
+        if kind == .tap {
+            viewModel.startPickedKeystroke()
         } else {
-            viewModel.revertToKeystroke()
+            toggleRecordingForCurrentSlot()
         }
     }
 
@@ -219,56 +206,60 @@ extension OverlayMapperSection {
                     viewModel.outputPickerPage = .launchApps
                 }
 
-                PopoverListDivider()
+                if viewModel.selectedAppCondition == nil {
+                    PopoverListDivider()
 
-                outputTypeLeafRow(
-                    title: String(localized: "Open URL"),
-                    icon: "link",
-                    isSelected: selection.url != nil,
-                    detail: selection.url.map { KeyMappingFormatter.extractDomain(from: $0) },
-                    accessibilityID: "overlay-mapper-output-url"
-                ) {
-                    isSystemActionPickerOpen = false
-                    viewModel.showURLInputDialog()
-                }
+                    outputTypeLeafRow(
+                        title: String(localized: "Open URL"),
+                        icon: "link",
+                        isSelected: selection.url != nil,
+                        detail: selection.url.map { KeyMappingFormatter.extractDomain(from: $0) },
+                        accessibilityID: "overlay-mapper-output-url"
+                    ) {
+                        isSystemActionPickerOpen = false
+                        viewModel.showURLInputDialog()
+                    }
 
-                PopoverListDivider()
+                    PopoverListDivider()
 
-                outputTypeLeafRow(
-                    title: String(localized: "Open Folder"),
-                    icon: "folder.fill",
-                    isSelected: selection.folder != nil,
-                    detail: selection.folder,
-                    accessibilityID: "overlay-mapper-output-folder"
-                ) {
-                    isSystemActionPickerOpen = false
-                    browseForFolder()
-                }
+                    outputTypeLeafRow(
+                        title: String(localized: "Open Folder"),
+                        icon: "folder.fill",
+                        isSelected: selection.folder != nil,
+                        detail: selection.folder,
+                        accessibilityID: "overlay-mapper-output-folder"
+                    ) {
+                        isSystemActionPickerOpen = false
+                        browseForFolder()
+                    }
 
-                PopoverListDivider()
+                    PopoverListDivider()
 
-                outputTypeLeafRow(
-                    title: String(localized: "Run Script"),
-                    icon: "terminal.fill",
-                    isSelected: selection.script != nil,
-                    detail: selection.script,
-                    accessibilityID: "overlay-mapper-output-script"
-                ) {
-                    isSystemActionPickerOpen = false
-                    browseForScript()
-                }
+                    outputTypeLeafRow(
+                        title: String(localized: "Run Script"),
+                        icon: "terminal.fill",
+                        isSelected: selection.script != nil,
+                        detail: selection.script,
+                        accessibilityID: "overlay-mapper-output-script"
+                    ) {
+                        isSystemActionPickerOpen = false
+                        browseForScript()
+                    }
 
-                PopoverListDivider()
+                    if viewModel.selectedDeviceCondition == nil, viewModel.layerAssignmentInput != nil {
+                        PopoverListDivider()
 
-                outputTypeNavRow(
-                    title: String(localized: "Go to Layer"),
-                    icon: "square.stack.3d.up",
-                    isSelected: selection.layer != nil,
-                    detail: selection.layer?.capitalized,
-                    accessibilityID: "overlay-mapper-output-go-to-layer"
-                ) {
-                    Task { await viewModel.refreshAvailableLayers() }
-                    viewModel.outputPickerPage = .layers
+                        outputTypeNavRow(
+                            title: String(localized: "Go to Layer"),
+                            icon: "square.stack.3d.up",
+                            isSelected: selection.layer != nil,
+                            detail: selection.layer?.capitalized,
+                            accessibilityID: "overlay-mapper-output-go-to-layer"
+                        ) {
+                            Task { await viewModel.refreshAvailableLayers() }
+                            viewModel.outputPickerPage = .layers
+                        }
+                    }
                 }
             }
             .padding(.vertical, 6)
@@ -284,6 +275,7 @@ extension OverlayMapperSection {
     /// `SystemActionGridView`); each row selects and closes the popover.
     private func outputPickerSubPage(
         title: String,
+        scrolls: Bool = true,
         @ViewBuilder content: () -> some View
     ) -> some View {
         VStack(spacing: 0) {
@@ -310,11 +302,14 @@ extension OverlayMapperSection {
 
             PopoverListDivider()
 
-            ScrollView {
+            if scrolls {
+                ScrollView {
+                    content().padding(.vertical, 4)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+            } else {
                 content()
-                    .padding(.vertical, 4)
             }
-            .scrollBounceBehavior(.basedOnSize)
         }
     }
 

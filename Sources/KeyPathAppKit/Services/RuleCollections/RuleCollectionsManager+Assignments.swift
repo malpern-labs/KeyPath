@@ -146,12 +146,13 @@ extension RuleCollectionsManager {
     }
 
     func prepareHoldLayerRemap(
-        input: String, source: RuleCollectionLayer, target: RuleCollectionLayer, fallbackTap: KeyAction
+        input: String, source: RuleCollectionLayer, target: RuleCollectionLayer, fallbackTap: KeyAction, ruleID: UUID? = nil
     ) -> HoldLayerRemap? {
         let hold = KeyAction.rawKanata("(layer-while-held \(target.kanataName))")
         guard target != .base, target != source, hold.heldLayerName == target.kanataName else { return nil }
 
         let previous = getCustomRule(forInput: input, layer: source)
+        guard ruleID == nil || previous?.id == ruleID else { return nil }
         // Keep disabled assignments available to re-enable from Settings.
         guard previous?.isEnabled != false else { return nil }
         let original = previous?.asKeyMapping()
