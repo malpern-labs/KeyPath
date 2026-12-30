@@ -1,4 +1,8 @@
+import ArgumentParser
 @testable import KeyPathAppKit
+@testable import KeyPathCLI
+@testable import KeyPathCLISupport
+import KeyPathCore
 import KeyPathRulesCore
 @preconcurrency import XCTest
 
@@ -10,7 +14,7 @@ final class CLIRuleAddIntegrationTests: XCTestCase {
     override func setUp() async throws {
         try await super.setUp()
         fixture = try CLIStoreFixture()
-        facade = RulesFacade(store: fixture.rules)
+        facade = RulesFacade(store: fixture.rules, isolatedGate: ConfigurationOperationGate())
     }
 
     override func tearDown() async throws {
@@ -18,6 +22,101 @@ final class CLIRuleAddIntegrationTests: XCTestCase {
         try fixture?.remove()
         fixture = nil
         try await super.tearDown()
+    }
+
+    func testRuleAddRejectsInvalidJSONValuesBeforeReplacement() async throws {
+        _ = try await facade.addRule(input: "f14", action: .keystroke(key: "a"))
+        let file = await fixture.rules.persistenceURL
+        let before = try Data(contentsOf: file)
+        let invalidBehaviors = [
+            #"{"tapDance":{"windowMs":200,"steps":[]}}"#,
+            #"{"tapDance":{"windowMs":65536,"steps":[{"label":"One","action":{"keystroke":{"key":"esc"}}}]}}"#,
+            #"{"tapDance":{"windowMs":200,"steps":[{"label":"One","action":{"keystroke":{"key":"notarealkey"}}}]}}"#,
+            #"{"macro":{"outputs":[],"source":"keys"}}"#,
+            #"{"macro":{"outputs":["notarealkey"],"source":"keys"}}"#,
+            #"{"chord":{"keys":["f14","f15"],"output":{"keystroke":{"key":"esc"}},"timeout":150}}"#,
+            #"{"dualRole":{"tapAction":{"keystroke":{"key":"a"}},"holdAction":{"keystroke":{"key":"lctl"}},"customTapKeys":["notarealkey"]}}"#,
+        ]
+        let cases = [["--action", #"{"keystroke":{"key":""}}"#]] + invalidBehaviors.map { ["esc", "--behavior", $0] }
+        for flags in [["--dry-run"], []] {
+            for args in cases {
+                let command = try RuleAdd.parse(["f14"] + args + ["--on-conflict", "replace", "--quiet"] + flags)
+                do {
+                    try await command.run(facade: facade) { XCTFail("Unexpected apply or hint") }
+                    XCTFail("Invalid JSON value replaced a rule: \(args)")
+                } catch let error as ExitCode { XCTAssertEqual(error.rawValue, 3) }
+                XCTAssertEqual(try Data(contentsOf: file), before)
+            }
+        }
+    }
+
+    func testRuleAddRejectsShiftedOutputWhenItWouldBeDiscarded() throws {
+        for flags in [["--dry-run"], []] {
+            for args in [["f14", "--tap", "esc", "--hold", "lctl"],
+                         ["f14", "--behavior", #"{"tapOrTapDance":{"_0":{"tap":{}}}}"#]]
+            {
+                XCTAssertThrowsError(try RuleAdd.parse(args + ["--shifted", "tab"] + flags))
+            }
+            XCTAssertNoThrow(try RuleAdd.parse(["f14", "esc", "--shifted", "tab"] + flags))
+        }
+    }
+
+    func testRuleAddPreviewRefusesTheSameLayerConflictAsWrite() async throws {
+        _ = try await facade.addRule(input: "f14", action: .keystroke(key: "a"))
+        let file = await fixture.rules.persistenceURL
+        let before = try Data(contentsOf: file)
+        for flags in [["--dry-run"], []] {
+            let command = try RuleAdd.parse(["f14", "b", "--layer", "nav", "--on-conflict", "replace", "--quiet"] + flags)
+            do {
+                try await command.run(facade: facade) { XCTFail("Unexpected apply or hint") }
+                XCTFail("Cross-layer replacement should conflict")
+            } catch let error as ExitCode { XCTAssertEqual(error.rawValue, 4) }
+            XCTAssertEqual(try Data(contentsOf: file), before)
+        }
+    }
+
+    func testRuleAddPreviewDoesNotWriteAnAcceptedReplacement() async throws {
+        _ = try await facade.addRule(input: "f14", action: .keystroke(key: "a"))
+        let file = await fixture.rules.persistenceURL
+        let before = try Data(contentsOf: file)
+        let command = try RuleAdd.parse(["f14", "b", "--on-conflict", "replace", "--quiet", "--dry-run"])
+        try await command.run(facade: facade) { XCTFail("Unexpected apply or hint") }
+        XCTAssertEqual(try Data(contentsOf: file), before)
+    }
+
+    func testRuleEnsureRetriesExplicitApplyWithoutRewriting() throws {
+        for args in [["f14", "a"], ["--from-file", "rules.json"]] {
+            XCTAssertTrue(try RuleEnsure.parse(args + ["--apply"]).shouldApplyOrHint(changed: false))
+            XCTAssertFalse(try RuleEnsure.parse(args).shouldApplyOrHint(changed: false))
+            XCTAssertFalse(try RuleEnsure.parse(args + ["--apply", "--dry-run"]).shouldApplyOrHint(changed: true))
+        }
+    }
+
+    func testUnchangedEnsureRetriesReloadAndPropagatesFailure() async throws {
+        actor Reload {
+            var attempts = 0
+            func fail() throws {
+                attempts += 1
+                throw CLIExitCode.serviceUnreachable.exitCode
+            }
+        }
+        let reload = Reload()
+        let store = fixture.rules
+        _ = try await facade.addSimpleRemap(input: "f14", output: "a")
+        let file = await store.persistenceURL
+        let before = try Data(contentsOf: file)
+        let batch = fixture.directory.appendingPathComponent("rules.json")
+        try Data(#"[{"input":"f14","output":"a"}]"#.utf8).write(to: batch)
+        for args in [["f14", "a"], ["--from-file", batch.path]] {
+            let command = try RuleEnsure.parse(args + ["--apply", "--quiet"])
+            do {
+                try await command.run(facade: facade) { try await reload.fail() }
+                XCTFail("A failed reload must reach the caller")
+            } catch let error as ExitCode { XCTAssertEqual(error.rawValue, 6) }
+            XCTAssertEqual(try Data(contentsOf: file), before)
+        }
+        let count = await reload.attempts
+        XCTAssertEqual(count, 2)
     }
 
     // MARK: - KeyAction JSON decoding (all 13 variants)
@@ -183,7 +282,7 @@ final class CLIRuleAddIntegrationTests: XCTestCase {
 
     func testAddRuleWithLaunchAppAction() async throws {
         let result = try await facade.addRule(
-            input: "f1",
+            input: "f13",
             action: .launchApp(name: "Safari", bundleId: "com.apple.Safari")
         )
         guard case let .created(detail) = result else {
@@ -196,8 +295,8 @@ final class CLIRuleAddIntegrationTests: XCTestCase {
     func testAddRuleWithMacroBehavior() async throws {
         let behavior = MappingBehavior.macro(MacroBehavior(text: "hello", source: .text))
         let result = try await facade.addRule(
-            input: "f2",
-            action: .keystroke(key: "f2"),
+            input: "f14",
+            action: .keystroke(key: "f14"),
             behavior: behavior
         )
         guard case let .created(detail) = result else {
@@ -211,26 +310,30 @@ final class CLIRuleAddIntegrationTests: XCTestCase {
         }
     }
 
-    func testAddRuleWithChordBehavior() async throws {
-        let behavior = MappingBehavior.chord(ChordBehavior(
-            keys: ["j", "k"],
-            output: .keystroke(key: "esc"),
-            timeout: 150
-        ))
-        let result = try await facade.addRule(
-            input: "j",
-            action: .keystroke(key: "j"),
-            behavior: behavior
-        )
-        guard case let .created(detail) = result else {
-            XCTFail("Expected .created")
-            return
-        }
-        if case let .chord(c) = detail.behavior {
-            XCTAssertEqual(c.keys, ["j", "k"])
-            XCTAssertEqual(c.timeout, 150)
-        } else {
-            XCTFail("Expected chord behavior")
+    func testSingleKeyChordAndShiftedMergeRefusedBeforeWriting() async throws {
+        let tap = KeyAction.keystroke(key: "a")
+        let role = DualRoleBehavior(tapAction: tap, holdAction: .keystroke(key: "lctl"))
+        _ = try await facade.addRule(input: "f14", action: tap, behavior: .dualRole(role))
+        let file = await fixture.rules.persistenceURL
+        let before = try Data(contentsOf: file)
+        let chord = ChordBehavior(keys: ["j", "k"], output: .keystroke(key: "esc"), timeout: 150)
+        for preview in [true, false] {
+            do {
+                _ = try await facade.addRule(input: "j", action: .keystroke(key: "j"), behavior: .chord(chord), dryRun: preview)
+                XCTFail("Single-key chord would generate an undefined alias")
+            } catch KeyPathError.configuration(.validationFailed) {}
+            XCTAssertEqual(try Data(contentsOf: file), before)
+            do {
+                _ = try await facade.addRule(input: "f14", action: .keystroke(key: "esc"), shiftedOutput: "tab", onConflict: .merge, dryRun: preview)
+                XCTFail("Merge would drop the supplied shifted output")
+            } catch KeyPathError.configuration(.validationFailed) {}
+            let flags = preview ? ["--dry-run"] : []
+            let command = try RuleAdd.parse(["f14", "esc", "--shifted", "tab", "--on-conflict", "merge", "--quiet"] + flags)
+            do {
+                try await command.run(facade: facade) { XCTFail("Unexpected apply or hint") }
+                XCTFail("CLI merge would drop the supplied shifted output")
+            } catch let error as ExitCode { XCTAssertEqual(error.rawValue, 3) }
+            XCTAssertEqual(try Data(contentsOf: file), before)
         }
     }
 
@@ -240,7 +343,6 @@ final class CLIRuleAddIntegrationTests: XCTestCase {
         _ = try await facade.addRule(
             input: "caps",
             action: .hyper,
-            shiftedOutput: "~",
             title: "Hyper Key",
             notes: "Makes caps into hyper",
             targetLayer: "base"
@@ -257,7 +359,7 @@ final class CLIRuleAddIntegrationTests: XCTestCase {
 
         XCTAssertEqual(decoded.input, "caps")
         XCTAssertEqual(decoded.action, .hyper)
-        XCTAssertEqual(decoded.shiftedOutput, "~")
+        XCTAssertNil(decoded.shiftedOutput)
         XCTAssertEqual(decoded.title, "Hyper Key")
         XCTAssertEqual(decoded.targetLayer, "base")
     }

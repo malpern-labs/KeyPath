@@ -1,6 +1,7 @@
 import ArgumentParser
 import Foundation
 import KeyPathCLISupport
+import KeyPathCore
 import KeyPathRulesCore
 
 struct RuleAdd: AsyncParsableCommand, PreviewsChanges, Sendable {
@@ -51,6 +52,9 @@ struct RuleAdd: AsyncParsableCommand, PreviewsChanges, Sendable {
         if (tap != nil) != (hold != nil) {
             throw ValidationError("--tap and --hold must be used together")
         }
+        if shifted != nil, tap != nil || behavior != nil {
+            throw ValidationError("--shifted cannot be combined with --tap/--hold or --behavior")
+        }
         let modeCount = [output != nil, action != nil, tap != nil].filter { $0 }.count
         if modeCount > 1 {
             throw ValidationError("Specify only one of: <output>, --action, or --tap/--hold")
@@ -63,14 +67,15 @@ struct RuleAdd: AsyncParsableCommand, PreviewsChanges, Sendable {
     mutating func run() async throws {
         let command = self
         try await CLIConfigurationOperation.run { operation in
-            try await command.run(operation: operation)
+            try await command.run(facade: operation.rules) {
+                try await applyConfigurationOrHint(apply: command.apply, context: command.globals.outputContext, facade: operation.config)
+            }
         }
     }
 
-    private func run(operation: CLIConfigurationOperation) async throws {
+    func run(facade: RulesFacade, applyOrHint: @Sendable () async throws -> Void) async throws {
         let ctx = globals.outputContext
         let validator = SimulatorFacade()
-        let rules = operation.rules
 
         guard validator.validateKey(input) != nil else {
             let error = CLIError.invalidKey(input, label: "input")
@@ -83,6 +88,11 @@ struct RuleAdd: AsyncParsableCommand, PreviewsChanges, Sendable {
 
         if let actionJSON = action {
             resolvedAction = try decodeAction(actionJSON, context: ctx)
+            guard !resolvedAction.isEmpty else {
+                let error = CLIError.validation("The --action key cannot be empty.")
+                CLIOutput.writeError(error, context: ctx)
+                throw error.code.exitCode
+            }
         } else if let tap, let hold {
             for (key, label) in [(tap, "tap"), (hold, "hold")] {
                 guard validator.validateKey(key) != nil else {
@@ -90,6 +100,14 @@ struct RuleAdd: AsyncParsableCommand, PreviewsChanges, Sendable {
                     CLIOutput.writeError(error, context: ctx)
                     throw error.code.exitCode
                 }
+            }
+            // The behavior initializer clamps non-positive values. Reject the raw CLI argument first.
+            do {
+                try EnsureSpec.validateTimeout(tapTimeout)
+            } catch {
+                let error = CLIError.validation("Invalid tap timeout.")
+                CLIOutput.writeError(error, context: ctx)
+                throw error.code.exitCode
             }
             resolvedAction = .keystroke(key: tap)
             resolvedBehavior = .dualRole(DualRoleBehavior(
@@ -105,7 +123,8 @@ struct RuleAdd: AsyncParsableCommand, PreviewsChanges, Sendable {
             }
             resolvedAction = .keystroke(key: output)
         } else {
-            resolvedAction = .empty
+            // Only a behavior-only request has no explicit action.
+            resolvedAction = .keystroke(key: input)
         }
 
         if let behaviorJSON = behavior {
@@ -119,36 +138,36 @@ struct RuleAdd: AsyncParsableCommand, PreviewsChanges, Sendable {
         case .merge: .merge
         }
 
-        if globals.dryRun {
-            let detail = CLIRuleDetail.dryRunPreview(
-                input: input,
-                action: resolvedAction.isEmpty ? nil : resolvedAction,
-                behavior: resolvedBehavior,
-                shiftedOutput: shifted,
-                title: title,
-                notes: notes,
-                targetLayer: layer
-            )
-            let dryResult = DryRunOutput(wouldCreate: true, rule: detail)
-            CLIOutput.write(dryResult, context: ctx) {
-                "Would create rule: \(input) → \(resolvedAction.displayName)"
-            }
-            return
-        }
-
-        let finalAction = resolvedAction.isEmpty ? .keystroke(key: input) : resolvedAction
-
         do {
-            let result = try await rules.addRule(
+            let result = try await facade.addRule(
                 input: input,
-                action: finalAction,
+                action: resolvedAction,
                 behavior: resolvedBehavior,
                 shiftedOutput: shifted,
                 title: title,
                 notes: notes,
                 targetLayer: layer,
-                onConflict: conflictStrategy
+                onConflict: conflictStrategy,
+                dryRun: globals.dryRun
             )
+
+            if globals.dryRun {
+                let preview: DryRunOutput = switch result {
+                case let .created(detail): .init(wouldCreate: true, status: "would-create", rule: detail)
+                case let .replaced(detail): .init(wouldCreate: false, status: "would-replace", rule: detail)
+                case let .merged(detail): .init(wouldCreate: false, status: "would-merge", rule: detail)
+                case .skipped: .init(wouldCreate: false, status: "would-skip", rule: nil)
+                }
+                CLIOutput.write(preview, context: ctx) {
+                    switch result {
+                    case let .created(detail): "Would create rule: \(input) → \(detail.action.displayName)"
+                    case let .replaced(detail): "Would replace rule: \(input) → \(detail.action.displayName)"
+                    case let .merged(detail): "Would merge rule: \(input) → \(detail.action.displayName)"
+                    case .skipped: "Would skip rule: \(input)"
+                    }
+                }
+                return
+            }
 
             CLIOutput.write(result, context: ctx) {
                 switch result {
@@ -162,6 +181,10 @@ struct RuleAdd: AsyncParsableCommand, PreviewsChanges, Sendable {
                     "Skipped: rule already exists for '\(input)'"
                 }
             }
+        } catch let KeyPathError.configuration(.validationFailed(errors)) {
+            let error = CLIError.validation(errors.joined(separator: " "))
+            CLIOutput.writeError(error, context: ctx)
+            throw error.code.exitCode
         } catch let mergeErr as CLIMergeError {
             let error = CLIError.conflict(
                 mergeErr.description,
@@ -177,16 +200,18 @@ struct RuleAdd: AsyncParsableCommand, PreviewsChanges, Sendable {
             )
             CLIOutput.writeError(error, context: ctx)
             throw CLIExitCode.conflict.exitCode
-        } catch is CLIConflictError {
+        } catch let conflict as CLIConflictError {
             let error = CLIError.conflict(
-                "Rule already exists for '\(input)'",
-                hint: "Use --on-conflict=replace to overwrite, --on-conflict=skip to no-op, or --on-conflict=merge to combine"
+                conflict.description,
+                hint: conflict.ambiguous
+                    ? "Use a canonical key name and check the existing layer and rules. Nothing was written."
+                    : "Use --on-conflict=replace to overwrite, --on-conflict=skip to no-op, or --on-conflict=merge to combine"
             )
             CLIOutput.writeError(error, context: ctx)
             throw CLIExitCode.conflict.exitCode
         }
 
-        try await applyConfigurationOrHint(apply: apply, context: ctx, facade: operation.config)
+        try await applyOrHint()
     }
 
     private func decodeAction(_ json: String, context: OutputContext) throws -> KeyAction {
@@ -230,5 +255,6 @@ struct RuleAdd: AsyncParsableCommand, PreviewsChanges, Sendable {
 
 private struct DryRunOutput: Codable {
     let wouldCreate: Bool
-    let rule: CLIRuleDetail
+    let status: String
+    let rule: CLIRuleDetail?
 }

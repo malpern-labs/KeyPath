@@ -1087,11 +1087,7 @@ public final class ConfigurationService {
             AppLogger.shared.log("🔧 [ConfigService]   Custom collection \(i): '\(coll.name)' (enabled: \(coll.isEnabled), layer: \(coll.targetLayer)) mappings: [\(mappingStrs)]")
         }
         let allCollections = customRuleCollections + ruleCollections
-        // Neovim Terminal is an app-scoped educational reference and should not
-        // emit global deflayer mappings that conflict with regular nav rules.
-        let collectionsForConfig = allCollections.filter {
-            $0.id != RuleCollectionIdentifier.neovimTerminal
-        }
+        let collectionsForConfig = Self.globalCollections(allCollections)
         if collectionsForConfig.count != allCollections.count {
             AppLogger.shared.log(
                 "🔧 [ConfigService] Excluding Neovim Terminal reference mappings from generated config"
@@ -1475,6 +1471,16 @@ extension ConfigurationService {
                     returning: contents.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 )
             }
+        }
+    }
+}
+
+extension ConfigurationService {
+    nonisolated static func globalCollections(_ allCollections: [RuleCollection]) -> [RuleCollection] {
+        // Neovim Terminal is an app-scoped educational reference and should not
+        // emit global deflayer mappings that conflict with regular nav rules.
+        allCollections.filter {
+            $0.id != RuleCollectionIdentifier.neovimTerminal
         }
     }
 }

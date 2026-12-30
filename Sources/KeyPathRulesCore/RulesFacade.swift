@@ -3,58 +3,129 @@ import KeyPathCore
 
 public struct RulesFacade: Sendable {
     private let store: CustomRulesStore
+    private var isolatedGate: ConfigurationOperationGate?
     private let admission: (gate: ConfigurationOperationGate, permit: ConfigurationOperationGate.Permit)?
-    /// Loads the rule collections the generated config will be built from.
-    ///
-    /// Only the CLI-operation path supplies this. A custom rule can collide with a
-    /// key an *enabled collection* already claims (its mappings, or its momentary
-    /// layer activator), and `ConfigurationService.generateConfiguration` refuses to
-    /// generate at all in that case. Without this loader `addRule` only sees other
-    /// custom rules, so it happily persists a rule that every later `apply` will
-    /// reject — the rule is reported as created, never takes effect, and poisons
-    /// the store until it is removed by hand.
-    private let collectionLoader: (@Sendable () async -> [RuleCollection])?
+    /// All writers use the collections next to their own rules unless a test supplies them.
+    private let collectionLoader: @Sendable () async throws -> [RuleCollection]
+
+    private static func collectionLoader(for store: CustomRulesStore) -> @Sendable () async throws -> [RuleCollection] {
+        {
+            let directory = await store.persistenceURL.deletingLastPathComponent()
+            return try await RuleCollectionStore(fileURL: directory.appendingPathComponent("RuleCollections.json")).loadCollectionsForEditing()
+        }
+    }
 
     public init() {
         store = .shared
         admission = nil
-        collectionLoader = nil
+        collectionLoader = Self.collectionLoader(for: store)
     }
 
     package init(configDirectory: URL, gate: ConfigurationOperationGate, permit: ConfigurationOperationGate.Permit) {
         store = CustomRulesStore(fileURL: configDirectory.appendingPathComponent("CustomRules.json"))
         admission = (gate, permit)
-        let collectionStore = RuleCollectionStore(
-            fileURL: configDirectory.appendingPathComponent("RuleCollections.json")
-        )
-        collectionLoader = { await collectionStore.loadCollections() }
+        collectionLoader = Self.collectionLoader(for: store)
     }
 
-    package init(store: CustomRulesStore) {
+    package init(store: CustomRulesStore, isolatedGate: ConfigurationOperationGate? = nil) {
+        self.isolatedGate = isolatedGate
         self.store = store
         admission = nil
-        collectionLoader = nil
+        collectionLoader = Self.collectionLoader(for: store)
     }
 
-    package init(store: CustomRulesStore, collectionLoader: @escaping @Sendable () async -> [RuleCollection]) {
+    package init(store: CustomRulesStore, isolatedGate: ConfigurationOperationGate? = nil, collectionLoader: @escaping @Sendable () async throws -> [RuleCollection]) {
+        self.isolatedGate = isolatedGate
         self.store = store
         admission = nil
         self.collectionLoader = collectionLoader
     }
 
-    /// Conflicts that `rules` introduce against the enabled collections, relative to
-    /// `baselineRules`. Pre-existing conflicts between collections are subtracted so a
-    /// store that is already in a bad state does not block an unrelated rule.
+    /// Editing requires a single unambiguous record, including disabled rules.
+    /// Refuse when admission recognizes an alias the store cannot address.
+    private static func editIndex(for input: String, layer: RuleCollectionLayer, in rules: [CustomRule]) throws -> Int? {
+        let key = AdmissionEngine.bindingInput(input)
+        let normalized = AdmissionEngine.bindingInput(CustomRuleValidator.normalizeKey(input))
+        guard normalized == key, KanataKeyConverter.isSameKey(input, key) else { throw CLIConflictError(input: input, ambiguous: true) }
+        var index: Int?
+        for (i, rule) in rules.enumerated() {
+            let sameBinding = AdmissionEngine.bindingInput(rule.input) == key
+            let sameAlias = AdmissionEngine.bindingInput(CustomRuleValidator.normalizeKey(rule.input)) == key
+            guard sameBinding == sameAlias, sameBinding == rule.isForKey(input) else { throw CLIConflictError(input: input, ambiguous: true) }
+            if sameBinding {
+                guard index == nil, rule.targetLayer == layer else { throw CLIConflictError(input: input, ambiguous: true) }
+                index = i
+            }
+        }
+        return index
+    }
+
+    /// Validate the final rule, including any values inherited by a merge.
+    private static func validateEdit(_ edited: CustomRule) throws {
+        let layer = edited.targetLayer.kanataName
+        guard !layer.isEmpty, !SequenceDefinition.isPathLayer(layer),
+              layer.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") })
+        else {
+            throw KeyPathError.configuration(.validationFailed(errors: ["Invalid or reserved layer name."]))
+        }
+        if let shifted = edited.shiftedOutput {
+            guard edited.behavior == nil, case .keystroke = edited.action else {
+                throw KeyPathError.configuration(.validationFailed(errors: ["Shifted output requires a simple keystroke."]))
+            }
+            try EnsureSpec.validateKeys([shifted])
+        }
+        var outputs = [edited.action]
+        switch edited.behavior {
+        case let .dualRole(dual):
+            guard dual.isValid else {
+                throw KeyPathError.configuration(.validationFailed(errors: ["Invalid tap-hold behavior."]))
+            }
+            try EnsureSpec.validateTimeout(dual.tapTimeout)
+            try EnsureSpec.validateTimeout(dual.holdTimeout)
+            if let idle = dual.requirePriorIdleOverrideMs, idle != 0 { try EnsureSpec.validateTimeout(idle) }
+            try EnsureSpec.validateKeys(dual.customTapKeys)
+            outputs += [dual.tapAction, dual.holdAction]
+        case let .tapOrTapDance(.tapDance(dance)):
+            guard dance.isValid else {
+                throw KeyPathError.configuration(.validationFailed(errors: ["Tap dance needs a positive window and a non-empty step."]))
+            }
+            try EnsureSpec.validateTimeout(dance.windowMs)
+            outputs += dance.steps.map(\.action)
+        case let .macro(macro):
+            guard macro.isValid else {
+                throw KeyPathError.configuration(.validationFailed(errors: macro.validationErrors))
+            }
+            if macro.source == .keys { try EnsureSpec.validateKeys(macro.outputs) }
+        case .chord:
+            throw KeyPathError.configuration(.validationFailed(errors: ["A chord requires multiple input keys. Use the Rules editor."]))
+        case .tapOrTapDance(.tap), nil:
+            break
+        }
+        try EnsureSpec.validateKeys([AdmissionEngine.bindingInput(edited.input)] + outputs.compactMap {
+            if case let .keystroke(key) = $0 { return key }
+            return nil
+        })
+    }
+
+    /// Subtract only unrelated conflicts. Even a same-title replacement must
+    /// recheck its slot, so leave the edited record out of the baseline.
     private func collectionConflicts(
-        adding rules: [CustomRule], baseline baselineRules: [CustomRule]
-    ) async -> [KeyPathError.MappingConflictInfo] {
-        guard let collectionLoader else { return [] }
-        let collections = await collectionLoader()
+        in rules: [CustomRule], editedIndex: Int
+    ) async throws -> [KeyPathError.MappingConflictInfo] {
+        try Self.validateEdit(rules[editedIndex])
+        let loaded = try await collectionLoader()
+        let current = isolatedGate != nil ? LeaderKeyPreference.default : LeaderKeyPreference(persistedData: RecoverableRuleWrite.PreferenceDefaults.canonical
+            .data(forKey: RecoverableRuleWrite.PreferenceRole.leader.key))
+        let leader = LeaderKeyPreference.reconciled(from: loaded, current: current) ?? current
+        // Reconciliation saves the preference alone. Stored activators still claim their keys on reload.
+        let collections = ConfigurationService.globalCollections(loaded)
         // Custom rules first, exactly as generateConfiguration orders them.
-        let after = AdmissionEngine.mappingConflicts(in: rules.asRuleCollections() + collections)
+        let after = AdmissionEngine.mappingConflicts(in: rules.asRuleCollections() + collections, leaderKey: leader)
         guard !after.isEmpty else { return [] }
+        var baselineRules = rules
+        baselineRules.remove(at: editedIndex)
         let before = Set(
-            AdmissionEngine.mappingConflicts(in: baselineRules.asRuleCollections() + collections).map(\.description)
+            AdmissionEngine.mappingConflicts(in: baselineRules.asRuleCollections() + collections, leaderKey: leader).map(\.description)
         )
         return after.filter { !before.contains($0.description) }
     }
@@ -62,14 +133,12 @@ public struct RulesFacade: Sendable {
     private func withMutation<Result: Sendable>(
         _ body: @Sendable () async throws -> Result
     ) async throws -> Result {
-        if let admission {
-            return try await admission.gate.withOperation(using: admission.permit) { _ in
-                try await body()
-            }
-        }
         let directory = await store.persistenceURL.deletingLastPathComponent()
-        let gate = ConfigurationOperationGate(configurationDirectory: directory)
-        return try await gate.withOperation { _ in try await body() }
+        let gate = admission?.gate ?? isolatedGate ?? ConfigurationOperationGate(configurationDirectory: directory)
+        return try await gate.withOperation(using: admission?.permit) { _ in
+            try RecoverableRuleWrite.requireCommittedCustomRules(in: directory)
+            return try await body()
+        }
     }
 
     public func loadCustomRules() async -> [CLICustomRule] {
@@ -94,35 +163,55 @@ public struct RulesFacade: Sendable {
 
     @discardableResult
     public func addSimpleRemap(input: String, output: String) async throws -> Bool {
-        try await withMutation {
-            var rules = await store.loadRules()
-            let hadExisting = rules.contains { $0.isForKey(input) }
-            rules.removeAll { $0.isForKey(input) }
-            let rule = CustomRule(input: input, action: .keystroke(key: output))
-            rules.append(rule)
-            try await store.saveRules(rules)
-            return hadExisting
-        }
+        try await ensureRules([.init(input: input, output: output)], dryRun: false).first != .created
     }
 
     @discardableResult
     public func addTapHoldRemap(input: String, tap: String, hold: String, timeout: Int = 200) async throws -> Bool {
+        try await ensureRules([.init(input: input, output: tap, hold: hold, timeout: timeout)], dryRun: false).first != .created
+    }
+
+    package enum EnsureChange: Sendable { case created, updated, unchanged }
+
+    package func ensureRules(_ specs: [EnsureSpec], dryRun: Bool) async throws -> [EnsureChange] {
         try await withMutation {
-            var rules = await store.loadRules()
-            let hadExisting = rules.contains { $0.isForKey(input) }
-            rules.removeAll { $0.isForKey(input) }
-            let rule = CustomRule(
-                input: input,
-                action: .keystroke(key: tap),
-                behavior: .dualRole(DualRoleBehavior(
-                    tapAction: .keystroke(key: tap),
-                    holdAction: .keystroke(key: hold),
-                    tapTimeout: timeout
-                ))
-            )
-            rules.append(rule)
-            try await store.saveRules(rules)
-            return hadExisting
+            var rules = try await store.loadForMutation()
+            var changes: [EnsureChange] = []
+            var seen = Set<String>()
+            for spec in specs {
+                try spec.validate()
+                let action = KeyAction.keystroke(key: spec.output)
+                let behavior = spec.hold.map { MappingBehavior.dualRole(DualRoleBehavior(
+                    tapAction: action, holdAction: .keystroke(key: $0), tapTimeout: spec.timeout
+                )) }
+                let index = try Self.editIndex(for: spec.input, layer: .base, in: rules) ?? rules.endIndex
+                if index < rules.endIndex {
+                    let prior = rules[index]
+                    guard prior.deviceOverrides == nil, prior.shiftedOutput == nil, prior.packSource == nil,
+                          prior.behavior == nil || prior.behavior == behavior
+                    else {
+                        throw CLIConflictError(input: spec.input)
+                    }
+                    rules[index].action = action
+                    rules[index].behavior = behavior
+                    rules[index].isEnabled = true
+                    changes.append(prior == rules[index] ? .unchanged : .updated)
+                } else {
+                    rules.append(CustomRule(input: spec.input, action: action, behavior: behavior))
+                    changes.append(.created)
+                }
+                guard seen.insert(AdmissionEngine.bindingInput(spec.input)).inserted || changes.last == .unchanged else {
+                    throw CLIConflictError(input: spec.input)
+                }
+                let conflicts = try await collectionConflicts(in: rules, editedIndex: index)
+                guard conflicts.isEmpty else {
+                    throw CLICollectionConflictError(input: spec.input, conflicts: conflicts, ruleName: rules[index].displayTitle)
+                }
+            }
+            if !dryRun, changes.contains(where: { $0 != .unchanged }) {
+                try await store.saveRules(rules)
+            }
+            return changes
         }
     }
 
@@ -135,13 +224,16 @@ public struct RulesFacade: Sendable {
         notes: String? = nil,
         targetLayer: String? = nil,
         deviceOverrides: [DeviceKeyOverride]? = nil,
-        onConflict: CLIConflictStrategy = .fail
+        onConflict: CLIConflictStrategy = .fail,
+        dryRun: Bool = false
     ) async throws -> RuleAddResult {
-        try await withMutation {
-            var rules = await store.loadRules()
-            let baseline = rules
-            let existingIndex = rules.firstIndex(where: { $0.isForKey(input) })
-
+        if shiftedOutput != nil, onConflict == .merge {
+            throw KeyPathError.configuration(.validationFailed(errors: ["--shifted cannot be combined with --on-conflict merge."]))
+        }
+        return try await withMutation {
+            var rules = try await store.loadForMutation()
+            let layer = RuleCollectionLayer(kanataName: (targetLayer ?? "base").lowercased())
+            let existingIndex = try Self.editIndex(for: input, layer: layer, in: rules)
             if let existingIndex {
                 switch onConflict {
                 case .fail:
@@ -149,26 +241,20 @@ public struct RulesFacade: Sendable {
                 case .skip:
                     return .skipped
                 case .replace:
-                    rules.removeAll { $0.isForKey(input) }
+                    rules.remove(at: existingIndex)
                 case .merge:
                     let existing = rules[existingIndex]
                     let merged = try Self.mergeRules(existing: existing, newAction: action, newBehavior: behavior)
                     rules[existingIndex] = merged
-                    let conflicts = await collectionConflicts(adding: rules, baseline: baseline)
+                    let conflicts = try await collectionConflicts(in: rules, editedIndex: existingIndex)
                     if !conflicts.isEmpty {
                         throw CLICollectionConflictError(
                             input: input, conflicts: conflicts, ruleName: merged.displayTitle
                         )
                     }
-                    try await store.saveRules(rules)
+                    if !dryRun { try await store.saveRules(rules) }
                     return .merged(CLIRuleDetail(from: merged))
                 }
-            }
-
-            let layer: RuleCollectionLayer = if let targetLayer {
-                Self.parseLayer(targetLayer)
-            } else {
-                .base
             }
 
             let rule = CustomRule(
@@ -187,7 +273,7 @@ public struct RulesFacade: Sendable {
             // rule: config generation refuses the whole file rather than silently
             // picking a winner. Refuse here, before anything is written, so the CLI
             // never reports a rule as created that can never be applied.
-            let conflicts = await collectionConflicts(adding: rules, baseline: baseline)
+            let conflicts = try await collectionConflicts(in: rules, editedIndex: rules.count - 1)
             if !conflicts.isEmpty {
                 if onConflict == .skip {
                     return .skipped
@@ -197,7 +283,7 @@ public struct RulesFacade: Sendable {
                 )
             }
 
-            try await store.saveRules(rules)
+            if !dryRun { try await store.saveRules(rules) }
 
             let detail = CLIRuleDetail(from: rule)
             return existingIndex != nil ? .replaced(detail) : .created(detail)
@@ -246,14 +332,6 @@ public struct RulesFacade: Sendable {
             rules[index].isEnabled = false
             try await store.saveRules(rules)
             return rules[index].displayTitle
-        }
-    }
-
-    static func parseLayer(_ name: String) -> RuleCollectionLayer {
-        switch name.lowercased() {
-        case "base": .base
-        case "nav", "navigation": .navigation
-        default: .custom(name)
         }
     }
 
@@ -381,8 +459,10 @@ public struct CLIMergeError: Error, CustomStringConvertible {
 
 public struct CLIConflictError: Error, CustomStringConvertible {
     public let input: String
+    package var ambiguous = false
     public var description: String {
-        "Rule already exists for '\(input)'"
+        if ambiguous { return "Cannot identify a unique key and layer for '\(input)'" }
+        return "Rule already exists for '\(input)'"
     }
 }
 
@@ -418,5 +498,52 @@ public struct CLICollectionConflictError: Error, CustomStringConvertible {
 
     public var description: String {
         "Key '\(input)' is already used by \(collectionNames.joined(separator: ", "))"
+    }
+}
+
+package struct EnsureSpec: Codable, Sendable {
+    package let input: String
+    package let output: String
+    package let hold: String?
+    package let timeout: Int
+
+    fileprivate func validate() throws {
+        try Self.validateKeys([input, output, hold].compactMap { $0 })
+        if hold != nil { try Self.validateTimeout(timeout) }
+    }
+
+    package static func validateTimeout(_ timeout: Int) throws {
+        guard (1 ... 65535).contains(timeout) else {
+            throw KeyPathError.configuration(.validationFailed(errors: ["Invalid timeout."]))
+        }
+    }
+
+    fileprivate static func validateKeys(_ keys: [String]) throws {
+        for key in keys {
+            guard !key.isEmpty, key.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }),
+                  KanataKeyConverter.convertToKanataKey(key) == key,
+                  KanataKeyConverter.convertToKanataSequence(key) == key,
+                  CustomRuleValidator.validKanataKeys.contains(key),
+                  BackendCapabilityProfile.shared.knowsKey(key) != false,
+                  key == "caps" || BackendCapabilityProfile.shared.canEmit(kanataKey: key)
+            else {
+                throw KeyPathError.configuration(.validationFailed(errors: ["Use a supported canonical key name: \(key)"]))
+            }
+        }
+    }
+
+    package init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        try self.init(input: values.decode(String.self, forKey: .input),
+                      output: values.decode(String.self, forKey: .output),
+                      hold: values.decodeIfPresent(String.self, forKey: .hold),
+                      timeout: values.decodeIfPresent(Int.self, forKey: .timeout) ?? 200)
+    }
+
+    package init(input: String, output: String, hold: String? = nil, timeout: Int = 200) {
+        self.input = input
+        self.output = output
+        self.hold = hold
+        self.timeout = timeout
     }
 }

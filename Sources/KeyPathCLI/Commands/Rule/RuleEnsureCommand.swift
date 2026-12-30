@@ -1,6 +1,7 @@
 import ArgumentParser
 import Foundation
 import KeyPathCLISupport
+import KeyPathCore
 import KeyPathRulesCore
 
 struct RuleEnsure: AsyncParsableCommand, PreviewsChanges, Sendable {
@@ -32,16 +33,17 @@ struct RuleEnsure: AsyncParsableCommand, PreviewsChanges, Sendable {
     mutating func run() async throws {
         let command = self
         try await CLIConfigurationOperation.run { operation in
-            try await command.run(operation: operation)
+            try await command.run(facade: operation.rules) {
+                try await applyConfigurationOrHint(apply: command.apply, context: command.globals.outputContext, facade: operation.config)
+            }
         }
     }
 
-    private func run(operation: CLIConfigurationOperation) async throws {
+    func run(facade: RulesFacade, applyOrHint: @Sendable () async throws -> Void) async throws {
         let ctx = globals.outputContext
-        let facade = operation.rules
 
         if let fromFile {
-            try await runBatch(file: fromFile, facade: facade, ctx: ctx, operation: operation)
+            try await runBatch(file: fromFile, facade: facade, ctx: ctx, applyOrHint: applyOrHint)
         } else {
             guard let input, let output else {
                 let error = CLIError.validation(
@@ -52,7 +54,8 @@ struct RuleEnsure: AsyncParsableCommand, PreviewsChanges, Sendable {
                 throw error.code.exitCode
             }
             let spec = EnsureSpec(input: input, output: output, hold: hold, timeout: tapTimeout)
-            let result = try await ensureOne(spec: spec, facade: facade, dryRun: globals.dryRun)
+            let rows = try await ensure([spec], facade: facade)
+            let result = rows[0]
 
             CLIOutput.write(result, context: ctx) {
                 switch result.action {
@@ -71,13 +74,13 @@ struct RuleEnsure: AsyncParsableCommand, PreviewsChanges, Sendable {
                 }
             }
 
-            if result.action == "created" || result.action == "updated" {
-                try await applyConfigurationOrHint(apply: apply, context: ctx, facade: operation.config)
+            if shouldApplyOrHint(changed: result.action != "unchanged") {
+                try await applyOrHint()
             }
         }
     }
 
-    private func runBatch(file: String, facade: RulesFacade, ctx: OutputContext, operation: CLIConfigurationOperation) async throws {
+    private func runBatch(file: String, facade: RulesFacade, ctx: OutputContext, applyOrHint: @Sendable () async throws -> Void) async throws {
         let path = (file as NSString).expandingTildeInPath
         guard let data = FileManager.default.contents(atPath: path) else {
             let error = CLIError.validation("Cannot read file: '\(file)'")
@@ -97,11 +100,7 @@ struct RuleEnsure: AsyncParsableCommand, PreviewsChanges, Sendable {
             throw cliError.code.exitCode
         }
 
-        var results: [CLIEnsureResult] = []
-        for spec in specs {
-            let result = try await ensureOne(spec: spec, facade: facade, dryRun: globals.dryRun)
-            results.append(result)
-        }
+        let results = try await ensure(specs, facade: facade)
 
         let batchResult = CLIBatchEnsureResult(
             total: results.count,
@@ -127,62 +126,44 @@ struct RuleEnsure: AsyncParsableCommand, PreviewsChanges, Sendable {
             return lines.joined(separator: "\n")
         }
 
-        let hadChanges = results.contains { $0.action == "created" || $0.action == "updated" }
-        if hadChanges {
-            try await applyConfigurationOrHint(apply: apply, context: ctx, facade: operation.config)
+        if !results.isEmpty, shouldApplyOrHint(changed: batchResult.unchanged != results.count) {
+            try await applyOrHint()
         }
     }
 
-    private func ensureOne(spec: EnsureSpec, facade: RulesFacade, dryRun: Bool) async throws -> CLIEnsureResult {
-        let existing = await facade.showRule(input: spec.input)
+    /// A previous save may have succeeded while its reload failed.
+    func shouldApplyOrHint(changed: Bool) -> Bool {
+        !globals.dryRun && (apply || changed)
+    }
 
-        let matchesDesired: Bool = if let existing {
-            if let hold = spec.hold {
-                if case let .dualRole(dr) = existing.behavior {
-                    existing.action.outputString == spec.output
-                        && dr.holdActionString == hold
-                        && dr.tapTimeout == spec.timeout
-                } else {
-                    false
-                }
-            } else {
-                existing.action.outputString == spec.output && existing.behavior == nil
+    private func ensure(_ specs: [EnsureSpec], facade: RulesFacade) async throws -> [CLIEnsureResult] {
+        let edit: [RulesFacade.EnsureChange]
+        do {
+            edit = try await facade.ensureRules(specs, dryRun: globals.dryRun)
+        } catch let KeyPathError.configuration(.validationFailed(errors)) {
+            let error = CLIError.validation(errors.joined(separator: " "))
+            CLIOutput.writeError(error, context: globals.outputContext)
+            throw error.code.exitCode
+        } catch let conflict as CLICollectionConflictError {
+            let error = CLIError.conflict(conflict.description, hint: "Choose another key or disable the owning collection. Nothing was written.", details: [conflict.explanation])
+            CLIOutput.writeError(error, context: globals.outputContext)
+            throw CLIExitCode.conflict.exitCode
+        } catch let conflict as CLIConflictError {
+            let error = CLIError.conflict(
+                conflict.description,
+                hint: "Check the key spelling, layer, duplicate rules, shifted actions, device overrides, pack ownership or advanced behavior. Nothing was written."
+            )
+            CLIOutput.writeError(error, context: globals.outputContext)
+            throw CLIExitCode.conflict.exitCode
+        }
+        return zip(specs, edit).map { spec, change in
+            let action = switch change {
+            case .created: globals.dryRun ? "would-create" : "created"
+            case .updated: globals.dryRun ? "would-update" : "updated"
+            case .unchanged: "unchanged"
             }
-        } else {
-            false
-        }
-
-        if matchesDesired {
-            return CLIEnsureResult(input: spec.input, output: spec.output, action: "unchanged")
-        }
-
-        if dryRun {
-            let action = existing != nil ? "would-update" : "would-create"
             return CLIEnsureResult(input: spec.input, output: spec.output, action: action)
         }
-
-        if let hold = spec.hold {
-            _ = try await facade.addTapHoldRemap(input: spec.input, tap: spec.output, hold: hold, timeout: spec.timeout)
-        } else {
-            _ = try await facade.addSimpleRemap(input: spec.input, output: spec.output)
-        }
-
-        let action = existing != nil ? "updated" : "created"
-        return CLIEnsureResult(input: spec.input, output: spec.output, action: action)
-    }
-}
-
-struct EnsureSpec: Codable {
-    let input: String
-    let output: String
-    let hold: String?
-    let timeout: Int
-
-    init(input: String, output: String, hold: String? = nil, timeout: Int = 200) {
-        self.input = input
-        self.output = output
-        self.hold = hold
-        self.timeout = timeout
     }
 }
 

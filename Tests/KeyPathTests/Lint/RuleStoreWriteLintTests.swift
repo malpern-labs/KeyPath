@@ -26,13 +26,12 @@ final class RuleStoreWriteLintTests: XCTestCase {
         public func addRule(input: String, action: KeyAction, behavior: MappingBehavior? = nil,
             shiftedOutput: String? = nil, title: String? = nil, notes: String? = nil,
             targetLayer: String? = nil, deviceOverrides: [DeviceKeyOverride]? = nil,
-            onConflict: CLIConflictStrategy = .fail) async throws -> RuleAddResult
+            onConflict: CLIConflictStrategy = .fail, dryRun: Bool = false) async throws -> RuleAddResult
         """, "saveRules")
         let reset = "func resetToDefaultConfig() async throws"
         return [
             "Sources/KeyPathRulesCore/RulesFacade.swift": [
-                "public func addSimpleRemap(input: String, output: String) async throws -> Bool",
-                "public func addTapHoldRemap(input: String, tap: String, hold: String, timeout: Int = 200) async throws -> Bool",
+                "package func ensureRules(_ specs: [EnsureSpec], dryRun: Bool) async throws -> [EnsureChange]",
                 "public func removeRemap(input: String) async throws -> Bool",
                 "public func enableRule(input: String) async throws -> String?",
                 "public func disableRule(input: String) async throws -> String?"

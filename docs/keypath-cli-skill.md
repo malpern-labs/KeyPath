@@ -83,6 +83,23 @@ keypath-cli rule ensure <input> <output> [--hold <hold>] --apply  # Idempotent: 
 keypath-cli rule ensure --from-file rules.json --apply  # Batch: ensure multiple rules atomically
 ```
 
+In 1.7, `rule ensure` checks the entire batch before saving. Use single canonical
+key names such as `f14`, `esc` and `lctl`. If an enabled collection owns a key,
+or a key name is uncertain, the command refuses the batch. Use the Rules editor
+for chords, symbols and changes to existing tap-hold behavior. Both `rule add`
+and `rule ensure` refuse ambiguous existing spellings, even on disabled rules.
+Replacing a rule cannot override an enabled collection or move a rule between
+layers. Retrying `rule ensure --apply` requests a reload even if the saved rule
+already matches. Use `rule add --dry-run` to check the same conflicts without
+writing. Its JSON status distinguishes creation, replacement, merge and skip.
+Use canonical single keys for simple remaps and tap-hold outputs in both commands.
+In 1.7, `rule add` accepts one input key, so it refuses chord behaviors, even
+when the JSON lists multiple keys. Create chords in the Rules editor.
+In 1.7, `rule add --shifted` requires a simple keystroke remap and a canonical
+alternate key such as `tab`. A merge cannot hide an existing shifted action.
+Literal symbols such as `~` are refused before saving. Use `--shifted` without
+`--tap`/`--hold`, `--behavior` or `--on-conflict merge`.
+
 ### Batch Ensure (Preferred for Agents)
 Create a JSON file with an array of rule specs, then apply all at once:
 ```json

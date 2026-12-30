@@ -7,7 +7,7 @@ import KeyPathCore
 /// arbitrary target paths. Staged writes retain recovery through runtime application;
 /// ordinary rule writes still commit at the file-persistence boundary.
 package enum RecoverableRuleWrite {
-    package enum Scope: Sendable, Equatable {
+    package enum Scope: Sendable, Equatable, CaseIterable {
         case rules
         case appKeymaps
         case packRules
@@ -514,6 +514,17 @@ package enum RecoverableRuleWrite {
 
     private static func writePreference(_ data: Data, role: PreferenceRole, to defaults: UserDefaults) throws {
         try defaults.set(preferenceValue(data), forKey: role.key)
+    }
+
+    /// Called inside the configuration gate. Preview must never run recovery.
+    package static func requireCommittedCustomRules(in directory: URL) throws {
+        for scope in Scope.allCases where scope.roles.contains("customRules") {
+            if try read(journalURL(directory, scope: scope)) != nil {
+                throw KeyPathError.configuration(.validationFailed(errors: [
+                    "Rule recovery is pending. Run keypath-cli config apply before editing rules."
+                ]))
+            }
+        }
     }
 
     package static func journalURL(_ directory: URL, scope: Scope = .rules) -> URL {

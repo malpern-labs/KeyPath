@@ -48,8 +48,19 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
             .appendingPathComponent("kp-rule-conflict-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let store = CustomRulesStore(fileURL: directory.appendingPathComponent("CustomRules.json"))
-        let facade = RulesFacade(store: store, collectionLoader: { collections })
+        let facade = RulesFacade(store: store, isolatedGate: ConfigurationOperationGate(), collectionLoader: { collections })
         return (facade, store, directory)
+    }
+
+    func testEnsureExcludesNeovimReferenceFromGlobalAdmission() async throws {
+        var ref = try XCTUnwrap(RuleCollectionCatalog().defaultCollections().first { $0.id == RuleCollectionIdentifier.neovimTerminal })
+        ref.isEnabled = true
+        let (facade, _, directory) = try makeFacade(collections: [ref])
+        defer { try? FileManager.default.removeItem(at: directory) }
+        for preview in [true, false] {
+            let result = try await facade.ensureRules([.init(input: "spc", output: "esc")], dryRun: preview)
+            XCTAssertEqual(result, [.created])
+        }
     }
 
     // MARK: - The collision is real
@@ -94,6 +105,326 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
     }
 
     // MARK: - addRule refuses instead of persisting a rule that can never apply
+
+    func testEnsureRefusesCollectionActivatorBeforeWriting() async throws {
+        var arrows = try homeRowArrows()
+        arrows.isEnabled = true
+        let (facade, store, directory) = try makeFacade(collections: [arrows])
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = await store.persistenceURL
+        _ = try await facade.addSimpleRemap(input: "f14", output: "z")
+        let before = try Data(contentsOf: file)
+        for dual in [false, true] {
+            do {
+                if dual {
+                    _ = try await facade.addTapHoldRemap(input: "f", tap: "z", hold: "lctl")
+                } else {
+                    _ = try await facade.addSimpleRemap(input: "f", output: "z")
+                }
+                XCTFail("Collection owns F")
+            } catch let error as CLICollectionConflictError {
+                XCTAssertEqual(error.collectionNames, ["Home Row Arrows"])
+            }
+            XCTAssertEqual(try Data(contentsOf: file), before)
+        }
+    }
+
+    func testEnsureChecksEveryRowBeforePreviewOrSave() async throws {
+        var arrows = try homeRowArrows()
+        arrows.isEnabled = true
+        let (facade, store, directory) = try makeFacade(collections: [arrows])
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = await store.persistenceURL
+        let first = EnsureSpec(input: "f14", output: "z")
+        for preview in [true, false] {
+            for input in ["f", "bad key"] {
+                do {
+                    _ = try await facade.ensureRules([first, .init(input: input, output: "x")], dryRun: preview)
+                    XCTFail("Expected rejection")
+                } catch is CLICollectionConflictError {
+                    XCTAssertEqual(input, "f")
+                } catch KeyPathError.configuration(.validationFailed) {
+                    XCTAssertEqual(input, "bad key")
+                }
+                XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+            }
+        }
+        for preview in [true, false] {
+            do {
+                _ = try await facade.ensureRules([first, .init(input: "f14", output: "x")], dryRun: preview)
+                XCTFail("Contradictory batch")
+            } catch is CLIConflictError {}
+            XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+        }
+        let result = try await facade.ensureRules([first, first], dryRun: false)
+        XCTAssertEqual(result, [.created, .unchanged])
+    }
+
+    func testEnsureRechecksExistingRuleAndSelectedLeader() async throws {
+        var arrows = try homeRowArrows()
+        arrows.isEnabled = true
+        var leader = try XCTUnwrap(RuleCollectionCatalog().defaultCollections().first { $0.id == RuleCollectionIdentifier.leaderKey })
+        leader.isEnabled = true
+        leader.configuration.updateSelectedOutput("ralt")
+        let (facade, store, directory) = try makeFacade(collections: [arrows, leader])
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try await store.saveRules([CustomRule(title: "Named", input: "f", action: .keystroke(key: "z"))])
+        let file = await store.persistenceURL
+        let before = try Data(contentsOf: file)
+        for (key, out) in [("f", "z"), ("f", "x"), ("ralt", "esc")] {
+            for preview in [true, false] {
+                do {
+                    _ = try await facade.ensureRules([.init(input: key, output: out)], dryRun: preview)
+                    XCTFail("Accepted competing owner for \(key) → \(out)")
+                } catch let conflict as CLICollectionConflictError { XCTAssertEqual(conflict.input, key) }
+                XCTAssertEqual(try Data(contentsOf: file), before)
+            }
+        }
+    }
+
+    func testStoredActivatorRemainsReservedWhenLeaderChanges() async throws {
+        let defaults = RuleCollectionCatalog().defaultCollections()
+        var leader = try XCTUnwrap(defaults.first { $0.id == RuleCollectionIdentifier.leaderKey })
+        leader.isEnabled = true
+        leader.configuration.updateSelectedOutput("ralt")
+        var vim = try XCTUnwrap(defaults.first { $0.id == RuleCollectionIdentifier.vimNavigation })
+        vim.isEnabled = true
+        let (facade, store, directory) = try makeFacade(collections: [leader, vim])
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = await store.persistenceURL
+        for preview in [true, false, false] {
+            do {
+                _ = try await facade.ensureRules([.init(input: "spc", output: "esc")], dryRun: preview)
+                XCTFail("Stored activator was ignored")
+            } catch is CLICollectionConflictError {}
+            XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+        }
+    }
+
+    func testRuleAddRejectsPrivateLayerAndInvalidInheritedValues() async throws {
+        let (facade, store, directory) = try makeFacade(collections: [])
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = await store.persistenceURL
+        let tap = KeyAction.keystroke(key: "x")
+        let path = "kp-path-\(UUID().uuidString.lowercased())"
+        for (hold, timeout) in [("lctl", 65536), ("kppl", 200)] {
+            let role = DualRoleBehavior(tapAction: tap, holdAction: .keystroke(key: hold), holdTimeout: timeout)
+            try await store.saveRules([CustomRule(input: "f14", action: tap, behavior: .dualRole(role))])
+            let before = try Data(contentsOf: file)
+            for preview in [true, false] {
+                do {
+                    _ = try await facade.addRule(input: "f14", action: .keystroke(key: "esc"), onConflict: .merge, dryRun: preview)
+                    XCTFail("Invalid inherited value")
+                } catch KeyPathError.configuration(.validationFailed) {}
+                do {
+                    _ = try await facade.addRule(input: "f15", action: tap, targetLayer: path, dryRun: preview)
+                    XCTFail("Reserved layer")
+                } catch KeyPathError.configuration(.validationFailed) {}
+                XCTAssertEqual(try Data(contentsOf: file), before)
+            }
+        }
+    }
+
+    func testShiftedOutputRequiresSimpleKeystrokeAfterMergeOrCreation() async throws {
+        let (facade, store, directory) = try makeFacade(collections: [])
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let tap = KeyAction.keystroke(key: "esc")
+        let role = DualRoleBehavior(tapAction: tap, holdAction: .keystroke(key: "lctl"))
+        _ = try await facade.addRule(input: "f14", action: tap, shiftedOutput: "tab")
+        let file = await store.persistenceURL
+        let before = try Data(contentsOf: file)
+        for preview in [true, false] {
+            do {
+                _ = try await facade.addRule(input: "f14", action: tap, behavior: .dualRole(role), onConflict: .merge, dryRun: preview)
+                XCTFail("Merge would hide the existing shifted key")
+            } catch KeyPathError.configuration(.validationFailed) {}
+            XCTAssertEqual(try Data(contentsOf: file), before)
+            do {
+                _ = try await facade.addRule(input: "f15", action: .hyper, shiftedOutput: "tab", dryRun: preview)
+                XCTFail("Shifted output cannot render a complex action")
+            } catch KeyPathError.configuration(.validationFailed) {}
+            XCTAssertEqual(try Data(contentsOf: file), before)
+        }
+    }
+
+    func testRuleAddRejectsInvalidShiftedOutputBeforePreviewOrWrite() async throws {
+        let (facade, store, directory) = try makeFacade(collections: [])
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try await store.saveRules([CustomRule(input: "f13", action: .keystroke(key: "x"))])
+        let file = await store.persistenceURL
+        let before = try Data(contentsOf: file)
+        for preview in [true, false] {
+            for shifted in ["notarealkey", "~"] {
+                do {
+                    _ = try await facade.addRule(input: "f14", action: .keystroke(key: "a"), shiftedOutput: shifted, dryRun: preview)
+                    XCTFail("Invalid shifted output")
+                } catch KeyPathError.configuration(.validationFailed) {}
+                XCTAssertEqual(try Data(contentsOf: file), before)
+            }
+        }
+    }
+
+    func testRuleAddRejectsUnknownInputsAndOversizedTapTimeouts() async throws {
+        let (facade, store, directory) = try makeFacade(collections: [])
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = await store.persistenceURL
+        let tap = KeyAction.keystroke(key: "esc")
+        let hold = KeyAction.keystroke(key: "lctl")
+        let behavior = MappingBehavior.dualRole(DualRoleBehavior(tapAction: tap, holdAction: hold, tapTimeout: 65536))
+        for preview in [true, false] {
+            for (input, role) in [("kppl", nil), ("f14", behavior)] {
+                do {
+                    _ = try await facade.addRule(input: input, action: tap, behavior: role, dryRun: preview)
+                    XCTFail("Invalid input or timeout")
+                } catch KeyPathError.configuration(.validationFailed) {}
+                XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+            }
+        }
+    }
+
+    func testRuleAddChecksThePersistedLayerSpelling() async throws {
+        let owner = RuleCollection(
+            id: UUID(), name: "Window", summary: "Owns F14", category: .custom,
+            mappings: [KeyMapping(input: "f14", action: .keystroke(key: "x"))],
+            isEnabled: true, isSystemDefault: false, icon: "square", targetLayer: .custom("window")
+        )
+        let (facade, store, directory) = try makeFacade(collections: [owner])
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = await store.persistenceURL
+        for prior in [[], [CustomRule(input: "f14", action: .keystroke(key: "z"), targetLayer: .custom("window"))]] {
+            try await store.saveRules(prior)
+            let before = try Data(contentsOf: file)
+            for preview in [true, false] {
+                do {
+                    _ = try await facade.addRule(input: "f14", action: .keystroke(key: "a"), targetLayer: "Window", onConflict: .replace, dryRun: preview)
+                    XCTFail("The persisted layer owns F14")
+                } catch let conflict as CLICollectionConflictError { XCTAssertEqual(conflict.input, "f14") }
+                XCTAssertEqual(try Data(contentsOf: file), before)
+            }
+        }
+    }
+
+    func testRuleAddAmbiguousInputDoesNotBlameAnExistingRule() async throws {
+        let (facade, store, directory) = try makeFacade(collections: [])
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = await store.persistenceURL
+        for preview in [true, false] {
+            for input in ["shift", "left shift"] {
+                do {
+                    _ = try await facade.addRule(input: input, action: .keystroke(key: "esc"), dryRun: preview)
+                    XCTFail("Ambiguous input")
+                } catch let conflict as CLIConflictError {
+                    XCTAssertFalse(conflict.description.contains("already exists"))
+                }
+            }
+            do {
+                _ = try await facade.addRule(input: "f14", action: .keystroke(key: "esc"), targetLayer: "bad)", dryRun: preview)
+                XCTFail("Malformed layer")
+            } catch KeyPathError.configuration(.validationFailed) {}
+            let lookup = await facade.showRule(input: "lsft")
+            XCTAssertNil(lookup)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+        }
+    }
+
+    func testRuleReplacementCannotHideAnExistingLeaderConflict() async throws {
+        var leader = try XCTUnwrap(RuleCollectionCatalog().defaultCollections().first { $0.id == RuleCollectionIdentifier.leaderKey })
+        leader.isEnabled = true
+        leader.configuration.updateSelectedOutput("ralt")
+        let (facade, store, directory) = try makeFacade(collections: [leader])
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try await store.saveRules([CustomRule(title: "Named", input: "ralt", action: .keystroke(key: "x"))])
+        let file = await store.persistenceURL
+        let before = try Data(contentsOf: file)
+        do {
+            _ = try await facade.addRule(input: "ralt", action: .keystroke(key: "esc"), title: "Named", onConflict: .replace)
+            XCTFail("Replacement kept the title but still conflicts with Leader")
+        } catch let conflict as CLICollectionConflictError { XCTAssertEqual(conflict.input, "ralt") }
+        XCTAssertEqual(try Data(contentsOf: file), before)
+    }
+
+    func testRuleWritesRefuseAnAmbiguousDisabledAlias() async throws {
+        for alias in ["left shift", "shift"] {
+            let (facade, store, directory) = try makeFacade(collections: [])
+            defer { try? FileManager.default.removeItem(at: directory) }
+            var prior = CustomRule(input: alias, action: .keystroke(key: "x"))
+            prior.isEnabled = false
+            try await store.saveRules([prior])
+            let file = await store.persistenceURL
+            let before = try Data(contentsOf: file)
+            for preview in [true, false] {
+                do {
+                    _ = try await facade.ensureRules([.init(input: "lsft", output: "esc")], dryRun: preview)
+                    XCTFail("A disabled spelling still owns the editable slot")
+                } catch is CLIConflictError {}
+                XCTAssertEqual(try Data(contentsOf: file), before)
+            }
+            do {
+                _ = try await facade.addRule(input: "lsft", action: .keystroke(key: "esc"), onConflict: .replace)
+                XCTFail("Do not create or overwrite an ambiguous alias")
+            } catch is CLIConflictError {}
+            XCTAssertEqual(try Data(contentsOf: file), before)
+        }
+    }
+
+    func testRuleReplacementCannotRemoveARuleFromAnotherLayer() async throws {
+        let (facade, store, directory) = try makeFacade(collections: [])
+        defer { try? FileManager.default.removeItem(at: directory) }
+        _ = try await facade.addRule(input: "f14", action: .keystroke(key: "a"))
+        let file = await store.persistenceURL
+        let before = try Data(contentsOf: file)
+        do {
+            _ = try await facade.addRule(input: "f14", action: .keystroke(key: "b"), targetLayer: "nav", onConflict: .replace)
+            XCTFail("A navigation edit cannot replace a base rule")
+        } catch is CLIConflictError {}
+        XCTAssertEqual(try Data(contentsOf: file), before)
+    }
+
+    func testEnsureDoesNotPublishOverPendingRecovery() async throws {
+        let (facade, store, directory) = try makeFacade(collections: [])
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let names = ["config": "keypath.kbd", "customRules": "CustomRules.json", "collections": "RuleCollections.json", "deviceTargetingManifest": "keypath-device-targeting.manifest"]
+        let files = names.mapValues { directory.appendingPathComponent($0) }
+        let contents = files.mapValues { _ in Data("[]".utf8) }
+        let pending = try RecoverableRuleWrite.stage(files: files, contents: contents, directory: directory, scope: .rules)
+        let file = await store.persistenceURL
+        for preview in [true, false] {
+            do {
+                _ = try await facade.ensureRules([.init(input: "f14", output: "x")], dryRun: preview)
+                XCTFail("Consumed an uncommitted source")
+            } catch { XCTAssertTrue(error.localizedDescription.contains("recovery is pending")) }
+            XCTAssertEqual(try Data(contentsOf: file), contents["customRules"])
+        }
+        do {
+            _ = try await facade.addRule(input: "f14", action: .keystroke(key: "z"))
+            XCTFail("Add consumed an uncommitted source")
+        } catch { XCTAssertTrue(error.localizedDescription.contains("recovery is pending")) }
+        XCTAssertEqual(try Data(contentsOf: file), contents["customRules"])
+        try RecoverableRuleWrite.rollback(pending)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+    }
+
+    #if DEBUG
+        func testEnsureRejectsMacroFallbackWhenBridgeUnavailable() async throws {
+            let (facade, store, directory) = try makeFacade(collections: [])
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let file = await store.persistenceURL
+            let unavailable = BackendCapabilityProfile { _ in nil }
+            try await BackendCapabilityProfile.$testOverride.withValue(unavailable) {
+                for preview in [true, false] {
+                    do {
+                        _ = try await facade.ensureRules([.init(input: "f14", output: "kppl")], dryRun: preview)
+                        XCTFail("Unexpected text macro")
+                    } catch KeyPathError.configuration(.validationFailed) {}
+                    do {
+                        _ = try await facade.addRule(input: "f14", action: .keystroke(key: "kppl"), dryRun: preview)
+                        XCTFail("Add accepted a text macro for a single key")
+                    } catch KeyPathError.configuration(.validationFailed) {}
+                    XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+                }
+            }
+        }
+    #endif
 
     func testAddRuleRefusesAKeyOwnedByAnEnabledCollection() async throws {
         var arrows = try homeRowArrows()
@@ -238,7 +569,7 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = CustomRulesStore(fileURL: directory.appendingPathComponent("CustomRules.json"))
 
-        let result = try await RulesFacade(store: store).addRule(
+        let result = try await RulesFacade(store: store, isolatedGate: ConfigurationOperationGate()).addRule(
             input: "f", action: tapHoldF().action, behavior: tapHoldF().behavior
         )
 

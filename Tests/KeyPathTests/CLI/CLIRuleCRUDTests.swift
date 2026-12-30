@@ -142,13 +142,13 @@ final class CLIRuleCRUDTests: XCTestCase {
         let result = try await facade.addRule(
             input: "caps",
             action: .keystroke(key: "esc"),
-            shiftedOutput: "~"
+            shiftedOutput: "tab"
         )
         guard case let .created(detail) = result else {
             XCTFail("Expected .created, got \(result)")
             return
         }
-        XCTAssertEqual(detail.shiftedOutput, "~")
+        XCTAssertEqual(detail.shiftedOutput, "tab")
     }
 
     func testRuleAddWithDeviceOverride() async throws {
