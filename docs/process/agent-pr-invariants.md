@@ -7,6 +7,21 @@ What must be true at each phase boundary. The agent's job is to make these true 
 - [ ] Working in an isolated worktree (not the user's checkout)
 - [ ] Build succeeds from the worktree
 
+## When a change affects a shared decision or write
+
+- [ ] Before coding, identify the decision, its current owner and the callers
+      that can reach the same effect. See the [ownership guide](../architecture/decision-ownership.md).
+- [ ] In the PR, name the owner reused or moved, any path removed, and the
+      test that would expose disagreement. For a temporary adapter, include
+      its caller and the condition that removes it.
+- [ ] Check the old route cannot silently return. Delete obsolete allowances
+      and verify a bypass fails on the replacement API. Keep any intentional
+      difference in the shared contract and test both outcomes.
+
+For example, “Mapper and CLI use the same conflict decision for F. Only
+Mapper supplied replacement consent. The CLI refused without writing.
+The parity test checks both results and the follow-up F14 edit.”
+
 ## After Development
 
 - [ ] `swift build` passes
@@ -21,7 +36,8 @@ What must be true at each phase boundary. The agent's job is to make these true 
 - [ ] If the change adds or modifies user-visible behavior: a guide exists in `guides/` (or an existing guide is updated)
 - [ ] If the change adds integration/automation surface: developer docs updated in `docs/`
 - [ ] If the change touches installer, repair, helper, launchd, SMAppService, VirtualHID, or Kanata runtime readiness: the affected row in `docs/process/installer-repair-state-matrix.md` is named in the PR summary or test plan
-- [ ] No documentation needed for internal refactors, test-only changes, or bug fixes with no UX change
+- [ ] Update the relevant ownership contract when the decision moves.
+      An internal change with no UX change needs no user guide.
 
 ## After Review Gate
 

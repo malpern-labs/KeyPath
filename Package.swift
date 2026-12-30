@@ -30,6 +30,8 @@ let package = Package(
         .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.9.4"),
         // Snapshot testing for visual regression tests
         .package(url: "https://github.com/pointfreeco/swift-snapshot-testing", from: "1.17.0"),
+        // Test-only parsing of rule store references. Already resolved via SnapshotTesting.
+        .package(url: "https://github.com/swiftlang/swift-syntax", from: "603.0.2"),
         // ArgumentParser for CLI
         .package(url: "https://github.com/apple/swift-argument-parser", from: "1.5.0")
     ],
@@ -262,6 +264,8 @@ let package = Package(
         .testTarget(
             name: "KeyPathTests",
             dependencies: [
+                .product(name: "SwiftParser", package: "swift-syntax"),
+                .product(name: "SwiftSyntax", package: "swift-syntax"),
                 "KeyPathAppKit",
                 "KeyPathCLI",
                 "KeyPathCLICommon",
