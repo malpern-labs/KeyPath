@@ -141,6 +141,31 @@ final class SessionOutputDrainTests: XCTestCase {
         XCTAssertTrue(latency.summary().contains("tick=338/338/-"))
     }
 
+    @MainActor
+    func testTapLossAttributesTotalCostAcrossOutputsAndRetainsPreviousBusyTick() {
+        var now: UInt64 = 0
+        let latency = SessionWorkerLatency(now: { now })
+        latency.begin(.tick)
+        for _ in 0 ..< 6 {
+            for _ in 0 ..< 2 {
+                _ = latency.measure(.outputCheck) { now += 70_500_000; return true }
+            }
+            _ = latency.measure(.report) { now += 20_000_000; return true }
+            _ = latency.measure(.post) { now += 10_000_000; return true }
+        }
+        let totals = "ms=1026 checks=12/846 reports=6/120 posts=6/60"
+        XCTAssertTrue(latency.summary().contains("currentTick " + totals))
+        latency.end(.tick)
+        latency.begin(.tick)
+        now += 1_000_000
+        latency.end(.tick)
+        latency.begin(.tick)
+        _ = latency.measure(.outputCheck) { now += 3_000_000; return true }
+        let result = latency.summary()
+        XCTAssertTrue(result.contains("previousBusyTick " + totals))
+        XCTAssertTrue(result.contains("currentTick ms=3 checks=1/3 reports=0/0 posts=0/0"))
+    }
+
     func testExactLimitCanDrainAndResetButAnExtraEventStops() {
         var drain = SessionOutputDrain()
         let press = KanataHostBridgePassthruOutputEvent(value: 1, usagePage: 7, usage: 4)
