@@ -59,3 +59,20 @@ saves and controls, and retain counts and relative times only. Require the
 original worker, matching USB and session counts, exact destination text and
 balanced releases. Exclude incomplete or interrupted measurements and keep
 testing with the release candidate under comparable load.
+
+## Distinguishing repeated delays from one slow operation
+
+Two December 29 Mini controls on 2536f08f0 show the input count staying
+fixed across several fresh worker reports. On the 20:39 run, output advanced
+by six in 1,096 ms up to the first inactive report. The 18:35 run advanced
+by twenty in 1,032 ms. That run aborted and is diagnostic only. The reports
+cannot prove these outputs occurred within one timer firing.
+
+On tap loss, compare `currentTick` (if the timer is still executing) with
+`previousBusyTick` (the latest completed timer firing with an output session
+check, possibly much earlier). Each gives elapsed milliseconds and counts
+paired with cumulative milliseconds for completed output checks, reports
+and post calls. These counters exclude unfinished calls. Compare them with
+the active durations above. A post count counts attempts, not successful
+delivery. Idle checks, engine reads, media posts and other work can account
+for the remaining time. Descheduling is included in each elapsed duration.

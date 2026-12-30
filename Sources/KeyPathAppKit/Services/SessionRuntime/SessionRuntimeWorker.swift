@@ -1493,6 +1493,33 @@ final class SessionWorkerLatency {
         var peak: UInt64 = 0
     }
 
+    private struct Total {
+        var count = 0
+        var nanos: UInt64 = 0
+
+        mutating func record(_ elapsed: UInt64) {
+            count += 1
+            nanos &+= elapsed
+        }
+
+        var summary: String {
+            "\(count)/\(nanos / 1_000_000)"
+        }
+    }
+
+    private struct Tick {
+        var checks = Total()
+        var reports = Total()
+        var posts = Total()
+
+        func summary(_ nanos: UInt64) -> String {
+            "ms=\(nanos / 1_000_000) checks=\(checks.summary) reports=\(reports.summary) posts=\(posts.summary)"
+        }
+    }
+
+    private var current = Tick()
+    private var previous: (tick: Tick, duration: UInt64)?
+
     private var samples = Array(repeating: Sample(), count: Phase.allCases.count)
     private let now: () -> UInt64
 
@@ -1501,6 +1528,7 @@ final class SessionWorkerLatency {
     }
 
     func begin(_ phase: Phase) {
+        if phase == .tick { current = Tick() }
         samples[phase.rawValue].start = now()
     }
 
@@ -1511,6 +1539,16 @@ final class SessionWorkerLatency {
         samples[index].start = nil
         samples[index].last = elapsed
         samples[index].peak = max(samples[index].peak, elapsed)
+        if phase == .tick {
+            if current.checks.count > 0 { previous = (current, elapsed) }
+        } else if samples[Phase.tick.rawValue].start != nil {
+            switch phase {
+            case .outputCheck: current.checks.record(elapsed)
+            case .report: current.reports.record(elapsed)
+            case .post: current.posts.record(elapsed)
+            default: break
+            }
+        }
     }
 
     func measure(_ phase: Phase, _ body: () -> Bool) -> Bool {
@@ -1526,7 +1564,14 @@ final class SessionWorkerLatency {
             let current = sample.start.map { String((snapshot &- $0) / 1_000_000) } ?? "-"
             return "\(phase)=\(sample.last / 1_000_000)/\(sample.peak / 1_000_000)/\(current)"
         }
-        return "last/max/active " + fields.joined(separator: " ")
+        var result = "last/max/active " + fields.joined(separator: " ")
+        if let start = samples[Phase.tick.rawValue].start {
+            result += " currentTick " + current.summary(snapshot &- start)
+        }
+        if let previous {
+            result += " previousBusyTick " + previous.tick.summary(previous.duration)
+        }
+        return result
     }
 }
 
