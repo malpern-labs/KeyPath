@@ -6,6 +6,19 @@ import KeyPathRulesCore
 
 @MainActor
 final class KeymapPreferenceRollbackTests: KeyPathTestCase {
+    func testOwnershipRejectionRestoresSelectedKeymap() async throws {
+        try await withManager(blockWrites: false) { manager, preferences in
+            let directory = URL(fileURLWithPath: manager.configurationService.configDirectory)
+            let apps = [AppKeymap(bundleIdentifier: "test.\(UUID().uuidString)", displayName: "Test", overrides: [AppKeyOverride(inputKey: "e", action: .keystroke(key: "a"))])]
+            try await AppKeymapStore(fileURL: directory.appendingPathComponent("AppKeymaps.json")).saveKeymaps(apps)
+            let prior = manager.activeKeymapId
+            preferences.set(LogicalKeymap.colemak.id, forKey: KeymapPreferences.keymapIdKey)
+            _ = await manager.setActiveKeymap(LogicalKeymap.colemak.id, includePunctuation: KeymapPreferences.includePunctuation(for: LogicalKeymap.colemak.id, userDefaults: preferences))
+            XCTAssertEqual(manager.activeKeymapId, prior)
+            XCTAssertEqual(preferences.string(forKey: KeymapPreferences.keymapIdKey) ?? LogicalKeymap.systemId, prior)
+        }
+    }
+
     func testFailedChangePreservesPunctuationPreferencesAndExactPreviousCollection() async throws {
         for previouslyStored in [true, false] {
             try await withManager(blockWrites: true) { manager, preferences in

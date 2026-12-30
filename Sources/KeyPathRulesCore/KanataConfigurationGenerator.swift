@@ -129,8 +129,12 @@ public struct KanataConfiguration: Sendable {
         let customPaths = sequencesConfig?.destinations.filter { !$0.bindings.isEmpty && $0.isValid } ?? []
         let extraInputs = customPaths.isEmpty ? Set<String>() : Set(customPaths.flatMap(\.bindings.keys))
             .subtracting(existingSources.union(inputs.appSpecificKeys).map(SequenceDefinition.normalizedToken))
-        let appOnlyEntries = inputs.appSpecificKeys.union(extraInputs).subtracting(existingSources).sorted().map { key in
-            LayerEntry(sourceKey: key, baseOutput: key, layerOutputs: [:])
+        // Match physical keys across layers but keep the include's original alias spelling.
+        let appAliases = AppConfigGenerator.aliasNames(inputs.appSpecificKeys)
+        var seen = Set(existingSources.map(AppConfigGenerator.physicalKey))
+        let appOnlyEntries = inputs.appSpecificKeys.union(extraInputs).sorted().filter { seen.insert(AppConfigGenerator.physicalKey($0)).inserted }.map { key in
+            let physical = AppConfigGenerator.physicalKey(key)
+            return LayerEntry(sourceKey: physical, baseOutput: physical, layerOutputs: [:])
         }
         let appOnlyBlocks = appOnlyEntries.isEmpty ? [] : [CollectionBlock(
             metadata: [extraInputs.isEmpty ? "  ;; === App-Specific Inputs ===" : "  ;; === Additional Inputs ==="], entries: appOnlyEntries
@@ -189,8 +193,7 @@ public struct KanataConfiguration: Sendable {
         func baseOutput(for entry: LayerEntry) -> String {
             // If this key has app-specific overrides, use the alias instead of the plain key
             // This enables the switch expression in keypath-apps.kbd to intercept the key
-            let keyName = entry.sourceKey.lowercased()
-            if appSpecificKeys.contains(keyName) {
+            if let keyName = appAliases[AppConfigGenerator.physicalKey(entry.sourceKey)] {
                 return appSpecificAliasName(for: keyName)
             }
             return entry.baseOutput

@@ -517,7 +517,7 @@ struct OverlayKeyboardView: View {
             onKeyDoubleClick: onKeyDoubleClick,
             onKeyRemap: onKeyRemap,
             onKeyReset: onKeyReset,
-            isResettable: resettableInputs.contains(face.inputKeyName),
+            isResettable: resettableInputs.contains(AdmissionEngine.bindingInput(face.inputKeyName)),
             colorway: activeColorway,
             // Pass layout width for rainbow gradient calculation
             layoutTotalWidth: layout.totalWidth,

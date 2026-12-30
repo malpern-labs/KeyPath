@@ -1,6 +1,7 @@
 import ArgumentParser
 import Foundation
 import KeyPathCLISupport
+import KeyPathRulesCore
 
 struct RuleEnable: AsyncParsableCommand, Sendable {
     static let configuration = CommandConfiguration(
@@ -27,7 +28,23 @@ struct RuleEnable: AsyncParsableCommand, Sendable {
         let ctx = globals.outputContext
         let facade = operation.rules
 
-        guard let title = try await facade.enableRule(input: input) else {
+        let enabled: String?
+        do {
+            enabled = try await facade.enableRule(input: input)
+        } catch let invalid as any RuleEditFailure {
+            let error = CLIError.ruleEdit(invalid)
+            CLIOutput.writeError(error, context: ctx)
+            throw error.code.exitCode
+        } catch let collision as CLICollectionConflictError {
+            let error = CLIError.conflict(
+                collision.description,
+                hint: "Turn off the conflicting mapping first. Nothing was written.",
+                details: [collision.explanation]
+            )
+            CLIOutput.writeError(error, context: ctx)
+            throw CLIExitCode.conflict.exitCode
+        }
+        guard let title = enabled else {
             let error = CLIError.notFound("Rule", query: input, listCommand: "keypath-cli rule list")
             CLIOutput.writeError(error, context: ctx)
             throw error.code.exitCode

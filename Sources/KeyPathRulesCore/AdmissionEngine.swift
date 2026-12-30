@@ -78,8 +78,7 @@ package enum AdmissionEngine {
 
     package static func evaluate(_ state: State,
                                  profile: BackendCapabilityProfile = .shared,
-                                 fileExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) },
-                                 checkChordGroupOverlaps: Bool = false)
+                                 fileExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) })
         -> [AdmissionVerdict]
     {
         let rules = state.customRules.filter(\.isEnabled)
@@ -88,8 +87,7 @@ package enum AdmissionEngine {
             enabled.map { (.collection($0.id), $0) } + rules.map { (.customRule($0.id), $0.asRuleCollection()) }
 
         var verdicts: [AdmissionVerdict] = []
-        verdicts += conflicts(owners: owners, leaderKey: state.leaderKey,
-                              checkChordGroupOverlaps: checkChordGroupOverlaps)
+        verdicts += conflicts(owners: owners, leaderKey: state.leaderKey)
         verdicts += needVerdicts(state, owners: owners, profile: profile, fileExists: fileExists)
         verdicts += reservedKeyVerdicts(state, owners: owners)
         verdicts += packVerdicts(state, fileExists: fileExists)
@@ -139,12 +137,13 @@ package enum AdmissionEngine {
     }
 
     /// The same, for the save gate and the CLI, in the error type they report.
-    package static func mappingConflicts(in collections: [RuleCollection], leaderKey: LeaderKeyPreference? = nil)
+    package static func mappingConflicts(in collections: [RuleCollection], leaderKey: LeaderKeyPreference? = nil, involving id: UUID? = nil)
         -> [KeyPathError.MappingConflictInfo]
     {
         let names = Dictionary(collections.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
         return conflicts(in: collections, leaderKey: leaderKey).compactMap { verdict in
             guard case let .conflict(key, layer, parties, details) = verdict.reason else { return nil }
+            if let id, !parties.contains(.collection(id)) { return nil }
             return KeyPathError.MappingConflictInfo(
                 inputKey: key, layer: layer,
                 conflictingCollections: parties.map { subject in
@@ -167,8 +166,7 @@ package enum AdmissionEngine {
     }
 
     private static func conflicts(owners: [(subject: AdmissionSubject, collection: RuleCollection)],
-                                  leaderKey: LeaderKeyPreference?,
-                                  checkChordGroupOverlaps: Bool = false) -> [AdmissionVerdict]
+                                  leaderKey: LeaderKeyPreference?) -> [AdmissionVerdict]
     {
         var verdicts: [AdmissionVerdict] = []
         func conflict(_ key: String, _ layer: String, _ stakes: [Stake], subject: AdmissionSubject? = nil) {
@@ -281,13 +279,11 @@ package enum AdmissionEngine {
         for owner in owners {
             guard case let .chordGroups(config) = owner.collection.configuration else { continue }
             let layer = owner.collection.targetLayer.displayName
-            if checkChordGroupOverlaps {
-                for chord in config.groups.flatMap(\.chords) where chord.isEnabled && chord.keys.count > 1 {
-                    groupedChords[chordInput(chord.keys), default: []].append(Stake(
-                        subject: owner.subject, name: owner.collection.name,
-                        detail: "\(owner.collection.name): \(chord.action.displayName)"
-                    ))
-                }
+            for chord in config.groups.flatMap(\.chords) where chord.isEnabled && chord.keys.count > 1 {
+                groupedChords[chordInput(chord.keys), default: []].append(Stake(
+                    subject: owner.subject, name: owner.collection.name,
+                    detail: "\(owner.collection.name): \(chord.action.displayName)"
+                ))
             }
             for duplicate in config.detectDuplicateGroupNames() {
                 let groupName = String(localized: "chord group '\(duplicate.name)'")
@@ -307,9 +303,8 @@ package enum AdmissionEngine {
             }
         }
 
-        // The parser rejects duplicate defchordsv2 definitions. Installing a
-        // pack also checks overlaps with legacy chord groups, which the parser
-        // allows but which compete for the same input.
+        // Legacy groups and defchordsv2 compete for the same input even
+        // when the parser accepts both definitions.
         for key in globalChords.keys.sorted() {
             let stakes = globalChords[key, default: []] + groupedChords[key, default: []]
             guard stakes.count > 1 else { continue }

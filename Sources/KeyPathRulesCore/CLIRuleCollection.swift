@@ -7,7 +7,15 @@ public struct CLIRuleCollection: Codable, Sendable {
     public let mappingCount: Int
     public let summary: String
 
+    /// Present only when an import kept the existing record.
+    public let skipped: Bool?
+
     public init(from collection: RuleCollection) {
+        self.init(from: collection, skipped: false)
+    }
+
+    init(from collection: RuleCollection, skipped: Bool) {
+        self.skipped = skipped ? true : nil
         id = collection.id.uuidString
         name = collection.name
         isEnabled = collection.isEnabled

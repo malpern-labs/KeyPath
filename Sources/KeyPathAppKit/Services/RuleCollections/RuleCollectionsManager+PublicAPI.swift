@@ -1060,6 +1060,15 @@ extension RuleCollectionsManager {
                                   mutationPermit: ConfigurationOperationGate.Permit) async -> Bool
     {
         await withRuleMutation(using: mutationPermit, failure: false) { [self] _ in
+            var rule = rule
+            do {
+                if rule.isEnabled { rule = try RuleBook.normalized(rule) }
+                try RuleBook.validateOutput(rule)
+                try await RuleBook.validateAppOwnership(rule, directory: URL(fileURLWithPath: configurationService.configDirectory))
+            } catch {
+                onError?(error.localizedDescription)
+                return false
+            }
             if rule.isEnabled,
                let conflict = conflictInfo(for: rule)
             {
@@ -1121,6 +1130,11 @@ extension RuleCollectionsManager {
                     }
                 }
 
+                var proposed = existing
+                proposed.isEnabled = isEnabled
+                if isEnabled { proposed = try RuleBook.normalized(proposed) }
+                try RuleBook.validateOutput(proposed)
+                try await RuleBook.validateAppOwnership(proposed, directory: URL(fileURLWithPath: configurationService.configDirectory))
                 if isEnabled, let conflict = conflictInfo(for: existing) {
                     let context = RuleConflictContext(
                         newRule: .customRule(existing),
@@ -1132,7 +1146,7 @@ extension RuleCollectionsManager {
                 }
 
                 if let index = customRules.firstIndex(where: { $0.id == id }) {
-                    customRules[index].isEnabled = isEnabled
+                    customRules[index] = proposed
                 }
                 return await commitRuleMutationResult(snapshot: snapshot, mutationPermit: permit)
             }
@@ -1173,31 +1187,13 @@ extension RuleCollectionsManager {
     /// Create or update a custom rule for the given input/output
     func makeCustomRule(input: String, output: String, layer: RuleCollectionLayer? = nil) -> CustomRule {
         let action: KeyAction = output.hasPrefix("(") ? .rawKanata(output) : .keystroke(key: output)
-        if let existing = customRules.first(where: {
-            $0.isForKey(input) && (layer == nil || $0.targetLayer == layer)
-        }) {
-            return CustomRule(
-                id: existing.id,
-                title: existing.title,
-                input: input,
-                action: action,
-                shiftedOutput: existing.shiftedOutput,
-                isEnabled: true,
-                notes: existing.notes,
-                createdAt: existing.createdAt,
-                targetLayer: layer ?? existing.targetLayer,
-                deviceOverrides: existing.deviceOverrides
-            )
-        } else {
-            return CustomRule(input: input, action: action, targetLayer: layer ?? .base)
-        }
+        let selected = RuleBook(customRules).resolve(input, layer: layer).editable?.rule
+        return RuleBook.remap(input: input, action: action, layer: layer ?? .base, existing: selected)
     }
 
     /// Get existing custom rule for the given input key, if any
     func getCustomRule(forInput input: String, layer: RuleCollectionLayer? = nil) -> CustomRule? {
-        let onLayer = customRules.filter { layer == nil || $0.targetLayer == layer }
-        // The rule saved under the name asked for comes before one saved under the key's other name.
-        return onLayer.first { $0.input.caseInsensitiveCompare(input) == .orderedSame } ?? onLayer.first { $0.isForKey(input) }
+        RuleBook(customRules).resolve(input, layer: layer).selected?.rule
     }
 }
 

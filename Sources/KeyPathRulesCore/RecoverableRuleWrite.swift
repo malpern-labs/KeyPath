@@ -229,12 +229,13 @@ package enum RecoverableRuleWrite {
         expectedBefore: [String: Data]? = nil,
         preferences: UserDefaults? = nil, preferenceChanges: [PreferenceChange] = [],
         synchronizePreferences: (PreferenceDefaults) -> Bool = { $0.value.synchronize() },
+        packWriter: ((Data, URL) throws -> Void)? = nil,
         writeFile: (Data, URL) throws -> Void = DurableRuleFile.write
     ) throws -> PendingWrite {
         try write(files: files, contents: contents, directory: directory, scope: scope,
                   commitImmediately: false, expectedBefore: expectedBefore,
                   preferences: preferences, preferenceChanges: preferenceChanges,
-                  synchronizePreferences: synchronizePreferences, writeFile: writeFile)
+                  synchronizePreferences: synchronizePreferences, packWriter: packWriter, writeFile: writeFile)
     }
 
     private static func write(
@@ -242,23 +243,21 @@ package enum RecoverableRuleWrite {
         commitImmediately: Bool, expectedBefore: [String: Data]? = nil,
         preferences: UserDefaults? = nil, preferenceChanges: [PreferenceChange] = [],
         synchronizePreferences: (PreferenceDefaults) -> Bool = { $0.value.synchronize() },
+        packWriter: ((Data, URL) throws -> Void)? = nil,
         writeFile: (Data, URL) throws -> Void
     ) throws -> PendingWrite {
         try validateFiles(files, directory: directory, scope: scope)
         return try withLock(directory: directory) {
             try recoverLocked(files: files, directory: directory, scope: scope,
                               preferences: preferences, writeFile: writeFile)
-            if let expectedBefore {
-                for (role, url) in files {
-                    guard try read(url) == expectedBefore[role] else { throw Failure.changedFile(role) }
-                }
-            }
             guard Set(files.keys) == Set(contents.keys),
                   Set(files.values.map(\.standardizedFileURL)).count == files.count,
                   !files.isEmpty
             else { throw Failure.invalidJournal }
             let entries = try files.keys.sorted().map { role in
-                try Entry(role: role, path: files[role]!.standardizedFileURL.path, before: read(files[role]!), after: contents[role]!)
+                let before = try read(files[role]!)
+                if let expectedBefore, before != expectedBefore[role] { throw Failure.changedFile(role) }
+                return Entry(role: role, path: files[role]!.standardizedFileURL.path, before: before, after: contents[role]!)
             }
             guard preferenceChanges.isEmpty || preferences != nil,
                   Set(preferenceChanges.map(\.role)).count == preferenceChanges.count
@@ -275,12 +274,21 @@ package enum RecoverableRuleWrite {
             }
             var journal = Journal(version: 2, committed: false, entries: entries, preferences: preferenceEntries)
             try DurableRuleFile.write(JSONEncoder().encode(journal), journalURL(directory, scope: scope))
+            var published = false
             var committing = false
             do {
                 for entry in entries {
                     let url = files[entry.role]!
                     guard try read(url) == entry.before else { throw Failure.changedFile(entry.role) }
-                    try writeFile(entry.after, url)
+                    try RuleBook.Revision.publish(entry.after, replacing: entry.before, to: url, fileManager: .default,
+                                                  willPublish: nil, stage: { data, staged in
+                                                      if entry.role == "installedPacks", let packWriter { try packWriter(data, staged) }
+                                                      else { try writeFile(data, staged) }
+                                                  }) {
+                        guard try read(url) == entry.after else { throw Failure.changedFile(entry.role) }
+                        try DurableRuleFile.syncDirectory(url.deletingLastPathComponent())
+                    }
+                    published = true
                 }
                 if let preferences, !preferenceEntries.isEmpty {
                     for entry in preferenceEntries {
@@ -299,14 +307,23 @@ package enum RecoverableRuleWrite {
             } catch {
                 let cause = error
                 do {
-                    if committing {
-                        // The marker write may have replaced the journal before
-                        // fsync failed. Re-establish rollback intent durably first.
-                        journal.committed = false
-                        try DurableRuleFile.write(JSONEncoder().encode(journal), journalURL(directory, scope: scope))
+                    // An exclusive create can lose to an editor. If the first
+                    // exchange refused or restored the other writer, none of
+                    // our bytes or preferences need recovery. Keep evidence if
+                    // rollback was itself contested.
+                    if !published, !(cause is RuleSaveRecoveryError) {
+                        try DurableRuleFile.syncDirectory(directory)
+                        try removeJournal(directory, scope: scope)
+                    } else {
+                        if committing {
+                            // The marker write may have replaced the journal before
+                            // fsync failed. Re-establish rollback intent durably first.
+                            journal.committed = false
+                            try DurableRuleFile.write(JSONEncoder().encode(journal), journalURL(directory, scope: scope))
+                        }
+                        try recoverLocked(files: files, directory: directory, scope: scope,
+                                          preferences: preferences, writeFile: writeFile)
                     }
-                    try recoverLocked(files: files, directory: directory, scope: scope,
-                                      preferences: preferences, writeFile: writeFile)
                 } catch {
                     throw WriteFailure(cause: cause, recoveryError: error)
                 }
@@ -346,10 +363,14 @@ package enum RecoverableRuleWrite {
     }
 
     package static func rollback(_ pending: PendingWrite) throws {
+        try rollback(pending, beforeRestore: nil)
+    }
+
+    static func rollback(_ pending: PendingWrite, beforeRestore: ((URL) throws -> Void)?) throws {
         try withLock(directory: pending.directory) {
             try validatePending(pending)
             try recoverLocked(files: pending.files, directory: pending.directory,
-                              scope: pending.scope, preferences: pending.preferences?.value, writeFile: DurableRuleFile.write)
+                              scope: pending.scope, preferences: pending.preferences?.value, writeFile: DurableRuleFile.write, beforeRestore: beforeRestore)
         }
     }
 
@@ -418,14 +439,21 @@ package enum RecoverableRuleWrite {
 
     private static func recoverLocked(
         files: [String: URL], directory: URL, scope: Scope, preferences: UserDefaults? = nil,
-        writeFile: (Data, URL) throws -> Void
+        writeFile: (Data, URL) throws -> Void, beforeRestore: ((URL) throws -> Void)? = nil
     ) throws {
         let url = journalURL(directory, scope: scope)
         guard let data = try read(url) else { return }
         let journal = try JSONDecoder().decode(Journal.self, from: data)
         let journalRoles = Set(journal.entries.map(\.role))
+        // Raw edits and older journals only contain the keyboard. Generated
+        // writes also own its proof. Never take a destination from the journal.
+        var files = files
+        if scope == .rawConfig {
+            files["fingerprint"] = journalRoles.contains("fingerprint") ? directory.appendingPathComponent(RuleBook.Revision.fingerprint) : nil
+        }
         let usesLegacyRoles = journal.version == 1 && journalRoles == scope.legacyRoles
         guard journal.version == 1 || journal.version == 2,
+              journalRoles.count == journal.entries.count,
               usesLegacyRoles || (journal.entries.count == files.count && journalRoles == Set(files.keys)),
               journal.entries.allSatisfy({ files[$0.role]?.standardizedFileURL.path == $0.path }),
               Set(files.values.map(\.standardizedFileURL)).count == files.count
@@ -449,10 +477,20 @@ package enum RecoverableRuleWrite {
                 throw Failure.changedFile(entry.role)
             }
             if actual == entry.before { continue }
+            try beforeRestore?(target)
             if let previous = entry.before {
-                try writeFile(previous, target)
+                try RuleBook.Revision.publish(previous, replacing: entry.after, to: target, fileManager: .default,
+                                              willPublish: nil, stage: writeFile)
+                {
+                    guard try read(target) == previous else { throw Failure.changedFile(entry.role) }
+                    try DurableRuleFile.syncDirectory(target.deletingLastPathComponent())
+                }
             } else {
-                try FileManager.default.removeItem(at: target)
+                let staged = target.deletingLastPathComponent().appendingPathComponent(".rollback-\(UUID().uuidString)")
+                guard try RuleBook.Revision.withdrawCreated(entry.after, from: target, to: staged) else {
+                    throw Failure.changedFile(entry.role)
+                }
+                try FileManager.default.removeItem(at: staged)
                 try DurableRuleFile.syncDirectory(target.deletingLastPathComponent())
             }
         }
@@ -538,7 +576,9 @@ package enum RecoverableRuleWrite {
             directory.appendingPathComponent(".keypath-rule-write.lock")
         ]
         .map(\.standardizedFileURL))
-        guard Set(files.keys) == scope.roles,
+        let generated = scope == .rawConfig && Set(files.keys) == ["config", "fingerprint"]
+            && files["fingerprint"]?.standardizedFileURL == directory.appendingPathComponent(RuleBook.Revision.fingerprint).standardizedFileURL
+        guard Set(files.keys) == scope.roles || generated,
               targets.count == files.count, targets.isDisjoint(with: reserved)
         else { throw Failure.invalidJournal }
     }

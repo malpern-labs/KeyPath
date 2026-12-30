@@ -12,6 +12,7 @@ package actor RuleCollectionStore {
     private let fileURL: URL
     private let fileManager: FileManager
     private let catalog: RuleCollectionCatalog
+    private let willPublish: (@Sendable () throws -> Void)?
 
     package struct LoadResult: Sendable {
         package var collections: [RuleCollection]
@@ -48,8 +49,10 @@ package actor RuleCollectionStore {
     package init(
         fileURL: URL? = nil,
         fileManager: FileManager = Foundation.FileManager(),
-        catalog: RuleCollectionCatalog = RuleCollectionCatalog()
+        catalog: RuleCollectionCatalog = RuleCollectionCatalog(),
+        willPublish: (@Sendable () throws -> Void)? = nil
     ) {
+        self.willPublish = willPublish
         self.fileManager = fileManager
         self.catalog = catalog
         // Under test, redirect to the per-process sandbox (AppPaths) so
@@ -151,6 +154,10 @@ package actor RuleCollectionStore {
         var result = decodeCollectionsResiliently(from: data)
         result.backupPath = backupPath
         return result
+    }
+
+    func decodedCandidate(_ data: Data) throws -> [RuleCollection] {
+        try decodeAllCollections(from: HeldRules.split(data, hiding: catalog.hidden).shown)
     }
 
     private func decodeAllCollections(from data: Data) throws -> [RuleCollection] {
@@ -282,9 +289,25 @@ package actor RuleCollectionStore {
     }
 
     package func saveCollections(_ collections: [RuleCollection]) throws {
-        let directory = fileURL.deletingLastPathComponent()
-        try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
-        try encodedCollections(collections).write(to: fileURL, options: .atomic)
+        let data = try prepareCollections(collections)
+        try data.write(to: fileURL, options: .atomic)
+    }
+
+    @discardableResult
+    func saveCollections(_ collections: [RuleCollection], preserving proof: RuleBook.Revision.CollectionWrite) throws -> RuleBook.Revision {
+        let data = try prepareCollections(collections)
+        return try proof.write(data, using: self, to: fileURL, fileManager: fileManager, willPublish: willPublish)
+    }
+
+    func previewCollections(_ collections: [RuleCollection], preserving proof: RuleBook.Revision.CollectionWrite, incomingApps: [AppKeymap]) async throws {
+        let data = try encodedCollections(collections)
+        try proof.validate(data, using: self, incomingApps: incomingApps)
+        try await proof.validateImport(decodedCandidate(data), incomingApps: incomingApps)
+    }
+
+    private func prepareCollections(_ collections: [RuleCollection]) throws -> Data {
+        try fileManager.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        return try encodedCollections(collections)
     }
 
     /// A saved rule that this build leaves out stays in the file, for a build that has it.

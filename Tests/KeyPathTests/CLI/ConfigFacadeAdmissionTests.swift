@@ -130,7 +130,12 @@ final class ConfigFacadeAdmissionTests: KeyPathTestCase {
         let directory = root.appendingPathComponent("config")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
-        try "original".write(to: directory.appendingPathComponent("keypath.kbd"), atomically: true, encoding: .utf8)
+        // Start with a real managed file so the admission checks can proceed.
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let service = ConfigurationService(configDirectory: directory.path)
+        try await service.saveConfiguration(ruleCollections: [], mutationPermit: nil, preferenceDefaults: defaults)
         try await body(directory)
     }
 

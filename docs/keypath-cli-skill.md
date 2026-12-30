@@ -95,6 +95,18 @@ Create a JSON file with an array of rule specs, then apply all at once:
 ```bash
 keypath-cli rule ensure --from-file rules.json --apply --json
 ```
+
+Use `rule ensure` to update a base-layer assignment in place. It keeps the rule’s ID, notes, Shift output and device overrides, and re-enables the rule if needed. When two names refer to the same key, an exact user-authored match comes first, even if disabled. Other owners still participate in conflict checks. For example, if Home Row Arrows owns F, `rule ensure f z --dry-run` and `rule ensure f z` both refuse the change. Turn off the conflicting mapping or choose another key.
+
+- `rule show`, `enable`, `disable` and `remove` look on Base first. If Base has no match, the first matching layer is used. Removing one rule keeps the other layers intact. Change a pack’s bindings through the pack.
+- `rule add --dry-run` and `rule ensure --dry-run` check the proposed edit without saving or reloading. A conflict in a batch leaves every entry unwritten. Results follow the input order. If a key ends up as it started, all its entries report unchanged.
+- A chord uses each key once. For example, `rule remove "a a b"` refuses to remove the saved `a b` chord, even when a repeated key uses an alias.
+- Keep a Shift override on a simple key. A hold behavior, Hyper or Meh would hide or invalidate it. Merging a Shift override into a tap-hold rule fails in both preview and save. Only single keys can have a separate hold action. For ordinary tap-hold rules, `--tap-timeout` sets the tap-repress window. Opposite-hand modes use it for the hold threshold. The default is 200 ms and the minimum is 1 ms.
+- Quote a key name that includes a space. Both `rule add f13 "left shift"` and `rule ensure f13 "left shift"` assign one modifier key. A JSON keystroke named `left shift` has the same effect.
+- `config apply` and its preview refuse to replace a handwritten keyboard file that KeyPath cannot reproduce. If another editor changes a rule or include before reload, check the files and retry.
+- `rule remove --apply` and `rule disable --apply` check that KeyPath can safely regenerate the keyboard file before editing your rules. If several rules are broken, remove or disable them without `--apply` to repair the saved rules first. Back up any handwritten configuration before converting it.
+- If another program edits the configuration during validation, inspect the new rules and retry. An explicit `rule ensure --apply` retries a failed reload even when the saved mapping already matches. If a previous save was interrupted, run `keypath-cli config apply` to finish recovery first.
+
 Returns `{created, updated, unchanged}` counts plus per-rule actions. Only one config
 regeneration at the end (not N times).
 

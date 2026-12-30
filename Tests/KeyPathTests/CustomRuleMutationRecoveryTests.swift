@@ -171,12 +171,35 @@ final class CustomRuleMutationRecoveryTests: KeyPathTestCase {
         XCTAssertFalse(refreshedAgain)
     }
 
+    func testMapperRejectsShiftAndHoldTogetherBeforeSavingOrReloading() async throws {
+        let before = try files()
+        let original = manager.customRules
+        manager.onRulesChanged = {
+            XCTFail("An unsupported edit must not reload")
+            return Self.reload(.applied)
+        }
+        var errors: [String] = []
+        manager.onError = { errors.append($0) }
+        var proposed = try XCTUnwrap(original.first)
+        proposed.shiftedOutput = "f15"
+        proposed.behavior = .dualRole(DualRoleBehavior(tapAction: proposed.action, holdAction: .keystroke(key: "lctl")))
+        let saved = await manager.saveCustomRule(proposed)
+        XCTAssertFalse(saved)
+        XCTAssertEqual(errors.count, 1)
+        XCTAssertEqual(manager.customRules, original)
+        XCTAssertEqual(try files(), before)
+    }
+
     func testSwapAndUndoKeepBothSlotsAndTheirCompleteAssignments() async throws {
         manager.onRulesChanged = { Self.reload(.applied) }
-        let first = try XCTUnwrap(manager.customRules.first)
+        // Both assignments must actually render. Exercise Shift and dual-role
+        // on opposite keys so the behavior cannot mask the Shift fork.
+        var first = try XCTUnwrap(manager.customRules.first)
+        first.shiftedOutput = "f15"
+        let updated = await manager.saveCustomRule(first)
+        XCTAssertTrue(updated)
         let second = CustomRule(
             input: "f13", action: .keystroke(key: "f14"),
-            shiftedOutput: "f15",
             createdAt: Date(timeIntervalSince1970: 55),
             behavior: .dualRole(DualRoleBehavior(tapAction: .keystroke(key: "f14"), holdAction: .keystroke(key: "lctl"), tapTimeout: 180, holdTimeout: 240))
         )
@@ -190,9 +213,32 @@ final class CustomRuleMutationRecoveryTests: KeyPathTestCase {
         XCTAssertEqual(manager.customRules[0].shiftedOutput, second.shiftedOutput)
         XCTAssertEqual(manager.customRules[1].id, second.id)
         XCTAssertEqual(manager.customRules[1].action, first.action)
+        XCTAssertEqual(manager.customRules[1].shiftedOutput, first.shiftedOutput)
+        XCTAssertNil(manager.customRules[1].behavior)
+        let saved = try await manager.customRulesStore.loadForMutation()
+        XCTAssertEqual(saved[1].shiftedOutput, first.shiftedOutput)
+        XCTAssertEqual(saved[0].behavior, second.behavior)
         let restored = await manager.undoRemap(undo)
         XCTAssertTrue(restored)
         XCTAssertEqual(manager.customRules, before)
+    }
+
+    func testPasteRespectsAppOwner() async throws {
+        manager.onRulesChanged = { Self.reload(.applied) }
+        let original = manager.customRules
+        let source = try XCTUnwrap(original.first)
+        let assignment = try XCTUnwrap(KeyAssignment(rule: source))
+        let apps = directory.appendingPathComponent("AppKeymaps.json")
+        let keymap = AppKeymap(bundleIdentifier: "test.\(UUID().uuidString)", displayName: "Example", overrides: [AppKeyOverride(inputKey: "f13", action: .keystroke(key: "b"))])
+        let service = manager.configurationService
+        try await service.operationGate.withOperation(using: nil) { @MainActor permit in
+            try await service.importKarabinerAppKeymaps([keymap], store: AppKeymapStore(fileURL: apps), mutationPermit: permit)
+        }
+        let loaded = try await AppKeymapStore(fileURL: apps).loadForMutation()
+        XCTAssertEqual(loaded.first?.overrides.first?.inputKey, "f13")
+        let result = await manager.editAssignments(.paste(assignment, "f13"), layer: .base)
+        XCTAssertNil(result.undo)
+        XCTAssertEqual(manager.customRules, original)
     }
 
     func testPasteAssignmentUsesDestinationLayerAndCanBeUndone() async throws {

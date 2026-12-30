@@ -24,8 +24,15 @@ struct ImportKarabiner: AsyncParsableCommand, PreviewsChanges {
     var apply: Bool = false
 
     mutating func run() async throws {
+        let command = self
+        try await CLIConfigurationOperation.run { operation in
+            try await command.run(operation: operation)
+        }
+    }
+
+    func run(operation: CLIConfigurationOperation) async throws {
+        let facade = operation.collections
         let ctx = globals.outputContext
-        let facade = CollectionsFacade()
 
         let url = URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
         let data: Data
@@ -56,31 +63,30 @@ struct ImportKarabiner: AsyncParsableCommand, PreviewsChanges {
             throw cliError.code.exitCode
         }
 
-        if globals.dryRun {
-            CLIOutput.write(importResult, context: ctx) {
-                formatDryRunOutput(importResult)
-            }
-            return
-        }
-
         let conflictStrategy: CLIConflictStrategy = switch globals.onConflict {
         case .fail: .fail
         case .replace, .merge: .replace
         case .skip: .skip
         }
 
-        // Find a name conflict before anything is written.
-        if conflictStrategy == .fail {
-            let existing = await Set(facade.loadRuleCollections().map(\.name))
-            var seen = existing
-            if let conflict = importResult.collections.first(where: { !seen.insert($0.name).inserted }) {
-                let cliError = CLIError.conflict(
-                    "Collection '\(conflict.name)' already exists",
-                    hint: "Use --on-conflict=replace to overwrite, or --on-conflict=skip to no-op"
-                )
-                CLIOutput.writeError(cliError, context: ctx)
-                throw CLIExitCode.conflict.exitCode
+        // Check all collection candidates and any incoming app claims
+        // before the first write. A dry run uses this exact preflight.
+        let planned: [CLIRuleCollection]
+        do {
+            planned = try await facade.importCollections(importResult.collections, onConflict: conflictStrategy, dryRun: true,
+                                                         incomingApps: apply ? importResult.appKeymaps : [])
+        } catch let conflict as AmbiguousCollectionMatch {
+            let cliError = CLIError.conflict("Collection '\(conflict.query)' already exists",
+                                             hint: "Use --on-conflict=replace to overwrite, or --on-conflict=skip to no-op")
+            CLIOutput.writeError(cliError, context: ctx)
+            throw CLIExitCode.conflict.exitCode
+        }
+        if globals.dryRun {
+            importResult.skippedCollections = planned.filter { $0.skipped == true }.map(\.name)
+            CLIOutput.write(importResult, context: ctx) {
+                formatDryRunOutput(importResult) + planned.filter { $0.skipped == true }.map { "\nWould skip: \($0.name) already exists" }.joined()
             }
+            return
         }
 
         // App rules are saved and applied together, so they need --apply. They go
@@ -88,7 +94,7 @@ struct ImportKarabiner: AsyncParsableCommand, PreviewsChanges {
         // which the collections below change before the config is regenerated.
         if !importResult.appKeymaps.isEmpty, apply {
             do {
-                try await ConfigFacade().importKarabinerAppKeymaps(importResult.appKeymaps)
+                try await operation.config.importKarabinerAppKeymaps(importResult.appKeymaps)
             } catch {
                 let cliError = CLIError.validation(
                     "App rules were not imported: \(error.localizedDescription)",
@@ -100,23 +106,14 @@ struct ImportKarabiner: AsyncParsableCommand, PreviewsChanges {
             importResult.appRulesImported = true
         }
 
-        var importedCollections: [CLIRuleCollection] = []
-        for exported in importResult.collections {
-            do {
-                let imported = try await facade.importCollection(exported, onConflict: conflictStrategy)
-                importedCollections.append(imported)
-            } catch is AmbiguousCollectionMatch {
-                let cliError = CLIError.conflict(
-                    "Collection '\(exported.name)' already exists",
-                    hint: "Use --on-conflict=replace to overwrite, or --on-conflict=skip to no-op"
-                )
-                CLIOutput.writeError(cliError, context: ctx)
-                noteSavedAppRules(importResult, context: ctx)
-                throw CLIExitCode.conflict.exitCode
-            } catch {
-                noteSavedAppRules(importResult, context: ctx)
-                throw error
-            }
+        let importedCollections: [CLIRuleCollection]
+        do {
+            let decisions = try await facade.importCollections(importResult.collections, onConflict: conflictStrategy, dryRun: false)
+            importResult.skippedCollections = decisions.filter { $0.skipped == true }.map(\.name)
+            importedCollections = decisions.filter { $0.skipped != true }
+        } catch {
+            noteSavedAppRules(importResult, context: ctx)
+            throw error
         }
 
         CLIOutput.write(importResult, context: ctx) {
@@ -131,7 +128,7 @@ struct ImportKarabiner: AsyncParsableCommand, PreviewsChanges {
 
         // Imported rules are saved but not active until the config is regenerated.
         if !importedCollections.isEmpty || (apply && !importResult.appRules.isEmpty) {
-            try await applyConfigurationOrHint(apply: apply, context: ctx, facade: ConfigFacade())
+            try await applyConfigurationOrHint(apply: apply, context: ctx, facade: operation.config)
         }
     }
 
@@ -151,6 +148,9 @@ struct ImportKarabiner: AsyncParsableCommand, PreviewsChanges {
     private func formatImportOutput(_ result: CLIKarabinerImportResult, importedCollections: [CLIRuleCollection]) -> String {
         var lines: [String] = []
         lines.append("Imported \(importedCollections.count) collection(s) from Karabiner profile '\(result.profileName)':")
+        for name in result.skippedCollections ?? [] {
+            lines.append("  Skipped: \(name) already exists")
+        }
         for col in importedCollections {
             lines.append("  + \(col.name) (\(col.mappingCount) mappings)")
         }

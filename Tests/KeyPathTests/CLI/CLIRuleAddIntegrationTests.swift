@@ -1,5 +1,5 @@
 @testable import KeyPathAppKit
-import KeyPathRulesCore
+@testable import KeyPathRulesCore
 @preconcurrency import XCTest
 
 @MainActor
@@ -237,15 +237,12 @@ final class CLIRuleAddIntegrationTests: XCTestCase {
     // MARK: - CLIRuleDetail serialization round-trip
 
     func testRuleDetailEncodesAndDecodes() async throws {
-        _ = try await facade.addRule(
-            input: "caps",
-            action: .hyper,
-            shiftedOutput: "~",
-            title: "Hyper Key",
-            notes: "Makes caps into hyper",
-            targetLayer: "base"
-        )
-        let detail = await facade.showRule(input: "caps")!
+        // Older files can contain a Hyper + Shift combination that the
+        // generator cannot render. Preserve the ability to read and export it.
+        let legacy = CustomRule(title: "Hyper Key", input: "caps", action: .hyper, shiftedOutput: "~", notes: "Makes caps into hyper")
+        try await fixture.rules.saveRules([legacy])
+        let shown = await facade.showRule(input: "caps")
+        let detail = try XCTUnwrap(shown)
 
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601

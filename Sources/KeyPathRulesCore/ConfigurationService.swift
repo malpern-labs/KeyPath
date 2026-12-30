@@ -31,6 +31,7 @@ public final class ConfigurationService {
 
     private var currentConfiguration: CachedConfiguration?
     private var observers: [UUID: @Sendable (Config) async -> Void] = [:]
+    @MainActor package var onDidStageConfigurationWrite: (() -> Void)?
     @MainActor package var onWillStageConfigurationWrite: ((String) -> Void)?
 
     /// The admission engine's blocking sentences for the rules being written
@@ -110,6 +111,7 @@ public final class ConfigurationService {
         configDirectory: String?,
         ruleCollectionStore: RuleCollectionStore,
         customRulesStore: CustomRulesStore,
+        operationGate: ConfigurationOperationGate? = nil,
         deviceSelectionStore: DeviceSelectionStore? = nil,
         sessionValidationRuntimeHost: KanataRuntimeHost? = nil,
         fallbackLeaderPreference: (@MainActor () -> LeaderKeyPreference)? = nil,
@@ -123,7 +125,7 @@ public final class ConfigurationService {
         self.configDirectory = configDirectory ?? KeyPathConstants.Config.directory
         let directory = URL(fileURLWithPath: self.configDirectory, isDirectory: true)
         configurationPath = "\(self.configDirectory)/\(configFileName)"
-        operationGate = ConfigurationOperationGate(configurationDirectory: directory)
+        self.operationGate = operationGate ?? ConfigurationOperationGate(configurationDirectory: directory)
         if let deviceSelectionStore {
             self.deviceSelectionStore = deviceSelectionStore
         } else if self.configDirectory == KeyPathConstants.Config.directory {
@@ -320,18 +322,23 @@ public final class ConfigurationService {
     /// Direct regeneration and CLI leader reconciliation share one checked
     /// write. Snapshot before reading sequences so an external edit during
     /// validation cannot be overwritten by the earlier candidate.
+    @discardableResult
     package func saveConfiguration(
         ruleCollections: [RuleCollection], customRules: [CustomRule] = [],
         mutationPermit: ConfigurationOperationGate.Permit?,
         preferenceDefaults: UserDefaults = RecoverableRuleWrite.PreferenceDefaults.canonical,
         leaderKeyPreference: LeaderKeyPreference? = nil,
         preferenceChanges: [RecoverableRuleWrite.PreferenceChange] = []
-    ) async throws {
+    ) async throws -> RuleBook.Revision? {
         try await operationGate.withOperation(using: mutationPermit) { @MainActor [self] permit in
             try await recoverPendingRuleWrite(mutationPermit: permit, preferenceDefaults: preferenceDefaults)
-            let files = ["config": URL(fileURLWithPath: configurationPath)]
+            let files = ["config": URL(fileURLWithPath: configurationPath), "fingerprint": managedConfigFingerprintURL]
             let before = try await snapshotRuleFiles(files)
-            try verifySequenceSourceWithoutStores()
+            let revision = validatedCLIConfig
+            try revision?.requireCurrent()
+            // A CLI receipt already verified the exact pre-edit rendering,
+            // including a reproducible sequence suffix on a legacy file.
+            if revision == nil { try verifySequenceSourceWithoutStores() }
             let newConfig = try await preparedConfiguration(
                 ruleCollections: ruleCollections,
                 customRules: customRules,
@@ -340,24 +347,36 @@ public final class ConfigurationService {
             )
             let sendablePreferences = RecoverableRuleWrite.PreferenceDefaults(preferenceDefaults)
             let directory = URL(fileURLWithPath: configDirectory)
+            let content = Data(newConfig.content.utf8)
+            let proof = try Data(Self.generatedFingerprint(newConfig.content).utf8)
+            let staged = try revision?.staging(config: content, changes: preferenceChanges).published(fingerprint: proof)
             onWillStageConfigurationWrite?(newConfig.content)
             let pending = try await performRuleFileOperation {
-                try RecoverableRuleWrite.stage(
-                    files: files, contents: ["config": Data(newConfig.content.utf8)],
+                try revision?.requireCurrent()
+                return try RecoverableRuleWrite.stage(
+                    files: files, contents: ["config": content, "fingerprint": proof],
                     directory: directory, scope: .rawConfig, expectedBefore: before,
                     preferences: sendablePreferences.value, preferenceChanges: preferenceChanges,
                     synchronizePreferences: self.synchronizePreferences
                 )
             }
+            onDidStageConfigurationWrite?()
             do {
-                try await performRuleFileOperation { try RecoverableRuleWrite.commit(pending) }
+                try await performRuleFileOperation {
+                    // The journal protects keypath.kbd, but an app include or
+                    // another source can change while that file is staged.
+                    try staged?.requireCurrent()
+                    try RecoverableRuleWrite.commit(pending)
+                }
             } catch {
                 let cause = error
                 do { try await performRuleFileOperation { try RecoverableRuleWrite.rollback(pending) } }
                 catch { throw RecoverableRuleWrite.WriteFailure(cause: cause, recoveryError: error) }
                 throw cause
             }
-            await publishSavedConfiguration(newConfig)
+            validatedCLIConfig = nil
+            await publishSavedConfiguration(newConfig, fingerprintRecorded: true)
+            return staged
         }
     }
 
@@ -390,6 +409,7 @@ public final class ConfigurationService {
     }
 
     package struct RuleWrite: Sendable {
+        let appSources: RuleBook.AppSources
         let pending: RecoverableRuleWrite.PendingWrite
         let configuration: KanataConfiguration
         let packUpdate: InstalledPackTracker.PreparedRecordUpdate?
@@ -424,6 +444,8 @@ public final class ConfigurationService {
                 preferenceDefaults: preferenceDefaults
             )
             try await recoverPendingAppKeymapWrite(mutationPermit: permit)
+            let expectedApps = try RuleBook.AppSources(directory: URL(fileURLWithPath: configDirectory))
+            try expectedApps.requireCurrent()
             var targets = await ruleWriteFiles(collectionStore: collectionStore, customStore: customStore)
             if deviceSelections != nil { targets["deviceSelection"] = await deviceSelectionStore.persistenceURL }
             if let packRecord { targets["installedPacks"] = await packRecord.tracker.persistenceURL }
@@ -435,6 +457,15 @@ public final class ConfigurationService {
                 guard packUpdate?.before == before["installedPacks"] else { throw RecoverableRuleWrite.Failure.changedFile("installedPacks") }
             } else { packUpdate = nil }
             let persistedInputs = try await persistedGlobalRuleGenerationInputs(preferenceDefaults: preferenceDefaults)
+            // Every global write, including restore and pack changes, shares
+            // this check. Compare with committed sources before publication.
+            if !persistedInputs.appSpecificKeys.isEmpty {
+                let previousLeader = persistedLeaderPreference(in: preferenceDefaults) ?? .default
+                try await RuleBook.validateOwnerChange(from: collectionStore.loadForMutation(), to: ruleCollections,
+                                                       previousRules: customStore.loadForMutation(), rules: customRules,
+                                                       previousLeader: previousLeader, leader: leaderKeyPreference ?? previousLeader,
+                                                       directory: URL(fileURLWithPath: configDirectory))
+            }
             let deviceGenerationInput: DeviceGenerationInput = if let deviceSelections {
                 await deviceSelectionStore.generationInput(for: deviceSelections)
             } else {
@@ -478,7 +509,7 @@ public final class ConfigurationService {
             var payload = try await [
                 "config": Data(newConfig.content.utf8),
                 "collections": collectionStore.encodedCollections(ruleCollections),
-                "customRules": customStore.encodedRules(customRules),
+                "customRules": customStore.checkedEncoding(customRules).bytes,
                 "deviceTargetingManifest": Data(deviceTargetingRegion(from: newConfig.content).utf8)
             ]
             if let packUpdate { payload["installedPacks"] = packUpdate.contents }
@@ -489,24 +520,28 @@ public final class ConfigurationService {
             let directory = URL(fileURLWithPath: configDirectory)
             onWillStageConfigurationWrite?(newConfig.content)
             let pending = try await performRuleFileOperation {
-                try RecoverableRuleWrite.stage(files: files, contents: contents, directory: directory,
-                                               scope: deviceSelections != nil ? .deviceRules : (packUpdate == nil ? .rules : .packRules), expectedBefore: before,
-                                               preferences: sendablePreferences?.value, preferenceChanges: preferenceChanges,
-                                               synchronizePreferences: self.synchronizePreferences)
-                { data, url in
-                    if let packUpdate, url == packUpdate.fileURL { try packUpdate.writeFile(data, url) }
-                    else { try DurableRuleFile.write(data, url) }
-                }
+                try expectedApps.requireCurrent()
+                return try RecoverableRuleWrite.stage(files: files, contents: contents, directory: directory,
+                                                      scope: deviceSelections != nil ? .deviceRules : (packUpdate == nil ? .rules : .packRules), expectedBefore: before,
+                                                      preferences: sendablePreferences?.value, preferenceChanges: preferenceChanges,
+                                                      synchronizePreferences: self.synchronizePreferences,
+                                                      packWriter: packUpdate?.writeFile)
             }
-            return RuleWrite(pending: pending, configuration: newConfig, packUpdate: packUpdate, deviceSelections: deviceSelections)
+            do { try expectedApps.requireCurrent() } catch {
+                try await performRuleFileOperation { try RecoverableRuleWrite.rollback(pending) }
+                throw error
+            }
+            return RuleWrite(appSources: expectedApps, pending: pending, configuration: newConfig, packUpdate: packUpdate, deviceSelections: deviceSelections)
         }
     }
 
     package func settleRuleWrite(_ write: RuleWrite, commit: Bool, mutationPermit: ConfigurationOperationGate.Permit) async throws {
         try await operationGate.withOperation(using: mutationPermit) { @MainActor [self] _ in
             try await performRuleFileOperation {
-                if commit { try RecoverableRuleWrite.commit(write.pending) }
-                else { try RecoverableRuleWrite.rollback(write.pending) }
+                if commit {
+                    try write.appSources.requireCurrent()
+                    try RecoverableRuleWrite.commit(write.pending)
+                } else { try RecoverableRuleWrite.rollback(write.pending) }
             }
             if commit {
                 await publishSavedConfiguration(write.configuration)
@@ -553,7 +588,7 @@ public final class ConfigurationService {
                 packTargets["installedPacks"] = directory.appendingPathComponent("installed-packs.json")
             }
             let packFiles = packTargets
-            let rawFiles = ["config": URL(fileURLWithPath: configurationPath)]
+            let rawFiles = ["config": URL(fileURLWithPath: configurationPath), "fingerprint": managedConfigFingerprintURL]
             let deviceFiles = await files.merging([
                 "deviceSelection": deviceSelectionStore.persistenceURL
             ], uniquingKeysWith: { _, deviceSelectionURL in deviceSelectionURL })
@@ -621,11 +656,91 @@ public final class ConfigurationService {
     }
 
     package struct AppKeymapWrite: Sendable {
+        let expected: RuleBook.Revision
         let pending: RecoverableRuleWrite.PendingWrite
         let previousKeymaps: [AppKeymap]
         let keymaps: [AppKeymap]
         package let configuration: KanataConfiguration
         let store: AppKeymapStore
+    }
+
+    /// The generator and the include agree on these spellings. Canonical key
+    /// names are for comparing owners, not for naming aliases in the file.
+    nonisolated static func appAliasKeys(_ keymaps: [AppKeymap]) -> Set<String> {
+        Set(keymaps.filter(\.mapping.isEnabled).flatMap { $0.overrides.map { $0.inputKey.lowercased() } })
+    }
+
+    /// Preview and save check the same intermediate app-only change before
+    /// an import can replace collections. This step does not publish files.
+    @MainActor
+    func checkedAppChange(previous: [AppKeymap], keymaps: [AppKeymap], preferenceDefaults: UserDefaults) async throws -> (KanataConfiguration, String) {
+        let duplicates = AppConfigGenerator.detectDuplicateKeys(in: keymaps)
+        guard duplicates.isEmpty else { throw AppConfigError.duplicateKeys(duplicates: duplicates) }
+        let appContent = AppConfigGenerator.generate(from: keymaps)
+        let appKeys = Self.appAliasKeys(keymaps)
+        let collections = await ruleCollectionStore.loadCollectionsDetailed()
+        guard !collections.wasFullReset, collections.failedCollectionNames.isEmpty else {
+            throw AppConfigError.validationFailed(errors: [String(localized: "Rule collections could not be read completely; repair them before saving app-specific rules")])
+        }
+        let rules = try await customRulesStore.loadForMutation()
+        let leaderKeyPreference = persistedLeaderPreference(in: preferenceDefaults)
+        // The CLI preview may predate another writer. Recheck newly claimed
+        // aliases against the current owners under the same permit as the write.
+        let owners = RuleBook.Owners(collections: collections.collections, currentLeader: leaderKeyPreference ?? .default, apps: keymaps)
+        try owners.validateNewAppClaims(previous: previous, rules: rules)
+        let persistedInputs = try await persistedGlobalRuleGenerationInputs(
+            preferenceDefaults: preferenceDefaults
+        )
+        // Refuse a lossy regeneration, including manual edits to a generated file.
+        // A generated header alone does not prove that the visual editor owns it.
+        let previousKeys = Self.appAliasKeys(previous)
+        let expected = try await generateConfiguration(
+            ruleCollections: owners.collections, customRules: rules,
+            appSpecificKeys: previousKeys, leaderKeyPreference: owners.leader,
+            shortcutListGenerationInput: persistedInputs.shortcut,
+            deviceGenerationInput: persistedInputs.device
+        )
+        for (name, content) in [("keypath.kbd", expected.content), ("keypath-apps.kbd", AppConfigGenerator.generate(from: previous))] {
+            let url = URL(fileURLWithPath: configDirectory).appendingPathComponent(name)
+            if FileManager.default.fileExists(atPath: url.path) {
+                let existing = try String(contentsOf: url, encoding: .utf8)
+                var matches = name == "keypath.kbd"
+                    ? matchesGlobalManagedContent(existing, expected: content)
+                    : AppConfigGenerator.matchesManagedContent(existing, expected: content)
+                // Older managed files were generated before Leader reconciliation.
+                if !matches, name == "keypath.kbd", owners.leader != leaderKeyPreference || owners.collections != collections.collections {
+                    let legacy = try await generateConfiguration(ruleCollections: collections.collections, customRules: rules,
+                                                                 appSpecificKeys: previousKeys, leaderKeyPreference: leaderKeyPreference, shortcutListGenerationInput: persistedInputs.shortcut,
+                                                                 deviceGenerationInput: persistedInputs.device)
+                    matches = matchesGlobalManagedContent(existing, expected: legacy.content)
+                }
+                guard matches else {
+                    throw AppConfigError
+                        .validationFailed(
+                            errors: [
+                                String(
+                                    localized: "Your configuration was preserved. The visual editor cannot safely reproduce \(name). App-specific editing requires an explicit conversion with a backup first."
+                                )
+                            ]
+                        )
+                }
+            }
+        }
+        let configuration = try await generateConfiguration(
+            ruleCollections: owners.collections, customRules: rules,
+            appSpecificKeys: appKeys, leaderKeyPreference: owners.leader,
+            shortcutListGenerationInput: persistedInputs.shortcut,
+            deviceGenerationInput: persistedInputs.device
+        )
+        // Validate the exact new include with the new main config before either
+        // replaces its committed file. The engine receives the normal include.
+        guard appKeys.isEmpty || configuration.content.contains("(include keypath-apps.kbd)") else {
+            throw AppConfigError.validationFailed(errors: [String(localized: "Generated app-specific include is missing; no files were changed")])
+        }
+        let validationContent = configuration.content.replacingOccurrences(of: "(include keypath-apps.kbd)", with: appContent)
+        let validation = await validateConfiguration(validationContent)
+        guard validation.isValid else { throw AppConfigError.validationFailed(errors: validation.errors) }
+        return (configuration, appContent)
     }
 
     /// Called inside the existing save owner. No observers see the staged revision.
@@ -639,77 +754,32 @@ public final class ConfigurationService {
         try await operationGate.withOperation(using: mutationPermit) { @MainActor [self] permit in
             try await recoverPendingRuleWrite(collectionStore: ruleCollectionStore, customStore: customRulesStore, mutationPermit: permit, preferenceDefaults: preferenceDefaults)
             try await recoverPendingAppKeymapWrite(store: store, mutationPermit: permit)
+            let directory = URL(fileURLWithPath: configDirectory)
+            let revision = try RuleBook.Revision(directory: directory, preferences: .init(preferenceDefaults))
             let files = await appKeymapWriteFiles(store: store)
             let before = try await snapshotRuleFiles(files)
             let previous = try await store.loadForMutation()
             var keymaps = previous
             try mutate(&keymaps)
-            let duplicates = AppConfigGenerator.detectDuplicateKeys(in: keymaps)
-            guard duplicates.isEmpty else { throw AppConfigError.duplicateKeys(duplicates: duplicates) }
-            let appContent = AppConfigGenerator.generate(from: keymaps)
-            let appKeys = Set(keymaps.filter(\.mapping.isEnabled).flatMap { $0.overrides.map { $0.inputKey.lowercased() } })
-            let collections = await ruleCollectionStore.loadCollectionsDetailed()
-            guard !collections.wasFullReset, collections.failedCollectionNames.isEmpty else {
-                throw AppConfigError.validationFailed(errors: [String(localized: "Rule collections could not be read completely; repair them before saving app-specific rules")])
-            }
-            let rules = try await customRulesStore.loadForMutation()
-            let leaderKeyPreference = persistedLeaderPreference(in: preferenceDefaults)
-            let persistedInputs = try await persistedGlobalRuleGenerationInputs(
-                preferenceDefaults: preferenceDefaults
-            )
-            // Refuse a lossy regeneration, including manual edits to a generated file.
-            // A generated header alone does not prove that the visual editor owns it.
-            let previousKeys = Set(previous.filter(\.mapping.isEnabled).flatMap { $0.overrides.map { $0.inputKey.lowercased() } })
-            let expected = try await generateConfiguration(
-                ruleCollections: collections.collections, customRules: rules,
-                appSpecificKeys: previousKeys, leaderKeyPreference: leaderKeyPreference,
-                shortcutListGenerationInput: persistedInputs.shortcut,
-                deviceGenerationInput: persistedInputs.device
-            )
-            for (name, content) in [("keypath.kbd", expected.content), ("keypath-apps.kbd", AppConfigGenerator.generate(from: previous))] {
-                let url = URL(fileURLWithPath: configDirectory).appendingPathComponent(name)
-                if FileManager.default.fileExists(atPath: url.path) {
-                    let existing = try String(contentsOf: url, encoding: .utf8)
-                    let matches = name == "keypath.kbd"
-                        ? matchesGlobalManagedContent(existing, expected: content)
-                        : AppConfigGenerator.matchesManagedContent(existing, expected: content)
-                    guard matches else {
-                        throw AppConfigError
-                            .validationFailed(
-                                errors: [
-                                    String(
-                                        localized: "Your configuration was preserved. The visual editor cannot safely reproduce \(name). App-specific editing requires an explicit conversion with a backup first."
-                                    )
-                                ]
-                            )
-                    }
-                }
-            }
-            let configuration = try await generateConfiguration(
-                ruleCollections: collections.collections, customRules: rules,
-                appSpecificKeys: appKeys, leaderKeyPreference: leaderKeyPreference,
-                shortcutListGenerationInput: persistedInputs.shortcut,
-                deviceGenerationInput: persistedInputs.device
-            )
-            // Validate the exact new include with the new main config before either
-            // replaces its committed file. The engine receives the normal include.
-            guard appKeys.isEmpty || configuration.content.contains("(include keypath-apps.kbd)") else {
-                throw AppConfigError.validationFailed(errors: [String(localized: "Generated app-specific include is missing; no files were changed")])
-            }
-            let validationContent = configuration.content.replacingOccurrences(of: "(include keypath-apps.kbd)", with: appContent)
-            let validation = await validateConfiguration(validationContent)
-            guard validation.isValid else { throw AppConfigError.validationFailed(errors: validation.errors) }
+            let (configuration, appContent) = try await checkedAppChange(previous: previous, keymaps: keymaps, preferenceDefaults: preferenceDefaults)
             let contents = try await ["config": Data(configuration.content.utf8),
                                       "appKeymaps": store.encodedKeymaps(keymaps),
                                       "appInclude": Data(appContent.utf8),
                                       "deviceTargetingManifest": Data(deviceTargetingRegion(from: configuration.content).utf8)]
             try Task.checkCancellation()
-            let directory = URL(fileURLWithPath: configDirectory)
             onWillStageConfigurationWrite?(configuration.content)
             let pending = try await performRuleFileOperation {
-                try RecoverableRuleWrite.stage(files: files, contents: contents, directory: directory, scope: .appKeymaps, expectedBefore: before)
+                try revision.requireCurrent()
+                let staged = try RecoverableRuleWrite.stage(files: files, contents: contents, directory: directory, scope: .appKeymaps, expectedBefore: before)
+                do {
+                    try revision.stagingAppFiles(contents).requireCurrent()
+                } catch {
+                    try RecoverableRuleWrite.rollback(staged)
+                    throw error
+                }
+                return staged
             }
-            return AppKeymapWrite(pending: pending, previousKeymaps: previous, keymaps: keymaps,
+            return AppKeymapWrite(expected: revision.stagingAppFiles(contents), pending: pending, previousKeymaps: previous, keymaps: keymaps,
                                   configuration: configuration, store: store)
         }
     }
@@ -723,14 +793,23 @@ public final class ConfigurationService {
         let staged = try await stageAppKeymapChange(store: store, mutationPermit: mutationPermit) { current in
             try AppKeymapStore.importKarabinerKeymaps(incoming, into: &current)
         }
-        try await settleAppKeymapWrite(staged, commit: true, mutationPermit: mutationPermit)
+        do {
+            let fingerprint = try Data(Self.generatedFingerprint(staged.configuration.content).utf8)
+            try await settleAppKeymapWrite(staged, commit: true, mutationPermit: mutationPermit)
+            didCommitCLIRules(staged.expected.published(fingerprint: fingerprint))
+        } catch {
+            try await settleAppKeymapWrite(staged, commit: false, mutationPermit: mutationPermit)
+            throw error
+        }
     }
 
     package func settleAppKeymapWrite(_ write: AppKeymapWrite, commit: Bool, mutationPermit: ConfigurationOperationGate.Permit) async throws {
         try await operationGate.withOperation(using: mutationPermit) { @MainActor [self] _ in
             try await performRuleFileOperation {
-                if commit { try RecoverableRuleWrite.commit(write.pending) }
-                else { try RecoverableRuleWrite.rollback(write.pending) }
+                if commit {
+                    try write.expected.requireCurrent()
+                    try RecoverableRuleWrite.commit(write.pending)
+                } else { try RecoverableRuleWrite.rollback(write.pending) }
             }
             if commit {
                 await write.store.publishCommittedKeymaps(write.keymaps)
@@ -844,6 +923,13 @@ public final class ConfigurationService {
         return newConfig
     }
 
+    @MainActor
+    package func checkPackPreview(collectionStore: RuleCollectionStore, customStore: CustomRulesStore, preferenceDefaults: UserDefaults) async throws {
+        let inputs = try await persistedGlobalRuleGenerationInputs(preferenceDefaults: preferenceDefaults)
+        try await ensureExistingGlobalConfigurationIsReproducible(collectionStore: collectionStore, customStore: customStore,
+                                                                  preferenceDefaults: preferenceDefaults, inputs: inputs)
+    }
+
     /// Global edits regenerate the main file from collection-backed sources.
     /// Refuse before staging any source or configuration file when the committed
     /// main file cannot be reproduced from the previously committed inputs.
@@ -929,10 +1015,63 @@ public final class ConfigurationService {
         return Self.hasGeneratedPreamble(existing) && (try? HandwrittenSequences.read(existing).containsDefinitions) == false
     }
 
-    /// Direct generation and first writes have no prior rule set to compare.
-    /// Accept a standalone fragment or a known managed file, including when
-    /// the only changes are in a complete handwritten sequence section.
-    private func verifySequenceSourceWithoutStores() throws {
+    /// The command's validation receipt covers the editable sources too.
+    /// Applying a newer file set would reload an unreviewed configuration.
+    private var validatedCLIConfig: RuleBook.Revision?
+    private(set) var verifiedLegacyFingerprint: Data?
+
+    package func requireValidatedSources() throws {
+        try validatedCLIConfig?.requireCommitted()
+    }
+
+    func clearLegacyProof() {
+        verifiedLegacyFingerprint = nil
+    }
+
+    func didCommitCLIRules(_ revision: RuleBook.Revision) {
+        validatedCLIConfig = revision
+        verifiedLegacyFingerprint = nil
+    }
+
+    package func verifyCLIEditSource(expected: String?, revision: RuleBook.Revision, standaloneApply: Bool = false) throws {
+        try revision.requireCurrent()
+        verifiedLegacyFingerprint = nil
+        try checkCLIEditSource(expected: expected, standaloneApply: standaloneApply)
+        validatedCLIConfig = revision
+    }
+
+    private func checkCLIEditSource(expected: String?, standaloneApply: Bool) throws {
+        let bytes: Data
+        do { bytes = try Data(contentsOf: URL(fileURLWithPath: configurationPath)) }
+        catch let error as NSError where error.domain == NSCocoaErrorDomain && error.code == NSFileReadNoSuchFileError {
+            return
+        }
+        guard let existing = String(data: bytes, encoding: .utf8) else { throw HandwrittenSequences.unsafeWrite }
+        if existing.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return }
+        let manual = try HandwrittenSequences.read(existing)
+        if manual.containsDefinitions, manual.managedPrefix.isEmpty { return }
+        let proof = try Self.generatedFingerprint(existing)
+        if FileManager.default.fileExists(atPath: managedConfigFingerprintURL.path) {
+            // After a crash the app may have committed the generated file
+            // before publishing its proof. Only standalone apply may repair
+            // it, after reproducing the entire managed content from disk.
+            if standaloneApply, let expected, AppConfigGenerator.matchesManagedContent(existing, expected: expected) { return }
+            guard (try? Data(contentsOf: managedConfigFingerprintURL)) == Data(proof.utf8) else {
+                throw EnsureValidationError(
+                    message: "Your configuration was preserved. KeyPath cannot safely reproduce keypath.kbd with its saved fingerprint. Restore the matching files before editing."
+                )
+            }
+            return
+        } else if let expected, AppConfigGenerator.matchesManagedContent(existing, expected: expected) {
+            verifiedLegacyFingerprint = Data(proof.utf8)
+            return
+        }
+        throw AppConfigError.validationFailed(errors: [
+            String(localized: "Your configuration was preserved. The visual editor cannot safely reproduce keypath.kbd. Convert it explicitly with a backup before editing global rules.")
+        ])
+    }
+
+    package func verifySequenceSourceWithoutStores() throws {
         let sequences = try loadPreservedSequences()
         guard sequences.managedPrefix.isEmpty || isUnchangedSinceManagedWrite(sequences.source.base) else {
             throw HandwrittenSequences.unsafeWrite
@@ -1030,11 +1169,7 @@ public final class ConfigurationService {
         return await GlobalRuleGenerationInputs(
             shortcut: shortcut,
             device: deviceSelectionStore.generationInput(for: selections),
-            appSpecificKeys: Set(
-                appKeymaps
-                    .filter(\.mapping.isEnabled)
-                    .flatMap { $0.overrides.map { $0.inputKey.lowercased() } }
-            )
+            appSpecificKeys: Self.appAliasKeys(appKeymaps)
         )
     }
 
@@ -1044,9 +1179,9 @@ public final class ConfigurationService {
         return LeaderKeyPreference(persistedData: defaults.data(forKey: RecoverableRuleWrite.PreferenceRole.leader.key))
     }
 
-    private func publishSavedConfiguration(_ newConfig: KanataConfiguration) async {
+    private func publishSavedConfiguration(_ newConfig: KanataConfiguration, fingerprintRecorded: Bool = false) async {
         setCurrentConfiguration(newConfig)
-        recordManagedConfigFingerprint(newConfig.content)
+        if !fingerprintRecorded { recordManagedConfigFingerprint(newConfig.content) }
         let snapshot = observersSnapshot()
         let tasks = snapshot.map { observer in
             Task { @MainActor in await observer(newConfig) }
@@ -1125,8 +1260,7 @@ public final class ConfigurationService {
         try KanataConfiguration.validateSequences(combinedCollections, leader: leaderKeyPref, appSpecificKeys: generationInputs.appSpecificKeys)
         let preservedSequences = try loadPreservedSequences()
 
-        let layoutID = UserDefaults.standard.string(forKey: LayoutPreferences.layoutIdKey)
-            ?? LayoutPreferences.defaultLayoutId
+        let layoutID = LayoutPreferences.selectedID(in: preferenceDefaults)
         let inputs = KanataGenerationInputs(
             leaderKeyPreference: leaderKeyPref,
             navActivationMode: generationInputs.shortcut.triggerMode,
@@ -1476,5 +1610,11 @@ extension ConfigurationService {
                 )
             }
         }
+    }
+}
+
+extension LayoutPreferences {
+    static func selectedID(in defaults: UserDefaults?) -> String {
+        (defaults ?? RecoverableRuleWrite.PreferenceDefaults.canonical).string(forKey: layoutIdKey) ?? defaultLayoutId
     }
 }

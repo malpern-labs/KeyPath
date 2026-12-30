@@ -10167,6 +10167,9 @@
         }
       }
     },
+    "Chords support one action without hold, Shift or device overrides." : {
+
+    },
     "Chords:" : {
       "localizations" : {
         "ja" : {
@@ -32099,6 +32102,9 @@
           }
         }
       }
+    },
+    "Remove the Shift override before assigning a behavior or structured action." : {
+
     },
     "Remove this group?" : {
 

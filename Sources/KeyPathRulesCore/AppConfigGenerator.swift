@@ -117,6 +117,15 @@ public enum AppConfigGenerator {
 
     // MARK: - Generation
 
+    /// Use one switch per physical key and the same alias in the main file and include.
+    static func physicalKey(_ name: String) -> String {
+        KanataKeyConverter.convertToKanataKey(name.lowercased())
+    }
+
+    static func aliasNames(_ keys: Set<String>) -> [String: String] {
+        Dictionary(keys.sorted().map { (physicalKey($0), $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
     /// Detect input keys that an enabled app maps more than once (#465).
     ///
     /// Each `kp-<key>` alias dispatches per app via a switch expression. Cross-app
@@ -129,14 +138,14 @@ public enum AppConfigGenerator {
     ///
     /// `generateAliasBlock` flattens overrides across all enabled keymaps and keys
     /// switch cases by `virtualKeyName`, so detection groups the same way: by
-    /// virtual key, over all enabled keymaps, with keys compared lowercased.
+    /// virtual key, over all enabled keymaps, with keys compared by physical key.
     ///
     /// - Returns: One entry per app (virtual key) that has duplicates, with the
     ///   duplicated keys sorted, in first-seen order of `keymaps`.
     public static func detectDuplicateKeys(in keymaps: [AppKeymap]) -> [AppKeymapDuplicate] {
         var order: [String] = [] // virtualKeyName, in first-seen order
         var appName: [String: String] = [:] // virtualKeyName → display name
-        var counts: [String: [String: Int]] = [:] // virtualKeyName → (lowercased key → count)
+        var counts: [String: [String: Int]] = [:] // virtualKeyName → (physical key → count)
 
         for keymap in keymaps where keymap.mapping.isEnabled {
             let vkName = keymap.mapping.virtualKeyName
@@ -145,7 +154,7 @@ public enum AppConfigGenerator {
                 appName[vkName] = keymap.mapping.displayName
             }
             for override in keymap.overrides {
-                counts[vkName, default: [:]][override.inputKey.lowercased(), default: 0] += 1
+                counts[vkName, default: [:]][physicalKey(override.inputKey), default: 0] += 1
             }
         }
 
@@ -237,12 +246,12 @@ public enum AppConfigGenerator {
     }
 
     private static func generateAliasBlock(keymaps: [AppKeymap]) -> String {
-        // Collect all unique input keys across all keymaps
+        let names = aliasNames(ConfigurationService.appAliasKeys(keymaps))
         var keyToOverrides: [String: [(keymap: AppKeymap, override: AppKeyOverride)]] = [:]
 
         for keymap in keymaps {
             for override in keymap.overrides {
-                let key = override.inputKey.lowercased()
+                let key = names[physicalKey(override.inputKey)] ?? override.inputKey.lowercased()
                 keyToOverrides[key, default: []].append((keymap, override))
             }
         }
@@ -299,7 +308,7 @@ public enum AppConfigGenerator {
         }
 
         // Default case: pass through the original key
-        let safeInputKey = escapeOutputAction(inputKey)
+        let safeInputKey = escapeOutputAction(physicalKey(inputKey))
         parts.append("() \(safeInputKey) break)")
 
         // Format based on number of cases

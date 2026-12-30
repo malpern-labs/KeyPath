@@ -14,8 +14,11 @@ struct ImportCollection: AsyncParsableCommand, PreviewsChanges {
     var path: String
 
     mutating func run() async throws {
+        try await run(facade: CollectionsFacade())
+    }
+
+    func run(facade: CollectionsFacade) async throws {
         let ctx = globals.outputContext
-        let facade = CollectionsFacade()
 
         let url = URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
         let data: Data
@@ -49,15 +52,20 @@ struct ImportCollection: AsyncParsableCommand, PreviewsChanges {
         case .skip: .skip
         }
 
-        if globals.dryRun {
-            CLIOutput.write(exported, context: ctx) {
-                "Would import: \(exported.name) (\(exported.mappings.count) mappings, layer: \(exported.targetLayer))"
-            }
-            return
-        }
-
         do {
-            let result = try await facade.importCollection(exported, onConflict: conflictStrategy)
+            let result = try await facade.importCollection(exported, onConflict: conflictStrategy, dryRun: globals.dryRun)
+            if result.skipped == true {
+                CLIOutput.write(result, context: ctx) {
+                    globals.dryRun ? "Would skip: \(result.name) already exists" : "Skipped: \(result.name) already exists"
+                }
+                return
+            }
+            if globals.dryRun {
+                CLIOutput.write(exported, context: ctx) {
+                    "Would import: \(exported.name) (\(exported.mappings.count) mappings, layer: \(exported.targetLayer))"
+                }
+                return
+            }
             CLIOutput.write(result, context: ctx) {
                 "Imported collection: \(result.name) (\(result.mappingCount) mappings)"
             }

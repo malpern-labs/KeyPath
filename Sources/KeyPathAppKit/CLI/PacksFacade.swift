@@ -52,7 +52,7 @@ public struct PacksFacade: Sendable {
         resolving: CLIPackResolution = [],
         dryRun: Bool = false
     ) async throws -> CLIPackInstallResult {
-        try await withPackOperation { manager, permit in
+        try await withPackOperation(preview: dryRun) { manager, permit in
             guard let pack = try resolvePack(nameOrId: nameOrId) else {
                 throw CLIPackNotFound(query: nameOrId)
             }
@@ -82,7 +82,19 @@ public struct PacksFacade: Sendable {
             }
             let configured = try options.isEmpty ? nil : PackOptions.applying(options, to: collection(for: pack, in: manager))
 
+            var configuration = configured?.configuration
+            if pack.id == PackRegistry.homeRowMods.id, let timeout = settingValues["holdTimeout"] {
+                guard let collection = configured ?? manager.ruleCollections.first(where: { $0.id == pack.associatedCollectionID }),
+                      case var .homeRowMods(config) = collection.configuration
+                else {
+                    throw PackInstaller.InstallError.saveFailed(String(localized: "The pack's timing collection is missing or cannot be edited. Your settings were not changed."))
+                }
+                config.timing.holdDelay = timeout
+                configuration = .homeRowMods(config)
+            }
+            try await PackInstaller.shared.validateInstallOwners(pack, manager: manager, configured: configured, quickSettings: settingValues, keepSettings: resolving.contains(.keepSettings))
             if dryRun {
+                _ = try await install(pack, settingValues: settingValues, configuration: configuration, resolving: resolving, manager: manager, permit: permit, previewOnly: true)
                 var warnings: [String] = []
                 let installedIDs = await Set(installedPackTracker.allInstalled().map(\.packID))
                 let suggestions = PackDependencyChecker.suggestions(for: pack.id, installedPackIDs: installedIDs)
@@ -103,16 +115,6 @@ public struct PacksFacade: Sendable {
             if let configured {
                 // An off pack keeps its options, so they are in place when it turns on.
                 try await saveOptions(configured, manager: manager, permit: permit)
-            }
-            var configuration: RuleCollectionConfiguration?
-            if pack.id == PackRegistry.homeRowMods.id, let timeout = settingValues["holdTimeout"] {
-                guard let collection = manager.ruleCollections.first(where: { $0.id == pack.associatedCollectionID }),
-                      case var .homeRowMods(config) = collection.configuration
-                else {
-                    throw PackInstaller.InstallError.saveFailed(String(localized: "The pack's timing collection is missing or cannot be edited. Your settings were not changed."))
-                }
-                config.timing.holdDelay = timeout
-                configuration = .homeRowMods(config)
             }
             let record: InstalledPackRecord
             do {
@@ -167,7 +169,7 @@ public struct PacksFacade: Sendable {
         keepSettings: Bool = false,
         dryRun: Bool = false
     ) async throws -> CLIPackInstallResult {
-        try await withPackOperation { manager, permit in
+        try await withPackOperation(preview: dryRun) { manager, permit in
             guard let pack = try resolvePack(nameOrId: nameOrId) else {
                 throw CLIPackNotFound(query: nameOrId)
             }
@@ -218,7 +220,7 @@ public struct PacksFacade: Sendable {
         settingValues: [String: Int],
         dryRun: Bool = false
     ) async throws -> CLIPackInstallResult {
-        try await withPackOperation { manager, permit in
+        try await withPackOperation(preview: dryRun) { manager, permit in
             guard let pack = try resolvePack(nameOrId: nameOrId) else {
                 throw CLIPackNotFound(query: nameOrId)
             }
@@ -283,7 +285,7 @@ public struct PacksFacade: Sendable {
     @MainActor
     private func install(
         _ pack: Pack, settingValues: [String: Int], configuration: RuleCollectionConfiguration?,
-        resolving: CLIPackResolution, manager: RuleCollectionsManager, permit: ConfigurationOperationGate.Permit
+        resolving: CLIPackResolution, manager: RuleCollectionsManager, permit: ConfigurationOperationGate.Permit, previewOnly: Bool = false
     ) async throws -> InstalledPackRecord {
         let questions = Questions(resolving: resolving)
         questions.answer(for: manager)
@@ -291,7 +293,7 @@ public struct PacksFacade: Sendable {
             do {
                 return try await Self.commandInstaller(keepSettings: resolving.contains(.keepSettings)).install(
                     pack, quickSettingValues: settingValues, collectionConfiguration: configuration, manager: manager,
-                    installedPackTracker: installedPackTracker, mutationPermit: permit, admission: admission
+                    installedPackTracker: installedPackTracker, mutationPermit: permit, admission: admission, previewOnly: previewOnly
                 )
             } catch PackInstaller.InstallError.saveFailed(_) where questions.problem != nil {
                 throw questions.problem!
@@ -319,7 +321,7 @@ public struct PacksFacade: Sendable {
     /// A pack's options, or those of a rule collection that isn't a pack.
     @MainActor
     public func options(nameOrId: String) async throws -> CLIPackOptions {
-        try await withPackOperation { manager, _ in
+        try await withPackOperation(preview: true) { manager, _ in
             try await loadPackSources(into: manager)
             return try await target(nameOrId, in: manager).result()
         }
@@ -331,7 +333,7 @@ public struct PacksFacade: Sendable {
         nameOrId: String, options: [(name: String, value: String)],
         resolving: CLIPackResolution = [], dryRun: Bool = false
     ) async throws -> CLIPackOptions {
-        try await withPackOperation { manager, permit in
+        try await withPackOperation(preview: dryRun) { manager, permit in
             try await loadPackSources(into: manager)
             var target = try await target(nameOrId, in: manager)
             guard target.isOn else { throw CLIPackNotInstalled(packName: target.name) }
@@ -496,11 +498,16 @@ public struct PacksFacade: Sendable {
     }
 
     @MainActor
-    private func withPackOperation<Result: Sendable>(
-        _ operation: @MainActor @Sendable (RuleCollectionsManager, ConfigurationOperationGate.Permit) async throws -> Result
-    ) async throws -> Result {
+    private func withPackOperation<Result: Sendable>(preview: Bool = false,
+                                                     _ operation: @MainActor @Sendable (RuleCollectionsManager, ConfigurationOperationGate.Permit) async throws -> Result) async throws -> Result
+    {
         let manager = await makePackManager()
         return try await manager.configurationService.operationGate.withOperation(using: self.operation?.permit) { @MainActor permit in
+            // Pack recovery can retire a device journal. Only the app can
+            // honor its pending restart after this CLI process exits.
+            let directory = URL(fileURLWithPath: manager.configurationService.configDirectory)
+            if preview { try RulesFacade.requireCommittedRules(in: directory) }
+            else { try RulesFacade.requireNoDeviceRecovery(in: directory) }
             try await PackInstaller.shared.recoverAndValidateState(manager: manager, tracker: installedPackTracker, permit: permit)
             return try await operation(manager, permit)
         }

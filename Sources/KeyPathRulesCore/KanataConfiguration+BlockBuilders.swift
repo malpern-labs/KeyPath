@@ -819,11 +819,19 @@ extension KanataConfiguration {
         return defaultOutput
     }
 
+    /// Preserve the displayed Shift symbol in saved rules. Only the renderer
+    /// needs its physical key and modifier (for example, tilde is Shift-grave).
+    static func forkToken(_ token: String) -> String {
+        guard token.count == 1, let character = token.first, !character.isLetter,
+              let mapped = TextToKanataKeyMapper.map(character: character), mapped.hasPrefix("S-") else { return token }
+        return mapped
+    }
+
     /// Convert a key output to a fork-compatible action
     /// - Single keys with modifiers: (multi modifier key) format
     /// - Multi-key sequences: (macro ...) with chord syntax inside
     static func convertToForkAction(_ output: String) -> String {
-        let tokens = output.split(separator: " ").map(String.init)
+        let tokens = output.split(separator: " ").map { forkToken(String($0)) }
 
         if tokens.count > 1 {
             // Multi-key sequence -> wrap in macro

@@ -337,6 +337,7 @@ extension RuleCollectionsManager {
     {
         let preparedLeaderPreference = pendingLeaderKeyPreference ?? preferencesService.leaderKeyPreference
         let preparedKeymap = (id: activeKeymapId, includePunctuation: keymapIncludesPunctuation)
+        let result: SaveResult
         var preferenceChanges: [RecoverableRuleWrite.PreferenceChange] = []
         do {
             if leaderPreferenceBefore != nil {
@@ -345,23 +346,18 @@ extension RuleCollectionsManager {
                     after: JSONEncoder().encode(preparedLeaderPreference)
                 ))
             }
+            result = await SaveCoordinator(configurationService: configurationService).saveRuleState(
+                manager: self, mutationPermit: mutationPermit, packRecord: packRecord,
+                preferenceChanges: preferenceChanges,
+                leaderKeyPreference: leaderPreferenceBefore == nil ? nil : preparedLeaderPreference,
+                resolvesMappingConflicts: resolvesMappingConflicts,
+                automatic: automatic,
+                callerShowsRefusal: !automatic,
+                reloadHandler: skipReload ? nil : (reloadHandler ?? onRulesChanged)
+            )
         } catch {
-            pendingLeaderKeyPreference = nil
-            ruleCollections = snapshot.collections
-            customRules = snapshot.customRules
-            refreshLayerIndicatorState()
-            reportFailure(error, context: failureContext)
-            return .failure(error)
+            result = .failure(error)
         }
-        let result = await SaveCoordinator(configurationService: configurationService).saveRuleState(
-            manager: self, mutationPermit: mutationPermit, packRecord: packRecord,
-            preferenceChanges: preferenceChanges,
-            leaderKeyPreference: leaderPreferenceBefore == nil ? nil : preparedLeaderPreference,
-            resolvesMappingConflicts: resolvesMappingConflicts,
-            automatic: automatic,
-            callerShowsRefusal: !automatic,
-            reloadHandler: skipReload ? nil : (reloadHandler ?? onRulesChanged)
-        )
         pendingLeaderKeyPreference = nil
         guard result.success else {
             ruleCollections = snapshot.collections

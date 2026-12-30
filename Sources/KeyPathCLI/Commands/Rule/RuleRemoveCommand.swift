@@ -1,6 +1,7 @@
 import ArgumentParser
 import Foundation
 import KeyPathCLISupport
+import KeyPathRulesCore
 
 struct RuleRemove: AsyncParsableCommand, PreviewsChanges, Sendable {
     static let configuration = CommandConfiguration(
@@ -23,35 +24,34 @@ struct RuleRemove: AsyncParsableCommand, PreviewsChanges, Sendable {
         }
     }
 
-    private func run(operation: CLIConfigurationOperation) async throws {
+    func run(operation: CLIConfigurationOperation, config: ConfigFacade? = nil) async throws {
         let ctx = globals.outputContext
         let facade = operation.rules
 
-        if globals.dryRun {
-            let rule = await facade.showRule(input: input)
-            if let rule {
-                CLIOutput.write(["wouldRemove": input, "exists": "true"], context: ctx) {
-                    "Would remove rule: \(rule.input) → \(rule.action.displayName)"
-                }
-            } else {
-                let error = CLIError.notFound("Rule", query: input, listCommand: "keypath-cli rule list")
-                CLIOutput.writeError(error, context: ctx)
-                throw error.code.exitCode
-            }
-            return
+        let selected: CLIRuleDetail?
+        do {
+            selected = try await facade.removal(input: input, dryRun: globals.dryRun, repairOnly: !apply)
+        } catch let invalid as any RuleEditFailure {
+            let error = CLIError.ruleEdit(invalid)
+            CLIOutput.writeError(error, context: ctx)
+            throw error.code.exitCode
         }
-
-        let removed = try await facade.removeRemap(input: input)
-        if !removed {
+        guard let rule = selected else {
             let error = CLIError.notFound("Rule", query: input, listCommand: "keypath-cli rule list")
             CLIOutput.writeError(error, context: ctx)
             throw error.code.exitCode
+        }
+        if globals.dryRun {
+            CLIOutput.write(["wouldRemove": input, "exists": "true"], context: ctx) {
+                "Would remove rule: \(rule.input) → \(rule.action.displayName)"
+            }
+            return
         }
 
         CLIOutput.write(["removed": input], context: ctx) {
             "Removed mapping for '\(input)'"
         }
 
-        try await applyConfigurationOrHint(apply: apply, context: ctx, facade: operation.config)
+        try await applyConfigurationOrHint(apply: apply, context: ctx, facade: config ?? operation.config)
     }
 }

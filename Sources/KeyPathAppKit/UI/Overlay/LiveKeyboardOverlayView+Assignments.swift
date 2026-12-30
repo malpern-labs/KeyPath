@@ -107,7 +107,7 @@ extension LiveKeyboardOverlayView {
             canPaste: { key in
                 let input = Self.assignmentInput(key)
                 return clipboardAssignment != nil && (RuleCollectionsManager.assignmentRule(input: input, layer: layer, in: rules) != nil
-                    || !rules.contains { $0.targetLayer == layer && $0.isForKey(input) })
+                    || RuleBook(rules).resolve(input, layer: layer).matches.isEmpty)
             },
             copy: { key in
                 guard let rule = RuleCollectionsManager.assignmentRule(input: Self.assignmentInput(key), layer: layer, in: rules),

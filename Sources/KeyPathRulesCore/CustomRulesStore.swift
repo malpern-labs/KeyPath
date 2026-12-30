@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import KeyPathCore
 
@@ -10,7 +11,14 @@ package actor CustomRulesStore {
     private let fileURL: URL
     private let fileManager: FileManager
 
-    package init(fileURL: URL? = nil, fileManager: FileManager = Foundation.FileManager()) {
+    private let willRollback: (@Sendable () -> Void)?
+    private let willPublish: (@Sendable () throws -> Void)?
+
+    package init(fileURL: URL? = nil, fileManager: FileManager = Foundation.FileManager(),
+                 willPublish: (@Sendable () throws -> Void)? = nil, willRollback: (@Sendable () -> Void)? = nil)
+    {
+        self.willRollback = willRollback
+        self.willPublish = willPublish
         self.fileManager = fileManager
         // Under test, use the per-process sandbox like RuleCollectionStore, so a
         // plain `swift test` (no KEYPATH_HOME_DIR_OVERRIDE) can never overwrite the
@@ -57,18 +65,54 @@ package actor CustomRulesStore {
     }
 
     package func showRule(input: String) -> CLIRuleDetail? {
-        loadRules().first(where: { $0.isForKey(input) }).map(CLIRuleDetail.init(from:))
+        RuleBook(loadRules()).resolve(input).selected.map { CLIRuleDetail(from: $0.rule) }
+    }
+
+    private func currentData() throws -> Data? {
+        do { return try Data(contentsOf: fileURL) }
+        catch let error as NSError where error.domain == NSCocoaErrorDomain && error.code == NSFileReadNoSuchFileError { return nil }
+    }
+
+    package func mutationSnapshot() throws -> (rules: [CustomRule], data: Data?) {
+        let data = try currentData()
+        return try (data.map { try decoder.decode([CustomRule].self, from: $0) } ?? [], data)
     }
 
     package func loadForMutation() throws -> [CustomRule] {
-        let data: Data
-        do { data = try Data(contentsOf: fileURL) }
-        catch let error as NSError where error.domain == NSCocoaErrorDomain && error.code == NSFileReadNoSuchFileError { return [] }
-        return try decoder.decode([CustomRule].self, from: data)
+        try mutationSnapshot().rules
+    }
+
+    /// The final comparison and file replacement run in one actor turn. Only
+    /// the exact validated legacy file is eligible for a new fingerprint.
+    func commit(_ candidate: RulesFacade.CheckedEdit) throws -> RuleBook.Revision {
+        let original = candidate.original
+        let replacement = candidate.replacement
+        let sources = candidate.sources
+        let directory = fileURL.deletingLastPathComponent()
+        try RulesFacade.requireCommittedRules(in: directory)
+        try sources.requireCurrent()
+        guard try currentData() == original else {
+            throw EnsureValidationError(message: "CustomRules.json changed while checking the edit. Retry with the current rules.")
+        }
+        guard replacement != nil else { return sources }
+        try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+        return try RuleBook.Revision.commitCustom(candidate, to: fileURL, fileManager: fileManager,
+                                                  willPublish: willPublish, willRollback: willRollback)
     }
 
     package func encodedRules(_ rules: [CustomRule]) throws -> Data {
         try encoder.encode(rules)
+    }
+
+    /// Both the app and the CLI must know that the legacy decoder preserves
+    /// the requested action. Compare encoded bytes to allow date precision loss.
+    func checkedEncoding(_ rules: [CustomRule]) throws -> (bytes: Data, rules: [CustomRule]) {
+        let bytes = try encodedRules(rules)
+        let persisted = try decoder.decode([CustomRule].self, from: bytes)
+        guard try encodedRules(persisted) == bytes else {
+            throw EnsureValidationError(message: "The mapping would change on reload. Check existing shortcut notes.")
+        }
+        return (bytes, persisted)
     }
 
     /// Round-trip through the store's codecs so transaction comparisons use persisted precision.

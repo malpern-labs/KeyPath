@@ -192,6 +192,7 @@ public final class PackInstaller {
         installedPackTracker: InstalledPackTracker = .shared,
         mutationPermit: ConfigurationOperationGate.Permit? = nil,
         admission: PackInstallAdmission = .unchecked,
+        previewOnly: Bool = false,
         managedSettingDecisions: [UUID: PackInstallPreview.ManagedSettingDecision] = [:]
     ) async throws -> InstalledPackRecord {
         var additionalCollectionIDsToDisable = additionalCollectionIDsToDisable
@@ -344,6 +345,15 @@ public final class PackInstaller {
                 }
                 requestedCollections = replacementCollections
                 restorePreparedRuleState(retained, manager: manager)
+            }
+            // CLI preview goes through the same checked and confirmed passes.
+            // Leave before the first publication. The defer restores staged state.
+            if previewOnly {
+                if !pack.visualOnly {
+                    try await manager.configurationService.checkPackPreview(collectionStore: manager.ruleCollectionStore, customStore: manager.customRulesStore,
+                                                                            preferenceDefaults: manager.preferencesService.persistenceDefaults)
+                }
+                return InstalledPackRecord(packID: pack.id, version: pack.version, quickSettingValues: resolvedSettings)
             }
             // Visual-only packs (e.g. KindaVim Mode Display) don't touch the
             // kanata config at all — install just persists the tracker record
@@ -811,6 +821,28 @@ public final class PackInstaller {
         }
     }
 
+    private func rulesForInstall(_ pack: Pack, quickSettings: [String: Int], skippingRuleInputs: Set<String>) -> [CustomRule] {
+        if !pack.visualOnly, pack.associatedCollectionID == nil, !pack.isSystemPack {
+            pack.renderBindings(quickSettings: pack.resolvedQuickSettings(overrides: quickSettings))
+                .filter { !skippingRuleInputs.contains($0.input) }
+        } else {
+            [CustomRule]()
+        }
+    }
+
+    func validateInstallOwners(_ pack: Pack, manager: RuleCollectionsManager, configured: RuleCollection?, quickSettings: [String: Int], keepSettings: Bool) async throws {
+        let collections = collectionsForInstall(
+            pack: pack,
+            current: manager.ruleCollections,
+            associatedCollectionConfiguration: configured?.configuration,
+            chooseRecommended: { _, _, _ in !keepSettings }
+        )
+        let incoming = rulesForInstall(pack, quickSettings: quickSettings, skippingRuleInputs: [])
+        let leader = manager.preferencesService.leaderKeyPreference
+        try await RuleBook.validateOwnerChange(from: manager.ruleCollections, to: collections, previousRules: manager.customRules, rules: manager.customRules + incoming,
+                                               previousLeader: leader, leader: leader, directory: URL(fileURLWithPath: manager.configurationService.configDirectory))
+    }
+
     // MARK: - Admission preview (phase 4c)
 
     /// What installing `pack` would change, from the admission engine, before any
@@ -860,12 +892,7 @@ public final class PackInstaller {
             return !removingPacks.contains(source)
         }
         var rules = disablingRules(ignoringRules, in: retainedRules)
-        let incomingRules = if !pack.visualOnly, pack.associatedCollectionID == nil, !pack.isSystemPack {
-            pack.renderBindings(quickSettings: pack.resolvedQuickSettings(overrides: quickSettings))
-                .filter { !skippingRuleInputs.contains($0.input) }
-        } else {
-            [CustomRule]()
-        }
+        let incomingRules = rulesForInstall(pack, quickSettings: quickSettings, skippingRuleInputs: skippingRuleInputs)
         let ownRuleIDs = Set(incomingRules.map(\.id))
         rules += incomingRules
         let state = manager.admissionState(collections: collections, customRules: rules,
@@ -880,7 +907,7 @@ public final class PackInstaller {
         }
         let name = RuleCollectionsManager.nameLookup(state)
         let verdicts = AdmissionEngine.evaluate(
-            state, profile: profile, fileExists: fileExists, checkChordGroupOverlaps: true
+            state, profile: profile, fileExists: fileExists
         ).filter { verdict in
             if involvesPack(verdict.subject) { return true }
             if case let .conflict(_, _, parties, _) = verdict.reason { return parties.contains(where: involvesPack) }

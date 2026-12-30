@@ -290,11 +290,14 @@ final class ConfigFacadeTests: XCTestCase {
         }
     }
 
+    @MainActor
     func testApplyConfigurationDryRunDoesNotWriteActiveConfigOrReload() async throws {
         let configDirectory = tempRoot.appendingPathComponent("config", isDirectory: true)
         try FileManager.default.createDirectory(at: configDirectory, withIntermediateDirectories: true)
         let configFile = configDirectory.appendingPathComponent("keypath.kbd")
-        try "original config".write(to: configFile, atomically: true, encoding: .utf8)
+        let original = try await ConfigurationService(configDirectory: configDirectory.path)
+            .generateConfiguration(ruleCollections: [], preferenceDefaults: defaults).content
+        try original.write(to: configFile, atomically: true, encoding: .utf8)
 
         let reloadProbe = ReloadProbe()
         let facade = ConfigFacade(
@@ -311,7 +314,7 @@ final class ConfigFacadeTests: XCTestCase {
         XCTAssertEqual(result.dryRun, true)
         XCTAssertFalse(result.reloadSuccess)
         XCTAssertEqual(reloadCount, 0)
-        XCTAssertEqual(try String(contentsOf: configFile, encoding: .utf8), "original config")
+        XCTAssertEqual(try String(contentsOf: configFile, encoding: .utf8), original)
 
         XCTAssertFalse(FileManager.default.fileExists(
             atPath: RecoverableRuleWrite.journalURL(configDirectory, scope: .rawConfig).path
@@ -500,7 +503,7 @@ final class ConfigFacadeTests: XCTestCase {
         let configDirectory = tempRoot.appendingPathComponent("config", isDirectory: true)
         try FileManager.default.createDirectory(at: configDirectory, withIntermediateDirectories: true)
         let config = configDirectory.appendingPathComponent("keypath.kbd")
-        try DurableRuleFile.write(Data("before-config".utf8), config)
+        try DurableRuleFile.write(Data("\n".utf8), config)
         try storeLeaderPreference(.default)
         let beforeData = try XCTUnwrap(
             defaults.data(forKey: PreferencesService.leaderKeyPreferenceKey)

@@ -14,6 +14,76 @@ final class AppKeymapSaveTests: KeyPathTestCase {
         let before: [String: Data]
     }
 
+    func testCompetingCustomRuleDuringAppReloadForcesRollback() async throws {
+        try await withFixture { fixture in
+            let file = fixture.directory.appendingPathComponent("CustomRules.json")
+            let edit = try JSONEncoder().encode([CustomRule(input: "c", action: .keystroke(key: "z"))])
+            var calls = 0
+            let result = await fixture.coordinator.saveAppKeymaps(store: fixture.store, mutate: Self.addOverride) {
+                calls += 1
+                if calls == 1 {
+                    do { try edit.write(to: file, options: .atomic) } catch { XCTFail("Competing edit failed") }
+                }
+                return Self.reload(.applied)
+            }
+            XCTAssertFalse(result.success)
+            XCTAssertEqual(calls, 2)
+            XCTAssertEqual(try Data(contentsOf: file), edit)
+            try self.assertOriginalFiles(fixture)
+        }
+    }
+
+    func testAppEditRendersTheAdmittedLeader() async throws {
+        let collections = RuleCollectionCatalog().defaultCollections().map { original in
+            var collection = original
+            if collection.id == RuleCollectionIdentifier.leaderKey {
+                collection.isEnabled = true
+                collection.configuration.updateSelectedOutput("tab")
+            }
+            return collection
+        }
+        try await withFixture(collections: collections) { fixture in
+            let result = await fixture.coordinator.saveAppKeymaps(store: fixture.store, mutate: Self.addOverride) { Self.reload(.applied) }
+            XCTAssertTrue(result.success)
+            let text = try String(contentsOf: fixture.directory.appendingPathComponent("keypath.kbd"), encoding: .utf8)
+            XCTAssertTrue(text.contains(";; Input: tab"))
+        }
+    }
+
+    func testAppImportRechecksCurrentOwnersAtPublication() async throws {
+        let custom = CustomRule(input: "f13", action: .keystroke(key: "z"))
+        try await withFixture { fixture in
+            let file = fixture.directory.appendingPathComponent("CustomRules.json")
+            let edit = try JSONEncoder().encode([custom])
+            fixture.service.onWillStageConfigurationWrite = { _ in
+                do { try edit.write(to: file, options: .atomic) } catch { XCTFail("Competing write failed") }
+            }
+            let incoming = [AppKeymap(bundleIdentifier: "test.\(UUID().uuidString)", displayName: "Test App", overrides: [AppKeyOverride(inputKey: "f13", action: .keystroke(key: "a"))])]
+            do {
+                try await fixture.service.operationGate.withOperation { @MainActor permit in
+                    try await fixture.service.importKarabinerAppKeymaps(incoming, store: fixture.store, mutationPermit: permit)
+                }
+                XCTFail("App import shadowed a newly committed rule")
+            } catch KeyPathError.configuration(.validationFailed) {}
+            XCTAssertEqual(try Data(contentsOf: file), edit)
+            try self.assertOriginalFiles(fixture)
+        }
+    }
+
+    func testAppImportRechecksCurrentOwnersAfterPreview() async throws {
+        let custom = CustomRule(input: "f13", action: .keystroke(key: "z"))
+        try await withFixture(customRules: [custom]) { fixture in
+            let incoming = [AppKeymap(bundleIdentifier: "test.\(UUID().uuidString)", displayName: "Test App", overrides: [AppKeyOverride(inputKey: "f13", action: .keystroke(key: "a"))])]
+            do {
+                try await fixture.service.operationGate.withOperation { @MainActor permit in
+                    try await fixture.service.importKarabinerAppKeymaps(incoming, store: fixture.store, mutationPermit: permit)
+                }
+                XCTFail("App import shadowed a newly committed rule")
+            } catch KeyPathError.configuration(.mappingConflicts) {}
+            try self.assertOriginalFiles(fixture)
+        }
+    }
+
     func testRejectedReloadRestoresAllFilesAndCachedKeymaps() async throws {
         try await withFixture { fixture in
             var reloads = 0

@@ -7,18 +7,20 @@ public struct ConfigFacade: Sendable {
     private var operation: CLIConfigurationOperation?
     private var controlSocketPath = RuntimeControl.socketURL.path
     private let configDirectory: String
-    private let ruleCollectionLoader: @Sendable () async -> [RuleCollection]
-    private let customRuleLoader: @Sendable () async -> [CustomRule]
-    private let preferenceDefaultsOverride: RecoverableRuleWrite.PreferenceDefaults?
-    private let reloadHandler: (@Sendable () async -> Bool)?
+    private let ruleCollectionLoader: @Sendable () async throws -> [RuleCollection]
+    private let customRuleLoader: @Sendable () async throws -> [CustomRule]
+    private var preferenceDefaultsOverride: RecoverableRuleWrite.PreferenceDefaults?
+    private var reloadHandler: (@Sendable () async -> Bool)?
 
     public init(configDirectory: String = KeyPathConstants.Config.directory) {
         self.configDirectory = configDirectory
         let directory = URL(fileURLWithPath: configDirectory, isDirectory: true)
         let collectionStore = RuleCollectionStore(fileURL: directory.appendingPathComponent("RuleCollections.json"))
         let customStore = CustomRulesStore(fileURL: directory.appendingPathComponent("CustomRules.json"))
-        ruleCollectionLoader = { await collectionStore.loadCollections() }
-        customRuleLoader = { await customStore.loadRules() }
+        // Generating a replacement is an edit. Display loaders can substitute
+        // defaults or a partial decode, even during a remove/disable preview.
+        ruleCollectionLoader = { try await collectionStore.loadCollectionsForEditing() }
+        customRuleLoader = { try await customStore.loadForMutation() }
         preferenceDefaultsOverride = nil
         reloadHandler = nil
     }
@@ -37,9 +39,11 @@ public struct ConfigFacade: Sendable {
         self.reloadHandler = reloadHandler
     }
 
-    init(operation: CLIConfigurationOperation) {
+    init(operation: CLIConfigurationOperation, reloadHandler: (@Sendable () async -> Bool)? = nil) {
         self.init(configDirectory: operation.directory)
         self.operation = operation
+        preferenceDefaultsOverride = operation.preferenceDefaults
+        self.reloadHandler = reloadHandler
     }
 
     /// An owned fake app endpoint, without changing routing for other facades.
@@ -78,25 +82,37 @@ public struct ConfigFacade: Sendable {
         }
     }
 
+    /// Validate staged rules under the caller's permit before any JSON write.
+    package func validateCandidate(_ rules: [CustomRule]) async throws {
+        guard let operation else { throw Self.error("Validation needs an active configuration operation.") }
+        _ = try await applyConfiguration(dryRun: true, service: operation.service, permit: operation.permit, proposed: rules)
+    }
+
     private func applyConfiguration(
-        dryRun: Bool, service: ConfigurationService, permit: ConfigurationOperationGate.Permit
+        dryRun: Bool, service: ConfigurationService, permit: ConfigurationOperationGate.Permit, proposed: [CustomRule]? = nil
     ) async throws -> CLIApplyResult {
         if dryRun {
             // Recovery can restore files and defaults and reload the running engine.
             // Refuse an ambiguous preview instead of doing those writes under --dry-run.
             try requireNoPendingRecoveryForPreview()
         } else {
+            try await service.requireValidatedSources()
+            try RulesFacade.requireNoDeviceRecovery(in: URL(fileURLWithPath: configDirectory))
             try await service.recoverPendingRuleWrite(
                 mutationPermit: permit,
                 preferenceDefaults: preferenceDefaults
             )
+            try await service.recoverPendingAppKeymapWrite(mutationPermit: permit)
             _ = try await service.applyRecoveredRuntimeIfNeeded(
                 mutationPermit: permit,
                 reloadHandler: { await reloadResult() }
             )
         }
-        let collections = await ruleCollectionLoader()
-        let customRules = await customRuleLoader()
+        // Standalone apply and edit must pin the same sources before loading them.
+        let revision = try RuleBook.Revision(directory: URL(fileURLWithPath: configDirectory), preferences: .init(preferenceDefaults))
+        if !dryRun { try await service.requireValidatedSources() }
+        let collections = try await ruleCollectionLoader()
+        let customRules = if let proposed { proposed } else { try await customRuleLoader() }
         let enabledCount = collections.filter(\.isEnabled).count
 
         // Reconcile the leader key from the Leader Key collection's explicit `selectedOutput`
@@ -108,20 +124,19 @@ public struct ConfigFacade: Sendable {
         // the in-process reconcile the app does on load (RuleCollectionsManager). See #889.
         let previousData = preferenceDefaults.data(forKey: RecoverableRuleWrite.PreferenceRole.leader.key)
         let current = LeaderKeyPreference(persistedData: previousData)
-        let reconcile = LeaderKeyPreference.reconciled(from: collections, current: current)
-        if let reconcile {
-            AppLogger.shared.log(
-                "🔑 [ConfigFacade] Reconciling leader key from collection selectedOutput: '\(reconcile.key)' (was '\(current.key)')"
-            )
-        }
-        let reconciledCollections = reconcile.map { r in
-            LeaderKeyPreference.reconcileLeaderActivators(
-                in: collections,
-                key: r.key,
-                targetLayer: r.targetLayer
-            )
-        } ?? collections
+        let inputs = RuleBook.CollectionInputs(collections, current: current)
+        let reconcile = inputs.reconciled
+        let reconciledCollections = inputs.collections
 
+        // For legacy files without a fingerprint compare with the pre-edit
+        // rendering. A broken mapping may itself be the one being removed.
+        let prior = try? await service.generateConfiguration(
+            ruleCollections: reconciledCollections,
+            customRules: proposed == nil ? customRules : customRuleLoader(),
+            leaderKeyPreference: reconcile ?? current,
+            preferenceDefaults: preferenceDefaultsOverride?.value
+        )
+        try await service.verifyCLIEditSource(expected: prior?.content, revision: revision, standaloneApply: proposed == nil)
         if dryRun {
             let previewConfig = try await service.generateConfiguration(
                 ruleCollections: reconciledCollections,
@@ -129,7 +144,8 @@ public struct ConfigFacade: Sendable {
                 leaderKeyPreference: reconcile ?? current,
                 preferenceDefaults: preferenceDefaultsOverride?.value
             )
-            try await validateDryRunConfig(previewConfig.content)
+            try await ConfigurationService.validatePreview(previewConfig.content, directory: URL(fileURLWithPath: configDirectory))
+            try revision.requireCommitted()
 
             return CLIApplyResult(
                 collectionsCount: collections.count,
@@ -147,7 +163,7 @@ public struct ConfigFacade: Sendable {
                 after: JSONEncoder().encode(leader)
             )]
         } ?? []
-        try await service.saveConfiguration(
+        let published = try await service.saveConfiguration(
             ruleCollections: reconciledCollections,
             customRules: customRules,
             mutationPermit: permit,
@@ -156,6 +172,9 @@ public struct ConfigFacade: Sendable {
             preferenceChanges: changes
         )
 
+        // Publication can suspend while observers run. Check exactly the
+        // expected post-save bytes after the last suspension before reload.
+        try published?.requireCommitted()
         let reloadSuccess = await reloadRuntime()
 
         return CLIApplyResult(
@@ -176,6 +195,7 @@ public struct ConfigFacade: Sendable {
             fileURL: URL(fileURLWithPath: configDirectory, isDirectory: true).appendingPathComponent("AppKeymaps.json")
         )
         try await service.operationGate.withOperation(using: operation?.permit) { permit in
+            try RulesFacade.requireNoDeviceRecovery(in: URL(fileURLWithPath: configDirectory))
             try await service.recoverPendingRuleWrite(mutationPermit: permit, preferenceDefaults: preferenceDefaults)
             _ = try await service.applyRecoveredRuntimeIfNeeded(
                 mutationPermit: permit,
@@ -244,19 +264,6 @@ public struct ConfigFacade: Sendable {
         await (try? askApp(.changeLayer, argument: layerName)) != nil
     }
 
-    private func validateDryRunConfig(_ content: String) async throws {
-        let tempDirectory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("keypath-cli-dry-run-\(UUID().uuidString)", isDirectory: true)
-        defer {
-            try? FileManager.default.removeItem(at: tempDirectory)
-        }
-        let service = await MainActor.run { ConfigurationService(configDirectory: tempDirectory.path) }
-        let validation = await service.validateConfiguration(content)
-        guard validation.isValid else {
-            throw KeyPathError.configuration(.validationFailed(errors: validation.errors))
-        }
-    }
-
     private func changeset(
         collections: [RuleCollection],
         customRules: [CustomRule]
@@ -270,16 +277,7 @@ public struct ConfigFacade: Sendable {
 
     private func requireNoPendingRecoveryForPreview() throws {
         let directory = URL(fileURLWithPath: configDirectory, isDirectory: true)
-        let scopes: [RecoverableRuleWrite.Scope] = [.rules, .appKeymaps, .packRules, .rawConfig, .deviceRules]
-        for scope in scopes {
-            let journal = RecoverableRuleWrite.journalURL(directory, scope: scope)
-            var metadata = stat()
-            // lstat also catches dangling journal symlinks. An unreadable path must
-            // not be interpreted as proof that no recovery is pending.
-            if lstat(journal.path, &metadata) == 0 || errno != ENOENT {
-                throw Self.error("Configuration recovery is pending. Run a normal apply before previewing; dry run left existing files and settings unchanged.")
-            }
-        }
+        try RulesFacade.requireCommittedRules(in: directory)
     }
 
     private static func error(_ message: String) -> NSError {

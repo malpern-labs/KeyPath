@@ -84,15 +84,15 @@ extension RuleCollectionsManager {
     }
 
     static func assignmentRule(input: String, layer: RuleCollectionLayer, in rules: [CustomRule]) -> CustomRule? {
-        let matches = rules.filter { $0.targetLayer.kanataName == layer.kanataName && $0.isForKey(input) }
-        guard matches.count == 1, let rule = matches.first, KeyAssignment(rule: rule) != nil else { return nil }
+        let selection = RuleBook(rules).resolve(input, layer: layer)
+        guard selection.matches.count == 1, let rule = selection.editable?.rule, KeyAssignment(rule: rule) != nil else { return nil }
         return rule
     }
 
     func editAssignments(_ edit: AssignmentEdit, layer: RuleCollectionLayer) async -> RemapSaveOutcome {
         await withRuleMutation(failure: RemapSaveOutcome.failed) { [self] permit in
             guard let before = await recoverAndSnapshotRuleState(mutationPermit: permit) else { return .failed }
-            let candidates: [CustomRule]
+            let requested: [CustomRule]
             switch edit {
             case let .swap(first, second):
                 guard first.caseInsensitiveCompare(second) != .orderedSame,
@@ -101,17 +101,26 @@ extension RuleCollectionsManager {
                       let sourceAssignment = KeyAssignment(rule: source),
                       let destinationAssignment = KeyAssignment(rule: destination)
                 else { return .failed }
-                candidates = [destinationAssignment.applied(to: source), sourceAssignment.applied(to: destination)]
+                requested = [destinationAssignment.applied(to: source), sourceAssignment.applied(to: destination)]
             case let .paste(assignment, input):
                 guard assignment.isSupported else { return .failed }
                 let existing = Self.assignmentRule(input: input, layer: layer, in: customRules)
-                guard existing != nil || !customRules.contains(where: {
-                    $0.targetLayer.kanataName == layer.kanataName && $0.isForKey(input)
-                }) else { return .failed }
-                candidates = [assignment.applied(to: existing ?? CustomRule(input: input, action: assignment.action, targetLayer: layer))]
+                guard existing != nil || RuleBook(customRules).resolve(input, layer: layer).matches.isEmpty else { return .failed }
+                requested = [assignment.applied(to: existing ?? CustomRule(input: input, action: assignment.action, targetLayer: layer))]
             }
 
-            guard !candidates.contains(where: { reviewAdmission(forProposed: $0).refusal != nil }) else { return .failed }
+            let candidates: [CustomRule]
+            do {
+                candidates = try requested.map(RuleBook.normalized)
+                guard !candidates.contains(where: { reviewAdmission(forProposed: $0).refusal != nil }) else { return .failed }
+                let directory = URL(fileURLWithPath: configurationService.configDirectory)
+                for rule in candidates {
+                    try await RuleBook.validateAppOwnership(rule, directory: directory)
+                }
+            } catch {
+                onError?(error.localizedDescription)
+                return .failed
+            }
             for rule in candidates {
                 if let index = customRules.firstIndex(where: { $0.id == rule.id }) {
                     customRules[index] = rule

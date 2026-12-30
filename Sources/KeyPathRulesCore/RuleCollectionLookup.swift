@@ -1,11 +1,9 @@
 import Foundation
 
 package enum RuleCollectionLookup {
-    package static func index(nameOrId: String, in collections: [RuleCollection]) throws -> Int? {
-        if let index = collections.firstIndex(where: { $0.id.uuidString == nameOrId }) {
-            return index
-        }
-
+    /// Imports use names only. A substring, slug or UUID in a name must
+    /// never grant permission to replace a different collection.
+    static func exactName(_ nameOrId: String, in collections: [RuleCollection]) throws -> Int? {
         let exactMatches = collections.enumerated().filter {
             $0.element.name.caseInsensitiveCompare(nameOrId) == .orderedSame
         }
@@ -19,6 +17,16 @@ package enum RuleCollectionLookup {
                 hint: "Multiple collections share this name. Use the ID to disambiguate."
             )
         }
+
+        return nil
+    }
+
+    package static func index(nameOrId: String, in collections: [RuleCollection]) throws -> Int? {
+        if let index = collections.firstIndex(where: { $0.id.uuidString == nameOrId }) {
+            return index
+        }
+
+        if let index = try exactName(nameOrId, in: collections) { return index }
 
         let normalizedQuery = nameOrId.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let slugMatches = collections.enumerated().filter {

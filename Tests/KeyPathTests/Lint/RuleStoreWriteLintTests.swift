@@ -22,21 +22,8 @@ final class RuleStoreWriteLintTests: XCTestCase {
     }
 
     private var legacy: [String: [Site]] {
-        let add = recorded("RulesFacade", """
-        public func addRule(input: String, action: KeyAction, behavior: MappingBehavior? = nil,
-            shiftedOutput: String? = nil, title: String? = nil, notes: String? = nil,
-            targetLayer: String? = nil, deviceOverrides: [DeviceKeyOverride]? = nil,
-            onConflict: CLIConflictStrategy = .fail) async throws -> RuleAddResult
-        """, "saveRules")
         let reset = "func resetToDefaultConfig() async throws"
         return [
-            "Sources/KeyPathRulesCore/RulesFacade.swift": [
-                "public func addSimpleRemap(input: String, output: String) async throws -> Bool",
-                "public func addTapHoldRemap(input: String, tap: String, hold: String, timeout: Int = 200) async throws -> Bool",
-                "public func removeRemap(input: String) async throws -> Bool",
-                "public func enableRule(input: String) async throws -> String?",
-                "public func disableRule(input: String) async throws -> String?"
-            ].map { recorded("RulesFacade", $0, "saveRules") } + [add, add],
             "Sources/KeyPathRulesCore/CollectionsFacade.swift": [
                 "public func enableCollection(nameOrId: String) async throws -> String?",
                 "public func disableCollection(nameOrId: String) async throws -> String?",
@@ -45,11 +32,11 @@ final class RuleStoreWriteLintTests: XCTestCase {
                 "public func deleteCollection(nameOrId: String) async throws -> Bool",
                 "public func duplicateCollection(nameOrId: String, newName: String?) async throws -> CLIRuleCollection?",
                 "public func reorderCollection(nameOrId: String, position: Int) async throws -> Bool",
-                "public func importCollection(_ exported: CLIExportedCollection, onConflict: CLIConflictStrategy = .fail) async throws -> CLIRuleCollection",
+                "package func importCollections(_ batch: [CLIExportedCollection], onConflict: CLIConflictStrategy, dryRun: Bool, incomingApps: [AppKeymap] = []) async throws -> [CLIRuleCollection]",
                 "public func createLayer(name: String) async throws -> CLIRuleCollection",
                 "public func deleteLayer(name: String) async throws -> Int",
                 "public func renameLayer(oldName: String, newName: String) async throws -> Int"
-            ].map { recorded("CollectionsFacade", $0, "saveCollections") },
+            ].map { recorded("CollectionsFacade", $0, "saveCollections(_:preserving:)") },
             "Sources/KeyPathAppKit/Managers/RuntimeCoordinator.swift": [
                 recorded("RuntimeCoordinator", reset, "saveRules"),
                 recorded("RuntimeCoordinator", reset, "saveCollections")
@@ -81,9 +68,11 @@ final class RuleStoreWriteLintTests: XCTestCase {
         }
         // A method value can be invoked many times. Never let it replace a recorded direct call.
         let expression = reference.parent?.as(MemberAccessExprSyntax.self).map(Syntax.init) ?? Syntax(reference)
-        let direct = expression.parent?.as(FunctionCallExprSyntax.self)?.calledExpression.id == expression.id
+        let call = expression.parent?.as(FunctionCallExprSyntax.self)
+        let direct = call?.calledExpression.id == expression.id
+        let checked = method == "saveCollections" && call?.arguments.last?.label?.text == "preserving"
         return Site(owner: owners.reversed().joined(separator: "."),
-                    function: functions.reversed().joined(separator: "."), method: method, direct: direct)
+                    function: functions.reversed().joined(separator: "."), method: checked ? "saveCollections(_:preserving:)" : method, direct: direct)
     }
 
     private func references(_ source: String) -> [Site] {
@@ -124,6 +113,12 @@ final class RuleStoreWriteLintTests: XCTestCase {
         See docs/architecture/decision-ownership.md
         \(issues.sorted().joined(separator: "\n"))
         """)
+    }
+
+    func testCollectionCallerCannotDropTheRevisionWithoutChangingTheCount() {
+        let expected = references("struct CollectionsFacade { func edit() { try store.saveCollections(rows, preserving: proof) } }")
+        let bypass = "struct CollectionsFacade { func edit() { try store.saveCollections(rows) } }"
+        XCTAssertFalse(violations(bypass, allowed: expected).isEmpty)
     }
 
     func testDetectsASecondWriterAndAnEqualCountMoveWithinTheSameFile() {

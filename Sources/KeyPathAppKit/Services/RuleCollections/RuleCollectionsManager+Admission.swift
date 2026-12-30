@@ -31,6 +31,8 @@ extension RuleCollectionsManager {
     func reviewAdmission(forProposed rule: CustomRule, profile: BackendCapabilityProfile = .shared) -> AdmissionReview {
         var proposed = rule
         proposed.isEnabled = true
+        do { try RuleBook.validateOutput(proposed) }
+        catch { return AdmissionReview(verdicts: [], refusal: error.localizedDescription, notes: []) }
         let others = customRules.filter { $0.id != rule.id }
         let state = admissionState(collections: ruleCollections, customRules: others + [proposed])
         return review(subject: .customRule(rule.id), state: state, profile: profile)

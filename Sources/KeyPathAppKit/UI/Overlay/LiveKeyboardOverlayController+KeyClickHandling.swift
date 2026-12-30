@@ -127,15 +127,13 @@ extension LiveKeyboardOverlayController {
     /// Only rules the user made, for this input, on this layer. Pack rules and
     /// other layers are excluded: Reset removes exactly what the key shows here.
     static func resettableRule(input: String, layer: String, in rules: [CustomRule]) -> CustomRule? {
-        rules.first {
-            $0.packSource == nil && $0.isForKey(input)
-                && $0.targetLayer.kanataName == layer.lowercased()
-        }
+        RuleBook(rules).resolve(input, layer: RuleCollectionLayer(kanataName: layer)).editable?.rule
     }
 
     static func resettableInputs(in rules: [CustomRule], layer: String) -> Set<String> {
-        Set(rules.filter { $0.packSource == nil && $0.targetLayer.kanataName == layer.lowercased() }
-            .map { $0.input.lowercased() })
+        let name = RuleCollectionLayer(kanataName: layer).kanataName
+        return Set(rules.filter { $0.packSource == nil && RuleBook.layerName($0.targetLayer) == name }
+            .map { AdmissionEngine.bindingInput($0.input) })
     }
 
     func mapperSelection(key: PhysicalKey, layerInfo: LayerKeyInfo?) -> [String: Any] {
