@@ -3,6 +3,144 @@ import KeyPathCore
 import XCTest
 
 final class SessionOutputDrainTests: XCTestCase {
+    @MainActor
+    func testCaptureLossDuringPublicationReleasesOnlyAlreadyPostedKeys() throws {
+        for media in [false, true] {
+            var owned = SessionOutputState()
+            let previous = try owned.translate(.init(value: 1, usagePage: 7, usage: 4))
+            _ = try owned.translateMedia(.init(value: 1, usagePage: SessionKeyMap.consumerPage, usage: 0xE9))
+            var next = owned
+            if media {
+                _ = try next.translateMedia(.init(value: 1, usagePage: SessionKeyMap.consumerPage, usage: 0xEA))
+            } else {
+                _ = try next.translate(.init(value: 1, usagePage: 7, usage: 5))
+            }
+
+            var active = true
+            var releases: [UInt16] = []
+            var mediaReleases: [UInt32] = []
+            let delivered = SessionRuntimeWorker.deliverOutput(next, isDown: true, publish: { ledger in
+                XCTAssertEqual(ledger.heldUsages, next.heldUsages)
+                XCTAssertEqual(ledger.heldMediaUsages, next.heldMediaUsages)
+                active = false
+            }, postIfCurrent: {
+                guard !active else { return true }
+                // The real session check finishes the worker here, before any post.
+                SessionRuntimeWorker.releaseOwnedOutputs(&owned, post: {
+                    releases.append($0.keyCode)
+                    return true
+                }, postMedia: {
+                    mediaReleases.append($0.usage)
+                    return true
+                })
+                return false
+            }, didPost: { owned = $0 })
+            XCTAssertFalse(delivered)
+            XCTAssertEqual(releases, [previous.keyCode])
+            XCTAssertEqual(mediaReleases, [0xE9])
+            XCTAssertTrue(owned.heldUsages.isEmpty)
+            XCTAssertTrue(owned.heldMediaUsages.isEmpty)
+        }
+    }
+
+    @MainActor
+    func testPressPublishedBeforePostingAndReleaseOnlyAfterSuccess() throws {
+        var owned = SessionOutputState()
+        var trace: [String] = []
+        func deliver(value: UInt64, success: Bool) throws {
+            var next = owned
+            let output = try next.translate(.init(value: value, usagePage: 7, usage: 4))
+            let delivered = SessionRuntimeWorker.deliverOutput(
+                next, isDown: output.isDown, isRepeat: output.isRepeat, publish: { ledger in
+                    trace.append(ledger.heldUsages.isEmpty ? "clear" : "publish")
+                }, postIfCurrent: {
+                    trace.append("post")
+                    return success
+                }, didPost: {
+                    owned = $0
+                    trace.append("commit")
+                }
+            )
+            XCTAssertEqual(delivered, success)
+        }
+        try deliver(value: 1, success: false)
+        XCTAssertEqual(trace, ["publish", "post"])
+        XCTAssertTrue(owned.heldUsages.isEmpty)
+        trace = []
+        try deliver(value: 1, success: true)
+        try deliver(value: 2, success: true)
+        try deliver(value: 0, success: false)
+        XCTAssertEqual(trace, ["publish", "post", "commit", "post", "commit", "post"])
+        XCTAssertEqual(owned.heldUsages, [4])
+        trace = []
+        try deliver(value: 0, success: true)
+        XCTAssertEqual(trace, ["post", "commit", "clear"])
+        XCTAssertTrue(owned.heldUsages.isEmpty)
+    }
+
+    @MainActor
+    func testSlowOutputCannotLetNativeInputOvertakeAvailableLettersOrShift() {
+        for burst: [UInt32] in [[4, 5], [4, 225, 5]] {
+            var events = burst
+            var posted: [UInt32] = []
+            var now: UInt64 = 0
+            let latency = SessionWorkerLatency(now: { now })
+            var state = SessionOutputState()
+            SessionOutputDrain.run(receive: {
+                guard !events.isEmpty else { return .success(nil) }
+                return .success(.init(value: 1, usagePage: 7, usage: events.removeFirst()))
+            }) { result in
+                guard case let .success(event?) = result else { return false }
+                return latency.measure(.post) {
+                    guard (try? state.translate(event)) != nil else { return false }
+                    posted.append(event.usage)
+                    now += 300_000_000
+                    return true
+                }
+            }
+            // A native key can pass straight through the next tap callback.
+            posted.append(6)
+            XCTAssertEqual(posted, burst + [6])
+            let native = SessionRuntimeWorker.inputPassthroughFlags(
+                original: [], modifiers: state.modifierFlags, preserveEventMetadata: false
+            )
+            XCTAssertEqual(native.rawValue, burst.contains(225) ? SessionKeyMap.modifierFlags(for: 225) : 0)
+        }
+    }
+
+    func testDrainReturnsOnEmptyReadOrOriginalCountLimit() {
+        for size in [0, 2, 64] {
+            var reads = 0
+            SessionOutputDrain.run(receive: {
+                reads += 1
+                return reads <= size ? .success(.init(value: 1, usagePage: 7, usage: 4)) : .success(nil)
+            }) { result in
+                guard case .success(_?) = result else { return false }
+                return true
+            }
+            XCTAssertEqual(reads, min(size + 1, SessionOutputDrain.batchSize))
+        }
+    }
+
+    @MainActor
+    func testTapLossSeparatesWorkerCheckAndReportFromActiveTick() {
+        var now: UInt64 = 0
+        let latency = SessionWorkerLatency(now: { now })
+        latency.begin(.tick)
+        XCTAssertTrue(latency.measure(.outputCheck) { now += 311_000_000; return true })
+        latency.begin(.report)
+        now += 25_000_000
+        latency.end(.report)
+        XCTAssertFalse(latency.measure(.outputCheck) { now += 2_000_000; return false })
+        let diagnostic = latency.summary()
+        XCTAssertTrue(diagnostic.contains("tick=0/0/338"))
+        XCTAssertTrue(diagnostic.contains("outputCheck=2/311/-"))
+        XCTAssertTrue(diagnostic.contains("report=25/25/-"))
+        XCTAssertTrue(diagnostic.contains("inputCheck=0/0/-"))
+        latency.end(.tick)
+        XCTAssertTrue(latency.summary().contains("tick=338/338/-"))
+    }
+
     func testExactLimitCanDrainAndResetButAnExtraEventStops() {
         var drain = SessionOutputDrain()
         let press = KanataHostBridgePassthruOutputEvent(value: 1, usagePage: 7, usage: 4)
