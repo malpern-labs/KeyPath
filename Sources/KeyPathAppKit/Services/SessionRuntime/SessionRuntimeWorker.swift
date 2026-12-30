@@ -32,6 +32,7 @@ public final class SessionRuntimeWorker {
     private var source: CFRunLoopSource?
     private var timer: Timer?
     private var outputDrain = SessionOutputDrain()
+    private let latency = SessionWorkerLatency()
     private var signals: [DispatchSourceSignal] = []
     private var outputs = SessionOutputState()
     private var inputs: Set<UInt32> = []
@@ -529,7 +530,9 @@ public final class SessionRuntimeWorker {
         if type == .tapDisabledByUserInput {
             finish(.failed, reason: "tap-disabled-by-user-input")
         }
-        guard environmentObserver?.check() == true else {
+        latency.begin(.input)
+        defer { latency.end(.input) }
+        guard latency.measure(.inputCheck, { environmentObserver?.check() == true }) else {
             finish(.failed, reason: "environment-observer-unavailable")
         }
         if IsSecureEventInputEnabled() { finish(.secureInput) }
@@ -680,9 +683,49 @@ public final class SessionRuntimeWorker {
         return forModifierSequence ? runtime.isModifierSequenceIdle : runtime.isEngineIdle
     }
 
+    /// A console query or ledger write can outlive the tap. Do not emit the
+    /// next queued action after capture has already been lost.
+    private func requireCurrentOutputSession() {
+        guard latency.measure(.outputCheck, { environmentObserver?.check() == true }) else {
+            finish(.failed, reason: "environment-observer-unavailable")
+        }
+        if IsSecureEventInputEnabled() { finish(.secureInput) }
+        guard let tap, CGEvent.tapIsEnabled(tap: tap) else { finish(.failed, reason: "tap-disabled-observed") }
+    }
+
+    private func deliver(_ next: SessionOutputState, isDown: Bool, isRepeat: Bool = false, post: () -> Bool) {
+        guard Self.deliverOutput(next, isDown: isDown, isRepeat: isRepeat, publish: {
+            writeReport(.running, ledger: $0)
+        }, postIfCurrent: {
+            requireCurrentOutputSession()
+            return latency.measure(.post, post)
+        }, didPost: {
+            outputs = $0
+            outputCount += 1
+        }) else { finish(.failed, reason: "output-event-unavailable") }
+    }
+
+    /// Publish proposed keyboard presses for crash recovery, but shutdown
+    /// only releases what this process has actually posted. During the final
+    /// session check the worker can still exit, including for media events.
+    /// Releases stay owned and on disk until posting succeeds. Repeats do
+    /// not change ownership and need no extra ledger write.
+    static func deliverOutput(
+        _ next: SessionOutputState, isDown: Bool, isRepeat: Bool = false,
+        publish: (SessionOutputState) -> Void, postIfCurrent: () -> Bool, didPost: (SessionOutputState) -> Void
+    ) -> Bool {
+        if isDown, !isRepeat { publish(next) }
+        guard postIfCurrent() else { return false }
+        didPost(next)
+        if !isDown { publish(next) }
+        return true
+    }
+
     private func tick() {
         guard !finished else { return }
-        guard environmentObserver?.checkWhileIdle() == true else {
+        latency.begin(.tick)
+        defer { latency.end(.tick) }
+        guard latency.measure(.idleCheck, { environmentObserver?.checkWhileIdle() == true }) else {
             finish(.failed, reason: "environment-observer-unavailable")
         }
         if IsSecureEventInputEnabled() { finish(.secureInput) }
@@ -716,16 +759,17 @@ public final class SessionRuntimeWorker {
                 return SessionNativeIdentityModifiers.replaysAreStale(owed: replay.owed, owners: owners)
             }
             : []
-        // Bound each drain so a runaway output queue cannot monopolize the tap.
-        for _ in 0 ..< SessionOutputDrain.batchSize {
-            switch runtime.tryReceiveOutput() {
+        // Native input passes through as soon as we return. Do not defer
+        // available output or modifier transitions to a separate queue.
+        SessionOutputDrain.run(receive: runtime.tryReceiveOutput) { result in
+            switch result {
             case .success(nil):
                 outputDrain.observedEmpty()
                 for replay in staleReplays {
                     nativeIdentity.expireReplays(usage: replay.usage)
                 }
                 if Date().timeIntervalSince(lastReport) >= 0.5 { writeReport(.running) }
-                return
+                return false
             case let .success(event?):
                 let decision = outputDrain.admit(event)
                 if decision != .stop, outputDrain.consecutive == SessionOutputDrain.burstLimit {
@@ -733,7 +777,7 @@ public final class SessionRuntimeWorker {
                 }
                 switch decision {
                 case .forward: break
-                case .suppress: continue
+                case .suppress: return true
                 case .stop:
                     AppLogger.shared.warn("[SessionWorker] Continuous output: \(outputDrain.summary)")
                     finish(.failed, reason: "output-queue-overrun")
@@ -744,9 +788,7 @@ public final class SessionRuntimeWorker {
                 do {
                     // Refresh immediately before each queued event as well as
                     // before the drain; a console change can race a long drain.
-                    guard environmentObserver?.check() == true else {
-                        finish(.failed, reason: "environment-observer-unavailable")
-                    }
+                    requireCurrentOutputSession()
                     if event.usagePage == 7, event.usage == 57 {
                         do {
                             try capsOutput.receive(value: event.value)
@@ -755,21 +797,15 @@ public final class SessionRuntimeWorker {
                         } catch {
                             finish(.failed, reason: "caps-lock-output-failed")
                         }
-                        continue
+                        return true
                     }
                     if event.usagePage == SessionKeyMap.consumerPage {
                         // Media keys: posted as system-defined events, held in
                         // their own ledger so a stop releases them too.
                         var nextOutputs = outputs
-                        guard let media = try nextOutputs.translateMedia(event) else { continue }
-                        if media.isDown { outputs = nextOutputs; writeReport(.running) }
-                        guard environmentObserver?.check() == true else {
-                            finish(.failed, reason: "environment-observer-unavailable")
-                        }
-                        guard postMedia(media) else { finish(.failed, reason: "output-event-unavailable") }
-                        outputCount += 1
-                        if !media.isDown { outputs = nextOutputs; writeReport(.running) }
-                        continue
+                        guard let media = try nextOutputs.translateMedia(event) else { return true }
+                        deliver(nextOutputs, isDown: media.isDown) { postMedia(media) }
+                        return true
                     }
                     var nextOutputs = outputs
                     let output = try nextOutputs.translate(event)
@@ -778,26 +814,12 @@ public final class SessionRuntimeWorker {
                     if !output.isRepeat, nativeIdentity.dropsReplay(usage: event.usage, isDown: output.isDown) {
                         outputs = nextOutputs
                         writeReport(.running)
-                        continue
+                        return true
                     }
-                    // Publish a press before posting it, but retain a release in
-                    // the durable ledger until its key-up has been posted. Death
-                    // between these operations leaves a conservative cleanup set.
-                    // A repeat requires an already published press and cannot
-                    // change ownership. Avoid another atomic file write per repeat.
-                    if output.isDown, !output.isRepeat {
-                        outputs = nextOutputs
-                        writeReport(.running)
+                    deliver(nextOutputs, isDown: output.isDown, isRepeat: output.isRepeat) {
+                        post(output)
                     }
-                    guard environmentObserver?.check() == true else {
-                        finish(.failed, reason: "environment-observer-unavailable")
-                    }
-                    guard post(output) else { finish(.failed, reason: "output-event-unavailable") }
-                    outputCount += 1
-                    if !output.isDown {
-                        outputs = nextOutputs
-                        writeReport(.running)
-                    }
+                    return true
                 } catch {
                     finish(.failed, reason: "unsupported-output")
                 }
@@ -1295,8 +1317,10 @@ public final class SessionRuntimeWorker {
     #endif
 
     private func writeReport(_ state: SessionRuntimeReport.State, failure: String? = nil, retirementReason: String? = nil,
-                             finishing: Bool? = nil)
+                             finishing: Bool? = nil, ledger: SessionOutputState? = nil)
     {
+        latency.begin(.report)
+        defer { latency.end(.report) }
         var diagnostics: SessionRuntimeReport.ExperimentalTapDiagnostics?
         var timeoutDiagnostic: SessionRuntimeReport.ExperimentalTapTimeoutDiagnostic?
         #if KEYPATH_TAP_TIMEOUT_EXPERIMENT
@@ -1322,7 +1346,7 @@ public final class SessionRuntimeWorker {
             effectiveInputAccess: capabilities.keyAccess.isReady,
             tapActive: tap.map { CGEvent.tapIsEnabled(tap: $0) } ?? false,
             inputCount: inputCount, outputCount: outputCount, failure: failure,
-            heldOutputUsages: outputs.heldUsages.sorted(), inputAccessSource: capabilities.source,
+            heldOutputUsages: (ledger ?? outputs).heldUsages.sorted(), inputAccessSource: capabilities.source,
             experimentalTapDiagnostics: diagnostics, experimentalTapTimeout: timeoutDiagnostic,
             managedCapsGeneration: capsRecord?.owner.generation, capsCoverage: capsFleetCoverage,
             rawPermissions: rawPermissions,
@@ -1382,6 +1406,8 @@ public final class SessionRuntimeWorker {
         finished = true
         // The orderly path owns shutdown from here; no hard exit may cut it off.
         SessionShutdownFallback.shared.shutdownBegins()
+        // Freeze the active tick before socket closure or any cleanup work.
+        let tapLoss = reason?.hasPrefix("tap-disabled-") == true ? latency.summary() : nil
         // No new engine-control connections, and the socket file is removed.
         ownerExitSource?.cancel()
         runtime?.closeControl()
@@ -1433,6 +1459,7 @@ public final class SessionRuntimeWorker {
         }, acknowledge: acknowledge, unregisterObservers: {
             environmentObserver?.stop()
         })
+        if let tapLoss { AppLogger.shared.warn("[SessionWorker] Tap loss durations (ms) " + tapLoss) }
         AppLogger.shared.flushBuffer()
         // Process exit is the shutdown boundary for all detached bridge threads.
         exit(terminalState == .failed ? 1 : 0)
@@ -1454,10 +1481,68 @@ private final class SessionRuntimeBackgroundResult<Value: Sendable>: Sendable {
     }
 }
 
+/// Worker-local elapsed time only. Never retain events, wall times or a history.
+/// A disabled tap can retire the worker from inside tick(), before its defer.
+@MainActor
+final class SessionWorkerLatency {
+    enum Phase: Int, CaseIterable { case input, inputCheck, tick, idleCheck, outputCheck, report, post }
+
+    private struct Sample {
+        var start: UInt64?
+        var last: UInt64 = 0
+        var peak: UInt64 = 0
+    }
+
+    private var samples = Array(repeating: Sample(), count: Phase.allCases.count)
+    private let now: () -> UInt64
+
+    init(now: @escaping () -> UInt64 = { clock_gettime_nsec_np(CLOCK_UPTIME_RAW) }) {
+        self.now = now
+    }
+
+    func begin(_ phase: Phase) {
+        samples[phase.rawValue].start = now()
+    }
+
+    func end(_ phase: Phase) {
+        let index = phase.rawValue
+        guard let start = samples[index].start else { return }
+        let elapsed = now() &- start
+        samples[index].start = nil
+        samples[index].last = elapsed
+        samples[index].peak = max(samples[index].peak, elapsed)
+    }
+
+    func measure(_ phase: Phase, _ body: () -> Bool) -> Bool {
+        begin(phase)
+        defer { end(phase) }
+        return body()
+    }
+
+    func summary() -> String {
+        let snapshot = now()
+        let fields = Phase.allCases.map { phase in
+            let sample = samples[phase.rawValue]
+            let current = sample.start.map { String((snapshot &- $0) / 1_000_000) } ?? "-"
+            return "\(phase)=\(sample.last / 1_000_000)/\(sample.peak / 1_000_000)/\(current)"
+        }
+        return "last/max/active " + fields.joined(separator: " ")
+    }
+}
+
 /// A full timer slice is not proof of overflow. Limit uninterrupted output
 /// across ticks, allowing an exact-limit burst to complete with an empty read.
 struct SessionOutputDrain {
     static let batchSize = 32
+
+    typealias Read = Result<KanataHostBridgePassthruOutputEvent?, KanataHostBridgePassthruReceiveError>
+
+    static func run(receive: () -> Read, step: (Read) -> Bool) {
+        for _ in 0 ..< batchSize {
+            if !step(receive()) { break }
+        }
+    }
+
     static let burstLimit = 256
     // Managed repeat uses release/press pairs. Do not play a backlog of
     // destructive presses into the foreground app if the consumer stalls.
