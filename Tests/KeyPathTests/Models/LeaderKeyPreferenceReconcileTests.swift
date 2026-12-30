@@ -35,15 +35,12 @@ final class LeaderKeyPreferenceReconcileTests: XCTestCase {
         XCTAssertEqual(reconciled?.targetLayer, current.targetLayer, "target layer is preserved")
     }
 
-    func testNoOpWhenPreferenceAlreadyMatches() {
+    func testNoOpWhenPreferenceAndActivatorsAlreadyMatch() {
         let current = LeaderKeyPreference(key: "tab", targetLayer: .navigation, enabled: true)
-        XCTAssertNil(
-            LeaderKeyPreference.reconciled(
-                from: leaderCollections(enabled: true, selectedOutput: "tab"),
-                current: current
-            ),
-            "already-matching preference should not reconcile"
-        )
+        let collections = leaderCollections(enabled: true, selectedOutput: "tab")
+        let effective = LeaderKeyPreference.effectiveInputs(collections, current: current)
+        XCTAssertNil(effective.change, "A matching preference must not be rewritten")
+        XCTAssertNil(LeaderKeyPreference.reconciled(from: effective.collections, current: current))
     }
 
     func testReconcilesWhenPreferenceMatchesKeyButIsDisabled() {

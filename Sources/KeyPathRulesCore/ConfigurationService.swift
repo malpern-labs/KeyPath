@@ -325,14 +325,19 @@ public final class ConfigurationService {
         mutationPermit: ConfigurationOperationGate.Permit?,
         preferenceDefaults: UserDefaults = RecoverableRuleWrite.PreferenceDefaults.canonical,
         leaderKeyPreference: LeaderKeyPreference? = nil,
-        preferenceChanges: [RecoverableRuleWrite.PreferenceChange] = []
+        preferenceChanges: [RecoverableRuleWrite.PreferenceChange] = [],
+        ensureRevision: CustomRulesStore.Revision? = nil
     ) async throws {
         try await operationGate.withOperation(using: mutationPermit) { @MainActor [self] permit in
             try await recoverPendingRuleWrite(mutationPermit: permit, preferenceDefaults: preferenceDefaults)
             let files = ["config": URL(fileURLWithPath: configurationPath)]
             let before = try await snapshotRuleFiles(files)
-            try verifySequenceSourceWithoutStores()
-            let newConfig = try await preparedConfiguration(
+            if let ensureRevision {
+                guard before["config"] == ensureRevision.before["config"],
+                      try await snapshotRuleFiles(ensureRevision.files) == ensureRevision.before
+                else { throw RecoverableRuleWrite.Failure.changedFile("ensure inputs") }
+            }
+            let newConfig = try await prepareStandaloneConfiguration(
                 ruleCollections: ruleCollections,
                 customRules: customRules,
                 leaderKeyPreference: leaderKeyPreference ?? persistedLeaderPreference(in: preferenceDefaults),
@@ -344,7 +349,7 @@ public final class ConfigurationService {
             let pending = try await performRuleFileOperation {
                 try RecoverableRuleWrite.stage(
                     files: files, contents: ["config": Data(newConfig.content.utf8)],
-                    directory: directory, scope: .rawConfig, expectedBefore: before,
+                    directory: directory, scope: .rawConfig, expectedBefore: before, ensureRevision: ensureRevision,
                     preferences: sendablePreferences.value, preferenceChanges: preferenceChanges,
                     synchronizePreferences: self.synchronizePreferences
                 )
@@ -522,7 +527,7 @@ public final class ConfigurationService {
         }
     }
 
-    private func snapshotRuleFiles(_ files: [String: URL]) async throws -> [String: Data] {
+    func snapshotRuleFiles(_ files: [String: URL]) async throws -> [String: Data] {
         try await performRuleFileOperation {
             var snapshot: [String: Data] = [:]
             for (role, url) in files {
@@ -823,6 +828,41 @@ public final class ConfigurationService {
         }
     }
 
+    func requireManagedEnsureSource(_ data: Data?, fingerprint: Data?) throws {
+        guard let data else { return }
+        if let text = String(data: data, encoding: .utf8) {
+            let sequences = try HandwrittenSequences.read(text)
+            if !sequences.source.isEmpty, sequences.managedPrefix.isEmpty { return }
+        }
+        guard let source = String(data: data, encoding: .utf8), let fingerprint,
+              let recorded = String(data: fingerprint, encoding: .utf8),
+              recorded == (try? Self.generatedFingerprint(source))
+        else {
+            throw KeyPathError.configuration(.validationFailed(errors: ["KeyPath cannot safely replace the existing keypath.kbd. No rules were saved."]))
+        }
+    }
+
+    func requireAvailableGlobalInputs(_ ensuredInputs: Set<String>, preferenceDefaults: UserDefaults? = nil) async throws {
+        if !ensuredInputs.isEmpty {
+            let inputs = try await persistedGlobalRuleGenerationInputs(preferenceDefaults: preferenceDefaults)
+            guard ensuredInputs.isDisjoint(with: inputs.appSpecificKeys.map(AdmissionEngine.bindingInput)) else {
+                throw KeyPathError.configuration(.validationFailed(errors: ["An app-specific shortcut would hide the requested mapping."]))
+            }
+        }
+    }
+
+    /// Standalone apply and CLI ensure validate the same source and candidate.
+    func prepareStandaloneConfiguration(
+        ruleCollections: [RuleCollection], customRules: [CustomRule],
+        leaderKeyPreference: LeaderKeyPreference?, preferenceDefaults: UserDefaults? = nil,
+        ensuredInputs: Set<String> = []
+    ) async throws -> KanataConfiguration {
+        try verifySequenceSourceWithoutStores()
+        try await requireAvailableGlobalInputs(ensuredInputs, preferenceDefaults: preferenceDefaults)
+        return try await preparedConfiguration(ruleCollections: ruleCollections, customRules: customRules,
+                                               leaderKeyPreference: leaderKeyPreference, preferenceDefaults: preferenceDefaults)
+    }
+
     private func preparedConfiguration(
         ruleCollections: [RuleCollection], customRules: [CustomRule],
         leaderKeyPreference: LeaderKeyPreference? = nil,
@@ -1057,6 +1097,14 @@ public final class ConfigurationService {
         AppLogger.shared.log("✅ [ConfigService] Configuration saved with \(newConfig.keyMappings.count) mappings")
     }
 
+    nonisolated static func globalCollections(_ allCollections: [RuleCollection]) -> [RuleCollection] {
+        // Neovim Terminal is an app-scoped educational reference and should not
+        // emit global deflayer mappings that conflict with regular nav rules.
+        allCollections.filter {
+            $0.id != RuleCollectionIdentifier.neovimTerminal
+        }
+    }
+
     /// Generate a Kanata configuration from rule stores without writing it.
     package func generateConfiguration(
         ruleCollections: [RuleCollection],
@@ -1087,11 +1135,7 @@ public final class ConfigurationService {
             AppLogger.shared.log("🔧 [ConfigService]   Custom collection \(i): '\(coll.name)' (enabled: \(coll.isEnabled), layer: \(coll.targetLayer)) mappings: [\(mappingStrs)]")
         }
         let allCollections = customRuleCollections + ruleCollections
-        // Neovim Terminal is an app-scoped educational reference and should not
-        // emit global deflayer mappings that conflict with regular nav rules.
-        let collectionsForConfig = allCollections.filter {
-            $0.id != RuleCollectionIdentifier.neovimTerminal
-        }
+        let collectionsForConfig = Self.globalCollections(allCollections)
         if collectionsForConfig.count != allCollections.count {
             AppLogger.shared.log(
                 "🔧 [ConfigService] Excluding Neovim Terminal reference mappings from generated config"

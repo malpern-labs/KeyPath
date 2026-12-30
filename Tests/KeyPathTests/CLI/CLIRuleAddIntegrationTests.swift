@@ -1,4 +1,5 @@
 @testable import KeyPathAppKit
+import KeyPathCore
 import KeyPathRulesCore
 @preconcurrency import XCTest
 
@@ -10,7 +11,7 @@ final class CLIRuleAddIntegrationTests: XCTestCase {
     override func setUp() async throws {
         try await super.setUp()
         fixture = try CLIStoreFixture()
-        facade = RulesFacade(store: fixture.rules)
+        facade = RulesFacade(store: fixture.rules, isolatedGate: ConfigurationOperationGate())
     }
 
     override func tearDown() async throws {
@@ -183,7 +184,7 @@ final class CLIRuleAddIntegrationTests: XCTestCase {
 
     func testAddRuleWithLaunchAppAction() async throws {
         let result = try await facade.addRule(
-            input: "f1",
+            input: "f13",
             action: .launchApp(name: "Safari", bundleId: "com.apple.Safari")
         )
         guard case let .created(detail) = result else {
@@ -196,8 +197,8 @@ final class CLIRuleAddIntegrationTests: XCTestCase {
     func testAddRuleWithMacroBehavior() async throws {
         let behavior = MappingBehavior.macro(MacroBehavior(text: "hello", source: .text))
         let result = try await facade.addRule(
-            input: "f2",
-            action: .keystroke(key: "f2"),
+            input: "f14",
+            action: .keystroke(key: "f14"),
             behavior: behavior
         )
         guard case let .created(detail) = result else {

@@ -5,6 +5,14 @@ import KeyPathRulesCore
 
 public struct ConfigFacade: Sendable {
     private var operation: CLIConfigurationOperation?
+    private var ensureRevision: CustomRulesStore.Revision?
+
+    package func checking(_ revision: CustomRulesStore.Revision) -> Self {
+        var copy = self
+        copy.ensureRevision = revision
+        return copy
+    }
+
     private var controlSocketPath = RuntimeControl.socketURL.path
     private let configDirectory: String
     private let ruleCollectionLoader: @Sendable () async -> [RuleCollection]
@@ -108,20 +116,12 @@ public struct ConfigFacade: Sendable {
         // the in-process reconcile the app does on load (RuleCollectionsManager). See #889.
         let previousData = preferenceDefaults.data(forKey: RecoverableRuleWrite.PreferenceRole.leader.key)
         let current = LeaderKeyPreference(persistedData: previousData)
-        let reconcile = LeaderKeyPreference.reconciled(from: collections, current: current)
+        let (reconciledCollections, reconcile) = LeaderKeyPreference.effectiveInputs(collections, current: current)
         if let reconcile {
             AppLogger.shared.log(
                 "🔑 [ConfigFacade] Reconciling leader key from collection selectedOutput: '\(reconcile.key)' (was '\(current.key)')"
             )
         }
-        let reconciledCollections = reconcile.map { r in
-            LeaderKeyPreference.reconcileLeaderActivators(
-                in: collections,
-                key: r.key,
-                targetLayer: r.targetLayer
-            )
-        } ?? collections
-
         if dryRun {
             let previewConfig = try await service.generateConfiguration(
                 ruleCollections: reconciledCollections,
@@ -153,7 +153,7 @@ public struct ConfigFacade: Sendable {
             mutationPermit: permit,
             preferenceDefaults: preferenceDefaults,
             leaderKeyPreference: reconcile,
-            preferenceChanges: changes
+            preferenceChanges: changes, ensureRevision: ensureRevision
         )
 
         let reloadSuccess = await reloadRuntime()
@@ -270,16 +270,7 @@ public struct ConfigFacade: Sendable {
 
     private func requireNoPendingRecoveryForPreview() throws {
         let directory = URL(fileURLWithPath: configDirectory, isDirectory: true)
-        let scopes: [RecoverableRuleWrite.Scope] = [.rules, .appKeymaps, .packRules, .rawConfig, .deviceRules]
-        for scope in scopes {
-            let journal = RecoverableRuleWrite.journalURL(directory, scope: scope)
-            var metadata = stat()
-            // lstat also catches dangling journal symlinks. An unreadable path must
-            // not be interpreted as proof that no recovery is pending.
-            if lstat(journal.path, &metadata) == 0 || errno != ENOENT {
-                throw Self.error("Configuration recovery is pending. Run a normal apply before previewing; dry run left existing files and settings unchanged.")
-            }
-        }
+        try RecoverableRuleWrite.requireCommittedRules(in: directory)
     }
 
     private static func error(_ message: String) -> NSError {

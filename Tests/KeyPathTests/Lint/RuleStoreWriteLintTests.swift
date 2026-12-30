@@ -31,8 +31,7 @@ final class RuleStoreWriteLintTests: XCTestCase {
         let reset = "func resetToDefaultConfig() async throws"
         return [
             "Sources/KeyPathRulesCore/RulesFacade.swift": [
-                "public func addSimpleRemap(input: String, output: String) async throws -> Bool",
-                "public func addTapHoldRemap(input: String, tap: String, hold: String, timeout: Int = 200) async throws -> Bool",
+                "package func ensureForCommand(_ specs: [EnsureSpec], dryRun: Bool) async throws -> EnsureResult",
                 "public func removeRemap(input: String) async throws -> Bool",
                 "public func enableRule(input: String) async throws -> String?",
                 "public func disableRule(input: String) async throws -> String?"

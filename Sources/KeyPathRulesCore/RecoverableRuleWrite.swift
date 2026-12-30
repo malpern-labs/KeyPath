@@ -226,20 +226,20 @@ package enum RecoverableRuleWrite {
     /// Retain the prior revision until the caller classifies runtime application.
     package static func stage(
         files: [String: URL], contents: [String: Data], directory: URL, scope: Scope,
-        expectedBefore: [String: Data]? = nil,
+        expectedBefore: [String: Data]? = nil, ensureRevision: CustomRulesStore.Revision? = nil,
         preferences: UserDefaults? = nil, preferenceChanges: [PreferenceChange] = [],
         synchronizePreferences: (PreferenceDefaults) -> Bool = { $0.value.synchronize() },
         writeFile: (Data, URL) throws -> Void = DurableRuleFile.write
     ) throws -> PendingWrite {
         try write(files: files, contents: contents, directory: directory, scope: scope,
-                  commitImmediately: false, expectedBefore: expectedBefore,
+                  commitImmediately: false, expectedBefore: expectedBefore, ensureRevision: ensureRevision,
                   preferences: preferences, preferenceChanges: preferenceChanges,
                   synchronizePreferences: synchronizePreferences, writeFile: writeFile)
     }
 
     private static func write(
         files: [String: URL], contents: [String: Data], directory: URL, scope: Scope,
-        commitImmediately: Bool, expectedBefore: [String: Data]? = nil,
+        commitImmediately: Bool, expectedBefore: [String: Data]? = nil, ensureRevision: CustomRulesStore.Revision? = nil,
         preferences: UserDefaults? = nil, preferenceChanges: [PreferenceChange] = [],
         synchronizePreferences: (PreferenceDefaults) -> Bool = { $0.value.synchronize() },
         writeFile: (Data, URL) throws -> Void
@@ -248,6 +248,11 @@ package enum RecoverableRuleWrite {
         return try withLock(directory: directory) {
             try recoverLocked(files: files, directory: directory, scope: scope,
                               preferences: preferences, writeFile: writeFile)
+            if let ensureRevision {
+                for (role, url) in ensureRevision.files {
+                    guard try read(url) == ensureRevision.before[role] else { throw Failure.changedFile(role) }
+                }
+            }
             if let expectedBefore {
                 for (role, url) in files {
                     guard try read(url) == expectedBefore[role] else { throw Failure.changedFile(role) }
@@ -553,6 +558,35 @@ package enum RecoverableRuleWrite {
             return try Data(contentsOf: url)
         } catch let error as NSError where error.domain == NSCocoaErrorDomain && error.code == NSFileReadNoSuchFileError {
             return nil
+        }
+    }
+
+    /// Preview and ensure must never consume or overwrite an unfinished transaction.
+    package static func requireCommittedRules(in directory: URL) throws {
+        let scopes: [RecoverableRuleWrite.Scope] = [.rules, .appKeymaps, .packRules, .rawConfig, .deviceRules]
+        for scope in scopes {
+            let journal = RecoverableRuleWrite.journalURL(directory, scope: scope)
+            var metadata = stat()
+            // lstat also catches dangling journal symlinks. An unreadable path must
+            // not be interpreted as proof that no recovery is pending.
+            if lstat(journal.path, &metadata) == 0 || errno != ENOENT {
+                throw NSError(domain: "KeyPath.ConfigFacade", code: 1, userInfo: [NSLocalizedDescriptionKey: "Configuration recovery is pending. Run a normal apply before retrying."])
+            }
+        }
+    }
+
+    /// Single-file edits need no rollback journal. Check the sources under
+    /// the transaction lock, with the file being replaced checked last.
+    static func replaceCustomRules(_ data: Data, at target: URL, expected: CustomRulesStore.Revision) throws {
+        let directory = target.deletingLastPathComponent()
+        guard expected.files["customRules"] == target else { throw Failure.invalidJournal }
+        try withLock(directory: directory) {
+            try Self.requireCommittedRules(in: directory)
+            for (role, url) in expected.files where role != "customRules" {
+                guard try read(url) == expected.before[role] else { throw Failure.changedFile(role) }
+            }
+            guard try read(target) == expected.before["customRules"] else { throw Failure.changedFile("customRules") }
+            try DurableRuleFile.write(data, target)
         }
     }
 

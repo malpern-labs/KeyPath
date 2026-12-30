@@ -83,6 +83,14 @@ keypath-cli rule ensure <input> <output> [--hold <hold>] --apply  # Idempotent: 
 keypath-cli rule ensure --from-file rules.json --apply  # Batch: ensure multiple rules atomically
 ```
 
+`rule ensure` checks the base layer for conflicts with enabled collections, including
+keys held to activate a layer. Preview and save check the same batch in order.
+If any row conflicts, the command leaves the whole batch unsaved. For example,
+Home Row Arrows claims F, so choose another key or disable that collection first.
+Use standard key names for inputs, such as `lalt` instead of `alt`. Edit punctuation keys in Rules. Existing base rules with uncertain key names can also block ensure until corrected. Ensure refuses chords, advanced actions, shifted rules, ambiguous layer matches
+and device overrides. Edit those rules in the app.
+Ensure also refuses to replace a generated keyboard file without a matching saved fingerprint.
+
 ### Batch Ensure (Preferred for Agents)
 Create a JSON file with an array of rule specs, then apply all at once:
 ```json

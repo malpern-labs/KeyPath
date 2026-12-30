@@ -88,17 +88,21 @@ public extension LeaderKeyPreference {
     ///
     /// - Returns: the reconciled preference (key set from `selectedOutput`, `enabled = true`),
     ///   or `nil` when there is nothing to change (no collection, disabled, no explicit output,
-    ///   or the preference already matches).
+    ///   or the preference and all base activators already match).
     static func reconciled(
         from collections: [RuleCollection],
         current: LeaderKeyPreference
     ) -> LeaderKeyPreference? {
+        let result = effectiveInputs(collections, current: current)
+        if let change = result.change { return change }
+        return result.collections.map(\.momentaryActivator) == collections.map(\.momentaryActivator) ? nil : current
+    }
+
+    private static func selectedLeader(in collections: [RuleCollection], current: Self) -> Self? {
         guard let leaderCollection = collections.first(where: { $0.id == RuleCollectionIdentifier.leaderKey }),
               leaderCollection.isEnabled,
               let key = leaderCollection.configuration.singleKeyPickerConfig?.selectedOutput
         else { return nil }
-
-        guard current.key != key || !current.enabled else { return nil }
 
         var reconciled = current
         reconciled.key = key
@@ -135,5 +139,14 @@ public extension LeaderKeyPreference {
             )
             return updated
         }
+    }
+}
+
+package extension LeaderKeyPreference {
+    /// Admission and apply must see the same effective activators. Only apply persists the change.
+    static func effectiveInputs(_ collections: [RuleCollection], current: Self) -> (collections: [RuleCollection], change: Self?) {
+        guard let leader = selectedLeader(in: collections, current: current) else { return (collections, nil) }
+        let adjusted = reconcileLeaderActivators(in: collections, key: leader.key, targetLayer: leader.targetLayer)
+        return (adjusted, leader.key != current.key || !current.enabled ? leader : nil)
     }
 }

@@ -112,6 +112,14 @@ keypath-cli rule disable caps                   # Disable a rule
 keypath-cli rule remove caps                    # Remove a rule
 ```
 
+`rule ensure` checks the base layer for conflicts with enabled collections, including
+keys held to activate a layer. Preview and save check the same batch in order.
+If any row conflicts, the command leaves the whole batch unsaved. For example,
+Home Row Arrows claims F, so choose another key or disable that collection first.
+Use standard key names for inputs, such as `lalt` instead of `alt`. Edit punctuation keys in Rules. Existing base rules with uncertain key names can also block ensure until corrected. Ensure refuses chords, advanced actions, shifted rules, ambiguous layer matches
+and device overrides. Edit those rules in the app.
+Ensure also refuses to replace a generated keyboard file without a matching saved fingerprint.
+
 `keypath-cli remap` is a shorter way to write `rule add`. It stops with an error in KeyPath 1.6.0 and earlier, so use `rule add` there.
 
 ### Collections

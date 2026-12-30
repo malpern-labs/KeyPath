@@ -64,6 +64,11 @@ package actor CustomRulesStore {
         let data: Data
         do { data = try Data(contentsOf: fileURL) }
         catch let error as NSError where error.domain == NSCocoaErrorDomain && error.code == NSFileReadNoSuchFileError { return [] }
+        return try rulesForEdit(snapshot: data)
+    }
+
+    package func rulesForEdit(snapshot data: Data?) throws -> [CustomRule] {
+        guard let data else { return [] }
         return try decoder.decode([CustomRule].self, from: data)
     }
 
@@ -80,7 +85,16 @@ package actor CustomRulesStore {
         fileURL
     }
 
-    package func saveRules(_ rules: [CustomRule]) throws {
+    package struct Revision: Sendable {
+        package let files: [String: URL]
+        package let before: [String: Data]
+        package init(files: [String: URL], before: [String: Data]) {
+            self.files = files
+            self.before = before
+        }
+    }
+
+    package func saveRules(_ rules: [CustomRule], expected: Revision? = nil) throws {
         AppLogger.shared.log("💾 [CustomRulesStore] saveRules: \(rules.count) rules to \(fileURL.path)")
         for rule in rules {
             AppLogger.shared.log("💾 [CustomRulesStore]   - '\(rule.input)' → '\(rule.action.displayName)' (enabled: \(rule.isEnabled))")
@@ -88,7 +102,11 @@ package actor CustomRulesStore {
         let directory = fileURL.deletingLastPathComponent()
         try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
         let data = try encodedRules(rules)
-        try data.write(to: fileURL, options: .atomic)
+        if let expected {
+            try RecoverableRuleWrite.replaceCustomRules(data, at: fileURL, expected: expected)
+        } else {
+            try data.write(to: fileURL, options: .atomic)
+        }
         AppLogger.shared.log("💾 [CustomRulesStore] Saved \(data.count) bytes")
     }
 }
