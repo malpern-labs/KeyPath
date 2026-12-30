@@ -1,0 +1,119 @@
+# Keeping one owner for each decision
+
+A new way to ask for an edit is welcome. It must reach the same code that
+decides what the edit means. Two functions on the same class can disagree
+just as easily as two services.
+
+On the 1.7 freeze, Home Row Arrows owned F. The CLI's `add` command refused
+F → Z. Its `ensure` helper saved a second owner. Applying failed, and an
+unrelated F14 edit could no longer apply. Both helpers were on
+`RulesFacade`. Counting classes would have missed it.
+
+## Before opening a second path
+
+1. **Name the decision in a sentence.** For example, “May this edit replace
+   the binding on F in this layer?” Identify the inputs that can change
+   the answer, including the saved revision and explicit replacement consent.
+2. **Trace two callers.** Follow the nearest working feature from entry point
+   through the decision, write, reload and reported result. Search from the
+   store or effect back to its callers too. Include less visible paths such
+   as import, recovery, reset, a background task or a CLI batch.
+3. **Choose where the change belongs.** Extend the current decision once.
+   Callers may parse arguments, request consent, present a result or adapt a
+   transport. If a caller can pick a different winner, apply a different
+   default, write around validation or turn “pending” into success, it has
+   acquired policy. Move that choice back to the owner.
+4. **Prove reuse.** Add one case that would distinguish the old and new
+   behavior. Drive the real entry points with equivalent inputs. A unit test
+   of their common helper alone cannot prove either caller actually uses it.
+
+If there is only one caller, test the decision and its observable effect
+directly. Pure rendering, translation and other changes that leave decisions
+and effects alone need no ownership paperwork.
+
+## Where to start looking
+
+This table identifies the seams in the current system. The linked
+contracts describe the details. RuleBook is a destination in the
+[1.8 plan](../planning/1.8.md), not a second service to add alongside them.
+
+| Question | Follow this path today | What a new caller must preserve |
+|---|---|---|
+| Which record is editable and what else claims this key? | Selection is split between the app, CLI and store. [AdmissionEngine](../../Sources/KeyPathRulesCore/AdmissionEngine.swift) evaluates competing claims. | Keep the editable record separate from the list of active owners. Reuse canonical key and layer identity. A chord is unordered. A sequence is ordered. |
+| Can this change be saved? | Follow the [app save and CLI paths](configuration-save-pipeline.md) under the directory operation permit. [ConfigurationService](../../Sources/KeyPathRulesCore/ConfigurationService.swift) generates configuration and coordinates recoverable writes. | Check the actual proposal against the loaded revision. A lock serializes cooperating writers. It cannot decide which edit is valid. |
+| Is a pack installed, active or displaced? | [PackInstaller](../../Sources/KeyPathAppKit/Services/Packs/PackInstaller.swift) and the [pack transaction](configuration-save-pipeline.md#pack-metadata-ownership) handle record changes. | A tracker record alone cannot prove a binding is active. Views must not repair the record or infer success from cached data. |
+| Did a saved change reach the keyboard? | Follow the [reload result](configuration-save-pipeline.md#save-result-boundary) through the app or CLI. | Distinguish saved, applied, pending, rejected and failed. Readiness checks cannot turn a missing acknowledgement into success. |
+| May we capture, post, repair or restart? | Use the [existing responsibility map](../../AGENTS.md#responsibility-map) and [repair matrix](../process/installer-repair-state-matrix.md). | Keep permission evidence, lifecycle decisions and per-event safety checks distinct. The worker must still recheck the live session at the point of use. |
+
+A cache may present a snapshot with known freshness. It cannot choose a
+winner when the authoritative read fails. An independent check at a trust
+boundary can reject stale or unsafe work. It must not invent a fallback action.
+
+## What must land before the next RuleBook change
+
+- Make ownership part of [planning and review](../process/agent-pr-invariants.md).
+  Use the same question for a new method, overload, flag, callback or fallback
+  as for a new type.
+- Turn the existing direct store references into a shrinking list in
+  [RuleStoreWriteLintTests](../../Tests/KeyPathTests/Lint/RuleStoreWriteLintTests.swift).
+  This test runs with the existing lint tests before push and in CI. It checks
+  source path, enclosing type and function, store method and count. A new
+  overload cannot inherit a save by reusing a method name. An extra save
+  in an existing function or a move to an adjacent helper must fail.
+  A retired call must lose its allowance in the same change.
+- Demonstrate a failure with a second writer, a move that keeps the total
+  unchanged, and a stale allowance. Prove the clean checkout passes again.
+
+The test uses SwiftSyntax to find references to `saveRules` and
+`saveCollections` in `Sources`, including unqualified references in a
+store extension. Capturing a method as a value cannot replace a direct
+call. The check reads syntax. It cannot infer the receiver's type, follow
+control flow within a method or detect a renamed API, raw file write or
+copied predicate. Use the caller comparison for those. Prefer a compiler
+access boundary wherever the modules permit it. Keep the test until
+removing it leaves the same bypass impossible.
+
+**Protect the replacement on day one.** For example, removing seven
+`saveRules` calls proves little if any caller can now invoke an unchecked
+`commit`. Make the replacement require the validated plan, or keep the
+write private to the transaction. Try to bypass it from a second caller.
+If the compiler still permits that bypass, extend the test to catch it in
+the same PR. Count the old calls and test the new boundary separately.
+
+## How to retire the split
+
+| Order | Change and deletion | Evidence to move on |
+|---|---|---|
+| 1. Establish the behavior | Keep the occupied F case as a failing regression against the freeze. Exercise preview, refusal, confirmed replacement, Undo and an unrelated follow-up edit. | Both clients identify the same owner. Refusal preserves all files and sends no reload. Confirmed replacement can be undone after reopening. F14 remains usable. |
+| 2. Share lookup | Move one family of callers at a time to a pure resolution result. Delete their old selection branches. Keep admission as the source of conflict policy. | Compare the selected ID and all competing owners across Mapper, CLI and each migrated view. Include aliases, layers, disabled rules, packs, app overrides and device scope. |
+| 3. Share edits | Use one plan for preview and commit. Move custom-rule commands first, then collection and layer commands, launcher import and reset. Remove each superseded write and its test allowance. | Compare files after reopening, generated configuration, reload requests, outcomes and Undo. Inject a corrupt read, a competing edit, an interrupted write and a rejected reload. Never overwrite a newer edit during recovery. |
+| 4. Close the boundary | Restrict store writes to the commit implementation. Retire obsolete public methods, decision caches and pack repair shortcuts. | No direct client saves remain. A new UI or CLI entry point needs only an adapter and a case in the shared tests. Retain separate files unless a demonstrated fault justifies migration. |
+
+RuleBook should own selection and the edit plan. It should ask AdmissionEngine
+about conflicts and pass the validated plan to the existing transaction code.
+Keep platform-specific output, generation, journaling and the decision to
+restart the worker with their current owners. Otherwise RuleBook would become
+one more implementation of each.
+
+Each change must leave one live answer for the migrated decision. During a
+migration a comparison may compute a second answer in tests, with no second
+write, reload or notification. If the answers diverge unexpectedly, stop
+that slice and keep the current owner. Revert the caller and owner changes together if migration fails.
+
+A temporary compatibility adapter needs a named caller, the one owner it
+delegates to, a test and a specific removal condition in the PR. Remove it
+when that caller migrates. If the product really needs a different decision,
+document the distinguishing input and expected outcomes in the same change.
+Do not expand the legacy list to make a failing check pass.
+
+## Examples to keep in review
+
+- [Simple Modifications](../bugs/simple-modifications-save-ownership.md)
+  validated the old file and reported health separately. The renderer now
+  supplies content to the save owner. Test a rejected reload through the editor.
+- [Pack metadata](../bugs/pack-metadata-write-ownership.md) drifted when a
+  view repaired a tracker from stale state. Test a failed record write and a
+  concurrent disable through the actual entry point.
+- [ADR-043](../adr/adr-043-opportunistic-manager-consolidation.md) still
+  applies. Fix the decision touched by the feature. Leave unrelated managers
+  and platform adapters in place.

@@ -24,6 +24,20 @@ Rationale: older CLI/tooling may still expose `tools.web_search`, which prints a
 - Keep diffs minimal and focused. Preserve directory layout and script entry points.
 - Update docs/tests when behavior or commands change.
 
+### Before changing a shared decision or write
+
+- Name the decision and trace a current caller to the owner and the effect.
+  Check another entry point when one exists. Start with the
+  [ownership guide](docs/architecture/decision-ownership.md).
+- Extend the owner once. A new method, option, screen, command, cache or
+  fallback must not independently choose a winner, bypass the write path
+  or reinterpret success. Make genuine differences explicit inputs.
+- Prove equivalent requests agree through the callers. When moving a
+  decision, delete the old path and narrow its test allowance in the same
+  change. Protect a replacement API before migrating its first caller.
+  Keep enforcement in the compiler or the existing test suite.
+  Record the evidence in the [PR checks](docs/process/agent-pr-invariants.md).
+
 ### Bug Investigation
 1. Check logs first (`~/Library/Logs/KeyPath/keypath-debug.log`).
 2. Trace the full code path, including actor hops and async boundaries.
@@ -440,6 +454,10 @@ Test targets: `KeyPathTests` (`Tests/KeyPathTests/`), `KeyPathSmokeTests`,
   - `KanataManager` for installation/repair (it's for runtime coordination only).
   - `WizardAutoFixer` (deleted — call `InstallerEngine.runSingleAction()` directly).
 
+For rule edits and pack changes, start with the
+[decision guide](docs/architecture/decision-ownership.md) and the
+[save pipeline](docs/architecture/configuration-save-pipeline.md).
+
 ### Opportunistic Manager Consolidation
 - When a change naturally spans overlapping Manager/Coordinator/Service types,
   prefer moving the touched responsibility into the existing canonical owner and
@@ -649,6 +667,9 @@ For automated reviewers, including Codex and `claude-review`:
   security hole, or a failing build or test (P0/P1). Skip style, naming,
   documentation, missing-test wishes, and hypotheticals about configuration
   outside the diff.
+- When a second path appears, check an equivalent request through the
+  existing owner. Cite the input and conflicting outcomes or the violated
+  invariant. A similar name or a missing checklist alone is not a defect.
 - Do not repeat a point the diff already addresses in code or in a comment.
 - If there is nothing blocking, leave no comment. Agents act on every review
   comment, so an "all good" or minor-notes comment costs a full review cycle.
