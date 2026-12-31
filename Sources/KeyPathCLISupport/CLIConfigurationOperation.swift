@@ -10,13 +10,11 @@ public struct CLIConfigurationOperation: Sendable {
     package let permit: ConfigurationOperationGate.Permit
     package let directory: String
     package let installedPackTracker: InstalledPackTracker
-    /// The saved Leader, read while this operation owns the configuration.
-    package let currentLeader: LeaderKeyPreference
 
     public var rules: RulesFacade {
         RulesFacade(
             configDirectory: URL(fileURLWithPath: directory), gate: service.operationGate, permit: permit,
-            currentLeader: currentLeader
+            currentLeader: { [service] in await service.currentLeaderPreference }
         )
     }
 
@@ -54,10 +52,8 @@ public struct CLIConfigurationOperation: Sendable {
             )
         }
         return try await service.operationGate.withOperation { permit in
-            let currentLeader = await service.currentLeaderPreference
-            return try await body(Self(service: service, permit: permit, directory: configDirectory,
-                                       installedPackTracker: InstalledPackTracker(fileURL: directory.appendingPathComponent("installed-packs.json")),
-                                       currentLeader: currentLeader))
+            try await body(Self(service: service, permit: permit, directory: configDirectory,
+                                installedPackTracker: InstalledPackTracker(fileURL: directory.appendingPathComponent("installed-packs.json"))))
         }
     }
 }

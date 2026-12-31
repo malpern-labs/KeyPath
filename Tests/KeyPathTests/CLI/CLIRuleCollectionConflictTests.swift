@@ -1,7 +1,7 @@
 import ArgumentParser
 @testable import KeyPathAppKit
 @testable import KeyPathCLI
-import KeyPathCLISupport
+@testable import KeyPathCLISupport
 import KeyPathCore
 import KeyPathRulesCore
 import XCTest
@@ -59,7 +59,7 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
         let command = try RuleEnsure.parse(args + ["--quiet"])
         let gate = ConfigurationOperationGate()
         try await gate.withOperation { permit in
-            let rules = RulesFacade(configDirectory: directory, gate: gate, permit: permit, currentLeader: leader)
+            let rules = RulesFacade(configDirectory: directory, gate: gate, permit: permit, currentLeader: { leader })
             try await command.run(facade: rules, config: ConfigFacade(configDirectory: directory.path))
         }
     }
@@ -114,7 +114,7 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
         let gate = ConfigurationOperationGate()
         do {
             _ = try await gate.withOperation { permit in
-                try await RulesFacade(configDirectory: directory, gate: gate, permit: permit, currentLeader: leader)
+                try await RulesFacade(configDirectory: directory, gate: gate, permit: permit, currentLeader: { leader })
                     .addRule(input: "tab", action: .keystroke(key: "z"))
             }
             XCTFail("add accepted the Leader key")
@@ -216,6 +216,64 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
         for flags in [["--dry-run"], []] {
             try await runEnsure(["tab", "z"] + flags, in: fixture.directory, leader: leader)
             XCTAssertEqual(try Data(contentsOf: file), before)
+        }
+    }
+
+    func testAddAndEnsureRecoverAnInterruptedWriteBeforeSaving() async throws {
+        for command in ["add", "ensure", "preview"] {
+            let fixture = try CLIStoreFixture()
+            defer { try? fixture.remove() }
+            let directory = fixture.directory
+            try await fixture.collections.saveCollections([])
+            try await fixture.rules.saveRules([
+                CustomRule(input: "f13", action: .keystroke(key: "a")), CustomRule(input: "f14", action: .keystroke(key: "a"))
+            ])
+            let file = await fixture.rules.persistenceURL
+            let interrupted = try Data(contentsOf: file)
+            try await fixture.rules.saveRules([CustomRule(input: "f13", action: .keystroke(key: "a"))])
+            let files = [
+                "config": directory.appendingPathComponent("keypath.kbd"),
+                "collections": directory.appendingPathComponent("RuleCollections.json"),
+                "customRules": file,
+                "deviceTargetingManifest": directory.appendingPathComponent("keypath-device-targeting.manifest")
+            ]
+            try Data("(defcfg)".utf8).write(to: XCTUnwrap(files["config"]))
+            try Data().write(to: XCTUnwrap(files["deviceTargetingManifest"]))
+            var contents = try files.mapValues { try Data(contentsOf: $0) }
+            contents["customRules"] = interrupted
+            _ = try RecoverableRuleWrite.stage(files: files, contents: contents, directory: directory, scope: .rules)
+            let journal = RecoverableRuleWrite.journalURL(directory, scope: .rules)
+            let config = ConfigFacade(
+                configDirectory: directory.path, ruleCollectionLoader: { [] }, customRuleLoader: { [] },
+                reloadHandler: { true }
+            )
+            let gate = ConfigurationOperationGate()
+            let run = { @Sendable in
+                try await gate.withOperation { permit in
+                    let rules = RulesFacade(
+                        configDirectory: directory, gate: gate, permit: permit, currentLeader: { .default }
+                    )
+                    if command == "add" {
+                        try await RuleAdd.parse(["f15", "b", "--quiet"]).run(rules: rules, config: config)
+                    } else {
+                        let flags = command == "preview" ? ["--dry-run"] : []
+                        try await RuleEnsure.parse(["f15", "b", "--quiet"] + flags).run(facade: rules, config: config)
+                    }
+                }
+            }
+            if command == "preview" {
+                do {
+                    try await run()
+                    XCTFail("Preview must refuse while recovery is pending")
+                } catch { XCTAssertTrue(error.localizedDescription.contains("recovery")) }
+                XCTAssertEqual(try Data(contentsOf: file), interrupted)
+                XCTAssertTrue(FileManager.default.fileExists(atPath: journal.path))
+            } else {
+                try await run()
+                let saved = await fixture.rules.loadRules()
+                XCTAssertEqual(saved.map(\.input), ["f13", "f15"], command)
+                XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
+            }
         }
     }
 

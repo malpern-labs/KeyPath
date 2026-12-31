@@ -51,6 +51,7 @@ struct RuleEnsure: AsyncParsableCommand, PreviewsChanges, Sendable {
                 throw error.code.exitCode
             }
             let spec = EnsureSpec(input: input, output: output, hold: hold, timeout: tapTimeout)
+            try await config.recoverInterruptedWrite(dryRun: globals.dryRun)
             try await checkConflicts([spec], facade: facade)
             let result = try await ensureOne(spec: spec, facade: facade, dryRun: globals.dryRun)
 
@@ -97,6 +98,7 @@ struct RuleEnsure: AsyncParsableCommand, PreviewsChanges, Sendable {
             throw cliError.code.exitCode
         }
 
+        try await config.recoverInterruptedWrite(dryRun: globals.dryRun)
         try await checkConflicts(specs, facade: facade)
         var results: [CLIEnsureResult] = []
         for spec in specs {

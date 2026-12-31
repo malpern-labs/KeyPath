@@ -78,9 +78,19 @@ public struct ConfigFacade: Sendable {
         }
     }
 
-    private func applyConfiguration(
+    /// Finish or undo a rule write that was interrupted, before a command reads
+    /// or saves rules. A preview refuses instead, because it must not write.
+    public func recoverInterruptedWrite(dryRun: Bool = false) async throws {
+        let service: ConfigurationService = if let operation { operation.service }
+        else { await MainActor.run { ConfigurationService(configDirectory: configDirectory) } }
+        try await service.operationGate.withOperation(using: operation?.permit) { permit in
+            try await recoverInterruptedWrite(dryRun: dryRun, service: service, permit: permit)
+        }
+    }
+
+    private func recoverInterruptedWrite(
         dryRun: Bool, service: ConfigurationService, permit: ConfigurationOperationGate.Permit
-    ) async throws -> CLIApplyResult {
+    ) async throws {
         if dryRun {
             // Recovery can restore files and defaults and reload the running engine.
             // Refuse an ambiguous preview instead of doing those writes under --dry-run.
@@ -95,6 +105,12 @@ public struct ConfigFacade: Sendable {
                 reloadHandler: { await reloadResult() }
             )
         }
+    }
+
+    private func applyConfiguration(
+        dryRun: Bool, service: ConfigurationService, permit: ConfigurationOperationGate.Permit
+    ) async throws -> CLIApplyResult {
+        try await recoverInterruptedWrite(dryRun: dryRun, service: service, permit: permit)
         let collections = await ruleCollectionLoader()
         let customRules = await customRuleLoader()
         let enabledCount = collections.filter(\.isEnabled).count

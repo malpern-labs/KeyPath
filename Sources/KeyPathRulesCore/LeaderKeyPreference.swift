@@ -111,8 +111,14 @@ public extension LeaderKeyPreference {
     static func reconciledForGeneration(
         _ collections: [RuleCollection], current: LeaderKeyPreference
     ) -> (collections: [RuleCollection], change: LeaderKeyPreference?) {
-        guard let change = reconciled(from: collections, current: current) else { return (collections, nil) }
-        return (reconcileLeaderActivators(in: collections, key: change.key, targetLayer: change.targetLayer), change)
+        guard let leader = collections.first(where: { $0.id == RuleCollectionIdentifier.leaderKey }),
+              leader.isEnabled, let key = leader.configuration.singleKeyPickerConfig?.selectedOutput
+        else { return (collections, nil) }
+        let change = reconciled(from: collections, current: current)
+        // Apply saves the preference but not the collections file, so move the
+        // activators even when the preference already matches.
+        let targetLayer = (change ?? current).targetLayer
+        return (reconcileLeaderActivators(in: collections, key: key, targetLayer: targetLayer), change)
     }
 
     /// Rewrite the input of only the *leader* activators in `collections` — those transitioning

@@ -63,14 +63,13 @@ struct RuleAdd: AsyncParsableCommand, PreviewsChanges, Sendable {
     mutating func run() async throws {
         let command = self
         try await CLIConfigurationOperation.run { operation in
-            try await command.run(operation: operation)
+            try await command.run(rules: operation.rules, config: operation.config)
         }
     }
 
-    private func run(operation: CLIConfigurationOperation) async throws {
+    func run(rules: RulesFacade, config: ConfigFacade) async throws {
         let ctx = globals.outputContext
         let validator = SimulatorFacade()
-        let rules = operation.rules
 
         guard validator.validateKey(input) != nil else {
             let error = CLIError.invalidKey(input, label: "input")
@@ -138,6 +137,7 @@ struct RuleAdd: AsyncParsableCommand, PreviewsChanges, Sendable {
 
         let finalAction = resolvedAction.isEmpty ? .keystroke(key: input) : resolvedAction
 
+        try await config.recoverInterruptedWrite()
         do {
             let result = try await rules.addRule(
                 input: input,
@@ -186,7 +186,7 @@ struct RuleAdd: AsyncParsableCommand, PreviewsChanges, Sendable {
             throw CLIExitCode.conflict.exitCode
         }
 
-        try await applyConfigurationOrHint(apply: apply, context: ctx, facade: operation.config)
+        try await applyConfigurationOrHint(apply: apply, context: ctx, facade: config)
     }
 
     private func decodeAction(_ json: String, context: OutputContext) throws -> KeyAction {

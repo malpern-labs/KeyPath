@@ -14,8 +14,8 @@ public struct RulesFacade: Sendable {
     /// reject — the rule is reported as created, never takes effect, and poisons
     /// the store until it is removed by hand.
     private let collectionLoader: (@Sendable () async throws -> [RuleCollection])?
-    /// The saved Leader, which claims its key even when no collection does.
-    private let currentLeader: LeaderKeyPreference?
+    /// Reads the saved Leader, which claims its key even when no collection does.
+    private let currentLeader: (@Sendable () async -> LeaderKeyPreference)?
 
     public init() {
         store = .shared
@@ -26,7 +26,7 @@ public struct RulesFacade: Sendable {
 
     package init(
         configDirectory: URL, gate: ConfigurationOperationGate, permit: ConfigurationOperationGate.Permit,
-        currentLeader: LeaderKeyPreference
+        currentLeader: @escaping @Sendable () async -> LeaderKeyPreference
     ) {
         store = CustomRulesStore(fileURL: configDirectory.appendingPathComponent("CustomRules.json"))
         admission = (gate, permit)
@@ -61,11 +61,12 @@ public struct RulesFacade: Sendable {
     ) async throws -> [KeyPathError.MappingConflictInfo] {
         guard let collectionLoader, !rules.isEmpty else { return [] }
         let loaded = try await collectionLoader()
-        let (reconciled, change) = currentLeader.map {
+        let current = await currentLeader?()
+        let (reconciled, change) = current.map {
             LeaderKeyPreference.reconciledForGeneration(loaded, current: $0)
         } ?? (loaded, nil)
         let collections = ConfigurationService.globalCollections(reconciled)
-        let leader = change ?? currentLeader
+        let leader = change ?? current
         // Custom rules first, exactly as generateConfiguration orders them.
         let after = AdmissionEngine.mappingConflicts(in: (others + rules).asRuleCollections() + collections, leaderKey: leader)
         guard !after.isEmpty else { return [] }
