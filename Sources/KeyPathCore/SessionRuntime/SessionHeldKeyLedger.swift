@@ -22,22 +22,34 @@ public final class SessionHeldKeyLedger {
     /// The open file. Unlike the path, it can only be the one this worker made.
     public final class File: Sendable {
         private let descriptor: Int32
+        private let url: URL
+        /// Identifies this file in the worker's report, so recovery never trusts
+        /// another file at the same path.
+        public let id: UInt64
 
-        fileprivate init(_ descriptor: Int32) {
+        fileprivate init(_ descriptor: Int32, at url: URL) throws {
+            var info = stat()
+            guard fstat(descriptor, &info) == 0 else {
+                let code = errno
+                close(descriptor)
+                throw POSIXError(.init(rawValue: code) ?? .EIO)
+            }
             self.descriptor = descriptor
+            self.url = url
+            id = info.st_ino
         }
 
         deinit { close(descriptor) }
 
         /// macOS deletes temporary files that look unused for days, and writes
-        /// through a mapping need not update the date. Throws if the file is
-        /// already gone, because then a crash would leave no record.
+        /// through a mapping need not update the date. Throws if the path no
+        /// longer leads to this file, because then a crash would leave no record.
         public func keep() throws {
             var info = stat()
-            guard fstat(descriptor, &info) == 0, futimes(descriptor, nil) == 0 else {
+            guard futimes(descriptor, nil) == 0, lstat(url.path, &info) == 0 else {
                 throw POSIXError(.init(rawValue: errno) ?? .EIO)
             }
-            guard info.st_nlink > 0 else { throw POSIXError(.ENOENT) }
+            guard info.st_ino == id else { throw POSIXError(.ESTALE) }
         }
     }
 
@@ -53,7 +65,7 @@ public final class SessionHeldKeyLedger {
     public init(creating url: URL) throws {
         let descriptor = open(url.path, O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
         guard descriptor >= 0 else { throw POSIXError(.init(rawValue: errno) ?? .EIO) }
-        file = File(descriptor)
+        file = try File(descriptor, at: url)
         guard ftruncate(descriptor, off_t(Self.byteCount)) == 0,
               let memory = mmap(nil, Self.byteCount, PROT_READ | PROT_WRITE, MAP_SHARED, descriptor, 0),
               memory != MAP_FAILED
@@ -81,8 +93,19 @@ public final class SessionHeldKeyLedger {
     }
 
     /// Nil when there is no usable record, so the caller can use the report's own.
-    public static func heldUsages(at url: URL) -> [UInt32]? {
-        heldUsages { try? Data(contentsOf: url) }
+    /// `id` is the file the worker reported as its own.
+    public static func heldUsages(at url: URL, id: UInt64?) -> [UInt32]? {
+        guard let id else { return nil }
+        let descriptor = open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard descriptor >= 0 else { return nil }
+        defer { close(descriptor) }
+        var info = stat()
+        guard fstat(descriptor, &info) == 0, info.st_ino == id else { return nil }
+        return heldUsages {
+            var data = Data(count: byteCount)
+            let count = data.withUnsafeMutableBytes { pread(descriptor, $0.baseAddress, byteCount, 0) }
+            return count == byteCount ? data : nil
+        }
     }
 
     static func heldUsages(copy: () -> Data?) -> [UInt32]? {

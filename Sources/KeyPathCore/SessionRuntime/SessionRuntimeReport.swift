@@ -343,6 +343,8 @@ public struct SessionRuntimeReport: Codable, Sendable, Equatable {
     public var largeOutputBursts: Int?
     public var queuedErases: Int?
     public var eraseBacklog: Bool?
+    /// The worker's own SessionHeldKeyLedger file.
+    public var heldKeyFile: UInt64?
 
     /// How long a finishing worker may stay silent before it counts as hung.
     public static let finishingGrace: TimeInterval = 15
@@ -391,7 +393,7 @@ public struct SessionRuntimeReport: Codable, Sendable, Equatable {
               var report = try? JSONDecoder().decode(SessionRuntimeReport.self, from: data)
         else { return nil }
         if report.state == .running,
-           let held = SessionHeldKeyLedger.heldUsages(at: SessionHeldKeyLedger.url(besideReport: url))
+           let held = SessionHeldKeyLedger.heldUsages(at: SessionHeldKeyLedger.url(besideReport: url), id: report.heldKeyFile)
         {
             report.heldOutputUsages = held
         }
@@ -409,7 +411,7 @@ public struct SessionRuntimeReport: Codable, Sendable, Equatable {
     /// own, so no other key's release is marked as if that modifier were down.
     public func usagesToRelease(reportURL url: URL) -> [[UInt32]] {
         guard state == .running else { return [heldOutputUsages] }
-        if let held = SessionHeldKeyLedger.heldUsages(at: SessionHeldKeyLedger.url(besideReport: url)) { return [held] }
+        if let held = SessionHeldKeyLedger.heldUsages(at: SessionHeldKeyLedger.url(besideReport: url), id: heldKeyFile) { return [held] }
         let modifiers: ClosedRange<UInt32> = 224 ... 231
         return [heldOutputUsages] + modifiers.filter { !heldOutputUsages.contains($0) }.map { [$0] }
     }

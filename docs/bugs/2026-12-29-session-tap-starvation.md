@@ -96,7 +96,8 @@ be recent.
 beside the report, written on the key thread with no file system call per key.
 `SessionReportWriter` writes the running status on a background queue. Changes
 of state are still written before the worker continues. `SessionRuntimeReport.read`
-combines the two.
+combines the two. The report names the worker's own record file, so another file
+at that path is never used.
 
 Results with every report write slowed by a fixed time:
 

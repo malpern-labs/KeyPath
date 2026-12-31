@@ -1377,6 +1377,7 @@ public final class SessionRuntimeWorker {
             controlSocketPath: controlSocketPath,
             finishing: finishing
         )
+        report.heldKeyFile = heldKeys?.file.id
         if outputDrain.largeOutputBursts > 0 { report.largeOutputBursts = outputDrain.largeOutputBursts }
         if failure == "output-queue-overrun" || retirementReason == "output-queue-overrun" {
             report.queuedErases = outputDrain.eraseCount

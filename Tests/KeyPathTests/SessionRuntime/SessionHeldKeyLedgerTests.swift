@@ -27,13 +27,15 @@ struct SessionHeldKeyLedgerTests {
     }
 
     private func report(_ inputs: UInt64 = 0, state: SessionRuntimeReport.State = .running,
-                        held: [UInt32] = []) -> SessionRuntimeReport
+                        held: [UInt32] = [], ledger: SessionHeldKeyLedger? = nil) -> SessionRuntimeReport
     {
-        SessionRuntimeReport(
+        var report = SessionRuntimeReport(
             nonce: "launch", pid: 100, uid: 501, state: state, accessibility: true, effectiveInputAccess: true,
             tapActive: true, inputCount: inputs, outputCount: 0,
             timestamp: Date(timeIntervalSince1970: 1_800_000_000 + Double(inputs)), heldOutputUsages: held
         )
+        report.heldKeyFile = ledger?.file.id
+        return report
     }
 
     @Test func readersSeeTheKeysHeldNowRatherThanAtTheLastHeartbeat() throws {
@@ -42,6 +44,7 @@ struct SessionHeldKeyLedgerTests {
         #expect(SessionRuntimeReport.read(from: folder.report)?.heldOutputUsages == [9])
 
         let ledger = try SessionHeldKeyLedger(creating: folder.ledger)
+        try SessionReportWriter.replaceFile(at: folder.report)(report(held: [9], ledger: ledger))
         #expect(SessionRuntimeReport.read(from: folder.report)?.heldOutputUsages == [])
         for held: [UInt32] in [[4, 225], [4], [], Array(0 ..< 256)] {
             ledger.publish(held)
@@ -119,9 +122,9 @@ struct SessionHeldKeyLedgerTests {
         try file.seek(toOffset: UInt64(8 + Int((current + 1) & 1) * (SessionHeldKeyLedger.capacity + 1) * 4))
         try file.write(contentsOf: Data(repeating: 0xFF, count: 40))
         try file.close()
-        #expect(SessionHeldKeyLedger.heldUsages(at: folder.ledger) == [5])
+        #expect(SessionHeldKeyLedger.heldUsages(at: folder.ledger, id: ledger.file.id) == [5])
         ledger.publish([6, 7])
-        #expect(SessionHeldKeyLedger.heldUsages(at: folder.ledger) == [6, 7])
+        #expect(SessionHeldKeyLedger.heldUsages(at: folder.ledger, id: ledger.file.id) == [6, 7])
     }
 
     @Test func anUnusableLedgerFallsBackToTheReport() throws {
@@ -129,7 +132,11 @@ struct SessionHeldKeyLedgerTests {
         try SessionReportWriter.replaceFile(at: folder.report)(report(held: [9]))
         for contents in [Data(), Data("not a ledger".utf8), Data(count: 2064), Data(repeating: 0xFF, count: 2064)] {
             try contents.write(to: folder.ledger)
-            #expect(SessionHeldKeyLedger.heldUsages(at: folder.ledger) == nil)
+            let id = try FileManager.default.attributesOfItem(atPath: folder.ledger.path)[.systemFileNumber] as? UInt64
+            #expect(try SessionHeldKeyLedger.heldUsages(at: folder.ledger, id: #require(id)) == nil)
+            var last = report(held: [9])
+            last.heldKeyFile = id
+            try SessionReportWriter.replaceFile(at: folder.report)(last)
             #expect(SessionRuntimeReport.read(from: folder.report)?.heldOutputUsages == [9])
             #expect(throws: POSIXError.self) { try SessionHeldKeyLedger(creating: folder.ledger) }
         }
@@ -160,7 +167,38 @@ struct SessionHeldKeyLedgerTests {
         try FileManager.default.removeItem(at: folder.ledger)
         let ledger = try SessionHeldKeyLedger(creating: folder.ledger)
         ledger.publish([4])
-        #expect(last.usagesToRelease(reportURL: folder.report) == [[4]])
+        #expect(report(held: [9, 225], ledger: ledger).usagesToRelease(reportURL: folder.report) == [[4]])
+    }
+
+    /// The worker died before a heartbeat could mention the press.
+    @Test @MainActor func recoveryReleasesAKeyPressedAfterTheLastHeartbeat() throws {
+        let folder = try Folder()
+        let ledger = try SessionHeldKeyLedger(creating: folder.ledger)
+        try SessionReportWriter.replaceFile(at: folder.report)(report(ledger: ledger))
+        ledger.publish([4])
+        let data = try Data(contentsOf: folder.report)
+        let last = try JSONDecoder().decode(SessionRuntimeReport.self, from: data)
+        #expect(last.heldOutputUsages == [])
+        let releases = ServiceLifecycleCoordinator.releases(for: last.usagesToRelease(reportURL: folder.report))
+        #expect(releases.map(\.keyCode) == [0])
+        #expect(releases.allSatisfy { !$0.isDown })
+    }
+
+    @Test func aReplacedLedgerIsNotTrusted() throws {
+        let folder = try Folder()
+        let ledger = try SessionHeldKeyLedger(creating: folder.ledger)
+        try ledger.file.keep()
+        let empty = try Data(contentsOf: folder.ledger)
+        try FileManager.default.moveItem(at: folder.ledger, to: folder.url.appendingPathComponent("moved"))
+        #expect(throws: POSIXError.self) { try ledger.file.keep() }
+        // A valid record with no keys, at the original path.
+        try empty.write(to: folder.ledger)
+        ledger.publish([225])
+        #expect(throws: POSIXError.self) { try ledger.file.keep() }
+        let last = report(held: [9], ledger: ledger)
+        #expect(last.usagesToRelease(reportURL: folder.report) == [[9]] + (224 ... 231).map { [$0] })
+        try SessionReportWriter.replaceFile(at: folder.report)(last)
+        #expect(SessionRuntimeReport.read(from: folder.report)?.heldOutputUsages == [9])
     }
 
     /// Only A was held. Its release must not look like Command-Shift-A.
