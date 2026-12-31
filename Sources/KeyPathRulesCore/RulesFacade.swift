@@ -102,9 +102,15 @@ public struct RulesFacade: Sendable {
                 return nil
             } catch { return error }
         }
-        if let failure = sequenceFailure(others + [rule]),
-           sequenceFailure(others) == nil || KanataConfiguration.hasChord(using: leader, in: [rule].asRuleCollections())
-        {
+        /// When sequences already failed, the rule is still refused if it adds to that:
+        /// with a chord on the Leader, or by filling a layer that a sequence uses.
+        func addsToFailure() -> Bool {
+            let filled = KanataConfiguration.sequenceLayers(in: [rule].asRuleCollections())
+                .subtracting(KanataConfiguration.sequenceLayers(in: others.asRuleCollections() + collections))
+            return KanataConfiguration.hasChord(using: leader, in: [rule].asRuleCollections())
+                || KanataConfiguration.hasSequence(using: filled, in: collections)
+        }
+        if let failure = sequenceFailure(others + [rule]), sequenceFailure(others) == nil || addsToFailure() {
             throw CLIUnusableRuleError(input: rule.input, reason: failure.localizedDescription)
         }
     }

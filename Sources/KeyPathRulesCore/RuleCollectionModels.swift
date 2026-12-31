@@ -459,7 +459,9 @@ public enum RuleCollectionLayer: Codable, Equatable, Sendable, Hashable {
         switch rawValue {
         case "base": self = .base
         case "nav", "navigation": self = .navigation
-        default: self = .custom(rawValue)
+        // Saved in lower case. Reading an older or edited file the same way keeps
+        // checks in step with the next save.
+        default: self = .custom(rawValue.lowercased())
         }
     }
 

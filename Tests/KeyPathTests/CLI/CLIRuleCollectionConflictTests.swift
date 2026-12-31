@@ -467,6 +467,24 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
             } catch let error as ExitCode { XCTAssertEqual(error.rawValue, 4) }
             XCTAssertEqual(try Data(contentsOf: file), before)
         }
+        // An edited file can hold the other spelling. Saving the first row would
+        // rewrite it, so the batch must see the conflict before it saves anything.
+        try await fixture.rules.saveRules([
+            CustomRule(input: "f13", action: .keystroke(key: "a"), isEnabled: false, targetLayer: .custom("window"))
+        ])
+        let text = try String(contentsOf: file, encoding: .utf8)
+        let edited = Data(text.replacingOccurrences(of: "\"window\"", with: "\"Window\"").utf8)
+        XCTAssertNotEqual(edited, Data(text.utf8))
+        try edited.write(to: file)
+        let batch = fixture.directory.appendingPathComponent("rows.json")
+        try Data(#"[{"input":"f14","output":"b","timeout":200},{"input":"f13","output":"a","timeout":200}]"#.utf8).write(to: batch)
+        for flags in [["--dry-run"], []] {
+            do {
+                try await runEnsure(["--from-file", batch.path] + flags, in: fixture.directory)
+                XCTFail("Missed the conflict until a row was saved")
+            } catch let error as ExitCode { XCTAssertEqual(error.rawValue, 4) }
+            XCTAssertEqual(try Data(contentsOf: file), edited)
+        }
     }
 
     /// The rule fills the layer a sequence opens, which turns the sequence on.
@@ -481,7 +499,6 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
                 SequenceDefinition(name: "Windows", keys: ["w"], action: .activateLayer(.custom("window")))
             ]))
         )
-        try await fixture.collections.saveCollections([sequences])
         try await fixture.rules.saveRules([CustomRule(input: "f14", action: .keystroke(key: "a"))])
         let keymaps = AppKeymapStore(fileURL: fixture.directory.appendingPathComponent("AppKeymaps.json"))
         let override = AppKeyOverride(inputKey: "ralt", action: .keystroke(key: "b"))
@@ -491,11 +508,26 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
         let file = await fixture.rules.persistenceURL
         let before = try Data(contentsOf: file)
         let leader = LeaderKeyPreference(key: "ralt", targetLayer: .navigation, enabled: true)
-        do {
-            try await runAdd(["f13", "a", "--layer", "window"], in: fixture.directory, leader: leader)
-            XCTFail("Accepted a rule that generation refuses")
-        } catch let error as ExitCode { XCTAssertEqual(error.rawValue, 4) }
-        XCTAssertEqual(try Data(contentsOf: file), before)
+        // A second sequence is already on, so the shortcut fails without the rule too.
+        // The rule would still add the first sequence to that failure.
+        var both = sequences
+        both.configuration = .sequences(SequencesConfig(sequences: [
+            SequenceDefinition(name: "Windows", keys: ["w"], action: .activateLayer(.custom("window"))),
+            SequenceDefinition(name: "Copy", keys: ["w"], action: .perform(.keystroke(key: "M-c")))
+        ]))
+        for collection in [both, sequences] {
+            try await fixture.collections.saveCollections([collection])
+            do {
+                try await runAdd(["f13", "a", "--layer", "window"], in: fixture.directory, leader: leader)
+                XCTFail("Accepted a rule that generation refuses")
+            } catch let error as ExitCode { XCTAssertEqual(error.rawValue, 4) }
+            XCTAssertEqual(try Data(contentsOf: file), before)
+        }
+        // A rule on a layer that no sequence uses is not to blame.
+        try await fixture.collections.saveCollections([both])
+        try await runAdd(["f13", "a", "--layer", "other"], in: fixture.directory, leader: leader)
+        try await fixture.rules.saveRules([CustomRule(input: "f14", action: .keystroke(key: "a"))])
+        try await fixture.collections.saveCollections([sequences])
         try await keymaps.saveKeymaps([])
         try await runAdd(["f13", "a", "--layer", "window"], in: fixture.directory, leader: leader)
     }

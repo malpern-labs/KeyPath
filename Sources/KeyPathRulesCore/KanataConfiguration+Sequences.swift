@@ -69,6 +69,14 @@ extension KanataConfiguration {
         }
     }
 
+    /// Whether a sequence opens one of these layers, or uses its name privately.
+    static func hasSequence(using layers: Set<RuleCollectionLayer>, in collections: [RuleCollection]) -> Bool {
+        let names = Set(layers.map(\.kanataName))
+        return collections.filter(\.isEnabled).compactMap(\.configuration.sequencesConfig).flatMap(\.sequences).contains {
+            [$0.targetLayer?.kanataName, $0.destinationLayer].contains { $0.map(names.contains) == true }
+        }
+    }
+
     static func sequenceError(_ reason: String) -> KeyPathError {
         .configuration(.validationFailed(errors: [reason]))
     }
