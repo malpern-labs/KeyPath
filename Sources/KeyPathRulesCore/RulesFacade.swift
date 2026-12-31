@@ -110,8 +110,8 @@ public struct RulesFacade: Sendable {
     }
 
     /// Check rules that will be saved one at a time. Each row is checked against
-    /// the rules as they stand when it is written. `rule ensure` leaves a row that
-    /// is already saved alone, so that one is checked as it was saved.
+    /// the rules as they stand when it is written. `rule ensure` keeps a saved rule that
+    /// already does this and only turns it on, so that one is checked as saved.
     /// Returns the rule each row finds on its key, or nil if the key is free.
     package func requireGeneratable(inOrder rules: [CustomRule]) async throws -> [CLIRuleDetail?] {
         var saved = try await store.loadForMutation()
@@ -120,8 +120,11 @@ public struct RulesFacade: Sendable {
             let existing = saved.first { $0.isForKey(rule.input) }
             let detail = existing.map(CLIRuleDetail.init(from:))
             found.append(detail)
-            if let existing, let detail, Self.isAlreadySaved(rule, as: detail) {
-                try await requireGeneratable(existing, beside: saved.filter { $0.id != existing.id })
+            if var existing, let detail, Self.isAlreadySaved(rule, as: detail) {
+                existing.isEnabled = true
+                saved.removeAll { $0.id == existing.id }
+                try await requireGeneratable(existing, beside: saved)
+                saved.append(existing)
                 continue
             }
             saved.removeAll { $0.isForKey(rule.input) }
@@ -131,9 +134,9 @@ public struct RulesFacade: Sendable {
         return found
     }
 
-    /// Whether `existing` is on and already does what `rule`, made by `remapRule`, asks for.
+    /// Whether `existing`, once turned on, does what `rule`, made by `remapRule`, asks for.
     package static func isAlreadySaved(_ rule: CustomRule, as existing: CLIRuleDetail) -> Bool {
-        guard existing.isEnabled, existing.action.outputString == rule.action.outputString else { return false }
+        guard existing.action.outputString == rule.action.outputString else { return false }
         guard case let .dualRole(wanted) = rule.behavior else { return existing.behavior == nil }
         guard case let .dualRole(current) = existing.behavior else { return false }
         return current.holdActionString == wanted.holdActionString && current.tapTimeout == wanted.tapTimeout

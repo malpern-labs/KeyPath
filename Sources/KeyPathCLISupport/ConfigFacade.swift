@@ -89,7 +89,7 @@ public struct ConfigFacade: Sendable {
             if !dryRun {
                 try requireNoPendingRecovery(
                     in: [.deviceRules, .appKeymaps],
-                    "A device or app rule change was interrupted. Open KeyPath to finish it, then try again. Nothing was written."
+                    "A device or app rule change was interrupted. Open KeyPath to finish it, then try again. The rule was not saved."
                 )
             }
             try await recoverInterruptedWrite(dryRun: dryRun, service: service, permit: permit)

@@ -347,12 +347,19 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
                 }
             }
         }
-        // With the key free, ensure turns the saved rule back on.
+        // With the key free, ensure turns the saved rule on and keeps the rest of it.
         arrows.isEnabled = false
         try await fixture.collections.saveCollections([arrows])
+        var rule = CustomRule(
+            title: "Mine", input: "f", action: .keystroke(key: "z"), isEnabled: false, notes: "Keep", packSource: "pack"
+        )
+        try await fixture.rules.saveRules([rule])
+        let stored = await fixture.rules.loadRules()
+        rule = try XCTUnwrap(stored.first)
         try await runEnsure(["f", "z"], in: fixture.directory)
+        rule.isEnabled = true
         let saved = await fixture.rules.loadRules()
-        XCTAssertEqual(saved.map(\.isEnabled), [true])
+        XCTAssertEqual(saved, [rule])
     }
 
     func testAddMatchesLayerNamesAsTheyAreSaved() async throws {

@@ -171,14 +171,14 @@ struct RuleAdd: AsyncParsableCommand, PreviewsChanges, Sendable {
         } catch let collisionErr as CLICollectionConflictError {
             let error = CLIError.conflict(
                 collisionErr.description,
-                hint: "Disable the collection that owns this key (keypath-cli collection disable <name>), or pick a different key. Nothing was written.",
+                hint: "Disable the collection that owns this key (keypath-cli collection disable <name>), or pick a different key. The rule was not saved.",
                 details: [collisionErr.explanation]
             )
             CLIOutput.writeError(error, context: ctx)
             throw CLIExitCode.conflict.exitCode
         } catch let unusable as CLIUnusableRuleError {
             let error = CLIError.conflict(
-                unusable.description, hint: "Choose another key or change the existing binding first. Nothing was written."
+                unusable.description, hint: "Choose another key or change the existing binding first. The rule was not saved."
             )
             CLIOutput.writeError(error, context: ctx)
             throw CLIExitCode.conflict.exitCode

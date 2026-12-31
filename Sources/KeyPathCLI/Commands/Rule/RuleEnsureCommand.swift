@@ -143,7 +143,7 @@ struct RuleEnsure: AsyncParsableCommand, PreviewsChanges, Sendable {
             return try await facade.requireGeneratable(inOrder: specs.map(\.rule))
         } catch let error where error is CLICollectionConflictError || error is CLIUnusableRuleError {
             let conflict = CLIError.conflict(
-                "\(error). Nothing was written.",
+                "\(error). The rule was not saved.",
                 hint: "Choose another key or change the existing binding first."
             )
             CLIOutput.writeError(conflict, context: globals.outputContext)
@@ -155,7 +155,8 @@ struct RuleEnsure: AsyncParsableCommand, PreviewsChanges, Sendable {
     private func ensureOne(
         spec: EnsureSpec, existing: CLIRuleDetail?, facade: RulesFacade, dryRun: Bool
     ) async throws -> CLIEnsureResult {
-        if let existing, RulesFacade.isAlreadySaved(spec.rule, as: existing) {
+        let isSaved = existing.map { RulesFacade.isAlreadySaved(spec.rule, as: $0) } ?? false
+        if isSaved, existing?.isEnabled == true {
             return CLIEnsureResult(input: spec.input, output: spec.output, action: "unchanged")
         }
 
@@ -164,7 +165,10 @@ struct RuleEnsure: AsyncParsableCommand, PreviewsChanges, Sendable {
             return CLIEnsureResult(input: spec.input, output: spec.output, action: action)
         }
 
-        if let hold = spec.hold {
+        if isSaved {
+            // Turning it on keeps its notes, device overrides and pack.
+            _ = try await facade.enableRule(input: spec.input)
+        } else if let hold = spec.hold {
             _ = try await facade.addTapHoldRemap(input: spec.input, tap: spec.output, hold: hold, timeout: spec.timeout)
         } else {
             _ = try await facade.addSimpleRemap(input: spec.input, output: spec.output)
