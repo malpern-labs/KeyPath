@@ -7,11 +7,60 @@ Versioning once public release tags are established.
 
 ## [Unreleased]
 
-### Added
+## [1.7.0]
 
-- **Try It.** Add a Hold, Double Tap or Triple Tap in the Mapper, then practice
-  it on an on-screen key that shows what the real one would do. Nothing is sent,
-  opened or run.
+Give a key a second job, then try it before you trust it with your next sentence.
+
+### Practice in the Mapper
+
+Add a Hold, Double Tap or Triple Tap and choose **Try It**. Press the key to see
+what would happen. You can practice opening an app or running a shortcut without
+actually doing either.
+
+### See what changed
+
+When your new mapping turns off a conflicting rule, the message stays put until
+you respond. Use **Undo** to bring the old rule back. If KeyPath can't save a
+change, it tells you.
+
+### Make the keyboard yours
+
+Find new keycap styles in **Settings → On Screen → Customize → Keycap Style**.
+Keys that a layer doesn't use fade into the background.
+
+### Find your shortcuts
+
+Leader Key now lives in **Settings → Rules**. You can change KeyPath's own
+shortcuts, too. Repair and removal tools are in **Advanced**.
+
+### Backups and remapping
+
+Restoring a command-line backup brings back Leader Key and the shortcut list.
+Remapping resumes sooner after you leave a password field.
+
+### Check a rule before saving
+
+Run `keypath-cli rule ensure f z --dry-run` to see whether F can become Z. If
+Home Row Arrows already uses F, the command explains the conflict and keeps your
+existing rules intact.
+
+### Fixed
+
+- **Letters no longer go missing when your Mac is very busy**, in the slowdowns
+  we could reproduce.
+- **Making several rule changes in a row no longer switches remapping off.**
+- **The on-screen keyboard no longer leaves a key lit** if you were holding it
+  when remapping paused or restarted.
+- **KeyPath uses less power when you aren't typing.**
+
+### Known issue
+
+- If a key has both a normal rule and a rule for one app, the normal rule stops
+  working in your other apps. This also happens in 1.6. A fix is planned for 1.8.
+
+## [1.6.1]
+
+Three fixes for 1.6.
 
 ### Fixed
 
@@ -19,18 +68,8 @@ Versioning once public release tags are established.
   deciding between tap and hold could vanish as the new rules loaded.
 - **A layer key you're holding stays held when rules are saved.** Before, the
   layer let go and the next keys typed plain letters.
-- **Remapping comes back sooner after a password field**, and after any other
-  restart. Most of the wait was KeyPath waiting for work that had finished.
-- **KeyPath uses less power when you aren't typing.**
-- **Restoring a backup from the command line puts Leader Key back too.** Before,
-  Space could go on acting as Leader while KeyPath showed it as off.
-- **The on-screen keyboard no longer leaves a key lit** if you were holding it
-  when remapping paused or restarted.
-
-### Changed
-
-- **"Turned off because it uses the same key" now stays until you answer it**,
-  with an Undo button beside it.
+- **Letting go of two modifiers together no longer leaves one held.**
+- **`keypath-cli remap` no longer crashes**, and the examples in the guides work.
 
 ## [1.6.0]
 
