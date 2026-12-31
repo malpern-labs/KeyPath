@@ -93,7 +93,19 @@ public struct RulesFacade: Sendable {
             throw CLICollectionConflictError(input: rule.input, conflicts: added, ruleName: rule.displayTitle)
         }
         guard let leader else { return }
-        let collections = WindowManagerMenu.filling(collections, with: .anyApp)
+        // The menu is filled only while its app runs. The rule must work either way.
+        for menu in [nil, WindowManagerMenu.anyApp] {
+            try requireSequences(
+                with: rule, beside: others, collections: WindowManagerMenu.filling(collections, with: menu),
+                leader: leader, appSpecificKeys: appSpecificKeys
+            )
+        }
+    }
+
+    private static func requireSequences(
+        with rule: CustomRule, beside others: [CustomRule], collections: [RuleCollection],
+        leader: LeaderKeyPreference, appSpecificKeys: Set<String>
+    ) throws {
         func sequenceFailure(_ rules: [CustomRule]) -> (any Error)? {
             do {
                 try KanataConfiguration.validateSequences(

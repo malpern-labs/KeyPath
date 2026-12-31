@@ -74,19 +74,31 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
         in directory: URL, leader: LeaderKeyPreference,
         _ body: @escaping @Sendable (RulesFacade, ConfigFacade) async throws -> Void
     ) async throws {
-        // The facade opens its own service on this directory, so recovery runs first.
-        let config = ConfigFacade(
-            configDirectory: directory.path, ruleCollectionLoader: { [] }, customRuleLoader: { [] },
-            reloadHandler: { true }
-        )
+        // A gate without a directory makes no lock file in the real user's Library.
         let gate = ConfigurationOperationGate()
+        let service = ConfigurationService(
+            configDirectory: directory.path,
+            ruleCollectionStore: RuleCollectionStore(fileURL: directory.appendingPathComponent("RuleCollections.json")),
+            customRulesStore: CustomRulesStore(fileURL: directory.appendingPathComponent("CustomRules.json")),
+            operationGate: gate
+        )
         try await gate.withOperation { permit in
+            let config = ConfigFacade(
+                configDirectory: directory.path, ruleCollectionLoader: { [] }, customRuleLoader: { [] },
+                reloadHandler: { true },
+                operation: CLIConfigurationOperation(
+                    service: service, permit: permit, directory: directory.path,
+                    installedPackTracker: InstalledPackTracker(fileURL: directory.appendingPathComponent("installed-packs.json"))
+                )
+            )
             try await body(
                 RulesFacade(
                     configDirectory: directory, gate: gate, permit: permit, currentLeader: { leader }
                 ), config
             )
         }
+        let lock = ConfigurationOperationGate.lockFileURL(for: directory)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: lock.path))
     }
 
     func testEnsureChecksEveryCollectionClaimBeforePreviewOrWrite() async throws {
@@ -535,35 +547,56 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
         try await runAdd(["f13", "a", "--layer", "window"], in: fixture.directory, leader: leader)
     }
 
-    /// The window manager menu is saved empty and filled while its app runs. The
-    /// answer must be the same whether or not that app is running now.
-    func testEnsureTreatsTheWindowManagerMenuAsFilled() async throws {
-        let fixture = try CLIStoreFixture()
-        defer { try? fixture.remove() }
-        var menu = try XCTUnwrap(
-            RuleCollectionCatalog().defaultCollections().first { $0.id == RuleCollectionIdentifier.windowManagerMenu }
-        )
-        let sequences = RuleCollection(
-            id: RuleCollectionIdentifier.sequences, name: "Sequences", summary: "", category: .custom, mappings: [],
-            isEnabled: true,
-            configuration: .sequences(SequencesConfig(sequences: [
-                SequenceDefinition(name: "Tiling", keys: ["t"], action: .activateLayer(.custom(WindowManagerMenu.layer)))
-            ]))
-        )
-        try await fixture.rules.saveRules([])
-        let leader = LeaderKeyPreference(key: "space", targetLayer: .navigation, enabled: true)
-        menu.isEnabled = true
-        try await fixture.collections.saveCollections([menu, sequences])
-        do {
+    #if DEBUG // Other builds leave this menu out (HeldRules).
+        /// The window manager menu is saved empty and filled while its app runs. The
+        /// answer must be the same whether or not that app is running now.
+        func testEnsureTreatsTheWindowManagerMenuAsFilled() async throws {
+            let fixture = try CLIStoreFixture()
+            defer { try? fixture.remove() }
+            var menu = try XCTUnwrap(
+                RuleCollectionCatalog(hiding: []).defaultCollections().first { $0.id == RuleCollectionIdentifier.windowManagerMenu }
+            )
+            let sequences = RuleCollection(
+                id: RuleCollectionIdentifier.sequences, name: "Sequences", summary: "", category: .custom, mappings: [],
+                isEnabled: true,
+                configuration: .sequences(SequencesConfig(sequences: [
+                    SequenceDefinition(name: "Tiling", keys: ["t"], action: .activateLayer(.custom(WindowManagerMenu.layer)))
+                ]))
+            )
+            try await fixture.rules.saveRules([])
+            let leader = LeaderKeyPreference(key: "space", targetLayer: .navigation, enabled: true)
+            menu.isEnabled = true
+            try await fixture.collections.saveCollections([menu, sequences])
+            do {
+                try await runEnsure(["space j", "z"], in: fixture.directory, leader: leader)
+                XCTFail("Accepted a chord that stops the menu from loading")
+            } catch let error as ExitCode { XCTAssertEqual(error.rawValue, 4) }
+            let refused = await fixture.rules.loadRules()
+            XCTAssertEqual(refused, [])
+            menu.isEnabled = false
+            try await fixture.collections.saveCollections([menu, sequences])
             try await runEnsure(["space j", "z"], in: fixture.directory, leader: leader)
-            XCTFail("Accepted a chord that stops the menu from loading")
-        } catch let error as ExitCode { XCTAssertEqual(error.rawValue, 4) }
-        let refused = await fixture.rules.loadRules()
-        XCTAssertEqual(refused, [])
-        menu.isEnabled = false
-        try await fixture.collections.saveCollections([menu, sequences])
-        try await runEnsure(["space j", "z"], in: fixture.directory, leader: leader)
-    }
+
+            // An app shortcut on the Leader already breaks the filled menu. This rule
+            // would break the configuration without the app running as well.
+            menu.isEnabled = true
+            try await fixture.collections.saveCollections([menu, sequences])
+            let kept = await fixture.rules.loadRules().filter { $0.input != "space j" }
+            try await fixture.rules.saveRules(kept)
+            try await AppKeymapStore(fileURL: fixture.directory.appendingPathComponent("AppKeymaps.json")).saveKeymaps([
+                AppKeymap(
+                    bundleIdentifier: "com.example.app", displayName: "Example",
+                    overrides: [AppKeyOverride(inputKey: "space", action: .keystroke(key: "b"))]
+                )
+            ])
+            do {
+                try await runAdd(["f13", "a", "--layer", WindowManagerMenu.layer], in: fixture.directory, leader: leader)
+                XCTFail("Accepted a rule that breaks the configuration while the app is closed")
+            } catch let error as ExitCode { XCTAssertEqual(error.rawValue, 4) }
+            let unchanged = await fixture.rules.loadRules()
+            XCTAssertEqual(unchanged, kept)
+        }
+    #endif
 
     func testAddAndEnsureLeaveOtherInterruptedChangesForKeyPath() async throws {
         let fixture = try CLIStoreFixture()

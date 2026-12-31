@@ -112,6 +112,7 @@ public final class ConfigurationService {
         customRulesStore: CustomRulesStore,
         deviceSelectionStore: DeviceSelectionStore? = nil,
         sessionValidationRuntimeHost: KanataRuntimeHost? = nil,
+        operationGate: ConfigurationOperationGate? = nil,
         fallbackLeaderPreference: (@MainActor () -> LeaderKeyPreference)? = nil,
         synchronizePreferences: @escaping @Sendable (RecoverableRuleWrite.PreferenceDefaults) -> Bool = { $0.value.synchronize() }
     ) {
@@ -123,7 +124,7 @@ public final class ConfigurationService {
         self.configDirectory = configDirectory ?? KeyPathConstants.Config.directory
         let directory = URL(fileURLWithPath: self.configDirectory, isDirectory: true)
         configurationPath = "\(self.configDirectory)/\(configFileName)"
-        operationGate = ConfigurationOperationGate(configurationDirectory: directory)
+        self.operationGate = operationGate ?? ConfigurationOperationGate(configurationDirectory: directory)
         if let deviceSelectionStore {
             self.deviceSelectionStore = deviceSelectionStore
         } else if self.configDirectory == KeyPathConstants.Config.directory {

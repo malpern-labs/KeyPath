@@ -28,8 +28,10 @@ public struct ConfigFacade: Sendable {
         ruleCollectionLoader: @escaping @Sendable () async -> [RuleCollection],
         customRuleLoader: @escaping @Sendable () async -> [CustomRule],
         preferenceDefaults: UserDefaults? = nil,
-        reloadHandler: (@Sendable () async -> Bool)? = nil
+        reloadHandler: (@Sendable () async -> Bool)? = nil,
+        operation: CLIConfigurationOperation? = nil
     ) {
+        self.operation = operation
         self.configDirectory = configDirectory
         self.ruleCollectionLoader = ruleCollectionLoader
         self.customRuleLoader = customRuleLoader
