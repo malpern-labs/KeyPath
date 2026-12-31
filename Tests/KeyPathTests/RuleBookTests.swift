@@ -93,7 +93,7 @@ final class RuleBookTests: XCTestCase {
                      CustomRule(title: "On", input: "a", action: .keystroke(key: "c"))]
         let store = try await makeStore(rules)
         let before = try await store.loadForMutation()
-        let title = try await RulesFacade(store: store).enableRule(input: "a")
+        let title = try await RulesFacade(store: store).enableRule(input: "a")?.title
         let after = try await store.loadForMutation()
         XCTAssertEqual(title, "On")
         XCTAssertEqual(after, before)
@@ -181,5 +181,73 @@ final class RuleBookTests: XCTestCase {
         } catch { XCTFail("refused: \(error)") }
         let count = try await store.loadForMutation().count
         XCTAssertEqual(count, 2)
+    }
+
+    // MARK: - Naming a layer
+
+    private func perLayerRules(on: Bool) -> [CustomRule] {
+        [("Base", RuleCollectionLayer.base, "a"), ("Nav", .navigation, "b"), ("Work", .custom("work"), "c")].map {
+            CustomRule(title: $0.0, input: "f13", action: .keystroke(key: $0.2), isEnabled: on, targetLayer: $0.1)
+        }
+    }
+
+    /// Each command, given a layer, changes that layer's rule and no other.
+    func testCommandsActOnTheLayerNamed() async throws {
+        for (name, title) in [("base", "Base"), ("nav", "Nav"), ("Navigation", "Nav"), ("WORK", "Work")] {
+            let others = ["Base", "Nav", "Work"].filter { $0 != title }
+            let on = try await makeStore(perLayerRules(on: true))
+            let shown = await RulesFacade(store: on).showRule(input: "f13", layer: name)
+            XCTAssertEqual(shown?.title, title)
+            let disabled = try await RulesFacade(store: on).disableRule(input: "f13", layer: name)
+            XCTAssertEqual(disabled?.title, title)
+            let stillOn = try await on.loadForMutation().filter(\.isEnabled).map(\.title)
+            XCTAssertEqual(stillOn, others, "disable --layer \(name)")
+
+            let off = try await makeStore(perLayerRules(on: false))
+            let enabled = try await RulesFacade(store: off).enableRule(input: "f13", layer: name)
+            XCTAssertEqual(enabled?.layer, shown?.targetLayer)
+            let nowOn = try await off.loadForMutation().filter(\.isEnabled).map(\.title)
+            XCTAssertEqual(nowOn, [title], "enable --layer \(name)")
+
+            let removed = try await RulesFacade(store: off).removeRemap(input: "f13", layer: name)
+            XCTAssertEqual(removed?.title, title)
+            let left = try await off.loadForMutation().map(\.title)
+            XCTAssertEqual(left, others, "remove --layer \(name)")
+        }
+    }
+
+    /// A layer without a rule for the key must not fall back to another layer's rule.
+    func testALayerWithoutTheRuleChangesNothing() async throws {
+        let store = try await makeStore(perLayerRules(on: true))
+        let before = try await store.loadForMutation()
+        let facade = RulesFacade(store: store)
+        let shown = await facade.showRule(input: "f13", layer: "media")
+        let disabled = try await facade.disableRule(input: "f13", layer: "media")
+        let enabled = try await facade.enableRule(input: "f13", layer: "media")
+        let removed = try await facade.removeRemap(input: "f13", layer: "media")
+        XCTAssertNil(shown)
+        XCTAssertNil(disabled)
+        XCTAssertNil(enabled)
+        XCTAssertNil(removed)
+        let after = try await store.loadForMutation()
+        XCTAssertEqual(after, before)
+        let layers = await facade.layers(withRuleFor: "f13")
+        XCTAssertEqual(layers, ["base", "nav", "work"])
+        let error = missingRule("f13", layer: "media", otherLayers: layers)
+        XCTAssertEqual(error.message, "Rule not found: 'f13' on layer 'media'")
+        XCTAssertEqual(error.hint, "This key has a rule on: base, nav, work")
+    }
+
+    func testTheShowCommandReadsTheLayerOption() async throws {
+        let store = try await makeStore([nav])
+        try await RuleShow.parse(["ralt", "--layer", "nav", "--quiet"]).run(store: store)
+        do {
+            try await RuleShow.parse(["ralt", "--layer", "base", "--quiet"]).run(store: store)
+            XCTFail("showed the navigation rule for base")
+        } catch let code as ExitCode { XCTAssertEqual(code, CLIExitCode.notFound.exitCode) }
+    }
+
+    func testUnmapTakesALayer() throws {
+        XCTAssertEqual(try UnmapShortcut.parse(["f13", "--layer", "nav"]).rule.layer, "nav")
     }
 }

@@ -14,6 +14,9 @@ struct RuleEnable: AsyncParsableCommand, Sendable {
     @Argument(help: "Input key of the rule to enable")
     var input: String
 
+    @Option(help: ruleLayerHelp)
+    var layer: String?
+
     @Flag(help: "Regenerate config and reload Kanata after saving")
     var apply: Bool = false
 
@@ -28,15 +31,13 @@ struct RuleEnable: AsyncParsableCommand, Sendable {
         let ctx = globals.outputContext
 
         try await config.recoverInterruptedWrite()
-        let enabled = try await reportingRuleConflicts(context: ctx) { try await facade.enableRule(input: input) }
-        guard let title = enabled else {
-            let error = CLIError.notFound("Rule", query: input, listCommand: "keypath-cli rule list")
-            CLIOutput.writeError(error, context: ctx)
-            throw error.code.exitCode
+        let enabled = try await reportingRuleConflicts(context: ctx) { try await facade.enableRule(input: input, layer: layer) }
+        guard let change = enabled else {
+            throw await reportingMissingRule(input, layer: layer, otherLayers: facade.layers(withRuleFor: input), context: ctx)
         }
 
-        CLIOutput.write(["enabled": input, "title": title], context: ctx) {
-            "Enabled '\(title)' (\(input))"
+        CLIOutput.write(["enabled": input, "title": change.title, "layer": change.layer], context: ctx) {
+            "Enabled '\(change.title)' (\(input), layer: \(change.layer))"
         }
 
         try await applyConfigurationOrHint(apply: apply, context: ctx, facade: config)

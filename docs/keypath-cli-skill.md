@@ -79,6 +79,7 @@ keypath-cli rule remove <input> --apply # Remove and reload
 keypath-cli rule enable <input> --apply # Enable a disabled rule
 keypath-cli rule disable <input>        # Disable without removing
 keypath-cli rule show <input> --json    # Show rule details
+keypath-cli rule disable <input> --layer nav  # Act on one layer's rule (also show, enable, remove)
 keypath-cli rule ensure <input> <output> [--hold <hold>] --apply  # Idempotent: create or no-op
 keypath-cli rule ensure --from-file rules.json --apply  # Batch: ensure multiple rules atomically
 ```
@@ -89,12 +90,15 @@ and a real write check all rows in `--from-file` for collection conflicts
 before saving any of them.
 
 A key can have a rule on each layer. In 1.8, a rule command changes one layer at
-a time. `rule add` uses the layer you name, or Base. The other commands use Base
-when the key has a rule there, and otherwise the first layer that has one.
+a time. `rule add` uses the layer you name with `--layer`, or Base. `rule show`,
+`enable`, `disable` and `remove` also take `--layer`, and exit with code 5 if the
+key has no rule on that layer. Without it, they and `rule ensure` use Base when
+the key has a rule there, and otherwise the first layer that has one.
 `rule ensure` keeps that rule if it already matches, turning it on if needed.
 If it doesn't match, `rule ensure` saves a new rule on Base. `rule remove`
-removes the key's rules on that layer and prints which layer it was, so running
-it again can remove the key's rule on another layer.
+removes the key's rules on that layer and prints which layer it was. Running it
+again without `--layer` can remove the key's rule on another layer, so name the
+layer when a command might be repeated.
 
 ### Batch Ensure (Preferred for Agents)
 Create a JSON file with an array of rule specs, then apply all at once:

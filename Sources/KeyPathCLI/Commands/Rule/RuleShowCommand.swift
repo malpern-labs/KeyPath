@@ -13,13 +13,18 @@ struct RuleShow: AsyncParsableCommand {
     @Argument(help: "Input key to show mapping for")
     var input: String
 
+    @Option(help: ruleLayerHelp)
+    var layer: String?
+
     mutating func run() async throws {
+        try await run(store: .shared)
+    }
+
+    func run(store: CustomRulesStore) async throws {
         let ctx = globals.outputContext
 
-        guard let rule = await CustomRulesStore.shared.showRule(input: input) else {
-            let error = CLIError.notFound("Rule", query: input, listCommand: "keypath-cli rule list")
-            CLIOutput.writeError(error, context: ctx)
-            throw error.code.exitCode
+        guard let rule = await store.showRule(input: input, layer: layer) else {
+            throw await reportingMissingRule(input, layer: layer, otherLayers: store.layers(withRuleFor: input), context: ctx)
         }
 
         CLIOutput.write(rule, context: ctx) {

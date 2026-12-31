@@ -56,8 +56,12 @@ package actor CustomRulesStore {
         return (enabledOnly ? rules.filter(\.isEnabled) : rules).map(CLIRuleDetail.init(from:))
     }
 
-    package func showRule(input: String) -> CLIRuleDetail? {
-        RuleBook(loadRules()).rule(for: input).map(CLIRuleDetail.init(from:))
+    package func showRule(input: String, layer: String? = nil) -> CLIRuleDetail? {
+        RuleBook(loadRules()).rule(for: input, layer: layer.map(RulesFacade.parseLayer)).map(CLIRuleDetail.init(from:))
+    }
+
+    package func layers(withRuleFor input: String) -> [String] {
+        RuleBook(loadRules()).layers(for: input)
     }
 
     package func loadForMutation() throws -> [CustomRule] {

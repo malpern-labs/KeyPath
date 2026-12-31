@@ -80,6 +80,41 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
         try await withRules(in: directory, leader: .default) { try await command.run(facade: $0, config: $1) }
     }
 
+    /// `--layer` reaches the saved file through each command, not only its parser.
+    func testLayerOptionReachesEachCommand() async throws {
+        let fixture = try makeFacade(collections: [])
+        defer { try? FileManager.default.removeItem(at: fixture.directory) }
+        try await fixture.store.saveRules([
+            CustomRule(title: "Base", input: "f13", action: .keystroke(key: "a")),
+            CustomRule(title: "Nav", input: "f13", action: .keystroke(key: "b"), targetLayer: .navigation)
+        ])
+        func saved() async throws -> [String] {
+            try await fixture.store.loadForMutation().map { "\($0.title) \($0.isEnabled ? "on" : "off")" }
+        }
+        let args = ["f13", "--layer", "nav"]
+        try await runDisable(args, in: fixture.directory)
+        let disabled = try await saved()
+        XCTAssertEqual(disabled, ["Base on", "Nav off"])
+        try await runEnable(args, in: fixture.directory)
+        let enabled = try await saved()
+        XCTAssertEqual(enabled, ["Base on", "Nav on"])
+        try await runRemove(args + ["--dry-run"], in: fixture.directory)
+        let previewed = try await saved()
+        XCTAssertEqual(previewed, ["Base on", "Nav on"])
+        try await runRemove(args, in: fixture.directory)
+        let removed = try await saved()
+        XCTAssertEqual(removed, ["Base on"])
+        let missing = [(runDisable, args), (runEnable, args), (runRemove, args), (runRemove, args + ["--dry-run"])]
+        for (run, args) in missing {
+            do {
+                try await run(args, fixture.directory)
+                XCTFail("used the Base rule instead: \(args)")
+            } catch let code as ExitCode { XCTAssertEqual(code, CLIExitCode.notFound.exitCode) }
+        }
+        let after = try await saved()
+        XCTAssertEqual(after, ["Base on"])
+    }
+
     private func withRules(
         in directory: URL, leader: LeaderKeyPreference,
         _ body: @escaping @Sendable (RulesFacade, ConfigFacade) async throws -> Void

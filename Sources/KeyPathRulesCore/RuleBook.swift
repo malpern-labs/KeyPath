@@ -29,6 +29,11 @@ package struct RuleBook: Sendable {
         index(of: input, layer: layer).map { rules[$0] }
     }
 
+    /// Every layer where the key has a rule, on or off, in name order.
+    package func layers(for input: String) -> [String] {
+        Set(rules.filter { $0.isForKey(input) }.map(\.targetLayer.kanataName)).sorted()
+    }
+
     /// The rules left after freeing the key on one layer. Its rules on other layers stay.
     package func removing(_ input: String, on layer: RuleCollectionLayer) -> [CustomRule] {
         rules.filter { !($0.isForKey(input) && $0.targetLayer.kanataName == layer.kanataName) }

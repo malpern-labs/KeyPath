@@ -229,7 +229,7 @@ final class CLIRuleCRUDTests: XCTestCase {
     func testRuleRemoveWithExistingRule() async throws {
         _ = try await facade.addRule(input: "caps", action: .keystroke(key: "esc"))
         let removed = try await facade.removeRemap(input: "caps")
-        XCTAssertTrue(removed)
+        XCTAssertNotNil(removed)
         let rules = await facade.listRules()
         XCTAssertTrue(rules.isEmpty)
     }
@@ -243,7 +243,7 @@ final class CLIRuleCRUDTests: XCTestCase {
         let afterReplace = await facade.listRules()
         XCTAssertEqual(afterReplace.count, 1, "the second name must not make a second rule")
         let removed = try await facade.removeRemap(input: "ralt")
-        XCTAssertTrue(removed)
+        XCTAssertNotNil(removed)
         let afterRemove = await facade.listRules()
         XCTAssertTrue(afterRemove.isEmpty)
         // Different keys stay different, and sequences are compared as written.
@@ -251,9 +251,9 @@ final class CLIRuleCRUDTests: XCTestCase {
         XCTAssertFalse(KanataKeyConverter.isSameKey("a b", "a c"))
     }
 
-    func testRuleRemoveNonexistentReturnsFalse() async throws {
+    func testRuleRemoveNonexistentReturnsNil() async throws {
         let removed = try await facade.removeRemap(input: "nonexistent")
-        XCTAssertFalse(removed)
+        XCTAssertNil(removed)
     }
 
     // MARK: - enableRule / disableRule

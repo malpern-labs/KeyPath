@@ -303,39 +303,46 @@ public struct RulesFacade: Sendable {
         await store.listRules(enabledOnly: enabledOnly)
     }
 
-    public func showRule(input: String) async -> CLIRuleDetail? {
-        await store.showRule(input: input)
+    // Without a layer, these four pick the same rule: see `RuleBook.index`.
+
+    public func showRule(input: String, layer: String? = nil) async -> CLIRuleDetail? {
+        await store.showRule(input: input, layer: layer)
     }
 
     /// Removes the rule that `showRule` returns, and any other rule for the key on that layer.
-    public func removeRemap(input: String) async throws -> Bool {
+    public func removeRemap(input: String, layer: String? = nil) async throws -> RuleChange? {
         try await edit { rules in
             let book = RuleBook(rules)
-            guard let shown = book.rule(for: input) else { return false }
+            guard let shown = book.rule(for: input, layer: layer.map(Self.parseLayer)) else { return nil }
             rules = book.removing(input, on: shown.targetLayer)
-            return true
+            return RuleChange(shown)
         }
     }
 
-    public func enableRule(input: String) async throws -> String? {
+    public func enableRule(input: String, layer: String? = nil) async throws -> RuleChange? {
         try await edit { rules in
-            guard let index = RuleBook(rules).index(of: input) else {
+            guard let index = RuleBook(rules).index(of: input, layer: layer.map(Self.parseLayer)) else {
                 return nil
             }
             rules[index].isEnabled = true
             try await requireGeneratable(at: index, in: rules)
-            return rules[index].displayTitle
+            return RuleChange(rules[index])
         }
     }
 
-    public func disableRule(input: String) async throws -> String? {
+    public func disableRule(input: String, layer: String? = nil) async throws -> RuleChange? {
         try await edit { rules in
-            guard let index = RuleBook(rules).index(of: input) else {
+            guard let index = RuleBook(rules).index(of: input, layer: layer.map(Self.parseLayer)) else {
                 return nil
             }
             rules[index].isEnabled = false
-            return rules[index].displayTitle
+            return RuleChange(rules[index])
         }
+    }
+
+    /// The layers where the key has a rule, for saying where else to look.
+    package func layers(withRuleFor input: String) async -> [String] {
+        await store.layers(withRuleFor: input)
     }
 
     static func parseLayer(_ name: String) -> RuleCollectionLayer {
@@ -401,6 +408,17 @@ public struct RulesFacade: Sendable {
 }
 
 // MARK: - Rule Types
+
+/// The rule a command changed. A key can have one on each layer, so commands say which.
+public struct RuleChange: Sendable, Equatable {
+    public let title: String
+    public let layer: String
+
+    init(_ rule: CustomRule) {
+        title = rule.displayTitle
+        layer = rule.targetLayer.kanataName
+    }
+}
 
 package enum RuleEnsureOutcome: String, Sendable {
     case unchanged, created, updated
