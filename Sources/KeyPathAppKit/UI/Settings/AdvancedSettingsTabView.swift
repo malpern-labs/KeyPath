@@ -203,7 +203,7 @@ private struct LogsAndDiagnosticsSettings: View {
             SettingsToggleRow(
                 title: String(localized: "Keep incident history for 30 days"),
                 subtitle: String(localized: "Saves remapping failures and recoveries on this Mac. Turn off to clear history."),
-                help: String(localized: "Includes timestamps and counts, without keystrokes or typed text."),
+                help: String(localized: "Includes timestamps, counts and the app macOS says is using Secure Input, without keystrokes or typed text."),
                 isOn: Binding(get: { keepIncidents }, set: { enabled in
                     keepIncidents = enabled
                     IncidentHistory.record(enabled ? .enabled : nil, clearing: !enabled)

@@ -470,7 +470,7 @@ extension ServiceLifecycleCoordinator {
         }
         recordBursts(report)
         switch report.state {
-        case .secureInput: IncidentHistory.record(.secureInput)
+        case .secureInput: IncidentHistory.record(.secureInput, app: SecureInputApp.current()?.bundleID)
         case .failed:
             IncidentHistory.record(RuntimeIncident.failure(report.retirementReason ?? report.failure, eraseBacklog: report.eraseBacklog == true),
                                    count: report.queuedErases)

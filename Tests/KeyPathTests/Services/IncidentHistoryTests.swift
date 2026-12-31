@@ -84,6 +84,57 @@ final class IncidentHistoryTests: XCTestCase {
         }
     }
 
+    func testSecureInputRecordsOnlyABundleIdentifier() throws {
+        try withArchive { archive, now in
+            let secret = "typed text \(UUID().uuidString)"
+            let long = String(repeating: "a", count: 129)
+            for (kind, app) in [(RuntimeIncident.Kind.secureInput, "com.example.Vault"), (.secureInput, secret),
+                                (.secureInput, long), (.secureInput, ""), (.workerFailed, "com.example.Vault")]
+            {
+                try archive.update(enabled: true, now: now, adding: .init(time: now, kind: kind, count: nil, app: app))
+            }
+            let data = try Data(contentsOf: archive.file)
+            let records = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [[String: Any]])
+            XCTAssertEqual(records.map { $0["app"] as? String }, ["com.example.Vault", nil, nil, nil, nil])
+
+            // A file from an older version has no app; an edited one can hold anything.
+            let edited = records.prefix(2).enumerated().map { index, row in
+                index == 0 ? row.filter { $0.key != "app" } : row.merging(["app": secret]) { $1 }
+            }
+            try JSONSerialization.data(withJSONObject: edited).write(to: archive.file)
+            let event = RuntimeIncident(time: now, kind: .workerReady, count: nil)
+            try archive.update(enabled: true, now: now, adding: event)
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            let rewritten = try Data(contentsOf: archive.file)
+            let plain = RuntimeIncident(time: now, kind: .secureInput, count: nil)
+            XCTAssertEqual(try decoder.decode([RuntimeIncident].self, from: rewritten), [plain, plain, event])
+            XCTAssertFalse(String(decoding: rewritten, as: UTF8.self).contains(secret))
+        }
+    }
+
+    func testRecordsWithLongAppNamesStayWithinTheSizeLimitAndKeepTheNewest() throws {
+        try withArchive { archive, now in
+            try FileManager.default.createDirectory(at: archive.directory, withIntermediateDirectories: true)
+            let app = String(repeating: "a", count: 128)
+            let rows = (0 ..< IncidentArchive.maximumRecords).map { RuntimeIncident(time: now, kind: .secureInput, count: $0, app: app) }
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            try encoder.encode(rows).write(to: archive.file)
+            let event = RuntimeIncident(time: now, kind: .secureInput, count: nil, app: "com.example.Vault")
+            try archive.update(enabled: true, now: now, adding: event)
+            let data = try Data(contentsOf: archive.file)
+            XCTAssertLessThanOrEqual(data.count, IncidentArchive.maximumBytes)
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            let saved = try decoder.decode([RuntimeIncident].self, from: data)
+            XCTAssertEqual(saved.first?.kind, .historyTruncated)
+            XCTAssertEqual(saved.filter { $0.kind == .historyTruncated }.count, 1)
+            XCTAssertEqual(saved.last, event)
+            XCTAssertGreaterThan(saved.count, 1000)
+        }
+    }
+
     func testUnknownAndDamagedRecordsDoNotBlockFutureWritesOrExpiry() throws {
         try withArchive { archive, now in
             try archive.update(enabled: true, now: now, adding: .init(time: now, kind: .secureInput, count: nil))

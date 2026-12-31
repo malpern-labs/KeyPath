@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import Foundation
 
@@ -11,6 +12,13 @@ struct SecureInputApp: Equatable {
         "com.apple.SecurityAgent", "com.apple.loginwindow", "com.apple.LocalAuthentication.UIAgent"
     ]
     private static let secureKeyboardEntryBundleIDs: Set<String> = ["com.apple.Terminal", "com.googlecode.iterm2"]
+
+    /// Nil when nothing holds Secure Input or the holder is not an app macOS can name.
+    static func current(in session: [String: Any]? = CGSessionCopyCurrentDictionary() as? [String: Any]) -> SecureInputApp? {
+        guard let pid = (session?["kCGSSessionSecureInputPID"] as? NSNumber)?.int32Value, pid > 0,
+              let app = NSRunningApplication(processIdentifier: pid) else { return nil }
+        return SecureInputApp(bundleID: app.bundleIdentifier, name: app.localizedName)
+    }
 
     var displayName: String? {
         bundleID.map(Self.systemBundleIDs.contains) == true ? nil : name

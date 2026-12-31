@@ -19982,7 +19982,7 @@
         }
       }
     },
-    "Includes timestamps and counts, without keystrokes or typed text." : {
+    "Includes timestamps, counts and the app macOS says is using Secure Input, without keystrokes or typed text." : {
 
     },
     "Incomplete chord definition" : {

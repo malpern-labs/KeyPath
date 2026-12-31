@@ -70,7 +70,7 @@ feature that did so has been removed.
 | `~/Library/Application Support/KeyPath/` | App state, cached website icons, plugins, and encrypted Activity Insights data if you turn it on |
 | `~/Library/Caches/com.keypath.KeyPath/` | Temporary app data |
 | `~/Library/Logs/KeyPath/keypath-debug.log` | Diagnostic logs (rotated at 5 MB, 3 files kept) |
-| `~/Library/Logs/KeyPath/Incidents/history.json` | Optional local incident history. Off by default. Includes timestamps, fixed event categories and aggregate counts. Excludes keystrokes and text. |
+| `~/Library/Logs/KeyPath/Incidents/history.json` | Optional local incident history. Off by default. Includes timestamps, fixed event categories, aggregate counts and, when Secure Input pauses remapping, the bundle identifier of the app macOS says is using it. Excludes keystrokes and text. |
 
 ### Preferences
 
