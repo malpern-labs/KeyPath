@@ -1,4 +1,7 @@
+import ArgumentParser
 @testable import KeyPathAppKit
+@testable import KeyPathCLI
+import KeyPathCLISupport
 import KeyPathCore
 import KeyPathRulesCore
 import XCTest
@@ -50,6 +53,56 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
         let store = CustomRulesStore(fileURL: directory.appendingPathComponent("CustomRules.json"))
         let facade = RulesFacade(store: store, collectionLoader: { collections })
         return (facade, store, directory)
+    }
+
+    private func runEnsure(_ args: [String], in directory: URL, leader: LeaderKeyPreference = .default) async throws {
+        let command = try RuleEnsure.parse(args + ["--quiet"])
+        let gate = ConfigurationOperationGate()
+        try await gate.withOperation { permit in
+            let rules = RulesFacade(configDirectory: directory, gate: gate, permit: permit)
+            try await command.run(
+                facade: rules, config: ConfigFacade(configDirectory: directory.path),
+                directory: directory.path, currentLeader: leader
+            )
+        }
+    }
+
+    func testEnsureChecksEveryCollectionClaimBeforePreviewOrWrite() async throws {
+        let fixture = try CLIStoreFixture()
+        defer { try? fixture.remove() }
+        var arrows = try homeRowArrows()
+        arrows.isEnabled = true
+        let owner = RuleCollection(
+            id: UUID(), name: "Alias", summary: "Owns Left Shift", category: .custom,
+            mappings: [KeyMapping(input: "lsft", action: .keystroke(key: "a"))],
+            isEnabled: true, isSystemDefault: false, icon: "square"
+        )
+        try await fixture.collections.saveCollections([arrows, owner])
+        try await fixture.rules.saveRules([CustomRule(input: "f13", action: .keystroke(key: "a"))])
+        let file = await fixture.rules.persistenceURL
+        let before = try Data(contentsOf: file)
+        let directory = fixture.directory
+        let batch = directory.appendingPathComponent("rows.json")
+        try Data(#"[{"input":"f14","output":"a","timeout":200},{"input":"f","output":"z","timeout":200}]"#.utf8).write(to: batch)
+        let leader = LeaderKeyPreference(key: "f16", targetLayer: .navigation, enabled: true)
+        for flags in [["--dry-run"], []] {
+            for args in [["left shift", "z"], ["f16", "z"], ["f", "z"], ["f", "f", "--hold", "lsft"], ["--from-file", batch.path]] {
+                do {
+                    try await runEnsure(args + flags, in: directory, leader: leader)
+                    XCTFail("Accepted a key owned by an enabled collection")
+                } catch let error as ExitCode { XCTAssertEqual(error.rawValue, 4) }
+                XCTAssertEqual(try Data(contentsOf: file), before)
+            }
+        }
+        arrows.isEnabled = false
+        let reference = RuleCollection(
+            id: RuleCollectionIdentifier.neovimTerminal, name: "Reference", summary: "App only", category: .custom,
+            mappings: [KeyMapping(input: "f", action: .keystroke(key: "a"))]
+        )
+        try await fixture.collections.saveCollections([arrows, reference])
+        try await runEnsure(["f", "z"], in: directory)
+        let saved = await fixture.rules.loadRules()
+        XCTAssertEqual(saved.map(\.input), ["f13", "f"])
     }
 
     // MARK: - The collision is real

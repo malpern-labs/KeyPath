@@ -32,16 +32,18 @@ struct RuleEnsure: AsyncParsableCommand, PreviewsChanges, Sendable {
     mutating func run() async throws {
         let command = self
         try await CLIConfigurationOperation.run { operation in
-            try await command.run(operation: operation)
+            try await command.run(
+                facade: operation.rules, config: operation.config,
+                directory: operation.directory, currentLeader: operation.service.currentLeaderPreference
+            )
         }
     }
 
-    private func run(operation: CLIConfigurationOperation) async throws {
+    func run(facade: RulesFacade, config: ConfigFacade, directory: String, currentLeader: LeaderKeyPreference) async throws {
         let ctx = globals.outputContext
-        let facade = operation.rules
 
         if let fromFile {
-            try await runBatch(file: fromFile, facade: facade, ctx: ctx, operation: operation)
+            try await runBatch(file: fromFile, facade: facade, ctx: ctx, config: config, directory: directory, currentLeader: currentLeader)
         } else {
             guard let input, let output else {
                 let error = CLIError.validation(
@@ -52,6 +54,7 @@ struct RuleEnsure: AsyncParsableCommand, PreviewsChanges, Sendable {
                 throw error.code.exitCode
             }
             let spec = EnsureSpec(input: input, output: output, hold: hold, timeout: tapTimeout)
+            try await checkCollections([spec], directory: directory, currentLeader: currentLeader)
             let result = try await ensureOne(spec: spec, facade: facade, dryRun: globals.dryRun)
 
             CLIOutput.write(result, context: ctx) {
@@ -72,12 +75,15 @@ struct RuleEnsure: AsyncParsableCommand, PreviewsChanges, Sendable {
             }
 
             if result.action == "created" || result.action == "updated" {
-                try await applyConfigurationOrHint(apply: apply, context: ctx, facade: operation.config)
+                try await applyConfigurationOrHint(apply: apply, context: ctx, facade: config)
             }
         }
     }
 
-    private func runBatch(file: String, facade: RulesFacade, ctx: OutputContext, operation: CLIConfigurationOperation) async throws {
+    private func runBatch(
+        file: String, facade: RulesFacade, ctx: OutputContext,
+        config: ConfigFacade, directory: String, currentLeader: LeaderKeyPreference
+    ) async throws {
         let path = (file as NSString).expandingTildeInPath
         guard let data = FileManager.default.contents(atPath: path) else {
             let error = CLIError.validation("Cannot read file: '\(file)'")
@@ -97,6 +103,7 @@ struct RuleEnsure: AsyncParsableCommand, PreviewsChanges, Sendable {
             throw cliError.code.exitCode
         }
 
+        try await checkCollections(specs, directory: directory, currentLeader: currentLeader)
         var results: [CLIEnsureResult] = []
         for spec in specs {
             let result = try await ensureOne(spec: spec, facade: facade, dryRun: globals.dryRun)
@@ -129,7 +136,31 @@ struct RuleEnsure: AsyncParsableCommand, PreviewsChanges, Sendable {
 
         let hadChanges = results.contains { $0.action == "created" || $0.action == "updated" }
         if hadChanges {
-            try await applyConfigurationOrHint(apply: apply, context: ctx, facade: operation.config)
+            try await applyConfigurationOrHint(apply: apply, context: ctx, facade: config)
+        }
+    }
+
+    /// The command holds the directory permit through the last write. Check the
+    /// entire batch first so a later collection conflict cannot leave a prefix saved.
+    private func checkCollections(_ specs: [EnsureSpec], directory: String, currentLeader: LeaderKeyPreference) async throws {
+        guard !specs.isEmpty else { return }
+        let url = URL(fileURLWithPath: directory).appendingPathComponent("RuleCollections.json")
+        let loaded = try await RuleCollectionStore(fileURL: url).loadCollectionsForEditing()
+        let collections = ConfigurationService.globalCollections(loaded)
+        let leader = LeaderKeyPreference.reconciled(from: loaded, current: currentLeader) ?? currentLeader
+        let proposed = specs.map { CustomRule(input: $0.input, action: .keystroke(key: $0.output)) }.asRuleCollections()
+        let requests = Set(proposed.map { AdmissionSubject.collection($0.id) })
+        for verdict in AdmissionEngine.conflicts(in: proposed + collections, leaderKey: leader) {
+            // Preserve existing batch semantics and ignore conflicts unrelated to this request.
+            guard case let .conflict(key, _, parties, _) = verdict.reason,
+                  parties.contains(where: requests.contains), parties.contains(where: { !requests.contains($0) })
+            else { continue }
+            let error = CLIError.conflict(
+                "An enabled collection or Leader already uses '\(key)'. Nothing was written.",
+                hint: "Choose another key or change the existing binding first."
+            )
+            CLIOutput.writeError(error, context: globals.outputContext)
+            throw error.code.exitCode
         }
     }
 

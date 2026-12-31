@@ -1057,6 +1057,15 @@ public final class ConfigurationService {
         AppLogger.shared.log("✅ [ConfigService] Configuration saved with \(newConfig.keyMappings.count) mappings")
     }
 
+    package var currentLeaderPreference: LeaderKeyPreference {
+        persistedLeaderPreference(in: RecoverableRuleWrite.PreferenceDefaults.canonical) ?? .default
+    }
+
+    /// The Neovim Terminal reference applies only in its app, never globally.
+    package nonisolated static func globalCollections(_ collections: [RuleCollection]) -> [RuleCollection] {
+        collections.filter { $0.id != RuleCollectionIdentifier.neovimTerminal }
+    }
+
     /// Generate a Kanata configuration from rule stores without writing it.
     package func generateConfiguration(
         ruleCollections: [RuleCollection],
@@ -1087,11 +1096,7 @@ public final class ConfigurationService {
             AppLogger.shared.log("🔧 [ConfigService]   Custom collection \(i): '\(coll.name)' (enabled: \(coll.isEnabled), layer: \(coll.targetLayer)) mappings: [\(mappingStrs)]")
         }
         let allCollections = customRuleCollections + ruleCollections
-        // Neovim Terminal is an app-scoped educational reference and should not
-        // emit global deflayer mappings that conflict with regular nav rules.
-        let collectionsForConfig = allCollections.filter {
-            $0.id != RuleCollectionIdentifier.neovimTerminal
-        }
+        let collectionsForConfig = Self.globalCollections(allCollections)
         if collectionsForConfig.count != allCollections.count {
             AppLogger.shared.log(
                 "🔧 [ConfigService] Excluding Neovim Terminal reference mappings from generated config"
@@ -1102,8 +1107,7 @@ public final class ConfigurationService {
         let leaderKeyPref = leaderKeyPreference
             ?? persistedLeaderPreference(in: preferenceDefaults)
             ?? fallbackLeaderPreference?()
-            ?? persistedLeaderPreference(in: RecoverableRuleWrite.PreferenceDefaults.canonical)
-            ?? .default
+            ?? currentLeaderPreference
 
         // Admission before deduplication: two intentional claims on one slot are
         // refused here, so `dedupe` below never resolves one in silence (ADR-039 §1).
