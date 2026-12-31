@@ -17,6 +17,8 @@ Each shortcut you add gets its own row in the group.
 > If you see **Customize…** there, your version uses the earlier editor.
 > Open Help in that version for matching instructions.
 
+The keyboard overlay stays out of the way while the editor is open, so you can always reach **Save**.
+
 ## Make your first group
 
 1. Click **Edit Tree…** to open **Leader Shortcuts**. You can also

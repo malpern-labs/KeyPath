@@ -112,6 +112,11 @@ keypath-cli rule disable caps                   # Disable a rule
 keypath-cli rule remove caps                    # Remove a rule
 ```
 
+In 1.7, `rule ensure` returns exit code 4 if an enabled collection already
+uses the requested key, including a layer activation key. Both `--dry-run`
+and a real write check all rows in `--from-file` for collection conflicts
+before saving any of them.
+
 `keypath-cli remap` is a shorter way to write `rule add`. It stops with an error in KeyPath 1.6.0 and earlier, so use `rule add` there.
 
 ### Collections
@@ -135,6 +140,8 @@ keypath-cli pack list                 # List available packs
 keypath-cli pack show vim-navigation  # Show pack details
 keypath-cli pack install vim-navigation  # Install a pack
 keypath-cli pack uninstall vim-navigation  # Uninstall
+# If asked about customized settings, keep them without a dialog
+keypath-cli pack install quick-launcher --keep-settings --apply
 keypath-cli pack configure home-row-mods --setting holdTimeout=180 --apply  # Change a setting
 ```
 
@@ -264,7 +271,6 @@ Install tab completions for your shell:
 
 ```bash
 keypath-cli completions install        # Auto-detect shell
-keypath-cli completions install-man    # Install man pages
 ```
 
 Or generate completions manually:
