@@ -12,6 +12,7 @@ final class SessionReportWriter: Sendable {
     private let waiting = Mutex<SessionRuntimeReport?>(nil)
     private let writeFile: Write
     private let written = Mutex(Date.distantPast)
+    private let ledgerFile = Mutex<SessionHeldKeyLedger.File?>(nil)
     private let onFailure: @Sendable () -> Void
 
     /// `onFailure` runs on the writer's queue when a heartbeat cannot be written.
@@ -31,6 +32,11 @@ final class SessionReportWriter: Sendable {
         written.withLock { $0 = report.timestamp }
     }
 
+    /// Every heartbeat from now on also keeps this file, and fails if it is gone.
+    func keep(_ file: SessionHeldKeyLedger.File) {
+        ledgerFile.withLock { $0 = file }
+    }
+
     func writeInBackground(_ report: SessionRuntimeReport) {
         let isScheduled = waiting.withLock { waiting in
             defer { waiting = report }
@@ -43,7 +49,10 @@ final class SessionReportWriter: Sendable {
                 return waiting
             }
             guard let next else { return }
-            do { try write(next) } catch { onFailure() }
+            do {
+                try write(next)
+                try ledgerFile.withLock { $0 }?.keep()
+            } catch { onFailure() }
         }
     }
 
@@ -54,13 +63,15 @@ final class SessionReportWriter: Sendable {
         try queue.sync { try write(report) }
     }
 
+    /// For tests.
+    func waitUntilIdle() {
+        queue.sync {}
+    }
+
     static func replaceFile(at url: URL) -> Write {
         { report in
             try JSONEncoder().encode(report).write(to: url, options: .atomic)
             try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
-            // macOS deletes temporary files that look unused for days, and writes
-            // through a mapping need not update the date.
-            utimes(SessionHeldKeyLedger.url(besideReport: url).path, nil)
         }
     }
 }

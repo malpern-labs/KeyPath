@@ -19,6 +19,29 @@ public final class SessionHeldKeyLedger {
     /// Every usage on the keyboard page.
     public static let capacity = 256
 
+    /// The open file. Unlike the path, it can only be the one this worker made.
+    public final class File: Sendable {
+        private let descriptor: Int32
+
+        fileprivate init(_ descriptor: Int32) {
+            self.descriptor = descriptor
+        }
+
+        deinit { close(descriptor) }
+
+        /// macOS deletes temporary files that look unused for days, and writes
+        /// through a mapping need not update the date. Throws if the file is
+        /// already gone, because then a crash would leave no record.
+        public func keep() throws {
+            var info = stat()
+            guard fstat(descriptor, &info) == 0, futimes(descriptor, nil) == 0 else {
+                throw POSIXError(.init(rawValue: errno) ?? .EIO)
+            }
+            guard info.st_nlink > 0 else { throw POSIXError(.ENOENT) }
+        }
+    }
+
+    public let file: File
     private let words: UnsafeMutablePointer<UInt32>
 
     /// The ledger lives in the launch's private directory, beside its report.
@@ -30,7 +53,7 @@ public final class SessionHeldKeyLedger {
     public init(creating url: URL) throws {
         let descriptor = open(url.path, O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
         guard descriptor >= 0 else { throw POSIXError(.init(rawValue: errno) ?? .EIO) }
-        defer { close(descriptor) }
+        file = File(descriptor)
         guard ftruncate(descriptor, off_t(Self.byteCount)) == 0,
               let memory = mmap(nil, Self.byteCount, PROT_READ | PROT_WRITE, MAP_SHARED, descriptor, 0),
               memory != MAP_FAILED

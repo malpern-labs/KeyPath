@@ -77,15 +77,34 @@ struct SessionHeldKeyLedgerTests {
         } == nil)
     }
 
-    @Test func heartbeatsKeepTheLedgerFromLookingUnused() throws {
+    @Test func heartbeatsKeepTheLedgerAndNoticeWhenItIsGone() throws {
         let folder = try Folder()
         let ledger = try SessionHeldKeyLedger(creating: folder.ledger)
-        ledger.publish([4])
-        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 0)], ofItemAtPath: folder.ledger.path)
-        try SessionReportWriter.replaceFile(at: folder.report)(report())
-        let date = try FileManager.default.attributesOfItem(atPath: folder.ledger.path)[.modificationDate] as? Date
-        #expect(try #require(date) > Date(timeIntervalSince1970: 1))
-        #expect(SessionHeldKeyLedger.heldUsages(at: folder.ledger) == [4])
+        let failures = Mutex(0)
+        let writer = SessionReportWriter(write: SessionReportWriter.replaceFile(at: folder.report)) {
+            failures.withLock { $0 += 1 }
+        }
+        func date() throws -> Date? {
+            try FileManager.default.attributesOfItem(atPath: folder.ledger.path)[.modificationDate] as? Date
+        }
+        let old = Date(timeIntervalSince1970: 0)
+        try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: folder.ledger.path)
+        // Until the worker owns the file, writing a report leaves it alone.
+        writer.writeInBackground(report(1))
+        try writer.writeNow(report(2))
+        #expect(try date() == old)
+
+        writer.keep(ledger.file)
+        writer.writeInBackground(report(3))
+        writer.waitUntilIdle()
+        #expect(try #require(try date()) > old)
+        #expect(failures.withLock { $0 } == 0)
+
+        // Without its file a crash would leave no record, so the worker must stop.
+        try FileManager.default.removeItem(at: folder.ledger)
+        writer.writeInBackground(report(4))
+        writer.waitUntilIdle()
+        #expect(failures.withLock { $0 } == 1)
     }
 
     @Test func anUnfinishedUpdateLeavesThePreviousRecord() throws {

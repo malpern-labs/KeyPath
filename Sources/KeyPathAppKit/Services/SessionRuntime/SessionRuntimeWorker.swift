@@ -285,7 +285,9 @@ public final class SessionRuntimeWorker {
         }
         controlSocketPath = control.path
         do {
-            heldKeys = try SessionHeldKeyLedger(creating: SessionHeldKeyLedger.url(besideReport: reportURL))
+            let ledger = try SessionHeldKeyLedger(creating: SessionHeldKeyLedger.url(besideReport: reportURL))
+            heldKeys = ledger
+            reportWriter.keep(ledger.file)
         } catch {
             AppLogger.shared.warn("⚠️ [SessionWorker] Held-key ledger unavailable: \(error)")
             finish(.failed, reason: "report-write-failed")
