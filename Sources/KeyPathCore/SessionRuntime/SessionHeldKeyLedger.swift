@@ -92,19 +92,34 @@ public final class SessionHeldKeyLedger {
         atomicThreadFence()
     }
 
-    /// Nil when there is no usable record, so the caller can use the report's own.
-    /// `id` is the file the worker reported as its own.
-    public static func heldUsages(at url: URL, id: UInt64?) -> [UInt32]? {
-        guard let id else { return nil }
-        let descriptor = open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
-        guard descriptor >= 0 else { return nil }
-        defer { close(descriptor) }
-        var info = stat()
-        guard fstat(descriptor, &info) == 0, info.st_ino == id else { return nil }
-        return heldUsages {
-            var data = Data(count: byteCount)
-            let count = data.withUnsafeMutableBytes { pread(descriptor, $0.baseAddress, byteCount, 0) }
-            return count == byteCount ? data : nil
+    /// The app's view of a worker's ledger. Once open, it reads that same file
+    /// even if the path is deleted or replaced.
+    final class Reader {
+        let id: UInt64
+        private let descriptor: Int32
+
+        /// Nil unless the file at `url` is the one the worker reported as its own.
+        init?(url: URL, id: UInt64) {
+            let descriptor = open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+            guard descriptor >= 0 else { return nil }
+            var info = stat()
+            guard fstat(descriptor, &info) == 0, info.st_ino == id else {
+                close(descriptor)
+                return nil
+            }
+            self.descriptor = descriptor
+            self.id = id
+        }
+
+        deinit { close(descriptor) }
+
+        /// Nil when the record is damaged, so the caller can use the report's own.
+        var heldUsages: [UInt32]? {
+            SessionHeldKeyLedger.heldUsages {
+                var data = Data(count: byteCount)
+                let count = data.withUnsafeMutableBytes { pread(descriptor, $0.baseAddress, byteCount, 0) }
+                return count == byteCount ? data : nil
+            }
         }
     }
 

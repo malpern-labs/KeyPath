@@ -10,8 +10,7 @@ extension ServiceLifecycleCoordinator {
             if let report = testSessionCurrentReport { return report() }
         #endif
         guard let application = sessionApplication, !application.isTerminated,
-              let url = sessionReportURL, let nonce = sessionNonce,
-              let report = Self.readSessionReport(url),
+              let nonce = sessionNonce, let report = sessionReportReader?.read(),
               report.isCurrent(nonce: nonce, pid: application.processIdentifier, uid: getuid(), now: Date())
         else {
             // One late report write must not cut every client off; clear the
@@ -28,7 +27,7 @@ extension ServiceLifecycleCoordinator {
     /// `SessionRuntimeReport.finishingGrace`, so a worker stuck mid-shutdown
     /// is still stopped as unresponsive.
     func finishingSessionReport(nonce: String, pid: Int32) -> SessionRuntimeReport? {
-        guard let url = sessionReportURL, let report = Self.readSessionReport(url),
+        guard let report = sessionReportReader?.read(),
               report.isFinishing(nonce: nonce, pid: pid, uid: getuid(), now: Date())
         else { return nil }
         return report
@@ -69,9 +68,10 @@ extension ServiceLifecycleCoordinator {
         do {
             let (application, url, nonce) = try await launchSessionProcess(capabilitiesOnly: true)
             defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+            let reader = SessionReportReader(url: url)
             let report = try await Self.awaitCapabilityReport(
                 read: {
-                    guard let report = Self.readSessionReport(url), report.state == .capabilities,
+                    guard let report = reader.read(), report.state == .capabilities,
                           report.isCurrent(nonce: nonce, pid: application.processIdentifier, uid: getuid(), now: Date())
                     else { return nil }
                     return report
@@ -230,7 +230,7 @@ extension ServiceLifecycleCoordinator {
                 if application.isTerminated { break }
                 try await Task.sleep(for: .milliseconds(100))
             }
-            let terminalReport = sessionReportURL.flatMap(Self.readSessionReport)
+            let terminalReport = sessionReportReader?.read()
             if let terminalReport, terminalReport.belongsTo(nonce: nonce, pid: application.processIdentifier, uid: getuid()) {
                 recordTerminalIncident(terminalReport)
                 AppLogger.shared
@@ -951,28 +951,22 @@ extension ServiceLifecycleCoordinator {
 
     private func recoverSessionOutputs(for application: NSRunningApplication) -> SessionRuntimeReport? {
         guard application.isTerminated, let nonce = sessionNonce,
-              let url = sessionReportURL, let report = Self.readSessionReport(url),
+              let report = sessionReportReader?.read(),
               report.belongsTo(nonce: nonce, pid: application.processIdentifier, uid: getuid())
         else { return nil }
         if !sessionOutputsRecovered {
-            releaseOutputs(report.usagesToRelease(reportURL: url))
+            releaseReportedOutputs(report)
             sessionOutputsRecovered = true
         }
         return report
     }
 
-    static func releases(for groups: [[UInt32]]) -> [SessionKeyOutput] {
-        groups.flatMap { usages in
-            var state = SessionOutputState()
-            for usage in usages {
-                _ = try? state.translate(.init(value: 1, usagePage: 7, usage: usage))
-            }
-            return state.releaseAll()
+    private func releaseReportedOutputs(_ report: SessionRuntimeReport) {
+        var state = SessionOutputState()
+        for usage in report.heldOutputUsages {
+            _ = try? state.translate(.init(value: 1, usagePage: 7, usage: usage))
         }
-    }
-
-    private func releaseOutputs(_ groups: [[UInt32]]) {
-        for output in Self.releases(for: groups) {
+        for output in state.releaseAll() {
             guard let source = CGEventSource(stateID: .privateState),
                   let event = CGEvent(keyboardEventSource: source, virtualKey: output.keyCode, keyDown: false) else { continue }
             event.flags = CGEventFlags(rawValue: output.flags)
@@ -1238,12 +1232,8 @@ extension ServiceLifecycleCoordinator {
 
     /// The worker's last report, current or not, for incident diagnostics.
     func lastSessionReportForDiagnostics() -> (report: SessionRuntimeReport, current: Bool)? {
-        guard let report = sessionReportURL.flatMap(Self.readSessionReport) else { return nil }
+        guard let report = sessionReportReader?.read() else { return nil }
         return (report, currentSessionReport() == report)
-    }
-
-    private static func readSessionReport(_ url: URL) -> SessionRuntimeReport? {
-        SessionRuntimeReport.read(from: url)
     }
 
     private static func runtimeKeyAccess(_ report: SessionRuntimeReport) -> PermissionOracle.RuntimeKeyAccess {

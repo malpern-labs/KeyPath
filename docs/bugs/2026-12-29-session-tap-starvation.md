@@ -95,9 +95,10 @@ be recent.
 `SessionHeldKeyLedger` now does the first job. It is a small memory-mapped file
 beside the report, written on the key thread with no file system call per key.
 `SessionReportWriter` writes the running status on a background queue. Changes
-of state are still written before the worker continues. `SessionRuntimeReport.read`
-combines the two. The report names the worker's own record file, so another file
-at that path is never used.
+of state are still written before the worker continues. `SessionReportReader`
+combines the two. The report names the worker's own record file. The app opens
+that file with the first running report and keeps it open, so recovery releases
+exactly the worker's keys even if the file is deleted or replaced.
 
 Results with every report write slowed by a fixed time:
 

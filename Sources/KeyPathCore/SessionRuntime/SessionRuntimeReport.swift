@@ -330,7 +330,7 @@ public struct SessionRuntimeReport: Codable, Sendable, Equatable {
     public let failure: String?
     /// Original shutdown boundary, retained even when cleanup reports a separate failure.
     public let retirementReason: String?
-    public private(set) var heldOutputUsages: [UInt32]
+    public fileprivate(set) var heldOutputUsages: [UInt32]
     public let experimentalTapDiagnostics: ExperimentalTapDiagnostics?
     public let managedCapsGeneration: String?
     public let capsCoverage: CapsCoverage?
@@ -383,37 +383,6 @@ public struct SessionRuntimeReport: Codable, Sendable, Equatable {
         self.experimentalTapTimeout = experimentalTapTimeout
         self.managedCapsGeneration = managedCapsGeneration
         self.capsCoverage = capsCoverage
-    }
-
-    /// The report at `url`, with the keys its worker held most recently. The
-    /// ledger beside it is newer than the last heartbeat (see SessionHeldKeyLedger).
-    /// Only a running worker has one that is known to be its own.
-    public static func read(from url: URL) -> SessionRuntimeReport? {
-        guard let data = try? Data(contentsOf: url), data.count <= 16384,
-              var report = try? JSONDecoder().decode(SessionRuntimeReport.self, from: data)
-        else { return nil }
-        if report.state == .running,
-           let held = SessionHeldKeyLedger.heldUsages(at: SessionHeldKeyLedger.url(besideReport: url), id: report.heldKeyFile)
-        {
-            report.heldOutputUsages = held
-        }
-        return report
-    }
-
-    /// The keys to release for a dead worker whose report is at `url`. A running
-    /// report may be older than the last press. Without a usable ledger, release
-    /// every modifier too: one left down changes everything typed afterwards.
-    /// Other reports are written before the worker continues, so their own list
-    /// is complete. A worker that never ran holds nothing, and a modifier that is
-    /// down then belongs to the user.
-    ///
-    /// Each group was held together. A precautionary modifier is a group of its
-    /// own, so no other key's release is marked as if that modifier were down.
-    public func usagesToRelease(reportURL url: URL) -> [[UInt32]] {
-        guard state == .running else { return [heldOutputUsages] }
-        if let held = SessionHeldKeyLedger.heldUsages(at: SessionHeldKeyLedger.url(besideReport: url), id: heldKeyFile) { return [held] }
-        let modifiers: ClosedRange<UInt32> = 224 ... 231
-        return [heldOutputUsages] + modifiers.filter { !heldOutputUsages.contains($0) }.map { [$0] }
     }
 
     public var recoveryReason: String? {
@@ -483,4 +452,31 @@ public struct SessionRuntimeReport: Codable, Sendable, Equatable {
             return json
         }
     #endif
+}
+
+/// Reads one worker's reports, with the keys it held most recently. Its ledger
+/// is newer than its last heartbeat (see SessionHeldKeyLedger). The app opens the
+/// ledger with the first running report and keeps it open, so recovery still has
+/// the exact keys if the file is deleted or replaced.
+public final class SessionReportReader {
+    private let url: URL
+    private var ledger: SessionHeldKeyLedger.Reader?
+
+    public init(url: URL) {
+        self.url = url
+    }
+
+    public func read() -> SessionRuntimeReport? {
+        guard let data = try? Data(contentsOf: url), data.count <= 16384,
+              var report = try? JSONDecoder().decode(SessionRuntimeReport.self, from: data)
+        else { return nil }
+        if let id = report.heldKeyFile, ledger?.id != id {
+            ledger = .init(url: SessionHeldKeyLedger.url(besideReport: url), id: id)
+        }
+        // Other reports are written before the worker continues, so their own list is complete.
+        if report.state == .running, report.heldKeyFile != nil, let held = ledger?.heldUsages {
+            report.heldOutputUsages = held
+        }
+        return report
+    }
 }
