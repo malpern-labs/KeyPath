@@ -330,7 +330,7 @@ public struct SessionRuntimeReport: Codable, Sendable, Equatable {
     public let failure: String?
     /// Original shutdown boundary, retained even when cleanup reports a separate failure.
     public let retirementReason: String?
-    public let heldOutputUsages: [UInt32]
+    public fileprivate(set) var heldOutputUsages: [UInt32]
     public let experimentalTapDiagnostics: ExperimentalTapDiagnostics?
     public let managedCapsGeneration: String?
     public let capsCoverage: CapsCoverage?
@@ -343,6 +343,8 @@ public struct SessionRuntimeReport: Codable, Sendable, Equatable {
     public var largeOutputBursts: Int?
     public var queuedErases: Int?
     public var eraseBacklog: Bool?
+    /// The worker's own SessionHeldKeyLedger file.
+    public var heldKeyFile: UInt64?
 
     /// How long a finishing worker may stay silent before it counts as hung.
     public static let finishingGrace: TimeInterval = 15
@@ -450,4 +452,31 @@ public struct SessionRuntimeReport: Codable, Sendable, Equatable {
             return json
         }
     #endif
+}
+
+/// Reads one worker's reports, with the keys it held most recently. Its ledger
+/// is newer than its last heartbeat (see SessionHeldKeyLedger). The app opens the
+/// ledger with the first running report and keeps it open, so recovery still has
+/// the exact keys if the file is deleted or replaced.
+public final class SessionReportReader {
+    private let url: URL
+    private var ledger: SessionHeldKeyLedger.Reader?
+
+    public init(url: URL) {
+        self.url = url
+    }
+
+    public func read() -> SessionRuntimeReport? {
+        guard let data = try? Data(contentsOf: url), data.count <= 16384,
+              var report = try? JSONDecoder().decode(SessionRuntimeReport.self, from: data)
+        else { return nil }
+        if let id = report.heldKeyFile, ledger?.id != id {
+            ledger = .init(url: SessionHeldKeyLedger.url(besideReport: url), id: id)
+        }
+        // Other reports are written before the worker continues, so their own list is complete.
+        if report.state == .running, report.heldKeyFile != nil, let held = ledger?.heldUsages {
+            report.heldOutputUsages = held
+        }
+        return report
+    }
 }

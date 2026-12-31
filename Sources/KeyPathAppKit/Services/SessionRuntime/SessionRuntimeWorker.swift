@@ -63,6 +63,18 @@ public final class SessionRuntimeWorker {
     private var inputCount: UInt64 = 0
     private var outputCount: UInt64 = 0
     private var lastReport = Date.distantPast
+    private lazy var reportWriter = SessionReportWriter(write: SessionReportWriter.replaceFile(at: reportURL)) { [weak self] in
+        CFRunLoopPerformBlock(CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue) {
+            MainActor.assumeIsolated {
+                guard let self, !self.finished else { return }
+                self.finish(.failed, reason: "report-write-failed")
+            }
+        }
+        CFRunLoopWakeUp(CFRunLoopGetMain())
+    }
+
+    /// Set before the worker can hold a key.
+    private var heldKeys: SessionHeldKeyLedger?
     /// The state of the last heartbeat, repeated on the finishing report.
     private var lastReportedState: SessionRuntimeReport.State = .starting
     private var finished = false
@@ -265,6 +277,15 @@ public final class SessionRuntimeWorker {
         #endif
         // The engine admits only the app that launched this worker (ADR-046).
         guard ownerPID > 0, let ownerPIDVersion else { finish(.failed, reason: "missing-session-owner") }
+        // Before the socket opens, so a failure leaves no socket file behind.
+        do {
+            let ledger = try SessionHeldKeyLedger(creating: SessionHeldKeyLedger.url(besideReport: reportURL))
+            heldKeys = ledger
+            reportWriter.keep(ledger.file)
+        } catch {
+            AppLogger.shared.warn("⚠️ [SessionWorker] Held-key ledger unavailable: \(error)")
+            finish(.failed, reason: "report-write-failed")
+        }
         let control: EngineControlSocket.Listener
         do {
             control = try EngineControlSocket.open()
@@ -567,7 +588,7 @@ public final class SessionRuntimeWorker {
                 keyCode: Int(event.getIntegerValueField(.keyboardEventKeycode)), keyDown: type == .keyDown,
                 repeatEvent: event.getIntegerValueField(.keyboardEventAutorepeat) != 0,
                 mapped: runtime?.isInputMapped(usagePage: 7, usage: capturedUsage) != false,
-                heldUsages: outputs.heldUsages.sorted(), reportAge: Date().timeIntervalSince(lastReport),
+                heldUsages: outputs.heldUsages.sorted(), reportAge: Date().timeIntervalSince(reportWriter.lastWritten),
                 now: Date().timeIntervalSince1970, environmentCurrent: environmentObserver?.check() == true,
                 secureInput: IsSecureEventInputEnabled()
             )
@@ -1321,6 +1342,9 @@ public final class SessionRuntimeWorker {
     {
         latency.begin(.report)
         defer { latency.end(.report) }
+        let held = (ledger ?? outputs).heldUsages.sorted()
+        // This must be recorded before a press is posted. The file may lag.
+        heldKeys?.publish(held)
         var diagnostics: SessionRuntimeReport.ExperimentalTapDiagnostics?
         var timeoutDiagnostic: SessionRuntimeReport.ExperimentalTapTimeoutDiagnostic?
         #if KEYPATH_TAP_TIMEOUT_EXPERIMENT
@@ -1346,7 +1370,7 @@ public final class SessionRuntimeWorker {
             effectiveInputAccess: capabilities.keyAccess.isReady,
             tapActive: tap.map { CGEvent.tapIsEnabled(tap: $0) } ?? false,
             inputCount: inputCount, outputCount: outputCount, failure: failure,
-            heldOutputUsages: (ledger ?? outputs).heldUsages.sorted(), inputAccessSource: capabilities.source,
+            heldOutputUsages: held, inputAccessSource: capabilities.source,
             experimentalTapDiagnostics: diagnostics, experimentalTapTimeout: timeoutDiagnostic,
             managedCapsGeneration: capsRecord?.owner.generation, capsCoverage: capsFleetCoverage,
             rawPermissions: rawPermissions,
@@ -1354,14 +1378,19 @@ public final class SessionRuntimeWorker {
             controlSocketPath: controlSocketPath,
             finishing: finishing
         )
+        report.heldKeyFile = heldKeys?.file.id
         if outputDrain.largeOutputBursts > 0 { report.largeOutputBursts = outputDrain.largeOutputBursts }
         if failure == "output-queue-overrun" || retirementReason == "output-queue-overrun" {
             report.queuedErases = outputDrain.eraseCount
             report.eraseBacklog = outputDrain.eraseBlocked
         }
         do {
-            try JSONEncoder().encode(report).write(to: reportURL, options: .atomic)
-            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: reportURL.path)
+            // The app waits on the first running report and on shutdown reports.
+            if state == .running, lastReportedState == .running, finishing != true {
+                reportWriter.writeInBackground(report)
+            } else {
+                try reportWriter.writeNow(report)
+            }
             lastReport = report.timestamp
             if finishing != true { lastReportedState = state }
         } catch {

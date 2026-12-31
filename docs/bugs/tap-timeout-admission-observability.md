@@ -11,8 +11,10 @@ The proposed diagnostics add only bounded enum values to the existing experiment
 From the checkout root, compile the hook and admission test with the experimental flag:
 
 ```sh
-swiftc -DKEYPATH_TAP_TIMEOUT_EXPERIMENT \
+swiftc -target "$(uname -m)-apple-macos27.0" -DKEYPATH_TAP_TIMEOUT_EXPERIMENT \
   Sources/KeyPathCore/SystemProbeClient.swift \
+  Sources/KeyPathCore/SessionRuntime/SessionHeldKeyLedger.swift \
+  Sources/KeyPathCore/SessionRuntime/SessionKeyMap.swift \
   Sources/KeyPathCore/SessionRuntime/SessionRuntimeReport.swift \
   Sources/KeyPathAppKit/Services/SessionRuntime/SessionTapTimeoutExperiment.swift \
   Tests/Experiments/TapTimeoutAdmission.swift \
@@ -23,7 +25,10 @@ swiftc -DKEYPATH_TAP_TIMEOUT_EXPERIMENT \
 Compile the report schema compatibility test without the experimental flag:
 
 ```sh
-swiftc Sources/KeyPathCore/SessionRuntime/SessionRuntimeReport.swift \
+swiftc -target "$(uname -m)-apple-macos27.0" \
+  Sources/KeyPathCore/SessionRuntime/SessionHeldKeyLedger.swift \
+  Sources/KeyPathCore/SessionRuntime/SessionKeyMap.swift \
+  Sources/KeyPathCore/SessionRuntime/SessionRuntimeReport.swift \
   Tests/Experiments/TapTimeoutReportSchema.swift \
   -o /private/tmp/tap-timeout-report-schema-test
 /private/tmp/tap-timeout-report-schema-test

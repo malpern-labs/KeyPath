@@ -76,3 +76,48 @@ and post calls. These counters exclude unfinished calls. Compare them with
 the active durations above. A post count counts attempts, not successful
 delivery. Idle checks, engine reads, media posts and other work can account
 for the remaining time. Descheduling is included in each elapsed duration.
+
+## Report writes on the key thread, and the held-key record
+
+On December 30 a lab build timed each operation in a clean VM, using a virtual
+keyboard to type 144 letters. With no added delay but heavy disk writing by
+other processes, one run lost 31 letters. One timer firing took 1,021 ms, of
+which 1,002 ms was 27 report writes. The console checks took 14 ms and the
+posts 2 ms. macOS then turned the tap off. Two shorter stalls lost one letter
+each, because a tap-hold key was held long enough to become a hold. The worker's
+input and output counts were complete, so the counts alone miss this case.
+
+Each key press and release replaced the JSON report on the key thread. That
+report did two jobs. The app needs the held keys to release them if the worker
+dies, so they must be recorded before a press is posted. The status only has to
+be recent.
+
+`SessionHeldKeyLedger` now does the first job. It is a small memory-mapped file
+beside the report, written on the key thread with no file system call per key.
+`SessionReportWriter` writes the running status on a background queue. Changes
+of state are still written before the worker continues. `SessionReportReader`
+combines the two. The report names the worker's own record file. The app opens
+that file with the first running report and keeps it open, so recovery releases
+exactly the worker's keys even if the file is deleted or replaced.
+
+Results with every report write slowed by a fixed time:
+
+| Added per write | Before | After |
+| --- | --- | --- |
+| 20 ms | 144 of 144 | 144 of 144 |
+| 40 to 90 ms | 111 to 118 of 144 in six runs | 144 of 144 in eight runs |
+| 120 ms | not run | 144 of 144 |
+
+The runs after the change include one with a rule save and one with heavy disk
+writing. When the worker was killed with a key down, the JSON report was out of
+date in three of four tries and the held-key record was right in all four. No
+key stayed down. In two of the tries a second release, beyond the physical one,
+shows the app's own release arriving.
+
+Removing `fsync` from the report write did not help. Neither does yielding on a
+time limit, for the ordering reason above. Do not move console checks or posts
+off the key thread to save time: their order is what protects Secure Input.
+
+This shows one cause that is enough to lose letters. It does not prove that
+the December 29 physical losses had the same cause. The tap loss log line above
+gives the split between checks, reports and posts if one happens again.

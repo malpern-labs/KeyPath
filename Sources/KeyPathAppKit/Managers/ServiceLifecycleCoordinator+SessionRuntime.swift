@@ -10,8 +10,7 @@ extension ServiceLifecycleCoordinator {
             if let report = testSessionCurrentReport { return report() }
         #endif
         guard let application = sessionApplication, !application.isTerminated,
-              let url = sessionReportURL, let nonce = sessionNonce,
-              let report = Self.readSessionReport(url),
+              let nonce = sessionNonce, let report = sessionReportReader?.read(),
               report.isCurrent(nonce: nonce, pid: application.processIdentifier, uid: getuid(), now: Date())
         else {
             // One late report write must not cut every client off; clear the
@@ -28,7 +27,7 @@ extension ServiceLifecycleCoordinator {
     /// `SessionRuntimeReport.finishingGrace`, so a worker stuck mid-shutdown
     /// is still stopped as unresponsive.
     func finishingSessionReport(nonce: String, pid: Int32) -> SessionRuntimeReport? {
-        guard let url = sessionReportURL, let report = Self.readSessionReport(url),
+        guard let report = sessionReportReader?.read(),
               report.isFinishing(nonce: nonce, pid: pid, uid: getuid(), now: Date())
         else { return nil }
         return report
@@ -69,9 +68,10 @@ extension ServiceLifecycleCoordinator {
         do {
             let (application, url, nonce) = try await launchSessionProcess(capabilitiesOnly: true)
             defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+            let reader = SessionReportReader(url: url)
             let report = try await Self.awaitCapabilityReport(
                 read: {
-                    guard let report = Self.readSessionReport(url), report.state == .capabilities,
+                    guard let report = reader.read(), report.state == .capabilities,
                           report.isCurrent(nonce: nonce, pid: application.processIdentifier, uid: getuid(), now: Date())
                     else { return nil }
                     return report
@@ -230,7 +230,7 @@ extension ServiceLifecycleCoordinator {
                 if application.isTerminated { break }
                 try await Task.sleep(for: .milliseconds(100))
             }
-            let terminalReport = sessionReportURL.flatMap(Self.readSessionReport)
+            let terminalReport = sessionReportReader?.read()
             if let terminalReport, terminalReport.belongsTo(nonce: nonce, pid: application.processIdentifier, uid: getuid()) {
                 recordTerminalIncident(terminalReport)
                 AppLogger.shared
@@ -951,7 +951,7 @@ extension ServiceLifecycleCoordinator {
 
     private func recoverSessionOutputs(for application: NSRunningApplication) -> SessionRuntimeReport? {
         guard application.isTerminated, let nonce = sessionNonce,
-              let report = sessionReportURL.flatMap(Self.readSessionReport),
+              let report = sessionReportReader?.read(),
               report.belongsTo(nonce: nonce, pid: application.processIdentifier, uid: getuid())
         else { return nil }
         if !sessionOutputsRecovered {
@@ -1232,13 +1232,8 @@ extension ServiceLifecycleCoordinator {
 
     /// The worker's last report, current or not, for incident diagnostics.
     func lastSessionReportForDiagnostics() -> (report: SessionRuntimeReport, current: Bool)? {
-        guard let report = sessionReportURL.flatMap(Self.readSessionReport) else { return nil }
+        guard let report = sessionReportReader?.read() else { return nil }
         return (report, currentSessionReport() == report)
-    }
-
-    private static func readSessionReport(_ url: URL) -> SessionRuntimeReport? {
-        guard let data = try? Data(contentsOf: url), data.count <= 16384 else { return nil }
-        return try? JSONDecoder().decode(SessionRuntimeReport.self, from: data)
     }
 
     private static func runtimeKeyAccess(_ report: SessionRuntimeReport) -> PermissionOracle.RuntimeKeyAccess {

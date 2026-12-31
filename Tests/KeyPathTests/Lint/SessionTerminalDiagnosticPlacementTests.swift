@@ -8,7 +8,7 @@ final class SessionTerminalDiagnosticPlacementTests: XCTestCase {
             contentsOf: LintScanner.path("Sources/KeyPathAppKit/Managers/ServiceLifecycleCoordinator+SessionRuntime.swift"),
             encoding: .utf8
         )
-        let start = try XCTUnwrap(source.range(of: "let terminalReport = sessionReportURL.flatMap(Self.readSessionReport)"))
+        let start = try XCTUnwrap(source.range(of: "let terminalReport = sessionReportReader?.read()"))
         let tail = String(source[start.lowerBound...])
         let failure = try XCTUnwrap(tail.range(of: "let failure = terminalReport?.failure"))
         let readSection = String(tail[..<failure.lowerBound])
@@ -27,7 +27,7 @@ final class SessionTerminalDiagnosticPlacementTests: XCTestCase {
         XCTAssertLessThan(logger.lowerBound, gateEnd.lowerBound)
         XCTAssertLessThan(gateEnd.lowerBound, cleanup.lowerBound)
         XCTAssertLessThan(logger.lowerBound, cleanup.lowerBound)
-        XCTAssertEqual(readSection.components(separatedBy: "readSessionReport").count - 1, 1)
+        XCTAssertEqual(readSection.components(separatedBy: "sessionReportReader?.read()").count - 1, 1)
         XCTAssertEqual(tail.components(separatedBy: "SESSION_TERMINAL_STARTUP ").count - 1, 1)
         XCTAssertTrue(diagnosticSection.contains("#if KEYPATH_TAP_TIMEOUT_EXPERIMENT"))
         XCTAssertTrue(loggerSection.contains("#endif"))

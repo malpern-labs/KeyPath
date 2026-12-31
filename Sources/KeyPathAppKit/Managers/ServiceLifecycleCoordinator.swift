@@ -14,7 +14,11 @@ import Observation
 @Observable
 final class ServiceLifecycleCoordinator {
     var sessionApplication: NSRunningApplication?
-    var sessionReportURL: URL?
+    var sessionReportURL: URL? {
+        didSet { sessionReportReader = sessionReportURL.map(SessionReportReader.init) }
+    }
+
+    private(set) var sessionReportReader: SessionReportReader?
     var sessionNonce: String?
     /// The managed-Caps intermediate the current session was launched with.
     var sessionCapsIntermediate: UInt32?

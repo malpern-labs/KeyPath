@@ -80,6 +80,13 @@ public enum SessionKeyMap {
         usageToKeyCode[usage]
     }
 
+    /// The key to post for an engine output, or nil when none may be posted. Caps
+    /// changes WindowServer's latch upstream of the tap. Even a managed Caps input
+    /// must never synthesize a Caps output.
+    public static func outputKeyCode(forUsage usage: UInt32) -> UInt16? {
+        usage == 57 ? nil : keyCode(forUsage: usage)
+    }
+
     public static func isModifier(_ usage: UInt32) -> Bool {
         (224 ... 231).contains(usage)
     }
