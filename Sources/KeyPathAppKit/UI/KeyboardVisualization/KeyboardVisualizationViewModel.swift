@@ -102,6 +102,14 @@ class KeyboardVisualizationViewModel {
     var currentLayerName: String = "base"
     var editingLayerName: String?
     var liveLayerName = "base"
+    /// KeyPath itself switched to the live layer, so its unused keys don't reach Base.
+    var isOnSwitchedLayer = false {
+        didSet { redrawIfSwitchChanged() }
+    }
+
+    /// Whether the keys were last drawn for a layer KeyPath switched to.
+    @ObservationIgnored var drawnAsSwitched = false
+
     /// Whether the layer key mapping is being built (for loading indicator)
     var isLoadingLayerMap: Bool = false
     /// Key code of the currently selected key in the mapper drawer (nil when no selection)

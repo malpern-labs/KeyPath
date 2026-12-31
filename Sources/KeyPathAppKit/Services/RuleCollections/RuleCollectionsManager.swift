@@ -133,6 +133,11 @@ final class RuleCollectionsManager {
     /// Trusted nested calls retain their candidate state instead of reloading it.
     var lastRuleStateRefreshOperationID: UUID?
     var currentLayerName: String = RuleCollectionLayer.base.displayName
+    /// KeyPath itself moved the engine off Base, from the layer picker or the CLI. No rule shows
+    /// this. Until the engine is back on Base, a key with no rule on the layer types itself.
+    var isOnSwitchedLayer = false
+    /// The layer KeyPath asked for and the engine has not reported yet.
+    @ObservationIgnored var awaitedLayer: String?
 
     /// Active keymap layout ID (e.g., "colemak-dh", "dvorak")
     /// When set to non-QWERTY, generates remapping rules in the config

@@ -5,6 +5,7 @@ extension LiveKeyboardOverlayController {
     // MARK: - Layer State
 
     func updateLayerName(_ layerName: String) {
+        viewModel.isOnSwitchedLayer = ruleCollectionsManager?.isOnSwitchedLayer ?? false
         viewModel.updateLayer(layerName)
     }
 
@@ -60,6 +61,17 @@ extension LiveKeyboardOverlayController {
                 shown = menu
                 guard let self else { break }
                 viewModel.invalidateLayerMappings()
+            }
+        }
+    }
+
+    /// KeyPath can switch to a layer that a key already holds open. The engine reports no change then.
+    func observeSwitchedLayer(of manager: RuleCollectionsManager) {
+        switchedLayerTask?.cancel()
+        switchedLayerTask = Task { [weak self, weak manager] in
+            for await switched in Observations({ manager?.isOnSwitchedLayer ?? false }) {
+                guard let self else { break }
+                viewModel.isOnSwitchedLayer = switched
             }
         }
     }

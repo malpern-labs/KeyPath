@@ -61,8 +61,10 @@ enum LayerMappingBuilder {
     /// held or used once from Base. After a rule switches to the layer, the key types itself.
     /// When another layer opens it, that layer's own rules come first.
     /// With a Caps Lock rule, every layer spells out the Base rules, so none of that matters.
+    /// - Parameter switched: KeyPath itself switched to the layer, which no rule shows.
     static func reachesBase(
-        from layer: String, configPath: String, customRules: [CustomRule], ruleCollections: [RuleCollection]
+        from layer: String, configPath: String, customRules: [CustomRule], ruleCollections: [RuleCollection],
+        switched: Bool = false
     ) -> Bool {
         let layer = layer.lowercased()
         // A customized Leader path has its own copy of a layer, which the saved rules don't describe.
@@ -70,6 +72,7 @@ enum LayerMappingBuilder {
               let main = try? String(contentsOfFile: configPath, encoding: .utf8)
         else { return false }
         if inputs(inConfig: main).contains("caps") { return true }
+        if switched { return false }
         let appRules = URL(fileURLWithPath: configPath).deletingLastPathComponent().appendingPathComponent("keypath-apps.kbd")
         let config = main + ((try? String(contentsOf: appRules, encoding: .utf8)) ?? "")
         guard !config.lowercased().contains("(layer-switch \(layer))") else { return false }

@@ -33,6 +33,18 @@ extension KeyboardVisualizationViewModel {
         clearLayerPreview()
         editingLayerName = layerName
         displayLayer(layerName ?? liveLayerName)
+        redrawIfSwitchChanged()
+    }
+
+    /// The editor shows how a layer's rules work, whichever way the live layer was reached.
+    private var drawsAsSwitched: Bool {
+        isOnSwitchedLayer && editingLayerName == nil
+    }
+
+    /// The same layer looks different after a switch, so its name alone doesn't say when to redraw.
+    func redrawIfSwitchChanged() {
+        guard drawsAsSwitched != drawnAsSwitched, currentLayerName.lowercased() != "base" else { return }
+        rebuildLayerMapping()
     }
 
     func showLayerPreview(_ layerName: String) {
@@ -198,6 +210,8 @@ extension KeyboardVisualizationViewModel {
     func rebuildLayerMappingForLayer(_ targetLayerName: String) {
         // Cancel any in-flight mapping task
         layerMapTask?.cancel()
+        let switched = drawsAsSwitched
+        drawnAsSwitched = switched
 
         // Skip in test environment
         if TestEnvironment.isRunningTests {
@@ -212,7 +226,8 @@ extension KeyboardVisualizationViewModel {
         // Use prebuilt mapping immediately if available (from startup prebuild).
         // This prevents the overlay from flashing empty during the async rebuild.
         let cacheKey = targetLayerName.lowercased()
-        if let cached = prebuiltLayerMappings[cacheKey] {
+        // The prebuilt maps are for layers a key opens. They are wrong after a switch.
+        if !switched || cacheKey == "base", let cached = prebuiltLayerMappings[cacheKey] {
             layerKeyMap = cached
             remapOutputMap = LayerMappingBuilder.buildRemapOutputMap(from: cached)
             isLoadingLayerMap = false
@@ -285,7 +300,8 @@ extension KeyboardVisualizationViewModel {
                 let customRules = await CustomRulesStore.shared.loadRules()
                 AppLogger.shared.info("🗺️ [KeyboardViz] Augmenting '\(targetLayerName)' with \(customRules.count) custom rules and \(scopedRuleCollections.count) collections")
                 let base: [UInt16: LayerKeyInfo]? = if LayerMappingBuilder.reachesBase(
-                    from: targetLayerName, configPath: configPath, customRules: customRules, ruleCollections: scopedRuleCollections
+                    from: targetLayerName, configPath: configPath, customRules: customRules, ruleCollections: scopedRuleCollections,
+                    switched: switched
                 ) {
                     try await layerKeyMapper.getMapping(
                         for: "base", configPath: configPath, layout: layout, collections: scopedRuleCollections,

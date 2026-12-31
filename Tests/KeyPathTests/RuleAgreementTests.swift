@@ -250,6 +250,24 @@ final class RuleAgreementTests: KeyPathTestCase {
         ))
     }
 
+    /// The layer picker and the CLI switch to a layer that the rules only ever hold open.
+    func testAKeyWithNothingOnALayerThatKeyPathSwitchedToTypesItself() async throws {
+        let leader = LeaderKeyPreference(key: "space", targetLayer: .navigation, enabled: true)
+        let rules = [Self.rule("Nav", "h", "c", layer: .navigation), Self.rule("Base", "j", "b")]
+        for caps in [false, true] {
+            let setup = Setup(name: "picker \(caps)", rules: rules + (caps ? [Self.rule("Caps", "caps", "esc")] : []), asks: [])
+            let manager = try await save(setup, leader: leader)
+            let typed = try await pressed("ls:nav d:j t:50 u:j t:250", manager: manager)
+            XCTAssertEqual(typed.last, caps ? "b" : "j")
+            for switched in [false, true] {
+                XCTAssertEqual(LayerMappingBuilder.reachesBase(
+                    from: "nav", configPath: manager.configurationService.configurationPath,
+                    customRules: manager.customRules, ruleCollections: [], switched: switched
+                ), caps || !switched)
+            }
+        }
+    }
+
     /// With a Caps Lock rule, every layer spells out the Base rules, even one that was switched to.
     func testAKeyWithNothingOnTheLayerBesideACapsLockRule() async throws {
         let setup = Setup(name: "caps", rules: [

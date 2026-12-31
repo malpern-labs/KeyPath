@@ -472,7 +472,7 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
             return false
         }
 
-        let result = await client.changeLayer(layerName)
+        let result = await ruleCollectionsManager.switchLayer(to: layerName) { await client.changeLayer($0) }
         await client.cancelInflightAndCloseConnection()
 
         switch result {
