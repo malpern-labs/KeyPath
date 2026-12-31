@@ -70,6 +70,16 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
         try await withRules(in: directory, leader: .default) { try await command.run(facade: $0, config: $1) }
     }
 
+    private func runDisable(_ args: [String], in directory: URL) async throws {
+        let command = try RuleDisable.parse(args + ["--quiet"])
+        try await withRules(in: directory, leader: .default) { try await command.run(facade: $0, config: $1) }
+    }
+
+    private func runRemove(_ args: [String], in directory: URL) async throws {
+        let command = try RuleRemove.parse(args + ["--quiet"])
+        try await withRules(in: directory, leader: .default) { try await command.run(facade: $0, config: $1) }
+    }
+
     private func withRules(
         in directory: URL, leader: LeaderKeyPreference,
         _ body: @escaping @Sendable (RulesFacade, ConfigFacade) async throws -> Void
@@ -261,8 +271,8 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
         }
     }
 
-    func testAddAndEnsureRecoverAnInterruptedWriteBeforeSaving() async throws {
-        for command in ["add", "ensure", "preview add", "preview ensure"] {
+    func testRuleCommandsRecoverAnInterruptedWriteBeforeSaving() async throws {
+        for command in ["add", "ensure", "disable", "remove", "preview add", "preview ensure", "preview remove"] {
             let fixture = try CLIStoreFixture()
             defer { try? fixture.remove() }
             let directory = fixture.directory
@@ -285,8 +295,15 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
             contents["customRules"] = interrupted
             _ = try RecoverableRuleWrite.stage(files: files, contents: contents, directory: directory, scope: .rules)
             let journal = RecoverableRuleWrite.journalURL(directory, scope: .rules)
-            let args = ["f15", "b"] + (command.hasPrefix("preview") ? ["--dry-run"] : [])
-            let run = { command.hasSuffix("add") ? try await self.runAdd(args, in: directory) : try await self.runEnsure(args, in: directory) }
+            let flags = command.hasPrefix("preview") ? ["--dry-run"] : []
+            let run = {
+                switch command.split(separator: " ").last {
+                case "add": try await self.runAdd(["f15", "b"] + flags, in: directory)
+                case "ensure": try await self.runEnsure(["f15", "b"] + flags, in: directory)
+                case "disable": try await self.runDisable(["f13"], in: directory)
+                default: try await self.runRemove(["f13"] + flags, in: directory)
+                }
+            }
             if command.hasPrefix("preview") {
                 do {
                     try await run()
@@ -297,7 +314,12 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
             } else {
                 try await run()
                 let saved = await fixture.rules.loadRules()
-                XCTAssertEqual(saved.map(\.input), ["f13", "f15"], command)
+                let expected = switch command {
+                case "disable": ["f13 off"]
+                case "remove": [String]()
+                default: ["f13 on", "f15 on"]
+                }
+                XCTAssertEqual(saved.map { "\($0.input) \($0.isEnabled ? "on" : "off")" }, expected, command)
                 XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
             }
         }
@@ -598,7 +620,7 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
         }
     #endif
 
-    func testAddAndEnsureLeaveOtherInterruptedChangesForKeyPath() async throws {
+    func testRuleCommandsLeaveOtherInterruptedChangesForKeyPath() async throws {
         let fixture = try CLIStoreFixture()
         defer { try? fixture.remove() }
         try await fixture.collections.saveCollections([])
@@ -609,9 +631,20 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
         for scope in [RecoverableRuleWrite.Scope.deviceRules, .appKeymaps] {
             let journal = RecoverableRuleWrite.journalURL(fixture.directory, scope: scope)
             try pending.write(to: journal)
-            for run in [runAdd, runEnsure] {
+            let runs: [() async throws -> Void] = [
+                { try await self.runAdd(["f14", "a"], in: fixture.directory) },
+                { try await self.runEnsure(["f14", "a"], in: fixture.directory) },
+                { try await self.runEnsure(["f14", "a", "--dry-run"], in: fixture.directory) },
+                { try await self.runEnable(["f13"], in: fixture.directory) },
+                { try await self.runDisable(["f13"], in: fixture.directory) },
+                { try await self.runRemove(["f13"], in: fixture.directory) }
+            ] + (scope == .deviceRules ? [false, true] : []).map { dryRun in
+                // Only KeyPath restarts the engine, so apply can't finish this either.
+                { try await self.withRules(in: fixture.directory, leader: .default) { _ = try await $1.applyConfiguration(dryRun: dryRun) } }
+            }
+            for run in runs {
                 do {
-                    try await run(["f14", "a"], fixture.directory, .default)
+                    try await run()
                     XCTFail("Saved over an interrupted \(scope) change")
                 } catch { XCTAssertTrue(error.localizedDescription.contains("Open KeyPath"), "\(error)") }
                 XCTAssertEqual(try Data(contentsOf: file), before)
