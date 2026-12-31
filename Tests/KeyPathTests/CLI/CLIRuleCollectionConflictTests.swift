@@ -362,6 +362,46 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
         XCTAssertEqual(saved, [rule])
     }
 
+    /// One key can have a rule on each layer, and edits use the first one saved.
+    /// A batch must check the same rule that it then changes.
+    func testABatchChecksTheRuleItWillChange() async throws {
+        let fixture = try CLIStoreFixture()
+        defer { try? fixture.remove() }
+        try await fixture.collections.saveCollections([])
+        try await fixture.rules.saveRules([
+            CustomRule(input: "a", action: .keystroke(key: "b")),
+            CustomRule(input: "a", action: .keystroke(key: "c"), isEnabled: false, targetLayer: .navigation)
+        ])
+        let batch = fixture.directory.appendingPathComponent("rows.json")
+        try Data(#"[{"input":"a","output":"b","timeout":200},{"input":"a","output":"c","timeout":200}]"#.utf8).write(to: batch)
+        let rows = ["b", "c"].map { EnsureSpec(input: "a", output: $0).rule }
+        try await withRules(in: fixture.directory, leader: .default) { rules, _ in
+            let found = try await rules.requireGeneratable(inOrder: rows)
+            XCTAssertEqual(found.map { $0?.action }, [.keystroke(key: "b"), .keystroke(key: "b")])
+        }
+        try await runEnsure(["--from-file", batch.path], in: fixture.directory)
+        let saved = await fixture.rules.loadRules()
+        XCTAssertEqual(saved.map(\.action), [.keystroke(key: "c")])
+        XCTAssertEqual(saved.map(\.isEnabled), [true])
+    }
+
+    func testEnsureComparesTheTapActionThatIsGenerated() async throws {
+        let fixture = try CLIStoreFixture()
+        defer { try? fixture.remove() }
+        try await fixture.collections.saveCollections([])
+        let behavior = DualRoleBehavior(tapAction: .keystroke(key: "c"), holdAction: .keystroke(key: "lsft"), tapTimeout: 200)
+        for isEnabled in [true, false] {
+            try await fixture.rules.saveRules([
+                CustomRule(input: "a", action: .keystroke(key: "b"), isEnabled: isEnabled, behavior: .dualRole(behavior))
+            ])
+            try await runEnsure(["a", "b", "--hold", "lsft"], in: fixture.directory)
+            let saved = await fixture.rules.loadRules()
+            guard case let .dualRole(result) = saved.first?.behavior else { return XCTFail("Lost the hold") }
+            XCTAssertEqual(result.tapActionString, "b")
+            XCTAssertEqual(saved.map(\.isEnabled), [true])
+        }
+    }
+
     func testAddMatchesLayerNamesAsTheyAreSaved() async throws {
         let fixture = try CLIStoreFixture()
         defer { try? fixture.remove() }

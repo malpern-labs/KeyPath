@@ -117,14 +117,13 @@ public struct RulesFacade: Sendable {
         var saved = try await store.loadForMutation()
         var found: [CLIRuleDetail?] = []
         for rule in rules {
-            let existing = saved.first { $0.isForKey(rule.input) }
-            let detail = existing.map(CLIRuleDetail.init(from:))
+            let index = saved.firstIndex { $0.isForKey(rule.input) }
+            let detail = index.map { CLIRuleDetail(from: saved[$0]) }
             found.append(detail)
-            if var existing, let detail, Self.isAlreadySaved(rule, as: detail) {
-                existing.isEnabled = true
-                saved.removeAll { $0.id == existing.id }
-                try await requireGeneratable(existing, beside: saved)
-                saved.append(existing)
+            if let index, let detail, Self.isAlreadySaved(rule, as: detail) {
+                saved[index].isEnabled = true
+                let existing = saved[index]
+                try await requireGeneratable(existing, beside: saved.filter { $0.id != existing.id })
                 continue
             }
             saved.removeAll { $0.isForKey(rule.input) }
@@ -139,7 +138,9 @@ public struct RulesFacade: Sendable {
         guard existing.action.outputString == rule.action.outputString else { return false }
         guard case let .dualRole(wanted) = rule.behavior else { return existing.behavior == nil }
         guard case let .dualRole(current) = existing.behavior else { return false }
-        return current.holdActionString == wanted.holdActionString && current.tapTimeout == wanted.tapTimeout
+        // Generation uses the behavior's own tap action, which can differ from the rule's.
+        return current.tapActionString == wanted.tapActionString
+            && current.holdActionString == wanted.holdActionString && current.tapTimeout == wanted.tapTimeout
     }
 
     private func withMutation<Result: Sendable>(
