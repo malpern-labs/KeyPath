@@ -645,6 +645,8 @@ if [[ "$WAS_RUNNING" == "1" && "$BUILD_SCOPE" == "full" ]]; then
         exit "$CHECK_STATUS"
     fi
     [[ "$CHECK_STATUS" == "0" ]] || CHECK_NOTE=" Installed-app check SKIPPED."
+elif [[ "$BUILD_SCOPE" == "full" ]]; then
+    CHECK_NOTE=" Installed-app check SKIPPED: KeyPath was not running. Start it, then run Scripts/qa-installed-app.py."
 fi
 
 echo "✅ Done! (${DURATION}ms)${CHECK_NOTE:-}"
