@@ -20,6 +20,55 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         -->
         <!-- Releases go here (newest first) -->
         <item>
+            <title>1.7.0</title>
+            <pubDate>Thu, 31 Dec 2026 14:39:38 -0800</pubDate>
+            <link>https://keypath-app.com</link>
+            <sparkle:fullReleaseNotesLink>https://github.com/malpern-labs/KeyPath/releases/tag/v1.7.0</sparkle:fullReleaseNotesLink>
+            <sparkle:phasedRolloutInterval>86400</sparkle:phasedRolloutInterval>
+            <sparkle:version>19</sparkle:version>
+            <sparkle:shortVersionString>1.7.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
+            <description><![CDATA[<style>
+    :root { color-scheme: light dark; }
+    body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; font-size: 13px; line-height: 1.6; padding: 8px; }
+    h2 { font-size: 18px; margin: 0 0 8px; }
+    h3 { font-size: 13px; margin: 14px 0 2px; }
+    p { margin: 6px 0; }
+</style>
+
+<h2>KeyPath 1.7</h2>
+<p>Give a key a second job, then try it before you trust it with your next sentence.</p>
+
+<h3>Practice in the Mapper</h3>
+<p>Add a Hold, Double Tap or Triple Tap and choose Try It. Press the key to see what would happen. You can practice opening an app or running a shortcut without actually doing either.</p>
+
+<h3>See what changed</h3>
+<p>When your new mapping turns off a conflicting rule, the message stays put until you respond. Use Undo to bring the old rule back. If KeyPath can’t save a change, it tells you.</p>
+
+<h3>Make the keyboard yours</h3>
+<p>Find new keycap styles in Settings → On Screen → Customize → Keycap Style. Keys that a layer doesn’t use fade into the background.</p>
+
+<h3>Find your shortcuts</h3>
+<p>Leader Key now lives in Settings → Rules. You can change KeyPath’s own shortcuts, too. Repair and removal tools are in Advanced.</p>
+
+<h3>Backups and remapping</h3>
+<p>Restoring a command-line backup brings back Leader Key and the shortcut list. Remapping resumes sooner after you leave a password field.</p>
+
+<h3>Check a rule before saving</h3>
+<p>Run <code>keypath-cli rule ensure f z --dry-run</code> to see whether F can become Z. If Home Row Arrows already uses F, the command explains the conflict and keeps your existing rules intact.</p>
+
+<h3>Fixed</h3>
+<p>Letters no longer go missing when your Mac is very busy, in the slowdowns we could reproduce.</p>
+<p>Making several rule changes in a row no longer switches remapping off.</p>
+<p>The on-screen keyboard no longer leaves a key lit if you were holding it when remapping paused or restarted.</p>
+<p>KeyPath uses less power when you aren’t typing.</p>
+
+<h3>Known issue</h3>
+<p>If a key has both a normal rule and a rule for one app, the normal rule stops working in your other apps. This also happens in 1.6. A fix is planned for 1.8.</p>
+]]></description>
+            <enclosure url="https://github.com/malpern-labs/KeyPath/releases/download/v1.7.0/KeyPath-1.7.0.zip" length="64053775" type="application/octet-stream" sparkle:edSignature="/oYdqx3CPy/aeCbNfUn1roIIeKMJucBcm3dkxnbuP6jd3PwwvjSAQG35JfTAeraF3Cj/9tiOzBgeGlaPb+6RBw=="/>
+        </item>
+        <item>
             <title>1.6.1</title>
             <pubDate>Sun, 27 Dec 2026 03:20:05 -0800</pubDate>
             <link>https://keypath-app.com</link>
@@ -309,6 +358,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: 7XDab/Hw/oZBYE6pCVoYaXk6fzo76g6LZv9MHlnWYcUC8aRvPz3ZEyx/1qO7W7swtAbz5wZdqOTPs4C5BCuCDw==
-length: 20144
+edSignature: hQBv6f+r0hIgw5YATK/8VcFVoIqs0hsPJIAQ9Wv25tXI+d7rAHXj2+BVGI4W+S20JWE58Z6lVK/uBV6wGTpFCQ==
+length: 23223
 -->
