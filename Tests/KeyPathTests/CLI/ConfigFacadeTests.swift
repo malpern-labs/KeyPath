@@ -373,25 +373,6 @@ final class ConfigFacadeTests: XCTestCase {
         XCTAssertEqual(reloadCount, 0)
     }
 
-    /// The first apply saves the Leader preference but not the collections file,
-    /// so the second must still move the activators off the freed key.
-    @MainActor
-    func testApplyingTwiceKeepsARuleOnTheKeyTheLeaderLeft() async throws {
-        var leader = try XCTUnwrap(
-            leaderKeyCollections(selectedOutput: "tab").first { $0.id == RuleCollectionIdentifier.leaderKey }
-        )
-        leader.momentaryActivator = MomentaryActivator(input: "space", targetLayer: .navigation)
-        let collections = [leader]
-        let facade = ConfigFacade(
-            configDirectory: tempRoot.appendingPathComponent("config", isDirectory: true).path,
-            ruleCollectionLoader: { collections },
-            customRuleLoader: { [CustomRule(input: "space", action: .keystroke(key: "esc"))] },
-            preferenceDefaults: defaults, reloadHandler: { true }
-        )
-        _ = try await facade.applyConfiguration()
-        _ = try await facade.applyConfiguration()
-    }
-
     // MARK: - #889: CLI apply must honor the Leader Key collection's selectedOutput
 
     /// Builds the default catalog with the Leader Key collection enabled and its

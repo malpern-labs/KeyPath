@@ -52,8 +52,8 @@ struct RuleEnsure: AsyncParsableCommand, PreviewsChanges, Sendable {
             }
             let spec = EnsureSpec(input: input, output: output, hold: hold, timeout: tapTimeout)
             try await config.recoverInterruptedWrite(dryRun: globals.dryRun)
-            try await checkConflicts([spec], facade: facade)
-            let result = try await ensureOne(spec: spec, facade: facade, dryRun: globals.dryRun)
+            let found = try await checkConflicts([spec], facade: facade)
+            let result = try await ensureOne(spec: spec, existing: found[0], facade: facade, dryRun: globals.dryRun)
 
             CLIOutput.write(result, context: ctx) {
                 switch result.action {
@@ -99,10 +99,10 @@ struct RuleEnsure: AsyncParsableCommand, PreviewsChanges, Sendable {
         }
 
         try await config.recoverInterruptedWrite(dryRun: globals.dryRun)
-        try await checkConflicts(specs, facade: facade)
+        let found = try await checkConflicts(specs, facade: facade)
         var results: [CLIEnsureResult] = []
-        for spec in specs {
-            let result = try await ensureOne(spec: spec, facade: facade, dryRun: globals.dryRun)
+        for (spec, existing) in zip(specs, found) {
+            let result = try await ensureOne(spec: spec, existing: existing, facade: facade, dryRun: globals.dryRun)
             results.append(result)
         }
 
@@ -138,9 +138,9 @@ struct RuleEnsure: AsyncParsableCommand, PreviewsChanges, Sendable {
 
     /// The command holds the directory permit through the last write. Check the
     /// entire batch first so a later conflict cannot leave a prefix saved.
-    private func checkConflicts(_ specs: [EnsureSpec], facade: RulesFacade) async throws {
+    private func checkConflicts(_ specs: [EnsureSpec], facade: RulesFacade) async throws -> [CLIRuleDetail?] {
         do {
-            try await facade.requireGeneratable(inOrder: specs.map(\.rule))
+            return try await facade.requireGeneratable(inOrder: specs.map(\.rule))
         } catch let error where error is CLICollectionConflictError || error is CLIUnusableRuleError {
             let conflict = CLIError.conflict(
                 "\(error). Nothing was written.",
@@ -151,9 +151,10 @@ struct RuleEnsure: AsyncParsableCommand, PreviewsChanges, Sendable {
         }
     }
 
-    private func ensureOne(spec: EnsureSpec, facade: RulesFacade, dryRun: Bool) async throws -> CLIEnsureResult {
-        let existing = await facade.showRule(input: spec.input)
-
+    /// `existing` is the rule this row finds on its key, after any earlier rows.
+    private func ensureOne(
+        spec: EnsureSpec, existing: CLIRuleDetail?, facade: RulesFacade, dryRun: Bool
+    ) async throws -> CLIEnsureResult {
         if let existing, RulesFacade.isAlreadySaved(spec.rule, as: existing) {
             return CLIEnsureResult(input: spec.input, output: spec.output, action: "unchanged")
         }

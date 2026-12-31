@@ -59,10 +59,19 @@ public struct RulesFacade: Sendable {
         guard let collectionLoader else { return }
         let loaded = try await collectionLoader()
         let current = await currentLeader?()
-        let (collections, change) = current.map {
+        let (reconciled, change) = current.map {
             LeaderKeyPreference.reconciledForGeneration(loaded, current: $0)
         } ?? (loaded, nil)
-        let leader = change ?? current
+        // Apply uses the reconciled collections, but does not save them. The app's
+        // next save uses the file, so the rule must fit both.
+        for collections in [reconciled, loaded] {
+            try Self.requireGeneratable(rule, beside: others, collections: collections, leader: change ?? current)
+        }
+    }
+
+    private static func requireGeneratable(
+        _ rule: CustomRule, beside others: [CustomRule], collections: [RuleCollection], leader: LeaderKeyPreference?
+    ) throws {
         func conflicts(_ rules: [CustomRule]) -> [KeyPathError.MappingConflictInfo] {
             // Custom rules first, exactly as generateConfiguration orders them.
             AdmissionEngine.mappingConflicts(
@@ -96,15 +105,19 @@ public struct RulesFacade: Sendable {
     /// Check rules that will be saved one at a time. Each row is checked against
     /// the rules as they stand when it is written, and a row that is already
     /// saved is skipped because `rule ensure` leaves it alone.
-    package func requireGeneratable(inOrder rules: [CustomRule]) async throws {
+    /// Returns the rule each row finds on its key, or nil if the key is free.
+    package func requireGeneratable(inOrder rules: [CustomRule]) async throws -> [CLIRuleDetail?] {
         var saved = try await store.loadForMutation()
+        var found: [CLIRuleDetail?] = []
         for rule in rules {
-            if let existing = saved.first(where: { $0.isForKey(rule.input) }),
-               Self.isAlreadySaved(rule, as: CLIRuleDetail(from: existing)) { continue }
+            let existing = saved.first { $0.isForKey(rule.input) }.map(CLIRuleDetail.init(from:))
+            found.append(existing)
+            if let existing, Self.isAlreadySaved(rule, as: existing) { continue }
             saved.removeAll { $0.isForKey(rule.input) }
             try await requireGeneratable(rule, beside: saved)
             saved.append(rule)
         }
+        return found
     }
 
     /// Whether `existing` already does what `rule`, made by `remapRule`, asks for.

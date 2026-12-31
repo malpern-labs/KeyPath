@@ -145,7 +145,9 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: file), before)
     }
 
-    func testEnsureChecksTheLeaderKeyThatApplyWillUse() async throws {
+    /// Apply moves the Leader's activators to Tab in memory only. The app saves
+    /// from the collections file, where Space still opens Navigation.
+    func testAddAndEnsureRefuseTheOldAndTheNewLeaderKey() async throws {
         let fixture = try CLIStoreFixture()
         defer { try? fixture.remove() }
         var leader = try XCTUnwrap(
@@ -160,14 +162,19 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
             momentaryActivator: MomentaryActivator(input: "space", targetLayer: .navigation)
         )
         try await fixture.collections.saveCollections([leader, navigation])
-        // Apply moves the Leader and its activators to Tab, which frees Space.
-        try await runEnsure(["space", "esc"], in: fixture.directory)
-        do {
-            try await runEnsure(["tab", "z"], in: fixture.directory)
-            XCTFail("Accepted the key the Leader moves to")
-        } catch let error as ExitCode { XCTAssertEqual(error.rawValue, 4) }
+        for current in ["space", "tab"] {
+            let preference = LeaderKeyPreference(key: current, targetLayer: .navigation, enabled: true)
+            for args in [["space", "esc"], ["tab", "z"]] {
+                for run in [runAdd, runEnsure] {
+                    do {
+                        try await run(args, fixture.directory, preference)
+                        XCTFail("Accepted \(args[0]) with the Leader on \(current)")
+                    } catch let error as ExitCode { XCTAssertEqual(error.rawValue, 4) }
+                }
+            }
+        }
         let saved = await fixture.rules.loadRules()
-        XCTAssertEqual(saved.map(\.input), ["space"])
+        XCTAssertEqual(saved.map(\.input), [])
     }
 
     func testEnsureChecksGeneratedNamesOfTapHoldRules() async throws {
@@ -318,23 +325,37 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
         XCTAssertEqual(saved.map(\.input), ["f13", "f14"])
     }
 
-    func testAddAndEnsureLeaveAnInterruptedDeviceChangeForKeyPath() async throws {
+    func testAddAndEnsureLeaveOtherInterruptedChangesForKeyPath() async throws {
         let fixture = try CLIStoreFixture()
         defer { try? fixture.remove() }
         try await fixture.collections.saveCollections([])
         try await fixture.rules.saveRules([CustomRule(input: "f13", action: .keystroke(key: "a"))])
         let file = await fixture.rules.persistenceURL
         let before = try Data(contentsOf: file)
-        let journal = RecoverableRuleWrite.journalURL(fixture.directory, scope: .deviceRules)
         let pending = Data("pending".utf8)
-        try pending.write(to: journal)
-        for run in [runAdd, runEnsure] {
-            do {
-                try await run(["f14", "a"], fixture.directory, .default)
-                XCTFail("Saved over an interrupted device change")
-            } catch { XCTAssertTrue(error.localizedDescription.contains("device change"), "\(error)") }
-            XCTAssertEqual(try Data(contentsOf: file), before)
-            XCTAssertEqual(try Data(contentsOf: journal), pending)
+        for scope in [RecoverableRuleWrite.Scope.deviceRules, .appKeymaps] {
+            let journal = RecoverableRuleWrite.journalURL(fixture.directory, scope: scope)
+            try pending.write(to: journal)
+            for run in [runAdd, runEnsure] {
+                do {
+                    try await run(["f14", "a"], fixture.directory, .default)
+                    XCTFail("Saved over an interrupted \(scope) change")
+                } catch { XCTAssertTrue(error.localizedDescription.contains("Open KeyPath"), "\(error)") }
+                XCTAssertEqual(try Data(contentsOf: file), before)
+                XCTAssertEqual(try Data(contentsOf: journal), pending)
+            }
+            try FileManager.default.removeItem(at: journal)
+        }
+    }
+
+    func testABatchPreviewCountsARepeatedKeyAsAnUpdate() async throws {
+        let fixture = try CLIStoreFixture()
+        defer { try? fixture.remove() }
+        try await fixture.collections.saveCollections([])
+        let rows = ["b", "c", "c"].map { EnsureSpec(input: "a", output: $0).rule }
+        try await withRules(in: fixture.directory, leader: .default) { rules, _ in
+            let found = try await rules.requireGeneratable(inOrder: rows)
+            XCTAssertEqual(found.map { $0?.action }, [nil, .keystroke(key: "b"), .keystroke(key: "c")])
         }
     }
 

@@ -80,16 +80,16 @@ public struct ConfigFacade: Sendable {
 
     /// Finish or undo a rule write that was interrupted, before a command reads
     /// or saves rules. A preview refuses instead, because it must not write. An
-    /// interrupted device change is left for KeyPath: finishing it needs an engine
-    /// restart, which a rule edit cannot do.
+    /// interrupted device or app rule change is left for KeyPath, which finishes it
+    /// with steps a rule edit does not have, such as an engine restart.
     public func recoverInterruptedWrite(dryRun: Bool = false) async throws {
         let service: ConfigurationService = if let operation { operation.service }
         else { await MainActor.run { ConfigurationService(configDirectory: configDirectory) } }
         try await service.operationGate.withOperation(using: operation?.permit) { permit in
             if !dryRun {
                 try requireNoPendingRecovery(
-                    in: [.deviceRules],
-                    "A device change was interrupted. Open KeyPath to finish it, then try again. Nothing was written."
+                    in: [.deviceRules, .appKeymaps],
+                    "A device or app rule change was interrupted. Open KeyPath to finish it, then try again. Nothing was written."
                 )
             }
             try await recoverInterruptedWrite(dryRun: dryRun, service: service, permit: permit)
