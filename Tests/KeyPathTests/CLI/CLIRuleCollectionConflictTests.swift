@@ -105,6 +105,57 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
         XCTAssertEqual(saved.map(\.input), ["f13", "f"])
     }
 
+    func testEnsureChecksTheLeaderKeyThatApplyWillUse() async throws {
+        let fixture = try CLIStoreFixture()
+        defer { try? fixture.remove() }
+        var leader = try XCTUnwrap(
+            RuleCollectionCatalog().defaultCollections().first { $0.id == RuleCollectionIdentifier.leaderKey }
+        )
+        leader.isEnabled = true
+        leader.configuration.updateSelectedOutput("tab")
+        let navigation = RuleCollection(
+            id: UUID(), name: "Navigation", summary: "Opened by the Leader", category: .custom,
+            mappings: [KeyMapping(input: "h", action: .keystroke(key: "left"))],
+            isEnabled: true, targetLayer: .navigation,
+            momentaryActivator: MomentaryActivator(input: "space", targetLayer: .navigation)
+        )
+        try await fixture.collections.saveCollections([leader, navigation])
+        // Apply moves the Leader and its activators to Tab, which frees Space.
+        try await runEnsure(["space", "esc"], in: fixture.directory)
+        do {
+            try await runEnsure(["tab", "z"], in: fixture.directory)
+            XCTFail("Accepted the key the Leader moves to")
+        } catch let error as ExitCode { XCTAssertEqual(error.rawValue, 4) }
+        let saved = await fixture.rules.loadRules()
+        XCTAssertEqual(saved.map(\.input), ["space"])
+    }
+
+    func testEnsureChecksGeneratedNamesOfTapHoldRules() async throws {
+        let fixture = try CLIStoreFixture()
+        defer { try? fixture.remove() }
+        let owner = RuleCollection(
+            id: UUID(), name: "Tap-hold", summary: "Owns the generated name", category: .custom,
+            mappings: [KeyMapping(input: "caps-lock", action: .keystroke(key: "a"), behavior: tapHoldF().behavior)],
+            isEnabled: true
+        )
+        try await fixture.collections.saveCollections([owner])
+        try await fixture.rules.saveRules([CustomRule(input: "f13", action: .keystroke(key: "a"))])
+        let file = await fixture.rules.persistenceURL
+        let before = try Data(contentsOf: file)
+        let batch = fixture.directory.appendingPathComponent("rows.json")
+        try Data(#"[{"input":"f14","output":"a","timeout":200},{"input":"caps_lock","output":"a","hold":"lsft","timeout":200}]"#.utf8)
+            .write(to: batch)
+        for flags in [["--dry-run"], []] {
+            for args in [["caps_lock", "a", "--hold", "lsft"], ["--from-file", batch.path]] {
+                do {
+                    try await runEnsure(args + flags, in: fixture.directory)
+                    XCTFail("Accepted a rule that generation refuses")
+                } catch let error as ExitCode { XCTAssertEqual(error.rawValue, 4) }
+                XCTAssertEqual(try Data(contentsOf: file), before)
+            }
+        }
+    }
+
     // MARK: - The collision is real
 
     func testActivatorVersusCustomRuleIsDetectedAsAConflict() throws {

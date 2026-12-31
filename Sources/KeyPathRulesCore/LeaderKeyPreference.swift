@@ -106,6 +106,15 @@ public extension LeaderKeyPreference {
         return reconciled
     }
 
+    /// The Leader change and the collections config generation uses. Apply and
+    /// any check made before it must use the same pair (#889).
+    static func reconciledForGeneration(
+        _ collections: [RuleCollection], current: LeaderKeyPreference
+    ) -> (collections: [RuleCollection], change: LeaderKeyPreference?) {
+        guard let change = reconciled(from: collections, current: current) else { return (collections, nil) }
+        return (reconcileLeaderActivators(in: collections, key: change.key, targetLayer: change.targetLayer), change)
+    }
+
     /// Rewrite the input of only the *leader* activators in `collections` — those transitioning
     /// from the base layer into the leader's `targetLayer` (e.g. base → nav) — to `key`.
     ///

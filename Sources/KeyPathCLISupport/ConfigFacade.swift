@@ -108,19 +108,12 @@ public struct ConfigFacade: Sendable {
         // the in-process reconcile the app does on load (RuleCollectionsManager). See #889.
         let previousData = preferenceDefaults.data(forKey: RecoverableRuleWrite.PreferenceRole.leader.key)
         let current = LeaderKeyPreference(persistedData: previousData)
-        let reconcile = LeaderKeyPreference.reconciled(from: collections, current: current)
+        let (reconciledCollections, reconcile) = LeaderKeyPreference.reconciledForGeneration(collections, current: current)
         if let reconcile {
             AppLogger.shared.log(
                 "🔑 [ConfigFacade] Reconciling leader key from collection selectedOutput: '\(reconcile.key)' (was '\(current.key)')"
             )
         }
-        let reconciledCollections = reconcile.map { r in
-            LeaderKeyPreference.reconcileLeaderActivators(
-                in: collections,
-                key: r.key,
-                targetLayer: r.targetLayer
-            )
-        } ?? collections
 
         if dryRun {
             let previewConfig = try await service.generateConfiguration(

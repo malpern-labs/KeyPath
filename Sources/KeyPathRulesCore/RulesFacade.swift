@@ -92,14 +92,27 @@ public struct RulesFacade: Sendable {
         }
     }
 
+    /// The rule `addSimpleRemap` and `addTapHoldRemap` save, so a check made
+    /// before the write sees the same behavior.
+    package static func remapRule(input: String, output: String, hold: String? = nil, timeout: Int = 200) -> CustomRule {
+        CustomRule(
+            input: input,
+            action: .keystroke(key: output),
+            behavior: hold.map { .dualRole(DualRoleBehavior(
+                tapAction: .keystroke(key: output),
+                holdAction: .keystroke(key: $0),
+                tapTimeout: timeout
+            )) }
+        )
+    }
+
     @discardableResult
     public func addSimpleRemap(input: String, output: String) async throws -> Bool {
         try await withMutation {
             var rules = await store.loadRules()
             let hadExisting = rules.contains { $0.isForKey(input) }
             rules.removeAll { $0.isForKey(input) }
-            let rule = CustomRule(input: input, action: .keystroke(key: output))
-            rules.append(rule)
+            rules.append(Self.remapRule(input: input, output: output))
             try await store.saveRules(rules)
             return hadExisting
         }
@@ -111,16 +124,7 @@ public struct RulesFacade: Sendable {
             var rules = await store.loadRules()
             let hadExisting = rules.contains { $0.isForKey(input) }
             rules.removeAll { $0.isForKey(input) }
-            let rule = CustomRule(
-                input: input,
-                action: .keystroke(key: tap),
-                behavior: .dualRole(DualRoleBehavior(
-                    tapAction: .keystroke(key: tap),
-                    holdAction: .keystroke(key: hold),
-                    tapTimeout: timeout
-                ))
-            )
-            rules.append(rule)
+            rules.append(Self.remapRule(input: input, output: tap, hold: hold, timeout: timeout))
             try await store.saveRules(rules)
             return hadExisting
         }

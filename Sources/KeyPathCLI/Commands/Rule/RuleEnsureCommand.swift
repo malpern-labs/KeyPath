@@ -146,9 +146,12 @@ struct RuleEnsure: AsyncParsableCommand, PreviewsChanges, Sendable {
         guard !specs.isEmpty else { return }
         let url = URL(fileURLWithPath: directory).appendingPathComponent("RuleCollections.json")
         let loaded = try await RuleCollectionStore(fileURL: url).loadCollectionsForEditing()
-        let collections = ConfigurationService.globalCollections(loaded)
-        let leader = LeaderKeyPreference.reconciled(from: loaded, current: currentLeader) ?? currentLeader
-        let proposed = specs.map { CustomRule(input: $0.input, action: .keystroke(key: $0.output)) }.asRuleCollections()
+        let (reconciled, change) = LeaderKeyPreference.reconciledForGeneration(loaded, current: currentLeader)
+        let collections = ConfigurationService.globalCollections(reconciled)
+        let leader = change ?? currentLeader
+        let proposed = specs.map {
+            RulesFacade.remapRule(input: $0.input, output: $0.output, hold: $0.hold, timeout: $0.timeout)
+        }.asRuleCollections()
         let requests = Set(proposed.map { AdmissionSubject.collection($0.id) })
         for verdict in AdmissionEngine.conflicts(in: proposed + collections, leaderKey: leader) {
             // Preserve existing batch semantics and ignore conflicts unrelated to this request.
