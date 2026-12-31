@@ -260,13 +260,19 @@ struct SecureInputMessage: View {
         .modifier(SecureInputBackground(cornerRadius: 12))
     }
 
+    /// macOS can name the app in front when one in the background is responsible,
+    /// so a name is only ever offered as a possibility.
     nonisolated static func explanation(for app: SecureInputApp?) -> String {
         guard let name = app?.displayName else {
             return String(localized: "macOS is protecting what you type, so your original keys are active. Remapping comes back when it finishes.")
         }
         if app?.hasSecureKeyboardEntryMenu == true {
-            return String(localized: "\(name) is protecting what you type, so your original keys are active. To remap here, turn off Secure Keyboard Entry in the \(name) menu.")
+            return String(
+                localized: "An app is protecting what you type, so your original keys are active. It may be \(name). To remap here, turn off Secure Keyboard Entry in the \(name) menu. If it’s off, the cause may be an app in the background."
+            )
         }
-        return String(localized: "\(name) is protecting what you type, so your original keys are active. If this stays after you finish typing a password, quit and reopen \(name).")
+        return String(
+            localized: "An app is protecting what you type, so your original keys are active. It may be \(name) or an app in the background. If this stays after you finish typing a password, quit and reopen \(name) first, then try your other apps."
+        )
     }
 }

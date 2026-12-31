@@ -1220,38 +1220,6 @@
         }
       }
     },
-    "%@ is protecting what you type, so your original keys are active. If this stays after you finish typing a password, quit and reopen %@." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ is protecting what you type, so your original keys are active. If this stays after you finish typing a password, quit and reopen %2$@."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@が入力内容を保護しているため、元のキーが有効です。パスワードの入力後もこの状態が続く場合は、%2$@を終了して開き直してください。"
-          }
-        }
-      }
-    },
-    "%@ is protecting what you type, so your original keys are active. To remap here, turn off Secure Keyboard Entry in the %@ menu." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ is protecting what you type, so your original keys are active. To remap here, turn off Secure Keyboard Entry in the %2$@ menu."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@が入力内容を保護しているため、元のキーが有効です。ここでリマップを使うには、%2$@メニューの「セキュアキーボード入力」（Secure Keyboard Entry）をオフにしてください。"
-          }
-        }
-      }
-    },
     "%@ is reserved for Caps Lock" : {
       "localizations" : {
         "ja" : {
@@ -6367,6 +6335,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "常にオン"
+          }
+        }
+      }
+    },
+    "An app is protecting what you type, so your original keys are active. It may be %@ or an app in the background. If this stays after you finish typing a password, quit and reopen %@ first, then try your other apps." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "An app is protecting what you type, so your original keys are active. It may be %1$@ or an app in the background. If this stays after you finish typing a password, quit and reopen %2$@ first, then try your other apps."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリが入力内容を保護しているため、元のキーが有効です。%1$@、またはバックグラウンドのアプリが原因の可能性があります。パスワードの入力後もこの状態が続く場合は、まず%2$@を終了して開き直し、次にほかのアプリも試してください。"
+          }
+        }
+      }
+    },
+    "An app is protecting what you type, so your original keys are active. It may be %@. To remap here, turn off Secure Keyboard Entry in the %@ menu. If it’s off, the cause may be an app in the background." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "An app is protecting what you type, so your original keys are active. It may be %1$@. To remap here, turn off Secure Keyboard Entry in the %2$@ menu. If it’s off, the cause may be an app in the background."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリが入力内容を保護しているため、元のキーが有効です。%1$@が原因の可能性があります。ここでリマップを使うには、%2$@メニューの「セキュアキーボード入力」（Secure Keyboard Entry）をオフにしてください。オフになっている場合は、バックグラウンドのアプリが原因の可能性があります。"
           }
         }
       }
