@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 @testable import KeyPathAppKit
 @testable import KeyPathCore
@@ -120,14 +121,14 @@ struct SessionHeldKeyLedgerTests {
     @Test func withoutALedgerRecoveryAlsoReleasesEveryModifier() throws {
         let folder = try Folder()
         let last = report(held: [9, 225])
-        #expect(last.usagesToRelease(reportURL: folder.report) == [9] + Array(224 ... 231))
+        #expect(last.usagesToRelease(reportURL: folder.report) == [[9, 225]] + (224 ... 231).filter { $0 != 225 }.map { [$0] })
         try Data("not a ledger".utf8).write(to: folder.ledger)
-        #expect(last.usagesToRelease(reportURL: folder.report) == [9] + Array(224 ... 231))
+        #expect(last.usagesToRelease(reportURL: folder.report) == [[9, 225]] + (224 ... 231).filter { $0 != 225 }.map { [$0] })
         // Startup failed, for example on Secure Input, before any key was held.
         // A modifier that is down now is the user's.
-        #expect(report(state: .failed).usagesToRelease(reportURL: folder.report) == [])
-        #expect(report(state: .starting).usagesToRelease(reportURL: folder.report) == [])
-        #expect(report(state: .failed, held: [9]).usagesToRelease(reportURL: folder.report) == [9])
+        #expect(report(state: .failed).usagesToRelease(reportURL: folder.report) == [[]])
+        #expect(report(state: .starting).usagesToRelease(reportURL: folder.report) == [[]])
+        #expect(report(state: .failed, held: [9]).usagesToRelease(reportURL: folder.report) == [[9]])
         try FileManager.default.removeItem(at: folder.ledger)
         // A worker that finds a record already there fails to start. It never
         // held those keys, so neither reading nor recovery may use them.
@@ -136,19 +137,23 @@ struct SessionHeldKeyLedgerTests {
         #expect(throws: POSIXError.self) { try SessionHeldKeyLedger(creating: folder.ledger) }
         try SessionReportWriter.replaceFile(at: folder.report)(report(state: .failed))
         #expect(SessionRuntimeReport.read(from: folder.report)?.heldOutputUsages == [])
-        #expect(report(state: .failed).usagesToRelease(reportURL: folder.report) == [])
+        #expect(report(state: .failed).usagesToRelease(reportURL: folder.report) == [[]])
         try FileManager.default.removeItem(at: folder.ledger)
         let ledger = try SessionHeldKeyLedger(creating: folder.ledger)
         ledger.publish([4])
-        #expect(last.usagesToRelease(reportURL: folder.report) == [4])
+        #expect(last.usagesToRelease(reportURL: folder.report) == [[4]])
+    }
 
-        var output = SessionOutputState()
-        for usage in last.usagesToRelease(reportURL: folder.report) + Array(224 ... 231) {
-            _ = try output.translate(.init(value: 1, usagePage: 7, usage: usage))
-        }
-        let released = output.releaseAll()
-        #expect(released.count == 9)
-        #expect(released.allSatisfy { !$0.isDown })
+    /// Only A was held. Its release must not look like Command-Shift-A.
+    @Test @MainActor func precautionaryReleasesDoNotMarkOtherKeysWithModifiers() throws {
+        let folder = try Folder()
+        let releases = ServiceLifecycleCoordinator.releases(
+            for: report(held: [4]).usagesToRelease(reportURL: folder.report)
+        )
+        #expect(releases.count == 9)
+        #expect(releases.first?.keyCode == 0)
+        let modifiers = CGEventFlags([.maskShift, .maskControl, .maskAlternate, .maskCommand]).rawValue
+        #expect(releases.allSatisfy { !$0.isDown && $0.flags & modifiers == 0 })
     }
 
     @Test func heartbeatsDoNotWaitForAStalledDiskAndOnlyTheNewestIsKept() throws {

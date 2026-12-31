@@ -961,12 +961,18 @@ extension ServiceLifecycleCoordinator {
         return report
     }
 
-    private func releaseOutputs(_ usages: [UInt32]) {
-        var state = SessionOutputState()
-        for usage in usages {
-            _ = try? state.translate(.init(value: 1, usagePage: 7, usage: usage))
+    static func releases(for groups: [[UInt32]]) -> [SessionKeyOutput] {
+        groups.flatMap { usages in
+            var state = SessionOutputState()
+            for usage in usages {
+                _ = try? state.translate(.init(value: 1, usagePage: 7, usage: usage))
+            }
+            return state.releaseAll()
         }
-        for output in state.releaseAll() {
+    }
+
+    private func releaseOutputs(_ groups: [[UInt32]]) {
+        for output in Self.releases(for: groups) {
             guard let source = CGEventSource(stateID: .privateState),
                   let event = CGEvent(keyboardEventSource: source, virtualKey: output.keyCode, keyDown: false) else { continue }
             event.flags = CGEventFlags(rawValue: output.flags)

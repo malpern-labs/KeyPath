@@ -404,11 +404,14 @@ public struct SessionRuntimeReport: Codable, Sendable, Equatable {
     /// Other reports are written before the worker continues, so their own list
     /// is complete. A worker that never ran holds nothing, and a modifier that is
     /// down then belongs to the user.
-    public func usagesToRelease(reportURL url: URL) -> [UInt32] {
-        guard state == .running else { return heldOutputUsages }
-        if let held = SessionHeldKeyLedger.heldUsages(at: SessionHeldKeyLedger.url(besideReport: url)) { return held }
+    ///
+    /// Each group was held together. A precautionary modifier is a group of its
+    /// own, so no other key's release is marked as if that modifier were down.
+    public func usagesToRelease(reportURL url: URL) -> [[UInt32]] {
+        guard state == .running else { return [heldOutputUsages] }
+        if let held = SessionHeldKeyLedger.heldUsages(at: SessionHeldKeyLedger.url(besideReport: url)) { return [held] }
         let modifiers: ClosedRange<UInt32> = 224 ... 231
-        return heldOutputUsages.filter { !modifiers.contains($0) } + modifiers
+        return [heldOutputUsages] + modifiers.filter { !heldOutputUsages.contains($0) }.map { [$0] }
     }
 
     public var recoveryReason: String? {
