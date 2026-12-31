@@ -71,8 +71,14 @@ public struct KeyPathCLI: AsyncParsableCommand {
         return conflict.code.exitCode
     }
 
-    private static func globalOptions(of command: any ParsableCommand) -> GlobalOptions? {
-        Mirror(reflecting: command).children.lazy.compactMap { ($0.value as? OptionGroup<GlobalOptions>)?.wrappedValue }.first
+    static func globalOptions(of command: any ParsableCommand) -> GlobalOptions? {
+        // A shortcut holds the whole command it stands for, one level down.
+        switch command {
+        case let shortcut as RemapShortcut: shortcut.rule.globals
+        case let shortcut as UnmapShortcut: shortcut.rule.globals
+        case let shortcut as LogsShortcut: shortcut.logs.globals
+        default: Mirror(reflecting: command).children.lazy.compactMap { ($0.value as? OptionGroup<GlobalOptions>)?.wrappedValue }.first
+        }
     }
 
     /// Every command takes `--dry-run`. One that can't preview says so rather than making the change.

@@ -1,7 +1,7 @@
 import ArgumentParser
 import Foundation
 
-struct RemapShortcut: AsyncParsableCommand {
+struct RemapShortcut: AsyncParsableCommand, PreviewsChanges {
     static let configuration = CommandConfiguration(
         commandName: "remap",
         abstract: "Create or modify a key remapping (shortcut for 'rule add')",

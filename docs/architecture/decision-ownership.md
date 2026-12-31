@@ -80,11 +80,13 @@ write private to the transaction. Try to bypass it from a second caller.
 If the compiler still permits that bypass, extend the test to catch it in
 the same PR. Count the old calls and test the new boundary separately.
 
-The custom-rule commands work this way. Each runs through `edit` in
-[RulesFacade](../../Sources/KeyPathRulesCore/RulesFacade.swift), and only that file can make the
+The rule, collection and layer commands work this way, except turning a collection on or off, which
+saves through the app's RuleCollectionsManager. Each of the others runs through `edit` in
+[RulesFacade](../../Sources/KeyPathRulesCore/RulesFacade.swift) or
+[CollectionsFacade](../../Sources/KeyPathRulesCore/CollectionsFacade.swift), and only that file can make the
 `CheckedEdit` that the store's `commit` accepts. A caller in another file does not compile, and a test
-allows one `commit` in that file. Each command still chooses what to check inside `edit`. `commit`
-refuses if the file changed after it was read. `saveRules` stays callable until the reset call is retired,
+allows one `commit` in each. Each command still chooses what to check inside `edit`. `commit`
+refuses if the file changed after it was read. `saveRules` and `saveCollections` stay callable until Reset and the launcher import move,
 so the test still guards it.
 
 ## How to retire the split

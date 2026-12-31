@@ -27,19 +27,9 @@ final class RuleStoreWriteLintTests: XCTestCase {
             "Sources/KeyPathRulesCore/CustomRulesStore.swift": [
                 recorded("CustomRulesStore", "func commit(_ edit: RulesFacade.CheckedEdit) throws", "saveRules")
             ],
-            "Sources/KeyPathRulesCore/CollectionsFacade.swift": [
-                "public func enableCollection(nameOrId: String) async throws -> String?",
-                "public func disableCollection(nameOrId: String) async throws -> String?",
-                "public func createCollection(name: String, category: String?, summary: String?) async throws -> CLIRuleCollection",
-                "public func renameCollection(nameOrId: String, newName: String) async throws -> String?",
-                "public func deleteCollection(nameOrId: String) async throws -> Bool",
-                "public func duplicateCollection(nameOrId: String, newName: String?) async throws -> CLIRuleCollection?",
-                "public func reorderCollection(nameOrId: String, position: Int) async throws -> Bool",
-                "public func importCollection(_ exported: CLIExportedCollection, onConflict: CLIConflictStrategy = .fail) async throws -> CLIRuleCollection",
-                "public func createLayer(name: String) async throws -> CLIRuleCollection",
-                "public func deleteLayer(name: String) async throws -> Int",
-                "public func renameLayer(oldName: String, newName: String) async throws -> Int"
-            ].map { recorded("CollectionsFacade", $0, "saveCollections") },
+            "Sources/KeyPathRulesCore/RuleCollectionStore.swift": [
+                recorded("RuleCollectionStore", "func commit(_ edit: CollectionsFacade.CheckedEdit) throws", "saveCollections")
+            ],
             "Sources/KeyPathAppKit/Managers/RuntimeCoordinator.swift": [
                 recorded("RuntimeCoordinator", reset, "saveRules"),
                 recorded("RuntimeCoordinator", reset, "saveCollections")
@@ -119,7 +109,7 @@ final class RuleStoreWriteLintTests: XCTestCase {
     /// Other files cannot make a `CheckedEdit`, so they cannot call `commit`. Inside
     /// the owner's own file the compiler allows it, so allow only the call in `edit`.
     func testOnlyTheSharedEditCommits() throws {
-        for owner in ["RulesFacade"] {
+        for owner in ["RulesFacade", "CollectionsFacade"] {
             let source = try String(contentsOf: LintScanner.path("Sources/KeyPathRulesCore/\(owner).swift"), encoding: .utf8)
             XCTAssertEqual(commitsOutsideEdit(source), [], owner)
             XCTAssertEqual(references(source, to: ["commit"]).count, 1, owner)

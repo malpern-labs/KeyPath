@@ -409,7 +409,7 @@ package enum RuleEnsureOutcome: String, Sendable {
 /// Another program saved the rules while a command was checking its change.
 public struct RulesChangedDuringEditError: LocalizedError, CustomStringConvertible {
     public var description: String {
-        "The custom rules changed while this command was running. Nothing was saved. Run it again."
+        "Your rules changed while this command was running. Nothing was saved. Run it again."
     }
 
     public var errorDescription: String? {

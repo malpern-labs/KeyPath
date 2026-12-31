@@ -216,7 +216,7 @@ Exit codes:
 | 0 | Success |
 | 2 | Usage error (bad arguments) |
 | 3 | Validation error |
-| 4 | Conflict. If the message says your rules changed while the command was running, nothing was saved: run it again |
+| 4 | Conflict. If the message says your rules changed while the command was running, run it again. The message says what was saved |
 | 5 | Not found |
 | 6 | Service unreachable |
 | 7 | Permission blocked |

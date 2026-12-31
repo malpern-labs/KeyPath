@@ -151,6 +151,9 @@ final class RuleBookTests: XCTestCase {
             XCTAssertEqual((reported as? ExitCode)?.rawValue, 4)
         }
         XCTAssertTrue(KeyPathCLI.reported(CancellationError(), from: command) is CancellationError)
+        // The shortcuts must find their options too, or --json gets plain text.
+        XCTAssertEqual(try KeyPathCLI.globalOptions(of: UnmapShortcut.parse(["f13", "--json"]))?.json, true)
+        XCTAssertEqual(try KeyPathCLI.globalOptions(of: RemapShortcut.parse(["f13", "a", "--json"]))?.json, true)
     }
 
     /// Ensure, add and remove act on one layer, so the same key keeps its rules on the others.
