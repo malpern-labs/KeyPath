@@ -325,6 +325,59 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
         XCTAssertEqual(saved.map(\.input), ["f13", "f14"])
     }
 
+    func testEnsureDoesNotReportAConflictingSavedRuleAsUnchanged() async throws {
+        let fixture = try CLIStoreFixture()
+        defer { try? fixture.remove() }
+        var arrows = try homeRowArrows()
+        arrows.isEnabled = true
+        try await fixture.collections.saveCollections([arrows])
+        try await fixture.rules.saveRules([CustomRule(input: "f", action: .keystroke(key: "z"))])
+        let file = await fixture.rules.persistenceURL
+        let before = try Data(contentsOf: file)
+        let batch = fixture.directory.appendingPathComponent("rows.json")
+        try Data(#"[{"input":"f14","output":"a","timeout":200},{"input":"f","output":"z","timeout":200}]"#.utf8).write(to: batch)
+        for args in [["f", "z"], ["--from-file", batch.path]] {
+            for flags in [["--dry-run"], []] {
+                do {
+                    try await runEnsure(args + flags, in: fixture.directory)
+                    XCTFail("A rule that generation refuses was reported as unchanged")
+                } catch let error as ExitCode { XCTAssertEqual(error.rawValue, 4) }
+                XCTAssertEqual(try Data(contentsOf: file), before)
+            }
+        }
+    }
+
+    /// The rule fills the layer a sequence opens, which turns the sequence on.
+    /// Only then does the app shortcut on the Leader key matter.
+    func testAddRefusesARuleThatTurnsOnASequenceBehindAnAppShortcut() async throws {
+        let fixture = try CLIStoreFixture()
+        defer { try? fixture.remove() }
+        let sequences = RuleCollection(
+            id: RuleCollectionIdentifier.sequences, name: "Sequences", summary: "", category: .custom, mappings: [],
+            isEnabled: true,
+            configuration: .sequences(SequencesConfig(sequences: [
+                SequenceDefinition(name: "Windows", keys: ["w"], action: .activateLayer(.custom("window")))
+            ]))
+        )
+        try await fixture.collections.saveCollections([sequences])
+        try await fixture.rules.saveRules([CustomRule(input: "f14", action: .keystroke(key: "a"))])
+        let keymaps = AppKeymapStore(fileURL: fixture.directory.appendingPathComponent("AppKeymaps.json"))
+        let override = AppKeyOverride(inputKey: "ralt", action: .keystroke(key: "b"))
+        try await keymaps.saveKeymaps([
+            AppKeymap(bundleIdentifier: "com.example.app", displayName: "Example", overrides: [override])
+        ])
+        let file = await fixture.rules.persistenceURL
+        let before = try Data(contentsOf: file)
+        let leader = LeaderKeyPreference(key: "ralt", targetLayer: .navigation, enabled: true)
+        do {
+            try await runAdd(["f13", "a", "--layer", "window"], in: fixture.directory, leader: leader)
+            XCTFail("Accepted a rule that generation refuses")
+        } catch let error as ExitCode { XCTAssertEqual(error.rawValue, 4) }
+        XCTAssertEqual(try Data(contentsOf: file), before)
+        try await keymaps.saveKeymaps([])
+        try await runAdd(["f13", "a", "--layer", "window"], in: fixture.directory, leader: leader)
+    }
+
     func testAddAndEnsureLeaveOtherInterruptedChangesForKeyPath() async throws {
         let fixture = try CLIStoreFixture()
         defer { try? fixture.remove() }

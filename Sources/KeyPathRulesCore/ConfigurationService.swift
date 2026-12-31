@@ -1030,12 +1030,12 @@ public final class ConfigurationService {
         return await GlobalRuleGenerationInputs(
             shortcut: shortcut,
             device: deviceSelectionStore.generationInput(for: selections),
-            appSpecificKeys: Set(
-                appKeymaps
-                    .filter(\.mapping.isEnabled)
-                    .flatMap { $0.overrides.map { $0.inputKey.lowercased() } }
-            )
+            appSpecificKeys: Self.appSpecificKeys(in: appKeymaps)
         )
+    }
+
+    package nonisolated static func appSpecificKeys(in keymaps: [AppKeymap]) -> Set<String> {
+        Set(keymaps.filter(\.mapping.isEnabled).flatMap { $0.overrides.map { $0.inputKey.lowercased() } })
     }
 
     @MainActor

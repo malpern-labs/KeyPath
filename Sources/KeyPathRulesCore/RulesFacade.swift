@@ -64,13 +64,22 @@ public struct RulesFacade: Sendable {
         } ?? (loaded, nil)
         // Apply uses the reconciled collections, but does not save them. The app's
         // next save uses the file, so the rule must fit both.
+        let keymaps = await AppKeymapStore(
+            fileURL: store.persistenceURL.deletingLastPathComponent().appendingPathComponent("AppKeymaps.json")
+        )
+        // An unreadable app keymaps file stops generation by itself. It must not
+        // hide a problem with this rule, so check what can be checked.
+        let appKeys = await ConfigurationService.appSpecificKeys(in: (try? keymaps.loadForMutation()) ?? [])
         for collections in [reconciled, loaded] {
-            try Self.requireGeneratable(rule, beside: others, collections: collections, leader: change ?? current)
+            try Self.requireGeneratable(
+                rule, beside: others, collections: collections, leader: change ?? current, appSpecificKeys: appKeys
+            )
         }
     }
 
     private static func requireGeneratable(
-        _ rule: CustomRule, beside others: [CustomRule], collections: [RuleCollection], leader: LeaderKeyPreference?
+        _ rule: CustomRule, beside others: [CustomRule], collections: [RuleCollection],
+        leader: LeaderKeyPreference?, appSpecificKeys: Set<String>
     ) throws {
         func conflicts(_ rules: [CustomRule]) -> [KeyPathError.MappingConflictInfo] {
             // Custom rules first, exactly as generateConfiguration orders them.
@@ -83,14 +92,12 @@ public struct RulesFacade: Sendable {
         guard added.isEmpty else {
             throw CLICollectionConflictError(input: rule.input, conflicts: added, ruleName: rule.displayTitle)
         }
-        // Only the rules are checked. Unrelated files that generation also reads,
-        // such as app keymaps, must not hide a problem with this rule.
         guard let leader else { return }
         func sequenceFailure(_ rules: [CustomRule]) -> (any Error)? {
             do {
                 try KanataConfiguration.validateSequences(
                     ConfigurationService.globalCollections(rules.asRuleCollections() + collections),
-                    leader: leader, appSpecificKeys: []
+                    leader: leader, appSpecificKeys: appSpecificKeys
                 )
                 return nil
             } catch { return error }
@@ -103,16 +110,20 @@ public struct RulesFacade: Sendable {
     }
 
     /// Check rules that will be saved one at a time. Each row is checked against
-    /// the rules as they stand when it is written, and a row that is already
-    /// saved is skipped because `rule ensure` leaves it alone.
+    /// the rules as they stand when it is written. `rule ensure` leaves a row that
+    /// is already saved alone, so that one is checked as it was saved.
     /// Returns the rule each row finds on its key, or nil if the key is free.
     package func requireGeneratable(inOrder rules: [CustomRule]) async throws -> [CLIRuleDetail?] {
         var saved = try await store.loadForMutation()
         var found: [CLIRuleDetail?] = []
         for rule in rules {
-            let existing = saved.first { $0.isForKey(rule.input) }.map(CLIRuleDetail.init(from:))
-            found.append(existing)
-            if let existing, Self.isAlreadySaved(rule, as: existing) { continue }
+            let existing = saved.first { $0.isForKey(rule.input) }
+            let detail = existing.map(CLIRuleDetail.init(from:))
+            found.append(detail)
+            if let existing, let detail, Self.isAlreadySaved(rule, as: detail) {
+                try await requireGeneratable(existing, beside: saved.filter { $0.id != existing.id })
+                continue
+            }
             saved.removeAll { $0.isForKey(rule.input) }
             try await requireGeneratable(rule, beside: saved)
             saved.append(rule)
