@@ -164,3 +164,16 @@ touch build/kanata-host-bridge/libkeypath_kanata_host_bridge.dylib
         self.assertEqual(self.lock.read_text(), owner)
         self.assertEqual(marker.read_text(), f'pid={owner}\n')
         self.assertFalse((self.root / 'prepared').exists())
+
+    def test_full_deploy_says_when_the_installed_check_was_skipped(self):
+        # Only the lines after the install run here; nothing is built or copied.
+        script = (SCRIPTS / 'quick-deploy.sh').read_text()
+        ending = script[script.index('# Try what was just installed'):]
+        for scope, skipped in (('full', True), ('app', False)):
+            result = subprocess.run(
+                ['bash', '-euo', 'pipefail', '-c', 'log_build_event() { :; }\n' + ending], cwd=self.root,
+                env={'PATH': '/usr/bin:/bin', 'WAS_RUNNING': '0', 'BUILD_SCOPE': scope, 'DURATION': '1'},
+                capture_output=True, text=True, timeout=10)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn('Done!', result.stdout)
+            self.assertEqual('check SKIPPED' in result.stdout, skipped, result.stdout)
