@@ -28,8 +28,10 @@ public struct ConfigFacade: Sendable {
         ruleCollectionLoader: @escaping @Sendable () async -> [RuleCollection],
         customRuleLoader: @escaping @Sendable () async -> [CustomRule],
         preferenceDefaults: UserDefaults? = nil,
-        reloadHandler: (@Sendable () async -> Bool)? = nil
+        reloadHandler: (@Sendable () async -> Bool)? = nil,
+        operation: CLIConfigurationOperation? = nil
     ) {
+        self.operation = operation
         self.configDirectory = configDirectory
         self.ruleCollectionLoader = ruleCollectionLoader
         self.customRuleLoader = customRuleLoader
@@ -78,13 +80,32 @@ public struct ConfigFacade: Sendable {
         }
     }
 
-    private func applyConfiguration(
+    /// Finish or undo a rule write that was interrupted, before a command reads
+    /// or saves rules. A preview refuses instead, because it must not write. An
+    /// interrupted device or app rule change is left for KeyPath, which finishes it
+    /// with steps a rule edit does not have, such as an engine restart.
+    public func recoverInterruptedWrite(dryRun: Bool = false) async throws {
+        let service: ConfigurationService = if let operation { operation.service }
+        else { await MainActor.run { ConfigurationService(configDirectory: configDirectory) } }
+        try await service.operationGate.withOperation(using: operation?.permit) { permit in
+            try requireNoPendingRecovery(in: [.deviceRules, .appKeymaps], Self.openKeyPath + " Nothing was saved.")
+            try await recoverInterruptedWrite(dryRun: dryRun, service: service, permit: permit)
+        }
+    }
+
+    private func recoverInterruptedWrite(
         dryRun: Bool, service: ConfigurationService, permit: ConfigurationOperationGate.Permit
-    ) async throws -> CLIApplyResult {
+    ) async throws {
+        // Recovered device targeting needs an engine restart, which only KeyPath does.
+        // A reload here would report success with the old targeting still running.
+        try requireNoPendingRecovery(in: [.deviceRules], Self.openKeyPath + " The config was not applied.")
         if dryRun {
             // Recovery can restore files and defaults and reload the running engine.
             // Refuse an ambiguous preview instead of doing those writes under --dry-run.
-            try requireNoPendingRecoveryForPreview()
+            try requireNoPendingRecovery(
+                in: [.rules, .appKeymaps, .packRules, .rawConfig],
+                "Configuration recovery is pending. Run a normal apply before previewing; dry run left existing files and settings unchanged."
+            )
         } else {
             try await service.recoverPendingRuleWrite(
                 mutationPermit: permit,
@@ -95,6 +116,12 @@ public struct ConfigFacade: Sendable {
                 reloadHandler: { await reloadResult() }
             )
         }
+    }
+
+    private func applyConfiguration(
+        dryRun: Bool, service: ConfigurationService, permit: ConfigurationOperationGate.Permit
+    ) async throws -> CLIApplyResult {
+        try await recoverInterruptedWrite(dryRun: dryRun, service: service, permit: permit)
         let collections = await ruleCollectionLoader()
         let customRules = await customRuleLoader()
         let enabledCount = collections.filter(\.isEnabled).count
@@ -108,19 +135,12 @@ public struct ConfigFacade: Sendable {
         // the in-process reconcile the app does on load (RuleCollectionsManager). See #889.
         let previousData = preferenceDefaults.data(forKey: RecoverableRuleWrite.PreferenceRole.leader.key)
         let current = LeaderKeyPreference(persistedData: previousData)
-        let reconcile = LeaderKeyPreference.reconciled(from: collections, current: current)
+        let (reconciledCollections, reconcile) = LeaderKeyPreference.reconciledForGeneration(collections, current: current)
         if let reconcile {
             AppLogger.shared.log(
                 "🔑 [ConfigFacade] Reconciling leader key from collection selectedOutput: '\(reconcile.key)' (was '\(current.key)')"
             )
         }
-        let reconciledCollections = reconcile.map { r in
-            LeaderKeyPreference.reconcileLeaderActivators(
-                in: collections,
-                key: r.key,
-                targetLayer: r.targetLayer
-            )
-        } ?? collections
 
         if dryRun {
             let previewConfig = try await service.generateConfiguration(
@@ -268,16 +288,18 @@ public struct ConfigFacade: Sendable {
         )
     }
 
-    private func requireNoPendingRecoveryForPreview() throws {
+    private static let openKeyPath =
+        "A device or app rule change was interrupted. Open KeyPath to finish it, then try again."
+
+    private func requireNoPendingRecovery(in scopes: [RecoverableRuleWrite.Scope], _ message: String) throws {
         let directory = URL(fileURLWithPath: configDirectory, isDirectory: true)
-        let scopes: [RecoverableRuleWrite.Scope] = [.rules, .appKeymaps, .packRules, .rawConfig, .deviceRules]
         for scope in scopes {
             let journal = RecoverableRuleWrite.journalURL(directory, scope: scope)
             var metadata = stat()
             // lstat also catches dangling journal symlinks. An unreadable path must
             // not be interpreted as proof that no recovery is pending.
             if lstat(journal.path, &metadata) == 0 || errno != ENOENT {
-                throw Self.error("Configuration recovery is pending. Run a normal apply before previewing; dry run left existing files and settings unchanged.")
+                throw Self.error(message)
             }
         }
     }

@@ -13,50 +13,159 @@ public struct RulesFacade: Sendable {
     /// custom rules, so it happily persists a rule that every later `apply` will
     /// reject — the rule is reported as created, never takes effect, and poisons
     /// the store until it is removed by hand.
-    private let collectionLoader: (@Sendable () async -> [RuleCollection])?
+    private let collectionLoader: (@Sendable () async throws -> [RuleCollection])?
+    /// Reads the saved Leader, which claims its key even when no collection does.
+    private let currentLeader: (@Sendable () async -> LeaderKeyPreference)?
 
     public init() {
         store = .shared
         admission = nil
         collectionLoader = nil
+        currentLeader = nil
     }
 
-    package init(configDirectory: URL, gate: ConfigurationOperationGate, permit: ConfigurationOperationGate.Permit) {
+    package init(
+        configDirectory: URL, gate: ConfigurationOperationGate, permit: ConfigurationOperationGate.Permit,
+        currentLeader: @escaping @Sendable () async -> LeaderKeyPreference
+    ) {
         store = CustomRulesStore(fileURL: configDirectory.appendingPathComponent("CustomRules.json"))
         admission = (gate, permit)
         let collectionStore = RuleCollectionStore(
             fileURL: configDirectory.appendingPathComponent("RuleCollections.json")
         )
-        collectionLoader = { await collectionStore.loadCollections() }
+        // Refuse an unreadable file rather than check against the defaults.
+        collectionLoader = { try await collectionStore.loadCollectionsForEditing() }
+        self.currentLeader = currentLeader
     }
 
     package init(store: CustomRulesStore) {
         self.store = store
         admission = nil
         collectionLoader = nil
+        currentLeader = nil
     }
 
     package init(store: CustomRulesStore, collectionLoader: @escaping @Sendable () async -> [RuleCollection]) {
         self.store = store
         admission = nil
         self.collectionLoader = collectionLoader
+        currentLeader = nil
     }
 
-    /// Conflicts that `rules` introduce against the enabled collections, relative to
-    /// `baselineRules`. Pre-existing conflicts between collections are subtracted so a
-    /// store that is already in a bad state does not block an unrelated rule.
-    private func collectionConflicts(
-        adding rules: [CustomRule], baseline baselineRules: [CustomRule]
-    ) async -> [KeyPathError.MappingConflictInfo] {
-        guard let collectionLoader else { return [] }
-        let collections = await collectionLoader()
-        // Custom rules first, exactly as generateConfiguration orders them.
-        let after = AdmissionEngine.mappingConflicts(in: rules.asRuleCollections() + collections)
-        guard !after.isEmpty else { return [] }
-        let before = Set(
-            AdmissionEngine.mappingConflicts(in: baselineRules.asRuleCollections() + collections).map(\.description)
+    /// Refuse a rule that would stop the config from generating when saved beside
+    /// `others`. Problems already present without it are ignored, so a store that
+    /// is already in a bad state does not block an unrelated rule.
+    private func requireGeneratable(_ rule: CustomRule, beside others: [CustomRule]) async throws {
+        guard let collectionLoader else { return }
+        let loaded = try await collectionLoader()
+        let current = await currentLeader?()
+        let (reconciled, change) = current.map {
+            LeaderKeyPreference.reconciledForGeneration(loaded, current: $0)
+        } ?? (loaded, nil)
+        // Apply uses the reconciled collections, but does not save them. The app's
+        // next save uses the file, so the rule must fit both.
+        let keymaps = await AppKeymapStore(
+            fileURL: store.persistenceURL.deletingLastPathComponent().appendingPathComponent("AppKeymaps.json")
         )
-        return after.filter { !before.contains($0.description) }
+        // An unreadable app keymaps file stops generation by itself. It must not
+        // hide a problem with this rule, so check what can be checked.
+        let appKeys = await ConfigurationService.appSpecificKeys(in: (try? keymaps.loadForMutation()) ?? [])
+        for collections in [reconciled, loaded] {
+            try Self.requireGeneratable(
+                rule, beside: others, collections: collections, leader: change ?? current, appSpecificKeys: appKeys
+            )
+        }
+    }
+
+    private static func requireGeneratable(
+        _ rule: CustomRule, beside others: [CustomRule], collections: [RuleCollection],
+        leader: LeaderKeyPreference?, appSpecificKeys: Set<String>
+    ) throws {
+        func conflicts(_ rules: [CustomRule]) -> [KeyPathError.MappingConflictInfo] {
+            // Custom rules first, exactly as generateConfiguration orders them.
+            AdmissionEngine.mappingConflicts(
+                in: ConfigurationService.globalCollections(rules.asRuleCollections() + collections), leaderKey: leader
+            )
+        }
+        let before = Set(conflicts(others).map(\.description))
+        let added = conflicts(others + [rule]).filter { !before.contains($0.description) }
+        guard added.isEmpty else {
+            throw CLICollectionConflictError(input: rule.input, conflicts: added, ruleName: rule.displayTitle)
+        }
+        guard let leader else { return }
+        // The menu is filled only while its app runs. The rule must work either way.
+        for menu in [nil, WindowManagerMenu.anyApp] {
+            try requireSequences(
+                with: rule, beside: others, collections: WindowManagerMenu.filling(collections, with: menu),
+                leader: leader, appSpecificKeys: appSpecificKeys
+            )
+        }
+    }
+
+    private static func requireSequences(
+        with rule: CustomRule, beside others: [CustomRule], collections: [RuleCollection],
+        leader: LeaderKeyPreference, appSpecificKeys: Set<String>
+    ) throws {
+        func sequenceFailure(_ rules: [CustomRule]) -> (any Error)? {
+            do {
+                try KanataConfiguration.validateSequences(
+                    ConfigurationService.globalCollections(rules.asRuleCollections() + collections),
+                    leader: leader, appSpecificKeys: appSpecificKeys
+                )
+                return nil
+            } catch { return error }
+        }
+        /// When sequences already failed, the rule is still refused if it adds to that:
+        /// with a chord on the Leader, or by filling a layer that a sequence uses.
+        func addsToFailure() -> Bool {
+            let filled = KanataConfiguration.sequenceLayers(in: [rule].asRuleCollections())
+                .subtracting(KanataConfiguration.sequenceLayers(in: others.asRuleCollections() + collections))
+            return KanataConfiguration.hasChord(using: leader, in: [rule].asRuleCollections())
+                || KanataConfiguration.hasSequence(using: filled, in: collections)
+        }
+        if let failure = sequenceFailure(others + [rule]), sequenceFailure(others) == nil || addsToFailure() {
+            throw CLIUnusableRuleError(input: rule.input, reason: failure.localizedDescription)
+        }
+    }
+
+    /// Leaves out the rule by position, because a saved file can repeat an ID.
+    private func requireGeneratable(at index: Int, in rules: [CustomRule]) async throws {
+        var others = rules
+        let rule = others.remove(at: index)
+        try await requireGeneratable(rule, beside: others)
+    }
+
+    /// Check rules that will be saved one at a time. Each row is checked against
+    /// the rules as they stand when it is written. `rule ensure` keeps a saved rule that
+    /// already does this and only turns it on, so that one is checked as saved.
+    /// Returns the rule each row finds on its key, or nil if the key is free.
+    package func requireGeneratable(inOrder rules: [CustomRule]) async throws -> [CLIRuleDetail?] {
+        var saved = try await store.loadForMutation()
+        var found: [CLIRuleDetail?] = []
+        for rule in rules {
+            let index = saved.firstIndex { $0.isForKey(rule.input) }
+            let detail = index.map { CLIRuleDetail(from: saved[$0]) }
+            found.append(detail)
+            if let index, let detail, Self.isAlreadySaved(rule, as: detail) {
+                saved[index].isEnabled = true
+                try await requireGeneratable(at: index, in: saved)
+                continue
+            }
+            saved.removeAll { $0.isForKey(rule.input) }
+            try await requireGeneratable(rule, beside: saved)
+            saved.append(rule)
+        }
+        return found
+    }
+
+    /// Whether `existing`, once turned on, does what `rule`, made by `remapRule`, asks for.
+    package static func isAlreadySaved(_ rule: CustomRule, as existing: CLIRuleDetail) -> Bool {
+        guard existing.action.outputString == rule.action.outputString else { return false }
+        guard case let .dualRole(wanted) = rule.behavior else { return existing.behavior == nil }
+        guard case let .dualRole(current) = existing.behavior else { return false }
+        // Generation uses the behavior's own tap action, which can differ from the rule's.
+        return current.tapActionString == wanted.tapActionString
+            && current.holdActionString == wanted.holdActionString && current.tapTimeout == wanted.tapTimeout
     }
 
     private func withMutation<Result: Sendable>(
@@ -92,14 +201,27 @@ public struct RulesFacade: Sendable {
         }
     }
 
+    /// The rule `addSimpleRemap` and `addTapHoldRemap` save, so a check made
+    /// before the write sees the same behavior.
+    package static func remapRule(input: String, output: String, hold: String? = nil, timeout: Int = 200) -> CustomRule {
+        CustomRule(
+            input: input,
+            action: .keystroke(key: output),
+            behavior: hold.map { .dualRole(DualRoleBehavior(
+                tapAction: .keystroke(key: output),
+                holdAction: .keystroke(key: $0),
+                tapTimeout: timeout
+            )) }
+        )
+    }
+
     @discardableResult
     public func addSimpleRemap(input: String, output: String) async throws -> Bool {
         try await withMutation {
-            var rules = await store.loadRules()
+            var rules = try await store.loadForMutation()
             let hadExisting = rules.contains { $0.isForKey(input) }
             rules.removeAll { $0.isForKey(input) }
-            let rule = CustomRule(input: input, action: .keystroke(key: output))
-            rules.append(rule)
+            rules.append(Self.remapRule(input: input, output: output))
             try await store.saveRules(rules)
             return hadExisting
         }
@@ -108,19 +230,10 @@ public struct RulesFacade: Sendable {
     @discardableResult
     public func addTapHoldRemap(input: String, tap: String, hold: String, timeout: Int = 200) async throws -> Bool {
         try await withMutation {
-            var rules = await store.loadRules()
+            var rules = try await store.loadForMutation()
             let hadExisting = rules.contains { $0.isForKey(input) }
             rules.removeAll { $0.isForKey(input) }
-            let rule = CustomRule(
-                input: input,
-                action: .keystroke(key: tap),
-                behavior: .dualRole(DualRoleBehavior(
-                    tapAction: .keystroke(key: tap),
-                    holdAction: .keystroke(key: hold),
-                    tapTimeout: timeout
-                ))
-            )
-            rules.append(rule)
+            rules.append(Self.remapRule(input: input, output: tap, hold: hold, timeout: timeout))
             try await store.saveRules(rules)
             return hadExisting
         }
@@ -135,11 +248,11 @@ public struct RulesFacade: Sendable {
         notes: String? = nil,
         targetLayer: String? = nil,
         deviceOverrides: [DeviceKeyOverride]? = nil,
-        onConflict: CLIConflictStrategy = .fail
+        onConflict: CLIConflictStrategy = .fail,
+        dryRun: Bool = false
     ) async throws -> RuleAddResult {
         try await withMutation {
-            var rules = await store.loadRules()
-            let baseline = rules
+            var rules = try await store.loadForMutation()
             let existingIndex = rules.firstIndex(where: { $0.isForKey(input) })
 
             if let existingIndex {
@@ -154,13 +267,8 @@ public struct RulesFacade: Sendable {
                     let existing = rules[existingIndex]
                     let merged = try Self.mergeRules(existing: existing, newAction: action, newBehavior: behavior)
                     rules[existingIndex] = merged
-                    let conflicts = await collectionConflicts(adding: rules, baseline: baseline)
-                    if !conflicts.isEmpty {
-                        throw CLICollectionConflictError(
-                            input: input, conflicts: conflicts, ruleName: merged.displayTitle
-                        )
-                    }
-                    try await store.saveRules(rules)
+                    try await requireGeneratable(at: existingIndex, in: rules)
+                    if !dryRun { try await store.saveRules(rules) }
                     return .merged(CLIRuleDetail(from: merged))
                 }
             }
@@ -181,23 +289,21 @@ public struct RulesFacade: Sendable {
                 targetLayer: layer,
                 deviceOverrides: deviceOverrides
             )
-            rules.append(rule)
 
             // A key an enabled collection already claims cannot be taken by a custom
             // rule: config generation refuses the whole file rather than silently
             // picking a winner. Refuse here, before anything is written, so the CLI
             // never reports a rule as created that can never be applied.
-            let conflicts = await collectionConflicts(adding: rules, baseline: baseline)
-            if !conflicts.isEmpty {
-                if onConflict == .skip {
-                    return .skipped
-                }
-                throw CLICollectionConflictError(
-                    input: input, conflicts: conflicts, ruleName: rule.displayTitle
-                )
+            do {
+                try await requireGeneratable(rule, beside: rules)
+            } catch let error where onConflict == .skip
+                && (error is CLICollectionConflictError || error is CLIUnusableRuleError)
+            {
+                return .skipped
             }
 
-            try await store.saveRules(rules)
+            rules.append(rule)
+            if !dryRun { try await store.saveRules(rules) }
 
             let detail = CLIRuleDetail(from: rule)
             return existingIndex != nil ? .replaced(detail) : .created(detail)
@@ -214,7 +320,7 @@ public struct RulesFacade: Sendable {
 
     public func removeRemap(input: String) async throws -> Bool {
         try await withMutation {
-            var rules = await store.loadRules()
+            var rules = try await store.loadForMutation()
             let before = rules.count
             rules.removeAll { $0.isForKey(input) }
             if rules.count == before {
@@ -227,11 +333,12 @@ public struct RulesFacade: Sendable {
 
     public func enableRule(input: String) async throws -> String? {
         try await withMutation {
-            var rules = await store.loadRules()
+            var rules = try await store.loadForMutation()
             guard let index = rules.firstIndex(where: { $0.isForKey(input) }) else {
                 return nil
             }
             rules[index].isEnabled = true
+            try await requireGeneratable(at: index, in: rules)
             try await store.saveRules(rules)
             return rules[index].displayTitle
         }
@@ -239,7 +346,7 @@ public struct RulesFacade: Sendable {
 
     public func disableRule(input: String) async throws -> String? {
         try await withMutation {
-            var rules = await store.loadRules()
+            var rules = try await store.loadForMutation()
             guard let index = rules.firstIndex(where: { $0.isForKey(input) }) else {
                 return nil
             }
@@ -253,7 +360,8 @@ public struct RulesFacade: Sendable {
         switch name.lowercased() {
         case "base": .base
         case "nav", "navigation": .navigation
-        default: .custom(name)
+        // As saved, so that checks compare the same name generation will see.
+        default: .custom(name.lowercased())
         }
     }
 
@@ -383,6 +491,16 @@ public struct CLIConflictError: Error, CustomStringConvertible {
     public let input: String
     public var description: String {
         "Rule already exists for '\(input)'"
+    }
+}
+
+/// Config generation refuses the rule for a reason other than two owners for one
+/// key, such as a chord that uses the Leader while Sequences is on.
+public struct CLIUnusableRuleError: Error, CustomStringConvertible {
+    public let input: String
+    public let reason: String
+    public var description: String {
+        "Rule for '\(input)' cannot be used. \(reason)"
     }
 }
 

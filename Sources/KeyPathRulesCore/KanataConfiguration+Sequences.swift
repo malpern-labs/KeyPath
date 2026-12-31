@@ -43,9 +43,7 @@ extension KanataConfiguration {
         // and app overrides can also intercept that key before it resolves.
         let key = KanataKeyConverter.convertToKanataKey(leader.key)
         guard !appSpecificKeys.contains(where: { KanataKeyConverter.convertToKanataKey($0) == key }),
-              !enabled.flatMap({ effectiveMappings(for: $0) }).contains(where: {
-                  KanataKeyConverter.chordKeys(in: $0.input)?.map(KanataKeyConverter.convertToKanataKey).contains(key) == true
-              })
+              !hasChord(using: leader, in: enabled)
         else {
             throw sequenceError(String(localized: "An app shortcut or chord already uses your Leader key. Change it in Rules → Leader Key."))
         }
@@ -61,6 +59,21 @@ extension KanataConfiguration {
             {
                 throw sequenceError(String(localized: "A layer already uses this shortcut’s private name."))
             }
+        }
+    }
+
+    static func hasChord(using leader: LeaderKeyPreference, in collections: [RuleCollection]) -> Bool {
+        let key = KanataKeyConverter.convertToKanataKey(leader.key)
+        return collections.filter(\.isEnabled).flatMap { effectiveMappings(for: $0) }.contains {
+            KanataKeyConverter.chordKeys(in: $0.input)?.map(KanataKeyConverter.convertToKanataKey).contains(key) == true
+        }
+    }
+
+    /// Whether a sequence opens one of these layers, or uses its name privately.
+    static func hasSequence(using layers: Set<RuleCollectionLayer>, in collections: [RuleCollection]) -> Bool {
+        let names = Set(layers.map(\.kanataName))
+        return collections.filter(\.isEnabled).compactMap(\.configuration.sequencesConfig).flatMap(\.sequences).contains {
+            [$0.targetLayer?.kanataName, $0.destinationLayer].contains { $0.map(names.contains) == true }
         }
     }
 

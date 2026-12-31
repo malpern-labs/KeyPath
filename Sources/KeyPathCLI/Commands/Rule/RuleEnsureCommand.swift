@@ -32,16 +32,15 @@ struct RuleEnsure: AsyncParsableCommand, PreviewsChanges, Sendable {
     mutating func run() async throws {
         let command = self
         try await CLIConfigurationOperation.run { operation in
-            try await command.run(operation: operation)
+            try await command.run(facade: operation.rules, config: operation.config)
         }
     }
 
-    private func run(operation: CLIConfigurationOperation) async throws {
+    func run(facade: RulesFacade, config: ConfigFacade) async throws {
         let ctx = globals.outputContext
-        let facade = operation.rules
 
         if let fromFile {
-            try await runBatch(file: fromFile, facade: facade, ctx: ctx, operation: operation)
+            try await runBatch(file: fromFile, facade: facade, ctx: ctx, config: config)
         } else {
             guard let input, let output else {
                 let error = CLIError.validation(
@@ -52,7 +51,9 @@ struct RuleEnsure: AsyncParsableCommand, PreviewsChanges, Sendable {
                 throw error.code.exitCode
             }
             let spec = EnsureSpec(input: input, output: output, hold: hold, timeout: tapTimeout)
-            let result = try await ensureOne(spec: spec, facade: facade, dryRun: globals.dryRun)
+            try await config.recoverInterruptedWrite(dryRun: globals.dryRun)
+            let found = try await checkConflicts([spec], facade: facade)
+            let result = try await ensureOne(spec: spec, existing: found[0], facade: facade, dryRun: globals.dryRun)
 
             CLIOutput.write(result, context: ctx) {
                 switch result.action {
@@ -72,12 +73,12 @@ struct RuleEnsure: AsyncParsableCommand, PreviewsChanges, Sendable {
             }
 
             if result.action == "created" || result.action == "updated" {
-                try await applyConfigurationOrHint(apply: apply, context: ctx, facade: operation.config)
+                try await applyConfigurationOrHint(apply: apply, context: ctx, facade: config)
             }
         }
     }
 
-    private func runBatch(file: String, facade: RulesFacade, ctx: OutputContext, operation: CLIConfigurationOperation) async throws {
+    private func runBatch(file: String, facade: RulesFacade, ctx: OutputContext, config: ConfigFacade) async throws {
         let path = (file as NSString).expandingTildeInPath
         guard let data = FileManager.default.contents(atPath: path) else {
             let error = CLIError.validation("Cannot read file: '\(file)'")
@@ -97,9 +98,11 @@ struct RuleEnsure: AsyncParsableCommand, PreviewsChanges, Sendable {
             throw cliError.code.exitCode
         }
 
+        try await config.recoverInterruptedWrite(dryRun: globals.dryRun)
+        let found = try await checkConflicts(specs, facade: facade)
         var results: [CLIEnsureResult] = []
-        for spec in specs {
-            let result = try await ensureOne(spec: spec, facade: facade, dryRun: globals.dryRun)
+        for (spec, existing) in zip(specs, found) {
+            let result = try await ensureOne(spec: spec, existing: existing, facade: facade, dryRun: globals.dryRun)
             results.append(result)
         }
 
@@ -129,30 +132,24 @@ struct RuleEnsure: AsyncParsableCommand, PreviewsChanges, Sendable {
 
         let hadChanges = results.contains { $0.action == "created" || $0.action == "updated" }
         if hadChanges {
-            try await applyConfigurationOrHint(apply: apply, context: ctx, facade: operation.config)
+            try await applyConfigurationOrHint(apply: apply, context: ctx, facade: config)
         }
     }
 
-    private func ensureOne(spec: EnsureSpec, facade: RulesFacade, dryRun: Bool) async throws -> CLIEnsureResult {
-        let existing = await facade.showRule(input: spec.input)
-
-        let matchesDesired: Bool = if let existing {
-            if let hold = spec.hold {
-                if case let .dualRole(dr) = existing.behavior {
-                    existing.action.outputString == spec.output
-                        && dr.holdActionString == hold
-                        && dr.tapTimeout == spec.timeout
-                } else {
-                    false
-                }
-            } else {
-                existing.action.outputString == spec.output && existing.behavior == nil
-            }
-        } else {
-            false
+    /// The command holds the directory permit through the last write. Check the
+    /// entire batch first so a later conflict cannot leave a prefix saved.
+    private func checkConflicts(_ specs: [EnsureSpec], facade: RulesFacade) async throws -> [CLIRuleDetail?] {
+        try await reportingRuleConflicts(context: globals.outputContext) {
+            try await facade.requireGeneratable(inOrder: specs.map(\.rule))
         }
+    }
 
-        if matchesDesired {
+    /// `existing` is the rule this row finds on its key, after any earlier rows.
+    private func ensureOne(
+        spec: EnsureSpec, existing: CLIRuleDetail?, facade: RulesFacade, dryRun: Bool
+    ) async throws -> CLIEnsureResult {
+        let isSaved = existing.map { RulesFacade.isAlreadySaved(spec.rule, as: $0) } ?? false
+        if isSaved, existing?.isEnabled == true {
             return CLIEnsureResult(input: spec.input, output: spec.output, action: "unchanged")
         }
 
@@ -161,7 +158,10 @@ struct RuleEnsure: AsyncParsableCommand, PreviewsChanges, Sendable {
             return CLIEnsureResult(input: spec.input, output: spec.output, action: action)
         }
 
-        if let hold = spec.hold {
+        if isSaved {
+            // Turning it on keeps its notes, device overrides and pack.
+            _ = try await facade.enableRule(input: spec.input)
+        } else if let hold = spec.hold {
             _ = try await facade.addTapHoldRemap(input: spec.input, tap: spec.output, hold: hold, timeout: spec.timeout)
         } else {
             _ = try await facade.addSimpleRemap(input: spec.input, output: spec.output)
@@ -169,6 +169,21 @@ struct RuleEnsure: AsyncParsableCommand, PreviewsChanges, Sendable {
 
         let action = existing != nil ? "updated" : "created"
         return CLIEnsureResult(input: spec.input, output: spec.output, action: action)
+    }
+}
+
+/// Report a rule that generation would refuse, and exit with the conflict code.
+func reportingRuleConflicts<Value>(context: OutputContext, _ body: () async throws -> Value) async throws -> Value {
+    do {
+        return try await body()
+    } catch let error where error is CLICollectionConflictError || error is CLIUnusableRuleError {
+        let reason = "\(error)"
+        let conflict = CLIError.conflict(
+            reason + (reason.hasSuffix(".") ? "" : ".") + " The rule was not saved.",
+            hint: "Choose another key or change the existing binding first."
+        )
+        CLIOutput.writeError(conflict, context: context)
+        throw conflict.code.exitCode
     }
 }
 
@@ -183,6 +198,10 @@ struct EnsureSpec: Codable {
         self.output = output
         self.hold = hold
         self.timeout = timeout
+    }
+
+    var rule: CustomRule {
+        RulesFacade.remapRule(input: input, output: output, hold: hold, timeout: timeout)
     }
 }
 

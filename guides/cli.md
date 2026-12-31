@@ -112,6 +112,11 @@ keypath-cli rule disable caps                   # Disable a rule
 keypath-cli rule remove caps                    # Remove a rule
 ```
 
+In 1.7, `rule ensure` returns exit code 4 if an enabled collection already
+uses the requested key, including a layer activation key. Both `--dry-run`
+and a real write check all rows in `--from-file` for collection conflicts
+before saving any of them.
+
 `keypath-cli remap` is a shorter way to write `rule add`. It stops with an error in KeyPath 1.6.0 and earlier, so use `rule add` there.
 
 ### Collections

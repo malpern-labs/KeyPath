@@ -63,14 +63,13 @@ struct RuleAdd: AsyncParsableCommand, PreviewsChanges, Sendable {
     mutating func run() async throws {
         let command = self
         try await CLIConfigurationOperation.run { operation in
-            try await command.run(operation: operation)
+            try await command.run(rules: operation.rules, config: operation.config)
         }
     }
 
-    private func run(operation: CLIConfigurationOperation) async throws {
+    func run(rules: RulesFacade, config: ConfigFacade) async throws {
         let ctx = globals.outputContext
         let validator = SimulatorFacade()
-        let rules = operation.rules
 
         guard validator.validateKey(input) != nil else {
             let error = CLIError.invalidKey(input, label: "input")
@@ -119,25 +118,9 @@ struct RuleAdd: AsyncParsableCommand, PreviewsChanges, Sendable {
         case .merge: .merge
         }
 
-        if globals.dryRun {
-            let detail = CLIRuleDetail.dryRunPreview(
-                input: input,
-                action: resolvedAction.isEmpty ? nil : resolvedAction,
-                behavior: resolvedBehavior,
-                shiftedOutput: shifted,
-                title: title,
-                notes: notes,
-                targetLayer: layer
-            )
-            let dryResult = DryRunOutput(wouldCreate: true, rule: detail)
-            CLIOutput.write(dryResult, context: ctx) {
-                "Would create rule: \(input) → \(resolvedAction.displayName)"
-            }
-            return
-        }
-
         let finalAction = resolvedAction.isEmpty ? .keystroke(key: input) : resolvedAction
 
+        try await config.recoverInterruptedWrite(dryRun: globals.dryRun)
         do {
             let result = try await rules.addRule(
                 input: input,
@@ -147,8 +130,24 @@ struct RuleAdd: AsyncParsableCommand, PreviewsChanges, Sendable {
                 title: title,
                 notes: notes,
                 targetLayer: layer,
-                onConflict: conflictStrategy
+                onConflict: conflictStrategy,
+                dryRun: globals.dryRun
             )
+
+            if globals.dryRun {
+                let requested = CLIRuleDetail.dryRunPreview(
+                    input: input,
+                    action: resolvedAction.isEmpty ? nil : resolvedAction,
+                    behavior: resolvedBehavior,
+                    shiftedOutput: shifted,
+                    title: title,
+                    notes: notes,
+                    targetLayer: layer
+                )
+                let preview = Self.preview(of: result, requested: requested)
+                CLIOutput.write(preview, context: ctx) { preview.message }
+                return
+            }
 
             CLIOutput.write(result, context: ctx) {
                 switch result {
@@ -172,8 +171,14 @@ struct RuleAdd: AsyncParsableCommand, PreviewsChanges, Sendable {
         } catch let collisionErr as CLICollectionConflictError {
             let error = CLIError.conflict(
                 collisionErr.description,
-                hint: "Disable the collection that owns this key (keypath-cli collection disable <name>), or pick a different key. Nothing was written.",
+                hint: "Disable the collection that owns this key (keypath-cli collection disable <name>), or pick a different key. The rule was not saved.",
                 details: [collisionErr.explanation]
+            )
+            CLIOutput.writeError(error, context: ctx)
+            throw CLIExitCode.conflict.exitCode
+        } catch let unusable as CLIUnusableRuleError {
+            let error = CLIError.conflict(
+                unusable.description, hint: "Choose another key or change the existing binding first. The rule was not saved."
             )
             CLIOutput.writeError(error, context: ctx)
             throw CLIExitCode.conflict.exitCode
@@ -186,7 +191,7 @@ struct RuleAdd: AsyncParsableCommand, PreviewsChanges, Sendable {
             throw CLIExitCode.conflict.exitCode
         }
 
-        try await applyConfigurationOrHint(apply: apply, context: ctx, facade: operation.config)
+        try await applyConfigurationOrHint(apply: apply, context: ctx, facade: config)
     }
 
     private func decodeAction(_ json: String, context: OutputContext) throws -> KeyAction {
@@ -228,7 +233,27 @@ struct RuleAdd: AsyncParsableCommand, PreviewsChanges, Sendable {
     }
 }
 
-private struct DryRunOutput: Codable {
-    let wouldCreate: Bool
-    let rule: CLIRuleDetail
+extension RuleAdd {
+    struct DryRunOutput: Codable {
+        /// What a real run would do: create, replace, merge or skip.
+        let outcome: String
+        let wouldCreate: Bool
+        /// The rule as it would be saved, or the requested rule when skipped.
+        let rule: CLIRuleDetail
+
+        var message: String {
+            outcome == "skip"
+                ? "Would skip: '\(rule.input)' is already in use"
+                : "Would \(outcome) rule: \(rule.input) → \(rule.action.displayName)"
+        }
+    }
+
+    static func preview(of result: RuleAddResult, requested: CLIRuleDetail) -> DryRunOutput {
+        switch result {
+        case let .created(rule): DryRunOutput(outcome: "create", wouldCreate: true, rule: rule)
+        case let .replaced(rule): DryRunOutput(outcome: "replace", wouldCreate: false, rule: rule)
+        case let .merged(rule): DryRunOutput(outcome: "merge", wouldCreate: false, rule: rule)
+        case .skipped: DryRunOutput(outcome: "skip", wouldCreate: false, rule: requested)
+        }
+    }
 }

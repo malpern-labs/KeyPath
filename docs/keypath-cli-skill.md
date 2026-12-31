@@ -83,6 +83,11 @@ keypath-cli rule ensure <input> <output> [--hold <hold>] --apply  # Idempotent: 
 keypath-cli rule ensure --from-file rules.json --apply  # Batch: ensure multiple rules atomically
 ```
 
+In 1.7, `rule ensure` returns exit code 4 if an enabled collection already
+uses the requested key, including a layer activation key. Both `--dry-run`
+and a real write check all rows in `--from-file` for collection conflicts
+before saving any of them.
+
 ### Batch Ensure (Preferred for Agents)
 Create a JSON file with an array of rule specs, then apply all at once:
 ```json

@@ -225,6 +225,12 @@ package struct WindowManagerMenu: Equatable, Sendable {
 
     // MARK: Rules
 
+    /// Stands in for whichever app may run next. Whether a rule can be saved must
+    /// not depend on the app that is running now.
+    package static let anyApp = Self(
+        appName: "", bundleID: "", shortcuts: [.init(modifiers: .option, key: "h", action: WindowManagerShortcut.focus(.left))]
+    )
+
     /// Fill the person's rule with the running app's keys for one config. The rule
     /// is stored empty, so nothing generated here is ever saved as theirs. With no
     /// app running the rule adds nothing, not even its Leader key.

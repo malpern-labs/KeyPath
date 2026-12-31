@@ -12,7 +12,10 @@ public struct CLIConfigurationOperation: Sendable {
     package let installedPackTracker: InstalledPackTracker
 
     public var rules: RulesFacade {
-        RulesFacade(configDirectory: URL(fileURLWithPath: directory), gate: service.operationGate, permit: permit)
+        RulesFacade(
+            configDirectory: URL(fileURLWithPath: directory), gate: service.operationGate, permit: permit,
+            currentLeader: { [service] in await service.currentLeaderPreference }
+        )
     }
 
     public var collections: CollectionsFacade {

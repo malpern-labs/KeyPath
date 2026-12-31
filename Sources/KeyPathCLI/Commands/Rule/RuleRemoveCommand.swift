@@ -1,6 +1,7 @@
 import ArgumentParser
 import Foundation
 import KeyPathCLISupport
+import KeyPathRulesCore
 
 struct RuleRemove: AsyncParsableCommand, PreviewsChanges, Sendable {
     static let configuration = CommandConfiguration(
@@ -19,13 +20,14 @@ struct RuleRemove: AsyncParsableCommand, PreviewsChanges, Sendable {
     mutating func run() async throws {
         let command = self
         try await CLIConfigurationOperation.run { operation in
-            try await command.run(operation: operation)
+            try await command.run(facade: operation.rules, config: operation.config)
         }
     }
 
-    private func run(operation: CLIConfigurationOperation) async throws {
+    func run(facade: RulesFacade, config: ConfigFacade) async throws {
         let ctx = globals.outputContext
-        let facade = operation.rules
+
+        try await config.recoverInterruptedWrite(dryRun: globals.dryRun)
 
         if globals.dryRun {
             let rule = await facade.showRule(input: input)
@@ -52,6 +54,6 @@ struct RuleRemove: AsyncParsableCommand, PreviewsChanges, Sendable {
             "Removed mapping for '\(input)'"
         }
 
-        try await applyConfigurationOrHint(apply: apply, context: ctx, facade: operation.config)
+        try await applyConfigurationOrHint(apply: apply, context: ctx, facade: config)
     }
 }
