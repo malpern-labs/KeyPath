@@ -319,8 +319,9 @@ public extension CustomRule {
 public extension KanataKeyConverter {
     static func isSameKey(_ a: String, _ b: String) -> Bool {
         if a.caseInsensitiveCompare(b) == .orderedSame { return true }
-        // Only single keys have other names; sequences and chords are compared as written.
-        guard !a.contains(" "), !b.contains(" ") else { return false }
+        // Only single keys have other names, some with a space, like "caps lock".
+        // Sequences and chords are compared as written.
+        guard chordKeys(in: a) == nil, chordKeys(in: b) == nil else { return false }
         return convertToKanataKey(a) == convertToKanataKey(b)
     }
 }

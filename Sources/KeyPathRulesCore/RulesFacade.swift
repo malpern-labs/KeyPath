@@ -143,15 +143,19 @@ public struct RulesFacade: Sendable {
         var saved = try await store.loadForMutation()
         var found: [CLIRuleDetail?] = []
         for rule in rules {
-            let index = saved.firstIndex { $0.isForKey(rule.input) }
-            let detail = index.map { CLIRuleDetail(from: saved[$0]) }
-            found.append(detail)
-            if let index, let detail, Self.isAlreadySaved(rule, as: detail) {
-                saved[index].isEnabled = true
-                try await requireGeneratable(at: index, in: saved)
-                continue
+            let book = RuleBook(saved)
+            if let index = book.index(of: rule.input) {
+                let detail = CLIRuleDetail(from: saved[index])
+                if Self.isAlreadySaved(rule, as: detail) {
+                    found.append(detail)
+                    saved[index].isEnabled = true
+                    try await requireGeneratable(at: index, in: saved)
+                    continue
+                }
             }
-            saved.removeAll { $0.isForKey(rule.input) }
+            // A new row replaces only the rule on its own layer.
+            found.append(book.rule(for: rule.input, layer: rule.targetLayer).map(CLIRuleDetail.init(from:)))
+            saved = book.removing(rule.input, on: rule.targetLayer)
             try await requireGeneratable(rule, beside: saved)
             saved.append(rule)
         }
@@ -218,24 +222,22 @@ public struct RulesFacade: Sendable {
     @discardableResult
     public func addSimpleRemap(input: String, output: String) async throws -> Bool {
         try await withMutation {
-            var rules = try await store.loadForMutation()
-            let hadExisting = rules.contains { $0.isForKey(input) }
-            rules.removeAll { $0.isForKey(input) }
-            rules.append(Self.remapRule(input: input, output: output))
-            try await store.saveRules(rules)
-            return hadExisting
+            let rules = try await store.loadForMutation()
+            let remap = Self.remapRule(input: input, output: output)
+            let others = RuleBook(rules).removing(input, on: remap.targetLayer)
+            try await store.saveRules(others + [remap])
+            return others.count != rules.count
         }
     }
 
     @discardableResult
     public func addTapHoldRemap(input: String, tap: String, hold: String, timeout: Int = 200) async throws -> Bool {
         try await withMutation {
-            var rules = try await store.loadForMutation()
-            let hadExisting = rules.contains { $0.isForKey(input) }
-            rules.removeAll { $0.isForKey(input) }
-            rules.append(Self.remapRule(input: input, output: tap, hold: hold, timeout: timeout))
-            try await store.saveRules(rules)
-            return hadExisting
+            let rules = try await store.loadForMutation()
+            let remap = Self.remapRule(input: input, output: tap, hold: hold, timeout: timeout)
+            let others = RuleBook(rules).removing(input, on: remap.targetLayer)
+            try await store.saveRules(others + [remap])
+            return others.count != rules.count
         }
     }
 
@@ -253,7 +255,12 @@ public struct RulesFacade: Sendable {
     ) async throws -> RuleAddResult {
         try await withMutation {
             var rules = try await store.loadForMutation()
-            let existingIndex = rules.firstIndex(where: { $0.isForKey(input) })
+            let layer: RuleCollectionLayer = if let targetLayer {
+                Self.parseLayer(targetLayer)
+            } else {
+                .base
+            }
+            let existingIndex = RuleBook(rules).index(of: input, layer: layer)
 
             if let existingIndex {
                 switch onConflict {
@@ -262,7 +269,7 @@ public struct RulesFacade: Sendable {
                 case .skip:
                     return .skipped
                 case .replace:
-                    rules.removeAll { $0.isForKey(input) }
+                    rules = RuleBook(rules).removing(input, on: layer)
                 case .merge:
                     let existing = rules[existingIndex]
                     let merged = try Self.mergeRules(existing: existing, newAction: action, newBehavior: behavior)
@@ -271,12 +278,6 @@ public struct RulesFacade: Sendable {
                     if !dryRun { try await store.saveRules(rules) }
                     return .merged(CLIRuleDetail(from: merged))
                 }
-            }
-
-            let layer: RuleCollectionLayer = if let targetLayer {
-                Self.parseLayer(targetLayer)
-            } else {
-                .base
             }
 
             let rule = CustomRule(
@@ -318,15 +319,12 @@ public struct RulesFacade: Sendable {
         await store.showRule(input: input)
     }
 
+    /// Removes the rule that `showRule` returns, and any other rule for the key on that layer.
     public func removeRemap(input: String) async throws -> Bool {
         try await withMutation {
-            var rules = try await store.loadForMutation()
-            let before = rules.count
-            rules.removeAll { $0.isForKey(input) }
-            if rules.count == before {
-                return false
-            }
-            try await store.saveRules(rules)
+            let book = try await RuleBook(store.loadForMutation())
+            guard let shown = book.rule(for: input) else { return false }
+            try await store.saveRules(book.removing(input, on: shown.targetLayer))
             return true
         }
     }
@@ -334,7 +332,7 @@ public struct RulesFacade: Sendable {
     public func enableRule(input: String) async throws -> String? {
         try await withMutation {
             var rules = try await store.loadForMutation()
-            guard let index = rules.firstIndex(where: { $0.isForKey(input) }) else {
+            guard let index = RuleBook(rules).index(of: input) else {
                 return nil
             }
             rules[index].isEnabled = true
@@ -347,7 +345,7 @@ public struct RulesFacade: Sendable {
     public func disableRule(input: String) async throws -> String? {
         try await withMutation {
             var rules = try await store.loadForMutation()
-            guard let index = rules.firstIndex(where: { $0.isForKey(input) }) else {
+            guard let index = RuleBook(rules).index(of: input) else {
                 return nil
             }
             rules[index].isEnabled = false

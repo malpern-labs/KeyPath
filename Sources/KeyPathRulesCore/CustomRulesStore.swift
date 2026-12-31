@@ -57,7 +57,7 @@ package actor CustomRulesStore {
     }
 
     package func showRule(input: String) -> CLIRuleDetail? {
-        loadRules().first(where: { $0.isForKey(input) }).map(CLIRuleDetail.init(from:))
+        RuleBook(loadRules()).rule(for: input).map(CLIRuleDetail.init(from:))
     }
 
     package func loadForMutation() throws -> [CustomRule] {

@@ -34,12 +34,12 @@ and effects alone need no ownership paperwork.
 ## Where to start looking
 
 This table identifies the seams in the current system. The linked
-contracts describe the details. RuleBook is a destination in the
-[1.8 plan](../planning/1.8.md), not a second service to add alongside them.
+contracts describe the details. RuleBook starts as the lookup for custom rules.
+The [1.8 plan](../planning/1.8.md) extends it. Do not add a second service beside it.
 
 | Question | Follow this path today | What a new caller must preserve |
 |---|---|---|
-| Which record is editable and what else claims this key? | Selection is split between the app, CLI and store. [AdmissionEngine](../../Sources/KeyPathRulesCore/AdmissionEngine.swift) evaluates competing claims. | Keep the editable record separate from the list of active owners. Reuse canonical key and layer identity. A chord is unordered. A sequence is ordered. |
+| Which record is editable and what else claims this key? | For a custom rule, [RuleBook](../../Sources/KeyPathRulesCore/RuleBook.swift) selects the editable record for the Mapper, Reset and the CLI rule commands. Copy, paste and swap in the overlay, collections and packs still select their own. [AdmissionEngine](../../Sources/KeyPathRulesCore/AdmissionEngine.swift) evaluates competing claims. | Keep the editable record separate from the list of active owners. Reuse canonical key and layer identity. A chord is unordered. A sequence is ordered. |
 | Can this change be saved? | Follow the [app save and CLI paths](configuration-save-pipeline.md) under the directory operation permit. [ConfigurationService](../../Sources/KeyPathRulesCore/ConfigurationService.swift) generates configuration and coordinates recoverable writes. | Check the actual proposal against the loaded revision. A lock serializes cooperating writers. It cannot decide which edit is valid. |
 | Is a pack installed, active or displaced? | [PackInstaller](../../Sources/KeyPathAppKit/Services/Packs/PackInstaller.swift) and the [pack transaction](configuration-save-pipeline.md#pack-metadata-ownership) handle record changes. | A tracker record alone cannot prove a binding is active. Views must not repair the record or infer success from cached data. |
 | Did a saved change reach the keyboard? | Follow the [reload result](configuration-save-pipeline.md#save-result-boundary) through the app or CLI. | Distinguish saved, applied, pending, rejected and failed. Readiness checks cannot turn a missing acknowledgement into success. |

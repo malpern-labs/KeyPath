@@ -88,6 +88,14 @@ uses the requested key, including a layer activation key. Both `--dry-run`
 and a real write check all rows in `--from-file` for collection conflicts
 before saving any of them.
 
+A key can have a rule on each layer. In 1.8, a rule command changes one layer at
+a time. `rule add` uses the layer you name, or Base. The other commands use Base
+when the key has a rule there, and otherwise the first layer that has one.
+`rule ensure` keeps that rule if it already matches, turning it on if needed.
+If it doesn't match, `rule ensure` saves a new rule on Base. `rule remove`
+removes the key's rules on that layer and prints which layer it was, so running
+it again can remove the key's rule on another layer.
+
 ### Batch Ensure (Preferred for Agents)
 Create a JSON file with an array of rule specs, then apply all at once:
 ```json

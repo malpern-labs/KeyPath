@@ -1173,9 +1173,7 @@ extension RuleCollectionsManager {
     /// Create or update a custom rule for the given input/output
     func makeCustomRule(input: String, output: String, layer: RuleCollectionLayer? = nil) -> CustomRule {
         let action: KeyAction = output.hasPrefix("(") ? .rawKanata(output) : .keystroke(key: output)
-        if let existing = customRules.first(where: {
-            $0.isForKey(input) && (layer == nil || $0.targetLayer == layer)
-        }) {
+        if let existing = getCustomRule(forInput: input, layer: layer) {
             return CustomRule(
                 id: existing.id,
                 title: existing.title,
@@ -1195,9 +1193,7 @@ extension RuleCollectionsManager {
 
     /// Get existing custom rule for the given input key, if any
     func getCustomRule(forInput input: String, layer: RuleCollectionLayer? = nil) -> CustomRule? {
-        let onLayer = customRules.filter { layer == nil || $0.targetLayer == layer }
-        // The rule saved under the name asked for comes before one saved under the key's other name.
-        return onLayer.first { $0.input.caseInsensitiveCompare(input) == .orderedSame } ?? onLayer.first { $0.isForKey(input) }
+        RuleBook(customRules).rule(for: input, layer: layer)
     }
 }
 

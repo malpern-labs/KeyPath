@@ -29,11 +29,11 @@ struct RuleRemove: AsyncParsableCommand, PreviewsChanges, Sendable {
 
         try await config.recoverInterruptedWrite(dryRun: globals.dryRun)
 
+        let rule = await facade.showRule(input: input)
         if globals.dryRun {
-            let rule = await facade.showRule(input: input)
             if let rule {
-                CLIOutput.write(["wouldRemove": input, "exists": "true"], context: ctx) {
-                    "Would remove rule: \(rule.input) → \(rule.action.displayName)"
+                CLIOutput.write(["wouldRemove": input, "exists": "true", "layer": rule.targetLayer], context: ctx) {
+                    "Would remove rule: \(rule.input) → \(rule.action.displayName) (layer: \(rule.targetLayer))"
                 }
             } else {
                 let error = CLIError.notFound("Rule", query: input, listCommand: "keypath-cli rule list")
@@ -50,8 +50,10 @@ struct RuleRemove: AsyncParsableCommand, PreviewsChanges, Sendable {
             throw error.code.exitCode
         }
 
-        CLIOutput.write(["removed": input], context: ctx) {
-            "Removed mapping for '\(input)'"
+        // Other layers can still have a rule for this key, so say which one went.
+        let layer = rule?.targetLayer ?? RuleCollectionLayer.base.kanataName
+        CLIOutput.write(["removed": input, "layer": layer], context: ctx) {
+            "Removed mapping for '\(input)' (layer: \(layer))"
         }
 
         try await applyConfigurationOrHint(apply: apply, context: ctx, facade: config)
