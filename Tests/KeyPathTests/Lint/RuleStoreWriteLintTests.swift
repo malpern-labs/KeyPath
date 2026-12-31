@@ -3,7 +3,7 @@ import SwiftParser
 import SwiftSyntax
 @preconcurrency import XCTest
 
-/// Retire these references with their callers. See docs/architecture/decision-ownership.md.
+/// Rules reach their files only through the owners listed here. See docs/architecture/decision-ownership.md.
 /// Only the test target uses the parser. It recognizes references, not receiver types.
 final class RuleStoreWriteLintTests: XCTestCase {
     private struct Site: Hashable {
@@ -21,24 +21,48 @@ final class RuleStoreWriteLintTests: XCTestCase {
         Site(owner: owner, function: tokens(Parser.parse(source: declaration)), method: method)
     }
 
-    private var legacy: [String: [Site]] {
-        let reset = "func resetToDefaultConfig() async throws"
+    /// Turning rules into file contents is the step every save needs. Only the two
+    /// checked commits, the staged rule save and Reset may do it.
+    private var owners: [String: [Site]] {
+        let stage = """
+        package func stageRuleState(
+            ruleCollections: [RuleCollection], customRules: [CustomRule],
+            collectionStore: RuleCollectionStore, customStore: CustomRulesStore,
+            mutationPermit: ConfigurationOperationGate.Permit,
+            packRecord: InstalledPackTracker.RecordChange? = nil,
+            preferenceDefaults: UserDefaults? = RecoverableRuleWrite.PreferenceDefaults.canonical,
+            preferenceChanges: [RecoverableRuleWrite.PreferenceChange] = [],
+            leaderKeyPreference: LeaderKeyPreference? = nil,
+            shortcutListGenerationInput: ShortcutListGenerationInput? = nil,
+            deviceSelections: [DeviceSelection]? = nil,
+            restoringBackupContent: String? = nil,
+            restoringManagedBackup: Bool = false,
+            keepsBackup: Bool = true
+        ) async throws -> RuleWrite
+        """
+        let reset = """
+        package func resetRuleState(
+            to ruleCollections: [RuleCollection],
+            collectionStore: RuleCollectionStore, customStore: CustomRulesStore,
+            installedPackTracker: InstalledPackTracker,
+            mutationPermit: ConfigurationOperationGate.Permit,
+            preferenceDefaults: UserDefaults = RecoverableRuleWrite.PreferenceDefaults.canonical
+        ) async throws
+        """
         return [
             "Sources/KeyPathRulesCore/CustomRulesStore.swift": [
-                recorded("CustomRulesStore", "func commit(_ edit: RulesFacade.CheckedEdit) throws", "saveRules")
+                recorded("CustomRulesStore", "func commit(_ edit: RulesFacade.CheckedEdit) throws", "encodedRules"),
+                recorded("CustomRulesStore", "package func rulesInPersistenceFormat(_ rules: [CustomRule]) throws -> [CustomRule]", "encodedRules")
             ],
             "Sources/KeyPathRulesCore/RuleCollectionStore.swift": [
-                recorded("RuleCollectionStore", "func commit(_ edit: CollectionsFacade.CheckedEdit) throws", "saveCollections")
+                recorded("RuleCollectionStore", "func commit(_ edit: CollectionsFacade.CheckedEdit) throws", "encodedCollections")
             ],
-            "Sources/KeyPathAppKit/Managers/RuntimeCoordinator.swift": [
-                recorded("RuntimeCoordinator", reset, "saveRules"),
-                recorded("RuntimeCoordinator", reset, "saveCollections")
-            ],
-            "Sources/KeyPathAppKit/Services/Karabiner/KarabinerConverterService+LauncherPersistence.swift": [
-                recorded("KarabinerConverterService", """
-                static func persistLauncherMappings(_ newMappings: [LauncherMapping],
-                    store: RuleCollectionStore = .shared) async throws
-                """, "saveCollections")
+            "Sources/KeyPathRulesCore/ConfigurationService.swift": [
+                recorded("ConfigurationService", stage, "encodedCollections"),
+                recorded("ConfigurationService", stage, "encodedRules"),
+                recorded("ConfigurationService", reset, "encodedCollections"),
+                recorded("ConfigurationService", reset, "encodedCollections"),
+                recorded("ConfigurationService", reset, "encodedRules")
             ]
         ]
     }
@@ -66,7 +90,7 @@ final class RuleStoreWriteLintTests: XCTestCase {
                     function: functions.reversed().joined(separator: "."), method: method, direct: direct)
     }
 
-    private func references(_ source: String, to methods: Set<String> = ["saveRules", "saveCollections"]) -> [Site] {
+    private func references(_ source: String, to methods: Set<String> = ["saveRules", "saveCollections", "encodedRules", "encodedCollections"]) -> [Site] {
         guard methods.contains(where: source.contains) else { return [] }
         let tree = Parser.parse(source: source)
         XCTAssertFalse(tree.hasError, "Cannot audit store references in invalid Swift")
@@ -87,8 +111,8 @@ final class RuleStoreWriteLintTests: XCTestCase {
         }
     }
 
-    func testOnlyRecordedFunctionsWriteDirectlyToRuleStores() throws {
-        var outstanding = legacy
+    func testOnlyTheRuleOwnersPrepareAWrite() throws {
+        var outstanding = owners
         var issues: [String] = []
         for file in try LintScanner.swiftFiles(under: LintScanner.path("Sources")) {
             let path = LintScanner.relativePath(file)

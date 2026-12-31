@@ -72,6 +72,23 @@ package actor ConfigurationOperationGate {
             .appendingPathComponent("\(key).lock")
     }
 
+    /// Reset only: rename a lock file this user can never open, such as one left by
+    /// a root process, so the next open creates a usable one. A lock that opens,
+    /// held or not, is left alone. A root process could still hold one that does not
+    /// open. That cannot be detected, and refusing would leave no way out.
+    package nonisolated static func setAsideUnusableLock(at url: URL) throws {
+        let descriptor = Darwin.open(url.path, O_RDWR | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
+        if descriptor >= 0 {
+            defer { Darwin.close(descriptor) }
+            var info = stat()
+            guard fstat(descriptor, &info) == 0, info.st_mode & S_IFMT != S_IFREG else { return }
+        } else if ![EACCES, EPERM, ELOOP, EISDIR, ENXIO, EOPNOTSUPP].contains(errno) {
+            return
+        }
+        try FileManager.default.moveItem(at: url, to: url.appendingPathExtension("set-aside-\(UUID().uuidString)"))
+        AppLogger.shared.log("📦 [ConfigurationOperationGate] Set aside unusable lock \(url.lastPathComponent)")
+    }
+
     /// Reject queued/new writes, then wait for the admitted writer to settle.
     /// Remains closed through successful uninstall and application termination.
     package func suspendForUninstall() async {

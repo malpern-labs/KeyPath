@@ -82,6 +82,27 @@ extension RuleCollectionsManager {
         }
     }
 
+    /// Turn everything off except macOS Function Keys and remove every custom rule,
+    /// then reload from the saved files. Works when those files are damaged.
+    func resetToDefaults() async throws {
+        let defaults = RuleCollectionCatalog().defaultCollections().map { collection in
+            var collection = collection
+            collection.isEnabled = collection.id == RuleCollectionIdentifier.macFunctionKeys
+            return collection
+        }
+        try await configurationService.setAsideUnusableLocks()
+        try await withStagedRuleMutation { @MainActor [self] permit in
+            try await configurationService.resetRuleState(
+                to: defaults, collectionStore: ruleCollectionStore, customStore: customRulesStore,
+                installedPackTracker: installedPackTracker, mutationPermit: permit,
+                preferenceDefaults: preferencesService.persistenceDefaults
+            )
+            ruleCollections = defaults
+            customRules = []
+        }
+        await bootstrap()
+    }
+
     /// Persist shortcut-list generation settings only with the generated
     /// configuration that uses them. The preference service keeps its prior
     /// in-memory value until the retained write is accepted or deferred.

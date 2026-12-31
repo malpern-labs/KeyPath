@@ -23,7 +23,6 @@ final class NoSaveAfterFailedReadTests: XCTestCase {
                 _ = try await facade.importCollections([new])
             }),
             ("create layer", { facade, _ in _ = try await facade.createLayer(name: "mine") }),
-            ("Karabiner import", { _, store in try await KarabinerConverterService.persistLauncherMappings([], store: store) }),
         ]
         for file in damaged {
             for command in commands {

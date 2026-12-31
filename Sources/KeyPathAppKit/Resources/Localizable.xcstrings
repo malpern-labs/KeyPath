@@ -23444,12 +23444,12 @@
         }
       }
     },
-    "Launcher mappings: %@" : {
+    "Launcher mappings were not imported." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ランチャーのマッピング: %@"
+            "value" : "ランチャーのマッピングは読み込まれませんでした。"
           }
         }
       }
@@ -40027,6 +40027,16 @@
     "This turns off Backup Caps Lock so the shortcut has one action." : {
 
     },
+    "This turns off every rule except macOS Function Keys and removes your custom rules.\nYour keyboard layout and app-specific rules stay the same.\nA safety backup will be stored in ~/.config/keypath/.backups." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOSのファンクションキー以外のルールをすべてオフにし、カスタムルールを削除します。\nキーボードレイアウトとアプリ固有のルールは変わりません。\n安全のためのバックアップが~/.config/keypath/.backupsに保存されます。"
+          }
+        }
+      }
+    },
     "This update includes various bug fixes and performance improvements." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -40084,16 +40094,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "すべてのカスタムルール（グローバルとアプリ固有の両方）を削除します。この操作は取り消せません。"
-          }
-        }
-      }
-    },
-    "This will reset your configuration to macOS Function Keys only (all custom rules removed).\nA safety backup will be stored in ~/.config/keypath/.backups." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "構成をmacOSのファンクションキーのみにリセットします（カスタムルールはすべて削除されます）。\n安全のためのバックアップが~/.config/keypath/.backupsに保存されます。"
           }
         }
       }

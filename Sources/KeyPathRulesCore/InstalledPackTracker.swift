@@ -149,6 +149,18 @@ public actor InstalledPackTracker {
                                         records: updated, writeFile: writeFile)
     }
 
+    /// Reset turns every rule off, so no pack that owns rules stays installed: the
+    /// next launch would turn its rules back on. Visual packs own no rules and stay,
+    /// as do packs only another build knows: this one cannot tell what they own.
+    package func prepareReset() throws -> PreparedRecordUpdate {
+        let before = try? Data(contentsOf: fileURL)
+        let previous = (try? decodeRecords(before)) ?? [:]
+        let kept = previous.filter { PackRegistry.pack(id: $0.key)?.visualOnly ?? true }
+        return try PreparedRecordUpdate(tracker: self, fileURL: fileURL, before: before,
+                                        contents: encodedRecords(kept), previousRecords: previous,
+                                        records: kept, writeFile: writeFile)
+    }
+
     package func publishCommittedUpdate(_ update: PreparedRecordUpdate) async {
         lastReadableRecords = update.records
         await postChangeNotification()

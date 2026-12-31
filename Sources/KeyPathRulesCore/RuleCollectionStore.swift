@@ -138,7 +138,8 @@ package actor RuleCollectionStore {
     /// Saves a change only if the file is still the one it was made from.
     func commit(_ edit: CollectionsFacade.CheckedEdit) throws {
         guard try currentData() == edit.original else { throw RulesChangedDuringEditError() }
-        try saveCollections(edit.collections)
+        try fileManager.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try encodedCollections(edit.collections).write(to: fileURL, options: .atomic)
     }
 
     package func loadCollectionsDetailed() -> LoadResult {
@@ -295,12 +296,6 @@ package actor RuleCollectionStore {
             AppLogger.shared.log("⚠️ [RuleCollectionStore] Failed to backup: \(error)")
             return nil
         }
-    }
-
-    package func saveCollections(_ collections: [RuleCollection]) throws {
-        let directory = fileURL.deletingLastPathComponent()
-        try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
-        try encodedCollections(collections).write(to: fileURL, options: .atomic)
     }
 
     /// A saved rule that this build leaves out stays in the file, for a build that has it.

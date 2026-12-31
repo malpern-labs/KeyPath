@@ -523,6 +523,124 @@ public final class ConfigurationService {
         }
     }
 
+    /// Call before asking the operation gate to admit a reset.
+    package func setAsideUnusableLocks() async throws {
+        let directory = URL(fileURLWithPath: configDirectory)
+        try await performRuleFileOperation {
+            for lock in [ConfigurationOperationGate.lockFileURL(for: directory), RecoverableRuleWrite.lockURL(directory)] {
+                try ConfigurationOperationGate.setAsideUnusableLock(at: lock)
+            }
+        }
+    }
+
+    /// Rename app shortcuts or keyboard choices that cannot be read: every rule
+    /// save reads them, so damage there would refuse each save after a reset.
+    /// The reset is already saved, so a file that cannot be renamed is only logged.
+    private func setAsideDamagedGenerationInputs() async {
+        func setAside(_ urls: [URL]) {
+            do {
+                for url in urls where FileManager.default.fileExists(atPath: url.path) {
+                    try RecoverableRuleWrite.setAside(url)
+                }
+            } catch { AppLogger.shared.log("⚠️ [Reset] Could not set aside a damaged file: \(error.localizedDescription)") }
+        }
+        let directory = URL(fileURLWithPath: configDirectory)
+        let appKeymapStore = AppKeymapStore(fileURL: directory.appendingPathComponent("AppKeymaps.json"))
+        do { _ = try await appKeymapStore.loadForMutation() }
+        catch {
+            // The include is generated from the shortcuts. Left behind, it no longer
+            // matches them and every app shortcut save is refused. Move it first, so
+            // the damaged file is still there for another reset if this one stops.
+            await setAside([directory.appendingPathComponent("keypath-apps.kbd"), appKeymapStore.persistenceURL])
+            await AppKeymapStore.shared.invalidateCache()
+        }
+        do { _ = try await deviceSelectionStore.loadForMutation() }
+        catch {
+            await setAside([deviceSelectionStore.persistenceURL])
+            await deviceSelectionStore.publishSelectionsToCache([])
+        }
+    }
+
+    /// Replace the configuration, both rule stores and the pack records in one
+    /// recoverable write. Reset is the way out of a broken setup, so unlike other
+    /// saves it neither validates nor needs the current files to be usable. It
+    /// keeps a copy of what it replaces: the usual backup, or when damage makes
+    /// that impossible, each file as it was.
+    package func resetRuleState(
+        to ruleCollections: [RuleCollection],
+        collectionStore: RuleCollectionStore, customStore: CustomRulesStore,
+        installedPackTracker: InstalledPackTracker,
+        mutationPermit: ConfigurationOperationGate.Permit,
+        preferenceDefaults: UserDefaults = RecoverableRuleWrite.PreferenceDefaults.canonical
+    ) async throws {
+        try await operationGate.withOperation(using: mutationPermit) { @MainActor [self] permit in
+            let directory = URL(fileURLWithPath: configDirectory)
+            do {
+                try await recoverPendingAppKeymapWrite(mutationPermit: permit)
+                try await recoverPendingRuleWrite(
+                    collectionStore: collectionStore, customStore: customStore, mutationPermit: permit,
+                    installedPackTracker: installedPackTracker, preferenceDefaults: preferenceDefaults
+                )
+            } catch {
+                AppLogger.shared.log("⚠️ [Reset] Setting aside an interrupted save: \(error.localizedDescription)")
+                try await performRuleFileOperation { try RecoverableRuleWrite.setAsideJournals(directory: directory) }
+            }
+            let backedUp = ConfigBackupManager(configPath: configurationPath)
+                .createPreEditBackup(generationPreferences: RuleBackupPreferences(defaults: preferenceDefaults))
+            AppLogger.shared.log(backedUp ? "💾 [Reset] Safety backup created" : "⚠️ [Reset] No safety backup created (missing/invalid existing config)")
+
+            var targets = await ruleWriteFiles(collectionStore: collectionStore, customStore: customStore)
+            targets["installedPacks"] = await installedPackTracker.persistenceURL
+            let files = targets
+            // A backup made without the rule groups file holds the configuration alone.
+            let backupHasRules = backedUp && files["collections"].map { FileManager.default.fileExists(atPath: $0.path) } == true
+            try await performRuleFileOperation {
+                for (role, url) in files where FileManager.default.fileExists(atPath: url.path) {
+                    if let current = try? Data(contentsOf: url) {
+                        // Pack records are never in a backup.
+                        let inBackup = role != "installedPacks" && backupHasRules
+                        if !inBackup { try DurableRuleFile.write(current, RecoverableRuleWrite.setAsideURL(for: url)) }
+                    } else {
+                        try RecoverableRuleWrite.setAside(url)
+                    }
+                }
+            }
+            let collections: Data
+            do { collections = try await collectionStore.encodedCollections(ruleCollections) }
+            catch {
+                // Encoding keeps rules this build hides, so it reads the saved file.
+                try await RecoverableRuleWrite.setAside(collectionStore.persistenceURL)
+                collections = try await collectionStore.encodedCollections(ruleCollections)
+            }
+            let packUpdate = try await installedPackTracker.prepareReset()
+            let content = KanataConfiguration.generateFromCollections(ruleCollections.filter(\.isEnabled))
+            let contents = try await [
+                "config": Data(content.utf8),
+                "collections": collections,
+                "customRules": customStore.encodedRules([]),
+                "deviceTargetingManifest": Data(deviceTargetingRegion(from: content).utf8),
+                "installedPacks": packUpdate.contents
+            ]
+            onWillStageConfigurationWrite?(content)
+            let pending = try await performRuleFileOperation {
+                try RecoverableRuleWrite.stage(files: files, contents: contents, directory: directory, scope: .packRules)
+            }
+            do {
+                try await performRuleFileOperation { try RecoverableRuleWrite.commit(pending) }
+            } catch {
+                let cause = error
+                do { try await performRuleFileOperation { try RecoverableRuleWrite.rollback(pending) } }
+                catch { throw RecoverableRuleWrite.WriteFailure(cause: cause, recoveryError: error) }
+                throw cause
+            }
+            stateLock.withLock { currentConfiguration = nil }
+            recordManagedConfigFingerprint(content)
+            // Only now: the previous configuration may include the app shortcuts.
+            await setAsideDamagedGenerationInputs()
+            await installedPackTracker.publishCommittedUpdate(packUpdate)
+        }
+    }
+
     private func snapshotRuleFiles(_ files: [String: URL]) async throws -> [String: Data] {
         try await performRuleFileOperation {
             var snapshot: [String: Data] = [:]

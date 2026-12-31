@@ -265,7 +265,7 @@ extension MockFactories {
             updated.isEnabled = enabledCollections.contains(collection.id)
             return updated
         }
-        try await collectionStore.saveCollections(collections)
+        try await DurableRuleFile.write(collectionStore.encodedCollections(collections), collectionStore.persistenceURL)
         let manager = RuleCollectionsManager(
             ruleCollectionStore: collectionStore,
             customRulesStore: customRulesStore,

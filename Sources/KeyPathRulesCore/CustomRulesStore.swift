@@ -78,7 +78,9 @@ package actor CustomRulesStore {
     /// Saves a change only if the file is still the one it was checked against.
     func commit(_ edit: RulesFacade.CheckedEdit) throws {
         guard try currentData() == edit.original else { throw RulesChangedDuringEditError() }
-        try saveRules(edit.rules)
+        AppLogger.shared.log("💾 [CustomRulesStore] Saving \(edit.rules.count) rules to \(fileURL.path)")
+        try fileManager.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try encodedRules(edit.rules).write(to: fileURL, options: .atomic)
     }
 
     package func encodedRules(_ rules: [CustomRule]) throws -> Data {
@@ -92,18 +94,6 @@ package actor CustomRulesStore {
 
     package var persistenceURL: URL {
         fileURL
-    }
-
-    package func saveRules(_ rules: [CustomRule]) throws {
-        AppLogger.shared.log("💾 [CustomRulesStore] saveRules: \(rules.count) rules to \(fileURL.path)")
-        for rule in rules {
-            AppLogger.shared.log("💾 [CustomRulesStore]   - '\(rule.input)' → '\(rule.action.displayName)' (enabled: \(rule.isEnabled))")
-        }
-        let directory = fileURL.deletingLastPathComponent()
-        try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
-        let data = try encodedRules(rules)
-        try data.write(to: fileURL, options: .atomic)
-        AppLogger.shared.log("💾 [CustomRulesStore] Saved \(data.count) bytes")
     }
 }
 

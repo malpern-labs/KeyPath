@@ -64,9 +64,10 @@ boundary can reject stale or unsafe work. It must not invent a fallback action.
 - Demonstrate a failure with a second writer, a move that keeps the total
   unchanged, and a stale allowance. Prove the clean checkout passes again.
 
-The test uses SwiftSyntax to find references to `saveRules` and
-`saveCollections` in `Sources`, including unqualified references in a
-store extension. Capturing a method as a value cannot replace a direct
+The test uses SwiftSyntax to find references to `encodedRules` and
+`encodedCollections`, the step that turns rules into file contents, and to
+the retired `saveRules` and `saveCollections` names in `Sources`, including
+unqualified references in a store extension. Capturing a method as a value cannot replace a direct
 call. The check reads syntax. It cannot infer the receiver's type, follow
 control flow within a method or detect a renamed API, raw file write or
 copied predicate. Use the caller comparison for those. Prefer a compiler
@@ -86,8 +87,13 @@ deleting or renaming a layer, which save through the app's RuleCollectionsManage
 [CollectionsFacade](../../Sources/KeyPathRulesCore/CollectionsFacade.swift), and only that file can make the
 `CheckedEdit` that the store's `commit` accepts. A caller in another file does not compile, and a test
 allows one `commit` in each. Each command still chooses what to check inside `edit`. `commit`
-refuses if the file changed after it was read. `saveRules` and `saveCollections` stay callable until Reset and the launcher import move,
-so the test still guards it.
+refuses if the file changed after it was read. The unchecked `saveRules` and `saveCollections` are gone.
+
+Reset saves through `resetRuleState` in ConfigurationService: the configuration, both rule files and the pack
+records change in one recoverable write. It is the way out of a broken setup, so it alone skips validation,
+and it renames a file, lock or interrupted save it cannot use instead of stopping. What it replaces is kept: in the
+usual backup, or beside the original with `.set-aside-` in its name when damage makes a backup impossible. The Karabiner launcher import
+uses the same edit as the launcher drawer.
 
 ## How to retire the split
 
