@@ -1,6 +1,7 @@
 import ArgumentParser
 import Foundation
 import KeyPathCLISupport
+import KeyPathRulesCore
 
 struct RuleEnable: AsyncParsableCommand, Sendable {
     static let configuration = CommandConfiguration(
@@ -19,15 +20,16 @@ struct RuleEnable: AsyncParsableCommand, Sendable {
     mutating func run() async throws {
         let command = self
         try await CLIConfigurationOperation.run { operation in
-            try await command.run(operation: operation)
+            try await command.run(facade: operation.rules, config: operation.config)
         }
     }
 
-    private func run(operation: CLIConfigurationOperation) async throws {
+    func run(facade: RulesFacade, config: ConfigFacade) async throws {
         let ctx = globals.outputContext
-        let facade = operation.rules
 
-        guard let title = try await facade.enableRule(input: input) else {
+        try await config.recoverInterruptedWrite()
+        let enabled = try await reportingRuleConflicts(context: ctx) { try await facade.enableRule(input: input) }
+        guard let title = enabled else {
             let error = CLIError.notFound("Rule", query: input, listCommand: "keypath-cli rule list")
             CLIOutput.writeError(error, context: ctx)
             throw error.code.exitCode
@@ -37,6 +39,6 @@ struct RuleEnable: AsyncParsableCommand, Sendable {
             "Enabled '\(title)' (\(input))"
         }
 
-        try await applyConfigurationOrHint(apply: apply, context: ctx, facade: operation.config)
+        try await applyConfigurationOrHint(apply: apply, context: ctx, facade: config)
     }
 }

@@ -139,15 +139,8 @@ struct RuleEnsure: AsyncParsableCommand, PreviewsChanges, Sendable {
     /// The command holds the directory permit through the last write. Check the
     /// entire batch first so a later conflict cannot leave a prefix saved.
     private func checkConflicts(_ specs: [EnsureSpec], facade: RulesFacade) async throws -> [CLIRuleDetail?] {
-        do {
-            return try await facade.requireGeneratable(inOrder: specs.map(\.rule))
-        } catch let error where error is CLICollectionConflictError || error is CLIUnusableRuleError {
-            let conflict = CLIError.conflict(
-                "\(error). The rule was not saved.",
-                hint: "Choose another key or change the existing binding first."
-            )
-            CLIOutput.writeError(conflict, context: globals.outputContext)
-            throw conflict.code.exitCode
+        try await reportingRuleConflicts(context: globals.outputContext) {
+            try await facade.requireGeneratable(inOrder: specs.map(\.rule))
         }
     }
 
@@ -176,6 +169,20 @@ struct RuleEnsure: AsyncParsableCommand, PreviewsChanges, Sendable {
 
         let action = existing != nil ? "updated" : "created"
         return CLIEnsureResult(input: spec.input, output: spec.output, action: action)
+    }
+}
+
+/// Report a rule that generation would refuse, and exit with the conflict code.
+func reportingRuleConflicts<Value>(context: OutputContext, _ body: () async throws -> Value) async throws -> Value {
+    do {
+        return try await body()
+    } catch let error where error is CLICollectionConflictError || error is CLIUnusableRuleError {
+        let conflict = CLIError.conflict(
+            "\(error). The rule was not saved.",
+            hint: "Choose another key or change the existing binding first."
+        )
+        CLIOutput.writeError(conflict, context: context)
+        throw conflict.code.exitCode
     }
 }
 

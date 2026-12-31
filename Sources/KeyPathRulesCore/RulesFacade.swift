@@ -109,6 +109,13 @@ public struct RulesFacade: Sendable {
         }
     }
 
+    /// Leaves out the rule by position, because a saved file can repeat an ID.
+    private func requireGeneratable(at index: Int, in rules: [CustomRule]) async throws {
+        var others = rules
+        let rule = others.remove(at: index)
+        try await requireGeneratable(rule, beside: others)
+    }
+
     /// Check rules that will be saved one at a time. Each row is checked against
     /// the rules as they stand when it is written. `rule ensure` keeps a saved rule that
     /// already does this and only turns it on, so that one is checked as saved.
@@ -122,8 +129,7 @@ public struct RulesFacade: Sendable {
             found.append(detail)
             if let index, let detail, Self.isAlreadySaved(rule, as: detail) {
                 saved[index].isEnabled = true
-                let existing = saved[index]
-                try await requireGeneratable(existing, beside: saved.filter { $0.id != existing.id })
+                try await requireGeneratable(at: index, in: saved)
                 continue
             }
             saved.removeAll { $0.isForKey(rule.input) }
@@ -242,7 +248,7 @@ public struct RulesFacade: Sendable {
                     let existing = rules[existingIndex]
                     let merged = try Self.mergeRules(existing: existing, newAction: action, newBehavior: behavior)
                     rules[existingIndex] = merged
-                    try await requireGeneratable(merged, beside: rules.filter { $0.id != merged.id })
+                    try await requireGeneratable(at: existingIndex, in: rules)
                     if !dryRun { try await store.saveRules(rules) }
                     return .merged(CLIRuleDetail(from: merged))
                 }
@@ -313,6 +319,7 @@ public struct RulesFacade: Sendable {
                 return nil
             }
             rules[index].isEnabled = true
+            try await requireGeneratable(at: index, in: rules)
             try await store.saveRules(rules)
             return rules[index].displayTitle
         }

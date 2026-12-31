@@ -65,6 +65,11 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
         try await withRules(in: directory, leader: leader) { try await command.run(rules: $0, config: $1) }
     }
 
+    private func runEnable(_ args: [String], in directory: URL) async throws {
+        let command = try RuleEnable.parse(args + ["--quiet"])
+        try await withRules(in: directory, leader: .default) { try await command.run(facade: $0, config: $1) }
+    }
+
     private func withRules(
         in directory: URL, leader: LeaderKeyPreference,
         _ body: @escaping @Sendable (RulesFacade, ConfigFacade) async throws -> Void
@@ -360,6 +365,47 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
         rule.isEnabled = true
         let saved = await fixture.rules.loadRules()
         XCTAssertEqual(saved, [rule])
+    }
+
+    func testEnableRefusesAKeyACollectionOwnsWithoutWriting() async throws {
+        let fixture = try CLIStoreFixture()
+        defer { try? fixture.remove() }
+        var arrows = try homeRowArrows()
+        arrows.isEnabled = true
+        try await fixture.collections.saveCollections([arrows])
+        try await fixture.rules.saveRules([CustomRule(input: "f", action: .keystroke(key: "z"), isEnabled: false)])
+        let file = await fixture.rules.persistenceURL
+        let before = try Data(contentsOf: file)
+        do {
+            try await runEnable(["f"], in: fixture.directory)
+            XCTFail("Turned on a rule that generation refuses")
+        } catch let error as ExitCode { XCTAssertEqual(error.rawValue, 4) }
+        XCTAssertEqual(try Data(contentsOf: file), before)
+        arrows.isEnabled = false
+        try await fixture.collections.saveCollections([arrows])
+        try await runEnable(["f"], in: fixture.directory)
+        let saved = await fixture.rules.loadRules()
+        XCTAssertEqual(saved.map(\.isEnabled), [true])
+    }
+
+    func testARepeatedRuleIDDoesNotHideAConflict() async throws {
+        let fixture = try CLIStoreFixture()
+        defer { try? fixture.remove() }
+        try await fixture.collections.saveCollections([])
+        let id = UUID()
+        try await fixture.rules.saveRules([
+            CustomRule(id: id, input: "a", action: .keystroke(key: "b"), isEnabled: false),
+            CustomRule(id: id, input: "a", action: .keystroke(key: "c"))
+        ])
+        let file = await fixture.rules.persistenceURL
+        let before = try Data(contentsOf: file)
+        for run in [{ try await self.runEnsure(["a", "b"], in: fixture.directory) }, { try await self.runEnable(["a"], in: fixture.directory) }] {
+            do {
+                try await run()
+                XCTFail("Turned on a second rule for the same key")
+            } catch let error as ExitCode { XCTAssertEqual(error.rawValue, 4) }
+            XCTAssertEqual(try Data(contentsOf: file), before)
+        }
     }
 
     /// One key can have a rule on each layer, and edits use the first one saved.
