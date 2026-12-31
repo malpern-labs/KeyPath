@@ -642,11 +642,15 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
                 // Only KeyPath restarts the engine, so apply can't finish this either.
                 { try await self.withRules(in: fixture.directory, leader: .default) { _ = try await $1.applyConfiguration(dryRun: dryRun) } }
             }
-            for run in runs {
+            for (index, run) in runs.enumerated() {
                 do {
                     try await run()
                     XCTFail("Saved over an interrupted \(scope) change")
-                } catch { XCTAssertTrue(error.localizedDescription.contains("Open KeyPath"), "\(error)") }
+                } catch {
+                    XCTAssertTrue(error.localizedDescription.contains("Open KeyPath"), "\(error)")
+                    // An import saves before it applies, so apply can't say nothing was saved.
+                    XCTAssertEqual(error.localizedDescription.contains("Nothing was saved"), index < 6, "\(error)")
+                }
                 XCTAssertEqual(try Data(contentsOf: file), before)
                 XCTAssertEqual(try Data(contentsOf: journal), pending)
             }

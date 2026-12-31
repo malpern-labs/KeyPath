@@ -177,8 +177,9 @@ func reportingRuleConflicts<Value>(context: OutputContext, _ body: () async thro
     do {
         return try await body()
     } catch let error where error is CLICollectionConflictError || error is CLIUnusableRuleError {
+        let reason = "\(error)"
         let conflict = CLIError.conflict(
-            "\(error). The rule was not saved.",
+            reason + (reason.hasSuffix(".") ? "" : ".") + " The rule was not saved.",
             hint: "Choose another key or change the existing binding first."
         )
         CLIOutput.writeError(conflict, context: context)

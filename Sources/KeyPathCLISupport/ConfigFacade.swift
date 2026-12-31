@@ -88,7 +88,7 @@ public struct ConfigFacade: Sendable {
         let service: ConfigurationService = if let operation { operation.service }
         else { await MainActor.run { ConfigurationService(configDirectory: configDirectory) } }
         try await service.operationGate.withOperation(using: operation?.permit) { permit in
-            try requireNoPendingRecovery(in: [.deviceRules, .appKeymaps], Self.openKeyPath)
+            try requireNoPendingRecovery(in: [.deviceRules, .appKeymaps], Self.openKeyPath + " Nothing was saved.")
             try await recoverInterruptedWrite(dryRun: dryRun, service: service, permit: permit)
         }
     }
@@ -98,7 +98,7 @@ public struct ConfigFacade: Sendable {
     ) async throws {
         // Recovered device targeting needs an engine restart, which only KeyPath does.
         // A reload here would report success with the old targeting still running.
-        try requireNoPendingRecovery(in: [.deviceRules], Self.openKeyPath)
+        try requireNoPendingRecovery(in: [.deviceRules], Self.openKeyPath + " The config was not applied.")
         if dryRun {
             // Recovery can restore files and defaults and reload the running engine.
             // Refuse an ambiguous preview instead of doing those writes under --dry-run.
@@ -289,7 +289,7 @@ public struct ConfigFacade: Sendable {
     }
 
     private static let openKeyPath =
-        "A device or app rule change was interrupted. Open KeyPath to finish it, then try again. Nothing was saved."
+        "A device or app rule change was interrupted. Open KeyPath to finish it, then try again."
 
     private func requireNoPendingRecovery(in scopes: [RecoverableRuleWrite.Scope], _ message: String) throws {
         let directory = URL(fileURLWithPath: configDirectory, isDirectory: true)
