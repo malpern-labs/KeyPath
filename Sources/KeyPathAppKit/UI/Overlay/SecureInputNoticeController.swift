@@ -58,7 +58,7 @@ final class SecureInputNoticeController {
         let notice = policy.notice(for: .init(
             now: Date(), pausedSince: pausedSince,
             screenLocked: session?["CGSSessionScreenIsLocked"] as? Bool ?? false,
-            field: field, fieldIsVisible: badgeFrame != nil, app: Self.holder(in: session),
+            field: field, fieldIsVisible: badgeFrame != nil, app: SecureInputApp.current(in: session),
             alwaysShow: preferences.alwaysShowSecureInputBadge,
             usesAlternativeLayout: Self.isAlternativeLayout(activeKeymapId)
         ))
@@ -74,12 +74,6 @@ final class SecureInputNoticeController {
     }
 
     // MARK: - What macOS reports
-
-    private static func holder(in session: [String: Any]?) -> SecureInputApp? {
-        guard let pid = (session?["kCGSSessionSecureInputPID"] as? NSNumber)?.int32Value, pid > 0,
-              let app = NSRunningApplication(processIdentifier: pid) else { return nil }
-        return SecureInputApp(bundleID: app.bundleIdentifier, name: app.localizedName)
-    }
 
     private func fieldFrame(in pid: pid_t?) async -> CGRect? {
         guard let pid else { return nil }

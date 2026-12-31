@@ -1,8 +1,9 @@
 import Foundation
 import KeyPathCore
 
-/// The parent is the only writer. No free-form field can carry typed text,
-/// key codes, error strings, process identifiers, app names or configuration.
+/// The parent is the only writer. No field can carry typed text, key codes,
+/// error strings, process identifiers or configuration. `app` holds only the
+/// bundle identifier of the app that macOS says is using Secure Input.
 struct RuntimeIncident: Codable, Equatable, Sendable {
     enum Kind: String, Codable, Sendable {
         case historyTruncated, historyRepaired, enabled, appStarted, workerReady, workerFailed, workerExited, heartbeatLost
@@ -14,6 +15,32 @@ struct RuntimeIncident: Codable, Equatable, Sendable {
     let time: Date
     let kind: Kind
     let count: Int?
+    let app: String?
+
+    init(time: Date, kind: Kind, count: Int?, app: String? = nil) {
+        self.time = time
+        self.kind = kind
+        self.count = count
+        self.app = kind == .secureInput ? app.flatMap(Self.bundleIdentifier) : nil
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        try self.init(time: values.decode(Date.self, forKey: .time), kind: values.decode(Kind.self, forKey: .kind),
+                      count: values.decodeIfPresent(Int.self, forKey: .count), app: values.decodeIfPresent(String.self, forKey: .app))
+    }
+
+    /// Anything that is not a plain, short bundle identifier is left out.
+    private static func bundleIdentifier(_ value: String) -> String? {
+        let isPlain = value.utf8.allSatisfy { byte in
+            switch byte {
+            case UInt8(ascii: "a") ... UInt8(ascii: "z"), UInt8(ascii: "A") ... UInt8(ascii: "Z"),
+                 UInt8(ascii: "0") ... UInt8(ascii: "9"), UInt8(ascii: "."), UInt8(ascii: "-"), UInt8(ascii: "_"): true
+            default: false
+            }
+        }
+        return isPlain && (1 ... 128).contains(value.utf8.count) ? value : nil
+    }
 
     static func failure(_ reason: String?, eraseBacklog: Bool) -> Kind {
         switch reason {
@@ -45,6 +72,7 @@ struct IncidentArchive: Sendable {
 
     static let maximumBytes = 256 * 1024
     /// A compact record with a fixed category, ISO timestamp and Int fits in 128 bytes.
+    /// One that names an app can be longer, so `update` also trims to `maximumBytes`.
     static let maximumRecords = maximumBytes / 128
 
     func update(enabled: Bool, now: Date, adding event: RuntimeIncident? = nil) throws {
@@ -79,7 +107,12 @@ struct IncidentArchive: Sendable {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.sortedKeys]
-        let data = try encoder.encode(entries)
+        var data = try encoder.encode(entries)
+        while data.count > Self.maximumBytes, entries.count > 2 {
+            entries = Array(entries.suffix(entries.count * 9 / 10))
+            entries[0] = .init(time: entries[0].time, kind: .historyTruncated, count: nil)
+            data = try encoder.encode(entries)
+        }
         guard data.count <= Self.maximumBytes else { throw CocoaError(.fileWriteOutOfSpace) }
         guard manager.createFile(atPath: temporary.path, contents: data, attributes: [.posixPermissions: 0o600]) else {
             throw CocoaError(.fileWriteUnknown)
@@ -103,13 +136,13 @@ enum IncidentHistory {
         }
     }
 
-    static func record(_ kind: RuntimeIncident.Kind?, count: Int? = nil, clearing: Bool = false) {
+    static func record(_ kind: RuntimeIncident.Kind?, count: Int? = nil, app: String? = nil, clearing: Bool = false) {
         guard !TestEnvironment.isRunningTests else { return }
         let enabled = UserDefaults.standard.bool(forKey: preference)
         guard enabled || kind == nil || kind == .appStarted else { return }
         let archive = IncidentArchive(directory: AppPaths.logsDirectory.appendingPathComponent("Incidents"))
         let now = Date()
-        let event = kind.map { RuntimeIncident(time: now, kind: $0, count: count) }
+        let event = kind.map { RuntimeIncident(time: now, kind: $0, count: count, app: app) }
         let write: @Sendable () -> Void = {
             do {
                 try archive.update(enabled: enabled, now: now, adding: event)
