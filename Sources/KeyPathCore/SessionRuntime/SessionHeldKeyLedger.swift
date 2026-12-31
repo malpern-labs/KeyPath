@@ -11,7 +11,8 @@ import Synchronization
 /// update is a few memory stores, and the kernel keeps the page when the process
 /// dies. It does not survive a power loss, and neither do held keys.
 public final class SessionHeldKeyLedger {
-    /// Word 0 marks the format and word 1 names the current slot.
+    /// Word 0 marks the format. Word 1 counts updates, and its low bit names the
+    /// current slot.
     private static let magic: UInt32 = 0x4B50_484C
     private static let slotWords = 1 + capacity
     private static let byteCount = (2 + 2 * slotWords) * MemoryLayout<UInt32>.size
@@ -43,8 +44,8 @@ public final class SessionHeldKeyLedger {
     /// Fill the spare slot, then name it current. Dying at any point leaves
     /// either the previous record or this one, never a mixture.
     public func publish(_ usages: some Collection<UInt32>) {
-        let next = 1 - words[1]
-        let slot = words + 2 + Int(next) * Self.slotWords
+        let next = words[1] &+ 1
+        let slot = words + 2 + Int(next & 1) * Self.slotWords
         var count = 0
         for usage in usages.prefix(Self.capacity) {
             count += 1
@@ -58,16 +59,30 @@ public final class SessionHeldKeyLedger {
 
     /// Nil when there is no usable record, so the caller can use the report's own.
     public static func heldUsages(at url: URL) -> [UInt32]? {
-        guard let data = try? Data(contentsOf: url), data.count == byteCount else { return nil }
+        heldUsages { try? Data(contentsOf: url) }
+    }
+
+    static func heldUsages(copy: () -> Data?) -> [UInt32]? {
+        // A live worker may reuse the slot while it is copied. The count then
+        // differs afterwards, so copy again. A dead worker's never changes.
+        for _ in 0 ..< 8 {
+            guard let first = snapshot(copy()) else { return nil }
+            if snapshot(copy())?.update == first.update { return first.held }
+        }
+        return nil
+    }
+
+    private static func snapshot(_ data: Data?) -> (update: UInt32, held: [UInt32])? {
+        guard let data, data.count == byteCount else { return nil }
         return data.withUnsafeBytes { bytes in
             func word(_ index: Int) -> UInt32 {
                 bytes.loadUnaligned(fromByteOffset: index * 4, as: UInt32.self)
             }
-            guard word(0) == magic, word(1) <= 1 else { return nil }
-            let slot = 2 + Int(word(1)) * slotWords
+            guard word(0) == magic else { return nil }
+            let slot = 2 + Int(word(1) & 1) * slotWords
             let count = Int(word(slot))
             guard count <= capacity else { return nil }
-            return (0 ..< count).map { word(slot + 1 + $0) }
+            return (word(1), (0 ..< count).map { word(slot + 1 + $0) })
         }
     }
 

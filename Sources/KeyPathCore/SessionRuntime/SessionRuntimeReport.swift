@@ -395,12 +395,15 @@ public struct SessionRuntimeReport: Codable, Sendable, Equatable {
         return report
     }
 
-    /// The keys to release for a dead worker whose report is at `url`. Without a
-    /// usable ledger this report may be older than the last press, so release
+    /// The keys to release for a dead worker whose report is at `url`. A running
+    /// report may be older than the last press. Without a usable ledger, release
     /// every modifier too: one left down changes everything typed afterwards.
-    /// Releasing a key that is already up does nothing.
+    /// Other reports are written before the worker continues, so their own list
+    /// is complete. A worker that never ran holds nothing, and a modifier that is
+    /// down then belongs to the user.
     public func usagesToRelease(reportURL url: URL) -> [UInt32] {
         if let held = SessionHeldKeyLedger.heldUsages(at: SessionHeldKeyLedger.url(besideReport: url)) { return held }
+        guard state == .running else { return heldOutputUsages }
         let modifiers: ClosedRange<UInt32> = 224 ... 231
         return heldOutputUsages.filter { !modifiers.contains($0) } + modifiers
     }

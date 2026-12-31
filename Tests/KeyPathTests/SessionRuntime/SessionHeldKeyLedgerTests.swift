@@ -1,6 +1,6 @@
 import Foundation
 @testable import KeyPathAppKit
-import KeyPathCore
+@testable import KeyPathCore
 import Synchronization
 import Testing
 
@@ -52,6 +52,41 @@ struct SessionHeldKeyLedgerTests {
         }
     }
 
+    @Test func aCopyTakenDuringAnUpdateIsReadAgain() throws {
+        let folder = try Folder()
+        let ledger = try SessionHeldKeyLedger(creating: folder.ledger)
+        ledger.publish([4, 5])
+        let before = try Data(contentsOf: folder.ledger)
+        ledger.publish([6])
+        ledger.publish([7, 8])
+        // The header was copied before two updates and the keys after them.
+        var mixed = try Data(contentsOf: folder.ledger)
+        mixed.replaceSubrange(0 ..< 8, with: before.prefix(8))
+        mixed[8 + (SessionHeldKeyLedger.capacity + 1) * 4 + 4] = 99
+        var copies = [mixed]
+        let held = SessionHeldKeyLedger.heldUsages {
+            copies.isEmpty ? try? Data(contentsOf: folder.ledger) : copies.removeFirst()
+        }
+        #expect(held == [7, 8])
+
+        // Changing on every read never settles, so there is no answer to give.
+        #expect(SessionHeldKeyLedger.heldUsages {
+            ledger.publish([9])
+            return try? Data(contentsOf: folder.ledger)
+        } == nil)
+    }
+
+    @Test func heartbeatsKeepTheLedgerFromLookingUnused() throws {
+        let folder = try Folder()
+        let ledger = try SessionHeldKeyLedger(creating: folder.ledger)
+        ledger.publish([4])
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 0)], ofItemAtPath: folder.ledger.path)
+        try SessionReportWriter.replaceFile(at: folder.report)(report())
+        let date = try FileManager.default.attributesOfItem(atPath: folder.ledger.path)[.modificationDate] as? Date
+        #expect(try #require(date) > Date(timeIntervalSince1970: 1))
+        #expect(SessionHeldKeyLedger.heldUsages(at: folder.ledger) == [4])
+    }
+
     @Test func anUnfinishedUpdateLeavesThePreviousRecord() throws {
         let folder = try Folder()
         let ledger = try SessionHeldKeyLedger(creating: folder.ledger)
@@ -61,7 +96,7 @@ struct SessionHeldKeyLedgerTests {
         let file = try FileHandle(forUpdating: folder.ledger)
         let data = try Data(contentsOf: folder.ledger)
         let current = data.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: 4, as: UInt32.self) }
-        try file.seek(toOffset: UInt64(8 + Int(1 - current) * (SessionHeldKeyLedger.capacity + 1) * 4))
+        try file.seek(toOffset: UInt64(8 + Int((current + 1) & 1) * (SessionHeldKeyLedger.capacity + 1) * 4))
         try file.write(contentsOf: Data(repeating: 0xFF, count: 40))
         try file.close()
         #expect(SessionHeldKeyLedger.heldUsages(at: folder.ledger) == [5])
@@ -88,6 +123,11 @@ struct SessionHeldKeyLedgerTests {
         #expect(last.usagesToRelease(reportURL: folder.report) == [9] + Array(224 ... 231))
         try Data("not a ledger".utf8).write(to: folder.ledger)
         #expect(last.usagesToRelease(reportURL: folder.report) == [9] + Array(224 ... 231))
+        // Startup failed, for example on Secure Input, before any key was held.
+        // A modifier that is down now is the user's.
+        #expect(report(state: .failed).usagesToRelease(reportURL: folder.report) == [])
+        #expect(report(state: .starting).usagesToRelease(reportURL: folder.report) == [])
+        #expect(report(state: .failed, held: [9]).usagesToRelease(reportURL: folder.report) == [9])
         try FileManager.default.removeItem(at: folder.ledger)
         let ledger = try SessionHeldKeyLedger(creating: folder.ledger)
         ledger.publish([4])

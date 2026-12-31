@@ -46,6 +46,9 @@ final class SessionReportWriter: Sendable {
         { report in
             try JSONEncoder().encode(report).write(to: url, options: .atomic)
             try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+            // macOS deletes temporary files that look unused for days, and writes
+            // through a mapping need not update the date.
+            utimes(SessionHeldKeyLedger.url(besideReport: url).path, nil)
         }
     }
 }
