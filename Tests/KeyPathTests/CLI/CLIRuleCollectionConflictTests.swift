@@ -178,6 +178,47 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
         }
     }
 
+    func testEnsureChecksEachRowOfABatchInTheOrderItIsSaved() async throws {
+        let fixture = try CLIStoreFixture()
+        defer { try? fixture.remove() }
+        let owner = RuleCollection(
+            id: UUID(), name: "Tap-hold", summary: "Owns the generated name", category: .custom,
+            mappings: [KeyMapping(input: "caps-lock", action: .keystroke(key: "a"), behavior: tapHoldF().behavior)],
+            isEnabled: true
+        )
+        try await fixture.collections.saveCollections([owner])
+        try await fixture.rules.saveRules([CustomRule(input: "f13", action: .keystroke(key: "a"))])
+        let file = await fixture.rules.persistenceURL
+        let before = try Data(contentsOf: file)
+        // The second row replaces the first, but the first is still written before it.
+        let batch = fixture.directory.appendingPathComponent("rows.json")
+        try Data(#"[{"input":"caps_lock","output":"a","hold":"lsft","timeout":200},{"input":"caps_lock","output":"z","timeout":200}]"#.utf8)
+            .write(to: batch)
+        for flags in [["--dry-run"], []] {
+            do {
+                try await runEnsure(["--from-file", batch.path] + flags, in: fixture.directory)
+                XCTFail("Accepted a row that generation refuses")
+            } catch let error as ExitCode { XCTAssertEqual(error.rawValue, 4) }
+            XCTAssertEqual(try Data(contentsOf: file), before)
+        }
+    }
+
+    func testEnsureLeavesAMatchingRuleOnAnotherLayerAlone() async throws {
+        let fixture = try CLIStoreFixture()
+        defer { try? fixture.remove() }
+        try await fixture.collections.saveCollections([])
+        try await fixture.rules.saveRules([
+            CustomRule(input: "tab", action: .keystroke(key: "z"), targetLayer: .navigation)
+        ])
+        let file = await fixture.rules.persistenceURL
+        let before = try Data(contentsOf: file)
+        let leader = LeaderKeyPreference(key: "tab", targetLayer: .navigation, enabled: true)
+        for flags in [["--dry-run"], []] {
+            try await runEnsure(["tab", "z"] + flags, in: fixture.directory, leader: leader)
+            XCTAssertEqual(try Data(contentsOf: file), before)
+        }
+    }
+
     // MARK: - The collision is real
 
     func testActivatorVersusCustomRuleIsDetectedAsAConflict() throws {

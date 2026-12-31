@@ -137,9 +137,7 @@ struct RuleEnsure: AsyncParsableCommand, PreviewsChanges, Sendable {
     /// The command holds the directory permit through the last write. Check the
     /// entire batch first so a later conflict cannot leave a prefix saved.
     private func checkConflicts(_ specs: [EnsureSpec], facade: RulesFacade) async throws {
-        let conflicts = try await facade.conflictsBeforeSaving(specs.map {
-            RulesFacade.remapRule(input: $0.input, output: $0.output, hold: $0.hold, timeout: $0.timeout)
-        })
+        let conflicts = try await facade.conflictsBeforeSaving(specs.map(\.rule))
         guard let conflict = conflicts.first else { return }
         let error = CLIError.conflict(
             "An enabled collection, the Leader or another rule already uses '\(conflict.inputKey)'. Nothing was written.",
@@ -152,23 +150,7 @@ struct RuleEnsure: AsyncParsableCommand, PreviewsChanges, Sendable {
     private func ensureOne(spec: EnsureSpec, facade: RulesFacade, dryRun: Bool) async throws -> CLIEnsureResult {
         let existing = await facade.showRule(input: spec.input)
 
-        let matchesDesired: Bool = if let existing {
-            if let hold = spec.hold {
-                if case let .dualRole(dr) = existing.behavior {
-                    existing.action.outputString == spec.output
-                        && dr.holdActionString == hold
-                        && dr.tapTimeout == spec.timeout
-                } else {
-                    false
-                }
-            } else {
-                existing.action.outputString == spec.output && existing.behavior == nil
-            }
-        } else {
-            false
-        }
-
-        if matchesDesired {
+        if let existing, RulesFacade.isAlreadySaved(spec.rule, as: existing) {
             return CLIEnsureResult(input: spec.input, output: spec.output, action: "unchanged")
         }
 
@@ -199,6 +181,10 @@ struct EnsureSpec: Codable {
         self.output = output
         self.hold = hold
         self.timeout = timeout
+    }
+
+    var rule: CustomRule {
+        RulesFacade.remapRule(input: input, output: output, hold: hold, timeout: timeout)
     }
 }
 

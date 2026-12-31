@@ -75,17 +75,28 @@ public struct RulesFacade: Sendable {
         return after.filter { !before.contains($0.description) }
     }
 
-    /// The conflicts saving `rules` in order would cause, each replacing any rule
-    /// for its key as `addSimpleRemap` and `addTapHoldRemap` do.
+    /// The first conflicts that saving `rules` one at a time would cause. Each
+    /// row is checked against the rules as they stand when it is written, and a
+    /// row that is already saved is skipped because `rule ensure` leaves it alone.
     package func conflictsBeforeSaving(_ rules: [CustomRule]) async throws -> [KeyPathError.MappingConflictInfo] {
-        var others = await store.loadRules()
-        var saved: [CustomRule] = []
+        var saved = await store.loadRules()
         for rule in rules {
-            others.removeAll { $0.isForKey(rule.input) }
+            if let existing = saved.first(where: { $0.isForKey(rule.input) }),
+               Self.isAlreadySaved(rule, as: CLIRuleDetail(from: existing)) { continue }
             saved.removeAll { $0.isForKey(rule.input) }
+            let conflicts = try await collectionConflicts(adding: [rule], to: saved)
+            if !conflicts.isEmpty { return conflicts }
             saved.append(rule)
         }
-        return try await collectionConflicts(adding: saved, to: others)
+        return []
+    }
+
+    /// Whether `existing` already does what `rule`, made by `remapRule`, asks for.
+    package static func isAlreadySaved(_ rule: CustomRule, as existing: CLIRuleDetail) -> Bool {
+        guard existing.action.outputString == rule.action.outputString else { return false }
+        guard case let .dualRole(wanted) = rule.behavior else { return existing.behavior == nil }
+        guard case let .dualRole(current) = existing.behavior else { return false }
+        return current.holdActionString == wanted.holdActionString && current.tapTimeout == wanted.tapTimeout
     }
 
     private func withMutation<Result: Sendable>(
