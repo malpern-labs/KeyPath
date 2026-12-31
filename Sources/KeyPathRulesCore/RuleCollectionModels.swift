@@ -454,15 +454,9 @@ public enum RuleCollectionLayer: Codable, Equatable, Sendable, Hashable {
 
     /// Custom Codable implementation to handle both old and new formats
     public init(from decoder: Decoder) throws {
-        let container = try decoder.singleValueContainer()
-        let rawValue = try container.decode(String.self)
-        switch rawValue {
-        case "base": self = .base
-        case "nav", "navigation": self = .navigation
-        // Saved in lower case. Reading an older or edited file the same way keeps
-        // checks in step with the next save.
-        default: self = .custom(rawValue.lowercased())
-        }
+        // Saved in lower case. Reading an edited file the same way keeps checks in
+        // step with the next save.
+        try self.init(kanataName: decoder.singleValueContainer().decode(String.self).lowercased())
     }
 
     public func encode(to encoder: Encoder) throws {

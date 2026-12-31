@@ -93,6 +93,7 @@ public struct RulesFacade: Sendable {
             throw CLICollectionConflictError(input: rule.input, conflicts: added, ruleName: rule.displayTitle)
         }
         guard let leader else { return }
+        let collections = WindowManagerMenu.filling(collections, with: .anyApp)
         func sequenceFailure(_ rules: [CustomRule]) -> (any Error)? {
             do {
                 try KanataConfiguration.validateSequences(

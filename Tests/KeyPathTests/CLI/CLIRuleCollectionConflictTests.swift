@@ -467,6 +467,9 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
             } catch let error as ExitCode { XCTAssertEqual(error.rawValue, 4) }
             XCTAssertEqual(try Data(contentsOf: file), before)
         }
+        for (text, layer) in [("Base", RuleCollectionLayer.base), ("Nav", .navigation), ("Navigation", .navigation), ("Window", .custom("window"))] {
+            XCTAssertEqual(try JSONDecoder().decode(RuleCollectionLayer.self, from: JSONEncoder().encode(text)), layer)
+        }
         // An edited file can hold the other spelling. Saving the first row would
         // rewrite it, so the batch must see the conflict before it saves anything.
         try await fixture.rules.saveRules([
@@ -530,6 +533,36 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
         try await fixture.collections.saveCollections([sequences])
         try await keymaps.saveKeymaps([])
         try await runAdd(["f13", "a", "--layer", "window"], in: fixture.directory, leader: leader)
+    }
+
+    /// The window manager menu is saved empty and filled while its app runs. The
+    /// answer must be the same whether or not that app is running now.
+    func testEnsureTreatsTheWindowManagerMenuAsFilled() async throws {
+        let fixture = try CLIStoreFixture()
+        defer { try? fixture.remove() }
+        var menu = try XCTUnwrap(
+            RuleCollectionCatalog().defaultCollections().first { $0.id == RuleCollectionIdentifier.windowManagerMenu }
+        )
+        let sequences = RuleCollection(
+            id: RuleCollectionIdentifier.sequences, name: "Sequences", summary: "", category: .custom, mappings: [],
+            isEnabled: true,
+            configuration: .sequences(SequencesConfig(sequences: [
+                SequenceDefinition(name: "Tiling", keys: ["t"], action: .activateLayer(.custom(WindowManagerMenu.layer)))
+            ]))
+        )
+        try await fixture.rules.saveRules([])
+        let leader = LeaderKeyPreference(key: "space", targetLayer: .navigation, enabled: true)
+        menu.isEnabled = true
+        try await fixture.collections.saveCollections([menu, sequences])
+        do {
+            try await runEnsure(["space j", "z"], in: fixture.directory, leader: leader)
+            XCTFail("Accepted a chord that stops the menu from loading")
+        } catch let error as ExitCode { XCTAssertEqual(error.rawValue, 4) }
+        let refused = await fixture.rules.loadRules()
+        XCTAssertEqual(refused, [])
+        menu.isEnabled = false
+        try await fixture.collections.saveCollections([menu, sequences])
+        try await runEnsure(["space j", "z"], in: fixture.directory, leader: leader)
     }
 
     func testAddAndEnsureLeaveOtherInterruptedChangesForKeyPath() async throws {
