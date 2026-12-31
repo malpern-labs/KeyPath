@@ -46,7 +46,7 @@ struct SessionHeldKeyLedgerTests {
         let ledger = try SessionHeldKeyLedger(creating: folder.ledger)
         try SessionReportWriter.replaceFile(at: folder.report)(report(held: [9], ledger: ledger))
         #expect(SessionRuntimeReport.read(from: folder.report)?.heldOutputUsages == [])
-        for held: [UInt32] in [[4, 225], [4], [], Array(0 ..< 256)] {
+        for held: [UInt32] in [[4, 225], [4], [], (0 ..< 256).filter { SessionKeyMap.outputKeyCode(forUsage: $0) != nil }] {
             ledger.publish(held)
             #expect(SessionRuntimeReport.read(from: folder.report)?.heldOutputUsages == held)
         }
@@ -132,8 +132,9 @@ struct SessionHeldKeyLedgerTests {
         try SessionReportWriter.replaceFile(at: folder.report)(report(held: [9]))
         for contents in [Data(), Data("not a ledger".utf8), Data(count: 2064), Data(repeating: 0xFF, count: 2064)] {
             try contents.write(to: folder.ledger)
-            let id = try FileManager.default.attributesOfItem(atPath: folder.ledger.path)[.systemFileNumber] as? UInt64
-            #expect(try SessionHeldKeyLedger.heldUsages(at: folder.ledger, id: #require(id)) == nil)
+            let attributes = try FileManager.default.attributesOfItem(atPath: folder.ledger.path)
+            let id = try #require(attributes[.systemFileNumber] as? UInt64)
+            #expect(SessionHeldKeyLedger.heldUsages(at: folder.ledger, id: id) == nil)
             var last = report(held: [9])
             last.heldKeyFile = id
             try SessionReportWriter.replaceFile(at: folder.report)(last)
@@ -182,6 +183,21 @@ struct SessionHeldKeyLedgerTests {
         let releases = ServiceLifecycleCoordinator.releases(for: last.usagesToRelease(reportURL: folder.report))
         #expect(releases.map(\.keyCode) == [0])
         #expect(releases.allSatisfy { !$0.isDown })
+    }
+
+    /// The rest of the record is sound, but one key in it can't exist.
+    @Test @MainActor func aDamagedLedgerStillReleasesShift() throws {
+        let folder = try Folder()
+        let ledger = try SessionHeldKeyLedger(creating: folder.ledger)
+        let last = report(held: [225], ledger: ledger)
+        try SessionReportWriter.replaceFile(at: folder.report)(last)
+        // Caps Lock (57) is never posted, so it can't be held either.
+        for damaged: UInt32 in [.max, 0, 57, 256] {
+            ledger.publish([4, damaged])
+            #expect(SessionRuntimeReport.read(from: folder.report)?.heldOutputUsages == [225])
+            let releases = ServiceLifecycleCoordinator.releases(for: last.usagesToRelease(reportURL: folder.report))
+            #expect(releases.first?.keyCode == 56)
+        }
     }
 
     @Test func aReplacedLedgerIsNotTrusted() throws {

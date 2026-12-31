@@ -14,6 +14,7 @@ From the checkout root, compile the hook and admission test with the experimenta
 swiftc -target "$(uname -m)-apple-macos27.0" -DKEYPATH_TAP_TIMEOUT_EXPERIMENT \
   Sources/KeyPathCore/SystemProbeClient.swift \
   Sources/KeyPathCore/SessionRuntime/SessionHeldKeyLedger.swift \
+  Sources/KeyPathCore/SessionRuntime/SessionKeyMap.swift \
   Sources/KeyPathCore/SessionRuntime/SessionRuntimeReport.swift \
   Sources/KeyPathAppKit/Services/SessionRuntime/SessionTapTimeoutExperiment.swift \
   Tests/Experiments/TapTimeoutAdmission.swift \
@@ -26,6 +27,7 @@ Compile the report schema compatibility test without the experimental flag:
 ```sh
 swiftc -target "$(uname -m)-apple-macos27.0" \
   Sources/KeyPathCore/SessionRuntime/SessionHeldKeyLedger.swift \
+  Sources/KeyPathCore/SessionRuntime/SessionKeyMap.swift \
   Sources/KeyPathCore/SessionRuntime/SessionRuntimeReport.swift \
   Tests/Experiments/TapTimeoutReportSchema.swift \
   -o /private/tmp/tap-timeout-report-schema-test

@@ -128,7 +128,10 @@ public final class SessionHeldKeyLedger {
             let slot = 2 + Int(word(1) & 1) * slotWords
             let count = Int(word(slot))
             guard count <= capacity else { return nil }
-            return (word(1), (0 ..< count).map { word(slot + 1 + $0) })
+            let held = (0 ..< count).map { word(slot + 1 + $0) }
+            // A key that could never be posted cannot be released, so the record is damaged.
+            guard held.allSatisfy({ SessionKeyMap.outputKeyCode(forUsage: $0) != nil }) else { return nil }
+            return (word(1), held)
         }
     }
 

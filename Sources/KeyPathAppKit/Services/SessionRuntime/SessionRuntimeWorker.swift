@@ -277,13 +277,7 @@ public final class SessionRuntimeWorker {
         #endif
         // The engine admits only the app that launched this worker (ADR-046).
         guard ownerPID > 0, let ownerPIDVersion else { finish(.failed, reason: "missing-session-owner") }
-        let control: EngineControlSocket.Listener
-        do {
-            control = try EngineControlSocket.open()
-        } catch {
-            finish(.failed, reason: "engine-control-socket-unavailable: \(error)")
-        }
-        controlSocketPath = control.path
+        // Before the socket opens, so a failure leaves no socket file behind.
         do {
             let ledger = try SessionHeldKeyLedger(creating: SessionHeldKeyLedger.url(besideReport: reportURL))
             heldKeys = ledger
@@ -292,6 +286,13 @@ public final class SessionRuntimeWorker {
             AppLogger.shared.warn("⚠️ [SessionWorker] Held-key ledger unavailable: \(error)")
             finish(.failed, reason: "report-write-failed")
         }
+        let control: EngineControlSocket.Listener
+        do {
+            control = try EngineControlSocket.open()
+        } catch {
+            finish(.failed, reason: "engine-control-socket-unavailable: \(error)")
+        }
+        controlSocketPath = control.path
         writeReport(.starting)
         let (created, handle) = KanataHostBridge.createPassthruRuntime(
             runtimeHost: .current(), configPath: configPath,
