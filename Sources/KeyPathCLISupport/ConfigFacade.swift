@@ -79,11 +79,19 @@ public struct ConfigFacade: Sendable {
     }
 
     /// Finish or undo a rule write that was interrupted, before a command reads
-    /// or saves rules. A preview refuses instead, because it must not write.
+    /// or saves rules. A preview refuses instead, because it must not write. An
+    /// interrupted device change is left for KeyPath: finishing it needs an engine
+    /// restart, which a rule edit cannot do.
     public func recoverInterruptedWrite(dryRun: Bool = false) async throws {
         let service: ConfigurationService = if let operation { operation.service }
         else { await MainActor.run { ConfigurationService(configDirectory: configDirectory) } }
         try await service.operationGate.withOperation(using: operation?.permit) { permit in
+            if !dryRun {
+                try requireNoPendingRecovery(
+                    in: [.deviceRules],
+                    "A device change was interrupted. Open KeyPath to finish it, then try again. Nothing was written."
+                )
+            }
             try await recoverInterruptedWrite(dryRun: dryRun, service: service, permit: permit)
         }
     }
@@ -94,7 +102,10 @@ public struct ConfigFacade: Sendable {
         if dryRun {
             // Recovery can restore files and defaults and reload the running engine.
             // Refuse an ambiguous preview instead of doing those writes under --dry-run.
-            try requireNoPendingRecoveryForPreview()
+            try requireNoPendingRecovery(
+                in: [.rules, .appKeymaps, .packRules, .rawConfig, .deviceRules],
+                "Configuration recovery is pending. Run a normal apply before previewing; dry run left existing files and settings unchanged."
+            )
         } else {
             try await service.recoverPendingRuleWrite(
                 mutationPermit: permit,
@@ -277,16 +288,15 @@ public struct ConfigFacade: Sendable {
         )
     }
 
-    private func requireNoPendingRecoveryForPreview() throws {
+    private func requireNoPendingRecovery(in scopes: [RecoverableRuleWrite.Scope], _ message: String) throws {
         let directory = URL(fileURLWithPath: configDirectory, isDirectory: true)
-        let scopes: [RecoverableRuleWrite.Scope] = [.rules, .appKeymaps, .packRules, .rawConfig, .deviceRules]
         for scope in scopes {
             let journal = RecoverableRuleWrite.journalURL(directory, scope: scope)
             var metadata = stat()
             // lstat also catches dangling journal symlinks. An unreadable path must
             // not be interpreted as proof that no recovery is pending.
             if lstat(journal.path, &metadata) == 0 || errno != ENOENT {
-                throw Self.error("Configuration recovery is pending. Run a normal apply before previewing; dry run left existing files and settings unchanged.")
+                throw Self.error(message)
             }
         }
     }

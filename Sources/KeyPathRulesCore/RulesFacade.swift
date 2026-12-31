@@ -16,20 +16,16 @@ public struct RulesFacade: Sendable {
     private let collectionLoader: (@Sendable () async throws -> [RuleCollection])?
     /// Reads the saved Leader, which claims its key even when no collection does.
     private let currentLeader: (@Sendable () async -> LeaderKeyPreference)?
-    /// Asks config generation itself, so every rule it enforces is checked here.
-    private let configurationService: ConfigurationService?
 
     public init() {
         store = .shared
         admission = nil
         collectionLoader = nil
         currentLeader = nil
-        configurationService = nil
     }
 
     package init(
-        configDirectory: URL, service: ConfigurationService, gate: ConfigurationOperationGate,
-        permit: ConfigurationOperationGate.Permit,
+        configDirectory: URL, gate: ConfigurationOperationGate, permit: ConfigurationOperationGate.Permit,
         currentLeader: @escaping @Sendable () async -> LeaderKeyPreference
     ) {
         store = CustomRulesStore(fileURL: configDirectory.appendingPathComponent("CustomRules.json"))
@@ -40,7 +36,6 @@ public struct RulesFacade: Sendable {
         // Refuse an unreadable file rather than check against the defaults.
         collectionLoader = { try await collectionStore.loadCollectionsForEditing() }
         self.currentLeader = currentLeader
-        configurationService = service
     }
 
     package init(store: CustomRulesStore) {
@@ -48,7 +43,6 @@ public struct RulesFacade: Sendable {
         admission = nil
         collectionLoader = nil
         currentLeader = nil
-        configurationService = nil
     }
 
     package init(store: CustomRulesStore, collectionLoader: @escaping @Sendable () async -> [RuleCollection]) {
@@ -56,7 +50,6 @@ public struct RulesFacade: Sendable {
         admission = nil
         self.collectionLoader = collectionLoader
         currentLeader = nil
-        configurationService = nil
     }
 
     /// Refuse a rule that would stop the config from generating when saved beside
@@ -81,15 +74,22 @@ public struct RulesFacade: Sendable {
         guard added.isEmpty else {
             throw CLICollectionConflictError(input: rule.input, conflicts: added, ruleName: rule.displayTitle)
         }
-        guard let configurationService, let leader else { return }
-        func generate(_ rules: [CustomRule]) async throws {
-            _ = try await configurationService.generateConfiguration(
-                ruleCollections: collections, customRules: rules, leaderKeyPreference: leader
-            )
+        // Only the rules are checked. Unrelated files that generation also reads,
+        // such as app keymaps, must not hide a problem with this rule.
+        guard let leader else { return }
+        func sequenceFailure(_ rules: [CustomRule]) -> (any Error)? {
+            do {
+                try KanataConfiguration.validateSequences(
+                    ConfigurationService.globalCollections(rules.asRuleCollections() + collections),
+                    leader: leader, appSpecificKeys: []
+                )
+                return nil
+            } catch { return error }
         }
-        do { try await generate(others + [rule]) } catch {
-            guard await (try? generate(others)) != nil else { return }
-            throw CLIUnusableRuleError(input: rule.input, reason: error.localizedDescription)
+        if let failure = sequenceFailure(others + [rule]),
+           sequenceFailure(others) == nil || KanataConfiguration.hasChord(using: leader, in: [rule].asRuleCollections())
+        {
+            throw CLIUnusableRuleError(input: rule.input, reason: failure.localizedDescription)
         }
     }
 

@@ -135,7 +135,7 @@ struct RuleAdd: AsyncParsableCommand, PreviewsChanges, Sendable {
             )
 
             if globals.dryRun {
-                let detail = CLIRuleDetail.dryRunPreview(
+                let requested = CLIRuleDetail.dryRunPreview(
                     input: input,
                     action: resolvedAction.isEmpty ? nil : resolvedAction,
                     behavior: resolvedBehavior,
@@ -144,12 +144,8 @@ struct RuleAdd: AsyncParsableCommand, PreviewsChanges, Sendable {
                     notes: notes,
                     targetLayer: layer
                 )
-                let wouldCreate = if case .skipped = result { false } else { true }
-                CLIOutput.write(DryRunOutput(wouldCreate: wouldCreate, rule: detail), context: ctx) {
-                    wouldCreate
-                        ? "Would create rule: \(input) → \(resolvedAction.displayName)"
-                        : "Would skip: '\(input)' is already in use"
-                }
+                let preview = Self.preview(of: result, requested: requested)
+                CLIOutput.write(preview, context: ctx) { preview.message }
                 return
             }
 
@@ -237,7 +233,27 @@ struct RuleAdd: AsyncParsableCommand, PreviewsChanges, Sendable {
     }
 }
 
-private struct DryRunOutput: Codable {
-    let wouldCreate: Bool
-    let rule: CLIRuleDetail
+extension RuleAdd {
+    struct DryRunOutput: Codable {
+        /// What a real run would do: create, replace, merge or skip.
+        let outcome: String
+        let wouldCreate: Bool
+        /// The rule as it would be saved, or the requested rule when skipped.
+        let rule: CLIRuleDetail
+
+        var message: String {
+            outcome == "skip"
+                ? "Would skip: '\(rule.input)' is already in use"
+                : "Would \(outcome) rule: \(rule.input) → \(rule.action.displayName)"
+        }
+    }
+
+    static func preview(of result: RuleAddResult, requested: CLIRuleDetail) -> DryRunOutput {
+        switch result {
+        case let .created(rule): DryRunOutput(outcome: "create", wouldCreate: true, rule: rule)
+        case let .replaced(rule): DryRunOutput(outcome: "replace", wouldCreate: false, rule: rule)
+        case let .merged(rule): DryRunOutput(outcome: "merge", wouldCreate: false, rule: rule)
+        case .skipped: DryRunOutput(outcome: "skip", wouldCreate: false, rule: requested)
+        }
+    }
 }

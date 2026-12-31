@@ -74,12 +74,11 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
             configDirectory: directory.path, ruleCollectionLoader: { [] }, customRuleLoader: { [] },
             reloadHandler: { true }
         )
-        let service = ConfigurationService(configDirectory: directory.path)
         let gate = ConfigurationOperationGate()
         try await gate.withOperation { permit in
             try await body(
                 RulesFacade(
-                    configDirectory: directory, service: service, gate: gate, permit: permit, currentLeader: { leader }
+                    configDirectory: directory, gate: gate, permit: permit, currentLeader: { leader }
                 ), config
             )
         }
@@ -306,10 +305,62 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
             }
             XCTAssertEqual(try Data(contentsOf: file), before)
         }
+        // An unrelated unreadable file must not hide the conflict.
+        try Data("not keymaps".utf8).write(to: fixture.directory.appendingPathComponent("AppKeymaps.json"))
+        do {
+            try await runEnsure(["space j", "z"], in: fixture.directory, leader: leader)
+            XCTFail("An unreadable app keymaps file hid the conflict")
+        } catch let error as ExitCode { XCTAssertEqual(error.rawValue, 4) }
+        XCTAssertEqual(try Data(contentsOf: file), before)
         // An unrelated rule is still accepted beside the same Sequences collection.
         try await runAdd(["f14", "a"], in: fixture.directory, leader: leader)
         let saved = await fixture.rules.loadRules()
         XCTAssertEqual(saved.map(\.input), ["f13", "f14"])
+    }
+
+    func testAddAndEnsureLeaveAnInterruptedDeviceChangeForKeyPath() async throws {
+        let fixture = try CLIStoreFixture()
+        defer { try? fixture.remove() }
+        try await fixture.collections.saveCollections([])
+        try await fixture.rules.saveRules([CustomRule(input: "f13", action: .keystroke(key: "a"))])
+        let file = await fixture.rules.persistenceURL
+        let before = try Data(contentsOf: file)
+        let journal = RecoverableRuleWrite.journalURL(fixture.directory, scope: .deviceRules)
+        let pending = Data("pending".utf8)
+        try pending.write(to: journal)
+        for run in [runAdd, runEnsure] {
+            do {
+                try await run(["f14", "a"], fixture.directory, .default)
+                XCTFail("Saved over an interrupted device change")
+            } catch { XCTAssertTrue(error.localizedDescription.contains("device change"), "\(error)") }
+            XCTAssertEqual(try Data(contentsOf: file), before)
+            XCTAssertEqual(try Data(contentsOf: journal), pending)
+        }
+    }
+
+    func testAddPreviewShowsTheRuleThatWouldBeSaved() async throws {
+        let fixture = try CLIStoreFixture()
+        defer { try? fixture.remove() }
+        try await fixture.collections.saveCollections([])
+        try await fixture.rules.saveRules([CustomRule(input: "a", action: .keystroke(key: "b"))])
+        let file = await fixture.rules.persistenceURL
+        let before = try Data(contentsOf: file)
+        let requested = CLIRuleDetail.dryRunPreview(
+            input: "a", action: .keystroke(key: "a"), behavior: tapHoldF().behavior,
+            shiftedOutput: nil, title: nil, notes: nil, targetLayer: nil
+        )
+        for (strategy, outcome, tap) in [(CLIConflictStrategy.merge, "merge", "b"), (.replace, "replace", "a"), (.skip, "skip", "a")] {
+            try await withRules(in: fixture.directory, leader: .default) { rules, _ in
+                let result = try await rules.addRule(
+                    input: "a", action: requested.action, behavior: requested.behavior, onConflict: strategy, dryRun: true
+                )
+                let preview = RuleAdd.preview(of: result, requested: requested)
+                XCTAssertEqual(preview.outcome, outcome)
+                XCTAssertFalse(preview.wouldCreate)
+                XCTAssertEqual(preview.rule.action, .keystroke(key: tap))
+            }
+            XCTAssertEqual(try Data(contentsOf: file), before)
+        }
     }
 
     func testAddAndEnsureLeaveAMalformedRulesFileAlone() async throws {

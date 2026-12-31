@@ -13,8 +13,7 @@ public struct CLIConfigurationOperation: Sendable {
 
     public var rules: RulesFacade {
         RulesFacade(
-            configDirectory: URL(fileURLWithPath: directory), service: service,
-            gate: service.operationGate, permit: permit,
+            configDirectory: URL(fileURLWithPath: directory), gate: service.operationGate, permit: permit,
             currentLeader: { [service] in await service.currentLeaderPreference }
         )
     }
