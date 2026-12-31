@@ -1255,6 +1255,21 @@ final class RuleCollectionsManagerTests: XCTestCase {
     }
 
     @MainActor
+    func testRemoveLayerLeavesBuiltInLayersAlone() async throws {
+        let (manager, _) = try await createTestManager()
+        await manager.replaceCollections([
+            RuleCollection(name: "Base", summary: "", category: .custom, mappings: [KeyMapping(input: "h", action: .keystroke(key: "left"))]),
+            RuleCollection(name: "Nav", summary: "", category: .custom, mappings: [], targetLayer: .navigation)
+        ])
+        let before = manager.ruleCollections
+        for name in ["base", "Nav", "launcher"] {
+            await manager.removeLayer(name)
+        }
+        XCTAssertEqual(manager.ruleCollections, before)
+        XCTAssertEqual(before.count, 2)
+    }
+
+    @MainActor
     func testRemoveLayer_caseInsensitive() async throws {
         let (manager, _) = try await createTestManager()
 

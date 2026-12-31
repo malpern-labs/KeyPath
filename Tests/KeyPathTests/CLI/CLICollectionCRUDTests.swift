@@ -94,6 +94,37 @@ final class CLICollectionCRUDTests: XCTestCase {
         XCTAssertFalse(dup?.isEnabled ?? true)
     }
 
+    func testADuplicateKeepsTheLayerAndSettings() async throws {
+        let original = RuleCollection(
+            name: "Original", summary: "s", category: .custom, mappings: [KeyMapping(input: "a", action: .keystroke(key: "b"))],
+            icon: "star", tags: ["t"], targetLayer: .custom("work"),
+            momentaryActivator: MomentaryActivator(input: "w", targetLayer: .custom("work")), activationHint: "h",
+            configuration: .table, windowKeyConvention: .vim
+        )
+        try await fixture.collections.saveCollections([original])
+        _ = try await facade.duplicateCollection(nameOrId: "Original", newName: "Original")
+        let copies = try await fixture.collections.loadCollectionsForEditing().filter { $0.name == "Original" }
+        XCTAssertEqual(copies.count, 2)
+        var expected = try XCTUnwrap(copies.first)
+        expected.isEnabled = false
+        func fields(_ collection: RuleCollection) throws -> NSDictionary {
+            var json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(collection)) as? [String: Any])
+            json["id"] = nil
+            return json as NSDictionary
+        }
+        XCTAssertEqual(try fields(XCTUnwrap(copies.last)), try fields(expected))
+    }
+
+    func testCollectionsThatKeyPathFindsByIDAreNotDuplicated() async throws {
+        try await fixture.collections.saveCollections(RuleCollectionCatalog().defaultCollections())
+        for id in [RuleCollectionIdentifier.neovimTerminal, RuleCollectionIdentifier.sequences, RuleCollectionIdentifier.chordGroups] {
+            do {
+                _ = try await facade.duplicateCollection(nameOrId: id.uuidString, newName: nil)
+                XCTFail("Duplicated \(id)")
+            } catch is CollectionNotCopyableError {}
+        }
+    }
+
     // MARK: - reorderCollection
 
     func testCollectionReorder() async throws {

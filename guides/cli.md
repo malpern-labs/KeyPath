@@ -90,9 +90,9 @@ keypath-cli service reload            # Hot-reload config without restart
 keypath-cli layer list                # List all layers
 keypath-cli layer current             # Show the active layer
 keypath-cli layer switch nav          # Switch to a layer
-keypath-cli layer create window       # Create a new layer
-keypath-cli layer rename nav arrow    # Rename a layer
-keypath-cli layer delete window       # Delete a layer and its rules
+keypath-cli layer create work         # Create a new layer
+keypath-cli layer rename work office  # Rename a layer you made
+keypath-cli layer delete office       # Delete a layer you made, and its rules
 ```
 
 ### Key remapping

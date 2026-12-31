@@ -217,12 +217,11 @@ struct OverlayDragHeader: View {
         self.onDeleteLayer = onDeleteLayer
     }
 
-    /// System layers that cannot be deleted
-    private static let systemLayers: Set<String> = ["base", "nav", "navigation", "launcher"]
+    // System layers that cannot be deleted
 
     /// Check if a layer is a system layer (cannot be deleted)
     func isSystemLayer(_ layer: String) -> Bool {
-        Self.systemLayers.contains(layer.lowercased())
+        LayerEdit.isBuiltIn(layer)
     }
 
     // MARK: - Layer Pill Timing Constants

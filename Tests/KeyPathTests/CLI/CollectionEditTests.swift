@@ -51,8 +51,6 @@ final class CollectionEditTests: XCTestCase {
             ("delete", { let done = try await $0.deleteCollection(nameOrId: "zz-none"); XCTAssertFalse(done) }),
             ("duplicate", { let copy = try await $0.duplicateCollection(nameOrId: "zz-none", newName: nil); XCTAssertNil(copy) }),
             ("reorder", { let done = try await $0.reorderCollection(nameOrId: "zz-none", position: 0); XCTAssertFalse(done) }),
-            ("delete layer", { let count = try await $0.deleteLayer(name: "zz-none"); XCTAssertEqual(count, 0) }),
-            ("rename layer", { let count = try await $0.renameLayer(oldName: "zz-none", newName: "x"); XCTAssertEqual(count, 0) }),
         ]
         for (name, run) in commands {
             let fixture = try CLIStoreFixture()
@@ -72,8 +70,6 @@ final class CollectionEditTests: XCTestCase {
             ("reorder", { _ = try await $0.reorderCollection(nameOrId: "Mine", position: 0) }),
             ("import", { [self] in _ = try await $0.importCollections([exported("x")]) }),
             ("create layer", { _ = try await $0.createLayer(name: "x") }),
-            ("delete layer", { _ = try await $0.deleteLayer(name: "work") }),
-            ("rename layer", { _ = try await $0.renameLayer(oldName: "work", newName: "x") })
         ]
         for (name, run) in commands {
             let fixture = try CLIStoreFixture()

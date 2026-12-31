@@ -480,26 +480,18 @@ extension RuleCollectionsManager {
     func removeLayer(_ layerName: String) async {
         await withRuleMutation(failure: ()) { [self] permit in
             guard let snapshot = await recoverAndSnapshotRuleState(mutationPermit: permit) else { return }
-            let normalizedName = layerName.lowercased()
-
-            // Remove collections targeting this layer
-            let collectionCount = ruleCollections.count
-            ruleCollections.removeAll { collection in
-                collection.targetLayer.kanataName.lowercased() == normalizedName
+            let removed: LayerEdit.Counts
+            do {
+                removed = try LayerEdit.remove(layerName, collections: &ruleCollections, rules: &customRules)
+            } catch {
+                AppLogger.shared.warn("⚠️ [RuleCollections] \(error.localizedDescription)")
+                return
             }
-            let removedCollections = collectionCount - ruleCollections.count
-
-            // Remove custom rules targeting this layer
-            let ruleCount = customRules.count
-            customRules.removeAll { rule in
-                rule.targetLayer.kanataName.lowercased() == normalizedName
-            }
-            let removedRules = ruleCount - customRules.count
 
             refreshLayerIndicatorState()
             guard await commitRuleMutation(snapshot: snapshot, mutationPermit: permit) else { return }
 
-            AppLogger.shared.log("🗑️ [RuleCollections] Removed layer '\(layerName)': \(removedCollections) collections, \(removedRules) rules")
+            AppLogger.shared.log("🗑️ [RuleCollections] Removed layer '\(layerName)': \(removed.collections) collections, \(removed.rules) rules")
         }
     }
 

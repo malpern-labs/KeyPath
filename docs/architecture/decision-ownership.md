@@ -80,8 +80,8 @@ write private to the transaction. Try to bypass it from a second caller.
 If the compiler still permits that bypass, extend the test to catch it in
 the same PR. Count the old calls and test the new boundary separately.
 
-The rule, collection and layer commands work this way, except turning a collection on or off, which
-saves through the app's RuleCollectionsManager. Each of the others runs through `edit` in
+The rule, collection and layer commands work this way, except turning a collection on or off and
+deleting or renaming a layer, which save through the app's RuleCollectionsManager. Each of the others runs through `edit` in
 [RulesFacade](../../Sources/KeyPathRulesCore/RulesFacade.swift) or
 [CollectionsFacade](../../Sources/KeyPathRulesCore/CollectionsFacade.swift), and only that file can make the
 `CheckedEdit` that the store's `commit` accepts. A caller in another file does not compile, and a test

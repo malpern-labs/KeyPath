@@ -5,8 +5,7 @@ import KeyPathRulesCore
 extension MapperViewModel {
     // MARK: - Layer Management
 
-    /// System layers that cannot be deleted
-    private static let systemLayers: Set<String> = ["base", "nav", "navigation"]
+    // System layers that cannot be deleted
 
     /// Get list of available layers (system + custom).
     /// Uses cached layer names refreshed from Kanata + rule collections.
@@ -47,8 +46,8 @@ extension MapperViewModel {
 
         // Sort with system layers first, then alphabetically
         return layers.sorted { lhs, rhs in
-            let lhsSystem = Self.systemLayers.contains(lhs.lowercased())
-            let rhsSystem = Self.systemLayers.contains(rhs.lowercased())
+            let lhsSystem = LayerEdit.isBuiltIn(lhs)
+            let rhsSystem = LayerEdit.isBuiltIn(rhs)
             if lhsSystem != rhsSystem { return lhsSystem }
             return lhs < rhs
         }
@@ -56,7 +55,7 @@ extension MapperViewModel {
 
     /// Check if a layer is a system layer (cannot be deleted)
     func isSystemLayer(_ layer: String) -> Bool {
-        Self.systemLayers.contains(layer.lowercased())
+        LayerEdit.isBuiltIn(layer)
     }
 
     /// Create a new layer with persistence and Leader key activator

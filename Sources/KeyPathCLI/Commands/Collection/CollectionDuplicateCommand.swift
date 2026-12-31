@@ -32,6 +32,10 @@ struct CollectionDuplicate: AsyncParsableCommand {
             CLIOutput.write(collection, context: ctx) {
                 "Duplicated as: \(collection.name) (id: \(collection.id))"
             }
+        } catch let error as CollectionNotCopyableError {
+            let cliError = CLIError.validation(error.localizedDescription)
+            CLIOutput.writeError(cliError, context: ctx)
+            throw cliError.code.exitCode
         } catch let error as AmbiguousCollectionMatch {
             let cliError = CLIError.ambiguous(error.description, matches: error.matches.map { "\($0.name) (\($0.id))" })
             CLIOutput.writeError(cliError, context: ctx)

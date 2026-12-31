@@ -121,13 +121,27 @@ public struct CollectionsFacade: Sendable {
             guard let index = try resolveCollectionIndex(nameOrId: nameOrId, in: collections) else {
                 return .leave(nil)
             }
-            var duplicate = collections[index]
-            duplicate = RuleCollection(
-                name: newName ?? "\(duplicate.name) (Copy)",
-                summary: duplicate.summary,
-                category: duplicate.category,
-                mappings: duplicate.mappings,
-                isEnabled: false
+            let original = collections[index]
+            // KeyPath finds these by ID, so a copy would not behave like the original.
+            guard ![RuleCollectionIdentifier.neovimTerminal, RuleCollectionIdentifier.sequences, RuleCollectionIdentifier.chordGroups]
+                .contains(original.id)
+            else { throw CollectionNotCopyableError(name: original.name) }
+            // Everything except its identity and its owner, or the copy lands on Base.
+            let duplicate = RuleCollection(
+                name: newName ?? "\(original.name) (Copy)",
+                summary: original.summary,
+                category: original.category,
+                mappings: original.mappings,
+                isEnabled: false,
+                icon: original.icon,
+                tags: original.tags,
+                targetLayer: original.targetLayer,
+                momentaryActivator: original.momentaryActivator,
+                activationHint: original.activationHint,
+                configuration: original.configuration,
+                windowKeyConvention: original.windowKeyConvention,
+                windowSnappingActivationMode: original.windowSnappingActivationMode,
+                functionKeyMode: original.functionKeyMode
             )
             collections.insert(duplicate, at: index + 1)
             return .save(CLIRuleCollection(from: duplicate))
@@ -310,31 +324,6 @@ public struct CollectionsFacade: Sendable {
         }
     }
 
-    public func deleteLayer(name: String) async throws -> Int {
-        try await edit { collections in
-            let targetName = Self.parseLayer(name).kanataName
-            let before = collections.count
-            collections.removeAll { $0.targetLayer.kanataName == targetName }
-            let removed = before - collections.count
-            return removed > 0 ? .save(removed) : .leave(removed)
-        }
-    }
-
-    public func renameLayer(oldName: String, newName: String) async throws -> Int {
-        try await edit { collections in
-            let oldLayerName = Self.parseLayer(oldName).kanataName
-            let newLayer = Self.parseLayer(newName)
-            var updated = 0
-            for i in collections.indices {
-                if collections[i].targetLayer.kanataName == oldLayerName {
-                    collections[i].targetLayer = newLayer
-                    updated += 1
-                }
-            }
-            return updated > 0 ? .save(updated) : .leave(updated)
-        }
-    }
-
     // MARK: - Helpers
 
     public func resolveCollectionIndex(nameOrId: String, in collections: [RuleCollection]) throws -> Int? {
@@ -347,6 +336,13 @@ public struct CollectionsFacade: Sendable {
         case "nav", "navigation": .navigation
         default: .custom(name)
         }
+    }
+}
+
+public struct CollectionNotCopyableError: LocalizedError, Sendable {
+    public let name: String
+    public var errorDescription: String? {
+        "'\(name)' can't be duplicated: KeyPath supports only one of it."
     }
 }
 
