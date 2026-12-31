@@ -39,6 +39,27 @@ final class OverlayKeyFaceTests: XCTestCase {
         }
     }
 
+    /// Holding a layer, a key it doesn't use shows what it does on Base, drawn as unused.
+    @MainActor func testAnUnusedKeyShowsItsBaseRule() {
+        var info = LayerKeyInfo(displayLabel: "h", outputKey: "h", outputKeyCode: 4, isTransparent: true, isLayerSwitch: false)
+        info.baseRule = [.mapped(displayLabel: "B", outputKey: "b", outputKeyCode: 11)]
+        var source = OverlayKeyFaceSource(layout: .macBookUS, keymap: .qwertyUS, includeKeymapPunctuation: false)
+        source.layerKeyMap = [4: info]
+        source.context = .init(layerName: "nav", unmappedStyle: .faded)
+        let face = source.face(for: h)
+        XCTAssertEqual(face.label(isPressed: false, holdLabel: nil), "B")
+        XCTAssertTrue(face.isVisuallyUnmapped)
+        XCTAssertFalse(face.hasLayerMapping)
+        XCTAssertEqual(face.restingOpacity(isDarkMode: true), 0.3)
+
+        // Clicking it to edit still says this layer has nothing on the key.
+        var keyboard = OverlayKeyboardView(layout: .macBookUS, keymap: .qwertyUS, includeKeymapPunctuation: false)
+        keyboard.layerKeyMap = [4: info]
+        var clicked: LayerKeyInfo?
+        keyboard.reportingThisLayer { clicked = $1 }?(h, info.shown)
+        XCTAssertEqual(clicked, info)
+    }
+
     func testPrototypeLooksForUnusedKeys() {
         let cases: [(UnmappedLayerKeyStyle, OverlayKeyFace.Route, OverlayKeyFace.Fill, Double)] = [
             (.baseLayer, .base, .alpha, 1),

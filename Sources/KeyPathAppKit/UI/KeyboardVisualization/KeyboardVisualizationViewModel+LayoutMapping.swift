@@ -284,8 +284,16 @@ extension KeyboardVisualizationViewModel {
 
                 let customRules = await CustomRulesStore.shared.loadRules()
                 AppLogger.shared.info("🗺️ [KeyboardViz] Augmenting '\(targetLayerName)' with \(customRules.count) custom rules and \(scopedRuleCollections.count) collections")
+                let base: [UInt16: LayerKeyInfo]? = if LayerMappingBuilder.reachesBase(
+                    from: targetLayerName, configPath: configPath, customRules: customRules, ruleCollections: scopedRuleCollections
+                ) {
+                    try await layerKeyMapper.getMapping(
+                        for: "base", configPath: configPath, layout: layout, collections: scopedRuleCollections,
+                        cacheKeySuffix: "neovim-scope-\(isApprovedNeovimTerminal ? "approved" : "fallback")"
+                    ).mapping
+                } else { nil }
                 mapping = await LayerMappingBuilder.overlayMapping(
-                    from: mapping, customRules: customRules, ruleCollections: scopedRuleCollections,
+                    from: mapping, base: base, customRules: customRules, ruleCollections: scopedRuleCollections,
                     layer: targetLayerName, menu: WindowManagerMenuService.shared.menu,
                     appOverrides: currentAppOverrides()
                 )
@@ -392,11 +400,16 @@ extension KeyboardVisualizationViewModel {
             // Finish each one the way the async rebuild does, so the first view matches it.
             let customRules = await CustomRulesStore.shared.loadRules()
             var localCache: [String: [UInt16: LayerKeyInfo]] = [:]
+            let base = await layerKeyMapper.getCachedMapping(for: "base")
             for layer in layerNames {
                 if let mapping = await layerKeyMapper.getCachedMapping(for: layer) {
+                    let reachesBase = LayerMappingBuilder.reachesBase(
+                        from: layer, configPath: configPath, customRules: customRules, ruleCollections: enabledCollections
+                    )
                     // The app in front can change before this is shown, so leave its rules out.
                     localCache[layer] = LayerMappingBuilder.overlayMapping(
-                        from: mapping, customRules: customRules, ruleCollections: enabledCollections,
+                        from: mapping, base: reachesBase ? base : nil,
+                        customRules: customRules, ruleCollections: enabledCollections,
                         layer: layer, menu: WindowManagerMenuService.shared.menu
                     )
                 }

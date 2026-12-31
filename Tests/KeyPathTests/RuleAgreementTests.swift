@@ -197,8 +197,7 @@ final class RuleAgreementTests: KeyPathTestCase {
     }
 
     /// While the Leader is held, a key with nothing on that layer does what it does on Base.
-    /// Known difference: the overlay tries each layer by itself, so it labels such a key as plain.
-    /// When the last check fails, the overlay is right: make it expect "b".
+    /// The overlay shows that too, but still as a key this layer doesn't use.
     func testAKeyWithNothingOnTheLayerKeepsItsBaseRule() async throws {
         let setup = Setup(name: "fall through", rules: [
             Self.rule("Nav", "h", "c", layer: .navigation), Self.rule("Base", "j", "b", shifted: "x"),
@@ -213,10 +212,99 @@ final class RuleAgreementTests: KeyPathTestCase {
         let mapper = try LayerKeyMapper(simulatorService: .forTesting(simulatorPath: SimulatorFixture.requirePath()), simulatorEnabled: { true })
         let simulated = try await mapper.getMapping(for: "nav", configPath: manager.configurationService.configurationPath,
                                                     layout: .macBookUS, collections: []).mapping
-        let overlay = LayerMappingBuilder.overlayMapping(from: simulated, customRules: manager.customRules, ruleCollections: [], layer: "nav")
-        XCTAssertEqual(overlay[38]?.customShiftLabel, KeyDisplayFormatter.format("x"))
+        let path = manager.configurationService.configurationPath
+        let base = try await mapper.getMapping(for: "base", configPath: path, layout: .macBookUS, collections: []).mapping
+        let overlay = LayerMappingBuilder.overlayMapping(
+            from: simulated, base: base, customRules: manager.customRules, ruleCollections: [], layer: "nav"
+        )
+        XCTAssertTrue(LayerMappingBuilder.reachesBase(from: "nav", configPath: path, customRules: manager.customRules, ruleCollections: []))
+        XCTAssertEqual(overlay[38]?.shown.outputKey, "b")
+        XCTAssertEqual(overlay[38]?.shown.customShiftLabel, KeyDisplayFormatter.format("x"))
+        XCTAssertEqual(overlay[4]?.shown.outputKey, "c", "the Nav rule replaces the Base one")
+        XCTAssertEqual(overlay[40]?.baseRule, [], "a key with no rule anywhere looks as it did")
         XCTAssertNil(overlay[4]?.customShiftLabel, "the Nav rule replaces the Base one")
-        XCTAssertEqual(overlay[38]?.outputKeyCode, 38)
+        XCTAssertNil(LayerMappingBuilder.buildRemapOutputMap(from: overlay)[38], "J still has no rule on this layer")
+
+        // A layer that is switched to cannot reach Base, so J types itself there.
+        let switched = LayerMappingBuilder.overlayMapping(
+            from: simulated, customRules: manager.customRules, ruleCollections: [], layer: "nav"
+        )
+        XCTAssertEqual(switched[38]?.shown.outputKeyCode, 38)
+        XCTAssertNil(switched[38]?.shown.customShiftLabel)
+    }
+
+    /// A rule that switches to a layer leaves Base out of reach. This checks the engine agrees.
+    func testAKeyWithNothingOnALayerThatWasSwitchedToTypesItself() async throws {
+        let setup = Setup(name: "switched", rules: [
+            CustomRule(title: "Go", input: "g", action: .activateLayer(name: "nav")),
+            Self.rule("Nav", "h", "c", layer: .navigation), Self.rule("Base", "j", "b")
+        ], asks: [])
+        let manager = try await save(setup)
+        let typed = try await pressed("d:g t:50 u:g t:50 d:j t:50 u:j t:250", manager: manager)
+        XCTAssertEqual(typed.last, "j")
+        XCTAssertFalse(LayerMappingBuilder.reachesBase(
+            from: "nav", configPath: manager.configurationService.configurationPath,
+            customRules: manager.customRules, ruleCollections: []
+        ))
+    }
+
+    /// With a Caps Lock rule, every layer spells out the Base rules, even one that was switched to.
+    func testAKeyWithNothingOnTheLayerBesideACapsLockRule() async throws {
+        let setup = Setup(name: "caps", rules: [
+            Self.rule("Caps", "caps", "esc"), CustomRule(title: "Go", input: "g", action: .activateLayer(name: "nav")),
+            Self.rule("Nav", "h", "c", layer: .navigation), Self.rule("Base", "j", "b", shifted: "x")
+        ], asks: [])
+        let manager = try await save(setup)
+        let typed = try await pressed("d:g t:50 u:g t:50 d:j t:50 u:j t:250", manager: manager)
+        XCTAssertEqual(typed.last, "b")
+
+        let path = manager.configurationService.configurationPath
+        XCTAssertTrue(LayerMappingBuilder.reachesBase(from: "nav", configPath: path, customRules: manager.customRules, ruleCollections: []))
+        let mapper = try LayerKeyMapper(simulatorService: .forTesting(simulatorPath: SimulatorFixture.requirePath()), simulatorEnabled: { true })
+        let base = try await mapper.getMapping(for: "base", configPath: path, layout: .macBookUS, collections: []).mapping
+        let nav = try await mapper.getMapping(for: "nav", configPath: path, layout: .macBookUS, collections: []).mapping
+        let overlay = LayerMappingBuilder.overlayMapping(
+            from: nav, base: base, customRules: manager.customRules, ruleCollections: [], layer: "nav"
+        )
+        XCTAssertEqual(overlay[38]?.isTransparent, true, "J has no rule on this layer")
+        XCTAssertEqual(overlay[38]?.shown.outputKey, "b")
+        XCTAssertEqual(overlay[38]?.shown.customShiftLabel, KeyDisplayFormatter.format("x"))
+        XCTAssertEqual(overlay[4]?.baseRule, [])
+        XCTAssertEqual(overlay[4]?.shown.outputKey, "c")
+    }
+
+    func testAnAppRuleCanSwitchToALayer() async throws {
+        let app = AppKeymap(bundleIdentifier: "test.agreement", displayName: "Agreement",
+                            overrides: [AppKeyOverride(inputKey: "g", action: .rawKanata("(layer-switch nav)"))])
+        let manager = try await save(Setup(name: "app switch", rules: [
+            Self.rule("Nav", "h", "c", layer: .navigation), Self.rule("Base", "j", "b")
+        ], apps: [app], asks: []))
+        XCTAssertFalse(LayerMappingBuilder.reachesBase(
+            from: "nav", configPath: manager.configurationService.configurationPath,
+            customRules: manager.customRules, ruleCollections: []
+        ))
+    }
+
+    /// A layer opened from another layer tries that layer's rules before Base.
+    func testAKeyWithNothingOnALayerOpenedFromAnotherLayer() async throws {
+        for action in ["layer-while-held", "layer-toggle"] {
+            try await checkALayerOpenedFromNavigation(with: action)
+        }
+    }
+
+    private func checkALayerOpenedFromNavigation(with action: String) async throws {
+        let win = RuleCollectionLayer.custom("win")
+        let setup = Setup(name: "nested", rules: [
+            CustomRule(title: "Open", input: "w", action: .rawKanata("(\(action) win)"), targetLayer: .navigation),
+            Self.rule("Win", "h", "c", layer: win), Self.rule("Nav", "j", "x", layer: .navigation), Self.rule("Base", "j", "b")
+        ], asks: [])
+        let manager = try await save(setup, leader: LeaderKeyPreference(key: "space", targetLayer: .navigation, enabled: true))
+        let typed = try await pressed("d:spc t:400 d:w t:50 d:j t:50 u:j t:50 u:w t:50 u:spc t:250", manager: manager)
+        XCTAssertEqual(typed.last, "x")
+        XCTAssertFalse(LayerMappingBuilder.reachesBase(
+            from: "win", configPath: manager.configurationService.configurationPath,
+            customRules: manager.customRules, ruleCollections: []
+        ))
     }
 
     func testTheLeader() async throws {

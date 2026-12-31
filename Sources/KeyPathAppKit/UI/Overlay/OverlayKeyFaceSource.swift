@@ -31,7 +31,7 @@ struct OverlayKeyFaceSource {
 
     func face(for key: PhysicalKey) -> OverlayKeyFace {
         let baseLabel = baseLabel(for: key)
-        let info = layerKeyMap[key.keyCode]
+        let info = layerKeyMap[key.keyCode]?.shown
         let homeRowModSubtitle = OverlayKeyFace.homeRowModSubtitle(for: info, key: key, context: context)
 
         // Look up the launcher mapping by kanata name first (handles special keys
