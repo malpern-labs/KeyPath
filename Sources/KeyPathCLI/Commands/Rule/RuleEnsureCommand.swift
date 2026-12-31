@@ -52,8 +52,7 @@ struct RuleEnsure: AsyncParsableCommand, PreviewsChanges, Sendable {
             }
             let spec = EnsureSpec(input: input, output: output, hold: hold, timeout: tapTimeout)
             try await config.recoverInterruptedWrite(dryRun: globals.dryRun)
-            let found = try await checkConflicts([spec], facade: facade)
-            let result = try await ensureOne(spec: spec, existing: found[0], facade: facade, dryRun: globals.dryRun)
+            let result = try await ensure([spec], facade: facade)[0]
 
             CLIOutput.write(result, context: ctx) {
                 switch result.action {
@@ -99,12 +98,7 @@ struct RuleEnsure: AsyncParsableCommand, PreviewsChanges, Sendable {
         }
 
         try await config.recoverInterruptedWrite(dryRun: globals.dryRun)
-        let found = try await checkConflicts(specs, facade: facade)
-        var results: [CLIEnsureResult] = []
-        for (spec, existing) in zip(specs, found) {
-            let result = try await ensureOne(spec: spec, existing: existing, facade: facade, dryRun: globals.dryRun)
-            results.append(result)
-        }
+        let results = try await ensure(specs, facade: facade)
 
         let batchResult = CLIBatchEnsureResult(
             total: results.count,
@@ -136,39 +130,18 @@ struct RuleEnsure: AsyncParsableCommand, PreviewsChanges, Sendable {
         }
     }
 
-    /// The command holds the directory permit through the last write. Check the
-    /// entire batch first so a later conflict cannot leave a prefix saved.
-    private func checkConflicts(_ specs: [EnsureSpec], facade: RulesFacade) async throws -> [CLIRuleDetail?] {
-        try await reportingRuleConflicts(context: globals.outputContext) {
-            try await facade.requireGeneratable(inOrder: specs.map(\.rule))
+    private func ensure(_ specs: [EnsureSpec], facade: RulesFacade) async throws -> [CLIEnsureResult] {
+        let outcomes = try await reportingRuleConflicts(context: globals.outputContext) {
+            try await facade.ensureRules(specs.map(\.rule), dryRun: globals.dryRun)
         }
-    }
-
-    /// `existing` is the rule this row finds on its key, after any earlier rows.
-    private func ensureOne(
-        spec: EnsureSpec, existing: CLIRuleDetail?, facade: RulesFacade, dryRun: Bool
-    ) async throws -> CLIEnsureResult {
-        let isSaved = existing.map { RulesFacade.isAlreadySaved(spec.rule, as: $0) } ?? false
-        if isSaved, existing?.isEnabled == true {
-            return CLIEnsureResult(input: spec.input, output: spec.output, action: "unchanged")
-        }
-
-        if dryRun {
-            let action = existing != nil ? "would-update" : "would-create"
+        return zip(specs, outcomes).map { spec, outcome in
+            let action = switch outcome {
+            case .unchanged: "unchanged"
+            case .created: globals.dryRun ? "would-create" : "created"
+            case .updated: globals.dryRun ? "would-update" : "updated"
+            }
             return CLIEnsureResult(input: spec.input, output: spec.output, action: action)
         }
-
-        if isSaved {
-            // Turning it on keeps its notes, device overrides and pack.
-            _ = try await facade.enableRule(input: spec.input)
-        } else if let hold = spec.hold {
-            _ = try await facade.addTapHoldRemap(input: spec.input, tap: spec.output, hold: hold, timeout: spec.timeout)
-        } else {
-            _ = try await facade.addSimpleRemap(input: spec.input, output: spec.output)
-        }
-
-        let action = existing != nil ? "updated" : "created"
-        return CLIEnsureResult(input: spec.input, output: spec.output, action: action)
     }
 }
 

@@ -135,35 +135,32 @@ public struct RulesFacade: Sendable {
         try await requireGeneratable(rule, beside: others)
     }
 
-    /// Check rules that will be saved one at a time. Each row is checked against
-    /// the rules as they stand when it is written. `rule ensure` keeps a saved rule that
-    /// already does this and only turns it on, so that one is checked as saved.
-    /// Returns the rule each row finds on its key, or nil if the key is free.
-    package func requireGeneratable(inOrder rules: [CustomRule]) async throws -> [CLIRuleDetail?] {
-        var saved = try await store.loadForMutation()
-        var found: [CLIRuleDetail?] = []
-        for rule in rules {
-            let book = RuleBook(saved)
-            if let index = book.index(of: rule.input) {
-                let detail = CLIRuleDetail(from: saved[index])
-                if Self.isAlreadySaved(rule, as: detail) {
-                    found.append(detail)
-                    saved[index].isEnabled = true
-                    try await requireGeneratable(at: index, in: saved)
+    /// Make each rule from `remapRule` the one its key uses, then save them all at once.
+    /// If one row is refused, nothing is saved. A rule that already does this stays as
+    /// it is and is only turned on. Each row is checked beside the rows before it.
+    package func ensureRules(_ wanted: [CustomRule], dryRun: Bool = false) async throws -> [RuleEnsureOutcome] {
+        try await edit(dryRun: dryRun) { rules in
+            var outcomes: [RuleEnsureOutcome] = []
+            for rule in wanted {
+                let book = RuleBook(rules)
+                if let index = book.index(of: rule.input), Self.isAlreadySaved(rule, as: CLIRuleDetail(from: rules[index])) {
+                    outcomes.append(rules[index].isEnabled ? .unchanged : .updated)
+                    rules[index].isEnabled = true
+                    try await requireGeneratable(at: index, in: rules)
                     continue
                 }
+                // A new row replaces only the rule on its own layer.
+                let others = book.removing(rule.input, on: rule.targetLayer)
+                outcomes.append(others.count == rules.count ? .created : .updated)
+                try await requireGeneratable(rule, beside: others)
+                rules = others + [rule]
             }
-            // A new row replaces only the rule on its own layer.
-            found.append(book.rule(for: rule.input, layer: rule.targetLayer).map(CLIRuleDetail.init(from:)))
-            saved = book.removing(rule.input, on: rule.targetLayer)
-            try await requireGeneratable(rule, beside: saved)
-            saved.append(rule)
+            return outcomes
         }
-        return found
     }
 
     /// Whether `existing`, once turned on, does what `rule`, made by `remapRule`, asks for.
-    package static func isAlreadySaved(_ rule: CustomRule, as existing: CLIRuleDetail) -> Bool {
+    private static func isAlreadySaved(_ rule: CustomRule, as existing: CLIRuleDetail) -> Bool {
         guard existing.action.outputString == rule.action.outputString else { return false }
         guard case let .dualRole(wanted) = rule.behavior else { return existing.behavior == nil }
         guard case let .dualRole(current) = existing.behavior else { return false }
@@ -172,17 +169,35 @@ public struct RulesFacade: Sendable {
             && current.holdActionString == wanted.holdActionString && current.tapTimeout == wanted.tapTimeout
     }
 
-    private func withMutation<Result: Sendable>(
-        _ body: @Sendable () async throws -> Result
-    ) async throws -> Result {
-        if let admission {
-            return try await admission.gate.withOperation(using: admission.permit) { _ in
-                try await body()
-            }
+    /// A checked change to the custom rules. Only `edit` below can make one, and
+    /// the store's `commit` accepts nothing else, so commands cannot save another way.
+    struct CheckedEdit: Sendable {
+        let rules: [CustomRule]
+        /// The file the change was checked against, or nil if there was none.
+        let original: Data?
+
+        fileprivate init(rules: [CustomRule], original: Data?) {
+            self.rules = rules
+            self.original = original
         }
+    }
+
+    /// Every command that changes custom rules goes through here: one permit, one
+    /// read, one save. If `plan` throws, nothing is saved.
+    private func edit<Result: Sendable>(
+        dryRun: Bool = false, _ plan: @Sendable (inout [CustomRule]) async throws -> Result
+    ) async throws -> Result {
         let directory = await store.persistenceURL.deletingLastPathComponent()
-        let gate = ConfigurationOperationGate(configurationDirectory: directory)
-        return try await gate.withOperation { _ in try await body() }
+        let gate = admission?.gate ?? ConfigurationOperationGate(configurationDirectory: directory)
+        return try await gate.withOperation(using: admission?.permit) { _ in
+            let (saved, original) = try await store.snapshotForEditing()
+            var rules = saved
+            let result = try await plan(&rules)
+            if !dryRun, rules != saved {
+                try await store.commit(CheckedEdit(rules: rules, original: original))
+            }
+            return result
+        }
     }
 
     public func loadCustomRules() async -> [CLICustomRule] {
@@ -205,8 +220,7 @@ public struct RulesFacade: Sendable {
         }
     }
 
-    /// The rule `addSimpleRemap` and `addTapHoldRemap` save, so a check made
-    /// before the write sees the same behavior.
+    /// The rule that `rule ensure` asks for.
     package static func remapRule(input: String, output: String, hold: String? = nil, timeout: Int = 200) -> CustomRule {
         CustomRule(
             input: input,
@@ -217,28 +231,6 @@ public struct RulesFacade: Sendable {
                 tapTimeout: timeout
             )) }
         )
-    }
-
-    @discardableResult
-    public func addSimpleRemap(input: String, output: String) async throws -> Bool {
-        try await withMutation {
-            let rules = try await store.loadForMutation()
-            let remap = Self.remapRule(input: input, output: output)
-            let others = RuleBook(rules).removing(input, on: remap.targetLayer)
-            try await store.saveRules(others + [remap])
-            return others.count != rules.count
-        }
-    }
-
-    @discardableResult
-    public func addTapHoldRemap(input: String, tap: String, hold: String, timeout: Int = 200) async throws -> Bool {
-        try await withMutation {
-            let rules = try await store.loadForMutation()
-            let remap = Self.remapRule(input: input, output: tap, hold: hold, timeout: timeout)
-            let others = RuleBook(rules).removing(input, on: remap.targetLayer)
-            try await store.saveRules(others + [remap])
-            return others.count != rules.count
-        }
     }
 
     public func addRule(
@@ -253,8 +245,7 @@ public struct RulesFacade: Sendable {
         onConflict: CLIConflictStrategy = .fail,
         dryRun: Bool = false
     ) async throws -> RuleAddResult {
-        try await withMutation {
-            var rules = try await store.loadForMutation()
+        try await edit(dryRun: dryRun) { rules in
             let layer: RuleCollectionLayer = if let targetLayer {
                 Self.parseLayer(targetLayer)
             } else {
@@ -275,7 +266,6 @@ public struct RulesFacade: Sendable {
                     let merged = try Self.mergeRules(existing: existing, newAction: action, newBehavior: behavior)
                     rules[existingIndex] = merged
                     try await requireGeneratable(at: existingIndex, in: rules)
-                    if !dryRun { try await store.saveRules(rules) }
                     return .merged(CLIRuleDetail(from: merged))
                 }
             }
@@ -304,8 +294,6 @@ public struct RulesFacade: Sendable {
             }
 
             rules.append(rule)
-            if !dryRun { try await store.saveRules(rules) }
-
             let detail = CLIRuleDetail(from: rule)
             return existingIndex != nil ? .replaced(detail) : .created(detail)
         }
@@ -321,35 +309,31 @@ public struct RulesFacade: Sendable {
 
     /// Removes the rule that `showRule` returns, and any other rule for the key on that layer.
     public func removeRemap(input: String) async throws -> Bool {
-        try await withMutation {
-            let book = try await RuleBook(store.loadForMutation())
+        try await edit { rules in
+            let book = RuleBook(rules)
             guard let shown = book.rule(for: input) else { return false }
-            try await store.saveRules(book.removing(input, on: shown.targetLayer))
+            rules = book.removing(input, on: shown.targetLayer)
             return true
         }
     }
 
     public func enableRule(input: String) async throws -> String? {
-        try await withMutation {
-            var rules = try await store.loadForMutation()
+        try await edit { rules in
             guard let index = RuleBook(rules).index(of: input) else {
                 return nil
             }
             rules[index].isEnabled = true
             try await requireGeneratable(at: index, in: rules)
-            try await store.saveRules(rules)
             return rules[index].displayTitle
         }
     }
 
     public func disableRule(input: String) async throws -> String? {
-        try await withMutation {
-            var rules = try await store.loadForMutation()
+        try await edit { rules in
             guard let index = RuleBook(rules).index(of: input) else {
                 return nil
             }
             rules[index].isEnabled = false
-            try await store.saveRules(rules)
             return rules[index].displayTitle
         }
     }
@@ -417,6 +401,21 @@ public struct RulesFacade: Sendable {
 }
 
 // MARK: - Rule Types
+
+package enum RuleEnsureOutcome: String, Sendable {
+    case unchanged, created, updated
+}
+
+/// Another program saved the rules while a command was checking its change.
+public struct RulesChangedDuringEditError: LocalizedError, CustomStringConvertible {
+    public var description: String {
+        "The custom rules changed while this command was running. Nothing was saved. Run it again."
+    }
+
+    public var errorDescription: String? {
+        description
+    }
+}
 
 public struct CLICustomRule: Codable, Sendable {
     public let input: String

@@ -67,8 +67,8 @@ package actor ConfigurationOperationGate {
         var path = canonical.path.precomposedStringWithCanonicalMapping
         if caseSensitive == false { path = path.lowercased() }
         let key = SHA256.hash(data: Data(path.utf8)).map { String(format: "%02x", $0) }.joined()
-        return FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/KeyPath/ConfigurationLocks", isDirectory: true)
+        return AppPaths.applicationSupportDirectory
+            .appendingPathComponent("ConfigurationLocks", isDirectory: true)
             .appendingPathComponent("\(key).lock")
     }
 

@@ -242,7 +242,7 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
         try await fixture.rules.saveRules([CustomRule(input: "f13", action: .keystroke(key: "a"))])
         let file = await fixture.rules.persistenceURL
         let before = try Data(contentsOf: file)
-        // The second row replaces the first, but the first is still written before it.
+        // Every row must be valid by itself, even one that a later row replaces.
         let batch = fixture.directory.appendingPathComponent("rows.json")
         try Data(#"[{"input":"caps_lock","output":"a","hold":"lsft","timeout":200},{"input":"caps_lock","output":"z","timeout":200}]"#.utf8)
             .write(to: batch)
@@ -472,8 +472,8 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
         try Data(#"[{"input":"a","output":"b","timeout":200},{"input":"a","output":"c","timeout":200}]"#.utf8).write(to: batch)
         let rows = ["b", "c"].map { EnsureSpec(input: "a", output: $0).rule }
         try await withRules(in: fixture.directory, leader: .default) { rules, _ in
-            let found = try await rules.requireGeneratable(inOrder: rows)
-            XCTAssertEqual(found.map { $0?.action }, [.keystroke(key: "b"), .keystroke(key: "b")])
+            let outcomes = try await rules.ensureRules(rows, dryRun: true)
+            XCTAssertEqual(outcomes, [.unchanged, .updated])
         }
         try await runEnsure(["--from-file", batch.path], in: fixture.directory)
         let saved = await fixture.rules.loadRules()
@@ -699,8 +699,8 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
         try await fixture.collections.saveCollections([])
         let rows = ["b", "c", "c"].map { EnsureSpec(input: "a", output: $0).rule }
         try await withRules(in: fixture.directory, leader: .default) { rules, _ in
-            let found = try await rules.requireGeneratable(inOrder: rows)
-            XCTAssertEqual(found.map { $0?.action }, [nil, .keystroke(key: "b"), .keystroke(key: "c")])
+            let outcomes = try await rules.ensureRules(rows, dryRun: true)
+            XCTAssertEqual(outcomes, [.created, .updated, .unchanged])
         }
     }
 

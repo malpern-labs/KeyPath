@@ -61,10 +61,24 @@ package actor CustomRulesStore {
     }
 
     package func loadForMutation() throws -> [CustomRule] {
-        let data: Data
-        do { data = try Data(contentsOf: fileURL) }
-        catch let error as NSError where error.domain == NSCocoaErrorDomain && error.code == NSFileReadNoSuchFileError { return [] }
-        return try decoder.decode([CustomRule].self, from: data)
+        try snapshotForEditing().rules
+    }
+
+    private func currentData() throws -> Data? {
+        do { return try Data(contentsOf: fileURL) }
+        catch let error as NSError where error.domain == NSCocoaErrorDomain && error.code == NSFileReadNoSuchFileError { return nil }
+    }
+
+    /// The saved rules, and the exact file they came from.
+    func snapshotForEditing() throws -> (rules: [CustomRule], data: Data?) {
+        let data = try currentData()
+        return try (data.map { try decoder.decode([CustomRule].self, from: $0) } ?? [], data)
+    }
+
+    /// Saves a change only if the file is still the one it was checked against.
+    func commit(_ edit: RulesFacade.CheckedEdit) throws {
+        guard try currentData() == edit.original else { throw RulesChangedDuringEditError() }
+        try saveRules(edit.rules)
     }
 
     package func encodedRules(_ rules: [CustomRule]) throws -> Data {

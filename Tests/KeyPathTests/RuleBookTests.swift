@@ -1,6 +1,8 @@
+import ArgumentParser
 import Foundation
 @testable import KeyPathAppKit
-import KeyPathRulesCore
+@testable import KeyPathCLI
+@testable import KeyPathRulesCore
 @preconcurrency import XCTest
 
 /// The app and the command line must pick the same saved rule for a key.
@@ -41,8 +43,11 @@ final class RuleBookTests: XCTestCase {
             _ = try await RulesFacade(store: store).disableRule(input: "ralt")
             let on = try await store.loadForMutation().filter(\.isEnabled)
             XCTAssertEqual(on, [], "disable left the working rule on")
-            let found = try await RulesFacade(store: makeStore(rules)).requireGeneratable(inOrder: [RulesFacade.remapRule(input: "ralt", output: "f18")])
-            XCTAssertEqual(found.first??.title, "Live")
+            let ensured = try await makeStore(rules)
+            let outcome = try await RulesFacade(store: ensured).ensureRules([RulesFacade.remapRule(input: "ralt", output: "f18")])
+            XCTAssertEqual(outcome, [.unchanged])
+            let kept = try await ensured.loadForMutation()
+            XCTAssertEqual(kept.map(\.title), rules.map(\.title))
         }
         var named = live
         named.isEnabled = false
@@ -116,13 +121,45 @@ final class RuleBookTests: XCTestCase {
         XCTAssertEqual(enabled, ["Nav"])
     }
 
+    /// Another program can save the file while a command is checking its change.
+    func testACommandDoesNotSaveOverRulesThatChangedWhileItWasChecking() async throws {
+        let edits: [(String, @Sendable (RulesFacade) async throws -> Void)] = [
+            ("ensure", { try await $0.addSimpleRemap(input: "f14", output: "z") }),
+            ("add", { _ = try await $0.addRule(input: "f14", action: .keystroke(key: "z")) }),
+            ("enable", { _ = try await $0.enableRule(input: "f13") })
+        ]
+        for (name, edit) in edits {
+            let store = try await makeStore([CustomRule(input: "f13", action: .keystroke(key: "x"), isEnabled: false)])
+            let other = [CustomRule(input: "f15", action: .keystroke(key: "y"))]
+            let facade = RulesFacade(store: store, collectionLoader: {
+                try? await store.saveRules(other)
+                return []
+            })
+            do {
+                try await edit(facade)
+                XCTFail("\(name) saved over another program's change")
+            } catch is RulesChangedDuringEditError {}
+            let saved = try await store.loadForMutation()
+            XCTAssertEqual(saved.map(\.input), ["f15"], name)
+        }
+    }
+
+    func testAChangedFileIsReportedAsAConflict() throws {
+        let command = try RuleRemove.parse(["f13", "--quiet"])
+        for source in [command, nil] as [RuleRemove?] {
+            let reported = KeyPathCLI.reported(RulesChangedDuringEditError(), from: source)
+            XCTAssertEqual((reported as? ExitCode)?.rawValue, 4)
+        }
+        XCTAssertTrue(KeyPathCLI.reported(CancellationError(), from: command) is CancellationError)
+    }
+
     /// Ensure, add and remove act on one layer, so the same key keeps its rules on the others.
     func testCommandsLeaveOtherLayersAlone() async throws {
         let base = CustomRule(title: "Base", input: "f13", action: .keystroke(key: "y"))
         let onNav = CustomRule(title: "Nav", input: "f13", action: .keystroke(key: "x"), targetLayer: .navigation)
         let edits: [(String, @Sendable (RulesFacade) async throws -> Void)] = [
             ("ensure", { _ = try await $0.addSimpleRemap(input: "f13", output: "z") }),
-            ("ensure tap-hold", { _ = try await $0.addTapHoldRemap(input: "f13", tap: "z", hold: "lctl") }),
+            ("ensure tap-hold", { _ = try await $0.ensureRules([RulesFacade.remapRule(input: "f13", output: "z", hold: "lctl")]) }),
             ("add replace", { _ = try await $0.addRule(input: "f13", action: .keystroke(key: "z"), onConflict: .replace) }),
             ("remove", { _ = try await $0.removeRemap(input: "f13") })
         ]
