@@ -331,11 +331,7 @@ public struct CollectionsFacade: Sendable {
     }
 
     package static func parseLayer(_ name: String) -> RuleCollectionLayer {
-        switch name.lowercased() {
-        case "base": .base
-        case "nav", "navigation": .navigation
-        default: .custom(name)
-        }
+        RulesFacade.parseLayer(name)
     }
 }
 

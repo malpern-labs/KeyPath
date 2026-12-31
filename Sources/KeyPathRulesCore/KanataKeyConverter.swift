@@ -50,6 +50,30 @@ public enum KanataKeyConverter {
 
     /// Convert KeyPath input key to Kanata key format
     public static func convertToKanataKey(_ input: String) -> String {
+        if let known = knownKanataKey(input) { return known }
+        // Unknown key name - log warning and return as-is to avoid silent breakage.
+        // The downstream CLI validation (kanata --check) will catch this before save.
+        let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let prefix = modifierPrefix(of: trimmed) {
+            return prefix + convertToKanataKey(String(trimmed.dropFirst(prefix.count)))
+        }
+        AppLogger.shared.warnUnlessQuietTest(
+            "⚠️ [KanataKeyConverter] Unknown key name '\(trimmed)' - may not be valid kanata key",
+            file: #file,
+            function: #function,
+            line: #line
+        )
+        return trimmed.lowercased()
+    }
+
+    private static func modifierPrefix(of key: String) -> String? {
+        let uppercased = key.uppercased()
+        return ["M-S-", "C-S-", "A-S-", "M-", "A-", "C-", "S-"].first { uppercased.hasPrefix($0) }
+    }
+
+    /// The Kanata name, or nil for a name that is not known. It never logs, so it is
+    /// safe for keys as they are pressed.
+    package static func knownKanataKey(_ input: String) -> String? {
         let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
         let lowercased = trimmed.lowercased()
 
@@ -61,12 +85,8 @@ public enum KanataKeyConverter {
 
         // Canonicalize modified keys (e.g. M-right, A-bspc) to a stable uppercase prefix.
         // This prevents false "unknown key" warnings for valid modified actions.
-        let modifierPrefixes = ["M-S-", "C-S-", "A-S-", "M-", "A-", "C-", "S-"]
-        let uppercasedInput = trimmed.uppercased()
-        for prefix in modifierPrefixes where uppercasedInput.hasPrefix(prefix) {
-            let baseKey = String(trimmed.dropFirst(prefix.count))
-            let convertedBase = convertToKanataKey(baseKey)
-            return prefix + convertedBase
+        if let prefix = modifierPrefix(of: trimmed) {
+            return knownKanataKey(String(trimmed.dropFirst(prefix.count))).map { prefix + $0 }
         }
 
         // Use the same key mapping logic as the original RuntimeCoordinator
@@ -194,15 +214,7 @@ public enum KanataKeyConverter {
             return lowercased
         }
 
-        // Unknown key name - log warning and return as-is to avoid silent breakage.
-        // The downstream CLI validation (kanata --check) will catch this before save.
-        AppLogger.shared.warnUnlessQuietTest(
-            "⚠️ [KanataKeyConverter] Unknown key name '\(trimmed)' - may not be valid kanata key",
-            file: #file,
-            function: #function,
-            line: #line
-        )
-        return lowercased
+        return nil
     }
 
     /// Convert KeyPath output sequence to Kanata output format
@@ -318,10 +330,13 @@ public extension CustomRule {
 
 public extension KanataKeyConverter {
     static func isSameKey(_ a: String, _ b: String) -> Bool {
-        if a.caseInsensitiveCompare(b) == .orderedSame { return true }
-        // Only single keys have other names, some with a space, like "caps lock".
-        // Sequences and chords are compared as written.
-        guard chordKeys(in: a) == nil, chordKeys(in: b) == nil else { return false }
-        return convertToKanataKey(a) == convertToKanataKey(b)
+        a.caseInsensitiveCompare(b) == .orderedSame || identity(of: a) == identity(of: b)
+    }
+
+    /// One name for a key or chord, however it was saved. Keys pressed together have no
+    /// order. "g g" is not "g", so a repeated key counts each time.
+    package static func identity(of input: String) -> String {
+        guard let keys = chordKeys(in: input) else { return convertToKanataKey(input) }
+        return keys.map(convertToKanataKey).sorted().joined(separator: " ")
     }
 }

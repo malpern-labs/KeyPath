@@ -284,30 +284,10 @@ extension KeyboardVisualizationViewModel {
 
                 let customRules = await CustomRulesStore.shared.loadRules()
                 AppLogger.shared.info("🗺️ [KeyboardViz] Augmenting '\(targetLayerName)' with \(customRules.count) custom rules and \(scopedRuleCollections.count) collections")
-                mapping = LayerMappingBuilder.augmentWithPushMsgActions(
-                    mapping: mapping,
-                    customRules: customRules,
-                    ruleCollections: scopedRuleCollections,
-                    currentLayerName: targetLayerName
-                )
-
-                mapping = LayerMappingBuilder.enrichWithActionLegends(
-                    mapping: mapping,
-                    customRules: customRules,
-                    ruleCollections: scopedRuleCollections,
-                    currentLayerName: targetLayerName
-                )
-
-                mapping = LayerMappingBuilder.applyWindowManagerMenu(
-                    WindowManagerMenuService.shared.menu, to: mapping,
-                    ruleCollections: scopedRuleCollections, currentLayerName: targetLayerName
-                )
-
-                // App-specific overrides replace the entire binding, including its trigger legends.
-                mapping = await applyAppSpecificOverrides(to: mapping)
-                mapping = LayerMappingBuilder.enrichWithCustomShiftLabels(
-                    mapping: mapping,
-                    customRules: customRules
+                mapping = await LayerMappingBuilder.overlayMapping(
+                    from: mapping, customRules: customRules, ruleCollections: scopedRuleCollections,
+                    layer: targetLayerName, menu: WindowManagerMenuService.shared.menu,
+                    appOverrides: currentAppOverrides()
                 )
 
                 // Update mapping (layer name was already set eagerly in updateLayer;
@@ -409,21 +389,15 @@ extension KeyboardVisualizationViewModel {
             guard !Task.isCancelled else { return }
 
             // Copy prebuilt mappings to a synchronous cache for instant layer switching.
-            // Augment each mapping with push-msg actions (app launches, system actions, etc.)
-            // so the cache includes the same data the async rebuild produces.
+            // Finish each one the way the async rebuild does, so the first view matches it.
             let customRules = await CustomRulesStore.shared.loadRules()
             var localCache: [String: [UInt16: LayerKeyInfo]] = [:]
             for layer in layerNames {
-                if var mapping = await layerKeyMapper.getCachedMapping(for: layer) {
-                    mapping = LayerMappingBuilder.augmentWithPushMsgActions(
-                        mapping: mapping,
-                        customRules: customRules,
-                        ruleCollections: enabledCollections,
-                        currentLayerName: layer
-                    )
-                    localCache[layer] = LayerMappingBuilder.applyWindowManagerMenu(
-                        WindowManagerMenuService.shared.menu, to: mapping,
-                        ruleCollections: enabledCollections, currentLayerName: layer
+                if let mapping = await layerKeyMapper.getCachedMapping(for: layer) {
+                    // The app in front can change before this is shown, so leave its rules out.
+                    localCache[layer] = LayerMappingBuilder.overlayMapping(
+                        from: mapping, customRules: customRules, ruleCollections: enabledCollections,
+                        layer: layer, menu: WindowManagerMenuService.shared.menu
                     )
                 }
             }

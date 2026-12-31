@@ -457,7 +457,19 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
         XCTAssertEqual(saved.map(\.isEnabled), [true])
     }
 
-    /// Keys pressed together have no order, so these two rules claim the same slot.
+    /// Keys pressed together have no order, so this is one rule under either spelling.
+    func testEnsureReplacesAChordSavedInTheOtherOrder() async throws {
+        let fixture = try CLIStoreFixture()
+        defer { try? fixture.remove() }
+        try await fixture.collections.saveCollections([])
+        try await fixture.rules.saveRules([CustomRule(input: "d s", action: .keystroke(key: "c"))])
+        try await runEnsure(["s d", "b"], in: fixture.directory)
+        let saved = await fixture.rules.loadRules()
+        XCTAssertEqual(saved.map(\.input), ["s d"])
+        XCTAssertEqual(saved.map(\.action.outputString), ["b"])
+    }
+
+    /// A chord works on every layer, so these two rules claim the same slot.
     func testARepeatedRuleIDDoesNotHideAConflict() async throws {
         let fixture = try CLIStoreFixture()
         defer { try? fixture.remove() }
@@ -465,7 +477,7 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
         let id = UUID()
         try await fixture.rules.saveRules([
             CustomRule(id: id, input: "s d", action: .keystroke(key: "b"), isEnabled: false),
-            CustomRule(id: id, input: "d s", action: .keystroke(key: "c"))
+            CustomRule(id: id, input: "d s", action: .keystroke(key: "c"), targetLayer: .navigation)
         ])
         let file = await fixture.rules.persistenceURL
         let before = try Data(contentsOf: file)

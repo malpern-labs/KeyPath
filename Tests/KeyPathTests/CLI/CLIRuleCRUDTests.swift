@@ -246,9 +246,14 @@ final class CLIRuleCRUDTests: XCTestCase {
         XCTAssertNotNil(removed)
         let afterRemove = await facade.listRules()
         XCTAssertTrue(afterRemove.isEmpty)
-        // Different keys stay different, and sequences are compared as written.
+        // Different keys stay different, and a chord is the same in either order.
         XCTAssertFalse(KanataKeyConverter.isSameKey("ralt", "lalt"))
         XCTAssertFalse(KanataKeyConverter.isSameKey("a b", "a c"))
+        XCTAssertTrue(KanataKeyConverter.isSameKey("a enter", "ret a"))
+        XCTAssertFalse(KanataKeyConverter.isSameKey("g g", "g"), "a repeated key is not the single key")
+        // The lookup that must not log says nil. The converter keeps the name as it was.
+        XCTAssertNil(KanataKeyConverter.knownKanataKey("m-foo"))
+        XCTAssertEqual(KanataKeyConverter.convertToKanataKey("m-foo"), "M-foo")
     }
 
     func testRuleRemoveNonexistentReturnsNil() async throws {
