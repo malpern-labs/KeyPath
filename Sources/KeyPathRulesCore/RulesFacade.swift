@@ -79,7 +79,7 @@ public struct RulesFacade: Sendable {
 
     private static func requireGeneratable(
         _ rule: CustomRule, beside others: [CustomRule], collections: [RuleCollection],
-        leader: LeaderKeyPreference?, appSpecificKeys: Set<String>
+        leader: LeaderKeyPreference?, appSpecificKeys: AppSpecificKeys
     ) throws {
         func conflicts(_ rules: [CustomRule]) -> [KeyPathError.MappingConflictInfo] {
             // Custom rules first, exactly as generateConfiguration orders them.
@@ -104,7 +104,7 @@ public struct RulesFacade: Sendable {
 
     private static func requireSequences(
         with rule: CustomRule, beside others: [CustomRule], collections: [RuleCollection],
-        leader: LeaderKeyPreference, appSpecificKeys: Set<String>
+        leader: LeaderKeyPreference, appSpecificKeys: AppSpecificKeys
     ) throws {
         func sequenceFailure(_ rules: [CustomRule]) -> (any Error)? {
             do {

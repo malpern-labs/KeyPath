@@ -1,5 +1,5 @@
 use kanata_keyberon::action::{
-    switch::{BooleanOperator, BreakOrFallthrough, OpCode},
+    switch::{BooleanOperator, BreakOrFallthrough, Case, OpCode},
     Action, ReleasableState, SequenceEvent,
 };
 use kanata_keyberon::key_code::KeyCode;
@@ -79,6 +79,14 @@ fn custom_supported(action: &CustomAction) -> bool {
     )
 }
 
+/// Whether `condition` is exactly `(input virtual KEY)` for one of these keys.
+fn is_virtual_input(condition: &[OpCode], virtual_inputs: &[u16]) -> bool {
+    virtual_inputs.iter().any(|index| {
+        let (op, coord) = OpCode::new_active_input((kanata_parser::cfg::FAKE_KEY_ROW, *index));
+        *condition == [op, coord]
+    })
+}
+
 fn action_supported(
     action: &Action<'_, &CustomAction>,
     input: OsCode,
@@ -132,14 +140,8 @@ fn action_supported(
             switch.init_fn.is_none()
                 && switch.callbacks.is_empty()
                 && switch.cases.iter().all(|(condition, branch, _)| {
-                    let generated_condition = condition.is_empty()
-                        || virtual_inputs.iter().any(|index| {
-                            let (op, coord) = OpCode::new_active_input((
-                                kanata_parser::cfg::FAKE_KEY_ROW,
-                                *index,
-                            ));
-                            *condition == [op, coord]
-                        });
+                    let generated_condition =
+                        condition.is_empty() || is_virtual_input(condition, virtual_inputs);
                     generated_condition
                         && action_supported(branch, input, usages, virtual_inputs, reserved)
                 })
@@ -212,6 +214,32 @@ fn left_command_trigger<'a>(
     .then_some((*key, *fallback))
 }
 
+/// The choice between an app's rule and the key's normal rule, when the normal rule is the
+/// trigger: `(switch ((input virtual APP)) APP_RULE break ... () TRIGGER break)`.
+/// Returns the app cases and the trigger. The conditions are not checked here.
+#[allow(clippy::type_complexity)]
+fn trigger_behind_app_rules<'a>(
+    action: &Action<'a, &'a CustomAction>,
+) -> Option<(
+    &'a [Case<'a, &'a CustomAction>],
+    &'a Action<'a, &'a CustomAction>,
+)> {
+    let Action::Switch(switch) = action else {
+        return None;
+    };
+    let (([], normal, BreakOrFallthrough::Break), apps) = switch.cases.split_last()? else {
+        return None;
+    };
+    (switch.init_fn.is_none()
+        && switch.callbacks.is_empty()
+        && left_command_trigger(normal).is_some())
+    .then_some((apps, *normal))
+}
+
+fn holds_left_command_trigger(action: &Action<'_, &CustomAction>) -> bool {
+    left_command_trigger(action).is_some() || trigger_behind_app_rules(action).is_some()
+}
+
 /// `None` when `action` is not the trigger; otherwise whether this session
 /// can run it. It must sit directly on a physical non-modifier key, and the
 /// engine must see every modifier its condition reads: an unmapped Control
@@ -224,6 +252,24 @@ fn left_command_trigger_supported(
     virtual_inputs: &[u16],
     reserved: Option<OsCode>,
 ) -> Option<bool> {
+    if let Some((apps, trigger)) = trigger_behind_app_rules(action) {
+        let apps_supported = apps.iter().all(|(condition, rule, end)| {
+            matches!(end, BreakOrFallthrough::Break)
+                && is_virtual_input(condition, virtual_inputs)
+                && action_supported(rule, input, usages, virtual_inputs, reserved)
+        });
+        return Some(
+            apps_supported
+                && left_command_trigger_supported(
+                    cfg,
+                    trigger,
+                    input,
+                    usages,
+                    virtual_inputs,
+                    reserved,
+                )?,
+        );
+    }
     let (key, fallback) = left_command_trigger(action)?;
     let output = OsCode::from(key);
     Some(
@@ -315,7 +361,7 @@ pub(crate) fn is_identity_modifier(
     if layout.layers.iter().any(|layer| {
         layer[0]
             .iter()
-            .any(|action| left_command_trigger(action).is_some())
+            .any(|action| holds_left_command_trigger(action))
     }) {
         return false;
     }
@@ -1013,6 +1059,50 @@ mod tests {
                 "managed caps: {trigger}"
             );
         }
+    }
+
+    #[test]
+    fn left_command_trigger_is_admitted_behind_app_rules() {
+        const TRIGGER: &str =
+            "(switch (LEFT_COMMAND_ONLY) (unmod-consume (lmet) b) break () a break)";
+        const APP: &str = "(input virtual vk_app)";
+        let cfg = |action: &str| {
+            let action = action
+                .replace("TRIGGER", TRIGGER)
+                .replace("LEFT_COMMAND_ONLY", LEFT_COMMAND_ONLY);
+            let text = format!(
+                "(defcfg process-unmapped-keys yes)(defvirtualkeys vk_app XX vk_two XX)\
+                 (defsrc caps a q)(deflayer base esc {action} a)"
+            );
+            kanata_parser::cfg::new_from_str(&text, Default::default()).unwrap()
+        };
+        for (action, expected) in [
+            (format!("(switch ({APP}) b break () TRIGGER break)"), true),
+            (format!("(switch ({APP}) b break ((input virtual vk_two)) q break () TRIGGER break)"), true),
+            // Only an app's virtual key may choose, and only its own rule may be chosen.
+            ("(switch ((input real q)) b break () TRIGGER break)".to_string(), false),
+            (format!("(switch ({APP}) calc break () TRIGGER break)"), false),
+            (format!("(switch ({APP}) b fallthrough () TRIGGER break)"), false),
+            (format!("(switch ({APP}) TRIGGER break () a break)"), false),
+            // One level only.
+            (format!("(switch ({APP}) b break () (switch ({APP}) b break () TRIGGER break) break)"), false),
+            (format!("(switch ({APP}) b break () (switch ((input real lmet)) (unmod-consume (lmet) b) break () a break) break)"), false),
+        ] {
+            let cfg = cfg(&action);
+            assert_eq!(supported(&cfg, MODIFIER_HOST), expected, "{action}");
+            assert_eq!(
+                supported_with_managed_caps(&cfg, MODIFIER_HOST),
+                expected,
+                "managed caps: {action}"
+            );
+        }
+        // Command still has to reach the engine, as for a trigger directly on a key.
+        let nested = cfg(&format!("(switch ({APP}) b break () TRIGGER break)"));
+        assert!(!is_identity_modifier(
+            &nested.layout,
+            &nested.overrides,
+            OsCode::KEY_LEFTMETA
+        ));
     }
 
     #[test]

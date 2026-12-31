@@ -97,25 +97,103 @@ final class RuleAgreementTests: KeyPathTestCase {
                               asks: [Ask(key: "a", app: app, types: "c", owner: .app)]))
     }
 
-    /// Known difference: every part says that the normal rule still applies in other apps, but
-    /// the generated app rule falls back to the plain key. When this starts to pass, move the
-    /// question into testAnAppRule.
-    func testKnownDifferenceAnAppRuleTurnsOffTheNormalRuleElsewhere() async throws {
-        let options = XCTExpectedFailure.Options()
-        options.issueMatcher = { $0.compactDescription.contains("engine: app rule elsewhere") }
-        XCTExpectFailure("An app rule turns off the normal rule for its key in every other app", options: options)
-        try await check(Setup(name: "app rule elsewhere", rules: [Self.rule("Base", "a", "b")], apps: [Self.app("a", "c")],
-                              asks: [Ask(key: "a", types: "b", owner: .rule("Base"))]))
+    func testAnAppRuleLeavesTheNormalRuleInOtherApps() async throws {
+        for (normal, appKey) in [("a", "a"), ("ret", "enter"), ("enter", "ret")] {
+            let app = Self.app(appKey, "c")
+            try await check(Setup(name: "\(normal) with an app rule for \(appKey)", rules: [Self.rule("Base", normal, "b", shifted: "x")],
+                                  apps: [app], asks: [
+                                      Ask(key: normal, types: "b", shifted: "x", owner: .rule("Base")),
+                                      Ask(key: normal, app: app, types: "c", owner: .app)
+                                  ]))
+        }
     }
 
-    /// Known difference: an app rule is matched to a normal rule by spelling, so this pair is refused.
-    func testKnownDifferenceAnAppRuleUnderTheKeysOtherNameIsRefused() async throws {
-        // Accepted when both use one name, so only the spelling can be the reason.
-        _ = try await save(Setup(name: "", rules: [Self.rule("Base", "ret", "b")], apps: [Self.app("ret", "c")], asks: []))
-        do {
-            _ = try await save(Setup(name: "", rules: [Self.rule("Base", "ret", "b")], apps: [Self.app("enter", "c")], asks: []))
-            XCTFail("Now accepted: move this setup into testAnAppRule")
-        } catch AppConfigError.validationFailed {}
+    /// A setup saved before the main config chose between the two rules must still be
+    /// recognised as KeyPath's own, and get the fix from the next save of either kind.
+    func testAnOlderSetupIsUpgradedByTheNextSave() async throws {
+        let app = Self.app("a", "c")
+        let setup = Setup(name: "old", rules: [Self.rule("Base", "a", "b")], apps: [app], asks: [])
+        for savesAppRule in [false, true] {
+            let manager = try await save(setup)
+            let folder = directory(of: manager), main = folder.appendingPathComponent("keypath.kbd")
+            let include = try Data(contentsOf: folder.appendingPathComponent("keypath-apps.kbd"))
+            // Older versions put the app's alias in the layer and had no block to choose.
+            var old = try String(contentsOf: main, encoding: .utf8)
+            let block = try XCTUnwrap(old.range(of: ";; An app's own rule[^\\n]*\\n\\(defalias\\n[^\\n]*\\n\\)\\n", options: .regularExpression))
+            old.removeSubrange(block)
+            old = old.replacingOccurrences(of: "@kp-or-normal-a", with: "@kp-a")
+            XCTAssertFalse(old.contains("or-normal"))
+            try old.write(to: main, atomically: true, encoding: .utf8)
+            try KanataConfiguration.managedFingerprint(old)
+                .write(to: folder.appendingPathComponent("keypath-config.fingerprint"), atomically: true, encoding: .utf8)
+            let before = try await pressed("d:a t:50 u:a t:250", manager: manager)
+            XCTAssertEqual(before, ["a"], "the older fault")
+
+            let service = manager.configurationService
+            if savesAppRule {
+                let store = AppKeymapStore.testStore(at: folder.appendingPathComponent("AppKeymaps.json"))
+                try await service.operationGate.withOperation { @MainActor permit in
+                    try await service.importKarabinerAppKeymaps(
+                        [AppKeymap(bundleIdentifier: "test.second", displayName: "Second",
+                                   overrides: [AppKeyOverride(inputKey: "z", action: .keystroke(key: "d"))])],
+                        store: store, mutationPermit: permit
+                    )
+                }
+            } else {
+                try await service.saveRuleState(
+                    ruleCollections: [], customRules: setup.rules + [Self.rule("New", "z", "d")],
+                    collectionStore: manager.ruleCollectionStore, customStore: manager.customRulesStore
+                )
+                XCTAssertEqual(try Data(contentsOf: folder.appendingPathComponent("keypath-apps.kbd")), include)
+            }
+            let after = try await pressed("d:a t:50 u:a t:250", manager: manager)
+            XCTAssertEqual(after, ["b"])
+        }
+    }
+
+    func testTwoAppsKeepTheirOwnRules() async throws {
+        let first = Self.app("enter", "c")
+        let second = AppKeymap(bundleIdentifier: "test.second", displayName: "Second",
+                               overrides: [AppKeyOverride(inputKey: "ret", action: .keystroke(key: "d"))])
+        for rules in [[], [Self.rule("Base", "ret", "b")]] {
+            try await check(Setup(name: "two apps", rules: rules, apps: [first, second], asks: [
+                Ask(key: "ret", types: rules.isEmpty ? nil : "b", owner: rules.isEmpty ? .nobody : .rule("Base")),
+                Ask(key: "ret", app: first, types: "c", owner: .app),
+                Ask(key: "ret", app: second, types: "d", owner: .app)
+            ]))
+        }
+    }
+
+    /// The session bridge admits the imported Command shortcut in one shape only, so an
+    /// app rule on its key was once refused.
+    func testAnAppRuleBesideAnImportedCommandShortcut() async throws {
+        let app = Self.app("a", "c")
+        let action = KarabinerConverterService.leftCommandTriggerAction(input: "a", output: "b")
+        let manager = try await save(Setup(name: "command", rules: [CustomRule(input: "a", action: .rawKanata(action))], apps: [app], asks: []))
+        let inApp = "vk:\(app.mapping.virtualKeyName):press t:20 "
+        for (events, expected) in [
+            ("d:a t:50 u:a t:50", ["a"]), ("d:lmet t:50 d:a t:50 u:a t:50 u:lmet t:50", ["lmet", "b", "lmet"]),
+            (inApp + "d:a t:50 u:a t:50", ["c"])
+        ] {
+            let typed = try await pressed(events, manager: manager)
+            XCTAssertEqual(typed, expected, events)
+        }
+    }
+
+    /// Tap and hold belong to the normal rule everywhere except in the app.
+    func testAnAppRuleLeavesTapAndHoldInOtherApps() async throws {
+        let app = Self.app("a", "c")
+        let hold = CustomRule(input: "a", action: .keystroke(key: "b"),
+                              behavior: .dualRole(DualRoleBehavior(tapAction: .keystroke(key: "b"), holdAction: .keystroke(key: "lctl"))))
+        let manager = try await save(Setup(name: "hold", rules: [hold], apps: [app], asks: []))
+        let inApp = "vk:\(app.mapping.virtualKeyName):press t:20 "
+        for (events, expected) in [
+            ("d:a t:50 u:a t:300", "b"), ("d:a t:500 u:a t:50", "lctl"),
+            (inApp + "d:a t:50 u:a t:300", "c"), (inApp + "d:a t:500 u:a t:50", "c")
+        ] {
+            let typed = try await pressed(events, manager: manager)
+            XCTAssertEqual(typed, [expected], events)
+        }
     }
 
     /// While the Leader is held, a key with nothing on that layer does what it does on Base.

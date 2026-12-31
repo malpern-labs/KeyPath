@@ -766,7 +766,7 @@ public final class ConfigurationService {
             let duplicates = AppConfigGenerator.detectDuplicateKeys(in: keymaps)
             guard duplicates.isEmpty else { throw AppConfigError.duplicateKeys(duplicates: duplicates) }
             let appContent = AppConfigGenerator.generate(from: keymaps)
-            let appKeys = Set(keymaps.filter(\.mapping.isEnabled).flatMap { $0.overrides.map { $0.inputKey.lowercased() } })
+            let appKeys = Self.appSpecificKeys(in: keymaps)
             let collections = await ruleCollectionStore.loadCollectionsDetailed()
             guard !collections.wasFullReset, collections.failedCollectionNames.isEmpty else {
                 throw AppConfigError.validationFailed(errors: [String(localized: "Rule collections could not be read completely; repair them before saving app-specific rules")])
@@ -778,7 +778,7 @@ public final class ConfigurationService {
             )
             // Refuse a lossy regeneration, including manual edits to a generated file.
             // A generated header alone does not prove that the visual editor owns it.
-            let previousKeys = Set(previous.filter(\.mapping.isEnabled).flatMap { $0.overrides.map { $0.inputKey.lowercased() } })
+            let previousKeys = Self.appSpecificKeys(in: previous)
             let expected = try await generateConfiguration(
                 ruleCollections: collections.collections, customRules: rules,
                 appSpecificKeys: previousKeys, leaderKeyPreference: leaderKeyPreference,
@@ -1133,7 +1133,7 @@ public final class ConfigurationService {
     private struct GlobalRuleGenerationInputs {
         let shortcut: ShortcutListGenerationInput
         let device: DeviceGenerationInput
-        let appSpecificKeys: Set<String>
+        let appSpecificKeys: AppSpecificKeys
     }
 
     private func persistedGlobalRuleGenerationInputs(
@@ -1153,8 +1153,14 @@ public final class ConfigurationService {
         )
     }
 
-    package nonisolated static func appSpecificKeys(in keymaps: [AppKeymap]) -> Set<String> {
-        Set(keymaps.filter(\.mapping.isEnabled).flatMap { $0.overrides.map { $0.inputKey.lowercased() } })
+    package nonisolated static func appSpecificKeys(in keymaps: [AppKeymap]) -> AppSpecificKeys {
+        var keys: AppSpecificKeys = [:]
+        for keymap in keymaps where keymap.mapping.isEnabled {
+            for key in Set(keymap.overrides.map { $0.inputKey.lowercased() }) {
+                keys[key, default: []].append(keymap.mapping.virtualKeyName)
+            }
+        }
+        return keys
     }
 
     @MainActor
@@ -1189,7 +1195,7 @@ public final class ConfigurationService {
     package func generateConfiguration(
         ruleCollections: [RuleCollection],
         customRules: [CustomRule] = [],
-        appSpecificKeys: Set<String>? = nil,
+        appSpecificKeys: AppSpecificKeys? = nil,
         leaderKeyPreference: LeaderKeyPreference? = nil,
         shortcutListGenerationInput: ShortcutListGenerationInput? = nil,
         deviceGenerationInput: DeviceGenerationInput? = nil,
