@@ -1,0 +1,77 @@
+import Darwin
+import Foundation
+import Synchronization
+
+/// The keys a session worker holds down, kept where they outlive the worker.
+///
+/// A crashed worker cannot release its keys, so the app releases them from this
+/// record. It must be current before each press is posted, on the thread that
+/// receives keys. A file write there can wait on a busy disk until macOS
+/// disables the tap and letters are lost. This is a shared mapping instead: an
+/// update is a few memory stores, and the kernel keeps the page when the process
+/// dies. It does not survive a power loss, and neither do held keys.
+public final class SessionHeldKeyLedger {
+    /// Word 0 marks the format and word 1 names the current slot.
+    private static let magic: UInt32 = 0x4B50_484C
+    private static let slotWords = 1 + capacity
+    private static let byteCount = (2 + 2 * slotWords) * MemoryLayout<UInt32>.size
+    /// Every usage on the keyboard page.
+    public static let capacity = 256
+
+    private let words: UnsafeMutablePointer<UInt32>
+
+    /// The ledger lives in the launch's private directory, beside its report.
+    public static func url(besideReport report: URL) -> URL {
+        report.deletingLastPathComponent().appendingPathComponent("held-keys")
+    }
+
+    /// Fails if the file exists: a launch never adopts another worker's record.
+    public init(creating url: URL) throws {
+        let descriptor = open(url.path, O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
+        guard descriptor >= 0 else { throw POSIXError(.init(rawValue: errno) ?? .EIO) }
+        defer { close(descriptor) }
+        guard ftruncate(descriptor, off_t(Self.byteCount)) == 0,
+              let memory = mmap(nil, Self.byteCount, PROT_READ | PROT_WRITE, MAP_SHARED, descriptor, 0),
+              memory != MAP_FAILED
+        else { throw POSIXError(.init(rawValue: errno) ?? .EIO) }
+        words = memory.bindMemory(to: UInt32.self, capacity: Self.byteCount / MemoryLayout<UInt32>.size)
+        words[0] = Self.magic
+    }
+
+    deinit { munmap(words, Self.byteCount) }
+
+    /// Fill the spare slot, then name it current. Dying at any point leaves
+    /// either the previous record or this one, never a mixture.
+    public func publish(_ usages: some Collection<UInt32>) {
+        let next = 1 - words[1]
+        let slot = words + 2 + Int(next) * Self.slotWords
+        var count = 0
+        for usage in usages.prefix(Self.capacity) {
+            count += 1
+            slot[count] = usage
+        }
+        slot[0] = UInt32(count)
+        atomicThreadFence()
+        words[1] = next
+        atomicThreadFence()
+    }
+
+    /// Nil when there is no usable record, so the caller can use the report's own.
+    public static func heldUsages(at url: URL) -> [UInt32]? {
+        guard let data = try? Data(contentsOf: url), data.count == byteCount else { return nil }
+        return data.withUnsafeBytes { bytes in
+            func word(_ index: Int) -> UInt32 {
+                bytes.loadUnaligned(fromByteOffset: index * 4, as: UInt32.self)
+            }
+            guard word(0) == magic, word(1) <= 1 else { return nil }
+            let slot = 2 + Int(word(1)) * slotWords
+            let count = Int(word(slot))
+            guard count <= capacity else { return nil }
+            return (0 ..< count).map { word(slot + 1 + $0) }
+        }
+    }
+
+    private func atomicThreadFence() {
+        Synchronization.atomicMemoryFence(ordering: .sequentiallyConsistent)
+    }
+}

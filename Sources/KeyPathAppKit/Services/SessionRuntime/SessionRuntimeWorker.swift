@@ -63,6 +63,18 @@ public final class SessionRuntimeWorker {
     private var inputCount: UInt64 = 0
     private var outputCount: UInt64 = 0
     private var lastReport = Date.distantPast
+    private lazy var reportWriter = SessionReportWriter(write: SessionReportWriter.replaceFile(at: reportURL)) { [weak self] in
+        CFRunLoopPerformBlock(CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue) {
+            MainActor.assumeIsolated {
+                guard let self, !self.finished else { return }
+                self.finish(.failed, reason: "report-write-failed")
+            }
+        }
+        CFRunLoopWakeUp(CFRunLoopGetMain())
+    }
+
+    /// Set before the worker can hold a key.
+    private var heldKeys: SessionHeldKeyLedger?
     /// The state of the last heartbeat, repeated on the finishing report.
     private var lastReportedState: SessionRuntimeReport.State = .starting
     private var finished = false
@@ -272,6 +284,12 @@ public final class SessionRuntimeWorker {
             finish(.failed, reason: "engine-control-socket-unavailable: \(error)")
         }
         controlSocketPath = control.path
+        do {
+            heldKeys = try SessionHeldKeyLedger(creating: SessionHeldKeyLedger.url(besideReport: reportURL))
+        } catch {
+            AppLogger.shared.warn("⚠️ [SessionWorker] Held-key ledger unavailable: \(error)")
+            finish(.failed, reason: "report-write-failed")
+        }
         writeReport(.starting)
         let (created, handle) = KanataHostBridge.createPassthruRuntime(
             runtimeHost: .current(), configPath: configPath,
@@ -1321,6 +1339,9 @@ public final class SessionRuntimeWorker {
     {
         latency.begin(.report)
         defer { latency.end(.report) }
+        let held = (ledger ?? outputs).heldUsages.sorted()
+        // This must be recorded before a press is posted. The file may lag.
+        heldKeys?.publish(held)
         var diagnostics: SessionRuntimeReport.ExperimentalTapDiagnostics?
         var timeoutDiagnostic: SessionRuntimeReport.ExperimentalTapTimeoutDiagnostic?
         #if KEYPATH_TAP_TIMEOUT_EXPERIMENT
@@ -1346,7 +1367,7 @@ public final class SessionRuntimeWorker {
             effectiveInputAccess: capabilities.keyAccess.isReady,
             tapActive: tap.map { CGEvent.tapIsEnabled(tap: $0) } ?? false,
             inputCount: inputCount, outputCount: outputCount, failure: failure,
-            heldOutputUsages: (ledger ?? outputs).heldUsages.sorted(), inputAccessSource: capabilities.source,
+            heldOutputUsages: held, inputAccessSource: capabilities.source,
             experimentalTapDiagnostics: diagnostics, experimentalTapTimeout: timeoutDiagnostic,
             managedCapsGeneration: capsRecord?.owner.generation, capsCoverage: capsFleetCoverage,
             rawPermissions: rawPermissions,
@@ -1360,8 +1381,12 @@ public final class SessionRuntimeWorker {
             report.eraseBacklog = outputDrain.eraseBlocked
         }
         do {
-            try JSONEncoder().encode(report).write(to: reportURL, options: .atomic)
-            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: reportURL.path)
+            // The app waits on the first running report and on shutdown reports.
+            if state == .running, lastReportedState == .running, finishing != true {
+                reportWriter.writeInBackground(report)
+            } else {
+                try reportWriter.writeNow(report)
+            }
             lastReport = report.timestamp
             if finishing != true { lastReportedState = state }
         } catch {

@@ -1237,8 +1237,7 @@ extension ServiceLifecycleCoordinator {
     }
 
     private static func readSessionReport(_ url: URL) -> SessionRuntimeReport? {
-        guard let data = try? Data(contentsOf: url), data.count <= 16384 else { return nil }
-        return try? JSONDecoder().decode(SessionRuntimeReport.self, from: data)
+        SessionRuntimeReport.read(from: url)
     }
 
     private static func runtimeKeyAccess(_ report: SessionRuntimeReport) -> PermissionOracle.RuntimeKeyAccess {

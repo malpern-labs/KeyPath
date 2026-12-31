@@ -1,0 +1,129 @@
+import Foundation
+@testable import KeyPathAppKit
+import KeyPathCore
+import Synchronization
+import Testing
+
+/// Dropped letters under a busy disk: every press used to wait for a file write
+/// on the thread that receives keys (docs/bugs/2026-12-29-session-tap-starvation.md).
+@Suite("Session held key ledger")
+struct SessionHeldKeyLedgerTests {
+    private final class Folder {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("held-keys-\(UUID().uuidString)")
+        var report: URL {
+            url.appendingPathComponent("report.json")
+        }
+
+        var ledger: URL {
+            SessionHeldKeyLedger.url(besideReport: report)
+        }
+
+        init() throws {
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+        }
+
+        deinit { try? FileManager.default.removeItem(at: url) }
+    }
+
+    private func report(_ inputs: UInt64 = 0, state: SessionRuntimeReport.State = .running,
+                        held: [UInt32] = []) -> SessionRuntimeReport
+    {
+        SessionRuntimeReport(
+            nonce: "launch", pid: 100, uid: 501, state: state, accessibility: true, effectiveInputAccess: true,
+            tapActive: true, inputCount: inputs, outputCount: 0,
+            timestamp: Date(timeIntervalSince1970: 1_800_000_000), heldOutputUsages: held
+        )
+    }
+
+    @Test func readersSeeTheKeysHeldNowRatherThanAtTheLastHeartbeat() throws {
+        let folder = try Folder()
+        try SessionReportWriter.replaceFile(at: folder.report)(report(held: [9]))
+        #expect(SessionRuntimeReport.read(from: folder.report)?.heldOutputUsages == [9])
+
+        let ledger = try SessionHeldKeyLedger(creating: folder.ledger)
+        #expect(SessionRuntimeReport.read(from: folder.report)?.heldOutputUsages == [])
+        for held: [UInt32] in [[4, 225], [4], [], Array(0 ..< 256)] {
+            ledger.publish(held)
+            #expect(SessionRuntimeReport.read(from: folder.report)?.heldOutputUsages == held)
+        }
+        for url in [folder.report, folder.ledger] {
+            let mode = try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int
+            #expect(mode == 0o600)
+        }
+    }
+
+    @Test func anUnfinishedUpdateLeavesThePreviousRecord() throws {
+        let folder = try Folder()
+        let ledger = try SessionHeldKeyLedger(creating: folder.ledger)
+        ledger.publish([4])
+        ledger.publish([5])
+        // The worker died while filling the spare slot, before naming it current.
+        let file = try FileHandle(forUpdating: folder.ledger)
+        let data = try Data(contentsOf: folder.ledger)
+        let current = data.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: 4, as: UInt32.self) }
+        try file.seek(toOffset: UInt64(8 + Int(1 - current) * (SessionHeldKeyLedger.capacity + 1) * 4))
+        try file.write(contentsOf: Data(repeating: 0xFF, count: 40))
+        try file.close()
+        #expect(SessionHeldKeyLedger.heldUsages(at: folder.ledger) == [5])
+        ledger.publish([6, 7])
+        #expect(SessionHeldKeyLedger.heldUsages(at: folder.ledger) == [6, 7])
+    }
+
+    @Test func anUnusableLedgerFallsBackToTheReport() throws {
+        let folder = try Folder()
+        try SessionReportWriter.replaceFile(at: folder.report)(report(held: [9]))
+        for contents in [Data(), Data("not a ledger".utf8), Data(count: 2064), Data(repeating: 0xFF, count: 2064)] {
+            try contents.write(to: folder.ledger)
+            #expect(SessionHeldKeyLedger.heldUsages(at: folder.ledger) == nil)
+            #expect(SessionRuntimeReport.read(from: folder.report)?.heldOutputUsages == [9])
+            #expect(throws: POSIXError.self) { try SessionHeldKeyLedger(creating: folder.ledger) }
+        }
+    }
+
+    @Test func heartbeatsDoNotWaitForAStalledDiskAndOnlyTheNewestIsKept() throws {
+        let started = DispatchSemaphore(value: 0), disk = DispatchSemaphore(value: 0), written = Mutex<[UInt64]>([])
+        let writer = SessionReportWriter(write: { report in
+            started.signal()
+            if report.inputCount == 1 { disk.wait() }
+            written.withLock { $0.append(report.inputCount) }
+        }, onFailure: {})
+        writer.writeInBackground(report(1))
+        started.wait()
+        // The disk is stalled. These calls return anyway, or the test never ends.
+        for count: UInt64 in 2 ... 50 {
+            writer.writeInBackground(report(count))
+        }
+        #expect(written.withLock { $0 } == [])
+        disk.signal()
+        started.wait()
+        try writer.writeNow(report(51))
+        #expect(written.withLock { $0 } == [1, 50, 51])
+    }
+
+    @Test func aFinalReportIsNeverReplacedByAnEarlierHeartbeat() throws {
+        let started = DispatchSemaphore(value: 0), disk = DispatchSemaphore(value: 0)
+        let written = Mutex<[SessionRuntimeReport.State]>([])
+        let writer = SessionReportWriter(write: { report in
+            started.signal()
+            if report.inputCount == 1 { disk.wait() }
+            written.withLock { $0.append(report.state) }
+        }, onFailure: {})
+        writer.writeInBackground(report(1))
+        started.wait()
+        writer.writeInBackground(report(2))
+        DispatchQueue.global().async { disk.signal() }
+        try writer.writeNow(report(3, state: .stopped))
+        #expect(written.withLock { $0 }.last == .stopped)
+        // Anything still queued would run before this does.
+        try writer.writeNow(report(4, state: .failed))
+        #expect(written.withLock { $0 }.suffix(2) == [.stopped, .failed])
+    }
+
+    @Test func aFailedHeartbeatIsReported() async {
+        await withCheckedContinuation { failed in
+            let writer = SessionReportWriter(write: { _ in throw CocoaError(.fileWriteOutOfSpace) },
+                                             onFailure: { failed.resume() })
+            writer.writeInBackground(report())
+        }
+    }
+}

@@ -330,7 +330,7 @@ public struct SessionRuntimeReport: Codable, Sendable, Equatable {
     public let failure: String?
     /// Original shutdown boundary, retained even when cleanup reports a separate failure.
     public let retirementReason: String?
-    public let heldOutputUsages: [UInt32]
+    public private(set) var heldOutputUsages: [UInt32]
     public let experimentalTapDiagnostics: ExperimentalTapDiagnostics?
     public let managedCapsGeneration: String?
     public let capsCoverage: CapsCoverage?
@@ -381,6 +381,18 @@ public struct SessionRuntimeReport: Codable, Sendable, Equatable {
         self.experimentalTapTimeout = experimentalTapTimeout
         self.managedCapsGeneration = managedCapsGeneration
         self.capsCoverage = capsCoverage
+    }
+
+    /// The report at `url`, with the keys its worker held most recently. The
+    /// ledger beside it is newer than the last heartbeat (see SessionHeldKeyLedger).
+    public static func read(from url: URL) -> SessionRuntimeReport? {
+        guard let data = try? Data(contentsOf: url), data.count <= 16384,
+              var report = try? JSONDecoder().decode(SessionRuntimeReport.self, from: data)
+        else { return nil }
+        if let held = SessionHeldKeyLedger.heldUsages(at: SessionHeldKeyLedger.url(besideReport: url)) {
+            report.heldOutputUsages = held
+        }
+        return report
     }
 
     public var recoveryReason: String? {
