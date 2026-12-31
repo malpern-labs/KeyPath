@@ -13,50 +13,79 @@ public struct RulesFacade: Sendable {
     /// custom rules, so it happily persists a rule that every later `apply` will
     /// reject — the rule is reported as created, never takes effect, and poisons
     /// the store until it is removed by hand.
-    private let collectionLoader: (@Sendable () async -> [RuleCollection])?
+    private let collectionLoader: (@Sendable () async throws -> [RuleCollection])?
+    /// The saved Leader, which claims its key even when no collection does.
+    private let currentLeader: LeaderKeyPreference?
 
     public init() {
         store = .shared
         admission = nil
         collectionLoader = nil
+        currentLeader = nil
     }
 
-    package init(configDirectory: URL, gate: ConfigurationOperationGate, permit: ConfigurationOperationGate.Permit) {
+    package init(
+        configDirectory: URL, gate: ConfigurationOperationGate, permit: ConfigurationOperationGate.Permit,
+        currentLeader: LeaderKeyPreference
+    ) {
         store = CustomRulesStore(fileURL: configDirectory.appendingPathComponent("CustomRules.json"))
         admission = (gate, permit)
         let collectionStore = RuleCollectionStore(
             fileURL: configDirectory.appendingPathComponent("RuleCollections.json")
         )
-        collectionLoader = { await collectionStore.loadCollections() }
+        // Refuse an unreadable file rather than check against the defaults.
+        collectionLoader = { try await collectionStore.loadCollectionsForEditing() }
+        self.currentLeader = currentLeader
     }
 
     package init(store: CustomRulesStore) {
         self.store = store
         admission = nil
         collectionLoader = nil
+        currentLeader = nil
     }
 
     package init(store: CustomRulesStore, collectionLoader: @escaping @Sendable () async -> [RuleCollection]) {
         self.store = store
         admission = nil
         self.collectionLoader = collectionLoader
+        currentLeader = nil
     }
 
-    /// Conflicts that `rules` introduce against the enabled collections, relative to
-    /// `baselineRules`. Pre-existing conflicts between collections are subtracted so a
-    /// store that is already in a bad state does not block an unrelated rule.
+    /// Conflicts that `rules` introduce when saved beside `others`, using the
+    /// collections and Leader that config generation will use. Conflicts already
+    /// present without `rules` are subtracted, so a store that is already in a bad
+    /// state does not block an unrelated rule.
     private func collectionConflicts(
-        adding rules: [CustomRule], baseline baselineRules: [CustomRule]
-    ) async -> [KeyPathError.MappingConflictInfo] {
-        guard let collectionLoader else { return [] }
-        let collections = await collectionLoader()
+        adding rules: [CustomRule], to others: [CustomRule]
+    ) async throws -> [KeyPathError.MappingConflictInfo] {
+        guard let collectionLoader, !rules.isEmpty else { return [] }
+        let loaded = try await collectionLoader()
+        let (reconciled, change) = currentLeader.map {
+            LeaderKeyPreference.reconciledForGeneration(loaded, current: $0)
+        } ?? (loaded, nil)
+        let collections = ConfigurationService.globalCollections(reconciled)
+        let leader = change ?? currentLeader
         // Custom rules first, exactly as generateConfiguration orders them.
-        let after = AdmissionEngine.mappingConflicts(in: rules.asRuleCollections() + collections)
+        let after = AdmissionEngine.mappingConflicts(in: (others + rules).asRuleCollections() + collections, leaderKey: leader)
         guard !after.isEmpty else { return [] }
         let before = Set(
-            AdmissionEngine.mappingConflicts(in: baselineRules.asRuleCollections() + collections).map(\.description)
+            AdmissionEngine.mappingConflicts(in: others.asRuleCollections() + collections, leaderKey: leader).map(\.description)
         )
         return after.filter { !before.contains($0.description) }
+    }
+
+    /// The conflicts saving `rules` in order would cause, each replacing any rule
+    /// for its key as `addSimpleRemap` and `addTapHoldRemap` do.
+    package func conflictsBeforeSaving(_ rules: [CustomRule]) async throws -> [KeyPathError.MappingConflictInfo] {
+        var others = await store.loadRules()
+        var saved: [CustomRule] = []
+        for rule in rules {
+            others.removeAll { $0.isForKey(rule.input) }
+            saved.removeAll { $0.isForKey(rule.input) }
+            saved.append(rule)
+        }
+        return try await collectionConflicts(adding: saved, to: others)
     }
 
     private func withMutation<Result: Sendable>(
@@ -143,7 +172,6 @@ public struct RulesFacade: Sendable {
     ) async throws -> RuleAddResult {
         try await withMutation {
             var rules = await store.loadRules()
-            let baseline = rules
             let existingIndex = rules.firstIndex(where: { $0.isForKey(input) })
 
             if let existingIndex {
@@ -158,7 +186,8 @@ public struct RulesFacade: Sendable {
                     let existing = rules[existingIndex]
                     let merged = try Self.mergeRules(existing: existing, newAction: action, newBehavior: behavior)
                     rules[existingIndex] = merged
-                    let conflicts = await collectionConflicts(adding: rules, baseline: baseline)
+                    let others = rules.filter { $0.id != merged.id }
+                    let conflicts = try await collectionConflicts(adding: [merged], to: others)
                     if !conflicts.isEmpty {
                         throw CLICollectionConflictError(
                             input: input, conflicts: conflicts, ruleName: merged.displayTitle
@@ -185,13 +214,12 @@ public struct RulesFacade: Sendable {
                 targetLayer: layer,
                 deviceOverrides: deviceOverrides
             )
-            rules.append(rule)
 
             // A key an enabled collection already claims cannot be taken by a custom
             // rule: config generation refuses the whole file rather than silently
             // picking a winner. Refuse here, before anything is written, so the CLI
             // never reports a rule as created that can never be applied.
-            let conflicts = await collectionConflicts(adding: rules, baseline: baseline)
+            let conflicts = try await collectionConflicts(adding: [rule], to: rules)
             if !conflicts.isEmpty {
                 if onConflict == .skip {
                     return .skipped
@@ -201,6 +229,7 @@ public struct RulesFacade: Sendable {
                 )
             }
 
+            rules.append(rule)
             try await store.saveRules(rules)
 
             let detail = CLIRuleDetail(from: rule)

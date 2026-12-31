@@ -59,11 +59,8 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
         let command = try RuleEnsure.parse(args + ["--quiet"])
         let gate = ConfigurationOperationGate()
         try await gate.withOperation { permit in
-            let rules = RulesFacade(configDirectory: directory, gate: gate, permit: permit)
-            try await command.run(
-                facade: rules, config: ConfigFacade(configDirectory: directory.path),
-                directory: directory.path, currentLeader: leader
-            )
+            let rules = RulesFacade(configDirectory: directory, gate: gate, permit: permit, currentLeader: leader)
+            try await command.run(facade: rules, config: ConfigFacade(configDirectory: directory.path))
         }
     }
 
@@ -103,6 +100,31 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
         try await runEnsure(["f", "z"], in: directory)
         let saved = await fixture.rules.loadRules()
         XCTAssertEqual(saved.map(\.input), ["f13", "f"])
+    }
+
+    func testAddAndEnsureRefuseTheSameLeaderKeyWithoutWriting() async throws {
+        let fixture = try CLIStoreFixture()
+        defer { try? fixture.remove() }
+        try await fixture.collections.saveCollections([])
+        try await fixture.rules.saveRules([CustomRule(input: "f13", action: .keystroke(key: "a"))])
+        let file = await fixture.rules.persistenceURL
+        let before = try Data(contentsOf: file)
+        let directory = fixture.directory
+        let leader = LeaderKeyPreference(key: "tab", targetLayer: .navigation, enabled: true)
+        let gate = ConfigurationOperationGate()
+        do {
+            _ = try await gate.withOperation { permit in
+                try await RulesFacade(configDirectory: directory, gate: gate, permit: permit, currentLeader: leader)
+                    .addRule(input: "tab", action: .keystroke(key: "z"))
+            }
+            XCTFail("add accepted the Leader key")
+        } catch is CLICollectionConflictError {}
+        XCTAssertEqual(try Data(contentsOf: file), before)
+        do {
+            try await runEnsure(["tab", "z"], in: directory, leader: leader)
+            XCTFail("ensure accepted the Leader key")
+        } catch let error as ExitCode { XCTAssertEqual(error.rawValue, 4) }
+        XCTAssertEqual(try Data(contentsOf: file), before)
     }
 
     func testEnsureChecksTheLeaderKeyThatApplyWillUse() async throws {
