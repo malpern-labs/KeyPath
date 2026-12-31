@@ -331,19 +331,48 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
         var arrows = try homeRowArrows()
         arrows.isEnabled = true
         try await fixture.collections.saveCollections([arrows])
-        try await fixture.rules.saveRules([CustomRule(input: "f", action: .keystroke(key: "z"))])
         let file = await fixture.rules.persistenceURL
-        let before = try Data(contentsOf: file)
         let batch = fixture.directory.appendingPathComponent("rows.json")
         try Data(#"[{"input":"f14","output":"a","timeout":200},{"input":"f","output":"z","timeout":200}]"#.utf8).write(to: batch)
-        for args in [["f", "z"], ["--from-file", batch.path]] {
-            for flags in [["--dry-run"], []] {
-                do {
-                    try await runEnsure(args + flags, in: fixture.directory)
-                    XCTFail("A rule that generation refuses was reported as unchanged")
-                } catch let error as ExitCode { XCTAssertEqual(error.rawValue, 4) }
-                XCTAssertEqual(try Data(contentsOf: file), before)
+        for isEnabled in [true, false] {
+            try await fixture.rules.saveRules([CustomRule(input: "f", action: .keystroke(key: "z"), isEnabled: isEnabled)])
+            let before = try Data(contentsOf: file)
+            for args in [["f", "z"], ["--from-file", batch.path]] {
+                for flags in [["--dry-run"], []] {
+                    do {
+                        try await runEnsure(args + flags, in: fixture.directory)
+                        XCTFail("A rule that generation refuses was reported as unchanged")
+                    } catch let error as ExitCode { XCTAssertEqual(error.rawValue, 4) }
+                    XCTAssertEqual(try Data(contentsOf: file), before)
+                }
             }
+        }
+        // With the key free, ensure turns the saved rule back on.
+        arrows.isEnabled = false
+        try await fixture.collections.saveCollections([arrows])
+        try await runEnsure(["f", "z"], in: fixture.directory)
+        let saved = await fixture.rules.loadRules()
+        XCTAssertEqual(saved.map(\.isEnabled), [true])
+    }
+
+    func testAddMatchesLayerNamesAsTheyAreSaved() async throws {
+        let fixture = try CLIStoreFixture()
+        defer { try? fixture.remove() }
+        let owner = RuleCollection(
+            id: UUID(), name: "Window", summary: "Owns F13", category: .custom,
+            mappings: [KeyMapping(input: "f13", action: .keystroke(key: "a"))],
+            isEnabled: true, targetLayer: .custom("window")
+        )
+        try await fixture.collections.saveCollections([owner])
+        try await fixture.rules.saveRules([CustomRule(input: "f14", action: .keystroke(key: "a"))])
+        let file = await fixture.rules.persistenceURL
+        let before = try Data(contentsOf: file)
+        for flags in [["--dry-run"], []] {
+            do {
+                try await runAdd(["f13", "a", "--layer", "Window"] + flags, in: fixture.directory)
+                XCTFail("Accepted a layer name that is saved as one already in use")
+            } catch let error as ExitCode { XCTAssertEqual(error.rawValue, 4) }
+            XCTAssertEqual(try Data(contentsOf: file), before)
         }
     }
 

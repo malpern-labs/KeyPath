@@ -131,9 +131,9 @@ public struct RulesFacade: Sendable {
         return found
     }
 
-    /// Whether `existing` already does what `rule`, made by `remapRule`, asks for.
+    /// Whether `existing` is on and already does what `rule`, made by `remapRule`, asks for.
     package static func isAlreadySaved(_ rule: CustomRule, as existing: CLIRuleDetail) -> Bool {
-        guard existing.action.outputString == rule.action.outputString else { return false }
+        guard existing.isEnabled, existing.action.outputString == rule.action.outputString else { return false }
         guard case let .dualRole(wanted) = rule.behavior else { return existing.behavior == nil }
         guard case let .dualRole(current) = existing.behavior else { return false }
         return current.holdActionString == wanted.holdActionString && current.tapTimeout == wanted.tapTimeout
@@ -330,7 +330,8 @@ public struct RulesFacade: Sendable {
         switch name.lowercased() {
         case "base": .base
         case "nav", "navigation": .navigation
-        default: .custom(name)
+        // As saved, so that checks compare the same name generation will see.
+        default: .custom(name.lowercased())
         }
     }
 
