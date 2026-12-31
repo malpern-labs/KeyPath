@@ -336,7 +336,7 @@ public extension KanataKeyConverter {
     /// One name for a key or chord, however it was saved. Keys pressed together have no
     /// order. "g g" is not "g", so a repeated key counts each time.
     package static func identity(of input: String) -> String {
-        guard let keys = chordKeys(in: input) else { return convertToKanataKey(input) }
-        return keys.map(convertToKanataKey).sorted().joined(separator: " ")
+        guard let keys = chordKeys(in: input) else { return SequenceDefinition.sourceKey(input) }
+        return keys.map(SequenceDefinition.sourceKey).sorted().joined(separator: " ")
     }
 }

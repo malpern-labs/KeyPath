@@ -196,6 +196,7 @@ public struct SequenceDefinition: Codable, Equatable, Sendable, Identifiable {
         switch input {
         case "-": "min"
         case "=": "eql"
+        case "`": "grv"
         default: input
         }
     }

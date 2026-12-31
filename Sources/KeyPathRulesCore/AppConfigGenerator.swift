@@ -148,7 +148,7 @@ public enum AppConfigGenerator {
                 appName[vkName] = keymap.mapping.displayName
             }
             for override in keymap.overrides {
-                counts[vkName, default: [:]][KanataConfiguration.appRuleIdentity(of: override.inputKey), default: 0] += 1
+                counts[vkName, default: [:]][KanataKeyConverter.identity(of: override.inputKey), default: 0] += 1
             }
         }
 

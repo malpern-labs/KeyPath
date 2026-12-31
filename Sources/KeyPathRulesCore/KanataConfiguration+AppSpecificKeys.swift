@@ -5,13 +5,15 @@ import KeyPathCore
 /// The engine holds an app's virtual key down while that app is in front.
 package typealias AppSpecificKeys = [String: [String]]
 
+package extension AppKeyOverride {
+    /// Whether this rule is for `key`, whichever of its names either one uses.
+    func isForKey(_ key: String) -> Bool {
+        KanataKeyConverter.isSameKey(inputKey, key)
+    }
+}
+
 extension KanataConfiguration {
     // MARK: - App-Specific Key Support
-
-    /// One name per key, so an app rule for "enter" meets a normal rule for "ret".
-    static func appRuleIdentity(of key: String) -> String {
-        SequenceDefinition.normalizedToken(KanataKeyConverter.convertToKanataKey(key))
-    }
 
     /// Chooses between an app's rule and what the key does everywhere else. The aliases in
     /// keypath-apps.kbd fall back to the plain key, so they are used only while their app is
@@ -21,8 +23,8 @@ extension KanataConfiguration {
     static func appRuleOutput(
         for sourceKey: String, normalOutput: String, appSpecificKeys: AppSpecificKeys
     ) -> (output: String, definition: String?)? {
-        let identity = appRuleIdentity(of: sourceKey)
-        let names = appSpecificKeys.keys.filter { appRuleIdentity(of: $0) == identity }.sorted()
+        let identity = KanataKeyConverter.identity(of: sourceKey)
+        let names = appSpecificKeys.keys.filter { KanataKeyConverter.identity(of: $0) == identity }.sorted()
         guard let first = names.first else { return nil }
         if names.count == 1, normalOutput == sourceKey { return (appSpecificAliasName(for: first), nil) }
         let cases = names.flatMap { name in

@@ -49,7 +49,9 @@ final class RuleAgreementTests: KeyPathTestCase {
     }
 
     func testAKeyWithTwoNames() async throws {
-        for (saved, asked) in [("ret", "enter"), ("enter", "ret"), ("ralt", "rightalt"), ("grv", "grave")] {
+        for (saved, asked) in [("ret", "enter"), ("enter", "ret"), ("ralt", "rightalt"), ("grv", "grave"),
+                               ("`", "grave"), ("-", "minus"), ("=", "equal")]
+        {
             try await check(Setup(name: "\(saved) asked as \(asked)", rules: [Self.rule("Alias", saved, "b", shifted: "x")],
                                   asks: [Ask(key: asked, types: "b", shifted: "x", owner: .rule("Alias"))]))
         }

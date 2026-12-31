@@ -138,11 +138,11 @@ extension PackDetailView {
         }
 
         // Rule-based pack: read from the tagged CustomRule.
-        guard let input = pack.bindings.first?.input.lowercased() else { return nil }
+        guard let input = pack.bindings.first?.input else { return nil }
         let rules = await kanataManager.underlyingManager
             .ruleCollectionsManager.snapshotCurrentRules()
         guard let rule = rules.first(where: {
-            $0.packSource == pack.id && $0.input.lowercased() == input
+            $0.packSource == pack.id && $0.isForKey(input)
         }) else {
             return nil
         }

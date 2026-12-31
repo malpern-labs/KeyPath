@@ -598,9 +598,8 @@ public final class PackInstaller {
         await manager.withRuleMutation(failure: false) { @MainActor permit in
             guard let recovered = await manager.recoverAndSnapshotRuleState(mutationPermit: permit) else { return false }
             let snapshot = recovered.customRules
-            let normalizedInput = input.lowercased()
             guard var rule = snapshot.first(where: {
-                $0.packSource == packID && $0.input.lowercased() == normalizedInput
+                $0.packSource == packID && $0.isForKey(input)
             }) else {
                 AppLogger.shared.log(
                     "⚠️ [PackInstaller] updateTapHold: no rule found for pack '\(packID)' input '\(input)'"

@@ -136,7 +136,7 @@ extension LiveKeyboardOverlayController {
         for code in UInt16(0) ... 127 {
             let name = OverlayKeyboardView.keyCodeToKanataName(code).lowercased()
             guard KanataKeyCodeMap.keyCode(for: name) == code else { continue }
-            names[KanataKeyConverter.convertToKanataKey(name), default: []].insert(name)
+            names[KanataKeyConverter.identity(of: name), default: []].insert(name)
         }
         return names
     }()
@@ -147,7 +147,7 @@ extension LiveKeyboardOverlayController {
         Set(rules.filter {
             $0.packSource == nil && $0.targetLayer.kanataName == layer.lowercased() && KanataKeyConverter.chordKeys(in: $0.input) == nil
         }
-        .flatMap { overlayNames[KanataKeyConverter.convertToKanataKey($0.input)] ?? [$0.input.lowercased()] })
+        .flatMap { overlayNames[KanataKeyConverter.identity(of: $0.input)] ?? [$0.input.lowercased()] })
     }
 
     func mapperSelection(key: PhysicalKey, layerInfo: LayerKeyInfo?) -> [String: Any] {

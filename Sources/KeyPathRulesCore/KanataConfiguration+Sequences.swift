@@ -41,8 +41,8 @@ extension KanataConfiguration {
         guard let config = SequencesConfig.active(in: enabled, leader: leader) else { return }
         // AdmissionEngine already checks the Leader's base slot. Chords
         // and app overrides can also intercept that key before it resolves.
-        let key = KanataKeyConverter.convertToKanataKey(leader.key)
-        guard !appSpecificKeys.keys.contains(where: { KanataKeyConverter.convertToKanataKey($0) == key }),
+        let key = KanataKeyConverter.identity(of: leader.key)
+        guard !appSpecificKeys.keys.contains(where: { KanataKeyConverter.identity(of: $0) == key }),
               !hasChord(using: leader, in: enabled)
         else {
             throw sequenceError(String(localized: "An app shortcut or chord already uses your Leader key. Change it in Rules → Leader Key."))

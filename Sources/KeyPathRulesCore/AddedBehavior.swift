@@ -63,7 +63,8 @@ public extension CustomRule {
 
     private var onlySendsItself: Bool {
         guard behavior == nil, shiftedOutput == nil, case let .keystroke(key) = action else { return false }
-        return KanataKeyConverter.convertToKanataKey(key) == KanataKeyConverter.convertToKanataKey(input)
+        // Keys typed one after another have an order, so "k j" is not what pressing J and K together types.
+        return KanataKeyConverter.chordKeys(in: input) == nil && KanataKeyConverter.isSameKey(key, input)
     }
 }
 

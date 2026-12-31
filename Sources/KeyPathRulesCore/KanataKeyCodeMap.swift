@@ -61,14 +61,14 @@ package enum KanataKeyCodeMap {
     /// "insert" because the converter does not know it.
     private static let canonicalNameToKeyCode = Dictionary(
         nameToKeyCode.filter { !["hanja", "insert"].contains($0.key) }
-            .map { (KanataKeyConverter.convertToKanataKey($0.key), $0.value) },
+            .map { (SequenceDefinition.sourceKey($0.key), $0.value) },
         uniquingKeysWith: { first, _ in first }
     )
 
     package nonisolated static func keyCode(for name: String) -> UInt16? {
         // Pressed keys come through here, so an unknown name must not be logged.
         nameToKeyCode[name.lowercased()]
-            ?? KanataKeyConverter.knownKanataKey(name).flatMap { canonicalNameToKeyCode[$0] }
+            ?? KanataKeyConverter.knownKanataKey(name).flatMap { canonicalNameToKeyCode[SequenceDefinition.normalizedToken($0)] }
     }
 
     /// The macOS virtual key codes from Right Command through Fn are modifiers.

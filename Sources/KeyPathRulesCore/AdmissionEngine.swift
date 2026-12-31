@@ -105,12 +105,12 @@ package enum AdmissionEngine {
 
     /// The generator's simultaneous-key inputs have no order.
     package static func chordInput(_ keys: some Collection<String>) -> String {
-        Set(keys.map(KanataKeyConverter.convertToKanataKey)).sorted().joined(separator: " ")
+        Set(keys.map(SequenceDefinition.sourceKey)).sorted().joined(separator: " ")
     }
 
     package static func bindingInput(_ input: String) -> String {
         if let keys = KanataKeyConverter.chordKeys(in: input) { return chordInput(keys) }
-        return KanataKeyConverter.convertToKanataKey(input)
+        return SequenceDefinition.sourceKey(input)
     }
 
     /// One party's stake in a slot: who, what they are called, and what the key
@@ -181,7 +181,7 @@ package enum AdmissionEngine {
             ))
         }
         let leader = leaderKey.flatMap { $0.enabled ? $0 : nil }
-        let leaderInput = leader.map { KanataKeyConverter.convertToKanataKey($0.key) }
+        let leaderInput = leader.map { SequenceDefinition.sourceKey($0.key) }
 
         // 1. Mappings: one (input, layer) slot carries one action. The leader key
         // (#463) holds its physical key's base slot too: the generator emits it
@@ -208,7 +208,7 @@ package enum AdmissionEngine {
                     ))
                     continue
                 }
-                let input = KanataKeyConverter.convertToKanataKey(mapping.input)
+                let input = SequenceDefinition.sourceKey(mapping.input)
                 guard seen.insert(input).inserted else { continue }
                 let slot = KeySlot(input: input, layer: owner.collection.targetLayer)
                 var hold: String?
@@ -255,7 +255,7 @@ package enum AdmissionEngine {
             guard let activator = owner.collection.momentaryActivator,
                   activator.input.lowercased() != "hyper" // folded into the hyper hold, never a standalone activator
             else { continue }
-            let input = KanataKeyConverter.convertToKanataKey(activator.input)
+            let input = SequenceDefinition.sourceKey(activator.input)
             let name = owner.collection.name
             claimActivator(ActivatorSlot(sourceLayer: activator.sourceLayer, input: input),
                            Stake(subject: owner.subject, name: name,

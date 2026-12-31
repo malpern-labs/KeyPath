@@ -125,13 +125,13 @@ public struct KanataConfiguration: Sendable {
         // App-only keys must enter defsrc too. An alias in the include that no
         // layer references is inert and absent from Kanata's parsed action tree,
         // so validating that tree would otherwise miss unsupported app outputs.
-        let existingSources = Set(rawBlocks.flatMap { $0.entries.map { appRuleIdentity(of: $0.sourceKey) } })
+        let existingSources = Set(rawBlocks.flatMap { $0.entries.map { KanataKeyConverter.identity(of: $0.sourceKey) } })
         let customPaths = sequencesConfig?.destinations.filter { !$0.bindings.isEmpty && $0.isValid } ?? []
         let extraInputs = customPaths.isEmpty ? Set<String>() : Set(customPaths.flatMap(\.bindings.keys))
-            .subtracting(existingSources.union(inputs.appSpecificKeys.keys.map(appRuleIdentity)))
+            .subtracting(existingSources.union(inputs.appSpecificKeys.keys.map(KanataKeyConverter.identity)))
         // Each key once, even when two apps save it under different names.
         var addedSources = existingSources
-        let appOnlyKeys = inputs.appSpecificKeys.keys.sorted().filter { addedSources.insert(appRuleIdentity(of: $0)).inserted }
+        let appOnlyKeys = inputs.appSpecificKeys.keys.sorted().filter { addedSources.insert(KanataKeyConverter.identity(of: $0)).inserted }
         let appOnlyEntries = Set(appOnlyKeys).union(extraInputs.subtracting(existingSources)).sorted().map { key in
             LayerEntry(sourceKey: key, baseOutput: key, layerOutputs: [:])
         }

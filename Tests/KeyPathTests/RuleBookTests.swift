@@ -68,7 +68,9 @@ final class RuleBookTests: XCTestCase {
     }
 
     func testResetIsOfferedForAKeySavedUnderItsOtherName() {
-        for (saved, shown) in [("ret", "enter"), ("spc", "space"), ("bspc", "backspace"), ("ralt", "rightalt"), ("eql", "equal"), ("grv", "grave")] {
+        for (saved, shown) in [("ret", "enter"), ("spc", "space"), ("bspc", "backspace"), ("ralt", "rightalt"), ("eql", "equal"), ("grv", "grave"),
+                               ("`", "grave"), ("-", "minus"), ("=", "equal")]
+        {
             let rules = [CustomRule(input: saved, action: .keystroke(key: "f18"))]
             XCTAssertTrue(LiveKeyboardOverlayController.resettableInputs(in: rules, layer: "base").contains(shown), saved)
         }
@@ -249,5 +251,21 @@ final class RuleBookTests: XCTestCase {
 
     func testUnmapTakesALayer() throws {
         XCTAssertEqual(try UnmapShortcut.parse(["f13", "--layer", "nav"]).rule.layer, "nav")
+    }
+
+    /// Kanata refuses a configuration that lists one key twice.
+    func testTwoCollectionsUsingOneKeyUnderTwoNamesConflict() {
+        for (one, other) in [("-", "minus"), ("=", "eql"), ("`", "grave"), ("ret", "enter")] {
+            let collections = [one, other].map {
+                RuleCollection(name: $0, summary: "", category: .custom, mappings: [KeyMapping(input: $0, action: .keystroke(key: "b"))])
+            }
+            XCTAssertEqual(AdmissionEngine.conflicts(in: collections).count, 1, "\(one) and \(other)")
+        }
+    }
+
+    func testARecordedSymbolNamesItsPhysicalKey() {
+        for (name, code) in [("`", 50), ("-", 27), ("=", 24), (";", 41), ("[", 33)] as [(String, UInt16)] {
+            XCTAssertEqual(KanataKeyCodeMap.keyCode(for: name), code, name)
+        }
     }
 }
