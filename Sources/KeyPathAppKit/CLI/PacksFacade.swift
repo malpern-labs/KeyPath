@@ -410,21 +410,6 @@ public struct PacksFacade: Sendable {
         }
     }
 
-    /// What else can name a layer. An unreadable file stops the change.
-    @MainActor
-    private func otherLayerSources(_ manager: RuleCollectionsManager) async throws -> LayerEdit.OtherSources {
-        let directory = URL(fileURLWithPath: manager.configurationService.configDirectory)
-        let appStore = AppKeymapStore(fileURL: directory.appendingPathComponent("AppKeymaps.json"))
-        let apps: [AppKeymap]
-        do { apps = try await appStore.loadForMutation() }
-        catch { throw await RuleSourceUnreadableError(fileURL: appStore.persistenceURL, reason: error.localizedDescription) }
-        let packs = await installedPackTracker.allInstalled()
-        let snapshots = try packs.compactMap { try PackCollectionSnapshot.loadForMutation(for: $0.packID, configDirectory: directory) }
-        return LayerEdit.OtherSources(
-            appKeymaps: apps, leader: manager.preferencesService.leaderKeyPreference, packs: packs, packSnapshots: snapshots
-        )
-    }
-
     @MainActor
     private func changeLayer(
         _ name: String, _ change: @escaping @MainActor @Sendable (RuleCollectionsManager) throws -> LayerEdit.Counts
@@ -436,29 +421,43 @@ public struct PacksFacade: Sendable {
             let result = CLILayerChange(collections: counts.collections, rules: counts.rules)
             guard !counts.isEmpty, manager.ruleCollections != before.collections || manager.customRules != before.customRules
             else { return result }
-            let layer = RuleCollectionLayer(kanataName: name)
-            // KeyPath adds a missing collection back, and other settings expect its layer's name.
-            if let own = RuleCollectionCatalog().originalCollections().first(where: { $0.targetLayer.kanataName == layer.kanataName }) {
-                throw LayerEdit.Refusal(message: "The layer '\(name)' belongs to KeyPath's '\(own.name)' collection. Use 'keypath-cli collection disable' to turn that off.")
+            do {
+                try await manager.checkLayerCanChange(name, before: (before.collections, before.customRules),
+                                                      after: (manager.ruleCollections, manager.customRules))
+            } catch let problem as LayerEdit.Problem {
+                throw Self.refusal(problem, layer: name)
             }
-            for collection in before.collections where collection.targetLayer.kanataName == layer.kanataName {
-                if let owner = await installedPackTracker.packManagingCollection(collection.id) {
-                    throw PackManagedCollectionError(collectionName: collection.name, packName: owner.packName, packID: owner.packID)
-                }
-            }
-            for rule in before.customRules where rule.targetLayer.kanataName == layer.kanataName {
-                guard let packID = rule.packSource, await installedPackTracker.isInstalled(packID: packID) else { continue }
-                let pack = PackRegistry.pack(id: packID)?.name ?? packID
-                throw LayerEdit.Refusal(message: "The rule for '\(rule.input)' on '\(name)' belongs to the pack '\(pack)'. Turn that pack off first.")
-            }
-            try await LayerEdit.refuseIfStillUsed(
-                name, collections: manager.ruleCollections, rules: manager.customRules, others: otherLayerSources(manager)
-            )
             let saved = await manager.commitRuleMutationResult(
                 snapshot: before, skipReload: true, failureContext: name, mutationPermit: permit
             )
             guard saved.success else { throw CLIPackSaveFailed(message: saved.error?.localizedDescription) }
             return result
+        }
+    }
+
+    private static func refusal(_ problem: LayerEdit.Problem, layer: String) -> Error {
+        func off(_ isOn: Bool) -> String {
+            isOn ? "" : " (off)"
+        }
+        switch problem {
+        case let .partOfKeyPath(collection):
+            return LayerEdit.Refusal(message: "The layer '\(layer)' belongs to KeyPath's '\(collection)' collection. Use 'keypath-cli collection disable' to turn that off.")
+        case let .collectionInPack(collection, pack, packID):
+            return PackManagedCollectionError(collectionName: collection, packName: pack, packID: packID)
+        case let .ruleInPack(input, pack):
+            return LayerEdit.Refusal(message: "The rule for '\(input)' on '\(layer)' belongs to the pack '\(pack)'. Turn that pack off first.")
+        case let .stillUsed(users):
+            let names = users.map { user in
+                switch user {
+                case let .collection(name, isOn): "the collection '\(name)'\(off(isOn))"
+                case let .rule(input, isOn): "the custom rule for '\(input)'\(off(isOn))"
+                case let .appRules(app): "the app rules for '\(app)'"
+                case .leaderKey: "the Leader key"
+                case let .pack(pack): "settings that the pack '\(pack)' will put back"
+                }
+            }
+            let name = RuleCollectionLayer(kanataName: layer).kanataName
+            return LayerEdit.Refusal(message: "The layer '\(name)' is still used by \(names.joined(separator: ", ")). Change that first.")
         }
     }
 

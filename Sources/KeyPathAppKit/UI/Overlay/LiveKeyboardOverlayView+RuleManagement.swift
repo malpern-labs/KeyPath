@@ -5,6 +5,26 @@ import SwiftUI
 // MARK: - Rule Management
 
 extension LiveKeyboardOverlayView {
+    /// Deletes a layer after its question was answered with Delete.
+    func deleteLayer(_ layerName: String) {
+        Task {
+            // The rules can change while the question is open. Stay on a layer that has to stay.
+            guard let rulesManager = kanataViewModel?.underlyingManager.rulesManager else { return }
+            let prompt = await rulesManager.layerDeletionPrompt(layerName)
+            guard prompt.canDelete else {
+                layerDeletion = prompt
+                return
+            }
+            if viewModel.editingLayerName?.lowercased() == layerName.lowercased() {
+                viewModel.selectEditingLayer("base")
+            }
+            if kanataViewModel?.currentLayerName.lowercased() == layerName.lowercased() {
+                _ = await kanataViewModel?.changeLayer("base")
+            }
+            layerDeletion = await rulesManager.removeLayer(layerName)
+        }
+    }
+
     /// Load custom rules state (both global and app-specific)
     func loadCustomRulesState() {
         Task {

@@ -68,13 +68,7 @@ extension LiveKeyboardOverlayView {
                 },
                 onDeleteLayer: { layerName in
                     Task {
-                        if viewModel.editingLayerName?.lowercased() == layerName.lowercased() {
-                            viewModel.selectEditingLayer("base")
-                        }
-                        if kanataViewModel?.currentLayerName.lowercased() == layerName.lowercased() {
-                            _ = await kanataViewModel?.changeLayer("base")
-                        }
-                        await kanataViewModel?.underlyingManager.rulesManager.removeLayer(layerName)
+                        layerDeletion = await kanataViewModel?.underlyingManager.rulesManager.layerDeletionPrompt(layerName)
                     }
                 }
             )

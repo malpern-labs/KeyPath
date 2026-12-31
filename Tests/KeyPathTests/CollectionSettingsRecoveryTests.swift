@@ -294,7 +294,7 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
             ("remove rules", { await $0.removeCollection(id: ID.capsLockRemap) }),
             ("replace rules", { await $0.replaceCollections([spare]) }),
             ("add a layer", { _ = await $0.createLayer("gaming") }),
-            ("remove a layer", { await $0.removeLayer("window") }),
+            ("remove a layer", { await $0.removeLayer("work") }),
             ("choose a key", { await $0.updateCollectionOutput(id: ID.leaderKey, output: "tab") }),
             ("choose a tap", { await $0.updateCollectionTapOutput(id: ID.capsLockRemap, tapOutput: "f18") }),
             ("choose a hold", { await $0.updateCollectionHoldOutput(id: ID.capsLockRemap, holdOutput: "lctl") }),
@@ -338,6 +338,10 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
         for index in manager.ruleCollections.indices {
             manager.ruleCollections[index].isEnabled = on.contains(manager.ruleCollections[index].id)
         }
+        manager.ruleCollections.append(RuleCollection(
+            name: "Work", summary: "", category: .custom, mappings: [KeyMapping(input: "f13", action: .keystroke(key: "a"))],
+            targetLayer: .custom("work")
+        ))
         manager.customRules = ["f14", "f15"].map {
             CustomRule(input: $0, action: .keystroke(key: "a"), createdAt: Date(timeIntervalSince1970: 0))
         }

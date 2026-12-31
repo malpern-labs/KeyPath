@@ -476,25 +476,6 @@ extension RuleCollectionsManager {
         }
     }
 
-    /// Remove all collections and custom rules for a specific layer
-    func removeLayer(_ layerName: String) async {
-        await withRuleMutation(failure: ()) { [self] permit in
-            guard let snapshot = await recoverAndSnapshotRuleState(mutationPermit: permit) else { return }
-            let removed: LayerEdit.Counts
-            do {
-                removed = try LayerEdit.remove(layerName, collections: &ruleCollections, rules: &customRules)
-            } catch {
-                AppLogger.shared.warn("⚠️ [RuleCollections] \(error.localizedDescription)")
-                return
-            }
-
-            refreshLayerIndicatorState()
-            guard await commitRuleMutation(snapshot: snapshot, mutationPermit: permit) else { return }
-
-            AppLogger.shared.log("🗑️ [RuleCollections] Removed layer '\(layerName)': \(removed.collections) collections, \(removed.rules) rules")
-        }
-    }
-
     /// Create a new custom layer with Leader key activator
     @discardableResult
     func createLayer(_ name: String) async -> String? {

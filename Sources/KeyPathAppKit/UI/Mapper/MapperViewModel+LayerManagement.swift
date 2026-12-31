@@ -113,28 +113,6 @@ extension MapperViewModel {
         }
     }
 
-    /// Delete a layer and all associated rules (only non-system layers)
-    func deleteLayer(_ layer: String) {
-        guard !isSystemLayer(layer) else {
-            AppLogger.shared.warn("⚠️ [MapperViewModel] Cannot delete system layer: \(layer)")
-            return
-        }
-
-        // If we're on this layer, switch to base first
-        if currentLayer.lowercased() == layer.lowercased() {
-            setLayer("base")
-        }
-
-        // Remove all collections and rules for this layer
-        if let rulesManager {
-            Task {
-                await rulesManager.removeLayer(layer)
-                AppLogger.shared.log("🗑️ [MapperViewModel] Deleted layer: \(layer)")
-                await refreshAvailableLayers()
-            }
-        }
-    }
-
     /// Save a mapping that launches an app
     func saveAppLaunchMapping(kanataManager: RuntimeCoordinator) async {
         AppLogger.shared.log("🚀 [MapperViewModel] saveAppLaunchMapping called")

@@ -95,26 +95,39 @@ package enum LayerEdit {
         }
     }
 
+    /// Something outside a layer that still opens or names it.
+    package enum User: Equatable, Sendable {
+        case collection(String, isOn: Bool)
+        case rule(input: String, isOn: Bool)
+        case appRules(String)
+        case leaderKey
+        /// Settings the pack puts back when it is turned off.
+        case pack(String)
+    }
+
+    /// Why a layer has to stay as it is.
+    package enum Problem: Error, Equatable, Sendable {
+        case partOfKeyPath(collection: String)
+        case collectionInPack(collection: String, pack: String, packID: String)
+        case ruleInPack(input: String, pack: String)
+        case stillUsed([User])
+    }
+
     /// Call after deleting or renaming. A key left holding the old layer would do nothing,
     /// and the generated config would not report it.
-    package static func refuseIfStillUsed(
+    package static func remainingUsers(
         _ name: String, collections: [RuleCollection], rules: [CustomRule], others: OtherSources
-    ) throws {
+    ) throws -> [User] {
         let layer = RuleCollectionLayer(kanataName: name).kanataName
-        func off(_ isEnabled: Bool) -> String {
-            isEnabled ? "" : " (off)"
-        }
-        var users = try collections.filter { try uses(layer, in: $0) }.map { "the collection '\($0.name)'\(off($0.isEnabled))" }
-        users += try rules.filter { try uses(layer, in: $0) }.map { "the custom rule for '\($0.input)'\(off($0.isEnabled))" }
-        users += try others.appKeymaps.filter { try uses(layer, in: $0) }.map { "the app rules for '\($0.mapping.displayName)'" }
-        if others.leader.targetLayer.kanataName == layer { users.append("the Leader key") }
+        var users = try collections.filter { try uses(layer, in: $0) }.map { User.collection($0.name, isOn: $0.isEnabled) }
+        users += try rules.filter { try uses(layer, in: $0) }.map { .rule(input: $0.input, isOn: $0.isEnabled) }
+        users += try others.appKeymaps.filter { try uses(layer, in: $0) }.map { .appRules($0.mapping.displayName) }
+        if others.leader.targetLayer.kanataName == layer { users.append(.leaderKey) }
         let snapshots = others.packSnapshots + others.packs.compactMap(\.managedCollectionSnapshot)
         let packIDs = try others.packs.filter { try uses(layer, in: $0) }.map(\.packID)
             + snapshots.filter { try $0.entries.contains { try uses(layer, inSaved: $0.configurationJSON) } }.map(\.packID)
-        users += Set(packIDs).sorted().map { "settings that the pack '\(PackRegistry.pack(id: $0)?.name ?? $0)' will put back" }
-        guard users.isEmpty else {
-            throw Refusal(message: "The layer '\(layer)' is still used by \(users.joined(separator: ", ")). Change that first.")
-        }
+        users += Set(packIDs).sorted().map { .pack(PackRegistry.pack(id: $0)?.name ?? $0) }
+        return users
     }
 
     /// Looks through the saved form, so a new kind of rule that names a layer is found too.

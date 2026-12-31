@@ -194,7 +194,7 @@ final class CLILayerCRUDTests: XCTestCase {
         toggles.layerAssignments = [:]
         let free = RuleCollection(name: "Home", summary: "", category: .custom, mappings: [], isEnabled: false,
                                   configuration: .homeRowLayerToggles(toggles))
-        try LayerEdit.refuseIfStillUsed("toggle", collections: [free], rules: [], others: others())
+        XCTAssertEqual(try LayerEdit.remainingUsers("toggle", collections: [free], rules: [], others: others()), [])
     }
 
     private func others(
@@ -213,13 +213,12 @@ final class CLILayerCRUDTests: XCTestCase {
         var record = InstalledPackRecord(packID: id, version: "1.0.0")
         record.managedCollectionSnapshot = snapshot
         for (expected, sources) in [
-            ("Leader key", others(leader: leader)), ("will put back", others(packs: [record])), ("will put back", others(snapshots: [snapshot])),
+            (LayerEdit.User.leaderKey, others(leader: leader)), (.pack("Chord Groups"), others(packs: [record])),
+            (.pack("Chord Groups"), others(snapshots: [snapshot])),
         ] {
-            XCTAssertThrowsError(try LayerEdit.refuseIfStillUsed("work", collections: [], rules: [], others: sources)) {
-                XCTAssertTrue($0.localizedDescription.contains(expected), $0.localizedDescription)
-            }
+            XCTAssertEqual(try LayerEdit.remainingUsers("work", collections: [], rules: [], others: sources), [expected])
         }
-        XCTAssertNoThrow(try LayerEdit.refuseIfStillUsed("office", collections: [], rules: [], others: others(leader: leader, packs: [record])))
+        XCTAssertEqual(try LayerEdit.remainingUsers("office", collections: [], rules: [], others: others(leader: leader, packs: [record])), [])
     }
 
     func testTheCommandsReportWhatHappened() async throws {
