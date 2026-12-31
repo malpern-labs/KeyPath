@@ -385,11 +385,14 @@ public struct SessionRuntimeReport: Codable, Sendable, Equatable {
 
     /// The report at `url`, with the keys its worker held most recently. The
     /// ledger beside it is newer than the last heartbeat (see SessionHeldKeyLedger).
+    /// Only a running worker has one that is known to be its own.
     public static func read(from url: URL) -> SessionRuntimeReport? {
         guard let data = try? Data(contentsOf: url), data.count <= 16384,
               var report = try? JSONDecoder().decode(SessionRuntimeReport.self, from: data)
         else { return nil }
-        if let held = SessionHeldKeyLedger.heldUsages(at: SessionHeldKeyLedger.url(besideReport: url)) {
+        if report.state == .running,
+           let held = SessionHeldKeyLedger.heldUsages(at: SessionHeldKeyLedger.url(besideReport: url))
+        {
             report.heldOutputUsages = held
         }
         return report
@@ -402,8 +405,8 @@ public struct SessionRuntimeReport: Codable, Sendable, Equatable {
     /// is complete. A worker that never ran holds nothing, and a modifier that is
     /// down then belongs to the user.
     public func usagesToRelease(reportURL url: URL) -> [UInt32] {
-        if let held = SessionHeldKeyLedger.heldUsages(at: SessionHeldKeyLedger.url(besideReport: url)) { return held }
         guard state == .running else { return heldOutputUsages }
+        if let held = SessionHeldKeyLedger.heldUsages(at: SessionHeldKeyLedger.url(besideReport: url)) { return held }
         let modifiers: ClosedRange<UInt32> = 224 ... 231
         return heldOutputUsages.filter { !modifiers.contains($0) } + modifiers
     }

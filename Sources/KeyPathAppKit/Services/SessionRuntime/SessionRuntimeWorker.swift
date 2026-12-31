@@ -585,7 +585,7 @@ public final class SessionRuntimeWorker {
                 keyCode: Int(event.getIntegerValueField(.keyboardEventKeycode)), keyDown: type == .keyDown,
                 repeatEvent: event.getIntegerValueField(.keyboardEventAutorepeat) != 0,
                 mapped: runtime?.isInputMapped(usagePage: 7, usage: capturedUsage) != false,
-                heldUsages: outputs.heldUsages.sorted(), reportAge: Date().timeIntervalSince(lastReport),
+                heldUsages: outputs.heldUsages.sorted(), reportAge: Date().timeIntervalSince(reportWriter.lastWritten),
                 now: Date().timeIntervalSince1970, environmentCurrent: environmentObserver?.check() == true,
                 secureInput: IsSecureEventInputEnabled()
             )

@@ -10,13 +10,25 @@ final class SessionReportWriter: Sendable {
 
     private let queue = DispatchQueue(label: "com.keypath.session-report", qos: .userInitiated)
     private let waiting = Mutex<SessionRuntimeReport?>(nil)
-    private let write: Write
+    private let writeFile: Write
+    private let written = Mutex(Date.distantPast)
     private let onFailure: @Sendable () -> Void
 
     /// `onFailure` runs on the writer's queue when a heartbeat cannot be written.
     init(write: @escaping Write, onFailure: @escaping @Sendable () -> Void) {
-        self.write = write
+        writeFile = write
         self.onFailure = onFailure
+    }
+
+    /// The timestamp of the newest report the app can read. A stalled disk leaves
+    /// it behind the reports that are waiting.
+    var lastWritten: Date {
+        written.withLock { $0 }
+    }
+
+    private func write(_ report: SessionRuntimeReport) throws {
+        try writeFile(report)
+        written.withLock { $0 = report.timestamp }
     }
 
     func writeInBackground(_ report: SessionRuntimeReport) {

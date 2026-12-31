@@ -31,7 +31,7 @@ struct SessionHeldKeyLedgerTests {
         SessionRuntimeReport(
             nonce: "launch", pid: 100, uid: 501, state: state, accessibility: true, effectiveInputAccess: true,
             tapActive: true, inputCount: inputs, outputCount: 0,
-            timestamp: Date(timeIntervalSince1970: 1_800_000_000), heldOutputUsages: held
+            timestamp: Date(timeIntervalSince1970: 1_800_000_000 + Double(inputs)), heldOutputUsages: held
         )
     }
 
@@ -129,6 +129,15 @@ struct SessionHeldKeyLedgerTests {
         #expect(report(state: .starting).usagesToRelease(reportURL: folder.report) == [])
         #expect(report(state: .failed, held: [9]).usagesToRelease(reportURL: folder.report) == [9])
         try FileManager.default.removeItem(at: folder.ledger)
+        // A worker that finds a record already there fails to start. It never
+        // held those keys, so neither reading nor recovery may use them.
+        let leftover = try SessionHeldKeyLedger(creating: folder.ledger)
+        leftover.publish([225])
+        #expect(throws: POSIXError.self) { try SessionHeldKeyLedger(creating: folder.ledger) }
+        try SessionReportWriter.replaceFile(at: folder.report)(report(state: .failed))
+        #expect(SessionRuntimeReport.read(from: folder.report)?.heldOutputUsages == [])
+        #expect(report(state: .failed).usagesToRelease(reportURL: folder.report) == [])
+        try FileManager.default.removeItem(at: folder.ledger)
         let ledger = try SessionHeldKeyLedger(creating: folder.ledger)
         ledger.publish([4])
         #expect(last.usagesToRelease(reportURL: folder.report) == [4])
@@ -156,9 +165,12 @@ struct SessionHeldKeyLedgerTests {
             writer.writeInBackground(report(count))
         }
         #expect(written.withLock { $0 } == [])
+        // The app has not seen any of these, so they do not count as fresh.
+        #expect(writer.lastWritten == .distantPast)
         disk.signal()
         started.wait()
         try writer.writeNow(report(51))
+        #expect(writer.lastWritten == report(51).timestamp)
         #expect(written.withLock { $0 } == [1, 50, 51])
     }
 
