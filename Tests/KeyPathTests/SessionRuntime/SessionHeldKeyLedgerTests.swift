@@ -80,6 +80,28 @@ struct SessionHeldKeyLedgerTests {
         }
     }
 
+    /// The heartbeat may predate a Shift press, so its list alone could leave
+    /// Shift down after a crash.
+    @Test func withoutALedgerRecoveryAlsoReleasesEveryModifier() throws {
+        let folder = try Folder()
+        let last = report(held: [9, 225])
+        #expect(last.usagesToRelease(reportURL: folder.report) == [9] + Array(224 ... 231))
+        try Data("not a ledger".utf8).write(to: folder.ledger)
+        #expect(last.usagesToRelease(reportURL: folder.report) == [9] + Array(224 ... 231))
+        try FileManager.default.removeItem(at: folder.ledger)
+        let ledger = try SessionHeldKeyLedger(creating: folder.ledger)
+        ledger.publish([4])
+        #expect(last.usagesToRelease(reportURL: folder.report) == [4])
+
+        var output = SessionOutputState()
+        for usage in last.usagesToRelease(reportURL: folder.report) + Array(224 ... 231) {
+            _ = try output.translate(.init(value: 1, usagePage: 7, usage: usage))
+        }
+        let released = output.releaseAll()
+        #expect(released.count == 9)
+        #expect(released.allSatisfy { !$0.isDown })
+    }
+
     @Test func heartbeatsDoNotWaitForAStalledDiskAndOnlyTheNewestIsKept() throws {
         let started = DispatchSemaphore(value: 0), disk = DispatchSemaphore(value: 0), written = Mutex<[UInt64]>([])
         let writer = SessionReportWriter(write: { report in

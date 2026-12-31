@@ -395,6 +395,16 @@ public struct SessionRuntimeReport: Codable, Sendable, Equatable {
         return report
     }
 
+    /// The keys to release for a dead worker whose report is at `url`. Without a
+    /// usable ledger this report may be older than the last press, so release
+    /// every modifier too: one left down changes everything typed afterwards.
+    /// Releasing a key that is already up does nothing.
+    public func usagesToRelease(reportURL url: URL) -> [UInt32] {
+        if let held = SessionHeldKeyLedger.heldUsages(at: SessionHeldKeyLedger.url(besideReport: url)) { return held }
+        let modifiers: ClosedRange<UInt32> = 224 ... 231
+        return heldOutputUsages.filter { !modifiers.contains($0) } + modifiers
+    }
+
     public var recoveryReason: String? {
         retirementReason ?? failure
     }

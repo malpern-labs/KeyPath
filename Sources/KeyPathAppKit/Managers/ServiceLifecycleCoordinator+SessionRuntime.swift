@@ -951,19 +951,19 @@ extension ServiceLifecycleCoordinator {
 
     private func recoverSessionOutputs(for application: NSRunningApplication) -> SessionRuntimeReport? {
         guard application.isTerminated, let nonce = sessionNonce,
-              let report = sessionReportURL.flatMap(Self.readSessionReport),
+              let url = sessionReportURL, let report = Self.readSessionReport(url),
               report.belongsTo(nonce: nonce, pid: application.processIdentifier, uid: getuid())
         else { return nil }
         if !sessionOutputsRecovered {
-            releaseReportedOutputs(report)
+            releaseOutputs(report.usagesToRelease(reportURL: url))
             sessionOutputsRecovered = true
         }
         return report
     }
 
-    private func releaseReportedOutputs(_ report: SessionRuntimeReport) {
+    private func releaseOutputs(_ usages: [UInt32]) {
         var state = SessionOutputState()
-        for usage in report.heldOutputUsages {
+        for usage in usages {
             _ = try? state.translate(.init(value: 1, usagePage: 7, usage: usage))
         }
         for output in state.releaseAll() {
