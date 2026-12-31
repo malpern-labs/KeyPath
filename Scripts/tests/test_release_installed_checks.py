@@ -1,6 +1,7 @@
 """release-installed-checks.sh against a stand-in for the installed-app check, its
 place in release.sh, and the evidence a typing failure leaves behind."""
 
+import plistlib
 import shutil
 import subprocess
 import tempfile
@@ -12,7 +13,7 @@ TYPED = "✅ Checked with real key presses: 8 steps"
 
 
 class ReleaseInstalledCheckTests(unittest.TestCase):
-    def run_script(self, lines=(TYPED,), check_exit=0, installed_cli="cli"):
+    def run_script(self, lines=(TYPED,), check_exit=0, installed_cli="cli", version=None):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             scripts = root / "Scripts"
@@ -23,6 +24,8 @@ class ReleaseInstalledCheckTests(unittest.TestCase):
                 binaries.mkdir(parents=True)
                 (binaries / "KeyPath").write_text("app")
                 (binaries / "keypath-cli").write_text(cli)
+                if version:
+                    (binaries.parent / "Info.plist").write_bytes(plistlib.dumps({"CFBundleShortVersionString": version}))
             check = scripts / "qa-installed-app.py"
             check.write_text(
                 "#!/bin/bash\n"
@@ -56,6 +59,16 @@ class ReleaseInstalledCheckTests(unittest.TestCase):
                 self.assertIn(told, result.stderr)
                 # Another build is never typed on: its result would be taken for this one's.
                 self.assertEqual(seen is None, installed_cli != "cli")
+
+    def test_only_1_7_0_may_go_out_without_typing(self):
+        other = "✅ Your rules are back and remapping is running (0s)"
+        for version, check_exit, passes in (("1.7.0", 0, True), ("1.7.0", 1, False), ("1.7.1", 0, False), ("1.8.0", 0, False)):
+            with self.subTest(version=version, check_exit=check_exit):
+                result, seen, root = self.run_script((other,), check_exit, version=version)
+                self.assertEqual(result.returncode == 0, passes, result.stderr)
+                self.assertEqual("--typing" in seen, version != "1.7.0")
+                if passes:
+                    self.assertIn("Nobody typed on it", result.stdout)
 
     def test_release_tries_the_build_before_it_publishes_anything(self):
         text = (SCRIPTS / "release.sh").read_text()
