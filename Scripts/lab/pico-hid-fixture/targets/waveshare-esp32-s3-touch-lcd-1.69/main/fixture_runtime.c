@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "class/cdc/cdc_device.h"
 #include "class/hid/hid_device.h"
 #include "esp_mac.h"
 #include "esp_rom_sys.h"
@@ -17,7 +18,13 @@
 #define REPORT_ID_KEYBOARD 1u
 #define REPORT_ID_CONSUMER 2u
 #define HID_ENDPOINT 0x81u
+#if CONFIG_TINYUSB_CDC_ENABLED
+#define CONFIGURATION_LENGTH (TUD_CONFIG_DESC_LEN + TUD_HID_DESC_LEN + TUD_CDC_DESC_LEN)
+#define INTERFACE_COUNT 3
+#else
 #define CONFIGURATION_LENGTH (TUD_CONFIG_DESC_LEN + TUD_HID_DESC_LEN)
+#define INTERFACE_COUNT 1
+#endif
 
 static fixture_t fixture;
 static StaticSemaphore_t fixture_mutex_storage;
@@ -28,6 +35,7 @@ static char network_name[33] = "unassigned";
 static uint32_t wifi_disconnect_reason;
 static fixture_presentation_t presentation;
 static bool firmware_update_in_progress;
+static bool network_reset;
 
 static void runtime_lock(void) {
     configASSERT(xSemaphoreTake(fixture_mutex, portMAX_DELAY) == pdTRUE);
@@ -41,13 +49,15 @@ static const tusb_desc_device_t device_descriptor = {
     .bLength = sizeof(tusb_desc_device_t),
     .bDescriptorType = TUSB_DESC_DEVICE,
     .bcdUSB = 0x0200,
-    .bDeviceClass = 0,
-    .bDeviceSubClass = 0,
-    .bDeviceProtocol = 0,
+#if CONFIG_TINYUSB_CDC_ENABLED
+    .bDeviceClass = TUSB_CLASS_MISC,
+    .bDeviceSubClass = MISC_SUBCLASS_COMMON,
+    .bDeviceProtocol = MISC_PROTOCOL_IAD,
+#endif
     .bMaxPacketSize0 = CFG_TUD_ENDPOINT0_SIZE,
     .idVendor = 0xcafe,
     .idProduct = 0x4010,
-    .bcdDevice = 0x0200,
+    .bcdDevice = 0x0201,
     .iManufacturer = 1,
     .iProduct = 2,
     .iSerialNumber = 3,
@@ -62,10 +72,13 @@ static const uint8_t hid_report_descriptor[] = {
 };
 
 static const uint8_t configuration_descriptor[] = {
-    TUD_CONFIG_DESCRIPTOR(1, 1, 0, CONFIGURATION_LENGTH,
+    TUD_CONFIG_DESCRIPTOR(1, INTERFACE_COUNT, 0, CONFIGURATION_LENGTH,
                           TUSB_DESC_CONFIG_ATT_REMOTE_WAKEUP, 100),
     TUD_HID_DESCRIPTOR(0, 4, HID_ITF_PROTOCOL_KEYBOARD,
                        sizeof(hid_report_descriptor), HID_ENDPOINT, 16, 1),
+#if CONFIG_TINYUSB_CDC_ENABLED
+    TUD_CDC_DESCRIPTOR(1, 5, 0x82, 8, 0x03, 0x83, 64),
+#endif
 };
 
 static char serial_number[13];
@@ -75,6 +88,9 @@ static const char *string_descriptors[] = {
     "KeyPath Physical HID Fixture",
     serial_number,
     "Keyboard oracle",
+#if CONFIG_TINYUSB_CDC_ENABLED
+    "KeyPath recovery",
+#endif
 };
 
 uint8_t const *tud_hid_descriptor_report_cb(uint8_t instance) {
@@ -253,8 +269,8 @@ void fixture_runtime_snapshot(fixture_runtime_snapshot_t *snapshot) {
 bool fixture_runtime_load(const char *body, size_t length, char *error, size_t capacity) {
     runtime_lock();
     bool ok = false;
-    if (firmware_update_in_progress) {
-        snprintf(error, capacity, "firmware update in progress");
+    if (firmware_update_in_progress || network_reset) {
+        snprintf(error, capacity, "fixture maintenance in progress");
     } else {
         ok = fixture_load_script(&fixture, body, length, error, capacity);
     }
@@ -265,8 +281,8 @@ bool fixture_runtime_load(const char *body, size_t length, char *error, size_t c
 bool fixture_runtime_arm(const char *run_id, char *error, size_t capacity) {
     runtime_lock();
     bool ok = false;
-    if (firmware_update_in_progress) {
-        snprintf(error, capacity, "firmware update in progress");
+    if (firmware_update_in_progress || network_reset) {
+        snprintf(error, capacity, "fixture maintenance in progress");
     } else {
         ok = fixture_arm(&fixture, run_id, error, capacity);
     }
@@ -277,8 +293,8 @@ bool fixture_runtime_arm(const char *run_id, char *error, size_t capacity) {
 bool fixture_runtime_start(const char *run_id, uint32_t delay_ms, char *error, size_t capacity) {
     runtime_lock();
     bool ok = false;
-    if (firmware_update_in_progress) {
-        snprintf(error, capacity, "firmware update in progress");
+    if (firmware_update_in_progress || network_reset) {
+        snprintf(error, capacity, "fixture maintenance in progress");
     } else {
         ok = fixture_start(&fixture, run_id, delay_ms, (uint64_t)esp_timer_get_time(), error, capacity);
     }
@@ -291,8 +307,8 @@ bool fixture_runtime_prepare_demo(char *error, size_t capacity) {
     bool terminal = fixture.state == FIXTURE_IDLE || fixture.state == FIXTURE_COMPLETE ||
                     fixture.state == FIXTURE_ABORTED || fixture.state == FIXTURE_ERROR;
     bool ok = false;
-    if (firmware_update_in_progress) {
-        snprintf(error, capacity, "firmware update in progress");
+    if (firmware_update_in_progress || network_reset) {
+        snprintf(error, capacity, "fixture maintenance in progress");
     } else if (!terminal) {
         snprintf(error, capacity, "fixture is busy");
     } else if (fixture_demo_load(&fixture, error, capacity) &&
@@ -361,11 +377,31 @@ void fixture_runtime_set_presentation(const fixture_presentation_t *value) {
     runtime_unlock();
 }
 
-bool fixture_runtime_begin_firmware_update(char *error, size_t capacity) {
-    runtime_lock();
+/* Claim the idle interval before shutting down HTTP, without holding the
+ * mutex while waiting for in-flight requests. */
+static bool maintenance_safe_locked(void) {
     bool terminal = fixture.state == FIXTURE_IDLE || fixture.state == FIXTURE_COMPLETE ||
                     fixture.state == FIXTURE_ABORTED || fixture.state == FIXTURE_ERROR;
-    bool safe = terminal && !fixture.pending_release && !firmware_update_in_progress;
+    return terminal && !fixture.pending_release && !firmware_update_in_progress && !network_reset;
+}
+
+bool fixture_runtime_begin_network_reset(void) {
+    runtime_lock();
+    bool safe = maintenance_safe_locked();
+    if (safe) network_reset = true;
+    runtime_unlock();
+    return safe;
+}
+
+void fixture_runtime_end_network_reset(void) {
+    runtime_lock();
+    network_reset = false;
+    runtime_unlock();
+}
+
+bool fixture_runtime_begin_firmware_update(char *error, size_t capacity) {
+    runtime_lock();
+    bool safe = maintenance_safe_locked();
     if (!safe) {
         if (firmware_update_in_progress) {
             snprintf(error, capacity, "firmware update already in progress");

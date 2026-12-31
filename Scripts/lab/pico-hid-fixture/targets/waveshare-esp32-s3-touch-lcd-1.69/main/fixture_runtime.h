@@ -38,6 +38,8 @@ bool fixture_runtime_arm(const char *run_id, char *error, size_t capacity);
 bool fixture_runtime_start(const char *run_id, uint32_t delay_ms, char *error, size_t capacity);
 bool fixture_runtime_prepare_demo(char *error, size_t capacity);
 bool fixture_runtime_start_demo(char *error, size_t capacity);
+bool fixture_runtime_begin_network_reset(void);
+void fixture_runtime_end_network_reset(void);
 void fixture_runtime_abort(const char *reason);
 /* Leave the USB bus as if the cable were pulled, and come back after a while. */
 bool fixture_runtime_unplug(uint32_t milliseconds);

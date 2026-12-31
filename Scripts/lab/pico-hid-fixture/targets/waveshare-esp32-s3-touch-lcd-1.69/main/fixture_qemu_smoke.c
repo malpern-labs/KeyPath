@@ -7,6 +7,7 @@
 
 #include "esp_rom_sys.h"
 #include "fixture_core.h"
+#include "fixture_http.h"
 #include "fixture_ui_model.h"
 #include "fixture_visual_model.h"
 
@@ -82,7 +83,11 @@ static bool run_core_smoke(void) {
 }
 
 void fixture_qemu_smoke_run(void) {
-    if (run_core_smoke()) {
+    bool ok = run_core_smoke();
+#ifdef KEYPATH_QEMU_SMOKE
+    ok = ok && fixture_usb_protocol_smoke();
+#endif
+    if (ok) {
         esp_rom_printf("KEYPATH_QEMU_SMOKE_PASS\n");
     } else {
         esp_rom_printf("KEYPATH_QEMU_SMOKE_FAIL\n");

@@ -7,8 +7,10 @@
 typedef struct {
     size_t profile_index;
     unsigned int failed_attempts;
+    unsigned int retry_seconds;
 } fixture_wifi_model_t;
 
+unsigned int fixture_wifi_retry_seconds(const fixture_wifi_model_t *model);
 void fixture_wifi_model_init(fixture_wifi_model_t *model);
 bool fixture_wifi_model_note_disconnect(fixture_wifi_model_t *model,
                                         size_t profile_count,

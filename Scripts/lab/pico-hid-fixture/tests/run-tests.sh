@@ -19,3 +19,8 @@ cc -std=c11 -Wall -Wextra -Werror -pedantic \
   "$fixture_root/tests/fixture_core_tests.c" \
   -o "$test_binary"
 "$test_binary"
+
+cc -std=c11 -Wall -Wextra -Werror -pedantic -I"$fixture_root/src" \
+  "$fixture_root/src/fixture_wifi_model.c" "$fixture_root/tests/recovery_tests.c" -o "$test_binary"
+"$test_binary"
+python3 -B "$fixture_root/tests/usb_tests.py"

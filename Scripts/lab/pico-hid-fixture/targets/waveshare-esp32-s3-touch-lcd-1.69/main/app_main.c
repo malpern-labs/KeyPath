@@ -52,7 +52,8 @@ void app_main(void) {
     ESP_ERROR_CHECK(fixture_runtime_start_usb());
     fixture_runtime_start_executor();
     fixture_display_start();
-    ESP_ERROR_CHECK(fixture_network_start());
+    esp_err_t network = fixture_network_start();
+    if (network != ESP_OK) ESP_LOGE(TAG, "network unavailable: %s", esp_err_to_name(network));
     configASSERT(xTaskCreatePinnedToCore(validate_ota_boot, "fixture_ota_validate", 3072,
                                          NULL, 3, NULL, 0) == pdPASS);
     ESP_LOGI(TAG, "KeyPath ESP32-S3 physical HID fixture ready");

@@ -55,6 +55,7 @@ foreach(header_path IN LISTS fixture_headers)
 endforeach()
 foreach(configuration_path
         "${component_dir}/../sdkconfig.defaults"
+        "${component_dir}/../sdkconfig.usb.defaults"
         "${component_dir}/../partitions.csv"
         "${component_dir}/CMakeLists.txt"
         "${component_dir}/fixture_config.h.in")
@@ -69,6 +70,7 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
     ${fixture_sources}
     ${fixture_headers}
 )
+string(APPEND fixture_source_fingerprint "recovery=${CONFIG_TINYUSB_CDC_ENABLED}\n")
 string(SHA256 fixture_source_hash "${fixture_source_fingerprint}")
 string(SUBSTRING "${fixture_source_hash}" 0 12 KEYPATH_FIXTURE_BUILD_ID)
 

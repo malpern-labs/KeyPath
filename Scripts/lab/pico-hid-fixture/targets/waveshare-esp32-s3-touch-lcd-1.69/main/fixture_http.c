@@ -1,6 +1,11 @@
 #include "fixture_http.h"
 
 #include <inttypes.h>
+#include <stdatomic.h>
+#include "class/cdc/cdc_device.h"
+#include "esp_random.h"
+#include "fixture_recovery.h"
+#include "nvs.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -37,11 +42,14 @@ static const char *TAG = "fixture_network";
 static char *script_buffer;
 static httpd_handle_t http_server;
 static fixture_wifi_model_t wifi_model;
-static volatile bool control_plane_ready;
-static uint32_t wifi_disconnect_count;
-static uint32_t wifi_connect_count;
-static uint32_t last_wifi_disconnect_reason;
-static uint32_t http_server_start_count;
+static _Atomic bool control_plane_ready;
+static _Atomic uint32_t last_http_second;
+static _Atomic bool host_confirmed;
+static _Atomic bool host_seen;
+static _Atomic uint32_t wifi_disconnect_count;
+static _Atomic uint32_t wifi_connect_count;
+static _Atomic uint32_t last_wifi_disconnect_reason;
+static _Atomic uint32_t http_server_start_count;
 static uint32_t status_request_count;
 static uint32_t status_response_count;
 static uint32_t status_failure_count;
@@ -337,8 +345,12 @@ static esp_err_t status_handler(httpd_req_t *request) {
     if (last_status_latency_us > maximum_status_latency_us) {
         maximum_status_latency_us = last_status_latency_us;
     }
-    if (result == ESP_OK) ++status_response_count;
-    else ++status_failure_count;
+    if (result == ESP_OK) {
+        ++status_response_count;
+        last_http_second = (uint32_t)(esp_timer_get_time() / 1000000);
+        if (host_seen) host_confirmed = true;
+        host_seen = true;
+    } else ++status_failure_count;
     return result;
 }
 
@@ -570,6 +582,8 @@ static esp_err_t start_http_server(void) {
 
 static void stop_http_server(void) {
     control_plane_ready = false;
+    host_seen = false;
+    host_confirmed = false;
     if (!http_server) return;
     httpd_handle_t server = http_server;
     http_server = NULL;
@@ -580,7 +594,7 @@ static void stop_http_server(void) {
 }
 
 bool fixture_network_control_ready(void) {
-    return control_plane_ready;
+    return control_plane_ready && host_confirmed;
 }
 
 static esp_err_t select_wifi_profile(size_t index) {
@@ -633,10 +647,198 @@ static esp_err_t select_wifi_profile(size_t index) {
     return ESP_OK;
 }
 
+/* All radio and HTTP lifecycle operations stay on the default event loop.
+ * The USB task only posts requests. It cannot load, arm or start a script. */
+static ESP_EVENT_DEFINE_BASE(FIXTURE_RECOVERY);
+enum { RECOVERY_TICK, RECOVERY_RECONNECT };
+static _Atomic bool network_initialized;
+static _Atomic uint32_t retry_seconds;
+static _Atomic uint32_t reconnects;
+static _Atomic uint32_t persisted_reason;
+static _Atomic uint32_t persisted_boot;
+static uint32_t boot_id;
+static int64_t next_attempt;
+static int64_t lease_deadline;
+static int64_t next_record;
+static nvs_handle_t history;
+
+static void remember_disconnect(uint32_t reason) {
+    int64_t now = esp_timer_get_time();
+    if (!history || now < next_record) return;
+    /* Limit flash writes to one per hour within this boot. */
+    next_record = now + INT64_C(3600000000);
+    uint64_t value = ((uint64_t)boot_id << 32) | reason;
+    if (nvs_set_u64(history, "disconnect", value) == ESP_OK && nvs_commit(history) == ESP_OK) {
+        persisted_reason = reason;
+        persisted_boot = boot_id;
+    }
+}
+
+static bool recovery_safe(void) {
+    fixture_runtime_snapshot_t s;
+    fixture_runtime_snapshot(&s);
+    return !s.pending_release && !s.firmware_update_in_progress &&
+        (s.ui.state == FIXTURE_IDLE || s.ui.state == FIXTURE_COMPLETE ||
+         s.ui.state == FIXTURE_ERROR || s.ui.state == FIXTURE_ABORTED);
+}
+
+static void schedule_retry(void) {
+    fixture_wifi_model_note_disconnect(&wifi_model,
+        sizeof(wifi_profiles) / sizeof(wifi_profiles[0]), 2u);
+    retry_seconds = fixture_wifi_retry_seconds(&wifi_model);
+    next_attempt = esp_timer_get_time() + (int64_t)retry_seconds * 1000000;
+    lease_deadline = 0;
+}
+
+static void recovery_event(void *context, esp_event_base_t base, int32_t event, void *data) {
+    (void)context; (void)base; (void)data;
+    int64_t now = esp_timer_get_time();
+    if (event == RECOVERY_RECONNECT || (lease_deadline && now >= lease_deadline)) {
+        if (!fixture_runtime_begin_network_reset()) return;
+        ++reconnects;
+        stop_http_server();
+        fixture_runtime_set_network(false, "unassigned");
+        /* Disconnect normally posts STA_DISCONNECTED. If the driver is
+         * already offline there may be no event, so arrange a retry too. */
+        esp_wifi_disconnect();
+        lease_deadline = 0;
+        retry_seconds = 1;
+        next_attempt = now + 1000000;
+        fixture_runtime_end_network_reset();
+        return;
+    }
+    if (next_attempt && now >= next_attempt) {
+        next_attempt = 0;
+        if (select_wifi_profile(wifi_model.profile_index) != ESP_OK || esp_wifi_connect() != ESP_OK) {
+            schedule_retry();
+        } else {
+            lease_deadline = now + INT64_C(45000000);
+        }
+    } else if (!next_attempt && !lease_deadline && !control_plane_ready) {
+        fixture_runtime_snapshot_t s;
+        fixture_runtime_snapshot(&s);
+        if (s.ui.wifi_connected) start_http_server();
+    }
+}
+
+#if CONFIG_TINYUSB_CDC_ENABLED
+static void usb_send(const char *s) {
+    size_t n = strlen(s);
+    if (tud_cdc_write_available() >= n) {
+        tud_cdc_write(s, n);
+        tud_cdc_write_flush();
+    }
+}
+
+static void usb_status(void) {
+    fixture_runtime_snapshot_t s;
+    fixture_runtime_snapshot(&s);
+    wifi_ap_record_t ap;
+    int rssi = network_initialized && esp_wifi_sta_get_ap_info(&ap) == ESP_OK ? ap.rssi : 0;
+    char reply[768];
+    int n = snprintf(reply, sizeof(reply),
+        "{\"ok\":true,\"build\":\"%s\",\"boot\":%" PRIu32 ",\"uptimeMs\":%" PRIi64
+        ",\"resetReason\":%u,\"mounted\":%d,\"networkStarted\":%d,\"wifi\":%d,\"http\":%d,"
+        "\"address\":\"%s\",\"rssi\":%d,\"lastHttpSecond\":%" PRIu32
+        ",\"connects\":%" PRIu32 ",\"disconnects\":%" PRIu32 ",\"lastReason\":%" PRIu32
+        ",\"retrySeconds\":%" PRIu32 ",\"reconnects\":%" PRIu32
+        ",\"savedBoot\":%" PRIu32 ",\"savedReason\":%" PRIu32 "}\n",
+        KEYPATH_FIXTURE_BUILD_ID, boot_id, esp_timer_get_time() / 1000,
+        (unsigned)esp_reset_reason(), s.ui.usb_mounted, network_initialized,
+        s.ui.wifi_connected, control_plane_ready, s.ui.wifi_connected ? s.network_address : "",
+        rssi, last_http_second, wifi_connect_count, wifi_disconnect_count,
+        last_wifi_disconnect_reason, retry_seconds, reconnects, persisted_boot, persisted_reason);
+    if (n > 0 && (size_t)n < sizeof(reply)) usb_send(reply);
+}
+
+static bool verify_usb(const char *nonce, const char *verb, const char *hex) {
+    uint8_t supplied[32], expected[32];
+    char message[96];
+    int n = snprintf(message, sizeof(message), "KeyPath-USB-v1:%s:%s", nonce, verb);
+    const mbedtls_md_info_t *md = mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
+    return md && n > 0 && (size_t)n < sizeof(message) &&
+        decode_hex(hex, supplied, sizeof(supplied)) &&
+        mbedtls_md_hmac(md, (const unsigned char *)KEYPATH_FIXTURE_TOKEN, strlen(KEYPATH_FIXTURE_TOKEN),
+                        (const unsigned char *)message, (size_t)n, expected) == 0 &&
+        constant_time_equal(supplied, expected, sizeof(expected));
+}
+
+#ifdef KEYPATH_QEMU_SMOKE
+bool fixture_usb_protocol_smoke(void) {
+    static const char *nonce = "0123456789abcdef0123456789abcdef";
+    /* Reference response for the emulator's placeholder credential only. */
+    static const char *response = "ad0d0a3c79142cd5c7f7a40360d3a10ef67a270cad681ea995e63dfc5a8be636";
+    return verify_usb(nonce, "status", response) &&
+           !verify_usb(nonce, "reconnect", response) &&
+           !verify_usb("changed", "status", response) &&
+           !verify_usb(nonce, "status", "bad");
+}
+#endif
+
+static void usb_request(char *line) {
+    static char nonce[33];
+    static int64_t expires;
+    int64_t now = esp_timer_get_time();
+    if (!strcmp(line, "hello")) {
+        uint8_t bytes[16];
+        esp_fill_random(bytes, sizeof(bytes));
+        for (unsigned i = 0; i < sizeof(bytes); ++i) snprintf(nonce + 2*i, 3, "%02x", bytes[i]);
+        expires = now + 5000000;
+        char hello[96];
+        snprintf(hello, sizeof(hello), "{\"protocol\":1,\"nonce\":\"%s\"}\n", nonce);
+        usb_send(hello);
+        return;
+    }
+    char *signature = strchr(line, ' ');
+    if (signature) *signature++ = 0;
+    fixture_usb_command_t command = fixture_usb_command(line);
+    bool valid = signature && command != USB_INVALID && expires > now &&
+                 verify_usb(nonce, line, signature);
+    expires = 0;
+    if (!valid) usb_send("{\"ok\":false,\"error\":\"unauthorized\"}\n");
+    else if (command == USB_STATUS) usb_status();
+    else if (network_initialized && recovery_safe() &&
+             esp_event_post(FIXTURE_RECOVERY, RECOVERY_RECONNECT, NULL, 0, 0) == ESP_OK) {
+        usb_send("{\"ok\":true,\"queued\":true}\n");
+    } else usb_send("{\"ok\":false,\"error\":\"busy or unavailable\"}\n");
+}
+
+#endif
+
+static void recovery_task(void *context) {
+    (void)context;
+#if CONFIG_TINYUSB_CDC_ENABLED
+    fixture_line_t line = {0};
+#endif
+    int64_t next_tick = 0;
+    for (;;) {
+        int64_t now = esp_timer_get_time();
+        if (network_initialized && now >= next_tick) {
+            esp_event_post(FIXTURE_RECOVERY, RECOVERY_TICK, NULL, 0, 0);
+            next_tick = now + 500000;
+        }
+#if CONFIG_TINYUSB_CDC_ENABLED
+        if (tud_cdc_connected()) {
+            uint8_t buf[112];
+            uint32_t n = tud_cdc_read(buf, sizeof(buf));
+            for (uint32_t i = 0; i < n; ++i) {
+                if (fixture_line_push(&line, buf[i])) usb_request(line.bytes);
+            }
+        } else {
+            line = (fixture_line_t){0};
+        }
+        vTaskDelay(pdMS_TO_TICKS(25));
+#else
+        vTaskDelay(pdMS_TO_TICKS(500));
+#endif
+    }
+}
+
 static void wifi_event(void *argument, esp_event_base_t base, int32_t id, void *data) {
     (void)argument;
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
-        esp_wifi_connect();
+        if (esp_wifi_connect() != ESP_OK) schedule_retry();
+        else lease_deadline = esp_timer_get_time() + INT64_C(45000000);
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
         wifi_event_sta_disconnected_t *event = data;
         ++wifi_disconnect_count;
@@ -644,13 +846,15 @@ static void wifi_event(void *argument, esp_event_base_t base, int32_t id, void *
         fixture_runtime_set_wifi_disconnect_reason(last_wifi_disconnect_reason);
         fixture_runtime_set_network(false, "unassigned");
         stop_http_server();
-        if (fixture_wifi_model_note_disconnect(&wifi_model,
-                                               sizeof(wifi_profiles) / sizeof(wifi_profiles[0]),
-                                               2u)) {
-            ESP_ERROR_CHECK(select_wifi_profile(wifi_model.profile_index));
-        }
-        esp_wifi_connect();
+        schedule_retry();
+        if (recovery_safe()) remember_disconnect(last_wifi_disconnect_reason);
+    } else if (base == IP_EVENT && id == IP_EVENT_STA_LOST_IP) {
+        fixture_runtime_set_network(false, "unassigned");
+        stop_http_server();
+        if (!next_attempt) lease_deadline = esp_timer_get_time() + INT64_C(15000000);
     } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
+        next_attempt = lease_deadline = 0;
+        retry_seconds = 0;
         ++wifi_connect_count;
         ip_event_got_ip_t *event = data;
         char address[16];
@@ -663,6 +867,9 @@ static void wifi_event(void *argument, esp_event_base_t base, int32_t id, void *
 }
 
 esp_err_t fixture_network_start(void) {
+    boot_id = esp_random();
+    if (xTaskCreatePinnedToCore(recovery_task, "fixture_recovery", 6144, NULL, 4, NULL, 0) != pdPASS)
+        return ESP_ERR_NO_MEM;
     script_buffer = heap_caps_malloc(SCRIPT_CAPACITY + 1u, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (!script_buffer) return ESP_ERR_NO_MEM;
     esp_err_t result = nvs_flash_init();
@@ -671,6 +878,13 @@ esp_err_t fixture_network_start(void) {
         result = nvs_flash_init();
     }
     ESP_RETURN_ON_ERROR(result, TAG, "NVS initialization failed");
+    if (nvs_open("kp_health", NVS_READWRITE, &history) == ESP_OK) {
+        uint64_t value = 0;
+        if (nvs_get_u64(history, "disconnect", &value) == ESP_OK) {
+            persisted_boot = (uint32_t)(value >> 32);
+            persisted_reason = (uint32_t)value;
+        }
+    }
     ESP_RETURN_ON_ERROR(esp_netif_init(), TAG, "network stack initialization failed");
     ESP_RETURN_ON_ERROR(esp_event_loop_create_default(), TAG, "event loop initialization failed");
     if (!esp_netif_create_default_wifi_sta()) return ESP_FAIL;
@@ -678,16 +892,19 @@ esp_err_t fixture_network_start(void) {
     wifi_init_config_t init = WIFI_INIT_CONFIG_DEFAULT();
     ESP_RETURN_ON_ERROR(esp_wifi_init(&init), TAG, "Wi-Fi initialization failed");
     fixture_wifi_model_init(&wifi_model);
-    ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, wifi_event, NULL));
-    ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, wifi_event, NULL));
-    ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
-    ESP_ERROR_CHECK(select_wifi_profile(0u));
+    ESP_RETURN_ON_ERROR(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, wifi_event, NULL), TAG, "network setup failed");
+    ESP_RETURN_ON_ERROR(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, wifi_event, NULL), TAG, "network setup failed");
+    ESP_RETURN_ON_ERROR(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_LOST_IP, wifi_event, NULL), TAG, "network setup failed");
+    ESP_RETURN_ON_ERROR(esp_event_handler_register(FIXTURE_RECOVERY, ESP_EVENT_ANY_ID, recovery_event, NULL), TAG, "network setup failed");
+    ESP_RETURN_ON_ERROR(esp_wifi_set_mode(WIFI_MODE_STA), TAG, "network setup failed");
+    ESP_RETURN_ON_ERROR(select_wifi_profile(0u), TAG, "network setup failed");
 
-    ESP_ERROR_CHECK(mdns_init());
-    ESP_ERROR_CHECK(mdns_hostname_set("keypath-hid-fixture"));
-    ESP_ERROR_CHECK(mdns_instance_name_set("KeyPath HID fixture"));
-    ESP_ERROR_CHECK(mdns_service_add("KeyPath HID fixture", "_http", "_tcp",
-                                     CONFIG_KEYPATH_FIXTURE_HTTP_PORT, NULL, 0));
+    ESP_RETURN_ON_ERROR(mdns_init(), TAG, "network setup failed");
+    ESP_RETURN_ON_ERROR(mdns_hostname_set("keypath-hid-fixture"), TAG, "network setup failed");
+    ESP_RETURN_ON_ERROR(mdns_instance_name_set("KeyPath HID fixture"), TAG, "network setup failed");
+    ESP_RETURN_ON_ERROR(mdns_service_add("KeyPath HID fixture", "_http", "_tcp",
+                                     CONFIG_KEYPATH_FIXTURE_HTTP_PORT, NULL, 0), TAG, "network setup failed");
     ESP_RETURN_ON_ERROR(esp_wifi_start(), TAG, "Wi-Fi start failed");
+    network_initialized = true;
     return esp_wifi_set_ps(WIFI_PS_NONE);
 }

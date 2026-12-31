@@ -56,10 +56,56 @@ On a cold boot, the display briefly presents the official Hacker Dojo torii mark
 into the live KeyPath startup scene. The mark is rendered from lightweight LVGL vector primitives,
 so the splash needs no image decoder and does not delay USB, Wi-Fi, or the HID executor.
 
+## Mini recovery profile · ESP32-S3 0.4.0
+
+This profile is for a host-attached board. Keep the normal HID-only profile for VM qualification.
+Use the lab branch checkout. The following commands build and test software only.
+
+```bash
+export SOPS_AGE_KEY_FILE="$HOME/.config/sops/age/keys.txt"
+export KEYPATH_FIXTURE_USB_RECOVERY=1
+build-slot -- Scripts/lab/pico-hid-fixture-tool test
+build-slot -- Scripts/lab/pico-hid-fixture-tool build
+```
+
+The two profiles have separate build directories, SDK configurations and firmware build IDs.
+Never commit the generated configuration, binaries or flash image. They contain lab credentials.
+A working composite board exposes a runtime serial endpoint. It is **not** the ROM downloader.
+For an on-site install, enter BOOT/RESET and identify the ROM port first. With the same environment,
+use the standard install command below with the explicit ROM port. After reboot identify the new
+runtime port by USB device and serial number. Do not assume it kept the same name. Keep the profile
+variable set during future updates. Unset it for a VM-only build.
+
+```bash
+Scripts/lab/pico-hid-fixture-tool usb status --port "$RUNTIME_PORT"
+Scripts/lab/pico-hid-fixture-tool usb reconnect --port "$RUNTIME_PORT"
+Scripts/lab/pico-hid-fixture-tool usb status --port "$RUNTIME_PORT"
+```
+
+Use a trusted local USB connection. A single-use challenge authenticates each command with the
+existing fixture token. The host never writes the token to the serial port. The device reports
+boot ID, firmware build, reset reason, USB mount, IP, Wi-Fi signal (zero when unavailable), the
+uptime second of the last HTTP status success, retries, and disconnect reasons. The persistent
+sample stores one boot ID and reason, rate-limited to one write per hour within a boot. It can
+be older than the last failure. It contains no typed content.
+
+Reconnect only requests a network reset. The device refuses while loaded, armed, running,
+releasing keys or updating. A queued response does not establish success. Verify that the
+reconnect count advances, the boot ID stays constant, IP and HTTP return and the authenticated
+Wi-Fi status soak passes. Never retry a timed-out command blindly. If network initialization
+itself failed, inspect USB diagnostics and recover locally. The device does not reboot on a
+network timeout. Automatic retries back off from one to thirty seconds and rotate profiles.
+
+Before accepting hardware, test with an unavailable access point, a lost lease, and Wi-Fi
+returning. Check USB status throughout, confirm no script resumes after a network abort,
+then run the nine-character control and the overlapping typing and live-save trials. Check
+recovery refusal during an armed test and during an update. A firmware build, emulator result
+or virtual input run cannot certify the USB keyboard or the timing of physical reports.
+
 ## Safety model
 
-- USB exposes only a standard boot-keyboard HID interface. There is no USB serial control path for
-  the VM to confuse with the input oracle.
+- The default VM profile exposes only keyboard HID. The optional ESP32-S3 recovery profile adds
+  CDC for device health and network recovery. No serial command can emit keys or certify delivery.
 - Every cycle must end with a full all-keys-released report.
 - Boot, arm, remote abort, watchdog recovery, and USB reconnect all queue an all-keys-released
   report before further input.
@@ -70,7 +116,8 @@ so the splash needs no image decoder and does not delay USB, Wi-Fi, or the HID e
 - Firmware updates are accepted only while the fixture is safely idle, are authenticated with a
   token-bound HMAC-SHA256, and are SHA-256 checked before ESP-IDF validates the application image.
 - Two application slots preserve the currently working image. A newly installed image must bring
-  its Wi-Fi control plane up within 60 seconds or the bootloader rolls back automatically.
+  up Wi-Fi, a healthy display and two successful authenticated status responses in one HTTP
+  session within 60 seconds or the bootloader rolls back automatically.
 - Control traffic is HTTP rather than TLS, so operate it only on the isolated, WPA2-protected lab
   Wi-Fi; the bearer token is defense in depth, not a substitute for network isolation.
 - The fixture schedules every report locally. Wi-Fi jitter can shift the start acknowledgement but
@@ -89,8 +136,7 @@ so the splash needs no image decoder and does not delay USB, Wi-Fi, or the HID e
 - On ESP32-S3, the HID scheduler owns core 1 at high priority. USB service, network control, sound,
   and display work remain on core 0. The motion governor drops the display from 30 to 20 to 8 FPS
   and removes expensive particle layers before animation can compete with HID timing.
-- Production exposes HID only—no USB serial console—so the VM observes the same device shape used
-  by the test. The screen reports Wi-Fi/IP/USB state, while authenticated `/v1/status` and
+- Keep VM input tests on the HID-only profile. The recovery profile has no serial shell. The screen reports Wi-Fi/IP/USB state, while authenticated `/v1/status` and
   `/v1/trace` provide the deeper diagnostics and exact firmware build identifier. Status also
   reports uptime/reset, heap, Wi-Fi reconnect, HTTP restart/request, and handler-latency counters.
 
@@ -432,8 +478,8 @@ requested load threshold before `start`.
 ## Safe Wi-Fi firmware updates
 
 The initial dual-slot partition layout must be installed once over USB with the normal BOOT/RESET
-flash path. After that migration, routine application updates are one command and do not change
-the HID-only USB interface:
+flash path. After that migration, use the same profile selection for every subsequent update. The default
+command builds the HID-only profile:
 
 ```bash
 Scripts/lab/pico-hid-fixture-tool update
@@ -443,7 +489,7 @@ The tool builds an exact source-identified image, confirms the fixture is reacha
 authenticates the image with the fixture token, streams it into the inactive slot, and waits through
 the reboot. Success requires the board to reconnect over Wi-Fi on the exact expected build. The
 device shows receive/validation progress while keeping HID execution disabled. Never remove power
-during the update. If the new image cannot restore its Wi-Fi control plane within 60 seconds, the
+during the update. If the new image cannot answer two authenticated health polls within 60 seconds, the
 bootloader returns to the previous slot. USB BOOT/RESET remains the recovery path if both application
 slots or the network configuration are unusable.
 
@@ -475,7 +521,7 @@ for the board.
 
 1. Flash revision 2, confirm the display, touch coordinates, function button, and transition tones;
    retry revision 1 only if the buzzer is silent.
-2. Confirm macOS reports exactly one boot-keyboard HID interface and no serial or storage interface.
+2. Confirm one keyboard HID interface, no storage, and a serial port only on the recovery profile.
 3. Attach USB directly to a disposable VM and verify a baseline script's received text, report
    count, submitted CRC32, transfer completions, and lateness trace.
 4. Repeat under sustained CPU, memory, disk, and UI load; `HID PRIORITY` should reduce animation
