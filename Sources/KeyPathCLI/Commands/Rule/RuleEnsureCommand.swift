@@ -139,14 +139,16 @@ struct RuleEnsure: AsyncParsableCommand, PreviewsChanges, Sendable {
     /// The command holds the directory permit through the last write. Check the
     /// entire batch first so a later conflict cannot leave a prefix saved.
     private func checkConflicts(_ specs: [EnsureSpec], facade: RulesFacade) async throws {
-        let conflicts = try await facade.conflictsBeforeSaving(specs.map(\.rule))
-        guard let conflict = conflicts.first else { return }
-        let error = CLIError.conflict(
-            "An enabled collection, the Leader or another rule already uses '\(conflict.inputKey)'. Nothing was written.",
-            hint: "Choose another key or change the existing binding first."
-        )
-        CLIOutput.writeError(error, context: globals.outputContext)
-        throw error.code.exitCode
+        do {
+            try await facade.requireGeneratable(inOrder: specs.map(\.rule))
+        } catch let error where error is CLICollectionConflictError || error is CLIUnusableRuleError {
+            let conflict = CLIError.conflict(
+                "\(error). Nothing was written.",
+                hint: "Choose another key or change the existing binding first."
+            )
+            CLIOutput.writeError(conflict, context: globals.outputContext)
+            throw conflict.code.exitCode
+        }
     }
 
     private func ensureOne(spec: EnsureSpec, facade: RulesFacade, dryRun: Bool) async throws -> CLIEnsureResult {

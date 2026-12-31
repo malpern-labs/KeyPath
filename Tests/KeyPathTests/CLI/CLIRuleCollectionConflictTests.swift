@@ -57,10 +57,31 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
 
     private func runEnsure(_ args: [String], in directory: URL, leader: LeaderKeyPreference = .default) async throws {
         let command = try RuleEnsure.parse(args + ["--quiet"])
+        try await withRules(in: directory, leader: leader) { try await command.run(facade: $0, config: $1) }
+    }
+
+    private func runAdd(_ args: [String], in directory: URL, leader: LeaderKeyPreference = .default) async throws {
+        let command = try RuleAdd.parse(args + ["--quiet"])
+        try await withRules(in: directory, leader: leader) { try await command.run(rules: $0, config: $1) }
+    }
+
+    private func withRules(
+        in directory: URL, leader: LeaderKeyPreference,
+        _ body: @escaping @Sendable (RulesFacade, ConfigFacade) async throws -> Void
+    ) async throws {
+        // The facade opens its own service on this directory, so recovery runs first.
+        let config = ConfigFacade(
+            configDirectory: directory.path, ruleCollectionLoader: { [] }, customRuleLoader: { [] },
+            reloadHandler: { true }
+        )
+        let service = ConfigurationService(configDirectory: directory.path)
         let gate = ConfigurationOperationGate()
         try await gate.withOperation { permit in
-            let rules = RulesFacade(configDirectory: directory, gate: gate, permit: permit, currentLeader: { leader })
-            try await command.run(facade: rules, config: ConfigFacade(configDirectory: directory.path))
+            try await body(
+                RulesFacade(
+                    configDirectory: directory, service: service, gate: gate, permit: permit, currentLeader: { leader }
+                ), config
+            )
         }
     }
 
@@ -111,15 +132,13 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
         let before = try Data(contentsOf: file)
         let directory = fixture.directory
         let leader = LeaderKeyPreference(key: "tab", targetLayer: .navigation, enabled: true)
-        let gate = ConfigurationOperationGate()
-        do {
-            _ = try await gate.withOperation { permit in
-                try await RulesFacade(configDirectory: directory, gate: gate, permit: permit, currentLeader: { leader })
-                    .addRule(input: "tab", action: .keystroke(key: "z"))
-            }
-            XCTFail("add accepted the Leader key")
-        } catch is CLICollectionConflictError {}
-        XCTAssertEqual(try Data(contentsOf: file), before)
+        for flags in [["--dry-run"], []] {
+            do {
+                try await runAdd(["tab", "z"] + flags, in: directory, leader: leader)
+                XCTFail("add accepted the Leader key")
+            } catch let error as ExitCode { XCTAssertEqual(error.rawValue, 4) }
+            XCTAssertEqual(try Data(contentsOf: file), before)
+        }
         do {
             try await runEnsure(["tab", "z"], in: directory, leader: leader)
             XCTFail("ensure accepted the Leader key")
@@ -220,7 +239,7 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
     }
 
     func testAddAndEnsureRecoverAnInterruptedWriteBeforeSaving() async throws {
-        for command in ["add", "ensure", "preview"] {
+        for command in ["add", "ensure", "preview add", "preview ensure"] {
             let fixture = try CLIStoreFixture()
             defer { try? fixture.remove() }
             let directory = fixture.directory
@@ -243,25 +262,9 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
             contents["customRules"] = interrupted
             _ = try RecoverableRuleWrite.stage(files: files, contents: contents, directory: directory, scope: .rules)
             let journal = RecoverableRuleWrite.journalURL(directory, scope: .rules)
-            let config = ConfigFacade(
-                configDirectory: directory.path, ruleCollectionLoader: { [] }, customRuleLoader: { [] },
-                reloadHandler: { true }
-            )
-            let gate = ConfigurationOperationGate()
-            let run = { @Sendable in
-                try await gate.withOperation { permit in
-                    let rules = RulesFacade(
-                        configDirectory: directory, gate: gate, permit: permit, currentLeader: { .default }
-                    )
-                    if command == "add" {
-                        try await RuleAdd.parse(["f15", "b", "--quiet"]).run(rules: rules, config: config)
-                    } else {
-                        let flags = command == "preview" ? ["--dry-run"] : []
-                        try await RuleEnsure.parse(["f15", "b", "--quiet"] + flags).run(facade: rules, config: config)
-                    }
-                }
-            }
-            if command == "preview" {
+            let args = ["f15", "b"] + (command.hasPrefix("preview") ? ["--dry-run"] : [])
+            let run = { command.hasSuffix("add") ? try await self.runAdd(args, in: directory) : try await self.runEnsure(args, in: directory) }
+            if command.hasPrefix("preview") {
                 do {
                     try await run()
                     XCTFail("Preview must refuse while recovery is pending")
@@ -274,6 +277,54 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
                 XCTAssertEqual(saved.map(\.input), ["f13", "f15"], command)
                 XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
             }
+        }
+    }
+
+    func testEnsureAsksGenerationAboutChordsOnTheLeaderKey() async throws {
+        let fixture = try CLIStoreFixture()
+        defer { try? fixture.remove() }
+        let sequences = RuleCollection(
+            id: RuleCollectionIdentifier.sequences, name: "Sequences", summary: "", category: .custom, mappings: [],
+            isEnabled: true,
+            configuration: .sequences(SequencesConfig(sequences: [
+                SequenceDefinition(name: "Copy", keys: ["e"], action: .perform(.keystroke(key: "M-c")))
+            ]))
+        )
+        try await fixture.collections.saveCollections([sequences])
+        try await fixture.rules.saveRules([CustomRule(input: "f13", action: .keystroke(key: "a"))])
+        let file = await fixture.rules.persistenceURL
+        let before = try Data(contentsOf: file)
+        let leader = LeaderKeyPreference(key: "space", targetLayer: .navigation, enabled: true)
+        let batch = fixture.directory.appendingPathComponent("rows.json")
+        try Data(#"[{"input":"f14","output":"a","timeout":200},{"input":"space j","output":"z","timeout":200}]"#.utf8).write(to: batch)
+        for flags in [["--dry-run"], []] {
+            for args in [["space j", "z"], ["--from-file", batch.path]] {
+                do {
+                    try await runEnsure(args + flags, in: fixture.directory, leader: leader)
+                    XCTFail("ensure accepted a chord that generation refuses")
+                } catch let error as ExitCode { XCTAssertEqual(error.rawValue, 4) }
+            }
+            XCTAssertEqual(try Data(contentsOf: file), before)
+        }
+        // An unrelated rule is still accepted beside the same Sequences collection.
+        try await runAdd(["f14", "a"], in: fixture.directory, leader: leader)
+        let saved = await fixture.rules.loadRules()
+        XCTAssertEqual(saved.map(\.input), ["f13", "f14"])
+    }
+
+    func testAddAndEnsureLeaveAMalformedRulesFileAlone() async throws {
+        let fixture = try CLIStoreFixture()
+        defer { try? fixture.remove() }
+        try await fixture.collections.saveCollections([])
+        let file = await fixture.rules.persistenceURL
+        let malformed = Data("not rules".utf8)
+        try malformed.write(to: file)
+        for run in [runAdd, runEnsure] {
+            do {
+                try await run(["f13", "a"], fixture.directory, .default)
+                XCTFail("Saved over a rules file that could not be read")
+            } catch is DecodingError {}
+            XCTAssertEqual(try Data(contentsOf: file), malformed)
         }
     }
 

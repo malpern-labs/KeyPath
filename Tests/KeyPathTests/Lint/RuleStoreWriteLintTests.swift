@@ -26,7 +26,7 @@ final class RuleStoreWriteLintTests: XCTestCase {
         public func addRule(input: String, action: KeyAction, behavior: MappingBehavior? = nil,
             shiftedOutput: String? = nil, title: String? = nil, notes: String? = nil,
             targetLayer: String? = nil, deviceOverrides: [DeviceKeyOverride]? = nil,
-            onConflict: CLIConflictStrategy = .fail) async throws -> RuleAddResult
+            onConflict: CLIConflictStrategy = .fail, dryRun: Bool = false) async throws -> RuleAddResult
         """, "saveRules")
         let reset = "func resetToDefaultConfig() async throws"
         return [

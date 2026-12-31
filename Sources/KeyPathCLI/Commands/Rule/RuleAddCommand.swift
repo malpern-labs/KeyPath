@@ -118,26 +118,9 @@ struct RuleAdd: AsyncParsableCommand, PreviewsChanges, Sendable {
         case .merge: .merge
         }
 
-        if globals.dryRun {
-            let detail = CLIRuleDetail.dryRunPreview(
-                input: input,
-                action: resolvedAction.isEmpty ? nil : resolvedAction,
-                behavior: resolvedBehavior,
-                shiftedOutput: shifted,
-                title: title,
-                notes: notes,
-                targetLayer: layer
-            )
-            let dryResult = DryRunOutput(wouldCreate: true, rule: detail)
-            CLIOutput.write(dryResult, context: ctx) {
-                "Would create rule: \(input) → \(resolvedAction.displayName)"
-            }
-            return
-        }
-
         let finalAction = resolvedAction.isEmpty ? .keystroke(key: input) : resolvedAction
 
-        try await config.recoverInterruptedWrite()
+        try await config.recoverInterruptedWrite(dryRun: globals.dryRun)
         do {
             let result = try await rules.addRule(
                 input: input,
@@ -147,8 +130,28 @@ struct RuleAdd: AsyncParsableCommand, PreviewsChanges, Sendable {
                 title: title,
                 notes: notes,
                 targetLayer: layer,
-                onConflict: conflictStrategy
+                onConflict: conflictStrategy,
+                dryRun: globals.dryRun
             )
+
+            if globals.dryRun {
+                let detail = CLIRuleDetail.dryRunPreview(
+                    input: input,
+                    action: resolvedAction.isEmpty ? nil : resolvedAction,
+                    behavior: resolvedBehavior,
+                    shiftedOutput: shifted,
+                    title: title,
+                    notes: notes,
+                    targetLayer: layer
+                )
+                let wouldCreate = if case .skipped = result { false } else { true }
+                CLIOutput.write(DryRunOutput(wouldCreate: wouldCreate, rule: detail), context: ctx) {
+                    wouldCreate
+                        ? "Would create rule: \(input) → \(resolvedAction.displayName)"
+                        : "Would skip: '\(input)' is already in use"
+                }
+                return
+            }
 
             CLIOutput.write(result, context: ctx) {
                 switch result {
@@ -174,6 +177,12 @@ struct RuleAdd: AsyncParsableCommand, PreviewsChanges, Sendable {
                 collisionErr.description,
                 hint: "Disable the collection that owns this key (keypath-cli collection disable <name>), or pick a different key. Nothing was written.",
                 details: [collisionErr.explanation]
+            )
+            CLIOutput.writeError(error, context: ctx)
+            throw CLIExitCode.conflict.exitCode
+        } catch let unusable as CLIUnusableRuleError {
+            let error = CLIError.conflict(
+                unusable.description, hint: "Choose another key or change the existing binding first. Nothing was written."
             )
             CLIOutput.writeError(error, context: ctx)
             throw CLIExitCode.conflict.exitCode
