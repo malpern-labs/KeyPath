@@ -657,6 +657,27 @@ public struct LauncherGridConfig: Codable, Equatable, Sendable {
         }
     }
 
+    /// Add imported shortcuts. A key does one thing here, so one that is taken keeps
+    /// what it does, even when that shortcut is off.
+    /// - Returns: the shortcuts left out because their key already does something else.
+    package mutating func addImported(_ incoming: [LauncherMapping]) -> [LauncherMapping] {
+        var leftOut: [LauncherMapping] = []
+        for shortcut in incoming {
+            let key = KanataKeyConverter.identity(of: shortcut.key)
+            if let index = mappings.firstIndex(where: { KanataKeyConverter.identity(of: $0.key) == key }) {
+                if mappings[index].action != shortcut.action { leftOut.append(shortcut) }
+                else if shortcut.isEnabled,
+                        !mappings.contains(where: { $0.isEnabled && KanataKeyConverter.identity(of: $0.key) == key })
+                {
+                    mappings[index].isEnabled = true
+                }
+            } else {
+                mappings.append(shortcut)
+            }
+        }
+        return leftOut
+    }
+
     /// Custom decoding to handle missing hyperTriggerMode in existing configs
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)

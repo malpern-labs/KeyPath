@@ -4,10 +4,6 @@ import KeyPathPermissions
 import KeyPathRulesCore
 
 extension RuleCollectionsManager {
-    func dedupeRuleCollectionsInPlace() {
-        ruleCollections = RuleCollectionDeduplicator.dedupe(ruleCollections)
-    }
-
     func refreshLayerIndicatorState() {
         let hasLayered = ruleCollections.contains { $0.isEnabled && $0.targetLayer != .base }
         if !hasLayered {
@@ -72,17 +68,19 @@ extension RuleCollectionsManager {
     /// Compatibility API: `true` means persistence completed, not engine application.
     /// Keep this meaning until callers participate in the multi-store transaction.
     @discardableResult
-    func regenerateConfigFromCollections(skipReload: Bool = false, conflictResolutionDepth: Int = 0, mutationPermit: ConfigurationOperationGate.Permit? = nil) async -> Bool {
-        await persistRules(skipReload: skipReload, conflictResolutionDepth: conflictResolutionDepth, mutationPermit: mutationPermit).didPersist
+    func regenerateConfigFromCollections(skipReload: Bool = false, mutationPermit: ConfigurationOperationGate.Permit? = nil) async -> Bool {
+        await persistRules(skipReload: skipReload, mutationPermit: mutationPermit).didPersist
     }
 
     /// Returns persistence failure or the actual reload result after persistence.
     /// Nil reload means explicitly skipped or no callback, never presumed applied.
-    func persistRules(skipReload: Bool = false, conflictResolutionDepth: Int = 0, mutationPermit: ConfigurationOperationGate.Permit? = nil) async -> RulePersistenceResult {
+    /// - Parameter asksAboutClashes: false when nobody asked for a change. The question
+    ///   holds the configuration until it is answered, which would hold up remapping.
+    func persistRules(skipReload: Bool = false, asksAboutClashes: Bool = true,
+                      mutationPermit: ConfigurationOperationGate.Permit? = nil) async -> RulePersistenceResult
+    {
         do {
             return try await withStagedRuleMutation(using: mutationPermit) { @MainActor [self] permit in
-                dedupeRuleCollectionsInPlace()
-
                 AppLogger.shared.log("🔄 [RuleCollections] regenerateConfigFromCollections: \(ruleCollections.count) collections, \(customRules.count) custom rules")
 
                 // INVARIANT: In production, ruleCollections should never be empty (at minimum, macOS Function Keys)
@@ -119,6 +117,7 @@ extension RuleCollectionsManager {
                     }
                     AppLogger.shared.log("✅ [RuleCollections] configurationService.saveRuleState succeeded")
 
+                    followSavedLayout()
                     // The generated file and both stores are committed before notification.
                     AppLogger.shared.log("✅ [RuleCollections] Stores persisted")
 
@@ -138,8 +137,8 @@ extension RuleCollectionsManager {
                 } catch {
                     // #460: if the failure is a mapping conflict between real collections,
                     // offer to disable one inline and retry, instead of just showing an error.
-                    if let resolved = await tryResolveMappingConflict(
-                        error, skipReload: skipReload, depth: conflictResolutionDepth,
+                    if asksAboutClashes, let resolved = await tryResolveMappingConflict(
+                        error, skipReload: skipReload,
                         mutationPermit: permit
                     ) {
                         return resolved
@@ -159,9 +158,11 @@ extension RuleCollectionsManager {
                     }
 
                     // Extract user-friendly error message
-                    let userMessage: String = if let keyPathError = error as? KeyPathError,
-                                                 case let .configuration(configError) = keyPathError,
-                                                 case let .validationFailed(errors) = configError
+                    let userMessage: String = if let atLaunch = clashAtLaunch(error) {
+                        atLaunch
+                    } else if let keyPathError = error as? KeyPathError,
+                              case let .configuration(configError) = keyPathError,
+                              case let .validationFailed(errors) = configError
                     {
                         String(localized: "Configuration validation failed:\n\n\(errors.joined(separator: "\n"))")
                     } else if let keyPathError = error as? KeyPathError,

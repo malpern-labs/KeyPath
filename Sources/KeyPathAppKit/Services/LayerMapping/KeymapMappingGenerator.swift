@@ -82,6 +82,24 @@ enum KeymapMappingGenerator {
         return punctuationMap[keyCode]
     }
 
+    struct Layout: Equatable {
+        let id: String
+        /// Nil when the layout's rules are the same with and without punctuation.
+        let includesPunctuation: Bool?
+    }
+
+    /// The layout whose rules a saved collection holds.
+    static func layout(of collection: RuleCollection) -> Layout? {
+        guard let keymap = LogicalKeymap.all.first(where: { name(of: $0) == collection.name }) else { return nil }
+        let inputs = { Set(generateMappings(to: keymap, includePunctuation: $0).map(\.input)) }
+        let punctuation = inputs(true).subtracting(inputs(false))
+        return Layout(id: keymap.id, includesPunctuation: punctuation.isEmpty ? nil : collection.mappings.contains { punctuation.contains($0.input) })
+    }
+
+    private static func name(of keymap: LogicalKeymap) -> String {
+        "\(keymap.name) Layout"
+    }
+
     /// Generate a RuleCollection containing the keymap remapping rules.
     ///
     /// This creates a managed collection that can be included in config generation.
@@ -106,7 +124,7 @@ enum KeymapMappingGenerator {
 
         return RuleCollection(
             id: RuleCollectionIdentifier.keymapLayout,
-            name: "\(keymap.name) Layout",
+            name: name(of: keymap),
             summary: "Remaps physical QWERTY keys to \(keymap.name) layout.",
             category: .system,
             mappings: mappings,

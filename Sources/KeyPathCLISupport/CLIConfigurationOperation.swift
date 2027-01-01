@@ -36,6 +36,26 @@ public struct CLIConfigurationOperation: Sendable {
         try await run(configDirectory: KeyPathConstants.Config.directory, body)
     }
 
+    /// For a command that saves rules: first finish or undo a save that was interrupted.
+    /// Recovery refuses files that changed since, so saving first would leave it stuck.
+    public static func edit<Result: Sendable>(
+        _ body: @escaping @Sendable (CLIConfigurationOperation) async throws -> Result
+    ) async throws -> Result {
+        try await edit(configDirectory: KeyPathConstants.Config.directory, body)
+    }
+
+    /// Tests pass `config` so that recovery never asks the real KeyPath to reload.
+    static func edit<Result: Sendable>(
+        configDirectory: String,
+        config: @escaping @Sendable (CLIConfigurationOperation) -> ConfigFacade = { $0.config },
+        _ body: @escaping @Sendable (CLIConfigurationOperation) async throws -> Result
+    ) async throws -> Result {
+        try await run(configDirectory: configDirectory) { operation in
+            try await config(operation).recoverInterruptedWrite()
+            return try await body(operation)
+        }
+    }
+
     /// Test seam for command-owned rule/config, tracker and pack snapshot files.
     /// This remains internal rather than a public workspace API.
     static func run<Result: Sendable>(

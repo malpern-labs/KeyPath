@@ -382,6 +382,31 @@ final class CLIPackCRUDTests: XCTestCase {
         XCTAssertFalse(stillInstalled)
     }
 
+    /// Every clash must go in one save, which only the app can ask about.
+    func testTurningOffOneOfSeveralClashesSaysWhereToSettleTheRest() async throws {
+        let store = RuleCollectionStore(fileURL: tempDir.appendingPathComponent("RuleCollections.json"))
+        let pairs = ["f17", "f18"].flatMap { key in
+            ["a", "b"].map {
+                RuleCollection(name: "\(key) \($0)", summary: "", category: .custom, mappings: [KeyMapping(input: key, action: .keystroke(key: $0))])
+            }
+        }
+        try await store.saveCollections(RuleCollectionCatalog().defaultCollections() + pairs)
+        do {
+            _ = try await facade.setCollection(nameOrId: "f17 a", enabled: false)
+            XCTFail("The other clash stops the save")
+        } catch {
+            XCTAssertTrue("\(error.localizedDescription)".contains("Open KeyPath and change any rule"), "\(error)")
+        }
+        do {
+            _ = try await facade.deleteCollection(nameOrId: "f17 a")
+            XCTFail("The other clash stops the save")
+        } catch {
+            XCTAssertTrue("\(error.localizedDescription)".contains("Open KeyPath and change any rule"), "\(error)")
+        }
+        let saved = try await store.loadForMutation()
+        XCTAssertEqual(saved.filter { item in pairs.contains { $0.id == item.id } }.map(\.isEnabled), [true, true, true, true])
+    }
+
     /// A rule that takes a pack's key turns the pack off for good: the CLI says so and
     /// can turn it on again, Undo brings it back as it was, and a relaunch does not.
     func testAPackTurnedOffByAClashingRuleIsOffEverywhere() async throws {

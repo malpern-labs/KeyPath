@@ -7,6 +7,8 @@ import KeyPathRulesCore
 final class CollectionSettingsRecoveryTests: KeyPathTestCase {
     private var directory: URL!
     private var manager: RuleCollectionsManager!
+    private var layoutPreferences: UserDefaults!
+    private var layoutSuite = ""
 
     override func setUp() async throws {
         try await super.setUp()
@@ -17,8 +19,11 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
         let rules = CustomRulesStore.testStore(at: directory.appendingPathComponent("CustomRules.json"))
         let service = ConfigurationService.sessionTestService(configDirectory: directory.path, ruleCollectionStore: collections, customRulesStore: rules)
         let tracker = InstalledPackTracker(fileURL: directory.appendingPathComponent("installed-packs.json"))
+        layoutSuite = "collection-settings-\(UUID().uuidString)"
+        layoutPreferences = try XCTUnwrap(UserDefaults(suiteName: layoutSuite))
         manager = RuleCollectionsManager(ruleCollectionStore: collections, customRulesStore: rules, configurationService: service,
-                                         installedPackTracker: tracker, notificationCenter: NotificationCenter())
+                                         keymapPreferences: layoutPreferences, installedPackTracker: tracker,
+                                         notificationCenter: NotificationCenter())
         manager.preferencesService.stageShortcutListGenerationInput(
             ShortcutListGenerationInput(triggerMode: .holdToShow, holdDelayPreset: .long, customHoldDelayMs: 200)
         )
@@ -33,6 +38,8 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
 
     override func tearDown() async throws {
         if let directory { try? FileManager.default.removeItem(at: directory) }
+        layoutPreferences?.removePersistentDomain(forName: layoutSuite)
+        layoutPreferences = nil
         manager = nil
         directory = nil
         try await super.tearDown()
@@ -53,6 +60,330 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
         disposition = .rejected
         await viewModel.updateAutoShiftSymbolsConfig(collectionId: id, config: AutoShiftSymbolsConfig(timeoutMs: 320))
         XCTAssertEqual(viewModel.refusedEdits, 1)
+    }
+
+    /// Turning off one collection must not strand another that uses the same layer key.
+    func testALayerKeepsItsKeyWhenTheCollectionSharingItIsTurnedOff() async throws {
+        let shared = ["f17", "f18"].map {
+            RuleCollection(
+                name: $0, summary: "", category: .custom, mappings: [KeyMapping(input: $0, action: .keystroke(key: "a"))],
+                targetLayer: .custom("work"), momentaryActivator: MomentaryActivator(input: "f16", targetLayer: .custom("work"))
+            )
+        }
+        for collection in shared {
+            let added = await manager.addCollection(collection)
+            XCTAssertTrue(added)
+        }
+        await manager.toggleCollection(id: shared[0].id, isEnabled: false)
+        let saved = try await manager.ruleCollectionStore.loadForMutation().first { $0.id == shared[1].id }
+        XCTAssertEqual(saved?.momentaryActivator, shared[1].momentaryActivator)
+        let config = try String(contentsOf: directory.appendingPathComponent("keypath.kbd"), encoding: .utf8)
+        XCTAssertTrue(config.contains("layer_work_f16"))
+    }
+
+    /// The Neovim reference shares Vim's keys and never reaches the config. Turning it on deleted most of it.
+    func testTurningOnNeovimKeepsEveryRuleOfBothCollections() async throws {
+        let ids = [RuleCollectionIdentifier.vimNavigation, RuleCollectionIdentifier.neovimTerminal]
+        let before = ids.map { id in manager.ruleCollections.first { $0.id == id }?.mappings ?? [] }
+        XCTAssertFalse(Set(before[0].map(\.input)).isDisjoint(with: before[1].map(\.input)))
+        for id in ids {
+            await manager.toggleCollection(id: id, isEnabled: true)
+        }
+        let saved = try await manager.ruleCollectionStore.loadForMutation()
+        for (id, mappings) in zip(ids, before) {
+            let collection = saved.first { $0.id == id }
+            XCTAssertEqual(collection?.isEnabled, true)
+            XCTAssertEqual(collection?.mappings, mappings)
+        }
+    }
+
+    /// The command line can save two collections that want one key. Opening KeyPath deleted
+    /// the second one's rule without a word.
+    func testAClashInTheSavedRulesIsReportedAndNothingIsDeleted() async throws {
+        let clashing = ["a", "b"].map {
+            RuleCollection(name: "Wants f17 \($0)", summary: "", category: .custom,
+                           mappings: [KeyMapping(input: "f17", action: .keystroke(key: $0))])
+        }
+        let stored = manager.ruleCollections + clashing
+        try await manager.ruleCollectionStore.saveCollections(stored)
+        var messages: [String] = []
+        manager.onError = { messages.append($0) }
+        await manager.toggleCollection(id: RuleCollectionIdentifier.vimNavigation, isEnabled: true)
+        let after = try await manager.ruleCollectionStore.loadForMutation()
+        XCTAssertEqual(after.suffix(2).map(\.mappings), clashing.map(\.mappings))
+        // Turning one off settles it, and the other still works.
+        await manager.toggleCollection(id: clashing[0].id, isEnabled: false)
+        let settled = try await manager.ruleCollectionStore.loadForMutation()
+        XCTAssertEqual(settled.suffix(2).map(\.isEnabled), [false, true], "\(messages)")
+        XCTAssertEqual(settled.suffix(2).map(\.mappings), clashing.map(\.mappings))
+    }
+
+    /// Settling a clash must not become a way to overwrite a file someone edited.
+    func testAClashDoesNotLetASaveReplaceAnEditedConfig() async throws {
+        let clashing = ["a", "b"].map {
+            RuleCollection(name: $0, summary: "", category: .custom, mappings: [KeyMapping(input: "f17", action: .keystroke(key: $0))])
+        }
+        try await manager.ruleCollectionStore.saveCollections(manager.ruleCollections + clashing)
+        let config = directory.appendingPathComponent("keypath.kbd")
+        var messages: [String] = []
+        manager.onError = { messages.append($0) }
+        let edited = try String(contentsOf: config, encoding: .utf8).replacingOccurrences(of: "(deflayer base", with: ";; mine\n(deflayer base")
+        try edited.write(to: config, atomically: true, encoding: .utf8)
+        await manager.toggleCollection(id: clashing[0].id, isEnabled: false)
+        XCTAssertEqual(try String(contentsOf: config, encoding: .utf8), edited)
+        let saved = try await manager.ruleCollectionStore.loadForMutation()
+        XCTAssertEqual(saved.suffix(2).map(\.isEnabled), [true, true])
+        XCTAssertTrue(messages.last?.contains("Your configuration was preserved") == true, "\(messages)")
+    }
+
+    /// The question holds the configuration, and remapping starts only once it is free.
+    func testLaunchReportsAClashWithoutWaitingForAnAnswer() async throws {
+        let clashing = ["a", "b"].map {
+            RuleCollection(name: $0, summary: "", category: .custom, mappings: [KeyMapping(input: "f17", action: .keystroke(key: $0))])
+        }
+        try await manager.ruleCollectionStore.saveCollections(manager.ruleCollections + clashing)
+        let config = directory.appendingPathComponent("keypath.kbd")
+        let before = try String(contentsOf: config, encoding: .utf8)
+        var messages: [String] = [], questions = 0
+        manager.onError = { messages.append($0) }
+        manager.onMappingConflictResolution = { _ in questions += 1; return clashing[1].id }
+        await manager.bootstrap()
+        XCTAssertEqual(questions, 0)
+        XCTAssertTrue(messages.contains { $0.contains("f17") && $0.contains("last working setup stays in use") }, "\(messages)")
+        XCTAssertEqual(try String(contentsOf: config, encoding: .utf8), before, "The last working configuration stays")
+
+        // The next change asks, and keeps both groups' rules.
+        await manager.toggleCollection(id: RuleCollectionIdentifier.vimNavigation, isEnabled: true)
+        XCTAssertEqual(questions, 1)
+        let saved = try await manager.ruleCollectionStore.loadForMutation().filter { item in clashing.contains { $0.id == item.id } }
+        XCTAssertEqual(saved.map(\.isEnabled), [true, false])
+        XCTAssertEqual(saved.map(\.mappings), clashing.map(\.mappings))
+    }
+
+    func testALayoutTurnedOffToSettleAClashStaysOff() async throws {
+        layoutPreferences.set("colemak-dh", forKey: "activeKeymapId")
+        var layout = try XCTUnwrap(KeymapMappingGenerator.generateCollection(for: "colemak-dh", includePunctuation: false))
+        for isEnabled in [true, false] {
+            layout.isEnabled = isEnabled
+            try await manager.ruleCollectionStore.saveCollections([layout] + manager.ruleCollections.filter { $0.id != layout.id })
+            await manager.bootstrap()
+            XCTAssertEqual(manager.ruleCollections.first { $0.id == layout.id }?.isEnabled, isEnabled)
+            XCTAssertEqual(manager.activeKeymapId, isEnabled ? "colemak-dh" : LogicalKeymap.defaultId)
+        }
+    }
+
+    /// A restored backup can be older than the chosen layout.
+    func testALayoutTheSavedRulesLackIsAskedAboutAndNeverDropped() async throws {
+        layoutPreferences.set("colemak-dh", forKey: "activeKeymapId")
+        layoutPreferences.set("colemak-dh", forKey: KeymapPreferences.keymapIdKey)
+        let rule = CustomRule(input: "e", action: .keystroke(key: "f19"))
+        try await manager.customRulesStore.saveRules([rule])
+        var questions = 0
+        manager.onMappingConflictResolution = { context in
+            questions += 1
+            XCTAssertTrue(context.options.contains { $0.id == RuleCollectionIdentifier.keymapLayout })
+            return RuleCollectionIdentifier.keymapLayout
+        }
+        await manager.bootstrap()
+        XCTAssertEqual(questions, 0)
+        XCTAssertEqual(manager.activeKeymapId, "colemak-dh")
+
+        await manager.toggleCollection(id: RuleCollectionIdentifier.vimNavigation, isEnabled: true)
+        XCTAssertEqual(questions, 1, "The change must not quietly save without the layout")
+        // Turned off, so nothing still shows it as chosen and picking it again works.
+        XCTAssertEqual(manager.activeKeymapId, LogicalKeymap.defaultId)
+        XCTAssertEqual(layoutPreferences.string(forKey: KeymapPreferences.keymapIdKey), LogicalKeymap.defaultId)
+        XCTAssertEqual(layoutPreferences.string(forKey: "activeKeymapId"), LogicalKeymap.defaultId)
+        let rules = try await manager.customRulesStore.loadForMutation()
+        XCTAssertEqual(rules.map(\.isEnabled), [true])
+    }
+
+    private func assertLayout(_ id: String, punctuation: Bool = false, _ when: String, line: UInt = #line) async throws {
+        XCTAssertEqual(manager.activeKeymapId, id, when, line: line)
+        XCTAssertEqual(manager.keymapIncludesPunctuation, punctuation, when, line: line)
+        XCTAssertEqual(layoutPreferences.string(forKey: "activeKeymapId"), id, when, line: line)
+        XCTAssertEqual(layoutPreferences.string(forKey: KeymapPreferences.keymapIdKey), id, "The picker, \(when)", line: line)
+        XCTAssertEqual(KeymapPreferences.includePunctuation(for: id, userDefaults: layoutPreferences), punctuation, when, line: line)
+        let saved = try await manager.ruleCollectionStore.loadForMutation()
+            .first { $0.id == RuleCollectionIdentifier.keymapLayout && $0.isEnabled }
+        XCTAssertEqual(saved.flatMap(KeymapMappingGenerator.layout)?.id ?? LogicalKeymap.defaultId, id, "The saved rules, \(when)", line: line)
+    }
+
+    private func pick(_ id: String, punctuation: Bool = false) async {
+        layoutPreferences.set(
+            KeymapPreferences.updatedIncludePunctuationStore(from: "{}", keymapId: id, includePunctuation: punctuation),
+            forKey: KeymapPreferences.includePunctuationStoreKey
+        )
+        layoutPreferences.set(id, forKey: KeymapPreferences.keymapIdKey)
+        await manager.setActiveKeymap(id, includePunctuation: punctuation)
+    }
+
+    func testEverySavedLayoutIsRecognised() {
+        for keymap in LogicalKeymap.all {
+            for includes in [false, true] {
+                guard let collection = KeymapMappingGenerator.generateCollection(for: keymap.id, includePunctuation: includes) else { continue }
+                let found = KeymapMappingGenerator.layout(of: collection)
+                XCTAssertEqual(found?.id, keymap.id)
+                XCTAssertTrue(found?.includesPunctuation == nil || found?.includesPunctuation == includes, keymap.id)
+            }
+        }
+        let dvorak = KeymapMappingGenerator.generateCollection(for: "dvorak", includePunctuation: true)
+        XCTAssertEqual(dvorak.flatMap(KeymapMappingGenerator.layout)?.includesPunctuation, true)
+    }
+
+    func testUndoingARemapBringsBackTheLayoutAndItsChoice() async throws {
+        manager.onRulesChanged = { Self.reload(.applied) }
+        await pick("dvorak", punctuation: true)
+        try await assertLayout("dvorak", punctuation: true, "after picking it")
+        let saved = await manager.saveRemap(CustomRule(input: "e", action: .keystroke(key: "f19")))
+        XCTAssertTrue(saved.saved)
+        try await assertLayout(LogicalKeymap.defaultId, "after a rule took its key")
+        let undone = try await manager.undoRemap(XCTUnwrap(saved.undo))
+        XCTAssertTrue(undone)
+        try await assertLayout("dvorak", punctuation: true, "after Undo")
+    }
+
+    func testRestoringABackupRestoresItsLayout() async throws {
+        manager.onRulesChanged = { Self.reload(.applied) }
+        let backups = ConfigBackupManager(configPath: directory.appendingPathComponent("keypath.kbd").path)
+        func backUp() throws -> BackupInfo {
+            let before = Set(backups.getAvailableBackups().map(\.filename))
+            XCTAssertTrue(backups.createPreEditBackup(generationPreferences: RuleBackupPreferences(defaults: manager.preferencesService.persistenceDefaults)))
+            return try XCTUnwrap(backups.getAvailableBackups().first { !before.contains($0.filename) })
+        }
+        let withoutLayout = try backUp()
+        await pick("dvorak", punctuation: true)
+        let withDvorak = try backUp()
+        await pick("colemak")
+
+        var result = await manager.restoreConfigurationBackup(withDvorak)
+        XCTAssertTrue(result.success, "\(String(describing: result.error))")
+        try await assertLayout("dvorak", punctuation: true, "after restoring Dvorak")
+        result = await manager.restoreConfigurationBackup(withoutLayout)
+        XCTAssertTrue(result.success, "\(String(describing: result.error))")
+        try await assertLayout(LogicalKeymap.defaultId, "after restoring a backup from before any layout")
+    }
+
+    /// The second pick matches the layout in use until the first one has saved.
+    func testPickingALayoutAndBackDuringASaveKeepsTheLastPick() async throws {
+        manager.onRulesChanged = { Self.reload(.applied) }
+        let manager = try XCTUnwrap(manager)
+        func choose(_ id: String) -> Task<Void, Never> {
+            layoutPreferences.set(id, forKey: KeymapPreferences.keymapIdKey)
+            return Task { @MainActor in _ = await manager.setActiveKeymap(id, includePunctuation: false, onlyIfChanged: true) }
+        }
+        let (saving, started) = AsyncStream.makeStream(of: Void.self)
+        let (finishing, finish) = AsyncStream.makeStream(of: Void.self)
+        let save = Task { @MainActor in
+            await manager.withRuleMutation(failure: ()) { _ in
+                started.finish()
+                for await _ in finishing {}
+            }
+        }
+        for await _ in saving {}
+        // Each pick is made, and looked at, while the other save is still running.
+        var picks: [Task<Void, Never>] = []
+        for id in ["dvorak", LogicalKeymap.defaultId] {
+            picks.append(choose(id))
+            for _ in 0 ..< 20 {
+                await Task.yield()
+            }
+        }
+        finish.finish()
+        await save.value
+        for pick in picks {
+            await pick.value
+        }
+        try await assertLayout(LogicalKeymap.defaultId, "after picking Dvorak and then QWERTY")
+    }
+
+    func testLaunchCorrectsAPickerThatDisagrees() async throws {
+        manager.onRulesChanged = { Self.reload(.applied) }
+        await pick("dvorak")
+        layoutPreferences.set(LogicalKeymap.defaultId, forKey: KeymapPreferences.keymapIdKey)
+        await manager.bootstrap()
+        try await assertLayout("dvorak", "after launch")
+    }
+
+    /// `settings set letter-layout` changes the picker only after the save.
+    func testALayoutSetFromTheCommandLineAndTurnedOffLeavesNoOtherShown() async throws {
+        manager.onRulesChanged = { Self.reload(.applied) }
+        await pick("dvorak")
+        let taken = RuleCollection(name: "Taken", summary: "", category: .custom, mappings: [KeyMapping(input: "j", action: .keystroke(key: "f19"))])
+        manager.onMappingConflictResolution = { _ in RuleCollectionIdentifier.keymapLayout }
+        try await manager.ruleCollectionStore.saveCollections(manager.ruleCollections + [taken])
+        await manager.setActiveKeymap("colemak", includePunctuation: false)
+        try await assertLayout(LogicalKeymap.defaultId, "after the clash was settled")
+    }
+
+    func testAnyNumberOfClashesCanBeSettledInOneChange() async throws {
+        let pairs = (13 ... 20).flatMap { key in
+            ["a", "b"].map {
+                RuleCollection(name: "f\(key) \($0)", summary: "", category: .custom,
+                               mappings: [KeyMapping(input: "f\(key)", action: .keystroke(key: $0))])
+            }
+        }
+        try await manager.ruleCollectionStore.saveCollections(manager.ruleCollections + pairs)
+        manager.onMappingConflictResolution = { $0.options.first?.id }
+        await manager.toggleCollection(id: RuleCollectionIdentifier.vimNavigation, isEnabled: true)
+        let saved = try await manager.ruleCollectionStore.loadForMutation().filter { item in pairs.contains { $0.id == item.id } }
+        XCTAssertEqual(saved.count, pairs.count)
+        XCTAssertEqual(saved.filter(\.isEnabled).count, pairs.count / 2)
+    }
+
+    func testARefusedKeyboardChoiceLeavesMemoryAsTheFilesAre() async throws {
+        let clashing = ["a", "b"].map {
+            RuleCollection(name: $0, summary: "", category: .custom, mappings: [KeyMapping(input: "f17", action: .keystroke(key: $0))])
+        }
+        try await manager.ruleCollectionStore.saveCollections(manager.ruleCollections + clashing)
+        var questions = 0
+        manager.onMappingConflictResolution = { _ in questions += 1; return clashing[1].id }
+        let applied = await manager.applyDeviceSelections([]) { false }
+        XCTAssertFalse(applied)
+        XCTAssertEqual(questions, 1)
+        let saved = try await manager.ruleCollectionStore.loadForMutation()
+        XCTAssertEqual(manager.ruleCollections.map(\.isEnabled), saved.map(\.isEnabled))
+    }
+
+    func testImportNeverTurnsOnASecondShortcutForOneKey() {
+        let off = LauncherMapping(key: "q", action: .openURL("a.example"), isEnabled: false)
+        let on = LauncherMapping(key: "q", action: .openURL("b.example"))
+        var config = LauncherGridConfig.defaultConfig
+        config.mappings = [off, on]
+        XCTAssertEqual(config.addImported([LauncherMapping(key: "q", action: off.action)]), [])
+        XCTAssertEqual(config.mappings, [off, on])
+    }
+
+    func testAChordRepeatedInOneGroupDoesNotClashWithItself() {
+        let chord = { KeyMapping(input: "lsft a", action: .keystroke(key: "b")) }
+        let group = RuleCollection(name: "Chords", summary: "", category: .custom, mappings: [chord(), chord()])
+        XCTAssertTrue(AdmissionEngine.mappingConflicts(in: [group]).isEmpty)
+        let other = RuleCollection(name: "Other", summary: "", category: .custom, mappings: [chord()])
+        XCTAssertEqual(AdmissionEngine.mappingConflicts(in: [group, other]).count, 1)
+    }
+
+    func testImportedLaunchersLeaveUsedKeysAloneAndSaySo() async {
+        let launcher = { [manager] in
+            manager?.ruleCollections.first { $0.id == RuleCollectionIdentifier.launcher }?.configuration.launcherGridConfig?.mappings ?? []
+        }
+        let kept = LauncherMapping(key: "semicolon", action: .openURL("kept.example"), isEnabled: false)
+        let prepared = await manager.editLauncherConfiguration { $0.mappings = [kept] }
+        XCTAssertTrue(prepared)
+        let clash = LauncherMapping(key: ";", action: .openURL("clash.example"))
+        let new = LauncherMapping(key: "q", action: .openURL("new.example"))
+        let twin = LauncherMapping(key: "Q", action: .openURL("twin.example"))
+
+        let first = await manager.importLaunchers([clash, new, twin])
+        XCTAssertEqual(launcher(), [kept, new])
+        XCTAssertTrue(first.saved)
+        XCTAssertTrue(first.notice?.contains("clash.example") == true && first.notice?.contains("twin.example") == true, first.notice ?? "nil")
+
+        // Importing what is already there adds nothing, and turns it on.
+        let again = await manager.importLaunchers([new, LauncherMapping(key: ";", action: kept.action)])
+        XCTAssertTrue(again.saved)
+        XCTAssertNil(again.notice)
+        XCTAssertEqual(launcher().map(\.id), [kept.id, new.id])
+        XCTAssertEqual(launcher().map(\.isEnabled), [true, true])
     }
 
     private func persistFixture() async throws {

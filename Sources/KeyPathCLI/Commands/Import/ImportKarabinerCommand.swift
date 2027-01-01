@@ -3,7 +3,7 @@ import Foundation
 import KeyPathCLISupport
 import KeyPathRulesCore
 
-struct ImportKarabiner: AsyncParsableCommand, PreviewsChanges {
+struct ImportKarabiner: AsyncParsableCommand, PreviewsChanges, Sendable {
     static let configuration = CommandConfiguration(
         commandName: "karabiner",
         abstract: "Import rules from a Karabiner-Elements configuration"
@@ -25,7 +25,6 @@ struct ImportKarabiner: AsyncParsableCommand, PreviewsChanges {
 
     mutating func run() async throws {
         let ctx = globals.outputContext
-        let facade = CollectionsFacade()
 
         let url = URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
         let data: Data
@@ -40,9 +39,9 @@ struct ImportKarabiner: AsyncParsableCommand, PreviewsChanges {
             throw cliError.code.exitCode
         }
 
-        var importResult: CLIKarabinerImportResult
+        let importResult: CLIKarabinerImportResult
         do {
-            importResult = try facade.importFromKarabiner(
+            importResult = try CollectionsFacade().importFromKarabiner(
                 data: data,
                 collectionName: collectionName,
                 profileIndex: profileIndex
@@ -63,6 +62,14 @@ struct ImportKarabiner: AsyncParsableCommand, PreviewsChanges {
             return
         }
 
+        let command = self
+        try await CLIConfigurationOperation.edit { try await command.save(importResult, operation: $0) }
+    }
+
+    private func save(_ converted: CLIKarabinerImportResult, operation: CLIConfigurationOperation) async throws {
+        let ctx = globals.outputContext
+        let facade = operation.collections
+        var importResult = converted
         let conflictStrategy: CLIConflictStrategy = switch globals.onConflict {
         case .fail: .fail
         case .replace, .merge: .replace
@@ -88,7 +95,7 @@ struct ImportKarabiner: AsyncParsableCommand, PreviewsChanges {
         // which the collections below change before the config is regenerated.
         if !importResult.appKeymaps.isEmpty, apply {
             do {
-                try await ConfigFacade().importKarabinerAppKeymaps(importResult.appKeymaps)
+                try await operation.config.importKarabinerAppKeymaps(importResult.appKeymaps)
             } catch {
                 let cliError = CLIError.validation(
                     "App rules were not imported: \(error.localizedDescription)",
@@ -136,7 +143,7 @@ struct ImportKarabiner: AsyncParsableCommand, PreviewsChanges {
 
         // Imported rules are saved but not active until the config is regenerated.
         if !importedCollections.isEmpty || (apply && !importResult.appRules.isEmpty) {
-            try await applyConfigurationOrHint(apply: apply, context: ctx, facade: ConfigFacade())
+            try await applyConfigurationOrHint(apply: apply, context: ctx, facade: operation.config)
         }
     }
 

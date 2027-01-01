@@ -156,7 +156,9 @@ extension KeyboardVisualizationViewModel {
         }
 
         var result = Dictionary(
-            uniqueKeysWithValues: enabledMappings.map { ($0.key.lowercased(), $0) }
+            enabledMappings.map { ($0.key.lowercased(), $0) },
+            // Older imports could save two shortcuts on one key.
+            uniquingKeysWith: { first, _ in first }
         )
 
         // Inject synthetic "Windows" entry when Window Snapping uses Quick Launcher mode

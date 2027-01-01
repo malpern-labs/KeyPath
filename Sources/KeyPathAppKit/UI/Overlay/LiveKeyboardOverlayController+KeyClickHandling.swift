@@ -16,10 +16,9 @@ extension LiveKeyboardOverlayController {
         Task { @MainActor in
             // AppStorage observes rollback too. Do not turn restoration of the
             // already-active selection into another save/reload attempt.
-            guard ruleCollectionsManager.activeKeymapId != keymapId
-                || ruleCollectionsManager.keymapIncludesPunctuation != includePunctuation
-            else { return }
-            let conflicts = await ruleCollectionsManager.setActiveKeymap(keymapId, includePunctuation: includePunctuation)
+            let conflicts = await ruleCollectionsManager.setActiveKeymap(
+                keymapId, includePunctuation: includePunctuation, onlyIfChanged: true
+            )
 
             if !conflicts.isEmpty {
                 AppLogger.shared.log("⚠️ [OverlayController] Keymap change had \(conflicts.count) conflict(s)")

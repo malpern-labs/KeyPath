@@ -111,7 +111,6 @@ extension RuleCollectionsManager {
             }
         }
 
-        dedupeRuleCollectionsInPlace()
         refreshLayerIndicatorState()
     }
 

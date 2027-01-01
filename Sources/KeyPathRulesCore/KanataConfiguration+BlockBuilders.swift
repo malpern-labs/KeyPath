@@ -82,7 +82,7 @@ extension KanataConfiguration {
                 }
             }
 
-            seenActivators.insert(aliasName)
+            seenActivators.insert("\(RuleCollectionLayer.base.kanataName) \(aliasName)")
 
             // When global tap-hold-require-prior-idle is active, leader/layer keys
             // need (require-prior-idle 0) so they activate immediately during fast typing.
@@ -206,9 +206,11 @@ extension KanataConfiguration {
 
             let tapKey = KanataKeyConverter.convertToKanataKey(activator.input)
             let tapOutput = tapKey
-            let aliasName = aliasSafeName(layer: activator.targetLayer, key: tapKey)
-            if !seenActivators.contains(aliasName) {
-                seenActivators.insert(aliasName)
+            // One key can open a layer from two others, each with its own alias.
+            let plainAlias = aliasSafeName(layer: activator.targetLayer, key: tapKey)
+            let sharesAlias = aliasDefinitions.contains { $0.aliasName == plainAlias }
+            let aliasName = sharesAlias ? "\(plainAlias)_from_\(activator.sourceLayer.kanataName)" : plainAlias
+            if seenActivators.insert("\(activator.sourceLayer.kanataName) \(plainAlias)").inserted {
                 let layerName = activator.targetLayer.kanataName
 
                 // For chained layers (sourceLayer != .base), use one-shot-press instead of tap-hold
@@ -530,6 +532,10 @@ extension KanataConfiguration {
                 // Get trigger mode from launcher config if available.
                 let triggerMode: HyperTriggerMode = collection.configuration.launcherGridConfig?.hyperTriggerMode ?? .hold
                 return HyperLinkedLayerInfo(layerName: activator.targetLayer.kanataName, triggerMode: triggerMode)
+            }
+            // Two collections may open one layer. Hyper turns it on once.
+            .reduce(into: []) { infos, info in
+                if !infos.contains(where: { $0.layerName == info.layerName }) { infos.append(info) }
             }
 
         // Layers that should behave as one-shot (stay active until next key press).

@@ -531,6 +531,22 @@ package enum RecoverableRuleWrite {
         }
     }
 
+    /// Whether a save of this kind was interrupted and has not been finished or undone.
+    package static func isInterrupted(_ scope: Scope, in directory: URL) -> Bool {
+        var metadata = stat()
+        // lstat also catches dangling journal symlinks. An unreadable path must
+        // not be interpreted as proof that no recovery is pending.
+        return lstat(journalURL(directory, scope: scope).path, &metadata) == 0 || errno != ENOENT
+    }
+
+    /// Recovery refuses files that changed after the interruption. An edit saved before it
+    /// would leave the interrupted save stuck, and every later save refused.
+    package static func requireNothingInterrupted(in directory: URL) throws {
+        for scope in [Scope.rules, .packRules, .appKeymaps, .rawConfig, .deviceRules] where isInterrupted(scope, in: directory) {
+            throw InterruptedSaveError()
+        }
+    }
+
     package static func setAsideURL(for url: URL) -> URL {
         url.appendingPathExtension("set-aside-\(UUID().uuidString)")
     }
@@ -593,5 +609,12 @@ package enum RecoverableRuleWrite {
         }
         defer { flock(descriptor, LOCK_UN) }
         return try operation()
+    }
+}
+
+/// An edit was refused because an earlier save has to be finished or undone first.
+public struct InterruptedSaveError: LocalizedError, Sendable {
+    public var errorDescription: String? {
+        "An earlier save was interrupted. Nothing was saved. Run 'keypath-cli config apply' or open KeyPath, then try again."
     }
 }
