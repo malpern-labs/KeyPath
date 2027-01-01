@@ -786,7 +786,7 @@ public final class PackInstaller {
             throw InstallError.mutuallyExclusive(conflicts: [(id: RuleCollectionIdentifier.kindaVim.uuidString, name: String(localized: "Legacy KindaVim rules"))])
         }
         // Unchecked installs keep the old behaviour: conflicts first, then the app.
-        let installed = await Set(installedPackTracker.allInstalled().map(\.packID))
+        let installed = await installedPackTracker.packsOn()
         let conflicts = PackDependencyChecker.conflicts(for: pack.id, installedPackIDs: installed.subtracting(ignoringPacks))
         if !conflicts.isEmpty {
             throw InstallError.mutuallyExclusive(conflicts: conflicts.map {
@@ -824,7 +824,7 @@ public final class PackInstaller {
         var collections = projected.filter { !manager.isNeovimAppScopedReference($0) }
         let ownCollectionIDs = Set(pack.managedCollectionIDs)
         let inactivePackIDs = ignoringPacks.union(packsDisabledOnInstall(of: pack)).union(removingPacks)
-        var installed = await Set(installedPackTracker.allInstalled().map(\.packID)).subtracting(inactivePackIDs)
+        var installed = await installedPackTracker.packsOn().subtracting(inactivePackIDs)
         let removedCollections = removingPacks.compactMap { PackRegistry.pack(id: $0)?.associatedCollectionID }
         var disabling = ignoringCollections.union(removedCollections)
         var replacement: PackInstallPreview.Replacement?

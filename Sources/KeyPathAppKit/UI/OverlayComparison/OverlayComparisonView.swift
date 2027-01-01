@@ -75,8 +75,7 @@ struct OverlayComparisonView: View {
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .task {
-            let records = await InstalledPackTracker.shared.allInstalled()
-            installedPackIDs = Set(records.map(\.packID))
+            installedPackIDs = await InstalledPackTracker.shared.packsOn()
         }
     }
 
