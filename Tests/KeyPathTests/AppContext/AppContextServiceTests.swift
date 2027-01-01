@@ -410,7 +410,7 @@ final class AppContextServiceTests: XCTestCase {
         XCTAssertNotNil(mapping["com.apple.Bear"])
 
         // Remove the keymap
-        try await store.removeKeymap(bundleIdentifier: "com.apple.Bear")
+        try await store.saveKeymaps([])
 
         // Reload
         await store.invalidateCache()

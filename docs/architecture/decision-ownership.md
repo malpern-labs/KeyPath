@@ -65,8 +65,8 @@ boundary can reject stale or unsafe work. It must not invent a fallback action.
 - Demonstrate a failure with a second writer, a move that keeps the total
   unchanged, and a stale allowance. Prove the clean checkout passes again.
 
-The test uses SwiftSyntax to find references to `encodedRules` and
-`encodedCollections`, the step that turns rules into file contents, and to
+The test uses SwiftSyntax to find references to `encodedRules`,
+`encodedCollections` and `encodedKeymaps`, the step that turns rules into file contents, and to
 the retired `saveRules` and `saveCollections` names in `Sources`, including
 unqualified references in a store extension. Capturing a method as a value cannot replace a direct
 call. The check reads syntax. It cannot infer the receiver's type, follow
@@ -89,6 +89,12 @@ deleting a collection, or deleting or renaming a layer, which save through the a
 `CheckedEdit` that the store's `commit` accepts. A caller in another file does not compile, and a test
 allows one `commit` in each. Each command still chooses what to check inside `edit`. `commit`
 refuses if the file changed after it was read. The unchecked `saveRules` and `saveCollections` are gone.
+
+App rules save through `stageAppKeymapChange`, and a pack's record through `commitPackRecord` when no rule changes
+with it, both in ConfigurationService. Their stores' own saves, and the function that writes a rule file, are internal
+to KeyPathRulesCore, so the app and the command line cannot call them. The test above covers the code inside that
+module, and counts every place a store encodes or writes. The app can still build a file's contents itself and write
+them with Foundation; the test refuses the usual ways of doing that, not every possible one.
 
 Reset saves through `resetRuleState` in ConfigurationService: the configuration, both rule files and the pack
 records change in one recoverable write. It is the way out of a broken setup, so it alone skips validation,

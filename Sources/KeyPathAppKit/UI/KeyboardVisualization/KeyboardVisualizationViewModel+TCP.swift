@@ -133,10 +133,10 @@ extension KeyboardVisualizationViewModel {
 
     /// The rules for the app in front, or none.
     func currentAppOverrides() async -> [AppKeyOverride] {
-        guard let currentAppBundleId else { return [] }
-        return await AppKeymapStore.shared.loadKeymaps().first {
-            $0.mapping.bundleIdentifier == currentAppBundleId && $0.mapping.isEnabled
-        }?.overrides ?? []
+        guard let currentAppBundleId,
+              let keymap = await AppKeymapStore.shared.getKeymap(bundleIdentifier: currentAppBundleId),
+              keymap.mapping.isEnabled else { return [] }
+        return keymap.overrides
     }
 
     /// Handle one-shot modifier activation

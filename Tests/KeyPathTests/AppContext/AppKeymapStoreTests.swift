@@ -151,27 +151,6 @@ final class AppKeymapStoreTests: XCTestCase {
 
     // MARK: - Remove Tests
 
-    func testRemoveKeymap_RemovesExistingKeymap() async throws {
-        let keymap = AppKeymap(
-            bundleIdentifier: "com.apple.Safari",
-            displayName: "Safari",
-            overrides: []
-        )
-        try await store.upsertKeymap(keymap)
-
-        try await store.removeKeymap(bundleIdentifier: "com.apple.Safari")
-        let loaded = await store.loadKeymaps()
-
-        XCTAssertTrue(loaded.isEmpty)
-    }
-
-    func testRemoveKeymap_NoOpForMissingKeymap() async throws {
-        // Should not throw
-        try await store.removeKeymap(bundleIdentifier: "com.nonexistent.App")
-        let loaded = await store.loadKeymaps()
-        XCTAssertTrue(loaded.isEmpty)
-    }
-
     // MARK: - Query Tests
 
     func testGetKeymap_ReturnsCorrectKeymap() async throws {

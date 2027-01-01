@@ -74,8 +74,7 @@ final class SimulatorViewModel {
     /// Get the virtual key name for the selected app (if any)
     func virtualKeyForSelectedApp() async -> String? {
         guard let bundleId = selectedAppBundleId else { return nil }
-        let keymaps = await AppKeymapStore.shared.loadKeymaps()
-        return keymaps.first { $0.mapping.bundleIdentifier == bundleId }?.mapping.virtualKeyName
+        return await AppKeymapStore.shared.getKeymap(bundleIdentifier: bundleId)?.mapping.virtualKeyName
     }
 
     // MARK: - Actions

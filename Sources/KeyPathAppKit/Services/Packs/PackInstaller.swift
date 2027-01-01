@@ -109,16 +109,18 @@ public final class PackInstaller {
             if enabled {
                 let next = InstalledPackRecord(packID: pack.id, version: pack.version, installedAt: Date(),
                                                quickSettingValues: quickSettingValues ?? previous?.quickSettingValues ?? [:])
-                do { try await installedPackTracker.upsert(next) }
+                do { try await manager.configurationService.commitPackRecord(.init(tracker: installedPackTracker, record: next), mutationPermit: permit) }
                 catch {
-                    guard await restoreInstallRecord(previous, packID: pack.id, installedPackTracker: installedPackTracker) else {
+                    guard await restoreInstallRecord(
+                        previous, packID: pack.id, manager: manager, installedPackTracker: installedPackTracker, permit: permit
+                    ) else {
                         throw InstallError.saveFailed("visual-only installed-pack record could not be saved and the previous state could not be fully restored")
                     }
                     throw error
                 }
                 record = next
             } else {
-                try await installedPackTracker.remove(packID: pack.id)
+                try await manager.configurationService.commitPackRecord(.init(tracker: installedPackTracker, removing: pack.id), mutationPermit: permit)
                 record = nil
             }
             // Settle the capability only after its record commits, before releasing admission.
@@ -166,7 +168,7 @@ public final class PackInstaller {
             }
             guard InstalledPackTracker.isOn(pack, byItsRulesIn: loaded.collections, installed: installed) else { return nil }
             let record = InstalledPackRecord(packID: pack.id, version: pack.version, installedAt: Date(), quickSettingValues: [:])
-            try await installedPackTracker.upsert(record)
+            try await manager.configurationService.commitPackRecord(.init(tracker: installedPackTracker, record: record), mutationPermit: permit)
             return record
         }
     }
@@ -576,7 +578,7 @@ public final class PackInstaller {
             let snapshot = manager.snapshotRuleState()
             let packRules = snapshot.customRules.filter { $0.packSource == packID }
             guard !packRules.isEmpty else {
-                try await installedPackTracker.remove(packID: packID)
+                try await manager.configurationService.commitPackRecord(.init(tracker: installedPackTracker, removing: packID), mutationPermit: permit)
                 return
             }
             manager.customRules.removeAll { $0.packSource == packID }
@@ -737,7 +739,7 @@ public final class PackInstaller {
                                                   record: .init(tracker: installedPackTracker, record: record),
                                                   permit: permit)
             } else {
-                try await installedPackTracker.upsert(record)
+                try await manager.configurationService.commitPackRecord(.init(tracker: installedPackTracker, record: record), mutationPermit: permit)
             }
 
             AppLogger.shared.log(
@@ -966,14 +968,17 @@ public final class PackInstaller {
     private func restoreInstallRecord(
         _ previousRecord: InstalledPackRecord?,
         packID: String,
-        installedPackTracker: InstalledPackTracker
+        manager: RuleCollectionsManager,
+        installedPackTracker: InstalledPackTracker,
+        permit: ConfigurationOperationGate.Permit
     ) async -> Bool {
+        let change: InstalledPackTracker.RecordChange = if let previousRecord {
+            .init(tracker: installedPackTracker, record: previousRecord)
+        } else {
+            .init(tracker: installedPackTracker, removing: packID)
+        }
         do {
-            if let previousRecord {
-                try await installedPackTracker.upsert(previousRecord)
-            } else {
-                try await installedPackTracker.remove(packID: packID)
-            }
+            try await manager.configurationService.commitPackRecord(change, mutationPermit: permit)
             return true
         } catch {
             // A failed atomic write leaves the prior on-disk record intact.

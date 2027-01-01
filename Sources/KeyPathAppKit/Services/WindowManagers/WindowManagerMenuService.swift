@@ -111,7 +111,10 @@ final class WindowManagerMenuService {
     func start(manager: RuleCollectionsManager) async {
         let store = manager.ruleCollectionStore
         connect(
-            isEnabled: { await store.loadCollections().contains { $0.id == RuleCollectionIdentifier.windowManagerMenu && $0.isEnabled } },
+            isEnabled: {
+                await SavedRules.load(collections: store).enabledCollections
+                    .contains { $0.id == RuleCollectionIdentifier.windowManagerMenu }
+            },
             apply: { [weak manager] in await manager?.applyWindowManagerMenu($0) ?? false },
             otherShortcuts: { [weak manager] in
                 let hotkeys = CFPreferencesCopyAppValue("AppleSymbolicHotKeys" as CFString, "com.apple.symbolichotkeys" as CFString)

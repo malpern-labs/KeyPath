@@ -18,7 +18,8 @@ package enum DurableRuleFile {
         }
     }
 
-    package static func write(_ data: Data, _ url: URL) throws {
+    /// Internal, so the app and the command line cannot save a rule file with it.
+    static func write(_ data: Data, _ url: URL) throws {
         let parent = url.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
         try data.write(to: url, options: .atomic)

@@ -49,7 +49,23 @@ final class RuleStoreWriteLintTests: XCTestCase {
             preferenceDefaults: UserDefaults = RecoverableRuleWrite.PreferenceDefaults.canonical
         ) async throws
         """
+        let appRules = """
+        package func stageAppKeymapChange(
+            store: AppKeymapStore,
+            preferenceDefaults: UserDefaults = RecoverableRuleWrite.PreferenceDefaults.canonical,
+            mutationPermit: ConfigurationOperationGate.Permit,
+            mutate: @MainActor @Sendable (inout [AppKeymap]) throws -> Void
+        ) async throws -> AppKeymapWrite
+        """
+        let packRecord = """
+        package func commitPackRecord(
+            _ change: InstalledPackTracker.RecordChange, mutationPermit: ConfigurationOperationGate.Permit
+        ) async throws
+        """
         return [
+            "Sources/KeyPathRulesCore/InstalledPackTracker.swift": [
+                recorded("InstalledPackTracker", "func saveRecordChange(_ change: RecordChange) async throws", "prepareUpdate")
+            ],
             "Sources/KeyPathRulesCore/CustomRulesStore.swift": [
                 recorded("CustomRulesStore", "func commit(_ edit: RulesFacade.CheckedEdit) throws", "encodedRules"),
                 recorded("CustomRulesStore", "package func rulesInPersistenceFormat(_ rules: [CustomRule]) throws -> [CustomRule]", "encodedRules")
@@ -62,7 +78,11 @@ final class RuleStoreWriteLintTests: XCTestCase {
                 recorded("ConfigurationService", stage, "encodedRules"),
                 recorded("ConfigurationService", reset, "encodedCollections"),
                 recorded("ConfigurationService", reset, "encodedCollections"),
-                recorded("ConfigurationService", reset, "encodedRules")
+                recorded("ConfigurationService", reset, "encodedRules"),
+                recorded("ConfigurationService", reset, "prepareReset"),
+                recorded("ConfigurationService", stage, "prepareUpdate"),
+                recorded("ConfigurationService", appRules, "encodedKeymaps"),
+                recorded("ConfigurationService", packRecord, "saveRecordChange")
             ]
         ]
     }
@@ -90,7 +110,9 @@ final class RuleStoreWriteLintTests: XCTestCase {
                     function: functions.reversed().joined(separator: "."), method: method, direct: direct)
     }
 
-    private func references(_ source: String, to methods: Set<String> = ["saveRules", "saveCollections", "encodedRules", "encodedCollections"]) -> [Site] {
+    private func references(_ source: String, to methods: Set<String> = ["saveRules", "saveCollections", "encodedRules", "encodedCollections",
+                                                                         "encodedKeymaps", "prepareUpdate", "prepareReset", "saveRecordChange"]) -> [Site]
+    {
         guard methods.contains(where: source.contains) else { return [] }
         let tree = Parser.parse(source: source)
         XCTAssertFalse(tree.hasError, "Cannot audit store references in invalid Swift")
@@ -211,6 +233,41 @@ final class RuleStoreWriteLintTests: XCTestCase {
         XCTAssertEqual(references("store?.`saveRules`([])").map(\.method), ["saveRules"])
         XCTAssertTrue(references("// store.saveRules([])\nlet label = \"store.saveCollections\"\nstore.saveRulesLater()").isEmpty)
         XCTAssertEqual(references(#"let label = "saved \(try store.saveRules([]))""#).map(\.method), ["saveRules"])
+    }
+
+    /// A save can be written without any of the names above: encode the value, then write the file.
+    /// So count those two acts in each store. A new one needs a reason here.
+    func testEachStoreEncodesInOnePlaceAndWritesOnlyInItsCheckedSave() throws {
+        let acts = [#"\.encode\("#, #"\bwrite\s*\("#, #"writeFile\("#, #"DurableRuleFile"#, #"createFile|FileHandle|FileOutputStream|OutputStream|replaceItem"#]
+        let expected: [String: [String]] = [
+            "AppKeymapStore": ["try encoder.encode(keymaps)"],
+            "InstalledPackTracker": [
+                "private var writeFile: @Sendable (Data, URL) throws -> Void = { try DurableRuleFile.write($0, $1) }",
+                "try writeFile(update.contents, fileURL)", "return try encoder.encode(records)"
+            ],
+            "CustomRulesStore": ["try encodedRules(edit.rules).write(to: fileURL, options: .atomic)", "try encoder.encode(rules)"],
+            "RuleCollectionStore": [
+                "try encodedCollections(edit.collections).write(to: fileURL, options: .atomic)",
+                "let encoded = try encoder.encode(VersionedCollections(schemaVersion: Self.currentSchemaVersion, collections: collections))"
+            ]
+        ]
+        for (store, lines) in expected {
+            let found = try LintScanner.matchingLines(in: LintScanner.path("Sources/KeyPathRulesCore/\(store).swift"), patterns: acts)
+            XCTAssertEqual(found.count, lines.count, "\(store) has another way to save.\n\(found.joined(separator: "\n"))")
+            for line in lines {
+                XCTAssertTrue(found.contains { $0.hasSuffix(line) }, "\(store) no longer has: \(line)\n\(found.joined(separator: "\n"))")
+            }
+        }
+    }
+
+    /// The compiler cannot stop the app writing a file with Foundation. This finds the usual ways, not every one.
+    func testTheAppDoesNotWriteBesideAStoresFile() throws {
+        for folder in ["KeyPathAppKit", "KeyPathCLI"] {
+            let named = try LintScanner.matchingLines(under: LintScanner.path("Sources/\(folder)"), patterns: [
+                #"persistenceURL.*write|write.*persistenceURL"#, #"write.*"(AppKeymaps|installed-packs|RuleCollections|CustomRules)\.json""#
+            ])
+            XCTAssertEqual(named, [], "Save through ConfigurationService.")
+        }
     }
 
     /// It deletes rules, so only the config generator may use it. Saving the result lost them for good.

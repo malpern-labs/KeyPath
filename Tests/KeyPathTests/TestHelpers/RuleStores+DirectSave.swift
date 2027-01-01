@@ -1,5 +1,5 @@
 import Foundation
-import KeyPathRulesCore
+@testable import KeyPathRulesCore
 
 /// Fixtures put rules on disk directly. The app and the command line cannot:
 /// they save through an owner that checks the edit first.

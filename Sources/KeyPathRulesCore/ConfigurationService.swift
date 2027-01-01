@@ -745,6 +745,16 @@ public final class ConfigurationService {
         }
     }
 
+    /// Save a pack's record when no rule changes with it. A change that also touches rules
+    /// passes its record to `stageRuleState`, so that both are written or neither is.
+    package func commitPackRecord(
+        _ change: InstalledPackTracker.RecordChange, mutationPermit: ConfigurationOperationGate.Permit
+    ) async throws {
+        try await operationGate.withOperation(using: mutationPermit) { _ in
+            try await change.tracker.saveRecordChange(change)
+        }
+    }
+
     package struct AppKeymapWrite: Sendable {
         let pending: RecoverableRuleWrite.PendingWrite
         let previousKeymaps: [AppKeymap]

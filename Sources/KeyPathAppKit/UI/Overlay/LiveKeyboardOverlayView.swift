@@ -299,13 +299,7 @@ struct LiveKeyboardOverlayView: View {
     /// The leader key activator is driven by LeaderKeyPreference, not by a collection's
     /// momentaryActivator, so it needs its own lookup.
     private static func leaderKeyPreviewTargets() async -> [UInt16: String] {
-        let pref: LeaderKeyPreference = if let data = UserDefaults.standard.data(forKey: "KeyPath.LeaderKey.Preference"),
-                                           let stored = try? JSONDecoder().decode(LeaderKeyPreference.self, from: data)
-        {
-            stored
-        } else {
-            .default
-        }
+        let pref = LeaderKeyPreference(persistedData: UserDefaults.standard.data(forKey: PreferencesService.leaderKeyPreferenceKey))
         guard pref.enabled, let keyCode = KeyboardVisualizationViewModel.kanataNameToKeyCode(pref.key) else { return [:] }
         return [keyCode: pref.targetLayer.kanataName]
     }

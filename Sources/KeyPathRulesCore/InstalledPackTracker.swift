@@ -137,7 +137,7 @@ public actor InstalledPackTracker {
 
     /// Build a metadata revision without writing or notifying. The configuration
     /// transaction compares this preimage before staging it with the rule files.
-    package func prepareUpdate(_ change: RecordChange) throws -> PreparedRecordUpdate {
+    func prepareUpdate(_ change: RecordChange) throws -> PreparedRecordUpdate {
         let before: Data?
         do { before = try Data(contentsOf: fileURL) }
         catch let error as NSError where error.domain == NSCocoaErrorDomain && error.code == NSFileReadNoSuchFileError { before = nil }
@@ -158,7 +158,7 @@ public actor InstalledPackTracker {
     /// Reset turns every rule off, so no pack that owns rules stays installed: the
     /// next launch would turn its rules back on. Visual packs own no rules and stay,
     /// as do packs only another build knows: this one cannot tell what they own.
-    package func prepareReset() throws -> PreparedRecordUpdate {
+    func prepareReset() throws -> PreparedRecordUpdate {
         let before = try? Data(contentsOf: fileURL)
         let previous = (try? decodeRecords(before)) ?? [:]
         let kept = previous.filter { PackRegistry.pack(id: $0.key)?.visualOnly ?? true }
@@ -167,12 +167,12 @@ public actor InstalledPackTracker {
                                         records: kept, writeFile: writeFile)
     }
 
-    package func publishCommittedUpdate(_ update: PreparedRecordUpdate) async {
+    func publishCommittedUpdate(_ update: PreparedRecordUpdate) async {
         lastReadableRecords = update.records
         await postChangeNotification()
     }
 
-    package func restorePublishedUpdate(_ update: PreparedRecordUpdate) {
+    func restorePublishedUpdate(_ update: PreparedRecordUpdate) {
         lastReadableRecords = update.previousRecords
     }
 
@@ -268,20 +268,16 @@ public actor InstalledPackTracker {
         return selfManaged
     }
 
-    /// Mark a pack as installed (or update an existing record). Persists.
-    public func upsert(_ record: InstalledPackRecord) async throws {
-        var records = try readRecords()
-        records[record.packID] = record
-        try persist(records)
-        await postChangeNotification()
-    }
-
-    /// Remove an installed-pack record. Persists.
-    public func remove(packID: String) async throws {
-        var records = try readRecords()
-        records.removeValue(forKey: packID)
-        try persist(records)
-        await postChangeNotification()
+    /// Write one change on its own. `ConfigurationService.commitPackRecord` is the only caller;
+    /// being internal keeps the app and the command line from writing records themselves.
+    func saveRecordChange(_ change: RecordChange) async throws {
+        let update = try prepareUpdate(change)
+        try FileManager.default.createDirectory(
+            at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true
+        )
+        try writeFile(update.contents, fileURL)
+        AppLogger.shared.log("📦 [PackTracker] Persisted \(update.records.count) installed pack record(s)")
+        await publishCommittedUpdate(update)
     }
 
     /// Post a foreground notification so observers (e.g. KindaVim mode
@@ -332,26 +328,10 @@ public actor InstalledPackTracker {
         encoder.dateEncodingStrategy = .iso8601
         return try encoder.encode(records)
     }
-
-    private func persist(_ records: [String: InstalledPackRecord]) throws {
-        // Ensure parent directory exists. (First run creates ~/.config/keypath/.)
-        let parent = fileURL.deletingLastPathComponent()
-        try FileManager.default.createDirectory(
-            at: parent, withIntermediateDirectories: true
-        )
-
-        let data = try encodedRecords(records)
-
-        try writeFile(data, fileURL)
-        lastReadableRecords = records
-        AppLogger.shared.log(
-            "📦 [PackTracker] Persisted \(records.count) installed pack record(s)"
-        )
-    }
 }
 
 package extension Notification.Name {
-    /// `InstalledPackTracker` upserted or removed a pack record. Observers
+    /// A pack record was saved or removed. Observers
     /// such as the KindaVim mode monitor controller use this to start/stop
     /// based on whether their pack is installed.
     static let installedPacksChanged = Notification.Name("KeyPath.Packs.InstalledPacksChanged")
