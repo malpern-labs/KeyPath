@@ -16303,6 +16303,7 @@
       }
     },
     "Failed to save app-specific rule" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {

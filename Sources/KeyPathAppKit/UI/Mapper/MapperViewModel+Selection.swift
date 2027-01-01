@@ -4,7 +4,7 @@ import KeyPathRulesCore
 
 extension MapperViewModel {
     var canSave: Bool {
-        inputSequence != nil && (outputSequence != nil || selectedApp != nil || selectedSystemAction != nil || selectedURL != nil)
+        inputSequence != nil && (outputSequence != nil || output.action != nil)
     }
 
     var hasShiftedOutputConfigured: Bool {
@@ -20,7 +20,7 @@ extension MapperViewModel {
         if selectedAppCondition != nil {
             return String(localized: "Shift output is only available for rules that apply everywhere.")
         }
-        if selectedApp != nil || selectedSystemAction != nil || selectedURL != nil {
+        if output.action != nil {
             return String(localized: "Shift output works only with keystroke output.")
         }
         if advancedBehavior.hasAdvancedConfig {
@@ -34,10 +34,7 @@ extension MapperViewModel {
     }
 
     var isIdentityKeystrokeMapping: Bool {
-        guard selectedApp == nil,
-              selectedSystemAction == nil,
-              selectedURL == nil,
-              !advancedBehavior.hasAdvancedConfig,
+        guard !advancedBehavior.hasAdvancedConfig,
               let inputKanata = currentInputKanataString(),
               let outputSequence
         else {
@@ -94,39 +91,11 @@ extension MapperViewModel {
             captureMode: .single
         )
 
-        ChosenOutput(label: self.outputLabel).apply(to: self)
         selectedAppCondition = nil
         selectedDeviceCondition = nil
         clearShiftedOutput()
 
-        if let appId = appIdentifier, let appInfo = appLaunchInfo(for: appId) {
-            selectedApp = appInfo
-            self.outputLabel = appInfo.name
-            outputSequence = nil
-            AppLogger.shared.pressedKey("🖱️ [MapperViewModel] Key click - app launch: \(inputLabel) -> \(appInfo.name)")
-        } else if let urlId = urlIdentifier {
-            selectedURL = urlId
-            self.outputLabel = extractDomain(from: urlId)
-            outputSequence = nil
-            AppLogger.shared.pressedKey("🖱️ [MapperViewModel] Key click - URL: \(inputLabel) -> \(urlId)")
-        } else if let systemId = systemActionIdentifier, let systemAction = SystemActionInfo.find(byOutput: systemId) {
-            selectedSystemAction = systemAction
-            self.outputLabel = systemAction.name
-            outputSequence = nil
-            AppLogger.shared.pressedKey("🖱️ [MapperViewModel] Key click - system action: \(inputLabel) -> \(systemAction.name)")
-        } else if let systemAction = SystemActionInfo.find(byOutput: outputLabel) {
-            selectedSystemAction = systemAction
-            self.outputLabel = systemAction.name
-            outputSequence = nil
-            AppLogger.shared.pressedKey("🖱️ [MapperViewModel] Key click - system action (fallback): \(inputLabel) -> \(systemAction.name)")
-        } else {
-            self.outputLabel = formatKeyForDisplay(outputLabel)
-            outputSequence = KeySequence(
-                keys: [KeyPress(baseKey: outputLabel, modifiers: [], keyCode: 0)],
-                captureMode: .single
-            )
-            AppLogger.shared.pressedKey("🖱️ [MapperViewModel] Key click - key mapping: \(inputLabel) -> \(outputLabel)")
-        }
+        output = output(app: appIdentifier, url: urlIdentifier, systemAction: systemActionIdentifier, key: outputLabel)
         applyShiftedOutputPreset(shiftedOutputKey)
 
         if !hasShiftedOutputConfigured, let defaultShift = defaultShiftSymbol {
@@ -196,18 +165,11 @@ extension MapperViewModel {
 
     /// The on-screen keyboard has no name for these, so they come from the rule.
     private func showFolderOrScript(of rule: CustomRule) {
-        var output = ChosenOutput(label: outputLabel)
         switch rule.behavior?.tapAction ?? rule.action {
-        case let .openFolder(path, name):
-            output.folder = (path, name)
-            output.label = name ?? URL(fileURLWithPath: path).lastPathComponent
-        case let .runScript(path, name):
-            output.script = (path, name)
-            output.label = name ?? URL(fileURLWithPath: path).lastPathComponent
-        default:
-            return
+        case let .openFolder(path, name): output = .folder(path: path, name: name)
+        case let .runScript(path, name): output = .script(path: path, name: name)
+        default: return
         }
-        output.apply(to: self)
     }
 
     /// Show a saved behavior in the editor.
@@ -294,9 +256,6 @@ extension MapperViewModel {
         originalLayer = layer
 
         lastSavedRuleID = nil
-        selectedApp = nil
-        selectedSystemAction = nil
-        selectedURL = nil
         clearShiftedOutput()
 
         if let layer {
@@ -310,35 +269,7 @@ extension MapperViewModel {
             captureMode: .single
         )
 
-        if let appIdentifier, let appInfo = appLaunchInfo(for: appIdentifier) {
-            selectedApp = appInfo
-            outputLabel = appInfo.name
-            outputSequence = nil
-            AppLogger.shared.log("🗺️ [MapperViewModel] Preset output is app launch: \(appInfo.name)")
-        } else if let urlIdentifier {
-            selectedURL = urlIdentifier
-            outputLabel = extractDomain(from: urlIdentifier)
-            outputSequence = nil
-            AppLogger.shared.log("🗺️ [MapperViewModel] Preset output is URL: \(urlIdentifier)")
-        } else if let systemActionIdentifier,
-                  let systemAction = SystemActionInfo.find(byOutput: systemActionIdentifier)
-        {
-            selectedSystemAction = systemAction
-            outputLabel = systemAction.name
-            outputSequence = nil
-            AppLogger.shared.log("🗺️ [MapperViewModel] Preset output is system action: \(systemAction.name)")
-        } else if let systemAction = SystemActionInfo.find(byOutput: output) {
-            selectedSystemAction = systemAction
-            outputLabel = systemAction.name
-            outputSequence = nil
-            AppLogger.shared.log("🗺️ [MapperViewModel] Preset output is system action: \(systemAction.name)")
-        } else {
-            outputLabel = formatKeyForDisplay(output)
-            outputSequence = KeySequence(
-                keys: [KeyPress(baseKey: output, modifiers: [], keyCode: 0)],
-                captureMode: .single
-            )
-        }
+        self.output = self.output(app: appIdentifier, url: urlIdentifier, systemAction: systemActionIdentifier, key: output)
         applyShiftedOutputPreset(shiftedOutput)
 
         if let inputKeyCode {

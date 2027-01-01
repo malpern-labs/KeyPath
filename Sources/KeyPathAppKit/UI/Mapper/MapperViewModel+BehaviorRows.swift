@@ -67,11 +67,7 @@ extension MapperViewModel {
         if let outputSequence {
             return outputSequence.isEmpty ? nil : convertSequenceToKanataFormat(outputSequence)
         }
-        if let selectedApp { return selectedApp.kanataOutput }
-        if let selectedSystemAction { return selectedSystemAction.kanataOutput }
-        if let selectedFolder { return KeyAction.openFolder(path: selectedFolder.path, name: selectedFolder.name).kanataOutput }
-        if let selectedScript { return KeyAction.runScript(path: selectedScript.path, name: selectedScript.name).kanataOutput }
-        return selectedURL.map { KeyAction.openURL($0).kanataOutput }
+        return output.action?.kanataOutput
     }
 
     /// Remove one added behavior from the saved rule, keeping Tap and the rest.

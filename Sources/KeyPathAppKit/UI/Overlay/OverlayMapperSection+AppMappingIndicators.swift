@@ -414,9 +414,7 @@ extension OverlayMapperSection {
         var slots: Set<BehaviorSlot> = []
 
         // Check tap slot
-        let tapHasAction = viewModel.selectedApp != nil ||
-            viewModel.selectedSystemAction != nil ||
-            viewModel.selectedURL != nil ||
+        let tapHasAction = viewModel.output.action != nil ||
             viewModel.outputLabel.lowercased() != viewModel.inputLabel.lowercased() ||
             hasMultiTapConfigured
         if tapHasAction {

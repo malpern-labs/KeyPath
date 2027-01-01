@@ -62,9 +62,7 @@ extension MapperViewModel {
         let hasShiftedOutput = canUseShiftedOutput && currentShiftedOutputKanataString() != nil
         let hasDeviceCondition = selectedDeviceCondition != nil
         if inputKey == outputKey,
-           selectedApp == nil,
-           selectedSystemAction == nil,
-           selectedURL == nil,
+           output.action == nil,
            !hasAdvancedBehavior,
            !hasShiftedOutput,
            !hasDeviceCondition,
@@ -102,28 +100,9 @@ extension MapperViewModel {
 
         // Check if this is an app-specific mapping
         if let appCondition = selectedAppCondition {
-            let inputKanata = convertSequenceToKanataFormat(inputSeq)
-
-            let success = await saveAppSpecificMapping(
-                inputKey: inputKanata,
-                outputAction: outputKanata,
-                appCondition: appCondition,
-                kanataManager: kanataManager
+            return await saveScopedOutput(
+                input: convertSequenceToKanataFormat(inputSeq), output: outputKanata, condition: appCondition, kanataManager: kanataManager
             )
-
-            if success {
-                showTransientStatus(String(localized: "✓ Saved"))
-                SoundPlayer.shared.playSuccessSound()
-                AppLogger.shared.pressedKey("✅ [MapperViewModel] Saved app-specific mapping: \(inputSeq.displayString) → \(outputKanata) [only in \(appCondition.displayName)]")
-            } else {
-                AppLogger.shared.log("🚫 [MapperViewModel] App-specific save failed for \(appCondition.bundleIdentifier)")
-                AppLogger.shared.pressedKey("🚫 [MapperViewModel] App-specific save failed: \(inputKanata) → \(outputKanata) for \(appCondition.bundleIdentifier)")
-                statusMessage = String(localized: "Failed to save app-specific rule")
-                statusIsError = true
-            }
-
-            isSaving = false
-            return
         }
 
         // Global mapping — save as CustomRule and let regenerateConfigFromCollections
@@ -184,20 +163,7 @@ extension MapperViewModel {
             AppLogger.shared.log("💾 [MapperViewModel] Adding tapDance behavior: \(steps.count) steps")
         }
 
-        // Apply device condition: scoped output goes into deviceOverrides,
-        // default output becomes identity (pass-through for other devices)
-        if let deviceCondition = selectedDeviceCondition {
-            let overrideAction = customRule.action
-            customRule.deviceOverrides = [
-                DeviceKeyOverride(
-                    deviceHash: deviceCondition.deviceHash,
-                    output: overrideAction,
-                    behavior: customRule.behavior
-                )
-            ]
-            customRule.action = .keystroke(key: inputKanata)
-            customRule.behavior = nil
-        }
+        limitToSelectedKeyboard(&customRule)
 
         // Ask admission before writing: a key this backend cannot send, or
         // Caps Lock held by another app, is refused with the reason; a rule
@@ -291,9 +257,6 @@ extension MapperViewModel {
         // Reset to default A key sequences so save works without capturing input first
         inputSequence = Self.defaultAKeySequence
         outputSequence = Self.defaultAKeySequence
-        selectedApp = nil
-        selectedSystemAction = nil
-        selectedURL = nil
         selectedAppCondition = nil
         selectedDeviceCondition = nil
         statusMessage = nil
@@ -310,9 +273,6 @@ extension MapperViewModel {
         inputKeyCode = 0 // Default to A key
         inputSequence = Self.defaultAKeySequence
         outputSequence = Self.defaultAKeySequence
-        selectedApp = nil
-        selectedSystemAction = nil
-        selectedURL = nil
         // Keep selectedAppCondition - don't reset it
         statusMessage = nil
     }
@@ -333,9 +293,6 @@ extension MapperViewModel {
     /// Clear all values, delete the saved rule, and reset to original key context (or default)
     func clear() {
         stopRecording()
-        selectedApp = nil
-        selectedSystemAction = nil
-        selectedURL = nil
 
         // Delete the saved rule if we have one, otherwise try to resolve by input
         if let manager = kanataManager {
@@ -365,33 +322,9 @@ extension MapperViewModel {
                 captureMode: .single
             )
 
-            if let appIdentifier = originalAppIdentifier,
-               let appInfo = appLaunchInfo(for: appIdentifier)
-            {
-                selectedApp = appInfo
-                outputLabel = appInfo.name
-                outputSequence = nil
-            } else if let url = originalURL {
-                selectedURL = url
-                outputLabel = extractDomain(from: url)
-                outputSequence = nil
-            } else if let systemActionId = originalSystemActionIdentifier,
-                      let systemAction = SystemActionInfo.find(byOutput: systemActionId)
-            {
-                selectedSystemAction = systemAction
-                outputLabel = systemAction.name
-                outputSequence = nil
-            } else if let systemAction = SystemActionInfo.find(byOutput: origOutput) {
-                selectedSystemAction = systemAction
-                outputLabel = systemAction.name
-                outputSequence = nil
-            } else {
-                outputLabel = formatKeyForDisplay(origOutput)
-                outputSequence = KeySequence(
-                    keys: [KeyPress(baseKey: origOutput, modifiers: [], keyCode: 0)],
-                    captureMode: .single
-                )
-            }
+            output = output(
+                app: originalAppIdentifier, url: originalURL, systemAction: originalSystemActionIdentifier, key: origOutput
+            )
             applyShiftedOutputPreset(originalShiftedOutputKey)
 
             statusMessage = nil
@@ -408,12 +341,6 @@ extension MapperViewModel {
     func revertToKeystroke() {
         stopRecording()
 
-        // Clear all actions
-        selectedApp = nil
-        selectedSystemAction = nil
-        selectedURL = nil
-        selectedFolder = nil
-        selectedScript = nil
         clearShiftedOutput()
 
         // Reset output to match input (identity mapping: A→A)
@@ -533,29 +460,6 @@ extension MapperViewModel {
     }
 
     func selectOutputApp(_ appInfo: AppLaunchInfo) {
-        stopRecording(replacingOutput: true)
-        selectedApp = appInfo
-        selectedSystemAction = nil
-        selectedURL = nil
-        selectedFolder = nil
-        selectedScript = nil
-        selectedLayerOutput = nil
-        clearShiftedOutput()
-        outputLabel = appInfo.name
-        outputSequence = nil // Clear any key sequence output
-
-        AppLogger.shared.log("📱 [MapperViewModel] Selected app: \(appInfo.name) (\(appInfo.bundleIdentifier ?? "no bundle ID"))")
-        AppLogger.shared.pressedKey("📱 [MapperViewModel] kanataOutput will be: \(appInfo.kanataOutput)")
-
-        // Auto-save if input is already set
-        if let manager = kanataManager, inputSequence != nil {
-            AppLogger.shared.log("📱 [MapperViewModel] Input already set, auto-saving...")
-            Task {
-                await saveAppLaunchMapping(kanataManager: manager)
-            }
-        } else {
-            AppLogger.shared
-                .pressedKey("📱 [MapperViewModel] Waiting for input to be recorded (inputSequence=\(inputSequence?.displayString ?? "nil"), manager=\(kanataManager != nil ? "set" : "nil"))")
-        }
+        choose(.app(appInfo))
     }
 }

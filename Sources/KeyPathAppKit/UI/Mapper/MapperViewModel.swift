@@ -13,7 +13,8 @@ import SwiftUI
 class MapperViewModel {
     var onRemapApplied: ((UInt16, String, RuleCollectionsManager.RemapUndo) -> Void)?
     var inputLabel: String = "A"
-    var outputLabel: String = "A"
+    /// What the tap does.
+    var output = ChosenOutput(label: "A", .keys(MapperViewModel.defaultAKeySequence))
     var shiftedOutputLabel: String?
     /// Whether the current shifted output is the system default (not a custom override)
     var isShiftedOutputDefault = false
@@ -58,31 +59,12 @@ class MapperViewModel {
 
     var currentLayer: String = "base"
     var availableLayers: [String] = ["base", "nav"]
-    /// Selected app for launch action (nil = normal key output)
-    var selectedApp: AppLaunchInfo?
-    /// Selected system action (nil = normal key output)
-    var selectedSystemAction: SystemActionInfo?
-    /// Selected URL for web URL mapping (nil = normal key output)
-    var selectedURL: String? {
-        didSet {
-            if selectedURL != oldValue {
-                selectedURLFavicon = nil
-            }
-        }
-    }
-
-    /// Favicon for the selected URL
-    var selectedURLFavicon: NSImage?
     /// Whether the URL input dialog is visible
     var showingURLDialog = false
     /// A picked script waiting for the user to allow scripts at all.
     var scriptAwaitingPermission: PickedScript?
     /// Text input for URL dialog
     var urlInputText = ""
-    /// Selected folder path for folder-open mapping (nil = normal key output)
-    var selectedFolder: (path: String, name: String?)?
-    /// Selected script path for script-run mapping (nil = normal key output)
-    var selectedScript: (path: String, name: String?)?
 
     // MARK: - Output-Type Picker (Overlay) Navigation State
 
@@ -111,8 +93,6 @@ class MapperViewModel {
     /// The row the output picker edits, fixed when it opens. A URL, folder or
     /// script is chosen after the picker has closed, so this outlives it.
     var outputPickerTarget: MapperBehaviorRows.Kind = .tap
-    /// Selected layer name for "Go to Layer" output (nil = not a layer output).
-    var selectedLayerOutput: String?
     /// Filter text for the Launch App sub-page's known-apps list. Lives here
     /// (not `@State` on the view) because the picker popover is hoisted; a
     /// `TextField` bound to view `@State` from that detached layer wouldn't
@@ -272,9 +252,9 @@ class MapperViewModel {
         captureMode: .single
     )
     @ObservationIgnored var inputSequence: KeySequence? = MapperViewModel.defaultAKeySequence
-    @ObservationIgnored var outputSequence: KeySequence? = MapperViewModel.defaultAKeySequence
     @ObservationIgnored var shiftedOutputSequence: KeySequence?
     @ObservationIgnored var keyboardCapture: KeyboardCapture?
+    @ObservationIgnored var appKeymapStore = AppKeymapStore.shared
     @ObservationIgnored var simpleKeyCaptureMonitor: Any?
     @ObservationIgnored var simpleKeyCaptureToken: UUID?
     @ObservationIgnored var multiTapFinalizeTimer: Timer?

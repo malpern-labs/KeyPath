@@ -141,7 +141,6 @@ extension OverlayMapperSection {
             toggleRecordingForCurrentSlot()
             return
         }
-        viewModel.selectedLayerOutput = nil
         if viewModel.advancedBehavior.hasAdvancedConfig, let key = viewModel.inputSequence?.keys.first?.baseKey {
             // Reverting deletes the whole rule, and Hold or multi-tap with it.
             viewModel.selectOutputKeystroke(key)
@@ -160,8 +159,6 @@ extension OverlayMapperSection {
                   action.isSupportedInDriverlessSession
             else { return }
             if applyToAddedRow(action.kanataOutput) { return }
-            viewModel.stopRecording(replacingOutput: true)
-            viewModel.selectedLayerOutput = nil
             viewModel.selectSystemAction(action)
         case let .launchApp(name, bundleId):
             guard let app = knownApps.first(where: { $0.name == name && $0.bundleIdentifier == bundleId }) else { return }

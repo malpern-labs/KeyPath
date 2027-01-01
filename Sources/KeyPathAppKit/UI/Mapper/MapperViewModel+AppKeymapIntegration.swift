@@ -18,9 +18,6 @@ extension MapperViewModel {
             showTransientStatus(String(localized: "✓ Saved"))
             SoundPlayer.shared.playSuccessSound()
             AppLogger.shared.log("✅ [MapperViewModel] Saved app-specific mapping in \(condition.displayName)")
-        } else {
-            statusMessage = String(localized: "Failed to save app-specific rule")
-            statusIsError = true
         }
         isSaving = false
     }
@@ -37,7 +34,7 @@ extension MapperViewModel {
         AppLogger.shared.pressedKey("🎯 [MapperViewModel] Saving app-specific mapping: \(inputKey) → \(outputAction) [only in \(appCondition.displayName)]")
 
         do {
-            try await kanataManager.mutateAppKeymaps { keymaps in
+            try await kanataManager.mutateAppKeymaps(store: appKeymapStore) { keymaps in
                 let index = keymaps.firstIndex { $0.mapping.bundleIdentifier == appCondition.bundleIdentifier }
                 var keymap = index.map { keymaps[$0] } ?? AppKeymap(
                     bundleIdentifier: appCondition.bundleIdentifier,
@@ -66,7 +63,7 @@ extension MapperViewModel {
     ) async {
         do {
             guard let kanataManager else { throw AppConfigError.validationUnavailable }
-            try await kanataManager.mutateAppKeymaps { keymaps in
+            try await kanataManager.mutateAppKeymaps(store: appKeymapStore) { keymaps in
                 guard let index = keymaps.firstIndex(where: { $0.mapping.bundleIdentifier == appCondition.bundleIdentifier }) else { return }
                 keymaps[index].overrides.removeAll { $0.isForKey(inputKey) }
                 if keymaps[index].overrides.isEmpty { keymaps.remove(at: index) }

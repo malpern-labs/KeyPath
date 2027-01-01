@@ -17,6 +17,22 @@ final class KeyChangeLintTests: XCTestCase {
         }
     }
 
+    /// Each kind of action once had its own field and its own save, and five of the six saves
+    /// ignored the app the change was for. An action is one `ChosenOutput`, saved in one place.
+    func testAnActionIsOneValueWithOneSave() throws {
+        let patterns = [
+            #"\bvar selected(App|SystemAction|URL|Folder|Script|LayerOutput)\b.*="#,
+            #"func save(App|System|URL|Folder|Script|Layer)\w*(Mapping|Switch)\w*\("#
+        ]
+        let allowed = "func saveAppSpecificMapping("
+        for folder in ["Mapper", "Overlay"] {
+            for file in try LintScanner.swiftFiles(under: LintScanner.path("Sources/KeyPathAppKit/UI/\(folder)")) {
+                let lines = try LintScanner.matchingLines(in: file, patterns: patterns).filter { !$0.contains(allowed) }
+                XCTAssertEqual(lines, [], "\(file.lastPathComponent): add a ChosenOutput.Kind; saveChosenAction saves it.")
+            }
+        }
+    }
+
     /// `Text(verbatim:)` takes plain text, so a styled `Text` inside it shows as "Text(storage: …".
     func testStyledTextIsNeverPutInsideVerbatimText() throws {
         let files = try LintScanner.swiftFiles(under: LintScanner.path("Sources"))

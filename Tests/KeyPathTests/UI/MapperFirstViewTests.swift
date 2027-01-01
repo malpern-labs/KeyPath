@@ -207,12 +207,7 @@ final class MapperFirstViewTests: KeyPathTestCase {
 
     /// Whatever the editor behind More choices still holds, only the answer is saved.
     private func fillEditor(_ vm: MapperViewModel) {
-        vm.outputLabel = "Leftover"
-        vm.outputSequence = KeySequence(keys: [press("x", 7)], captureMode: .single)
-        vm.selectedURL = "https://example.com"
-        vm.selectedFolder = ("/tmp", "Folder")
-        vm.selectedScript = ("/tmp/a.sh", "Script")
-        vm.selectedLayerOutput = "nav"
+        vm.output = .url("https://example.com")
         vm.holdAction = "lmet"
         vm.doubleTapAction = "y"
         vm.shiftedOutputSequence = KeySequence(keys: [press("z", 6)], captureMode: .single)
@@ -557,8 +552,7 @@ final class MapperFirstViewTests: KeyPathTestCase {
     func testCancellingPutsBackEveryKindOfOutput() {
         let (vm, _) = mapper(3, "f")
         vm.outputLabel = "Folder"
-        vm.outputSequence = nil
-        vm.selectedFolder = ("/tmp", "Folder")
+        vm.output = .folder(path: "/tmp", name: "Folder")
         vm.startOutputRecording()
         XCTAssertNil(vm.selectedFolder)
         vm.stopRecording()

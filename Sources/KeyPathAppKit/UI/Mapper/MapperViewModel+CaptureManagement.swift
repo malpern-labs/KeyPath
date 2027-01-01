@@ -263,8 +263,8 @@ extension MapperViewModel {
 
     func startOutputRecording() {
         // Put back if nothing is captured. What is captured replaces all of it.
-        savedOutput = ChosenOutput(self)
-        ChosenOutput(label: "...").apply(to: self)
+        savedOutput = output
+        output = ChosenOutput(label: "...")
 
         isRecordingOutput = true
         statusMessage = String(localized: "Press keys (sequence supported)")
@@ -349,10 +349,6 @@ extension MapperViewModel {
 
     /// Look up the current output for a key code from the overlay's layer map
     func lookupAndSetOutput(forKeyCode keyCode: UInt16) {
-        // Clear any selected app/system action since we're switching keys
-        selectedApp = nil
-        selectedSystemAction = nil
-        selectedURL = nil
         clearShiftedOutput()
 
         let inputKey = OverlayKeyboardView.keyCodeToKanataName(keyCode)
@@ -364,18 +360,14 @@ extension MapperViewModel {
             if let appIdentifier = info.appLaunchIdentifier,
                let appInfo = appLaunchInfo(for: appIdentifier)
             {
-                selectedApp = appInfo
-                outputLabel = appInfo.name
-                outputSequence = nil
+                output = .app(appInfo)
                 originalAppIdentifier = appIdentifier
                 originalSystemActionIdentifier = nil
                 originalURL = nil
                 originalShiftedOutputKey = nil
                 AppLogger.shared.pressedKey("🔍 [MapperViewModel] Key \(keyCode) is app launch: \(appInfo.name)")
             } else if let url = info.urlIdentifier {
-                selectedURL = url
-                outputLabel = extractDomain(from: url)
-                outputSequence = nil
+                output = .url(url)
                 originalURL = url
                 originalAppIdentifier = nil
                 originalSystemActionIdentifier = nil
@@ -384,9 +376,7 @@ extension MapperViewModel {
             } else if let systemId = info.systemActionIdentifier,
                       let systemAction = SystemActionInfo.find(byOutput: systemId) ?? SystemActionInfo.find(byOutput: info.displayLabel)
             {
-                selectedSystemAction = systemAction
-                outputLabel = systemAction.name
-                outputSequence = nil
+                output = .systemAction(systemAction)
                 originalSystemActionIdentifier = systemId
                 originalAppIdentifier = nil
                 originalURL = nil
@@ -456,7 +446,6 @@ extension MapperViewModel {
     /// Choose a common output without entering keyboard recording.
     func selectOutputKeystroke(_ key: String) {
         stopRecording(replacingOutput: true)
-        ChosenOutput(label: outputLabel).apply(to: self)
         applyCapturedOutput(KeySequence(
             keys: [KeyPress(baseKey: key, modifiers: [], keyCode: 0)],
             captureMode: .single
@@ -496,21 +485,8 @@ extension MapperViewModel {
             return
         }
         autosave = Task {
-            if selectedURL != nil {
-                AppLogger.shared.log("🎯 [MapperViewModel] Calling saveURLMapping")
-                await saveURLMapping(kanataManager: manager)
-            } else if selectedApp != nil {
-                AppLogger.shared.log("🎯 [MapperViewModel] Calling saveAppLaunchMapping")
-                await saveAppLaunchMapping(kanataManager: manager)
-            } else if selectedSystemAction != nil {
-                AppLogger.shared.log("🎯 [MapperViewModel] Calling saveSystemActionMapping")
-                await saveSystemActionMapping(kanataManager: manager)
-            } else if selectedFolder != nil {
-                AppLogger.shared.log("🎯 [MapperViewModel] Calling saveFolderMapping")
-                await saveFolderMapping(kanataManager: manager)
-            } else if selectedScript != nil {
-                AppLogger.shared.log("🎯 [MapperViewModel] Calling saveScriptMapping")
-                await saveScriptMapping(kanataManager: manager)
+            if output.action != nil {
+                await saveChosenAction(kanataManager: manager)
             } else {
                 AppLogger.shared.log("🎯 [MapperViewModel] Calling save (keystroke mapping)")
                 await save(kanataManager: manager)
@@ -546,7 +522,7 @@ extension MapperViewModel {
         if wasRecordingOutput, !capturedOutput {
             // Restore previous output state
             if let savedOutput {
-                savedOutput.apply(to: self)
+                output = savedOutput
             } else {
                 // No saved state, default to "A"
                 outputLabel = "A"
@@ -591,49 +567,5 @@ extension MapperViewModel {
         stopRecording()
         if advancedBehavior.isAnyRecording { stopAllRecording() }
         keyboardCapture = nil
-    }
-}
-
-/// The one thing a tap does, whatever kind it is. Changed as a whole, so that
-/// what was chosen before is never saved in place of what was chosen last.
-@MainActor
-struct ChosenOutput {
-    var label: String
-    var sequence: KeySequence?
-    var app: AppLaunchInfo?
-    var systemAction: SystemActionInfo?
-    var url: String?
-    var favicon: NSImage?
-    var folder: (path: String, name: String?)?
-    var script: (path: String, name: String?)?
-    var layer: String?
-
-    init(label: String, sequence: KeySequence? = nil) {
-        self.label = label
-        self.sequence = sequence
-    }
-
-    init(_ mapper: MapperViewModel) {
-        label = mapper.outputLabel
-        sequence = mapper.outputSequence
-        app = mapper.selectedApp
-        systemAction = mapper.selectedSystemAction
-        url = mapper.selectedURL
-        favicon = mapper.selectedURLFavicon
-        folder = mapper.selectedFolder
-        script = mapper.selectedScript
-        layer = mapper.selectedLayerOutput
-    }
-
-    func apply(to mapper: MapperViewModel) {
-        mapper.outputLabel = label
-        mapper.outputSequence = sequence
-        mapper.selectedApp = app
-        mapper.selectedSystemAction = systemAction
-        mapper.selectedURL = url
-        mapper.selectedURLFavicon = favicon
-        mapper.selectedFolder = folder
-        mapper.selectedScript = script
-        mapper.selectedLayerOutput = layer
     }
 }

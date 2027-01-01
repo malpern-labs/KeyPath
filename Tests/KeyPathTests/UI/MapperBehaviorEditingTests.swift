@@ -294,9 +294,8 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
     func testAnActionTapKeepsItsActionWhenHoldIsAdded() async throws {
         try await withBridge {
             let vm = mapper()
-            vm.selectedFolder = (path: "/Applications", name: nil)
-            vm.outputSequence = nil
-            await vm.saveFolderMapping(kanataManager: coordinator)
+            vm.output = .folder(path: "/Applications", name: nil)
+            await vm.saveChosenAction(kanataManager: coordinator)
             let open = KeyAction.openFolder(path: "/Applications", name: nil).kanataOutput
 
             vm.setAddedAction("lctl", for: .hold)
@@ -318,15 +317,89 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
                 await vm.save(kanataManager: coordinator)
                 XCTAssertNotNil(rules.first?.behavior, vm.statusMessage ?? "")
 
-                vm.selectedURL = "https://example.com"
-                vm.outputSequence = nil
-                await vm.saveURLMapping(kanataManager: coordinator)
+                vm.output = .url("https://example.com")
+                await vm.saveChosenAction(kanataManager: coordinator)
 
                 XCTAssertEqual(rules.count, 1)
                 let saved = try XCTUnwrap(rules.first?.behavior)
                 XCTAssertEqual(saved.tapAction, .openURL("https://example.com"))
                 vm.reloadStoredBehavior(kanataManager: coordinator)
                 XCTAssertEqual(vm.addedAction(for: behavior), behavior == .hold ? "lctl" : "tab")
+                await coordinator.clearAllCustomRules()
+            }
+        }
+    }
+
+    private var everyAction: [ChosenOutput] {
+        get throws {
+            try [
+                .app(AppLaunchInfo(name: "Finder", bundleIdentifier: "com.apple.finder", icon: NSImage())),
+                .systemAction(XCTUnwrap(SystemActionInfo.allActions.first { $0.id == "spotlight" })),
+                .url("https://example.com"),
+                .folder(path: "/Applications", name: nil),
+                .script(path: "/tmp/a.sh", name: nil),
+                .layer("nav")
+            ]
+        }
+    }
+
+    /// Websites, folders, scripts and layers chosen for one app used to change the key in every app.
+    func testAnActionForOneAppIsNotSavedForEveryApp() async throws {
+        try await withBridge {
+            let store = AppKeymapStore.testStore(at: directory.appendingPathComponent("AppKeymaps.json"))
+            for chosen in try everyAction.dropLast() + [.layer("base")] {
+                let vm = mapper()
+                vm.appKeymapStore = store
+                vm.selectedAppCondition = AppConditionInfo(
+                    bundleIdentifier: "com.example.app", displayName: "Example", icon: NSImage()
+                )
+                vm.choose(chosen)
+                await vm.autosave?.value
+                XCTAssertTrue(rules.isEmpty, chosen.label)
+                let saved = await store.loadKeymaps()
+                XCTAssertEqual(saved.first?.overrides.first?.action.kanataOutput, chosen.action?.kanataOutput, vm.statusMessage ?? "")
+            }
+        }
+    }
+
+    /// The layer save ignored the chosen keyboard.
+    func testAnActionForOneKeyboardLeavesTheOthersAlone() throws {
+        for chosen in try everyAction {
+            let vm = mapper()
+            vm.selectedDeviceCondition = DeviceConditionInfo(deviceHash: "0x1", displayName: "Desk", sfSymbolName: "keyboard")
+            var rule = try CustomRule(input: "f", action: XCTUnwrap(chosen.action))
+            vm.limitToSelectedKeyboard(&rule)
+            XCTAssertEqual(rule.action, .keystroke(key: "f"), chosen.label)
+            XCTAssertEqual(rule.deviceOverrides?.first?.output, chosen.action, chosen.label)
+        }
+    }
+
+    /// This engine has no per-keyboard rules, so every kind is refused with the reason, not saved for all keyboards.
+    func testAnActionForOneKeyboardIsRefusedRatherThanWidened() async throws {
+        try await withBridge {
+            for chosen in try everyAction {
+                let vm = mapper()
+                vm.selectedDeviceCondition = DeviceConditionInfo(deviceHash: "0x1", displayName: "Desk", sfSymbolName: "keyboard")
+                vm.choose(chosen)
+                await vm.autosave?.value
+                XCTAssertTrue(rules.isEmpty, chosen.label)
+                XCTAssertTrue(vm.statusIsError, chosen.label)
+            }
+        }
+    }
+
+    /// A Shift output belongs to the key the rule typed before.
+    func testAnActionDropsTheShiftOutputOfTheOldKey() async throws {
+        try await withBridge {
+            for chosen in try everyAction {
+                let vm = mapper()
+                vm.shiftedOutputSequence = MapperViewModel.sequence(of: "b")
+                await vm.save(kanataManager: coordinator)
+                XCTAssertEqual(rules.first?.shiftedOutput, "b", vm.statusMessage ?? "")
+                vm.choose(chosen)
+                await vm.autosave?.value
+                XCTAssertEqual(rules.first?.action, chosen.action, vm.statusMessage ?? "")
+                XCTAssertNil(rules.first?.shiftedOutput, chosen.label)
                 await coordinator.clearAllCustomRules()
             }
         }
