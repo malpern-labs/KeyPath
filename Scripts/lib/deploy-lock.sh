@@ -39,7 +39,7 @@ keypath_acquire_deploy_lock() {
         fi
 
         if [[ "$timeout_seconds" == "0" ]]; then
-            echo "Another KeyPath deploy is already in progress. Skipping this deploy."
+            echo "Another KeyPath deploy is already in progress. Nothing was installed."
             [[ -n "$owner" ]] && echo "Lock owner: $owner"
             return 1
         fi

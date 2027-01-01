@@ -74,7 +74,8 @@ touch build/kanata-host-bridge/libkeypath_kanata_host_bridge.dylib
         result = subprocess.run(
             ['/bin/bash', 'Scripts/quick-deploy.sh'], cwd=self.root, timeout=30,
             env=dict(PATH=f'{self.root}:/usr/bin:/bin', HOME=str(self.root),
-                     KEYPATH_DEPLOY_LOCK_DIR=str(self.shared), FAIL=fail,
+                     KEYPATH_DEPLOY_LOCK_DIR=str(self.shared),
+                     KEYPATH_QUICK_DEPLOY_LOCK_TIMEOUT_SECONDS='0', FAIL=fail,
                      KEYPATH_QUICK_DEPLOY_BUILD_SCOPE=scope,
                      KEYPATH_QUICK_DEPLOY_HOST_BRIDGE='0'),
             capture_output=True, text=True)
@@ -149,7 +150,7 @@ touch build/kanata-host-bridge/libkeypath_kanata_host_bridge.dylib
     def test_skipped_build_preserves_live_owner(self):
         owner = str(os.getpid())
         self.lock.write_text(owner)
-        self.assertIn('SKIPPED_CONCURRENT', self.invoke(status=0))
+        self.assertIn('SKIPPED_CONCURRENT', self.invoke(status=75))
         self.assertEqual(self.lock.read_text(), owner)
         self.assertFalse(self.shared.exists())
         self.assertFalse((self.root / 'prepared').exists())
@@ -160,7 +161,7 @@ touch build/kanata-host-bridge/libkeypath_kanata_host_bridge.dylib
         self.shared.mkdir()
         marker = self.shared / 'owner'
         marker.write_text(f'pid={owner}\n')
-        self.assertIn('SKIPPED_DEPLOY_LOCK', self.invoke(status=0))
+        self.assertIn('SKIPPED_DEPLOY_LOCK', self.invoke(status=75))
         self.assertEqual(self.lock.read_text(), owner)
         self.assertEqual(marker.read_text(), f'pid={owner}\n')
         self.assertFalse((self.root / 'prepared').exists())
