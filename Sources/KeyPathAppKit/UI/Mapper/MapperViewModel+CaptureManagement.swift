@@ -511,13 +511,17 @@ extension MapperViewModel {
 
     /// End recording and wait until what was recorded is saved, and any recording begun meanwhile.
     /// What the save said stays on screen: ending a recording clears it, so that is done only when there is one.
-    func finishRecordings() async {
+    /// False when another key was chosen while waiting.
+    func finishRecordings() async -> Bool {
+        // A key being recorded is known only once its recording ends.
+        endRecordings()
         let keyCode = inputKeyCode
         await savesToFinish()
         while isRecordingAnything, inputKeyCode == keyCode {
             endRecordings()
             await savesToFinish()
         }
+        return inputKeyCode == keyCode
     }
 
     func stopKeyCapture() {

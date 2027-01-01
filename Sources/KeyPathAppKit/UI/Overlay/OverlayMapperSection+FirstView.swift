@@ -224,10 +224,8 @@ extension OverlayMapperSection {
 
     /// The first view is about the key everywhere, so a choice of app or keyboard ends here.
     func leaveMoreChoices() {
-        let keyCode = viewModel.inputKeyCode
-        Task {
-            await viewModel.finishRecordings()
-            guard viewModel.inputKeyCode == keyCode, mapperStep == .moreChoices else { return }
+        Task.immediate {
+            guard await viewModel.finishRecordings(), mapperStep == .moreChoices else { return }
             showWhatIsSaved()
             go(to: .start)
         }
