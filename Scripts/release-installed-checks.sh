@@ -24,16 +24,23 @@ for part in Contents/MacOS/KeyPath Contents/MacOS/keypath-cli; do
     fi
 done
 
-# One exception, for 1.7.0 only: on December 31, 2026 Micah chose to release it without
-# the typing test, because the test keyboard could not be reached. Everything else still runs.
-UNTYPED_VERSION=1.7.0
-if [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$BUILT/Contents/Info.plist" 2>/dev/null)" = "$UNTYPED_VERSION" ]; then
-    echo "⚠️  $UNTYPED_VERSION is released WITHOUT the typing test, as Micah decided. Running the other checks..."
+# When the test keyboard is out of reach, type on this same build in a virtual Mac
+# instead. Every letter is counted, but no physical
+# keyboard, unplugging or sleep is covered. Only Micah decides to release that way.
+if [ -n "${KEYPATH_TYPING_LEASE:-}" ]; then
+    echo "⚠️  The test keyboard is NOT used. Typing in the virtual Mac $KEYPATH_TYPING_LEASE instead..."
     if ! "$SCRIPT_DIR/qa-installed-app.py" --app "$INSTALLED" --now; then
         echo "❌ The installed build failed its check." >&2
         exit 1
     fi
-    echo "✅ The installed build passed its other checks. Nobody typed on it."
+    rm -f "$LOG"
+    "$SCRIPT_DIR/lab/virtual-typing-check.py" --app "$BUILT" --lease "$KEYPATH_TYPING_LEASE" 2>&1 | tee "$LOG"
+    status=${PIPESTATUS[0]}
+    if [ "$status" -ne 0 ] || ! grep -aq 'Checked with virtual key presses' "$LOG"; then
+        echo "❌ The build failed its typing check in the virtual Mac (exit $status). Log: $LOG" >&2
+        exit 1
+    fi
+    echo "✅ The build passed, typing in a virtual Mac included. No physical keyboard was used."
     exit 0
 fi
 

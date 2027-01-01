@@ -391,6 +391,10 @@ handled, add `--typing` to press real keys on the ESP32 test keyboard, including
 save, a restart and an unplug in the middle. Real system sleep is not covered.
 The keyboard's tools live on `codex/pico-hid-fixture`; keep a worktree of it at
 `~/local-code/keypath-worktrees/hid-fixture`, or set `KEYPATH_HID_TOOLS`.
+When that keyboard is out of reach, `Scripts/lab/virtual-typing-check.py` types on a
+build in a virtual Mac and counts every letter. `release.sh` uses it instead when
+`KEYPATH_TYPING_LEASE` names the lease, which only Micah may decide: it covers no
+physical keyboard, unplugging or sleep.
 
 For non-notarized local debug builds, skip distribution trust checks:
 ```bash
