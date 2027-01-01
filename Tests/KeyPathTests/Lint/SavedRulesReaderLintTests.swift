@@ -15,4 +15,14 @@ final class SavedRulesReaderLintTests: XCTestCase {
         )
         XCTAssertEqual(screens + commands, [], "Use SavedRules.load(), or the facade for a command.")
     }
+
+    /// `PackPlan` works out what a pack turns on or off, for the preview and the change alike.
+    func testPackInstallerDoesNotSwitchRulesItself() throws {
+        let folder = LintScanner.path("Sources/KeyPathAppKit/Services/Packs")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: folder.appendingPathComponent("PackInstaller.swift").path))
+        let switches = try LintScanner.matchingLines(
+            under: folder, patterns: [#"isEnabled(\.toggle\(| = )"#]
+        )
+        XCTAssertEqual(switches, [], "Work it out in PackPlan, then save the result.")
+    }
 }

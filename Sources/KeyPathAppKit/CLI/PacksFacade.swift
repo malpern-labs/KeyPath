@@ -76,7 +76,7 @@ public struct PacksFacade: Sendable {
                 for managed in pack.managedDefaults {
                     guard let current = manager.ruleCollections.first(where: { $0.id == managed.collectionID }) else { continue }
                     let original = catalog.first { $0.id == managed.collectionID }?.configuration
-                    if PackInstaller.needsSettingsChoice(managed, current: current, catalogConfiguration: original) {
+                    if PackPlan.needsSettingsChoice(managed, current: current, catalogConfiguration: original) {
                         throw Self.settingsChoice(pack.name, details: [managed.displayName])
                     }
                 }
