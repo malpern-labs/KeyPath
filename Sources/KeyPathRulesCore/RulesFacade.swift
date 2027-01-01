@@ -115,8 +115,8 @@ public struct RulesFacade: Sendable {
                 return nil
             } catch { return error }
         }
-        /// When sequences already failed, the rule is still refused if it adds to that:
-        /// with a chord on the Leader, or by filling a layer that a sequence uses.
+        // When sequences already failed, the rule is still refused if it adds to that:
+        // with a chord on the Leader, or by filling a layer that a sequence uses.
         func addsToFailure() -> Bool {
             let filled = KanataConfiguration.sequenceLayers(in: [rule].asRuleCollections())
                 .subtracting(KanataConfiguration.sequenceLayers(in: others.asRuleCollections() + collections))
@@ -247,7 +247,7 @@ public struct RulesFacade: Sendable {
     ) async throws -> RuleAddResult {
         try await edit(dryRun: dryRun) { rules in
             let layer: RuleCollectionLayer = if let targetLayer {
-                Self.parseLayer(targetLayer)
+                try Self.parseLayer(LayerEdit.checkedName(targetLayer))
             } else {
                 .base
             }

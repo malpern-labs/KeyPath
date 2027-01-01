@@ -15,7 +15,6 @@ final class NoSaveAfterFailedReadTests: XCTestCase {
         let commands: [(name: String, run: @MainActor (CollectionsFacade, RuleCollectionStore) async throws -> Void)] = [
             ("create", { facade, _ in _ = try await facade.createCollection(name: "New", category: nil, summary: nil) }),
             ("rename", { facade, _ in _ = try await facade.renameCollection(nameOrId: "Vim Navigation", newName: "Other") }),
-            ("delete", { facade, _ in _ = try await facade.deleteCollection(nameOrId: "Vim Navigation") }),
             ("duplicate", { facade, _ in _ = try await facade.duplicateCollection(nameOrId: "Vim Navigation", newName: nil) }),
             ("reorder", { facade, _ in _ = try await facade.reorderCollection(nameOrId: "Vim Navigation", position: 0) }),
             ("import", { facade, _ in

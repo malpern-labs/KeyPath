@@ -395,6 +395,27 @@ public struct PacksFacade: Sendable {
         }
     }
 
+    /// - Returns: The name of the deleted collection, or nil when there is none.
+    @MainActor
+    public func deleteCollection(nameOrId: String) async throws -> String? {
+        try await withPackOperation { manager, permit in
+            try await loadPackSources(into: manager)
+            let before = manager.snapshotRuleState()
+            guard let index = try RuleCollectionLookup.index(nameOrId: nameOrId, in: manager.ruleCollections) else { return nil }
+            let removed = manager.ruleCollections.remove(at: index)
+            do {
+                try await manager.checkCollectionCanBeDeleted(removed, after: manager.ruleCollections)
+            } catch let problem as LayerEdit.Problem {
+                throw Self.refusal(problem, layer: removed.targetLayer.kanataName)
+            }
+            let saved = await manager.commitRuleMutationResult(
+                snapshot: before, skipReload: true, failureContext: removed.name, mutationPermit: permit
+            )
+            guard saved.success else { throw CLIPackSaveFailed(message: saved.error?.localizedDescription) }
+            return removed.name
+        }
+    }
+
     /// Delete a layer with its collections and custom rules, as the app does.
     @MainActor
     public func deleteLayer(_ name: String) async throws -> CLILayerChange {

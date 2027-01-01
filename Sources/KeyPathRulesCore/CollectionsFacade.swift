@@ -45,7 +45,7 @@ public struct CollectionsFacade: Sendable {
     }
 
     /// Every method here that changes collections or layers goes through this: one permit,
-    /// one read, one save. Turning a collection on or off is `PacksFacade.setCollection`. If `plan` throws, nothing is saved.
+    /// one read, one save. Turning a collection on or off, or deleting it, is in `PacksFacade`, which also knows packs and layers. If `plan` throws, nothing is saved.
     private func edit<Result: Sendable>(
         _ plan: @Sendable (inout [RuleCollection]) async throws -> EditOutcome<Result>
     ) async throws -> Result {
@@ -103,16 +103,6 @@ public struct CollectionsFacade: Sendable {
             let oldName = collections[index].name
             collections[index].name = newName
             return .save(oldName)
-        }
-    }
-
-    public func deleteCollection(nameOrId: String) async throws -> Bool {
-        try await edit { collections in
-            guard let index = try resolveCollectionIndex(nameOrId: nameOrId, in: collections) else {
-                return .leave(false)
-            }
-            collections.remove(at: index)
-            return .save(true)
         }
     }
 
@@ -311,7 +301,7 @@ public struct CollectionsFacade: Sendable {
 
     public func createLayer(name: String) async throws -> CLIRuleCollection {
         try await edit { collections in
-            let layer = Self.parseLayer(name)
+            let layer = try Self.parseLayer(LayerEdit.checkedName(name))
             let collection = RuleCollection(
                 name: "\(name) Layer",
                 summary: "Rules for the \(name) layer",

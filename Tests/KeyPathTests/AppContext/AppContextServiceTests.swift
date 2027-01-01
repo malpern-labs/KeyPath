@@ -105,6 +105,17 @@ final class AppContextServiceTests: XCTestCase {
         XCTAssertEqual(log.actions, ["Release", "Release", "Release"], "the next app switch tries again")
     }
 
+    /// A reload puts a new layout in place, so two earlier failures say nothing about the next press.
+    @MainActor
+    func testFailuresBeforeAReloadDoNotUseUpTheTriesAfterIt() async throws {
+        let (service, log) = try await service()
+        log.failures = 3
+        log.during = { log.during = { await service.engineDidReload() } }
+        await service.simulateAppActivation(bundleIdentifier: "test.app")
+        XCTAssertEqual(log.actions, ["Press", "Press", "Press", "Press"])
+        XCTAssertNotNil(service.currentVirtualKey)
+    }
+
     /// A change that was waiting for the old engine must not stand in for one on the new engine.
     @MainActor
     func testANewEngineGetsItsOwnPress() async throws {

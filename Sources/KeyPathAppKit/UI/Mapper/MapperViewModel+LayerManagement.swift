@@ -63,9 +63,7 @@ extension MapperViewModel {
         guard !name.isEmpty else { return }
 
         // Sanitize the layer name
-        let sanitizedName = name.lowercased()
-            .replacingOccurrences(of: " ", with: "_")
-            .filter { $0.isLetter || $0.isNumber || $0 == "_" }
+        let sanitizedName = LayerEdit.name(from: name)
 
         guard !sanitizedName.isEmpty else { return }
 

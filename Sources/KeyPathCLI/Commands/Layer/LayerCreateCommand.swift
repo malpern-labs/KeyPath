@@ -14,10 +14,17 @@ struct LayerCreate: AsyncParsableCommand {
     var name: String
 
     mutating func run() async throws {
-        let ctx = globals.outputContext
-        let facade = CollectionsFacade()
+        try await run(facade: CollectionsFacade())
+    }
 
-        let collection = try await facade.createLayer(name: name)
+    func run(facade: CollectionsFacade) async throws {
+        let ctx = globals.outputContext
+        let collection: CLIRuleCollection
+        do {
+            collection = try await facade.createLayer(name: name)
+        } catch {
+            throw packFailure(error, context: ctx)
+        }
         CLIOutput.write(collection, context: ctx) {
             "Created layer '\(name)' (collection: \(collection.name))"
         }

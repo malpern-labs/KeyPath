@@ -7,6 +7,15 @@ import KeyPathRulesCore
 @MainActor
 final class AppRulesReloadTests: KeyPathTestCase {
     func testAReloadPressesTheCurrentAppsKeyAgain() async throws {
+        try await assertPressedAgain { $0.configReloadCoordinator.onReloadSuccess?() }
+    }
+
+    /// While a key is held, the engine answers a reload before it has happened. Its later news counts too.
+    func testTheEnginesOwnNewsOfAReloadPressesTheKeyAgain() async throws {
+        try await assertPressedAgain { $0.ruleCollectionsManager.onEngineReloaded?() }
+    }
+
+    private func assertPressedAgain(_ reload: (RuntimeCoordinator) -> Void) async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -23,7 +32,7 @@ final class AppRulesReloadTests: KeyPathTestCase {
         await service.simulateAppActivation(bundleIdentifier: "test.app")
 
         let coordinator = RuntimeCoordinator(appContextService: service)
-        coordinator.configReloadCoordinator.onReloadSuccess?()
+        reload(coordinator)
         await fulfillment(of: [pressedTwice], timeout: 5)
     }
 }

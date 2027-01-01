@@ -90,6 +90,27 @@ final class KanataCapsWordListenerTests: XCTestCase {
     }
 }
 
+final class KanataReloadListenerTests: XCTestCase {
+    func testTheEnginesReloadNewsIsPassedOn() async throws {
+        let server = try ListenerTestEngine(
+            capabilities: ["subscribe"], reconnect: false, changeBeforeReply: false,
+            onSubscribe: [#"{"ConfigFileReload":{"new":"/tmp/keypath.kbd"}}"#]
+        )
+        defer { server.stop() }
+        let ready = expectation(description: "test engine bound to loopback")
+        server.start(ready: ready)
+        await fulfillment(of: [ready], timeout: 3)
+        let reloaded = expectation(description: "the reload reached the app")
+        let listener = KanataEventListener()
+        try await listener.start(
+            endpoint: .tcp(host: "127.0.0.1", port: XCTUnwrap(server.port)), onLayerChange: { _ in },
+            onEngineReloaded: { reloaded.fulfill() }
+        )
+        await fulfillment(of: [reloaded], timeout: 6)
+        await listener.stop()
+    }
+}
+
 final class KanataSequenceListenerTests: XCTestCase {
     private let start = #"{"SeqState":{"sequence_id":1,"prefix":"","next_keys":["g"],"phase":"Started","remaining_ms":800}}"#
     private let advance = #"{"SeqState":{"sequence_id":1,"prefix":"g","next_keys":["n","p"],"phase":"Advanced","remaining_ms":800}}"#

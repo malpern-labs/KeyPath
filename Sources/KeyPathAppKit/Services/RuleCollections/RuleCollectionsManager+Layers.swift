@@ -32,9 +32,24 @@ extension RuleCollectionsManager {
             guard let packID = rule.packSource, await installedPackTracker.isInstalled(packID: packID) else { continue }
             throw LayerEdit.Problem.ruleInPack(input: rule.input, pack: PackRegistry.pack(id: packID)?.name ?? packID)
         }
-        let users = try await LayerEdit.remainingUsers(
-            name, collections: after.collections, rules: after.rules, others: otherLayerSources()
-        )
+        try await checkNothingUses(name, collections: after.collections, rules: after.rules)
+    }
+
+    /// Refuses deleting a collection when that would take away a layer that something still opens.
+    /// `after` is every collection without the deleted one.
+    func checkCollectionCanBeDeleted(_ collection: RuleCollection, after: [RuleCollection]) async throws {
+        if let owner = await installedPackTracker.packManagingCollection(collection.id) {
+            throw LayerEdit.Problem.collectionInPack(collection: collection.name, pack: owner.packName, packID: owner.packID)
+        }
+        let layer = collection.targetLayer.kanataName
+        guard !LayerEdit.isBuiltIn(layer), !after.contains(where: { $0.targetLayer.kanataName == layer }),
+              !customRules.contains(where: { $0.targetLayer.kanataName == layer })
+        else { return }
+        try await checkNothingUses(layer, collections: after, rules: customRules)
+    }
+
+    private func checkNothingUses(_ layer: String, collections: [RuleCollection], rules: [CustomRule]) async throws {
+        let users = try await LayerEdit.remainingUsers(layer, collections: collections, rules: rules, others: otherLayerSources())
         guard users.isEmpty else { throw LayerEdit.Problem.stillUsed(users) }
     }
 

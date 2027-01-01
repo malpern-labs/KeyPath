@@ -189,10 +189,12 @@ public final class AppContextService {
             let bundle = currentBundleIdentifier
             let wanted = virtualKey(for: bundle)
             guard wanted != currentVirtualKey || possiblyHeld.contains(where: { $0 != wanted }) else { break }
+            let reloads = engineReloads
             let worked = await applyVirtualKey(wanted)
             guard session == startedIn else { return }
-            // Try a failed change once more, and start counting again for another app.
-            failures = worked || bundle != currentBundleIdentifier ? 0 : failures + 1
+            // Try a failed change once more. Start counting again when there is something new to try.
+            let isSameTry = bundle == currentBundleIdentifier && wanted == virtualKey(for: bundle) && reloads == engineReloads
+            failures = worked || !isSameTry ? 0 : failures + 1
         }
         isApplyingVirtualKey = false
     }
