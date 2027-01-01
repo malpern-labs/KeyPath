@@ -19,6 +19,9 @@ public enum KeyMappingFormatter {
         "escape": "esc",
         "backspace": "bspc",
         "delete": "del",
+        "forwarddelete": "del",
+        "kpenter": "kprt",
+        "clear": "nlck", // A Mac keypad's Clear sends Num Lock's code. Kanata's "clr" is another key.
         // Media keys as `KeyboardCapture.mediaKeyCodeToString` names them, to
         // the Kanata names the session can post (phase 6). Fast-forward,
         // rewind and keyboard backlight have no Kanata name and stay as is.

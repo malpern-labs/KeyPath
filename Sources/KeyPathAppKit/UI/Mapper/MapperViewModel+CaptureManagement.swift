@@ -6,45 +6,48 @@ import KeyPathRulesCore
 // MARK: - Capture Management
 
 extension MapperViewModel {
-    /// Simple single-key capture for hold/double-tap/tap-dance actions
-    func startSimpleKeyCapture(onCapture: @escaping (String) -> Void) {
-        stopSimpleKeyCapture()
-        let token = UUID()
-        simpleKeyCaptureToken = token
-        var loneModifier = LoneModifierCapture()
-        simpleKeyCaptureMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { [weak self] event in
-            if event.type == .flagsChanged {
-                guard let name = loneModifier.flagsChanged(keyCode: event.keyCode, flags: event.modifierFlags) else { return event }
-                onCapture(name)
-                self?.stopSimpleKeyCapture()
-                return event
-            }
-
-            // Escape cancels recording
-            if event.keyCode == 53 {
-                self?.stopAllRecording()
-                return nil
-            }
-
-            // A key KeyPath has no name for is not captured: saving one breaks the configuration.
-            guard let keyName = Self.keyName(keyCode: event.keyCode, modifiers: event.modifierFlags) else {
-                NSSound.beep()
-                return nil
-            }
-            onCapture(keyName)
-            self?.stopSimpleKeyCapture()
-            return nil
+    /// Record one key or shortcut. Hold, a combo's output and the first view all use this.
+    /// A modifier counts once it is let go by itself. Escape cancels; the on-screen keyboard can still choose it.
+    /// It listens until it has an answer or the recording ends, however long the person takes.
+    func recordOneKey(onCancel: @escaping (MapperViewModel) -> Void, onKey: @escaping (MapperViewModel, String) -> Void) {
+        stopOneKeyRecording()
+        let id = UUID()
+        oneKeyRecording = id
+        let capture = recorder()
+        var presses = SingleKeyCapture()
+        let take: @MainActor (MapperViewModel, KeyPress) -> Void = { mapper, press in
+            // A key KeyPath has no name for is not an answer: saving one breaks the configuration.
+            let written = mapper.convertSequenceToKanataFormat(KeySequence(keys: [press], captureMode: .single))
+            guard let key = KanataKeyConverter.knownKanataKey(written) else { return NSSound.beep() }
+            mapper.stopOneKeyRecording()
+            onKey(mapper, key)
         }
-
-        // Timeout after 10 seconds
-        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
-            guard let self else { return }
-            guard simpleKeyCaptureToken == token else { return }
-            let isAnyRecording = isRecordingHold || isRecordingDoubleTap || tapDanceSteps.contains { $0.isRecording }
-            if isAnyRecording {
-                stopAllRecording()
+        // A key delivered after the recording ended belongs to nothing.
+        capture.onModifierReleased = { [weak self] keyCode in
+            Task { @MainActor [weak self] in
+                guard let self, oneKeyRecording == id, let press = presses.released(keyCode) else { return }
+                take(self, press)
             }
         }
+        capture.listensUntilStopped = true
+        capture.startSequenceCapture(mode: .sequence) { [weak self] sequence in
+            Task { @MainActor [weak self] in
+                guard let self, oneKeyRecording == id, let key = sequence.keys.last else { return }
+                switch presses.pressed(key) {
+                case .wait: break
+                case .cancel:
+                    stopOneKeyRecording()
+                    onCancel(self)
+                case let .take(press): take(self, press)
+                }
+            }
+        }
+    }
+
+    func stopOneKeyRecording() {
+        guard oneKeyRecording != nil else { return }
+        oneKeyRecording = nil
+        keyboardCapture?.stopCapture()
     }
 
     func startMultiTapSequenceCapture(
@@ -104,7 +107,9 @@ extension MapperViewModel {
             multiTapPendingSequence = nil
         }
 
+        // Nothing was typed, so everything stays as it was.
         guard let sequence = multiTapPendingSequence else {
+            multiTapCancelHandler?()
             multiTapStopHandler?()
             return
         }
@@ -132,123 +137,12 @@ extension MapperViewModel {
         multiTapPendingSequence = nil
     }
 
-    /// Stop all recording states
+    /// Throw away what a Hold, multi-tap or combo recording has so far. Only Escape and Cancel do that;
+    /// anything else that ends a recording calls `endRecordings`.
     func stopAllRecording() {
-        stopSimpleKeyCapture()
+        stopOneKeyRecording()
         stopMultiTapSequenceCapture(finalize: false)
         advancedBehavior.stopAllRecording()
-    }
-
-    func stopSimpleKeyCapture() {
-        if let monitor = simpleKeyCaptureMonitor {
-            NSEvent.removeMonitor(monitor)
-        }
-        simpleKeyCaptureMonitor = nil
-        simpleKeyCaptureToken = nil
-    }
-
-    /// Convert key event to kanata key name
-    /// Nil for a key KeyPath has no Kanata name for.
-    static func keyName(keyCode: UInt16, modifiers: NSEvent.ModifierFlags) -> String? {
-        var prefix = ""
-        if modifiers.contains(.command) { prefix += "M-" }
-        if modifiers.contains(.control) { prefix += "C-" }
-        if modifiers.contains(.option) { prefix += "A-" }
-        if modifiers.contains(.shift) { prefix += "S-" }
-
-        let keyName: String? = switch keyCode {
-        case 0: "a"
-        case 1: "s"
-        case 2: "d"
-        case 3: "f"
-        case 4: "h"
-        case 5: "g"
-        case 6: "z"
-        case 7: "x"
-        case 8: "c"
-        case 9: "v"
-        case 11: "b"
-        case 12: "q"
-        case 13: "w"
-        case 14: "e"
-        case 15: "r"
-        case 16: "y"
-        case 17: "t"
-        case 18: "1"
-        case 19: "2"
-        case 20: "3"
-        case 21: "4"
-        case 22: "6"
-        case 23: "5"
-        case 24: "="
-        case 25: "9"
-        case 26: "7"
-        case 27: "-"
-        case 28: "8"
-        case 29: "0"
-        case 30: "]"
-        case 31: "o"
-        case 32: "u"
-        case 33: "["
-        case 34: "i"
-        case 35: "p"
-        case 36: "ret"
-        case 37: "l"
-        case 38: "j"
-        case 39: "'"
-        case 40: "k"
-        case 41: ";"
-        case 42: "\\"
-        case 43: ","
-        case 44: "/"
-        case 45: "n"
-        case 46: "m"
-        case 47: "."
-        case 48: "tab"
-        case 49: "spc"
-        case 50: "`"
-        case 51: "bspc"
-        case 53: "esc"
-        case 55: "lmet"
-        case 56: "lsft"
-        case 57: "caps"
-        case 58: "lalt"
-        case 59: "lctl"
-        case 60: "rsft"
-        case 61: "ralt"
-        case 62: "rctl"
-        case 63: "fn"
-        case 96: "f5"
-        case 97: "f6"
-        case 98: "f7"
-        case 99: "f3"
-        case 100: "f8"
-        case 101: "f9"
-        case 103: "f11"
-        case 105: "f13"
-        case 107: "f14"
-        case 109: "f10"
-        case 111: "f12"
-        case 113: "f15"
-        case 118: "f4"
-        case 119: "end"
-        case 120: "f2"
-        case 121: "pgdn"
-        case 122: "f1"
-        case 123: "left"
-        case 124: "right"
-        case 125: "down"
-        case 126: "up"
-        default: Self.sharedKeyName(keyCode)
-        }
-
-        return keyName.map { prefix + $0 }
-    }
-
-    /// Keys this file's table leaves out (Home, Page Up, Forward Delete, F16 and up), by the shared table.
-    private static func sharedKeyName(_ keyCode: UInt16) -> String? {
-        let name = KanataKeyCodeMap.overlayName(for: keyCode)
-        return name.hasPrefix("unknown-") ? nil : KanataKeyConverter.convertToKanataKey(name)
     }
 
     func startInputRecording() {
@@ -428,11 +322,18 @@ extension MapperViewModel {
     }
 
     /// What is being recorded belongs to the key, app, keyboard and layer it was begun on,
-    /// so it ends, and is saved there, before any of them changes.
+    /// so it ends, and is saved there, before any of them changes. Every recording ends by one rule:
+    /// what was already typed is kept, and with nothing typed everything stays as it was.
     func endRecordings() {
         guard isRecordingAnything else { return }
         stopRecording()
-        if advancedBehavior.isAnyRecording { stopAllRecording() }
+        endAddedBehaviorRecording()
+    }
+
+    func endAddedBehaviorRecording() {
+        guard advancedBehavior.isAnyRecording else { return }
+        stopMultiTapSequenceCapture(finalize: true)
+        stopAllRecording()
     }
 
     func stopRecording(replacingOutput: Bool = false) {
@@ -444,7 +345,6 @@ extension MapperViewModel {
         let wasRecordingInput = isRecordingInput
         let wasRecordingOutput = isRecordingOutput
         let wasRecordingShiftedOutput = isRecordingShiftedOutput
-        let wasRecordingMacro = isRecordingMacro
         // Recording clears the sequence first, so one present now was captured
         // in this session; ending early (before the 0.8s finalize) must keep it.
         let capturedOutput = (wasRecordingOutput && (outputSequence != nil || selectedSystemAction != nil))
@@ -452,7 +352,6 @@ extension MapperViewModel {
         isRecordingInput = false
         isRecordingOutput = false
         isRecordingShiftedOutput = false
-        isRecordingMacro = false
 
         if wasRecordingInput, inputSequence == nil, let savedInput {
             (inputLabel, inputSequence, inputKeyCode) = savedInput
@@ -479,13 +378,6 @@ extension MapperViewModel {
         savedShiftedOutputLabel = nil
         savedShiftedOutputSequence = nil
 
-        if wasRecordingMacro {
-            if macroBehavior == nil || macroBehavior?.effectiveOutputs.isEmpty == true {
-                macroBehavior = savedMacroBehavior
-            }
-            savedMacroBehavior = nil
-        }
-
         statusMessage = nil
         if wasRecordingInput { showRecordedInput() }
         if capturedOutput, !replacingOutput { autosaveCapturedMapping() }
@@ -507,7 +399,7 @@ extension MapperViewModel {
     }
 
     var isRecordingAnything: Bool {
-        isRecordingInput || isRecordingOutput || isRecordingShiftedOutput || isRecordingMacro
+        isRecordingInput || isRecordingOutput || isRecordingShiftedOutput
             || advancedBehavior.isAnyRecording || change != nil
     }
 

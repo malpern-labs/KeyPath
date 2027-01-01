@@ -59,8 +59,7 @@ extension MapperViewModel {
     /// Begin a change to the selected key. Any other change or capture ends.
     func startChange(_ ask: KeyChange.Ask, of answer: KeyAnswer?, key: String, layer: RuleCollectionLayer) {
         guard !isSaving, answer?.dependsOnKeyboard != true, answer?.canChange(ask == .hold ? .hold : .tap) != false else { return }
-        stopRecording()
-        stopAllRecording()
+        endRecordings()
         dismissStatus()
         let change = KeyChange(ask: ask, key: key, keyCode: inputKeyCode, keyLabel: inputLabel, layer: layer, before: answer)
         self.change = change
@@ -70,35 +69,14 @@ extension MapperViewModel {
     func cancelChange() {
         guard let change else { return }
         self.change = nil
-        if change.listens { keyboardCapture?.stopCapture() }
+        if change.listens { stopOneKeyRecording() }
     }
 
-    /// Take the first key or shortcut. Escape cancels; the on-screen keyboard can still answer.
     private func listen(for change: KeyChange) {
-        let capture = recorder()
-        var presses = SingleKeyCapture()
-        // A key delivered after the change ended belongs to nothing.
-        let take: @MainActor (MapperViewModel, KeyPress) -> Void = { mapper, press in
-            let keys = mapper.convertSequenceToKanataFormat(KeySequence(keys: [press], captureMode: .single))
-            Task { await mapper.finish(change, doing: KanataBehaviorRenderer.parseActionString(keys)) }
-        }
-        capture.onModifierReleased = { [weak self] keyCode in
-            Task { @MainActor [weak self] in
-                guard let self, self.change?.id == change.id, let press = presses.released(keyCode) else { return }
-                take(self, press)
-            }
-        }
-        capture.listensUntilStopped = true
-        capture.startSequenceCapture(mode: .sequence) { [weak self] sequence in
-            Task { @MainActor [weak self] in
-                guard let self, self.change?.id == change.id, let key = sequence.keys.last else { return }
-                switch presses.pressed(key) {
-                case .wait: break
-                case .cancel: cancelChange()
-                case let .take(press): take(self, press)
-                }
-            }
-        }
+        recordOneKey(onCancel: { $0.cancelChange() }, onKey: { mapper, key in
+            guard mapper.change?.id == change.id else { return }
+            Task { await mapper.finish(change, doing: KanataBehaviorRenderer.parseActionString(key)) }
+        })
     }
 
     /// Save the answer. The change is over as soon as it has one.

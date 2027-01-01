@@ -124,17 +124,12 @@ extension OverlayMapperSection {
 
         // Output and shifted-output capture are saved by finalizeCapture().
         // Saving again when their recording flag changes races the same rule creation.
-        // Hold and multi-tap save on a finished capture only. Watching their recording
-        // flags instead saved cancelled captures and missed Triple Tap.
+        // Hold and multi-tap are saved by saveAddedBehavior(), as soon as their recording is done.
         let withBehaviorAutoSave = withSetAppCondition.onChange(of: viewModel.committedBehaviorCaptures) { _, _ in
-            guard !shouldShowHealthGate else { return }
-            // An app-only rule holds a replacement and nothing else.
-            guard viewModel.selectedAppCondition == nil else {
-                viewModel.statusMessage = MapperViewModel.addedBehaviorScopeRefusal
-                viewModel.statusIsError = true
-                return
+            Task {
+                await viewModel.savesToFinish()
+                updateConfiguredBehaviorSlots()
             }
-            autosaveCurrentMapping(keepingStoredTap: true)
         }
 
         let withDraftCancel = withBehaviorAutoSave.onChange(of: isRecordingForCurrentSlot) { wasRecording, isRecording in
@@ -288,14 +283,6 @@ extension OverlayMapperSection {
     private func refreshInstalledPacks() {
         Task {
             installedPackIDs = await InstalledPackTracker.shared.packsOn()
-        }
-    }
-
-    private func autosaveCurrentMapping(keepingStoredTap: Bool = false) {
-        guard let save = viewModel.saveNow(keepingStoredTap: keepingStoredTap) else { return }
-        Task {
-            await save.value
-            updateConfiguredBehaviorSlots()
         }
     }
 

@@ -76,9 +76,9 @@ extension MapperViewModel {
     ) {
         // The drawer refreshes the same key when a save lands, which must not
         // take away what the save just said.
-        let isRefresh = keyCode != nil && keyCode == inputKeyCode && !isRecordingMacro && !isRecordingInput && !isRecordingOutput && !isRecordingShiftedOutput
+        let isRefresh = keyCode != nil && keyCode == inputKeyCode && !isRecordingInput && !isRecordingOutput && !isRecordingShiftedOutput
         if !isRefresh { stopRecording() }
-        if keyCode != inputKeyCode, advancedBehavior.isAnyRecording { stopAllRecording() }
+        if keyCode != inputKeyCode { endAddedBehaviorRecording() }
         lastSavedRuleID = nil
         if !isRefresh { packAnswer = nil }
 

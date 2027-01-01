@@ -15,12 +15,8 @@ import Observation
 public class KeyboardCapture {
     @ObservationIgnored var eventTap: CFMachPort?
     @ObservationIgnored var runLoopSource: CFRunLoopSource?
-    @ObservationIgnored var captureCallback: ((String) -> Void)?
     @ObservationIgnored var sequenceCallback: ((KeySequence) -> Void)?
     @ObservationIgnored var isCapturing = false
-    @ObservationIgnored var isContinuous = false
-    @ObservationIgnored var pauseTimer: Timer?
-    @ObservationIgnored let pauseDuration: TimeInterval = 2.0 // 2 seconds pause to auto-stop
     @ObservationIgnored var noKeyBreadcrumbTimer: Timer?
     @ObservationIgnored var anyEventSeen = false
 
@@ -57,82 +53,6 @@ public class KeyboardCapture {
     @ObservationIgnored var isMonitoringEmergency = false
     @ObservationIgnored var pressedKeys: Set<Int64> = []
 
-    func startCapture(callback: @escaping (String) -> Void) {
-        guard !isCapturing else { return }
-
-        captureCallback = callback
-        isCapturing = true
-        isContinuous = false
-
-        // Only start capture if we already have permissions
-        // Don't prompt for permissions - let the wizard handle that
-        if !checkAccessibilityPermissionsSilently() {
-            // Notify that we need permissions - this should trigger the wizard
-            isCapturing = false
-            captureCallback = nil
-            callback(String(localized: "⚠️ \(AccessibilityPermissionPresentation.current.name) permission required"))
-
-            // In unit tests, avoid posting UI-triggering notifications
-            if !TestEnvironment.isRunningTests {
-                // Trigger the wizard to help user fix permissions
-                NotificationCenter.default.post(
-                    name: NSNotification.Name("KeyboardCapturePermissionNeeded"),
-                    object: nil,
-                    userInfo: ["reason": "\(AccessibilityPermissionPresentation.current.name) permission required for keyboard capture"]
-                )
-
-                AppLogger.shared.log(
-                    "⚠️ [KeyboardCapture] Accessibility permission missing - triggering wizard"
-                )
-            } else {
-                AppLogger.shared.log(
-                    "🧪 [KeyboardCapture] Skipping wizard trigger in test environment"
-                )
-            }
-            return
-        }
-
-        setupEventTap()
-    }
-
-    func startContinuousCapture(callback: @escaping (String) -> Void) {
-        guard !isCapturing else { return }
-
-        captureCallback = callback
-        isCapturing = true
-        isContinuous = true
-
-        // Only start capture if we already have permissions
-        // Don't prompt for permissions - let the wizard handle that
-        if !checkAccessibilityPermissionsSilently() {
-            // Notify that we need permissions - this should trigger the wizard
-            isCapturing = false
-            isContinuous = false
-            captureCallback = nil
-            callback(String(localized: "⚠️ \(AccessibilityPermissionPresentation.current.name) permission required"))
-
-            if !TestEnvironment.isRunningTests {
-                // Trigger the wizard to help user fix permissions
-                NotificationCenter.default.post(
-                    name: NSNotification.Name("KeyboardCapturePermissionNeeded"),
-                    object: nil,
-                    userInfo: ["reason": "\(AccessibilityPermissionPresentation.current.name) permission required for continuous keyboard capture"]
-                )
-
-                AppLogger.shared.log(
-                    "⚠️ [KeyboardCapture] Accessibility permission missing for continuous capture - triggering wizard"
-                )
-            } else {
-                AppLogger.shared.log(
-                    "🧪 [KeyboardCapture] Skipping wizard trigger (continuous) in test environment"
-                )
-            }
-            return
-        }
-
-        setupEventTap()
-    }
-
     /// Enhanced capture method that supports different capture modes
     func startSequenceCapture(mode: CaptureMode, callback: @escaping (KeySequence) -> Void) {
         guard !isCapturing else { return }
@@ -142,7 +62,6 @@ public class KeyboardCapture {
         capturedKeys = []
         lastKeyTime = nil
         isCapturing = true
-        isContinuous = (mode == .sequence)
 
         // Trust the caller to have validated permissions before calling this method
         anyEventSeen = false
@@ -227,8 +146,6 @@ public class KeyboardCapture {
         guard isCapturing else { return }
 
         isCapturing = false
-        isContinuous = false
-        captureCallback = nil
         sequenceCallback = nil
         onModifierReleased = nil
         listensUntilStopped = false
@@ -236,8 +153,6 @@ public class KeyboardCapture {
         lastKeyTime = nil
 
         // Cancel all timers
-        pauseTimer?.invalidate()
-        pauseTimer = nil
         chordTimer?.invalidate()
         chordTimer = nil
         sequenceTimer?.invalidate()
@@ -373,19 +288,6 @@ public class KeyboardCapture {
 
         Task { @MainActor [weak self] in
             guard let self else { return }
-            // Handle legacy callback if set (for backward compatibility)
-            if sequenceCallback == nil, let legacyCallback = captureCallback {
-                legacyCallback(keyName)
-
-                if !isContinuous {
-                    stopCapture()
-                } else {
-                    resetPauseTimer()
-                }
-                return
-            }
-
-            // Handle new sequence capture
             processKeyPress(keyPress)
         }
     }
@@ -433,17 +335,6 @@ public class KeyboardCapture {
 
         Task { @MainActor [weak self] in
             guard let self else { return }
-            if sequenceCallback == nil, let legacyCallback = captureCallback {
-                legacyCallback(keyName)
-
-                if !isContinuous {
-                    stopCapture()
-                } else {
-                    resetPauseTimer()
-                }
-                return
-            }
-
             processKeyPress(keyPress)
         }
     }
@@ -487,16 +378,6 @@ public class KeyboardCapture {
         }
         lastCapturedKey = keyPress
         lastCaptureAt = now
-
-        if sequenceCallback == nil, let legacyCallback = captureCallback {
-            legacyCallback(keyName)
-            if !isContinuous {
-                stopCapture()
-            } else {
-                resetPauseTimer()
-            }
-            return
-        }
 
         processKeyPress(keyPress)
     }
@@ -635,17 +516,6 @@ public class KeyboardCapture {
         stopCapture()
     }
 
-    func resetPauseTimer() {
-        // Cancel existing timer
-        pauseTimer?.invalidate()
-
-        // Start new timer for auto-stop after pause
-        pauseTimer = Timer.scheduledTimer(withTimeInterval: pauseDuration, repeats: false) {
-            [weak self] _ in
-            MainActor.assumeIsolated { self?.stopCapture() }
-        }
-    }
-
     func keyCodeToString(_ keyCode: Int64) -> String {
         // Map common key codes to readable names
         let keyMap: [Int64: String] = [
@@ -689,15 +559,5 @@ public class KeyboardCapture {
     /// Check permissions without prompting - using synchronous method to avoid deadlocks
     func checkAccessibilityPermissionsSilently() -> Bool {
         SystemStateProvider.shared.keyPathAccessibilityStatus().isReady
-    }
-
-    /// Public method to explicitly request permissions (for use in wizard)
-    func requestPermissionsExplicitly() {
-        guard !TestEnvironment.isRunningTests else { return }
-        if let url = URL(
-            string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
-        ) {
-            NSWorkspace.shared.open(url)
-        }
     }
 }

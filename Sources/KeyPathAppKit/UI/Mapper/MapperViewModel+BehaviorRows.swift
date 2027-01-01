@@ -9,21 +9,26 @@ extension MapperViewModel {
         String(localized: "Hold and multi-tap actions are only available for rules that apply everywhere.")
     }
 
-    /// Record a Hold action. Escape or the timeout leaves the current one alone.
+    /// Record a Hold action. Escape leaves the current one alone.
     func startHoldCapture() {
-        stopRecording()
-        stopAllRecording()
+        endRecordings()
         isRecordingHold = true
-        startSimpleKeyCapture { [weak self] keyName in
-            self?.completeHoldCapture(keyName)
-        }
+        recordOneKey(onCancel: { $0.stopAllRecording() }, onKey: { $0.completeHoldCapture($1) })
     }
 
     func completeHoldCapture(_ keyName: String) {
         guard isRecordingHold else { return }
         holdAction = keyName
         isRecordingHold = false
+        saveAddedBehavior()
+    }
+
+    /// Save a finished Hold or multi-tap at once, while the editor still shows the key it is for.
+    func saveAddedBehavior() {
         committedBehaviorCaptures += 1
+        // An app-only rule holds a replacement and nothing else.
+        guard selectedAppCondition == nil else { return refuse(Self.addedBehaviorScopeRefusal) }
+        saveNow(keepingStoredTap: true)
     }
 
     /// Use a picked action for one added behavior. Tap and the other rows stay.
@@ -38,7 +43,7 @@ extension MapperViewModel {
         case .hold: holdAction = action
         case let .multiTap(count): setMultiTapAction(action, for: count)
         }
-        committedBehaviorCaptures += 1
+        saveAddedBehavior()
     }
 
     /// The saved Hold or multi-tap action, empty when the row has none yet.

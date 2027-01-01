@@ -36,8 +36,7 @@ extension MapperViewModel {
             stopMultiTapSequenceCapture(finalize: true)
         } else {
             // Stop any other recording
-            stopRecording()
-            stopAllRecording()
+            endRecordings()
             tapDanceSteps[index].isRecording = true
             let previousAction = tapDanceSteps[index].action
             startMultiTapSequenceCapture(
@@ -48,7 +47,7 @@ extension MapperViewModel {
                 onFinalize: { [weak self] action in
                     guard let self, index < tapDanceSteps.count else { return }
                     tapDanceSteps[index].action = action
-                    committedBehaviorCaptures += 1
+                    saveAddedBehavior()
                 },
                 onCancel: { [weak self] in
                     guard let self, index < tapDanceSteps.count else { return }

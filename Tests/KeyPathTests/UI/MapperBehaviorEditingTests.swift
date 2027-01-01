@@ -231,7 +231,7 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
         vm.setInputFromKeyClick(keyCode: 38, inputLabel: "j", outputLabel: "j")
 
         XCTAssertFalse(vm.isRecordingHold)
-        XCTAssertNil(vm.simpleKeyCaptureMonitor)
+        XCTAssertNil(vm.oneKeyRecording)
         vm.completeHoldCapture("lctl")
         XCTAssertEqual(vm.holdAction, "")
         XCTAssertEqual(vm.committedBehaviorCaptures, 0)

@@ -133,8 +133,8 @@ class MapperViewModel {
         }
     }
 
-    /// Counts finished Hold and multi-tap captures. Views save when it changes;
-    /// a cancelled capture leaves it alone, so cancelling never writes.
+    /// Counts finished Hold and multi-tap captures, each saved by `saveAddedBehavior`.
+    /// A cancelled capture leaves it alone. Views refresh their rows when it changes.
     var committedBehaviorCaptures = 0
 
     // MARK: - Advanced Behavior (Delegated to AdvancedBehaviorManager)
@@ -183,11 +183,6 @@ class MapperViewModel {
     var isRecordingComboOutput: Bool {
         get { advancedBehavior.isRecordingComboOutput }
         set { advancedBehavior.isRecordingComboOutput = newValue }
-    }
-
-    var isRecordingMacro: Bool {
-        get { advancedBehavior.isRecordingMacro }
-        set { advancedBehavior.isRecordingMacro = newValue }
     }
 
     var comboOutput: String {
@@ -263,8 +258,8 @@ class MapperViewModel {
     @ObservationIgnored var appRuleLoad: Task<Void, Never>?
     @ObservationIgnored var removal: Task<Void, Never>?
     @ObservationIgnored var appKeymapStore = AppKeymapStore.shared
-    @ObservationIgnored var simpleKeyCaptureMonitor: Any?
-    @ObservationIgnored var simpleKeyCaptureToken: UUID?
+    /// The recording of one key that is under way. A key from an earlier one is not its answer.
+    @ObservationIgnored var oneKeyRecording: UUID?
     @ObservationIgnored var multiTapFinalizeTimer: Timer?
     @ObservationIgnored var multiTapPendingSequence: KeySequence?
     @ObservationIgnored var multiTapUpdateHandler: ((String) -> Void)?
@@ -290,7 +285,6 @@ class MapperViewModel {
     @ObservationIgnored var packAnswer: KeyAnswer?
     @ObservationIgnored var savedShiftedOutputLabel: String?
     @ObservationIgnored var savedShiftedOutputSequence: KeySequence?
-    @ObservationIgnored var savedMacroBehavior: MacroBehavior?
 
     /// Delay before finalizing a sequence capture (allows for multi-key sequences)
     @ObservationIgnored let sequenceFinalizeDelay: TimeInterval = 0.8
@@ -454,8 +448,7 @@ class MapperViewModel {
         }
 
         if isRecordingHold {
-            isRecordingHold = false
-            stopSimpleKeyCapture()
+            stopAllRecording()
         } else {
             startHoldCapture()
         }
@@ -481,8 +474,7 @@ class MapperViewModel {
             stopMultiTapSequenceCapture(finalize: true)
         } else {
             // Stop any other recording
-            stopRecording()
-            stopAllRecording()
+            endRecordings()
             isRecordingDoubleTap = true
             let previousAction = doubleTapAction
             startMultiTapSequenceCapture(
@@ -491,7 +483,7 @@ class MapperViewModel {
                 },
                 onFinalize: { [weak self] action in
                     self?.doubleTapAction = action
-                    self?.committedBehaviorCaptures += 1
+                    self?.saveAddedBehavior()
                 },
                 onCancel: { [weak self] in
                     self?.doubleTapAction = previousAction
@@ -506,16 +498,15 @@ class MapperViewModel {
 
     func toggleComboOutputRecording() {
         if isRecordingComboOutput {
-            isRecordingComboOutput = false
-            stopSimpleKeyCapture()
+            stopAllRecording()
         } else {
             // Stop any other recording
-            stopRecording()
+            endRecordings()
             isRecordingComboOutput = true
-            startSimpleKeyCapture { [weak self] keyName in
-                self?.comboOutput = keyName
-                self?.isRecordingComboOutput = false
-            }
+            recordOneKey(onCancel: { $0.stopAllRecording() }, onKey: { mapper, key in
+                mapper.comboOutput = key
+                mapper.isRecordingComboOutput = false
+            })
         }
     }
 }

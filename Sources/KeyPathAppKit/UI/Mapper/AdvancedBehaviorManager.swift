@@ -80,9 +80,6 @@ public final class AdvancedBehaviorManager {
     /// Macro behavior for one-input → many-outputs
     public var macroBehavior: MacroBehavior?
 
-    /// Whether currently recording macro outputs
-    public var isRecordingMacro = false
-
     // MARK: - Timing
 
     /// Whether timing section is expanded
@@ -217,7 +214,6 @@ public final class AdvancedBehaviorManager {
         isRecordingHold = false
         isRecordingDoubleTap = false
         isRecordingComboOutput = false
-        isRecordingMacro = false
         for i in tapDanceSteps.indices {
             tapDanceSteps[i].isRecording = false
         }

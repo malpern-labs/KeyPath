@@ -79,15 +79,6 @@ extension MapperViewModel {
         }
     }
 
-    static func keyOutputFromPress(_ press: KeyPress) -> String {
-        var prefix = ""
-        if press.modifiers.contains(.command) { prefix += "M-" }
-        if press.modifiers.contains(.control) { prefix += "C-" }
-        if press.modifiers.contains(.option) { prefix += "A-" }
-        if press.modifiers.contains(.shift) { prefix += "S-" }
-        return prefix + press.baseKey
-    }
-
     /// Clear tap-dance step action at index
     func clearTapDanceStep(at index: Int) {
         advancedBehavior.clearTapDanceStep(at: index)

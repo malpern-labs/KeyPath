@@ -7,40 +7,15 @@ import KeyPathCore
 
 @MainActor
 final class KeyboardCaptureTests: KeyPathTestCase {
-    private let defaultNotificationCenter = NotificationCenter
-        .perform(NSSelectorFromString("defaultCenter"))?
-        .takeUnretainedValue() as? NotificationCenter
     lazy var capture: KeyboardCapture = .init()
-    var receivedNotifications: [Notification] = []
-
-    override func setUp() {
-        super.setUp()
-
-        // Set up notification observer
-        defaultNotificationCenter?.addObserver(
-            self,
-            selector: #selector(notificationReceived(_:)),
-            name: NSNotification.Name("KeyboardCapturePermissionNeeded"),
-            object: nil
-        )
-    }
-
-    deinit {
-        defaultNotificationCenter?.removeObserver(self)
-    }
-
-    @objc private func notificationReceived(_ notification: Notification) {
-        receivedNotifications.append(notification)
-    }
 
     func testFailedTapClearsLocalMonitorBeforeReportingError() throws {
         capture.isCapturing = true
-        capture.isContinuous = true
         capture.localMonitor = try XCTUnwrap(NSEvent.addLocalMonitorForEvents(matching: .keyDown) { $0 })
         defer { capture.stopCapture() }
 
         var reportedError = false
-        capture.captureCallback = { _ in XCTFail("The reason is not a key") }
+        capture.sequenceCallback = { _ in XCTFail("The reason is not a key") }
         capture.onFailure = { _ in
             XCTAssertNil(self.capture.localMonitor)
             XCTAssertFalse(self.capture.isCapturing)
@@ -49,8 +24,7 @@ final class KeyboardCaptureTests: KeyPathTestCase {
         capture.handleEventTapCreationFailure()
 
         XCTAssertTrue(reportedError)
-        XCTAssertNil(capture.captureCallback)
-        XCTAssertFalse(capture.isContinuous)
+        XCTAssertNil(capture.sequenceCallback)
     }
 
     func testRecordingEndsWhenAnotherAppComesForwardButNotKeyPath() {
@@ -73,19 +47,6 @@ final class KeyboardCaptureTests: KeyPathTestCase {
         // Leaving again, with nothing being recorded, says nothing.
         capture.leave()
         XCTAssertEqual(left, 1)
-    }
-
-    func testPauseExpiryEndsCaptureBeforeTheTimerReturns() throws {
-        capture.isCapturing = true
-        capture.isContinuous = true
-        defer { capture.stopCapture() }
-
-        capture.resetPauseTimer()
-        let timer = try XCTUnwrap(capture.pauseTimer)
-        timer.fire()
-
-        XCTAssertFalse(capture.isCapturing)
-        XCTAssertNil(capture.pauseTimer)
     }
 
     // MARK: - Initialization Tests
@@ -124,7 +85,7 @@ final class KeyboardCaptureTests: KeyPathTestCase {
 
     func testUnknownKeyCodeMapping() {
         // Test unknown key codes
-        let unknownKeyCodes: [Int64] = [999, 100, 200, 300, -1, 1000]
+        let unknownKeyCodes: [Int64] = [999, 200, 300, -1, 1000]
 
         for keyCode in unknownKeyCodes {
             let result = capture.keyCodeToString(keyCode)
@@ -157,150 +118,7 @@ final class KeyboardCaptureTests: KeyPathTestCase {
         XCTAssertTrue(hasPermissions == true || hasPermissions == false, "Should return boolean value")
     }
 
-    func testPermissionRequestExplicitly() {
-        // Test explicit permission request
-        // This will show a system dialog if permissions aren't granted
-        // In automated testing, we just verify the method exists and doesn't crash
-        capture.requestPermissionsExplicitly()
-        XCTAssertTrue(true, "Explicit permission request should complete without crashing")
-    }
-
     // MARK: - Capture Lifecycle Tests
-
-    func testSingleKeyCaptureLifecycle() {
-        receivedNotifications.removeAll()
-        var capturedKeys: [String] = []
-        let expectation = expectation(description: "Single key capture")
-        let lock = NSLock()
-        var didFulfill = false
-
-        // Same one-shot guard as testContinuousCaptureLifecycle: the capture callback
-        // and the asyncAfter fallback can BOTH fire, and the loser may land after the
-        // test ends — a second fulfill() then crashes the whole XCTest runner mid-way
-        // through an unrelated test (first seen in the instrumented full-coverage run).
-        let fulfillOnce = {
-            lock.lock()
-            defer { lock.unlock() }
-            guard !didFulfill else { return }
-            didFulfill = true
-            expectation.fulfill()
-        }
-
-        // Test starting capture
-        capture.startCapture { key in
-            capturedKeys.append(key)
-            fulfillOnce()
-        }
-
-        // If we don't have permissions, should post notification
-        if !capture.checkAccessibilityPermissionsSilently() {
-            // Wait for notification
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                fulfillOnce()
-            }
-
-            wait(for: [expectation], timeout: 1.0)
-
-            // Production suppresses the permission notification under tests
-            // (KeyboardCapture.startCapture guards on TestEnvironment.isRunningTests),
-            // so the notification count is 0 in CI/test runs and 1 only in a real app
-            // run lacking Accessibility. Matches the sibling capture-lifecycle tests.
-            if TestEnvironment.isRunningTests {
-                XCTAssertEqual(receivedNotifications.count, 0, "Test environment should skip the permission notification")
-            } else {
-                XCTAssertEqual(receivedNotifications.count, 1, "Should post permission notification")
-                XCTAssertEqual(receivedNotifications[0].name.rawValue, "KeyboardCapturePermissionNeeded")
-            }
-            // The warning key callback fires regardless of test environment.
-            XCTAssertEqual(capturedKeys.count, 1, "Should capture permission warning")
-            XCTAssertTrue(capturedKeys[0].contains("⚠️"), "Should contain warning emoji")
-        } else {
-            // If we have permissions, capture should start
-            // We can't simulate key events in tests, so we just verify setup
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                fulfillOnce()
-            }
-
-            wait(for: [expectation], timeout: 1.0)
-        }
-
-        // Test stopping capture
-        capture.stopCapture()
-        XCTAssertTrue(true, "Stop capture should complete without error")
-    }
-
-    func testContinuousCaptureLifecycle() {
-        receivedNotifications.removeAll()
-        var capturedKeys: [String] = []
-        let expectation = expectation(description: "Continuous capture")
-        let hasPermissions = capture.checkAccessibilityPermissionsSilently()
-        let lock = NSLock()
-        var didFulfill = false
-
-        let fulfillOnce = {
-            lock.lock()
-            defer { lock.unlock() }
-            guard !didFulfill else { return }
-            didFulfill = true
-            expectation.fulfill()
-        }
-
-        // Test starting continuous capture
-        capture.startContinuousCapture { key in
-            capturedKeys.append(key)
-            fulfillOnce()
-        }
-
-        // If we don't have permissions, should post notification
-        if !hasPermissions {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                fulfillOnce()
-            }
-
-            wait(for: [expectation], timeout: 1.0)
-
-            XCTAssertEqual(capturedKeys.count, 1, "Should capture permission warning")
-            XCTAssertTrue(capturedKeys[0].contains("permission"), "Should mention permission")
-            if TestEnvironment.isRunningTests {
-                XCTAssertEqual(
-                    receivedNotifications.count, 0, "Test environment should skip notifications"
-                )
-            } else {
-                XCTAssertEqual(receivedNotifications.count, 1, "Should post permission notification")
-            }
-        } else {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                fulfillOnce()
-            }
-
-            wait(for: [expectation], timeout: 1.0)
-        }
-
-        // Test stopping capture
-        capture.stopCapture()
-        XCTAssertTrue(true, "Stop continuous capture should complete without error")
-    }
-
-    func testCaptureAlreadyRunning() {
-        var captureCount = 0
-
-        // Start first capture
-        capture.startCapture { _ in
-            captureCount += 1
-        }
-
-        // Try to start second capture - should be ignored
-        capture.startCapture { _ in
-            captureCount += 1
-        }
-
-        // No sleep needed - testing that multiple start calls don't crash (synchronous check)
-
-        // If no permissions, should have received permission warning once
-        // If has permissions, no immediate captures expected
-        capture.stopCapture()
-        XCTAssertTrue(true, "Multiple start calls should be handled gracefully")
-    }
 
     func testStopCaptureWhenNotRunning() {
         // Should not crash when stopping capture that isn't running
@@ -362,88 +180,6 @@ final class KeyboardCaptureTests: KeyPathTestCase {
         XCTAssertTrue(true, "Stop emergency monitoring when not running should not crash")
     }
 
-    // MARK: - Notification Tests
-
-    func testPermissionNotificationContent() throws {
-        receivedNotifications.removeAll()
-        let expectation = expectation(description: "Permission notification")
-        let hasPermissions = capture.checkAccessibilityPermissionsSilently()
-
-        // Start capture without permissions to trigger notification
-        capture.startCapture { key in
-            // Permission warning should be captured
-            XCTAssertTrue(key.contains("⚠️"), "Should contain warning")
-            XCTAssertTrue(key.contains("permission"), "Should mention permission")
-        }
-
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-            expectation.fulfill()
-        }
-
-        wait(for: [expectation], timeout: 1.0)
-
-        // Check if notification was posted (depends on permission state)
-        if !TestEnvironment.isRunningTests, !hasPermissions {
-            XCTAssertGreaterThanOrEqual(
-                receivedNotifications.count, 1, "Should post permission notification"
-            )
-
-            let notification = try XCTUnwrap(receivedNotifications.first)
-            XCTAssertEqual(notification.name.rawValue, "KeyboardCapturePermissionNeeded")
-
-            let userInfo = notification.userInfo
-            XCTAssertNotNil(userInfo, "Notification should have userInfo")
-            XCTAssertTrue(try XCTUnwrap(userInfo?["reason"]) is String, "Should have reason string")
-        }
-    }
-
-    func testContinuousCapturePermissionNotification() throws {
-        receivedNotifications.removeAll()
-        let expectation = expectation(description: "Continuous permission notification")
-        let hasPermissions = capture.checkAccessibilityPermissionsSilently()
-
-        capture.startContinuousCapture { key in
-            XCTAssertTrue(key.contains("⚠️"), "Should contain warning")
-        }
-
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-            expectation.fulfill()
-        }
-
-        wait(for: [expectation], timeout: 1.0)
-
-        if !TestEnvironment.isRunningTests, !hasPermissions {
-            XCTAssertFalse(receivedNotifications.isEmpty, "Should post permission notification")
-            let notification = try XCTUnwrap(receivedNotifications.last)
-            let userInfo = try XCTUnwrap(notification.userInfo)
-            let reason = try XCTUnwrap(userInfo["reason"] as? String)
-            XCTAssertTrue(reason.contains("continuous"), "Should mention continuous capture")
-        }
-    }
-
-    // MARK: - Timer Tests
-
-    func testPauseTimerBehavior() {
-        // We can't easily test the actual timer behavior without mocking,
-        // but we can test that timer operations don't crash
-        let expectation = expectation(description: "Timer behavior")
-
-        capture.startContinuousCapture { _ in
-            // Timer should be reset on each key (if permissions exist)
-        }
-
-        // Test multiple rapid "key presses" to reset timer
-        // (In real usage, this would be done via handleKeyEvent)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-            // Simulate stopping capture to test timer cleanup
-            self.capture.stopCapture()
-            expectation.fulfill()
-        }
-
-        wait(for: [expectation], timeout: 1.0)
-        XCTAssertTrue(true, "Timer operations should complete without crashing")
-    }
-
     // MARK: - Memory Management Tests
 
     func testMemoryManagementDuringCapture() {
@@ -456,7 +192,7 @@ final class KeyboardCaptureTests: KeyPathTestCase {
 
             XCTAssertNotNil(weakCapture, "Weak reference should be set inside scope")
 
-            localCapture.startCapture { _ in }
+            localCapture.startSequenceCapture(mode: .sequence) { _ in }
             localCapture.stopCapture()
 
             localCapture.startEmergencyMonitoring {}
@@ -471,100 +207,6 @@ final class KeyboardCaptureTests: KeyPathTestCase {
         XCTAssertNil(weakCapture, "KeyboardCapture should be released after scope exit")
     }
 
-    // MARK: - Error Handling Tests
-
-    func testEventTapCreationFailure() {
-        // We can't easily force event tap creation to fail in tests,
-        // but we can test that the code handles it gracefully
-
-        // Test multiple rapid start/stop cycles
-        for _ in 0 ..< 5 {
-            capture.startCapture { _ in }
-            capture.stopCapture()
-        }
-
-        XCTAssertTrue(true, "Rapid start/stop cycles should not crash")
-    }
-
-    func testCallbackErrorHandling() {
-        let expectation = expectation(description: "Callback error handling")
-        let lock = NSLock()
-        var didFulfill = false
-
-        let fulfillOnce = {
-            lock.lock()
-            defer { lock.unlock() }
-            guard !didFulfill else { return }
-            didFulfill = true
-            expectation.fulfill()
-        }
-
-        // Test callback that throws an error
-        capture.startCapture { key in
-            // Simulate an error in callback
-            if key.contains("test") {
-                fatalError("Test error") // This would crash in real usage
-            }
-            fulfillOnce()
-        }
-
-        // Since we can't trigger actual key events in tests,
-        // we just verify the setup completes
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-            fulfillOnce()
-        }
-
-        wait(for: [expectation], timeout: 1.0)
-
-        capture.stopCapture()
-        XCTAssertTrue(true, "Callback error handling should be robust")
-    }
-
-    // MARK: - Integration Tests
-
-    func testKeyboardCaptureWithRuntimeCoordinator() {
-        // Test integration between KeyboardCapture and KanataManager
-        let manager = RuntimeCoordinator()
-        var capturedInput: String?
-
-        let expectation = expectation(description: "Integration test")
-        let lock = NSLock()
-        var didFulfill = false
-
-        let fulfillOnce = {
-            lock.lock()
-            defer { lock.unlock() }
-            guard !didFulfill else { return }
-            didFulfill = true
-            expectation.fulfill()
-        }
-
-        capture.startCapture { key in
-            capturedInput = key
-
-            // Test that captured key can be used with KanataManager
-            let convertedKey = manager.convertToKanataKey(key)
-            XCTAssertFalse(convertedKey.isEmpty, "Converted key should not be empty")
-
-            fulfillOnce()
-        }
-
-        // Simulate timeout for async operation
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-            fulfillOnce()
-        }
-
-        wait(for: [expectation], timeout: 1.0)
-
-        capture.stopCapture()
-
-        if let input = capturedInput {
-            // Test conversion with KanataManager
-            let kanataKey = manager.convertToKanataKey(input)
-            XCTAssertFalse(kanataKey.isEmpty, "Should convert to valid Kanata key")
-        }
-    }
-
     // MARK: - Performance Tests
 
     func testKeyCodeMappingPerformance() {
@@ -573,15 +215,6 @@ final class KeyboardCaptureTests: KeyPathTestCase {
         measure {
             for keyCode in testKeyCodes {
                 _ = capture.keyCodeToString(Int64(keyCode))
-            }
-        }
-    }
-
-    func testCaptureLifecyclePerformance() {
-        measure {
-            for _ in 0 ..< 100 {
-                capture.startCapture { _ in }
-                capture.stopCapture()
             }
         }
     }
