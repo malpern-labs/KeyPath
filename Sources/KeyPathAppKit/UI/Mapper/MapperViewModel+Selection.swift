@@ -99,29 +99,29 @@ extension MapperViewModel {
             selectedApp = appInfo
             self.outputLabel = appInfo.name
             outputSequence = nil
-            AppLogger.shared.log("🖱️ [MapperViewModel] Key click - app launch: \(inputLabel) -> \(appInfo.name)")
+            AppLogger.shared.pressedKey("🖱️ [MapperViewModel] Key click - app launch: \(inputLabel) -> \(appInfo.name)")
         } else if let urlId = urlIdentifier {
             selectedURL = urlId
             self.outputLabel = extractDomain(from: urlId)
             outputSequence = nil
-            AppLogger.shared.log("🖱️ [MapperViewModel] Key click - URL: \(inputLabel) -> \(urlId)")
+            AppLogger.shared.pressedKey("🖱️ [MapperViewModel] Key click - URL: \(inputLabel) -> \(urlId)")
         } else if let systemId = systemActionIdentifier, let systemAction = SystemActionInfo.find(byOutput: systemId) {
             selectedSystemAction = systemAction
             self.outputLabel = systemAction.name
             outputSequence = nil
-            AppLogger.shared.log("🖱️ [MapperViewModel] Key click - system action: \(inputLabel) -> \(systemAction.name)")
+            AppLogger.shared.pressedKey("🖱️ [MapperViewModel] Key click - system action: \(inputLabel) -> \(systemAction.name)")
         } else if let systemAction = SystemActionInfo.find(byOutput: outputLabel) {
             selectedSystemAction = systemAction
             self.outputLabel = systemAction.name
             outputSequence = nil
-            AppLogger.shared.log("🖱️ [MapperViewModel] Key click - system action (fallback): \(inputLabel) -> \(systemAction.name)")
+            AppLogger.shared.pressedKey("🖱️ [MapperViewModel] Key click - system action (fallback): \(inputLabel) -> \(systemAction.name)")
         } else {
             self.outputLabel = formatKeyForDisplay(outputLabel)
             outputSequence = KeySequence(
                 keys: [KeyPress(baseKey: outputLabel, modifiers: [], keyCode: 0)],
                 captureMode: .single
             )
-            AppLogger.shared.log("🖱️ [MapperViewModel] Key click - key mapping: \(inputLabel) -> \(outputLabel)")
+            AppLogger.shared.pressedKey("🖱️ [MapperViewModel] Key click - key mapping: \(inputLabel) -> \(outputLabel)")
         }
         applyShiftedOutputPreset(shiftedOutputKey)
 
@@ -165,7 +165,7 @@ extension MapperViewModel {
                 )
                 isShiftedOutputDefault = true
             }
-            AppLogger.shared.log("📖 [MapperViewModel] No existing behavior for input '\(inputKey)'")
+            AppLogger.shared.pressedKey("📖 [MapperViewModel] No existing behavior for input '\(inputKey)'")
             return
         }
         applyShiftedOutputPreset(existingRule.shiftedOutput)
@@ -182,7 +182,7 @@ extension MapperViewModel {
 
         guard !advancedBehavior.isAnyRecording else { return }
         guard let behavior = existingRule.behavior else {
-            AppLogger.shared.log("📖 [MapperViewModel] No existing behavior for input '\(inputKey)'")
+            AppLogger.shared.pressedKey("📖 [MapperViewModel] No existing behavior for input '\(inputKey)'")
             return
         }
 
@@ -203,12 +203,12 @@ extension MapperViewModel {
                 advancedBehavior.holdBehavior = .basic
             }
 
-            AppLogger.shared.log("📖 [MapperViewModel] Loaded dualRole behavior for '\(inputKey)': hold='\(dualRole.holdAction)'")
+            AppLogger.shared.pressedKey("📖 [MapperViewModel] Loaded dualRole behavior for '\(inputKey)': hold='\(dualRole.holdAction)'")
 
         case let .tapOrTapDance(tapBehavior):
             switch tapBehavior {
             case .tap:
-                AppLogger.shared.log("📖 [MapperViewModel] Loaded tap behavior for '\(inputKey)'")
+                AppLogger.shared.pressedKey("📖 [MapperViewModel] Loaded tap behavior for '\(inputKey)'")
             case let .tapDance(tapDance):
                 advancedBehavior.tapTimeout = tapDance.windowMs
                 if tapDance.steps.count > 1 {
@@ -220,19 +220,19 @@ extension MapperViewModel {
                     }
                 }
 
-                AppLogger.shared.log("📖 [MapperViewModel] Loaded tapDance behavior for '\(inputKey)': \(tapDance.steps.count) steps, windowMs=\(tapDance.windowMs)")
+                AppLogger.shared.pressedKey("📖 [MapperViewModel] Loaded tapDance behavior for '\(inputKey)': \(tapDance.steps.count) steps, windowMs=\(tapDance.windowMs)")
             }
 
         case let .macro(macro):
             advancedBehavior.macroBehavior = macro
-            AppLogger.shared.log("📖 [MapperViewModel] Loaded macro behavior for '\(inputKey)'")
+            AppLogger.shared.pressedKey("📖 [MapperViewModel] Loaded macro behavior for '\(inputKey)'")
 
         case let .chord(chord):
             advancedBehavior.comboKeys = chord.keys.filter { !KanataKeyConverter.isSameKey($0, inputKey) }
             advancedBehavior.comboOutput = chord.outputString
             advancedBehavior.comboTimeout = chord.timeout
 
-            AppLogger.shared.log("📖 [MapperViewModel] Loaded chord behavior for '\(inputKey)': keys=\(chord.keys), output='\(chord.outputString)'")
+            AppLogger.shared.pressedKey("📖 [MapperViewModel] Loaded chord behavior for '\(inputKey)': keys=\(chord.keys), output='\(chord.outputString)'")
         }
     }
 
@@ -322,14 +322,14 @@ extension MapperViewModel {
         statusMessage = nil
         statusIsError = false
 
-        AppLogger.shared.log("📝 [MapperViewModel] Applied presets: \(input) → \(output) [layer: \(currentLayer)] [inputKeyCode: \(keyCodeToUse)]")
+        AppLogger.shared.pressedKey("📝 [MapperViewModel] Applied presets: \(input) → \(output) [layer: \(currentLayer)] [inputKeyCode: \(keyCodeToUse)]")
     }
 
     /// Format a kanata key name for display (e.g., "leftmeta" -> "cmd").
     func formatKeyForDisplay(_ key: String) -> String {
-        AppLogger.shared.log("🔤 [MapperViewModel] formatKeyForDisplay input: '\(key)'")
+        AppLogger.shared.pressedKey("🔤 [MapperViewModel] formatKeyForDisplay input: '\(key)'")
         let result = KeyDisplayFormatter.format(key)
-        AppLogger.shared.log("🔤 [MapperViewModel] formatKeyForDisplay output: '\(result)'")
+        AppLogger.shared.pressedKey("🔤 [MapperViewModel] formatKeyForDisplay output: '\(result)'")
         return result
     }
 

@@ -243,7 +243,13 @@ extension AppSettings {
                      defaults.set(enabled, forKey: IncidentHistory.preference)
                      IncidentHistory.record(enabled ? .enabled : nil, clearing: !enabled)
                  }),
-            toggle("verbose-logging", "Detailed engine logs, from the next 'keypath-cli restart'", in: preferences, \.verboseKanataLogging),
+            flag("debug-logging", "Log debug messages and the keys you press", preference: "debugLogging",
+                 read: { preferences.debugLogging }, write: { enabled in
+                     guard !enabled || preferences.debugLogging else {
+                         throw Problem(message: "This writes the keys you press to a file, so turn it on yourself in Settings → Advanced → Logs & Diagnostics → Details….")
+                     }
+                     if !enabled { preferences.debugLogging = false }
+                 }),
         ]
     }
 }

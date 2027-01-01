@@ -209,7 +209,7 @@ private struct LogsAndDiagnosticsSettings: View {
                     IncidentHistory.record(enabled ? .enabled : nil, clearing: !enabled)
                 }), identifier: "settings-incident-history-toggle"
             )
-            VerboseLoggingToggle()
+            DebugLoggingToggle()
         }
     }
 

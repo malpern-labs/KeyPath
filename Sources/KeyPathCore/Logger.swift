@@ -3,12 +3,16 @@ import os
 import Synchronization
 
 /// Log severity levels for AppLogger
-public enum AppLogLevel: Int, CaseIterable, Sendable {
+public enum AppLogLevel: Int, CaseIterable, Comparable, Sendable {
     case trace = 0
     case debug = 1
     case info = 2
     case warn = 3
     case error = 4
+
+    public static func < (lhs: Self, rhs: Self) -> Bool {
+        lhs.rawValue < rhs.rawValue
+    }
 
     /// Whether this level should be logged based on minimum level
     func shouldLog(minimumLevel: AppLogLevel) -> Bool {
@@ -36,6 +40,9 @@ public final class AppLogger: Sendable {
     private struct Options: Sendable {
         var minimumLevel: AppLogLevel
         var enableConsoleLogging: Bool
+        /// The level to go back to when debug logging is turned off.
+        let configuredLevel: AppLogLevel
+        var recordsPressedKeys = false
     }
 
     private let options: Mutex<Options>
@@ -77,7 +84,9 @@ public final class AppLogger: Sendable {
             isRunningTests: TestEnvironment.isRunningTests
         )
 
-        options = Mutex(Options(minimumLevel: configuredLevel, enableConsoleLogging: consoleEnabled))
+        options = Mutex(Options(
+            minimumLevel: configuredLevel, enableConsoleLogging: consoleEnabled, configuredLevel: configuredLevel
+        ))
 
         // Use test overrides before the standard macOS log directory.
         // AppPaths redirects to the per-process test sandbox under test, so a
@@ -120,7 +129,7 @@ public final class AppLogger: Sendable {
     static func configuredMinimumLevel(
         environment: [String: String], minimumLevel: AppLogLevel?, allowsEnvironmentOverride: Bool
     ) -> AppLogLevel {
-        if allowsEnvironmentOverride {
+        if minimumLevel == nil, allowsEnvironmentOverride {
             if let rawValue = environment["KEYPATH_LOG_LEVEL"],
                let integer = Int(rawValue),
                let level = AppLogLevel(rawValue: integer)
@@ -145,6 +154,21 @@ public final class AppLogger: Sendable {
         fileQueue.async {
             self.options.withLock { $0.minimumLevel = level }
         }
+    }
+
+    /// The Debug Logging switch in Settings: debug messages, and the keys the user
+    /// presses. Off in every build until the user turns it on.
+    public func setDebugLogging(_ enabled: Bool) {
+        options.withLock {
+            $0.recordsPressedKeys = enabled
+            $0.minimumLevel = enabled ? min($0.configuredLevel, .debug) : $0.configuredLevel
+        }
+    }
+
+    /// Whether the user has Debug Logging on. Anything else that saves a pressed key
+    /// to disk, such as an incident report, asks this first.
+    public var recordsPressedKeys: Bool {
+        options.withLock { $0.recordsPressedKeys }
     }
 
     public func setConsoleLoggingEnabled(_ enabled: Bool) {
@@ -189,6 +213,12 @@ public final class AppLogger: Sendable {
         function: String = #function,
         line: Int = #line
     ) {
+        write(message, level: level, file: file, function: function, line: line, toSystemLog: true)
+    }
+
+    private func write(
+        _ message: String, level: AppLogLevel, file: String, function: String, line: Int, toSystemLog: Bool
+    ) {
         let options = options.withLock { $0 }
         guard level.shouldLog(minimumLevel: options.minimumLevel) else {
             return
@@ -206,7 +236,9 @@ public final class AppLogger: Sendable {
 
         // The unified log too, so Console can filter by subsystem, category (the
         // source file) and level. The file log above stays the diagnostics record.
-        Self.writeToSystemLog(message, level: level, category: (fileName as NSString).deletingPathExtension)
+        if toSystemLog {
+            Self.writeToSystemLog(message, level: level, category: (fileName as NSString).deletingPathExtension)
+        }
 
         fileQueue.async {
             self.appendToFile(logMessage)
@@ -233,16 +265,15 @@ public final class AppLogger: Sendable {
     }
 
     /// A message that names a key the user pressed, or carries an engine frame
-    /// that does. Debug builds log it at debug level. Release builds never
-    /// write it, at any log level, because a log of key presses is a log of
-    /// what the user typed. Inlined so release builds drop the call entirely.
-    @inlinable
+    /// that does. A log of key presses is a log of what the user typed, so it is
+    /// written only while the user has Debug Logging on in Settings, whatever the
+    /// build or log level, and never to the unified log. While it is off the
+    /// message is not even put together.
     public func pressedKey(
         _ message: @autoclosure () -> String, file: String = #file, function: String = #function, line: Int = #line
     ) {
-        #if DEBUG
-            log(message(), level: .debug, file: file, function: function, line: line)
-        #endif
+        guard options.withLock({ $0.recordsPressedKeys }) else { return }
+        write(message(), level: .debug, file: file, function: function, line: line, toSystemLog: false)
     }
 
     public func warn(

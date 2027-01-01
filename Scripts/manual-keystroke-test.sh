@@ -87,6 +87,9 @@ TEST_DIR="${TMPDIR:-/tmp}/keypath-manual-test-$TIMESTAMP"
 mkdir -p "$TEST_DIR"
 
 LOG_FILE="$HOME/Library/Logs/KeyPath/keypath-debug.log"
+if [ "$(defaults read com.keypath.KeyPath KeyPath.Diagnostics.DebugLogging 2>/dev/null)" != 1 ]; then
+  echo "⚠️  Debug Logging is off, so the log holds no key presses. Turn it on in Settings → Advanced → Logs & Diagnostics → Details…" >&2
+fi
 SCRATCH_FILE="$TEST_DIR/typed-output.txt"
 REFERENCE_FILE="$TEST_DIR/reference.txt"
 ANALYSIS_FILE="$TEST_DIR/analysis.txt"

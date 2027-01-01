@@ -96,7 +96,7 @@ extension MapperViewModel {
             let previousLayer = currentLayer
             Task {
                 guard await rulesManager.addCollection(collection) else { return }
-                AppLogger.shared.log("📚 [MapperViewModel] Created new layer: \(sanitizedName) (Leader → \(activatorKey.uppercased()))")
+                AppLogger.shared.pressedKey("📚 [MapperViewModel] Created new layer: \(sanitizedName) (Leader → \(activatorKey.uppercased()))")
                 await refreshAvailableLayers()
                 if currentLayer == previousLayer { setLayer(sanitizedName) }
             }
@@ -131,7 +131,7 @@ extension MapperViewModel {
         let targetLayer = layerFromString(currentLayer)
         clearShiftedOutput()
 
-        AppLogger.shared.log("🚀 [MapperViewModel] Creating rule: input='\(inputKanata)' output='\(app.kanataOutput)' layer=\(targetLayer)")
+        AppLogger.shared.pressedKey("🚀 [MapperViewModel] Creating rule: input='\(inputKanata)' output='\(app.kanataOutput)' layer=\(targetLayer)")
 
         // Use makeCustomRule to reuse existing rule ID for the same input key
         // This prevents duplicate keys in defsrc which causes Kanata validation errors
@@ -156,7 +156,7 @@ extension MapperViewModel {
             // Note: .kanataConfigChanged notification is posted by onRulesChanged callback
             statusMessage = String(localized: "✓ Saved")
             statusIsError = false
-            AppLogger.shared.log("✅ [MapperViewModel] Saved app launch: \(inputSeq.displayString) → launch:\(app.name) [layer: \(currentLayer)]")
+            AppLogger.shared.pressedKey("✅ [MapperViewModel] Saved app launch: \(inputSeq.displayString) → launch:\(app.name) [layer: \(currentLayer)]")
         } else {
             statusMessage = String(localized: "Failed to save")
             statusIsError = true
@@ -225,7 +225,7 @@ extension MapperViewModel {
 
         let targetLayer = layerFromString(currentLayer)
 
-        AppLogger.shared.log("⚙️ [MapperViewModel] Creating rule: input='\(inputKanata)' output='\(action.kanataOutput)' layer=\(targetLayer)")
+        AppLogger.shared.pressedKey("⚙️ [MapperViewModel] Creating rule: input='\(inputKanata)' output='\(action.kanataOutput)' layer=\(targetLayer)")
 
         var customRule = kanataManager.makeCustomRule(input: inputKanata, output: action.kanataOutput, layer: targetLayer)
         customRule.notes = "\(action.name) [\(currentLayer) layer]"
@@ -248,7 +248,7 @@ extension MapperViewModel {
             // Note: .kanataConfigChanged notification is posted by onRulesChanged callback
             statusMessage = String(localized: "✓ Saved")
             statusIsError = false
-            AppLogger.shared.log("✅ [MapperViewModel] Saved system action: \(inputSeq.displayString) → \(action.name) [layer: \(currentLayer)]")
+            AppLogger.shared.pressedKey("✅ [MapperViewModel] Saved system action: \(inputSeq.displayString) → \(action.name) [layer: \(currentLayer)]")
         } else {
             statusMessage = String(localized: "Failed to save")
             statusIsError = true
@@ -334,7 +334,7 @@ extension MapperViewModel {
         let targetLayer = layerFromString(currentLayer)
         clearShiftedOutput()
 
-        AppLogger.shared.log("🌐 [MapperViewModel] Creating rule: input='\(inputKanata)' output='\(outputKanata)' layer=\(targetLayer)")
+        AppLogger.shared.pressedKey("🌐 [MapperViewModel] Creating rule: input='\(inputKanata)' output='\(outputKanata)' layer=\(targetLayer)")
 
         var customRule = kanataManager.makeCustomRule(input: inputKanata, output: outputKanata, layer: targetLayer)
         customRule.notes = "Open \(url) [\(currentLayer) layer]"
@@ -356,7 +356,7 @@ extension MapperViewModel {
             lastSavedRuleID = customRule.id
             statusMessage = String(localized: "✓ Saved")
             statusIsError = false
-            AppLogger.shared.log("✅ [MapperViewModel] Saved URL mapping: \(inputSeq.displayString) → open:\(url) [layer: \(currentLayer)]")
+            AppLogger.shared.pressedKey("✅ [MapperViewModel] Saved URL mapping: \(inputSeq.displayString) → open:\(url) [layer: \(currentLayer)]")
 
             // Trigger favicon fetch (fire-and-forget)
             Task { _ = await FaviconFetcher.shared.fetchFavicon(for: url) }
@@ -430,7 +430,7 @@ extension MapperViewModel {
             lastSavedRuleID = customRule.id
             statusMessage = String(localized: "✓ Saved")
             statusIsError = false
-            AppLogger.shared.log("✅ [MapperViewModel] Saved folder mapping: \(inputSeq.displayString) → open:\(folder.path)")
+            AppLogger.shared.pressedKey("✅ [MapperViewModel] Saved folder mapping: \(inputSeq.displayString) → open:\(folder.path)")
         } else {
             statusMessage = String(localized: "Failed to save")
             statusIsError = true
@@ -514,7 +514,7 @@ extension MapperViewModel {
             lastSavedRuleID = customRule.id
             statusMessage = String(localized: "✓ Saved")
             statusIsError = false
-            AppLogger.shared.log("✅ [MapperViewModel] Saved script mapping: \(inputSeq.displayString) → run:\(script.path)")
+            AppLogger.shared.pressedKey("✅ [MapperViewModel] Saved script mapping: \(inputSeq.displayString) → run:\(script.path)")
         } else {
             statusMessage = String(localized: "Failed to save")
             statusIsError = true

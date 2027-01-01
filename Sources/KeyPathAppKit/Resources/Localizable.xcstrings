@@ -602,36 +602,6 @@
         }
       }
     },
-    "%@ belongs to the %@ pack. Turn that pack off first." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「%1$@」はパック「%2$@」に含まれています。先にそのパックをオフにしてください。"
-          }
-        }
-      }
-    },
-    "%@ can't be deleted" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「%@」は削除できません"
-          }
-        }
-      }
-    },
-    "%@ can't be deleted yet" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「%@」はまだ削除できません"
-          }
-        }
-      }
-    },
     "%@ — %@" : {
       "localizations" : {
         "en" : {
@@ -879,6 +849,16 @@
         }
       }
     },
+    "%@ belongs to the %@ pack. Turn that pack off first." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%1$@」はパック「%2$@」に含まれています。先にそのパックをオフにしてください。"
+          }
+        }
+      }
+    },
     "%@ both configure the \"%@\" key with different behaviors." : {
       "localizations" : {
         "en" : {
@@ -958,6 +938,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ - %2$@ (%3$lld)"
+          }
+        }
+      }
+    },
+    "%@ can't be deleted" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」は削除できません"
+          }
+        }
+      }
+    },
+    "%@ can't be deleted yet" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」はまだ削除できません"
           }
         }
       }
@@ -5854,6 +5854,16 @@
         }
       }
     },
+    "Adds the keys you press to the KeyPath log on this Mac." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "押したキーを、このMac上のKeyPathログに記録します。"
+          }
+        }
+      }
+    },
     "Adjust independently" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -6603,6 +6613,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ウインドウスナップを有効にすると、必要なセットアップが確認されます。"
+          }
+        }
+      }
+    },
+    "Anyone you send the log to can read what you typed. Turning this off keeps what is already in it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ログを受け取った人は、入力した内容を読むことができます。オフにしても、すでに記録された内容は残ります。"
           }
         }
       }
@@ -13134,6 +13154,16 @@
         }
       }
     },
+    "Debug Logging" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバッグログ"
+          }
+        }
+      }
+    },
     "Decide tap vs hold purely by release order — no timeout latency. If you release the key before any other key, it's a tap. Ideal for spacebar-as-modifier." : {
       "localizations" : {
         "ja" : {
@@ -13375,16 +13405,6 @@
         }
       }
     },
-    "Delete the %@ layer?" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "レイヤー「%@」を削除しますか？"
-          }
-        }
-      }
-    },
     "Delete → Backspace" : {
       "localizations" : {
         "ja" : {
@@ -13596,6 +13616,16 @@
         }
       }
     },
+    "Delete the %@ layer?" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "レイヤー「%@」を削除しますか？"
+          }
+        }
+      }
+    },
     "Delete Word" : {
       "comment" : "System action or shortcut name",
       "localizations" : {
@@ -13700,11 +13730,22 @@
       }
     },
     "Detailed Kanata trace logs for debugging" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "デバッグ用の詳細なKanataトレースログ"
+          }
+        }
+      }
+    },
+    "Detailed messages for finding a fault. Takes effect at once. KeyPath never uploads the log." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不具合を調べるための詳細なメッセージです。すぐに反映されます。KeyPathがログをアップロードすることはありません。"
           }
         }
       }
@@ -17435,6 +17476,7 @@
       }
     },
     "Generates large log files. Use for debugging only." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -21085,6 +21127,7 @@
       }
     },
     "Kanata needs to restart for the new logging setting to take effect. Would you like to restart now?" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -25327,6 +25370,7 @@
       }
     },
     "May impact performance" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -35312,6 +35356,7 @@
       }
     },
     "Service Restart Required" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -42916,6 +42961,7 @@
       }
     },
     "Verbose Logging" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {

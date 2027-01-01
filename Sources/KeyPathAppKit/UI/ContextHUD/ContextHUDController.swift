@@ -270,7 +270,7 @@ final class ContextHUDController {
 
         // Clear one-shot override on non-modifier key press
         if let overrideLayer = oneShotOverride.clearOnKeyPress(key) {
-            AppLogger.shared.debug("🎯 [ContextHUD] Clearing one-shot override '\(overrideLayer)' on key press: \(key)")
+            AppLogger.shared.pressedKey("🎯 [ContextHUD] Clearing one-shot override '\(overrideLayer)' on key press: \(key)")
         }
 
         if KanataKeyCodeMap.keyCode(for: key) == 53 {

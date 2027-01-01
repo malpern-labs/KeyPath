@@ -49,8 +49,7 @@ extension Notification.Name {
     /// userInfo: keyCode (UInt16), inputKey (String), outputKey (String), optional shiftedOutputKey (String), layer (String)
     static let mapperDrawerKeySelected = Notification.Name("KeyPath.Mapper.DrawerKeySelected")
 
-    /// Diagnostics
-    static let verboseLoggingChanged = Notification.Name("KeyPath.Diagnostics.VerboseLoggingChanged")
+    // Diagnostics
 
     /// Config-affecting preference changed (e.g., nav trigger mode) - triggers config regeneration
     static let configAffectingPreferenceChanged = Notification.Name("KeyPath.Preferences.ConfigAffectingChanged")

@@ -44,7 +44,10 @@ final class CLISetupTests: XCTestCase {
         let suite = "AppSettings-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let preferences = PreferencesService(leaderDefaults: defaults, defaults: defaults, notificationCenter: NotificationCenter())
+        let preferences = PreferencesService(
+            leaderDefaults: defaults, defaults: defaults, notificationCenter: NotificationCenter(),
+            logger: AppLogger(enableConsoleLogging: false)
+        )
         var (login, shortcuts, scripts) = (false, true, true)
         @MainActor final class Saves { var work = true }
         let saves = Saves()
@@ -60,8 +63,9 @@ final class CLISetupTests: XCTestCase {
             applyKeymap: { _, _ in saves.work }
         ))
 
+        // Only the person at the Mac can start logging their key presses; anyone can stop it.
         // These act on the real updater or on shared flags, so only their listing is checked.
-        let readOnlyHere: Set = ["check-for-updates", "install-updates", "update-channel", "learning-tips", "scripts"]
+        let readOnlyHere: Set = ["check-for-updates", "install-updates", "update-channel", "learning-tips", "scripts", "debug-logging"]
         for setting in settings.list() {
             let range = setting.choices.first.flatMap { choice -> [String]? in
                 let ends = choice.split(separator: "-").map(String.init)
@@ -83,6 +87,11 @@ final class CLISetupTests: XCTestCase {
         _ = try await settings.set("scripts", to: "off")
         XCTAssertFalse(scripts)
         await refused { _ = try await settings.set("scripts", to: "on") }
+        await refused { _ = try await settings.set("debug-logging", to: "on") }
+        XCTAssertFalse(preferences.debugLogging)
+        preferences.debugLogging = true
+        _ = try await settings.set("debug-logging", to: "off")
+        XCTAssertFalse(preferences.debugLogging)
         await refused { _ = try await settings.set("no-such-setting", to: "on") }
         saves.work = false
         for change in [("leader-hold-delay", "450"), ("leader-keeps-navigation", "while-held"), ("letter-layout", LogicalKeymap.all[0].id)] {

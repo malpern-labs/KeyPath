@@ -1,4 +1,5 @@
 @testable import KeyPathAppKit
+import KeyPathCore
 import XCTest
 
 @MainActor
@@ -64,6 +65,28 @@ final class StuckKeyRecoveryServiceTests: KeyPathTestCase {
         XCTAssertEqual(lastIncident?.key, "t")
         XCTAssertEqual(lastIncident?.keyCode, 17)
         XCTAssertEqual(lastIncident?.msSinceAnyKanataEvent, 5000)
+    }
+
+    /// The saved report names the key only while the user lets KeyPath log key presses.
+    func testTheReportNamesTheKeyOnlyWithDebugLoggingOn() async throws {
+        let key = "probe-\(UUID().uuidString)"
+        for enabled in [false, true] {
+            let logger = AppLogger(minimumLevel: .error, enableConsoleLogging: false)
+            logger.setDebugLogging(enabled)
+            let service = StuckKeyRecoveryService(logger: logger)
+            let surfaced = expectation(description: "incident surfaced, debug logging \(enabled)")
+            service.onIncidentDetected = { _ in surfaced.fulfill() }
+            service.handleAutorepeatMismatch(makeCorrelation(
+                key: key, suggestsUnmatchedAutorepeat: true, msSinceAnyKanataEvent: 5000
+            ))
+            await fulfillment(of: [surfaced], timeout: 5)
+
+            let directory = StuckKeyRecoveryService.diagnosticsDirectory
+            let reports = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+            let named = try reports.contains { try String(contentsOf: $0, encoding: .utf8).contains(key) }
+            XCTAssertFalse(reports.isEmpty)
+            XCTAssertEqual(named, enabled)
+        }
     }
 
     func testIgnoresHeldKeysWhileTheRuntimeIsNotRemapping() {

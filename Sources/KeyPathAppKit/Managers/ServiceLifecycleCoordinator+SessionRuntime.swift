@@ -782,7 +782,8 @@ extension ServiceLifecycleCoordinator {
                 let held = SessionCapsRuntimeSupport.heldKeys()
                 if Date().timeIntervalSince(since) >= 5, !held.isEmpty, held != namedHeldKeys {
                     namedHeldKeys = held
-                    AppLogger.shared.warn("[SessionRuntime] Wake recovery waiting on held key codes \(held)")
+                    AppLogger.shared.warn("[SessionRuntime] Wake recovery waiting on \(held.count) held keys")
+                    AppLogger.shared.pressedKey("[SessionRuntime] Held key codes \(held)")
                     onWarning?(Self.heldKeysWarning(held))
                 }
                 let release = Self.phantomHeldKeysToRelease(
@@ -790,7 +791,8 @@ extension ServiceLifecycleCoordinator {
                 )
                 if !release.isEmpty {
                     releasedHeldKeys += release
-                    AppLogger.shared.warn("[SessionRuntime] Releasing key codes \(release) held for \(Int(Self.phantomHeldKeyRelease))s")
+                    AppLogger.shared.pressedKey("[SessionRuntime] Releasing key codes \(release)")
+                    AppLogger.shared.warn("[SessionRuntime] Releasing \(release.count) keys held for \(Int(Self.phantomHeldKeyRelease))s")
                     SessionCapsRuntimeSupport.postHIDRelease(release)
                 }
             } else {

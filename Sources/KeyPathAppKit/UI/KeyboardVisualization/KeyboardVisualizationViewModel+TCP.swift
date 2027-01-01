@@ -148,13 +148,13 @@ extension KeyboardVisualizationViewModel {
         for mod in mods {
             activeOneShotModifiers.insert(mod)
         }
-        AppLogger.shared.debug("⚡ [KeyboardViz] One-shot activated: \(modifiers) → active: \(activeOneShotModifiers)")
+        AppLogger.shared.pressedKey("⚡ [KeyboardViz] One-shot activated: \(modifiers) → active: \(activeOneShotModifiers)")
     }
 
     /// Clear one-shot modifiers (called after next key press)
     func clearOneShotModifiers() {
         guard !activeOneShotModifiers.isEmpty else { return }
-        AppLogger.shared.debug("⚡ [KeyboardViz] Clearing one-shot modifiers: \(activeOneShotModifiers)")
+        AppLogger.shared.pressedKey("⚡ [KeyboardViz] Clearing one-shot modifiers: \(activeOneShotModifiers)")
         activeOneShotModifiers.removeAll()
     }
 
@@ -172,8 +172,7 @@ extension KeyboardVisualizationViewModel {
                 return
             }
 
-            // From the config's icon message, not a key press.
-            AppLogger.shared.info("🎨 [KeyboardViz] Associating icon '\(iconName)' with key \(keyCode)")
+            AppLogger.shared.pressedKey("🎨 [KeyboardViz] Associating icon '\(iconName)' with key \(keyCode)")
 
             // Cancel any existing clear task for this key
             iconClearTasks[keyCode]?.cancel()
@@ -186,8 +185,7 @@ extension KeyboardVisualizationViewModel {
                 try? await Task.sleep(for: .seconds(2))
                 self?.customIcons.removeValue(forKey: keyCode)
                 self?.iconClearTasks.removeValue(forKey: keyCode)
-                // An icon timer, not a key press.
-                AppLogger.shared.debug("🎨 [KeyboardViz] Cleared icon for key \(keyCode)")
+                AppLogger.shared.pressedKey("🎨 [KeyboardViz] Cleared icon for key \(keyCode)")
             }
 
             return
@@ -321,7 +319,7 @@ extension KeyboardVisualizationViewModel {
 
                 AppLogger.shared.pressedKey("👆 [KeyboardViz] Tap activated: \(key) -> \(action)")
             } else {
-                AppLogger.shared.debug("👆 [KeyboardViz] Unknown output key name: \(action)")
+                AppLogger.shared.pressedKey("👆 [KeyboardViz] Unknown output key name: \(action)")
             }
         } else {
             AppLogger.shared.pressedKey("👆 [KeyboardViz] Tap activated with empty action: \(key)")

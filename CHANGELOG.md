@@ -7,8 +7,18 @@ Versioning once public release tags are established.
 
 ## [Unreleased]
 
+### Added
+
+- **Debug Logging**, in Settings → Advanced → Logs & Diagnostics → Details….
+  It adds detailed messages and the keys you press to KeyPath's log on your Mac,
+  and is off until you turn it on. It replaces Verbose Logging, which no longer
+  did anything.
+
 ### Fixed
 
+- **Logs no longer name keys you pressed** unless Debug Logging is on. A report
+  about a stuck key named the keys that were held, and recording a shortcut wrote
+  its keys to the log even if you didn't save it.
 - **A layer that has only your own rules shows up everywhere.** It was missing
   from the on-screen keyboard's layer menu, the home row layer choices and the
   names that Tab completes in Terminal. The on-screen keyboard's preview in
