@@ -8,36 +8,12 @@ import KeyPathRulesCore
 final class ConfigurationManager {
     let configPath: String
 
-    private let preferences: PreferencesService
     private let configurationService: ConfigurationService
 
-    init(configurationService: ConfigurationService, preferences: PreferencesService = .shared) {
-        self.preferences = preferences
+    init(configurationService: ConfigurationService) {
         self.configurationService = configurationService
 
         configPath = configurationService.configurationPath
-    }
-
-    func buildKanataArguments(checkOnly: Bool = false) -> [String] {
-        var arguments = ["--cfg", configPath]
-
-        if checkOnly {
-            arguments.append("--check")
-        } else {
-            // Add logging flags based on user preference
-            let verboseLogging = preferences.verboseKanataLogging
-            if verboseLogging {
-                // Trace mode: comprehensive logging with event timing
-                arguments.append("--trace")
-                AppLogger.shared.log("📊 [ConfigManager] Verbose logging enabled (--trace)")
-            } else {
-                AppLogger.shared.log("📊 [ConfigManager] Production logging enabled (layer changes only)")
-            }
-            arguments.append("--log-layer-changes")
-        }
-
-        AppLogger.shared.log("🔧 [ConfigManager] Built arguments: \(arguments.joined(separator: " "))")
-        return arguments
     }
 
     func backupFailedConfigAndApplySafe(failedConfig: String, mappings: [KeyMapping]) async throws -> String {

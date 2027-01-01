@@ -1,4 +1,5 @@
 @testable import KeyPathAppKit
+import KeyPathCore
 import KeyPathRulesCore
 @preconcurrency import XCTest
 
@@ -30,7 +31,7 @@ final class PreferencesServicePersistenceTests: XCTestCase {
     private static let preferenceKeys = [
         "KeyPath.TCP.ServerPort",
         "KeyPath.Notifications.Enabled",
-        "KeyPath.Diagnostics.VerboseKanataLogging",
+        "KeyPath.Diagnostics.DebugLogging",
         "KeyPath.Testing.AccessibilityTestMode",
         "KeyPath.LeaderKey.Preference",
         "KeyPath.ContextHUD.DisplayMode",
@@ -81,7 +82,6 @@ final class PreferencesServicePersistenceTests: XCTestCase {
             let writer = makePreferences()
             defaults.set(45678, forKey: "KeyPath.TCP.ServerPort")
             writer.notificationsEnabled = false
-            writer.verboseKanataLogging = false
             writer.accessibilityTestMode = true
             writer.keyLabelStyle = .text
             writer.leaderKeyPreference = leader
@@ -100,7 +100,6 @@ final class PreferencesServicePersistenceTests: XCTestCase {
 
             XCTAssertEqual(defaults.integer(forKey: "KeyPath.TCP.ServerPort"), 45678)
             XCTAssertFalse(loaded.notificationsEnabled)
-            XCTAssertFalse(loaded.verboseKanataLogging)
             XCTAssertTrue(loaded.accessibilityTestMode)
             XCTAssertEqual(loaded.keyLabelStyle, .text)
             XCTAssertEqual(loaded.leaderKeyPreference, leader)
@@ -161,7 +160,6 @@ final class PreferencesServicePersistenceTests: XCTestCase {
             let recorder = NotificationRecorder()
             let center = notificationCenter!
             let observedNames: [Notification.Name] = [
-                .verboseLoggingChanged,
                 .accessibilityTestModeChanged,
                 .overlaySuppressedBundleIDsChanged,
                 .configAffectingPreferenceChanged,
@@ -177,7 +175,6 @@ final class PreferencesServicePersistenceTests: XCTestCase {
                 }
             }
 
-            prefs.verboseKanataLogging.toggle()
             prefs.accessibilityTestMode.toggle()
             prefs.overlaySuppressedBundleIDs = Set(["com.example.SuppressMe"])
             prefs.contextHUDTriggerMode = prefs.contextHUDTriggerMode == .holdToShow ? .tapToToggle : .holdToShow
@@ -185,7 +182,6 @@ final class PreferencesServicePersistenceTests: XCTestCase {
             prefs.contextHUDHoldDelayCustomMs = 444
 
             let postedNames = recorder.names
-            XCTAssertTrue(postedNames.contains(.verboseLoggingChanged))
             XCTAssertTrue(postedNames.contains(.accessibilityTestModeChanged))
             XCTAssertTrue(postedNames.contains(.overlaySuppressedBundleIDsChanged))
             // Generation now uses a staged, durable shortcut input instead of
@@ -194,34 +190,59 @@ final class PreferencesServicePersistenceTests: XCTestCase {
         }
     }
 
-    func testRuntimePreferencesAffectKanataLaunchArguments() {
-        withPreservedDefaults {
-            let tempDir = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
-                .appendingPathComponent("PreferencesServiceConfigArgs-\(UUID().uuidString)", isDirectory: true)
-            defer { try? FileManager.default.removeItem(at: tempDir) }
-
-            let configService = ConfigurationService(configDirectory: tempDir.path)
-            let prefs = makePreferences()
-            let manager = ConfigurationManager(configurationService: configService, preferences: prefs)
-            let originalVerboseLogging = prefs.verboseKanataLogging
-            defer {
-                prefs.verboseKanataLogging = originalVerboseLogging
-            }
-
-            defaults.set(45678, forKey: "KeyPath.TCP.ServerPort")
-            prefs.verboseKanataLogging = true
-
-            let verboseArgs = manager.buildKanataArguments(checkOnly: false)
-            XCTAssertNil(verboseArgs.portArgumentValue, "KeyPath no longer gives kanata a TCP port (ADR-046)")
-            XCTAssertTrue(verboseArgs.contains("--trace"))
-            XCTAssertTrue(verboseArgs.contains("--log-layer-changes"))
-
-            prefs.verboseKanataLogging = false
-            let normalArgs = manager.buildKanataArguments(checkOnly: false)
-            XCTAssertNil(normalArgs.portArgumentValue)
-            XCTAssertFalse(normalArgs.contains("--trace"))
-            XCTAssertTrue(normalArgs.contains("--log-layer-changes"))
+    /// Nobody's key presses are logged until they turn Debug Logging on, and then only until they turn it off.
+    func testPressedKeysAreLoggedOnlyWhileDebugLoggingIsOn() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("debug-logging-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        func makeLogger() -> AppLogger {
+            let logger = AppLogger(minimumLevel: .info, enableConsoleLogging: false)
+            logger.overrideLogDirectory(directory.path)
+            return logger
         }
+        func makePreferences(_ logger: AppLogger) -> PreferencesService {
+            PreferencesService(leaderDefaults: defaults, defaults: defaults, notificationCenter: notificationCenter, logger: logger)
+        }
+        // The old switch did nothing. Having turned it on is not agreeing to this.
+        defaults.set(true, forKey: "KeyPath.Diagnostics.VerboseKanataLogging")
+
+        let logger = makeLogger()
+        let preferences = makePreferences(logger)
+        XCTAssertFalse(preferences.debugLogging)
+        logger.pressedKey("key-before")
+        logger.debug("debug-before")
+        preferences.debugLogging = true
+        logger.pressedKey("key-while-on")
+        logger.debug("debug-while-on")
+        logger.flushBuffer()
+
+        let afterRelaunch = makeLogger()
+        let relaunched = makePreferences(afterRelaunch)
+        XCTAssertTrue(relaunched.debugLogging)
+        afterRelaunch.pressedKey("key-after-relaunch")
+        relaunched.debugLogging = false
+        afterRelaunch.pressedKey("key-after-off")
+        afterRelaunch.debug("debug-after-off")
+        afterRelaunch.flushBuffer()
+
+        let log = try String(contentsOf: directory.appendingPathComponent("keypath-debug.log"), encoding: .utf8)
+        for written in ["key-while-on", "debug-while-on", "key-after-relaunch"] {
+            XCTAssertTrue(log.contains(written), written)
+        }
+        for silent in ["key-before", "debug-before", "key-after-off", "debug-after-off"] {
+            XCTAssertFalse(log.contains(silent), silent)
+        }
+    }
+
+    /// A lower log level, as a developer's build has, doesn't bring key presses with it.
+    func testALowLogLevelAloneDoesNotLogPressedKeys() {
+        let logger = AppLogger(minimumLevel: .trace, enableConsoleLogging: false)
+        var built = false
+        func message() -> String {
+            built = true
+            return "key"
+        }
+        logger.pressedKey(message())
+        XCTAssertFalse(built)
     }
 
     // MARK: - Value Clamping Tests

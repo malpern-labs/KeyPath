@@ -73,7 +73,7 @@ REQUIRED_SNIPPETS: dict[str, list[str]] = {
     ],
     "Sources/KeyPathAppKit/UI/Settings/SettingsView+General.swift": [
         '"settings-layer-indicator-toggle"',
-        '"settings-verbose-logging-toggle"',
+        '"settings-debug-logging-toggle"',
     ],
     "Sources/KeyPathAppKit/UI/Settings/OnScreenSettingsTabView.swift": [
         '"settings-on-screen-keyboard"',

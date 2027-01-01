@@ -84,7 +84,7 @@ extension LiveKeyboardOverlayController {
             applyLayerRevealEffects(layerReveal.keyPressed(key))
 
             if let overrideLayer = oneShotOverride.clearOnKeyPress(key) {
-                AppLogger.shared.debug(
+                AppLogger.shared.pressedKey(
                     "🧭 [OverlayController] Clearing one-shot layer override '\(overrideLayer)' on key press: \(key)"
                 )
             }

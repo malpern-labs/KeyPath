@@ -1,16 +1,20 @@
 import Foundation
 import XCTest
 
-/// Release builds must never write the keys a user presses (PRIVACY.md).
-/// In the files that see key presses, any log line that interpolates a key
-/// name or a raw engine line goes through `AppLogger.pressedKey`, which is
-/// compiled out of release builds. A plain `log`, `info`, `debug` or `warn`
-/// call there would write it, since `KEYPATH_LOG_LEVEL` works in release.
+/// KeyPath writes the keys a user presses only while Debug Logging is on
+/// (PRIVACY.md). In the files that see key presses, any log line that
+/// interpolates a key name or a raw engine line goes through
+/// `AppLogger.pressedKey`, which checks that switch. A plain `log`, `info`,
+/// `debug` or `warn` call there could write it without the user's say.
 final class PressedKeyLoggingLintTests: XCTestCase {
     private static let files = [
         "Sources/KeyPathAppKit/Services/KeyboardCapture/KeyboardCapture.swift",
         "Sources/KeyPathAppKit/Services/Monitoring/KanataEventListener.swift",
+        "Sources/KeyPathAppKit/Services/Monitoring/RecentKeypressesService.swift",
+        "Sources/KeyPathAppKit/UI/ContextHUD/ContextHUDController.swift",
+        "Sources/KeyPathAppKit/UI/KeyboardVisualization/KeyboardVisualizationViewModel+Suppression.swift",
         "Sources/KeyPathAppKit/UI/KeyboardVisualization/KeyboardVisualizationViewModel+TCP.swift",
+        "Sources/KeyPathAppKit/UI/Overlay/LiveKeyboardOverlayController+LayerState.swift",
     ]
     /// Interpolations that carry a pressed key or an engine frame.
     /// Any interpolation whose expression names a key (`key`, `keys`, `keyName`,
@@ -47,14 +51,14 @@ final class PressedKeyLoggingLintTests: XCTestCase {
         return found
     }
 
-    func testKeyPressLogsAreReleaseSilent() throws {
+    func testKeyPressLogsNeedDebugLogging() throws {
         var problems: [String] = []
         for file in Self.files {
             let source = try String(contentsOf: LintScanner.path(file), encoding: .utf8)
             problems += Self.violations(in: source).map { "\(file):\($0)" }
         }
         XCTAssertTrue(problems.isEmpty, """
-        These log lines name a pressed key outside AppLogger.pressedKey, so release builds can write them:
+        These log lines name a pressed key outside AppLogger.pressedKey, so they are written even with Debug Logging off:
         \(problems.joined(separator: "\n"))
         """)
     }

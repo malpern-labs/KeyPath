@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Last Updated:** November 2026
+**Last Updated:** December 2026
 
 This document explains what data KeyPath accesses, stores and transmits. It
 describes current builds, which run the remapping engine in your signed-in user
@@ -15,8 +15,8 @@ The user-facing version of this page, with diagrams, is
 - **No analytics, telemetry or crash reporting.** KeyPath contains no tracking
   SDKs and uploads no usage data.
 - **Keyboard data stays on your Mac.** Key events are processed locally for
-  remapping. KeyPath does not log the keys you press. Diagnostic logs can name
-  keys from your mappings; nothing uploads them.
+  remapping. KeyPath does not log the keys you press unless you turn on Debug
+  Logging. Diagnostic logs can name keys from your mappings; nothing uploads them.
 - **One permission for remapping.** Setup opens the macOS privacy pane
   where you enable KeyPath. Window snapping uses the same permission.
 - **No root.** KeyPath does not install a privileged helper, a system service
@@ -40,10 +40,13 @@ KeyPath needs **Accessibility** permission to read and remap keys.
 
 **Where key names can appear on disk:**
 - Diagnostic logs in `~/Library/Logs/KeyPath/` do not record the keys you
-  press, including while you record a shortcut, at any log level. (This is the
-  app you download; a developer's own debug build does log them.) They can name
-  keys from your mappings, or keys you click in the keyboard view. Review a log
-  before sharing it.
+  press unless you turn on **Settings → Advanced → Logs & Diagnostics → Debug
+  Logging**. It is off until you do, and only you can turn it on, in Settings.
+  While it is on, the log holds the keys KeyPath sees, so it can show what you
+  typed. Password fields and other Secure Input are not included. Turning it
+  off stops this at once and keeps what was already written.
+- With Debug Logging off, logs can still name keys from your mappings, or keys
+  you click in the keyboard view. Review a log before sharing it.
 - If you turn on Activity Insights, usage statistics (shortcuts used, app
   switches, actions) are stored encrypted. It does not store typed text.
 
@@ -219,6 +222,8 @@ Updates.
 - **Turn off the recent keypress view** in the app
 - **Leave Activity Insights off** — it is off until you enable it
 - **Leave AI features off** — don't add a Claude API key
+- **Leave Debug Logging off** — it is off until you turn it on. To remove what it
+  wrote, turn it off and delete the files in `~/Library/Logs/KeyPath/`
 - **Delete your data** — **Settings → Repair/Remove → Uninstall KeyPath**
   saves a backup to Downloads, removes your rules and preferences, and moves
   the app to the Trash. Diagnostic logs remain in `~/Library/Logs/KeyPath/`
