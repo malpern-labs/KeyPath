@@ -272,15 +272,25 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
             layoutPreferences.set(id, forKey: KeymapPreferences.keymapIdKey)
             return Task { @MainActor in _ = await manager.setActiveKeymap(id, includePunctuation: false, onlyIfChanged: true) }
         }
-        var picks: [Task<Void, Never>] = []
-        await manager.withRuleMutation(failure: ()) { @MainActor _ in
-            for id in ["dvorak", LogicalKeymap.defaultId] {
-                picks.append(choose(id))
-                for _ in 0 ..< 20 {
-                    await Task.yield()
-                }
+        let (saving, started) = AsyncStream.makeStream(of: Void.self)
+        let (finishing, finish) = AsyncStream.makeStream(of: Void.self)
+        let save = Task { @MainActor in
+            await manager.withRuleMutation(failure: ()) { _ in
+                started.finish()
+                for await _ in finishing {}
             }
         }
+        for await _ in saving {}
+        // Each pick is made, and looked at, while the other save is still running.
+        var picks: [Task<Void, Never>] = []
+        for id in ["dvorak", LogicalKeymap.defaultId] {
+            picks.append(choose(id))
+            for _ in 0 ..< 20 {
+                await Task.yield()
+            }
+        }
+        finish.finish()
+        await save.value
         for pick in picks {
             await pick.value
         }
