@@ -10,7 +10,10 @@ final class PressedKeyLoggingLintTests: XCTestCase {
     private static let files = [
         "Sources/KeyPathAppKit/Services/KeyboardCapture/KeyboardCapture.swift",
         "Sources/KeyPathAppKit/Services/Monitoring/KanataEventListener.swift",
+        "Sources/KeyPathAppKit/Services/Monitoring/InvestigationEventTapService.swift",
         "Sources/KeyPathAppKit/Services/Monitoring/RecentKeypressesService.swift",
+        "Sources/KeyPathAppKit/Services/Monitoring/StuckKeyRecoveryService.swift",
+        "Sources/KeyPathAppKit/Services/RuleCollections/RuleCollectionsManager+EventMonitoring.swift",
         "Sources/KeyPathAppKit/UI/ContextHUD/ContextHUDController.swift",
         "Sources/KeyPathAppKit/UI/KeyboardVisualization/KeyboardVisualizationViewModel+Suppression.swift",
         "Sources/KeyPathAppKit/UI/KeyboardVisualization/KeyboardVisualizationViewModel+TCP.swift",
@@ -20,7 +23,7 @@ final class PressedKeyLoggingLintTests: XCTestCase {
     /// Any interpolation whose expression names a key (`key`, `keys`, `keyName`,
     /// `keyPress.baseKey`, `pressedKeyCodes`, ...) or a raw engine `line`.
     private static let keyInterpolation = try! NSRegularExpression(
-        pattern: #"\\\([^)]*([kK]ey|\bline\b)[^)]*\)"#
+        pattern: #"\\\([^)]*([kK]ey|\bline\b)[^)]*\)|\.make\w*(Key|Autorepeat)\w*Log\("#
     )
     /// A comment on the line before marks a key that comes from the config, not a press.
     private static let configMarker = "not a key press"
@@ -67,6 +70,7 @@ final class PressedKeyLoggingLintTests: XCTestCase {
         XCTAssertEqual(Self.violations(in: #"AppLogger.shared.log("keyDown: \(keyName)")"#), [1])
         XCTAssertEqual(Self.violations(in: "AppLogger.shared.log(\n    \"keyDown: \\(keyName) code\"\n)"), [2])
         XCTAssertEqual(Self.violations(in: #"AppLogger.shared.debug("Received line: '\(line)'")"#), [1])
+        XCTAssertEqual(Self.violations(in: "AppLogger.shared.info(Support.makeKeyTransitionLog(transition))"), [1])
         XCTAssertEqual(Self.violations(in: #"AppLogger.shared.pressedKey("keyDown: \(keyName)")"#), [])
         XCTAssertEqual(Self.violations(in: "// from the config, not a key press\nAppLogger.shared.warn(\"x \\(key)\")"), [])
         XCTAssertEqual(Self.violations(in: #"AppLogger.shared.debug("x \(keyPress.baseKey)")"#), [1])

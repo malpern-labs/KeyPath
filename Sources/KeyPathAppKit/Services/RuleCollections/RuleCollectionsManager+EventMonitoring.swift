@@ -42,7 +42,7 @@ extension RuleCollectionsManager {
                     // Feed investigation tracker for duplicate key analysis
                     let transition = await DuplicateKeyInvestigationTracker.shared.record(observation)
                     if DuplicateInvestigationSupport.isEnabled() {
-                        AppLogger.shared.info(DuplicateInvestigationSupport.makeKeyTransitionLog(transition))
+                        AppLogger.shared.pressedKey(DuplicateInvestigationSupport.makeKeyTransitionLog(transition))
                     }
 
                     await MainActor.run {

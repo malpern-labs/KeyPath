@@ -129,7 +129,7 @@ public final class AppLogger: Sendable {
     static func configuredMinimumLevel(
         environment: [String: String], minimumLevel: AppLogLevel?, allowsEnvironmentOverride: Bool
     ) -> AppLogLevel {
-        if allowsEnvironmentOverride {
+        if minimumLevel == nil, allowsEnvironmentOverride {
             if let rawValue = environment["KEYPATH_LOG_LEVEL"],
                let integer = Int(rawValue),
                let level = AppLogLevel(rawValue: integer)
@@ -163,6 +163,12 @@ public final class AppLogger: Sendable {
             $0.recordsPressedKeys = enabled
             $0.minimumLevel = enabled ? min($0.configuredLevel, .debug) : $0.configuredLevel
         }
+    }
+
+    /// Whether the user has Debug Logging on. Anything else that saves a pressed key
+    /// to disk, such as an incident report, asks this first.
+    public var recordsPressedKeys: Bool {
+        options.withLock { $0.recordsPressedKeys }
     }
 
     public func setConsoleLoggingEnabled(_ enabled: Bool) {
@@ -261,7 +267,7 @@ public final class AppLogger: Sendable {
     /// A message that names a key the user pressed, or carries an engine frame
     /// that does. A log of key presses is a log of what the user typed, so it is
     /// written only while the user has Debug Logging on in Settings, whatever the
-    /// build or log level, and only to KeyPath's own log file. While it is off the
+    /// build or log level, and never to the unified log. While it is off the
     /// message is not even put together.
     public func pressedKey(
         _ message: @autoclosure () -> String, file: String = #file, function: String = #function, line: Int = #line

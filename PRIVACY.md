@@ -40,13 +40,17 @@ KeyPath needs **Accessibility** permission to read and remap keys.
 
 **Where key names can appear on disk:**
 - Diagnostic logs in `~/Library/Logs/KeyPath/` do not record the keys you
-  press unless you turn on **Settings → Advanced → Logs & Diagnostics → Debug
-  Logging**. It is off until you do, and only you can turn it on, in Settings.
-  While it is on, the log holds the keys KeyPath sees, so it can show what you
-  typed. Password fields and other Secure Input are not included. Turning it
+  press unless you turn on **Settings → Advanced → Logs & Diagnostics →
+  Details… → Debug Logging**. It is off until you do, and only Settings can turn
+  it on. While it is on, the log holds the keys KeyPath sees, so it can show what you
+  typed. macOS keeps keys out of it in fields that use Secure Input, as most
+  password fields do. A password typed anywhere else is included. Turning it
   off stops this at once and keeps what was already written.
-- With Debug Logging off, logs can still name keys from your mappings, or keys
-  you click in the keyboard view. Review a log before sharing it.
+- With Debug Logging off, logs can still name keys from your mappings, keys you
+  click in the keyboard view, and the layers and actions your keys trigger, such
+  as an app you open. Review a log before sharing it.
+- Versions 1.7.1 and earlier could also name a key that was held down when
+  remapping stopped responding, or one you recorded for a shortcut.
 - If you turn on Activity Insights, usage statistics (shortcuts used, app
   switches, actions) are stored encrypted. It does not store typed text.
 

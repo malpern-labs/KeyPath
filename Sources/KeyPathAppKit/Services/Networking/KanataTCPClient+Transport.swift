@@ -233,9 +233,9 @@ extension KanataTCPClient {
 
                                 // First check: is this a command response?
                                 if !self.isCommandResponse(responseData) {
-                                    if let msgStr = String(data: responseData, encoding: .utf8) {
-                                        AppLogger.shared.log("🔄 [TCP] Skipping broadcast: \(msgStr.prefix(100))")
-                                    }
+                                    AppLogger.shared.pressedKey(
+                                        "🔄 [TCP] Skipping broadcast: \(String(decoding: responseData.prefix(100), as: UTF8.self))"
+                                    )
                                     continue // Read next line
                                 }
 
