@@ -7,6 +7,18 @@ Versioning once public release tags are established.
 
 ## [Unreleased]
 
+## [1.7.1]
+
+Two fixes for 1.7.
+
+### Fixed
+
+- **Rules for one app stay in that app.** If you left an app within about ten
+  seconds, its rules could follow you into the next one. The same fault could
+  bring back a layer you had just left.
+- **The "Ready" badge goes away.** It could stay on the on-screen keyboard and
+  cover the layer picker.
+
 ## [1.7.0]
 
 Give a key a second job, then try it before you trust it with your next sentence.
