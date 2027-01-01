@@ -7,6 +7,10 @@ Versioning once public release tags are established.
 
 ## [Unreleased]
 
+## [1.8.1]
+
+Fixes for 1.8, and one menu item that never worked is gone.
+
 ### Fixed
 
 - **Going to another app ends a key change you started.** The next letter you typed there
