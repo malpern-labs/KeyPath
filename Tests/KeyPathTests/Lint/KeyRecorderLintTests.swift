@@ -33,7 +33,30 @@ final class KeyRecorderLintTests: XCTestCase {
 
     /// The Mapper has one recorder, made in one place.
     func testTheMapperMakesItsRecorderOnce() throws {
-        let made = try LintScanner.matchingLines(under: LintScanner.path("Sources"), patterns: [#"\bKeyboardCapture\("#])
+        let made = try LintScanner.matchingLines(under: LintScanner.path("Sources"), patterns: [#"\bKeyboardCapture(\.init)?\("#])
         XCTAssertEqual(made.count, 2, "recorder() in the Mapper, and the emergency stop in App.swift.\n\(made.joined(separator: "\n"))")
+    }
+
+    /// A recording ends by `endRecordings()`, which keeps what was typed, or `cancelRecordings()`, which does not.
+    /// When each screen chose which parts to stop, a key already typed was lost or a recording was left running.
+    func testRecordingsEndInOnePlace() throws {
+        let allowed: [String: (Int, String)] = [
+            "MapperViewModel+CaptureManagement.swift": (11, "the one place, and the recorders it gives out"),
+            "KeyChange.swift": (1, "its own question, when it is answered or cancelled"),
+            "MapperViewModel.swift": (1, "Escape while recording a combo"),
+            "MapperViewModel+BehaviorRows.swift": (1, "Escape while recording a Hold"),
+            "OverlayMapperSection+Lifecycle.swift": (1, "Escape")
+        ]
+        let ends = #"\.stopCapture\(|\bendOneKeyRecording\(|\bcancelRecordings\(|\bclearRecordingFlags\("#
+        let lines = try ["Mapper", "Overlay"].flatMap {
+            try LintScanner.matchingLines(under: LintScanner.path("Sources/KeyPathAppKit/UI/\($0)"), patterns: [ends])
+        }.filter { !$0.contains("func ") && !$0.contains("AdvancedBehaviorManager.swift") }
+        let found = Dictionary(grouping: lines) { line in
+            String(line.prefix { $0 != ":" }.split(separator: "/").last ?? "")
+        }
+        for file in Set(found.keys).union(allowed.keys).sorted() {
+            XCTAssertEqual(found[file]?.count ?? 0, allowed[file]?.0 ?? 0,
+                           "\(file) ends a recording itself. Call endRecordings().\n\(found[file]?.joined(separator: "\n") ?? "")")
+        }
     }
 }

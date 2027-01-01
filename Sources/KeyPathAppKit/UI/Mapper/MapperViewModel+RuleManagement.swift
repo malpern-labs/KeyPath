@@ -340,7 +340,8 @@ extension MapperViewModel {
 
     /// Delete the saved rule and start again on the A key.
     func clear() {
-        stopRecording()
+        endRecordings(replacing: [.output, .addedBehavior])
+        statusMessage = nil
         if removeAppRule() { return }
 
         removeSavedRule()
@@ -352,7 +353,8 @@ extension MapperViewModel {
     /// Revert to keystroke mode - clears any actions and resets output to match input
     /// Used when switching from system action/app/URL back to plain keystroke
     func revertToKeystroke() {
-        stopRecording()
+        endRecordings(replacing: [.output, .addedBehavior])
+        statusMessage = nil
         if removeAppRule() { return }
 
         clearShiftedOutput()
@@ -366,7 +368,8 @@ extension MapperViewModel {
 
     /// Reset entire keyboard by clearing all custom rules (preserves rule collections)
     func resetAllToDefaults(kanataManager: RuntimeCoordinator) async {
-        stopRecording()
+        endRecordings(replacing: [.output, .addedBehavior])
+        statusMessage = nil
 
         // Clear all custom rules but preserve rule collections
         await kanataManager.clearAllCustomRules()

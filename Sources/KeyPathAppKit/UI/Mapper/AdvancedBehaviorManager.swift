@@ -210,7 +210,7 @@ public final class AdvancedBehaviorManager {
     // MARK: - Recording Control
 
     /// Stop all recording states
-    public func stopAllRecording() {
+    public func clearRecordingFlags() {
         isRecordingHold = false
         isRecordingDoubleTap = false
         isRecordingComboOutput = false
@@ -241,7 +241,7 @@ public final class AdvancedBehaviorManager {
         holdTimeout = 200
         showAdvanced = false
         showTimingAdvanced = false
-        stopAllRecording()
+        clearRecordingFlags()
         showConflictDialog = false
         pendingConflictType = nil
         pendingConflictField = ""

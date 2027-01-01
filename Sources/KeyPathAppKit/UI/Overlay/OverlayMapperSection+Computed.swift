@@ -70,10 +70,4 @@ extension OverlayMapperSection {
             viewModel.isRecordingShiftedOutput ||
             viewModel.advancedBehavior.isAnyRecording
     }
-
-    /// Cancel all active recording modes
-    func cancelAllRecording() {
-        viewModel.stopRecording()
-        viewModel.stopAllRecording()
-    }
 }

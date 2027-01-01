@@ -69,7 +69,7 @@ extension MapperViewModel {
     func cancelChange() {
         guard let change else { return }
         self.change = nil
-        if change.listens { stopOneKeyRecording() }
+        if change.listens { endOneKeyRecording() }
     }
 
     private func listen(for change: KeyChange) {

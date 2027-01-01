@@ -227,7 +227,7 @@ extension OverlayMapperSection {
 
     func selectBehavior(_ kind: MapperBehaviorRows.Kind) {
         guard kind != selectedBehaviorKind else { return }
-        cancelAllRecording()
+        viewModel.endRecordings()
         switch kind {
         case .tap:
             selectedBehaviorSlot = .tap
@@ -249,11 +249,11 @@ extension OverlayMapperSection {
         }
     }
 
-    /// Open the output picker for the selected row. Recording stops, so a search is not captured.
+    /// Open the output picker for the selected row. Recording ends, so a search is not captured.
     func openOutputPicker() {
         viewModel.outputPickerTarget = selectedBehaviorKind
         isSystemActionPickerOpen = true
-        cancelAllRecording()
+        viewModel.endRecordings()
     }
 
     /// Give a picked action to the added row the picker was opened for.
@@ -282,7 +282,7 @@ extension OverlayMapperSection {
     /// Remove one added row from the saved rule; Tap and the other rows stay.
     func removeBehavior(_ kind: MapperBehaviorRows.Kind) {
         guard let behavior = kind.addedBehavior, let manager = kanataViewModel?.underlyingManager else { return }
-        cancelAllRecording()
+        viewModel.endRecordings(replacing: kind == selectedBehaviorKind ? [.addedBehavior] : [])
         let keyCode = viewModel.inputKeyCode
         Task.immediate {
             guard await viewModel.removeBehavior(behavior, kanataManager: manager) else { return }

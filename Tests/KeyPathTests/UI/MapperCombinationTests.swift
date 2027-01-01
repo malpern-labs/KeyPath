@@ -198,7 +198,7 @@ final class MapperCombinationTests: KeyPathTestCase {
                     vm?.undoLastRemap = PendingUndo {}
                 }
                 vm.setAddedAction(action, for: behavior)
-                await vm.save(kanataManager: fixture.coordinator)
+                await vm.autosave?.value
                 var actual = try await typing(fixture)
                 XCTAssertEqual(actual, withBehavior, "\(place): added. \(vm.statusMessage ?? "")")
 
@@ -251,7 +251,7 @@ final class MapperCombinationTests: KeyPathTestCase {
                 let again = mapper(fixture, showing: "f")
                 again.onRemapApplied = { _, _, applied in undo = applied }
                 again.setAddedAction(action, for: behavior)
-                await again.save(kanataManager: fixture.coordinator)
+                await again.autosave?.value
                 undo = nil
                 let removed = await again.removeBehavior(behavior, kanataManager: fixture.coordinator)
                 XCTAssertTrue(removed, "\(place): \(again.statusMessage ?? "")")
@@ -274,7 +274,7 @@ final class MapperCombinationTests: KeyPathTestCase {
             let vm = mapper(fixture, showing: "f")
             vm.setAddedAction("tab", for: .multiTap(2))
             vm.setAddedAction("ret", for: .multiTap(3))
-            await vm.save(kanataManager: fixture.coordinator)
+            await vm.autosave?.value
             var actual = try await typing(fixture)
             XCTAssertEqual(actual, Typing(tap: ["f"], double: ["tab"], triple: ["ret"], hold: ["f"]), "\(place): \(vm.statusMessage ?? "")")
 
@@ -293,7 +293,7 @@ final class MapperCombinationTests: KeyPathTestCase {
             let place = fixture.place.rawValue
             let vm = mapper(fixture, showing: "f")
             vm.setAddedAction("lctl", for: .hold)
-            await vm.save(kanataManager: fixture.coordinator)
+            await vm.autosave?.value
 
             let changed = mapper(fixture, showing: "z")
             await changed.save(kanataManager: fixture.coordinator)
@@ -380,7 +380,7 @@ final class MapperCombinationTests: KeyPathTestCase {
             let vm = mapper(fixture, showing: "f")
             vm.onRemapApplied = { _, _, applied in undo = applied }
             vm.setAddedAction("lctl", for: .hold)
-            await vm.save(kanataManager: fixture.coordinator)
+            await vm.autosave?.value
 
             let after = try await typing(fixture, key: "g")
             XCTAssertEqual(after, fixture.place == .packKey ? Typing(plain: "g") : neighbor, "\(place): G")

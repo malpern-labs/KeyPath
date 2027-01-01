@@ -13,7 +13,7 @@ extension MapperViewModel {
     func startHoldCapture() {
         endRecordings()
         isRecordingHold = true
-        recordOneKey(onCancel: { $0.stopAllRecording() }, onKey: { $0.completeHoldCapture($1) })
+        recordOneKey(onCancel: { $0.cancelRecordings() }, onKey: { $0.completeHoldCapture($1) })
     }
 
     func completeHoldCapture(_ keyName: String) {
@@ -33,8 +33,7 @@ extension MapperViewModel {
 
     /// Use a picked action for one added behavior. Tap and the other rows stay.
     func setAddedAction(_ action: String, for behavior: AddedBehavior) {
-        stopRecording()
-        stopAllRecording()
+        endRecordings(replacing: [.addedBehavior])
         guard selectedAppCondition == nil else {
             refuse(Self.addedBehaviorScopeRefusal)
             return

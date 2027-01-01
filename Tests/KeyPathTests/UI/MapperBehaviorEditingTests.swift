@@ -200,7 +200,7 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
         vm.multiTapUpdateHandler?("tab")
         XCTAssertEqual(vm.doubleTapAction, "tab")
 
-        vm.stopAllRecording()
+        vm.cancelRecordings()
 
         XCTAssertEqual(vm.doubleTapAction, "ret")
         XCTAssertFalse(vm.isRecordingDoubleTap)
@@ -531,7 +531,7 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
             await vm.autosave?.value
             let before = rules
 
-            for finish in [{ $0.finalizeCapture() }, { $0.stopRecording() }] as [(MapperViewModel) -> Void] {
+            for finish in [{ $0.finalizeCapture() }, { $0.endRecordings() }] as [(MapperViewModel) -> Void] {
                 for condition in [app, nil] {
                     vm.setInputFromKeyClick(keyCode: 5, inputLabel: "g", outputLabel: "g")
                     vm.limit(to: condition)
@@ -598,7 +598,7 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
         vm.isRecordingInput = true
         (vm.inputLabel, vm.inputSequence, vm.inputKeyCode) = ("...", nil, nil)
         XCTAssertNil(vm.currentInputKanataString())
-        vm.stopRecording()
+        vm.endRecordings()
         XCTAssertEqual(vm.currentInputKanataString(), "f")
         XCTAssertEqual(vm.inputKeyCode, 3)
         XCTAssertEqual(vm.inputLabel, "F")

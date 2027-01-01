@@ -80,10 +80,7 @@ extension OverlayMapperSection {
         }
 
         let withExit = withWizard.onExitCommand {
-            if isAnyRecordingActive {
-                cancelAllRecording()
-            }
-            viewModel.cancelChange()
+            viewModel.cancelRecordings()
         }
 
         let withInputChange = withExit.onChange(of: viewModel.inputKeyCode) { _, newKeyCode in
@@ -192,9 +189,9 @@ extension OverlayMapperSection {
 
         let withTapModeChange = withSlotChange.onChange(of: selectedTapOutputMode) { _, newMode in
             if newMode == .shifted, viewModel.isRecordingOutput {
-                viewModel.stopRecording()
+                viewModel.endRecordings()
             } else if newMode == .default, viewModel.isRecordingShiftedOutput {
-                viewModel.stopRecording()
+                viewModel.endRecordings()
             }
         }
 

@@ -32,8 +32,7 @@ extension MapperViewModel {
         }
 
         if tapDanceSteps[index].isRecording {
-            tapDanceSteps[index].isRecording = false
-            stopMultiTapSequenceCapture(finalize: true)
+            endRecordings()
         } else {
             // Stop any other recording
             endRecordings()

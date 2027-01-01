@@ -403,39 +403,23 @@ class MapperViewModel {
         return kanata.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : kanata
     }
 
+    /// Each of these ends any other recording first. Pressed again, it ends its own.
     func toggleInputRecording() {
-        if isRecordingInput {
-            stopRecording()
-        } else {
-            // Stop output recording if active
-            if isRecordingOutput || isRecordingShiftedOutput {
-                stopRecording()
-            }
-            startInputRecording()
-        }
+        let wasRecording = isRecordingInput
+        endRecordings()
+        if !wasRecording { startInputRecording() }
     }
 
     func toggleOutputRecording() {
-        if isRecordingOutput {
-            stopRecording()
-        } else {
-            // Stop input recording if active
-            if isRecordingInput || isRecordingShiftedOutput {
-                stopRecording()
-            }
-            startOutputRecording()
-        }
+        let wasRecording = isRecordingOutput
+        endRecordings()
+        if !wasRecording { startOutputRecording() }
     }
 
     func toggleShiftedOutputRecording() {
-        if isRecordingShiftedOutput {
-            stopRecording()
-        } else {
-            if isRecordingInput || isRecordingOutput {
-                stopRecording()
-            }
-            startShiftedOutputRecording()
-        }
+        let wasRecording = isRecordingShiftedOutput
+        endRecordings()
+        if !wasRecording { startShiftedOutputRecording() }
     }
 
     func toggleHoldRecording() {
@@ -448,7 +432,7 @@ class MapperViewModel {
         }
 
         if isRecordingHold {
-            stopAllRecording()
+            endRecordings()
         } else {
             startHoldCapture()
         }
@@ -470,8 +454,7 @@ class MapperViewModel {
         }
 
         if isRecordingDoubleTap {
-            isRecordingDoubleTap = false
-            stopMultiTapSequenceCapture(finalize: true)
+            endRecordings()
         } else {
             // Stop any other recording
             endRecordings()
@@ -498,12 +481,12 @@ class MapperViewModel {
 
     func toggleComboOutputRecording() {
         if isRecordingComboOutput {
-            stopAllRecording()
+            endRecordings()
         } else {
             // Stop any other recording
             endRecordings()
             isRecordingComboOutput = true
-            recordOneKey(onCancel: { $0.stopAllRecording() }, onKey: { mapper, key in
+            recordOneKey(onCancel: { $0.cancelRecordings() }, onKey: { mapper, key in
                 mapper.comboOutput = key
                 mapper.isRecordingComboOutput = false
             })

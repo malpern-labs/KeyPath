@@ -118,7 +118,7 @@ extension MapperViewModel {
 
     /// Choose what a tap does, and save it when the key is known.
     func choose(_ chosen: ChosenOutput) {
-        stopRecording(replacingOutput: true)
+        endRecordings(replacing: [.output])
         output = chosen
         clearShiftedOutput()
         AppLogger.shared.pressedKey("🎯 [MapperViewModel] Chose an action: \(chosen.label)")

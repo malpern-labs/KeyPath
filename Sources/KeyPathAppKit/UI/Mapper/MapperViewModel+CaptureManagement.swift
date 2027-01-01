@@ -10,16 +10,15 @@ extension MapperViewModel {
     /// A modifier counts once it is let go by itself. Escape cancels; the on-screen keyboard can still choose it.
     /// It listens until it has an answer or the recording ends, however long the person takes.
     func recordOneKey(onCancel: @escaping (MapperViewModel) -> Void, onKey: @escaping (MapperViewModel, String) -> Void) {
-        stopOneKeyRecording()
+        endOneKeyRecording()
         let id = UUID()
         oneKeyRecording = id
         let capture = recorder()
         var presses = SingleKeyCapture()
         let take: @MainActor (MapperViewModel, KeyPress) -> Void = { mapper, press in
-            // A key KeyPath has no name for is not an answer: saving one breaks the configuration.
             let written = mapper.convertSequenceToKanataFormat(KeySequence(keys: [press], captureMode: .single))
-            guard let key = KanataKeyConverter.knownKanataKey(written) else { return NSSound.beep() }
-            mapper.stopOneKeyRecording()
+            guard let key = KanataKeyConverter.knownKanataKey(written) else { return }
+            mapper.endOneKeyRecording()
             onKey(mapper, key)
         }
         // A key delivered after the recording ended belongs to nothing.
@@ -36,7 +35,7 @@ extension MapperViewModel {
                 switch presses.pressed(key) {
                 case .wait: break
                 case .cancel:
-                    stopOneKeyRecording()
+                    endOneKeyRecording()
                     onCancel(self)
                 case let .take(press): take(self, press)
                 }
@@ -44,7 +43,7 @@ extension MapperViewModel {
         }
     }
 
-    func stopOneKeyRecording() {
+    func endOneKeyRecording() {
         guard oneKeyRecording != nil else { return }
         oneKeyRecording = nil
         keyboardCapture?.stopCapture()
@@ -119,7 +118,7 @@ extension MapperViewModel {
         multiTapStopHandler?()
     }
 
-    func stopMultiTapSequenceCapture(finalize: Bool) {
+    private func stopMultiTapSequenceCapture(finalize: Bool) {
         if finalize {
             finalizeMultiTapSequence()
             return
@@ -135,14 +134,6 @@ extension MapperViewModel {
         multiTapCancelHandler = nil
         multiTapStopHandler = nil
         multiTapPendingSequence = nil
-    }
-
-    /// Throw away what a Hold, multi-tap or combo recording has so far. Only Escape and Cancel do that;
-    /// anything else that ends a recording calls `endRecordings`.
-    func stopAllRecording() {
-        stopOneKeyRecording()
-        stopMultiTapSequenceCapture(finalize: false)
-        advancedBehavior.stopAllRecording()
     }
 
     func startInputRecording() {
@@ -249,7 +240,7 @@ extension MapperViewModel {
 
     /// Choose a common output without entering keyboard recording.
     func selectOutputKeystroke(_ key: String) {
-        stopRecording(replacingOutput: true)
+        endRecordings(replacing: [.output])
         applyCapturedOutput(KeySequence(
             keys: [KeyPress(baseKey: key, modifiers: [], keyCode: 0)],
             captureMode: .single
@@ -324,20 +315,34 @@ extension MapperViewModel {
     /// What is being recorded belongs to the key, app, keyboard and layer it was begun on,
     /// so it ends, and is saved there, before any of them changes. Every recording ends by one rule:
     /// what was already typed is kept, and with nothing typed everything stays as it was.
-    func endRecordings() {
+    /// Name what is about to be replaced by another choice, and only that is dropped.
+    func endRecordings(replacing: Set<Recorded> = []) {
         guard isRecordingAnything else { return }
-        stopRecording()
-        endAddedBehaviorRecording()
-    }
-
-    func endAddedBehaviorRecording() {
-        guard advancedBehavior.isAnyRecording else { return }
-        stopMultiTapSequenceCapture(finalize: true)
-        stopAllRecording()
-    }
-
-    func stopRecording(replacingOutput: Bool = false) {
         cancelChange()
+        endKeyRecording(keepingOutput: !replacing.contains(.output))
+        endAddedBehaviorRecording(keeping: !replacing.contains(.addedBehavior))
+    }
+
+    /// Throw away what was typed. Only Escape and Cancel do that.
+    func cancelRecordings() {
+        guard isRecordingAnything else { return }
+        cancelChange()
+        endKeyRecording(keepingInput: false, keepingOutput: false)
+        endAddedBehaviorRecording(keeping: false)
+    }
+
+    enum Recorded { case output, addedBehavior }
+
+    /// Hold, a combo's output and the multi-taps.
+    private func endAddedBehaviorRecording(keeping: Bool) {
+        endOneKeyRecording()
+        stopMultiTapSequenceCapture(finalize: keeping)
+        advancedBehavior.clearRecordingFlags()
+    }
+
+    /// The input, the output and the Shift output.
+    private func endKeyRecording(keepingInput: Bool = true, keepingOutput: Bool) {
+        guard isRecordingInput || isRecordingOutput || isRecordingShiftedOutput else { return }
         finalizeTimer?.invalidate()
         finalizeTimer = nil
         keyboardCapture?.stopCapture()
@@ -345,42 +350,32 @@ extension MapperViewModel {
         let wasRecordingInput = isRecordingInput
         let wasRecordingOutput = isRecordingOutput
         let wasRecordingShiftedOutput = isRecordingShiftedOutput
-        // Recording clears the sequence first, so one present now was captured
-        // in this session; ending early (before the 0.8s finalize) must keep it.
-        let capturedOutput = (wasRecordingOutput && (outputSequence != nil || selectedSystemAction != nil))
-            || (wasRecordingShiftedOutput && shiftedOutputSequence != nil)
         isRecordingInput = false
         isRecordingOutput = false
         isRecordingShiftedOutput = false
 
-        if wasRecordingInput, inputSequence == nil, let savedInput {
+        // Recording clears these first, so one present now was typed in this recording.
+        let typedInput = keepingInput && inputSequence != nil
+        let typedOutput = keepingOutput && (outputSequence != nil || selectedSystemAction != nil)
+        let typedShiftedOutput = keepingOutput && shiftedOutputSequence != nil
+
+        if wasRecordingInput, !typedInput, let savedInput {
             (inputLabel, inputSequence, inputKeyCode) = savedInput
         }
-
-        // For output: restore saved state if nothing was captured during this recording session
-        if wasRecordingOutput, !capturedOutput {
-            // Restore previous output state
-            if let savedOutput {
-                output = savedOutput
-            } else {
-                // No saved state, default to "A"
-                outputLabel = "A"
-            }
+        if wasRecordingOutput, !typedOutput {
+            if let savedOutput { output = savedOutput } else { outputLabel = "A" }
         }
-
-        if wasRecordingShiftedOutput, shiftedOutputSequence == nil {
+        if wasRecordingShiftedOutput, !typedShiftedOutput {
             shiftedOutputLabel = savedShiftedOutputLabel
             shiftedOutputSequence = savedShiftedOutputSequence
         }
-
-        // Clear saved state
         savedOutput = nil
         savedShiftedOutputLabel = nil
         savedShiftedOutputSequence = nil
 
         statusMessage = nil
         if wasRecordingInput { showRecordedInput() }
-        if capturedOutput, !replacingOutput { autosaveCapturedMapping() }
+        if (wasRecordingOutput && typedOutput) || (wasRecordingShiftedOutput && typedShiftedOutput) { autosaveCapturedMapping() }
     }
 
     /// The one capture every recording uses. If it cannot start, whatever was recording ends and says why.
@@ -388,6 +383,8 @@ extension MapperViewModel {
     func recorder() -> KeyboardCapture {
         let capture = keyboardCapture ?? KeyboardCapture()
         keyboardCapture = capture
+        // A capture that is still running ignores a new one, so the new recording would wait for ever.
+        capture.stopCapture()
         capture.onFailure = { [weak self] reason in
             Task { @MainActor [weak self] in
                 self?.stopKeyCapture()
@@ -401,6 +398,7 @@ extension MapperViewModel {
     var isRecordingAnything: Bool {
         isRecordingInput || isRecordingOutput || isRecordingShiftedOutput
             || advancedBehavior.isAnyRecording || change != nil
+            || oneKeyRecording != nil || multiTapStopHandler != nil
     }
 
     /// End recording and wait until what was recorded is saved, and any recording begun meanwhile.

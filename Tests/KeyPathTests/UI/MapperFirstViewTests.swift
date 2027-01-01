@@ -426,7 +426,7 @@ final class MapperFirstViewTests: KeyPathTestCase {
         let endings: [(String, (MapperViewModel, KeyboardCapture) -> Void)] = [
             ("another app", { $1.appCameForward(1) }),
             ("another key", { vm, _ in vm.setInputFromKeyClick(keyCode: 5, inputLabel: "g", outputLabel: "g") }),
-            ("another layer", { vm, _ in vm.endRecordings(); vm.setLayer("nav") })
+            ("another layer", { vm, _ in vm.setLayer("nav") })
         ]
         let recordings: [(String, (MapperViewModel) -> Void, [KeyAction])] = [
             ("output", { $0.toggleOutputRecording() }, [.keystroke(key: "b")]),
@@ -448,6 +448,58 @@ final class MapperFirstViewTests: KeyPathTestCase {
                     XCTAssertEqual(manager.customRules.map(\.input), ["f"], "\(name), \(ending)")
                     XCTAssertEqual(actions("f"), expected, "\(name), \(ending)")
                 }
+            }
+        }
+    }
+
+    /// Every way of starting, while every other is under way: the first is kept, and the second listens.
+    func testStartingARecordingEndsTheOneBeforeIt() {
+        typealias Start = (name: String, start: (MapperViewModel) -> Void, isOn: (MapperViewModel) -> Bool)
+        let starts: [Start] = [
+            ("input", { $0.toggleInputRecording() }, { $0.isRecordingInput }),
+            ("output", { $0.toggleOutputRecording() }, { $0.isRecordingOutput }),
+            ("shift", { $0.toggleShiftedOutputRecording() }, { $0.isRecordingShiftedOutput }),
+            ("hold", { $0.startHoldCapture() }, { $0.isRecordingHold }),
+            ("double tap", { $0.toggleMultiTapRecording(for: 2) }, { $0.isRecordingDoubleTap }),
+            ("triple tap", { $0.toggleMultiTapRecording(for: 3) }, { $0.tapDanceSteps.first?.isRecording == true }),
+            ("combo", { $0.toggleComboOutputRecording() }, { $0.isRecordingComboOutput })
+        ]
+        for first in starts {
+            for second in starts where second.name != first.name {
+                let vm = MapperViewModel()
+                vm.setInputFromKeyClick(keyCode: 3, inputLabel: "f", outputLabel: "f")
+                let capture = KeyboardCapture()
+                vm.keyboardCapture = capture
+                defer { capture.stopCapture() }
+                first.start(vm)
+                XCTAssertTrue(first.isOn(vm), first.name)
+                second.start(vm)
+                XCTAssertEqual(starts.filter { $0.isOn(vm) }.map(\.name), [second.name], "\(second.name) after \(first.name)")
+                XCTAssertTrue(capture.isCapturing, "\(second.name) after \(first.name) listens")
+                vm.endRecordings()
+                XCTAssertFalse(vm.isRecordingAnything || capture.isCapturing, "\(second.name) after \(first.name)")
+            }
+        }
+    }
+
+    /// Escape and Cancel drop what was typed, for every kind of recording alike.
+    func testCancellingDropsWhatWasTyped() async throws {
+        try await withBridge {
+            for record in [{ $0.toggleOutputRecording() }, { $0.toggleMultiTapRecording(for: 2) }] as [(MapperViewModel) -> Void] {
+                try await start(with: [])
+                let (vm, _) = mapper(3, "f")
+                let capture = KeyboardCapture()
+                vm.keyboardCapture = capture
+                let before = vm.outputLabel
+                record(vm)
+                capture.processKeyPress(press("b", 11))
+                try await settle { vm.outputSequence?.keys.first?.baseKey == "b" || vm.doubleTapAction == "b" }
+                vm.cancelRecordings()
+                await drain(vm)
+                XCTAssertFalse(vm.isRecordingAnything || capture.isCapturing)
+                XCTAssertEqual(vm.outputLabel, before)
+                XCTAssertEqual(vm.doubleTapAction, "")
+                XCTAssertTrue(manager.customRules.isEmpty)
             }
         }
     }
@@ -680,7 +732,7 @@ final class MapperFirstViewTests: KeyPathTestCase {
         vm.output = .folder(path: "/tmp", name: "Folder")
         vm.startOutputRecording()
         XCTAssertNil(vm.selectedFolder)
-        vm.stopRecording()
+        vm.endRecordings()
         XCTAssertEqual(vm.selectedFolder?.path, "/tmp")
         XCTAssertEqual(vm.outputLabel, "Folder")
     }

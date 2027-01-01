@@ -3,6 +3,7 @@ import Carbon
 import Foundation
 import KeyPathCore
 import KeyPathPermissions
+import KeyPathRulesCore
 import Observation
 
 // Import the event processing infrastructure
@@ -296,8 +297,10 @@ public class KeyboardCapture {
         let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
         guard modifierForKeyCode(keyCode) != nil || keyCode == 57 else { return }
 
-        // flagsChanged fires for both press and release; only capture presses
-        if pressedModifierKeyCodes.contains(keyCode) {
+        // flagsChanged fires for both press and release; only capture presses.
+        // The flags say which, also for a key that was already held when recording began.
+        let isPress = Self.isDown(keyCode, flags: event.flags.rawValue) ?? !pressedModifierKeyCodes.contains(keyCode)
+        if !isPress {
             pressedModifierKeyCodes.remove(keyCode)
             // Delivered the way presses are, so it cannot overtake one.
             Task { @MainActor [weak self] in self?.onModifierReleased?(keyCode) }
@@ -404,7 +407,17 @@ public class KeyboardCapture {
         return mediaKeyMap[keyCode]
     }
 
+    /// Whether a rule can hold this key. Any other would be saved as text to type, or as another key.
+    static func canRecord(_ keyPress: KeyPress) -> Bool {
+        let written = KeyMappingFormatter.toKanataFormat(KeySequence(keys: [keyPress], captureMode: .single))
+        return KanataKeyConverter.knownKanataKey(written) != nil
+    }
+
     func processKeyPress(_ keyPress: KeyPress) {
+        guard Self.canRecord(keyPress) else {
+            if !TestEnvironment.isRunningTests { NSSound.beep() }
+            return
+        }
         if !isModifierOnlyKeyPress(keyPress) {
             removeModifierOnlyKeys(matching: keyPress.modifiers)
         }
@@ -468,6 +481,23 @@ public class KeyboardCapture {
                   let modifier = modifierForKey(keyPress.baseKey) else { return false }
             return modifiers.contains(modifier)
         }
+    }
+
+    /// Whether the event left this modifier pressed, or nil for a key that is not one, such as Caps Lock.
+    static func isDown(_ keyCode: Int64, flags: UInt64) -> Bool? {
+        // The shared flag, then the bits for this side and the other (`NX_DEVICE…KEYMASK`).
+        let bits: [Int64: (CGEventFlags, UInt64, UInt64)] = [
+            54: (.maskCommand, 0x10, 0x08), 55: (.maskCommand, 0x08, 0x10),
+            56: (.maskShift, 0x02, 0x04), 60: (.maskShift, 0x04, 0x02),
+            58: (.maskAlternate, 0x20, 0x40), 61: (.maskAlternate, 0x40, 0x20),
+            59: (.maskControl, 0x01, 0x2000), 62: (.maskControl, 0x2000, 0x01)
+        ]
+        guard let (shared, side, otherSide) = bits[keyCode] else { return nil }
+        guard flags & shared.rawValue != 0 else { return false }
+        // The shared flag stays set while the other side is held. Some synthesized
+        // events carry no side at all; the shared flag is all there is then.
+        let sides = flags & (side | otherSide)
+        return sides == 0 || sides & side != 0
     }
 
     private func modifierForKeyCode(_ keyCode: Int64) -> ModifierSet? {
@@ -551,9 +581,10 @@ public class KeyboardCapture {
 
         if let keyName = keyMap[keyCode] {
             return keyName
-        } else {
-            return "key\(keyCode)"
         }
+        // F17 to F19, Help, and the keys only ISO, Brazilian and Korean keyboards have.
+        let name = UInt16(exactly: keyCode).map { KanataKeyCodeMap.overlayName(for: $0) }
+        return name.flatMap { $0.hasPrefix("unknown") ? nil : $0 } ?? "key\(keyCode)"
     }
 
     /// Check permissions without prompting - using synchronous method to avoid deadlocks
