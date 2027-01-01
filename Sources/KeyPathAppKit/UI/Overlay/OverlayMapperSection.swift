@@ -280,7 +280,7 @@ struct OverlayMapperSection: View {
                             isError: viewModel.statusIsError,
                             practice: viewModel.isPracticing ? viewModel.tryIt : nil,
                             onTryIt: viewModel.isPracticing ? nil : viewModel.tryIt.map { tryIt in { viewModel.startPractice(tryIt) } },
-                            onUndo: viewModel.statusWaitsForAnswer && viewModel.statusOffersUndo ? viewModel.undoLastRemap : nil,
+                            onUndo: viewModel.statusUndo == nil ? nil : { viewModel.undoFromStatus() },
                             onDismiss: viewModel.statusWaitsForAnswer ? { viewModel.dismissStatus() } : nil
                         )
                         .id(Self.statusID)

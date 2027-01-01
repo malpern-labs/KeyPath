@@ -21,14 +21,16 @@ class MapperViewModel {
     var isRecordingOutput = false
     var isRecordingShiftedOutput = false
     var isSaving = false
+    /// The change being made in the first view, if one is.
+    var change: KeyChange?
     var statusMessage: String? {
         didSet {
+            if statusMessage != oldValue { statusUndo = nil }
             // Any newer message ends the one that was waiting, and its practice.
             guard statusMessage != lastingStatus else { return }
             lastingStatus = nil
             tryIt = nil
             isPracticing = false
-            statusOffersUndo = false
         }
     }
 
@@ -36,8 +38,9 @@ class MapperViewModel {
     private var statusDismissTask: Task<Void, Never>?
     /// The message that stays until it is answered, if one was shown.
     private var lastingStatus: String?
-    /// Undoes the newest change. Set by the overlay, which owns the undo history.
-    @ObservationIgnored var undoLastRemap: (() -> Void)?
+    /// Undoes the change just saved, until the message about it takes it. Set by the
+    /// overlay, which owns the undo history.
+    @ObservationIgnored var undoLastRemap: PendingUndo?
     /// Whether the message on screen waits for Undo or Dismiss. Any newer
     /// message replaces it, so Undo never belongs to an older change.
     var statusWaitsForAnswer: Bool {
@@ -48,8 +51,8 @@ class MapperViewModel {
     private(set) var tryIt: MapperTryIt?
     /// Whether the practice key is showing, rather than only offered.
     private(set) var isPracticing = false
-    /// Whether the message is about the newest change, so Undo belongs beside it.
-    private(set) var statusOffersUndo = false
+    /// Undoes the change the message is about, and no other.
+    private(set) var statusUndo: PendingUndo?
 
     var currentLayer: String = "base"
     var availableLayers: [String] = ["base", "nav"]
@@ -297,17 +300,11 @@ class MapperViewModel {
     @ObservationIgnored var originalLayer: String?
 
     /// State saved before starting output recording (for restore on cancel)
-    @ObservationIgnored var savedOutputLabel: String?
-    @ObservationIgnored var savedOutputSequence: KeySequence?
+    @ObservationIgnored var savedOutput: ChosenOutput?
     /// What a pack's key does, while one part of it is being changed.
     @ObservationIgnored var packAnswer: KeyAnswer?
-    @ObservationIgnored var singleKeyCapture = SingleKeyCapture()
-    /// The change began in the first view, which says it saved long enough to offer Undo.
-    @ObservationIgnored var isQuickChange = false
     @ObservationIgnored var savedShiftedOutputLabel: String?
     @ObservationIgnored var savedShiftedOutputSequence: KeySequence?
-    @ObservationIgnored var savedSelectedApp: AppLaunchInfo?
-    @ObservationIgnored var savedSelectedSystemAction: SystemActionInfo?
     @ObservationIgnored var savedMacroBehavior: MacroBehavior?
 
     /// Delay before finalizing a sequence capture (allows for multi-key sequences)
@@ -322,16 +319,28 @@ class MapperViewModel {
         statusIsError = false
         self.tryIt = tryIt
         isPracticing = false
-        statusOffersUndo = true
+        statusUndo = takeUndo()
     }
 
     /// Show the practice key in place of the message. Undo stays when the practice
     /// is for the change just saved.
     func startPractice(_ practice: MapperTryIt) {
-        let isNewest = statusWaitsForAnswer && tryIt == practice && statusOffersUndo
+        let undo = statusWaitsForAnswer && tryIt == practice ? statusUndo : nil
+        undoLastRemap = undo
         showLastingStatus(practice.instruction, tryIt: practice)
         isPracticing = true
-        statusOffersUndo = isNewest
+    }
+
+    private func takeUndo() -> PendingUndo? {
+        defer { undoLastRemap = nil }
+        return undoLastRemap
+    }
+
+    /// The message goes at once, so a second click has nothing to undo.
+    func undoFromStatus() {
+        let undo = statusUndo
+        dismissStatus()
+        undo?.perform()
     }
 
     func dismissStatus() {
@@ -344,7 +353,8 @@ class MapperViewModel {
         dismissStatus()
         statusMessage = message
         statusIsError = false
-        statusOffersUndo = offersUndo
+        let undo = takeUndo()
+        statusUndo = offersUndo ? undo : nil
         statusDismissTask = Task { @MainActor in
             try? await Task.sleep(for: duration)
             // A refusal shown meanwhile keeps its own time on screen.
@@ -479,5 +489,25 @@ class MapperViewModel {
                 self?.isRecordingComboOutput = false
             }
         }
+    }
+}
+
+/// One saved change that can be undone once, from its message or the Edit menu.
+@MainActor
+final class PendingUndo {
+    private var action: (() -> Void)?
+    /// Takes it off the undo history.
+    var willPerform: ((PendingUndo) -> Void)?
+
+    init(_ action: @escaping () -> Void) {
+        self.action = action
+    }
+
+    func perform() {
+        let action = action
+        self.action = nil
+        guard let action else { return }
+        willPerform?(self)
+        action()
     }
 }

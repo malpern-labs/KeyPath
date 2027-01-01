@@ -69,6 +69,8 @@ extension MapperViewModel {
         }
         if let selectedApp { return selectedApp.kanataOutput }
         if let selectedSystemAction { return selectedSystemAction.kanataOutput }
+        if let selectedFolder { return KeyAction.openFolder(path: selectedFolder.path, name: selectedFolder.name).kanataOutput }
+        if let selectedScript { return KeyAction.runScript(path: selectedScript.path, name: selectedScript.name).kanataOutput }
         return selectedURL.map { KeyAction.openURL($0).kanataOutput }
     }
 
@@ -141,32 +143,13 @@ extension MapperViewModel {
         advancedBehavior.comboKeys = []
         advancedBehavior.comboOutput = ""
         packAnswer = nil
-        isQuickChange = false
         loadBehaviorFromExistingRule(kanataManager: kanataManager)
     }
 
-    /// Start a change from what the key does now: nothing, the person's rule, or a pack's
-    /// tap and hold, so that changing one part keeps the other.
-    func startChange(from answer: KeyAnswer?, kanataManager: RuntimeCoordinator) {
-        stopRecording()
-        stopAllRecording()
-        EditorBehavior().apply(to: advancedBehavior)
-        advancedBehavior.macroBehavior = nil
-        advancedBehavior.comboKeys = []
-        advancedBehavior.comboOutput = ""
-        packAnswer = nil
-        isQuickChange = true
-        selectedAppCondition = nil
-        selectedDeviceCondition = nil
-        switch answer?.source {
-        case nil:
-            clearShiftedOutput()
-        case .rule:
-            loadBehaviorFromExistingRule(kanataManager: kanataManager)
-        case .collection:
-            packAnswer = answer
-            if let behavior = answer?.behavior { load(behavior, for: currentInputKanataString() ?? "") }
-        }
+    /// Show a pack's tap and hold, so that a change to one keeps the other.
+    func showPack(_ answer: KeyAnswer?) {
+        packAnswer = answer
+        if let behavior = answer?.behavior { load(behavior, for: currentInputKanataString() ?? "") }
     }
 
     /// The key's tap and hold before this change: the person's rule, or the pack's.
@@ -181,7 +164,7 @@ extension MapperViewModel {
         String(localized: "Remove the higher tap count first.")
     }
 
-    private func refuse(_ message: String) {
+    func refuse(_ message: String) {
         statusMessage = message
         statusIsError = true
     }

@@ -3,14 +3,9 @@ import KeyPathCore
 import KeyPathRulesCore
 import SwiftUI
 
-/// Where the Mapper is: what the key does, waiting for what it should do, or every control.
+/// Where the Mapper is: what the key does and what it could do, or every control.
 enum MapperStep: Equatable {
-    enum Wait: Equatable {
-        case key, shortcut, hold
-    }
-
     case start
-    case waiting(Wait)
     case moreChoices
 }
 
@@ -19,7 +14,7 @@ extension OverlayMapperSection {
         KeyMappingFormatter.layerFromString(viewModel.currentLayer)
     }
 
-    private var selectedKeyName: String? {
+    var selectedKeyName: String? {
         let name = viewModel.inputKeyCode.map { OverlayKeyboardView.keyCodeToKanataName($0) } ?? viewModel.currentInputKanataString()
         return name.flatMap { $0.isEmpty ? nil : $0 }
     }
@@ -35,12 +30,16 @@ extension OverlayMapperSection {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    switch mapperStep {
-                    case let .waiting(wait): waitingView(wait)
-                    default:
-                        if let answer = keyAnswer { answerView(answer) } else { questionView }
+                    if let change = viewModel.change, change.listens {
+                        waitingView(change)
+                    } else if let answer = keyAnswer {
+                        answerView(answer)
+                    } else {
+                        questionView
                     }
                 }
+                .disabled(viewModel.isSaving)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: viewModel.change?.id)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
                 .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -52,7 +51,7 @@ extension OverlayMapperSection {
                 isError: viewModel.statusIsError,
                 practice: viewModel.isPracticing ? viewModel.tryIt : nil,
                 onTryIt: viewModel.isPracticing ? nil : viewModel.tryIt.map { tryIt in { viewModel.startPractice(tryIt) } },
-                onUndo: viewModel.statusOffersUndo ? viewModel.undoLastRemap : nil,
+                onUndo: viewModel.statusUndo == nil ? nil : { viewModel.undoFromStatus() },
                 onDismiss: viewModel.statusWaitsForAnswer ? { viewModel.dismissStatus() } : nil
             )
             .padding(.bottom, 8)
@@ -75,11 +74,11 @@ extension OverlayMapperSection {
                     .accessibilityAddTraits(.isHeader)
             }
             .padding(.bottom, 8)
-            MapperChoiceRow(title: String(localized: "Type another key"), icon: "keyboard", identifier: "type-key") { wait(for: .key) }
-            MapperChoiceRow(title: String(localized: "Press a shortcut"), icon: "command", identifier: "shortcut") { wait(for: .shortcut) }
-            MapperChoiceRow(title: String(localized: "Open an app"), icon: "square.grid.2x2", identifier: "open-app") { chooseApp() }
+            MapperChoiceRow(title: String(localized: "Type another key"), icon: "keyboard", identifier: "type-key") { start(.key) }
+            MapperChoiceRow(title: String(localized: "Press a shortcut"), icon: "command", identifier: "shortcut") { start(.shortcut) }
+            MapperChoiceRow(title: String(localized: "Open an app"), icon: "square.grid.2x2", identifier: "open-app") { start(.app) }
             MapperChoiceRow(title: String(localized: "Something different when held"), icon: "hand.point.down", identifier: "hold") {
-                wait(for: .hold)
+                start(.hold)
             }
             moreChoicesRow
         }
@@ -95,24 +94,24 @@ extension OverlayMapperSection {
 
     // MARK: - Waiting for a key
 
-    private func waitingView(_ wait: MapperStep.Wait) -> some View {
+    private func waitingView(_ change: KeyChange) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
-                MapperSmallKeycap(label: keycapLabel)
+                MapperSmallKeycap(label: MapperKeycapView.keycapWord(change.keyLabel))
                 Image(systemName: "arrow.right").foregroundStyle(.secondary).accessibilityHidden(true)
                 MapperSmallKeycap(label: "?", isWaiting: true).accessibilityHidden(true)
             }
             .padding(.bottom, 12)
-            Text(waitingTitle(wait))
+            Text(waitingTitle(change.ask))
                 .font(.system(size: 14, weight: .medium))
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.bottom, 4)
-            if wait != .shortcut {
+            if change.ask != .shortcut {
                 Text("Or click it on the keyboard")
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
             }
-            Button(String(localized: "Cancel")) { cancelWaiting() }
+            Button(String(localized: "Cancel")) { viewModel.cancelChange() }
                 .buttonStyle(.plain)
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
@@ -122,9 +121,9 @@ extension OverlayMapperSection {
         .accessibilityElement(children: .contain)
     }
 
-    private func waitingTitle(_ wait: MapperStep.Wait) -> String {
-        switch wait {
-        case .key: String(localized: "Press the key you want")
+    private func waitingTitle(_ ask: KeyChange.Ask) -> String {
+        switch ask {
+        case .key, .app: String(localized: "Press the key you want")
         case .shortcut: String(localized: "Press the shortcut you want")
         case .hold: String(localized: "Press what you want when it's held")
         }
@@ -205,48 +204,30 @@ extension OverlayMapperSection {
 
     /// Every control, showing what is saved rather than a change that was not finished.
     private func openMoreChoices() {
-        if let manager = kanataViewModel?.underlyingManager { viewModel.reloadStoredBehavior(kanataManager: manager) }
+        showWhatIsSaved()
         go(to: .moreChoices)
     }
 
     /// The first view is about the key everywhere, so a choice of app or keyboard ends here.
     func leaveMoreChoices() {
-        viewModel.selectedAppCondition = nil
-        viewModel.selectedDeviceCondition = nil
+        cancelAllRecording()
+        showWhatIsSaved()
         go(to: .start)
     }
 
-    private func prepareChange() -> Bool {
-        guard let manager = kanataViewModel?.underlyingManager else { return false }
-        viewModel.dismissStatus()
+    private func start(_ ask: KeyChange.Ask) {
+        guard let key = selectedKeyName, !isTurningOff else { return }
         selectBehavior(.tap)
-        viewModel.startChange(from: keyAnswer, kanataManager: manager)
-        return true
-    }
-
-    private func wait(for wait: MapperStep.Wait) {
-        guard prepareChange() else { return }
-        go(to: .waiting(wait))
-        if wait == .hold { viewModel.startHoldCapture() } else { viewModel.startOutputRecording(single: true) }
-    }
-
-    private func chooseApp() {
-        guard prepareChange() else { return }
-        viewModel.outputPickerTarget = .tap
+        viewModel.startChange(ask, of: keyAnswer, key: key, layer: mapperLayer)
+        guard ask == .app, viewModel.change != nil else { return }
         outputPickerStartPage = .launchApps
         isSystemActionPickerOpen = true
     }
 
-    private func cancelWaiting() {
-        cancelAllRecording()
-        if let manager = kanataViewModel?.underlyingManager { viewModel.reloadStoredBehavior(kanataManager: manager) }
-        go(to: .start)
-    }
-
     private func change(_ trigger: KeyAnswer.Trigger) {
         switch trigger {
-        case .tap: wait(for: .key)
-        case .hold: wait(for: .hold)
+        case .tap: start(.key)
+        case .hold: start(.hold)
         case let .repeatedTap(count):
             openMoreChoices()
             selectBehavior(.multiTap(count))
@@ -256,15 +237,15 @@ extension OverlayMapperSection {
         }
     }
 
+    func finish(_ change: KeyChange, doing action: String) {
+        isSystemActionPickerOpen = false
+        Task { await viewModel.finish(change, doing: KanataBehaviorRenderer.parseActionString(action)) }
+    }
+
     /// While waiting, a click on the on-screen keyboard answers instead of selecting another key.
     func answerWaiting(withClicked key: String) -> Bool {
-        guard case let .waiting(wait) = mapperStep, !key.isEmpty else { return false }
-        if wait == .hold {
-            viewModel.setAddedAction(key, for: .hold)
-        } else {
-            viewModel.selectOutputKeystroke(key)
-        }
-        go(to: .start)
+        guard let change = viewModel.change, change.listens, !key.isEmpty else { return false }
+        finish(change, doing: key)
         onKeySelected?(viewModel.inputKeyCode)
         return true
     }
@@ -278,6 +259,7 @@ extension OverlayMapperSection {
         let done = name.map { String(localized: "\($0) is off") } ?? String(localized: "Turned off")
         isTurningOff = true
         viewModel.dismissStatus()
+        viewModel.undoLastRemap = nil
         Task {
             defer { isTurningOff = false }
             let outcome = await manager.rulesManager.turnOffKey(key, layer: layer, expecting: answer)
@@ -290,12 +272,16 @@ extension OverlayMapperSection {
                 if isStillSelected { viewModel.showLastingStatus(done) }
             case .turnedOff:
                 if isStillSelected { viewModel.showTransientStatus(done) }
-            case .changed:
+            case .cancelled:
+                break
+            case .changed where isStillSelected:
                 viewModel.statusMessage = String(localized: "This key changed while you were looking. Check it and try again.")
                 viewModel.statusIsError = true
-            case .failed:
+            case .failed where isStillSelected:
                 viewModel.statusMessage = String(localized: "Could not turn it off. Nothing was changed.")
                 viewModel.statusIsError = true
+            case .changed, .failed:
+                AppLogger.shared.log("🚫 [OverlayMapper] Turn off did not finish, and another key is selected now")
             }
         }
     }

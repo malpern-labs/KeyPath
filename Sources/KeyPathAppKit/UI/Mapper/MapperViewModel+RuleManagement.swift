@@ -31,17 +31,16 @@ extension MapperViewModel {
     /// Why a key set to type itself is not saved, or nil when saving it matters:
     /// another layer falls through to Base or blocks the key, and a saved rule
     /// makes the key do something else.
-    func identityRefusal(input: String, kanataManager: RuntimeCoordinator) -> String? {
-        let layer = layerFromString(currentLayer)
+    static func identityRefusal(input: String, layer: RuleCollectionLayer, hasRule: Bool, rules: RuleCollectionsManager) -> String? {
         // Saving over a pack's key turns the whole pack off, so don't do it for this.
-        let packUsesKey = kanataManager.rulesManager.ruleCollections.contains { pack in
+        let packUsesKey = rules.ruleCollections.contains { pack in
             pack.isEnabled && pack.targetLayer == layer && KanataConfiguration.effectiveMappings(for: pack)
                 .contains { KanataKeyConverter.isSameKey($0.input, input) }
         }
         if packUsesKey {
             return String(localized: "This action comes from a pack. Change it in the pack's settings.")
         }
-        guard layer == .base, storedRule(kanataManager: kanataManager)?.isEnabled != true else { return nil }
+        guard layer == .base, !hasRule else { return nil }
         return String(localized: "Nothing to save - input and output are the same")
     }
 
@@ -69,7 +68,10 @@ extension MapperViewModel {
            !hasAdvancedBehavior,
            !hasShiftedOutput,
            !hasDeviceCondition,
-           let refusal = identityRefusal(input: inputKey, kanataManager: kanataManager)
+           let refusal = Self.identityRefusal(
+               input: inputKey, layer: layerFromString(currentLayer),
+               hasRule: storedRule(kanataManager: kanataManager)?.isEnabled == true, rules: kanataManager.rulesManager
+           )
         {
             AppLogger.shared.pressedKey("🚫 [MapperViewModel] Save declined: '\(inputKey)' maps to itself")
             statusMessage = refusal
@@ -214,7 +216,7 @@ extension MapperViewModel {
         let ruleBefore = storedRule(kanataManager: kanataManager)
         let editedKey = inputKeyCode
         let editedLayer = currentLayer
-        let (customRuleSaved, turnedOff, canUndo) = await commit(customRule, from: inputSeq, kanataManager: kanataManager)
+        let (customRuleSaved, turnedOff) = await commit(customRule, from: inputSeq, kanataManager: kanataManager)
         AppLogger.shared.log("💾 [MapperViewModel] saveCustomRule returned: \(customRuleSaved)")
 
         if customRuleSaved {
@@ -228,9 +230,9 @@ extension MapperViewModel {
             if !turnedOff.isEmpty {
                 showSaved(Self.savedMessage(turningOff: turnedOff), offering: tryIt, needsAnswer: true)
             } else if let note = review.notes.first {
-                showSaved(String(localized: "✓ Saved. \(note)"), offering: tryIt, duration: .seconds(6), canUndo: canUndo)
+                showSaved(String(localized: "✓ Saved. \(note)"), offering: tryIt, duration: .seconds(6))
             } else {
-                showSaved(String(localized: "✓ Saved"), offering: tryIt, canUndo: canUndo)
+                showSaved(String(localized: "✓ Saved"), offering: tryIt)
             }
             AppLogger.shared.pressedKey("✅ [MapperViewModel] Saved mapping: \(inputSeq.displayString) → \(outputKanata) [layer: \(currentLayer)] (ruleID: \(customRule.id))")
         } else {
@@ -247,39 +249,34 @@ extension MapperViewModel {
     /// one that cannot is turned off, and is named in the result.
     func commit(
         _ rule: CustomRule, from input: KeySequence, kanataManager: RuntimeCoordinator
-    ) async -> (saved: Bool, turnedOff: [String], canUndo: Bool) {
+    ) async -> (saved: Bool, turnedOff: [String]) {
         let changing = packAnswer
         let packsBefore = kanataManager.rulesManager.ruleCollections.filter(\.isEnabled)
         let saved: Bool
-        var canUndo = false
+        undoLastRemap = nil
         if let onRemapApplied, let inputKeyCode, input.keys.count == 1, !advancedBehavior.hasValidCombo {
             let result = await kanataManager.rulesManager.saveRemap(rule)
             kanataManager.refreshRuleMappings()
             saved = result.saved
             if saved { SoundManager.shared.playGlassSound() }
-            if let undo = result.undo {
-                onRemapApplied(inputKeyCode, rule.targetLayer.kanataName, undo)
-                canUndo = true
-            }
+            if let undo = result.undo { onRemapApplied(inputKeyCode, rule.targetLayer.kanataName, undo) }
         } else {
             saved = await kanataManager.saveCustomRule(rule, skipReload: false, autoResolveConflicts: true)
         }
         // Another key's change may have begun while this one was saving.
         if saved, packAnswer == changing { packAnswer = nil }
         let packsOn = Set(kanataManager.rulesManager.ruleCollections.filter(\.isEnabled).map(\.id))
-        return (saved, saved ? packsBefore.filter { !packsOn.contains($0.id) }.map(\.name) : [], canUndo)
+        return (saved, saved ? packsBefore.filter { !packsOn.contains($0.id) }.map(\.name) : [])
     }
 
-    private static func savedMessage(turningOff names: [String]) -> String {
+    static func savedMessage(turningOff names: [String]) -> String {
         let names = names.formatted(.list(type: .and))
         return String(localized: "✓ Saved. Turned off because it uses the same key: \(names)")
     }
 
-    func showSaved(turningOff names: [String], canUndo: Bool) {
+    func showSaved(turningOff names: [String]) {
         statusIsError = false
-        if names.isEmpty, canUndo, isQuickChange {
-            showSaved(String(localized: "✓ Saved"), offering: nil, canUndo: true)
-        } else if names.isEmpty {
+        if names.isEmpty {
             statusMessage = String(localized: "✓ Saved")
         } else {
             showSaved(Self.savedMessage(turningOff: names), offering: nil, needsAnswer: true)

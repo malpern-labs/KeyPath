@@ -8,6 +8,8 @@ extension RuleCollectionsManager {
         case turnedOff(RemapUndo?)
         /// Something else changed what the key does since the person looked.
         case changed
+        /// The person kept it on when told what needs it.
+        case cancelled
         case failed
     }
 
@@ -23,7 +25,7 @@ extension RuleCollectionsManager {
             switch shown.reach {
             case let .rule(id):
                 guard let index = customRules.firstIndex(where: { $0.id == id }) else { return .changed }
-                guard await confirmedDisableOfProvider(id: id, name: customRules[index].displayTitle) else { return .failed }
+                guard await confirmedDisableOfProvider(id: id, name: customRules[index].displayTitle) else { return .cancelled }
                 customRules[index].isEnabled = false
                 refreshLayerIndicatorState()
                 result = await commitRuleMutationResult(snapshot: before, resolvesMappingConflicts: false, mutationPermit: permit)
@@ -34,16 +36,20 @@ extension RuleCollectionsManager {
                 result = await commitRuleMutationResult(snapshot: before, resolvesMappingConflicts: false, mutationPermit: permit)
             case let .collection(id):
                 do {
-                    guard let collection = ruleCollections.first(where: { $0.id == id }),
-                          await confirmedDisableOfProvider(id: id, name: collection.name) else { return .failed }
+                    guard let collection = ruleCollections.first(where: { $0.id == id }) else { return .changed }
+                    guard await confirmedDisableOfProvider(id: id, name: collection.name) else { return .cancelled }
                     if let owner = try await installedPackTracker.ownerForMutation(id) {
-                        return try await turnOffPack(owner, before: before, permit: permit)
+                        return try await Self.$confirmedProvider.withValue(id) {
+                            try await turnOffPack(owner, before: before, permit: permit)
+                        }
                     }
                 } catch {
                     AppLogger.shared.error("❌ [RuleCollections] Could not turn off a pack: \(error.localizedDescription)")
                     return .failed
                 }
-                result = await toggleCollectionResult(id: id, isEnabled: false, mutationPermit: permit)
+                result = await Self.$confirmedProvider.withValue(id) {
+                    await toggleCollectionResult(id: id, isEnabled: false, mutationPermit: permit)
+                }
             }
             let outcome = await remapSaveOutcome(before: before, result: result)
             guard outcome.saved else { return .failed }

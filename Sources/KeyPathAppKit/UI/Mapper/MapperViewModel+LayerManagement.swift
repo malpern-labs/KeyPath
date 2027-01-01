@@ -148,13 +148,13 @@ extension MapperViewModel {
             customRule.action = .keystroke(key: inputKanata)
         }
 
-        let (success, turnedOff, canUndo) = await commit(customRule, from: inputSeq, kanataManager: kanataManager)
+        let (success, turnedOff) = await commit(customRule, from: inputSeq, kanataManager: kanataManager)
         AppLogger.shared.log("🚀 [MapperViewModel] saveCustomRule returned: \(success)")
 
         if success {
             lastSavedRuleID = customRule.id
             // Note: .kanataConfigChanged notification is posted by onRulesChanged callback
-            showSaved(turningOff: turnedOff, canUndo: canUndo)
+            showSaved(turningOff: turnedOff)
             AppLogger.shared.pressedKey("✅ [MapperViewModel] Saved app launch: \(inputSeq.displayString) → launch:\(app.name) [layer: \(currentLayer)]")
         } else {
             statusMessage = String(localized: "Failed to save")
@@ -244,13 +244,13 @@ extension MapperViewModel {
             customRule.action = .keystroke(key: inputKanata)
         }
 
-        let (success, turnedOff, canUndo) = await commit(customRule, from: inputSeq, kanataManager: kanataManager)
+        let (success, turnedOff) = await commit(customRule, from: inputSeq, kanataManager: kanataManager)
         AppLogger.shared.log("⚙️ [MapperViewModel] saveCustomRule returned: \(success)")
 
         if success {
             lastSavedRuleID = customRule.id
             // Note: .kanataConfigChanged notification is posted by onRulesChanged callback
-            showSaved(turningOff: turnedOff, canUndo: canUndo)
+            showSaved(turningOff: turnedOff)
             AppLogger.shared.pressedKey("✅ [MapperViewModel] Saved system action: \(inputSeq.displayString) → \(action.name) [layer: \(currentLayer)]")
         } else {
             statusMessage = String(localized: "Failed to save")
@@ -352,12 +352,12 @@ extension MapperViewModel {
             customRule.action = .keystroke(key: inputKanata)
         }
 
-        let (success, turnedOff, canUndo) = await commit(customRule, from: inputSeq, kanataManager: kanataManager)
+        let (success, turnedOff) = await commit(customRule, from: inputSeq, kanataManager: kanataManager)
         AppLogger.shared.log("🌐 [MapperViewModel] saveCustomRule returned: \(success)")
 
         if success {
             lastSavedRuleID = customRule.id
-            showSaved(turningOff: turnedOff, canUndo: canUndo)
+            showSaved(turningOff: turnedOff)
             AppLogger.shared.pressedKey("✅ [MapperViewModel] Saved URL mapping: \(inputSeq.displayString) → open:\(url) [layer: \(currentLayer)]")
 
             // Trigger favicon fetch (fire-and-forget)
@@ -426,11 +426,11 @@ extension MapperViewModel {
             customRule.action = .keystroke(key: inputKanata)
         }
 
-        let (success, turnedOff, canUndo) = await commit(customRule, from: inputSeq, kanataManager: kanataManager)
+        let (success, turnedOff) = await commit(customRule, from: inputSeq, kanataManager: kanataManager)
 
         if success {
             lastSavedRuleID = customRule.id
-            showSaved(turningOff: turnedOff, canUndo: canUndo)
+            showSaved(turningOff: turnedOff)
             AppLogger.shared.pressedKey("✅ [MapperViewModel] Saved folder mapping: \(inputSeq.displayString) → open:\(folder.path)")
         } else {
             statusMessage = String(localized: "Failed to save")
@@ -509,11 +509,11 @@ extension MapperViewModel {
             customRule.action = .keystroke(key: inputKanata)
         }
 
-        let (success, turnedOff, canUndo) = await commit(customRule, from: inputSeq, kanataManager: kanataManager)
+        let (success, turnedOff) = await commit(customRule, from: inputSeq, kanataManager: kanataManager)
 
         if success {
             lastSavedRuleID = customRule.id
-            showSaved(turningOff: turnedOff, canUndo: canUndo)
+            showSaved(turningOff: turnedOff)
             AppLogger.shared.pressedKey("✅ [MapperViewModel] Saved script mapping: \(inputSeq.displayString) → run:\(script.path)")
         } else {
             statusMessage = String(localized: "Failed to save")

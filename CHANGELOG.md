@@ -28,6 +28,10 @@ Versioning once public release tags are established.
 - **Logs no longer name keys you pressed** unless Debug Logging is on. A report
   about a stuck key named the keys that were held, and recording a shortcut wrote
   its keys to the log even if you didn't save it.
+- **A new key replaces what the key did before.** In the Mapper, recording a key for
+  one that opened a website, folder or script could save the old action again.
+- **Undo in the Mapper undoes the change its message is about**, once, even if you have
+  changed something else since.
 - **A layer that has only your own rules shows up everywhere.** It was missing
   from the on-screen keyboard's layer menu, the home row layer choices and the
   names that Tab completes in Terminal. The on-screen keyboard's preview in

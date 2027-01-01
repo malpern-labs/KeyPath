@@ -259,6 +259,10 @@ extension OverlayMapperSection {
     /// Give a picked action to the added row the picker was opened for.
     /// Returns false when that row is Tap, which has its own save paths.
     func applyToAddedRow(_ action: String) -> Bool {
+        if let change = viewModel.change {
+            finish(change, doing: action)
+            return true
+        }
         let kind = viewModel.outputPickerTarget
         guard let behavior = kind.addedBehavior else { return false }
         isSystemActionPickerOpen = false

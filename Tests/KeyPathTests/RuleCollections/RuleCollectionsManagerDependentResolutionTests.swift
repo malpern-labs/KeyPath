@@ -59,6 +59,41 @@ final class RuleCollectionsManagerDependentResolutionTests: XCTestCase {
         ])
     }
 
+    /// The Mapper's Turn off: keeping the rule on is an answer, not a failure, and it is asked once.
+    func testTurningOffAKeyAsksOnce() async throws {
+        let manager = try makeManager()
+        let provider = layerContentProvider(id: uuid(1), name: "Function", enabled: true)
+        manager.ruleCollections = [provider, homeRowToggles(
+            id: uuid(2), name: "Home Row Layer Toggles", enabled: true, assignments: ["a": "fun"]
+        )]
+        try await manager.configurationService.saveRuleState(
+            ruleCollections: manager.ruleCollections, customRules: [],
+            collectionStore: manager.ruleCollectionStore, customStore: manager.customRulesStore
+        )
+        let key = try XCTUnwrap(provider.mappings.first?.input)
+        func answer() -> KeyAnswer? {
+            SavedRules(collections: manager.ruleCollections, customRules: []).answer(for: key, layer: provider.targetLayer)
+        }
+        let shown = try XCTUnwrap(answer())
+        XCTAssertEqual(shown.reach, .collection(provider.id))
+        var asked = 0
+        var choice: RuleDependentResolutionChoice?
+        manager.onDependentResolution = { _ in
+            asked += 1
+            return choice
+        }
+
+        let kept = await manager.turnOffKey(key, layer: provider.targetLayer, expecting: shown)
+        guard case .cancelled = kept else { return XCTFail("\(kept)") }
+        XCTAssertEqual(asked, 1)
+        XCTAssertEqual(answer(), shown)
+
+        choice = .disableAnyway
+        let off = await manager.turnOffKey(key, layer: provider.targetLayer, expecting: shown)
+        guard case .turnedOff = off else { return XCTFail("\(off)") }
+        XCTAssertEqual(asked, 2, "one question for each try")
+    }
+
     func testDisableAnywayAppliesOnlyProviderDisableOnce() async throws {
         let manager = try makeManager()
         let provider = layerContentProvider(

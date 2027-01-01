@@ -271,23 +271,15 @@ extension MapperViewModel {
         startCapture(target: .input)
     }
 
-    /// With `single`, the first key or shortcut is saved at once instead of waiting for more.
-    func startOutputRecording(single: Bool = false) {
-        // Save current output state before recording (for restore on cancel)
-        savedOutputLabel = outputLabel
-        savedOutputSequence = outputSequence
-        savedSelectedApp = selectedApp
-        savedSelectedSystemAction = selectedSystemAction
+    func startOutputRecording() {
+        // Put back if nothing is captured. What is captured replaces all of it.
+        savedOutput = ChosenOutput(self)
+        ChosenOutput(label: "...").apply(to: self)
 
         isRecordingOutput = true
-        outputSequence = nil
-        outputLabel = "..."
-        // Clear system action/app so keycap shows recording state
-        selectedSystemAction = nil
-        selectedApp = nil
-        statusMessage = single ? nil : String(localized: "Press keys (sequence supported)")
+        statusMessage = String(localized: "Press keys (sequence supported)")
         statusIsError = false
-        if single { startSingleCapture() } else { startCapture(target: .output) }
+        startCapture(target: .output)
     }
 
     func startShiftedOutputRecording() {
@@ -306,34 +298,6 @@ extension MapperViewModel {
         statusMessage = String(localized: "Press keys for Shift output")
         statusIsError = false
         startCapture(target: .shiftedOutput)
-    }
-
-    /// Take the first key or shortcut and save it. Escape cancels; the on-screen keyboard can still choose it.
-    private func startSingleCapture() {
-        let capture = keyboardCapture ?? KeyboardCapture()
-        keyboardCapture = capture
-        singleKeyCapture = SingleKeyCapture()
-        // A key delivered after the capture ended belongs to nothing.
-        let take: @MainActor (MapperViewModel, KeyPress) -> Void = { viewModel, key in
-            viewModel.applyCapturedOutput(KeySequence(keys: [key], captureMode: .single))
-            viewModel.finalizeCapture()
-        }
-        capture.onModifierReleased = { [weak self] keyCode in
-            Task { @MainActor [weak self] in
-                guard let self, isRecordingOutput, let key = singleKeyCapture.released(keyCode) else { return }
-                take(self, key)
-            }
-        }
-        capture.startSequenceCapture(mode: .sequence) { [weak self] sequence in
-            Task { @MainActor [weak self] in
-                guard let self, isRecordingOutput, let key = sequence.keys.last else { return }
-                switch singleKeyCapture.pressed(key) {
-                case .wait: break
-                case .cancel: stopRecording()
-                case let .take(key): take(self, key)
-                }
-            }
-        }
     }
 
     private func isRecording(_ target: CaptureTarget) -> Bool {
@@ -513,12 +477,7 @@ extension MapperViewModel {
     /// Choose a common output without entering keyboard recording.
     func selectOutputKeystroke(_ key: String) {
         stopRecording(replacingOutput: true)
-        selectedApp = nil
-        selectedSystemAction = nil
-        selectedURL = nil
-        selectedFolder = nil
-        selectedScript = nil
-        selectedLayerOutput = nil
+        ChosenOutput(label: outputLabel).apply(to: self)
         applyCapturedOutput(KeySequence(
             keys: [KeyPress(baseKey: key, modifiers: [], keyCode: 0)],
             captureMode: .single
@@ -581,6 +540,7 @@ extension MapperViewModel {
     }
 
     func stopRecording(replacingOutput: Bool = false) {
+        cancelChange()
         finalizeTimer?.invalidate()
         finalizeTimer = nil
         keyboardCapture?.stopCapture()
@@ -606,11 +566,8 @@ extension MapperViewModel {
         // For output: restore saved state if nothing was captured during this recording session
         if wasRecordingOutput, !capturedOutput {
             // Restore previous output state
-            if let savedLabel = savedOutputLabel {
-                outputLabel = savedLabel
-                outputSequence = savedOutputSequence
-                selectedApp = savedSelectedApp
-                selectedSystemAction = savedSelectedSystemAction
+            if let savedOutput {
+                savedOutput.apply(to: self)
             } else {
                 // No saved state, default to "A"
                 outputLabel = "A"
@@ -623,12 +580,9 @@ extension MapperViewModel {
         }
 
         // Clear saved state
-        savedOutputLabel = nil
-        savedOutputSequence = nil
+        savedOutput = nil
         savedShiftedOutputLabel = nil
         savedShiftedOutputSequence = nil
-        savedSelectedApp = nil
-        savedSelectedSystemAction = nil
 
         if wasRecordingMacro {
             if macroBehavior == nil || macroBehavior?.effectiveOutputs.isEmpty == true {
@@ -645,5 +599,49 @@ extension MapperViewModel {
         stopRecording()
         if advancedBehavior.isAnyRecording { stopAllRecording() }
         keyboardCapture = nil
+    }
+}
+
+/// The one thing a tap does, whatever kind it is. Changed as a whole, so that
+/// what was chosen before is never saved in place of what was chosen last.
+@MainActor
+struct ChosenOutput {
+    var label: String
+    var sequence: KeySequence?
+    var app: AppLaunchInfo?
+    var systemAction: SystemActionInfo?
+    var url: String?
+    var favicon: NSImage?
+    var folder: (path: String, name: String?)?
+    var script: (path: String, name: String?)?
+    var layer: String?
+
+    init(label: String, sequence: KeySequence? = nil) {
+        self.label = label
+        self.sequence = sequence
+    }
+
+    init(_ mapper: MapperViewModel) {
+        label = mapper.outputLabel
+        sequence = mapper.outputSequence
+        app = mapper.selectedApp
+        systemAction = mapper.selectedSystemAction
+        url = mapper.selectedURL
+        favicon = mapper.selectedURLFavicon
+        folder = mapper.selectedFolder
+        script = mapper.selectedScript
+        layer = mapper.selectedLayerOutput
+    }
+
+    func apply(to mapper: MapperViewModel) {
+        mapper.outputLabel = label
+        mapper.outputSequence = sequence
+        mapper.selectedApp = app
+        mapper.selectedSystemAction = systemAction
+        mapper.selectedURL = url
+        mapper.selectedURLFavicon = favicon
+        mapper.selectedFolder = folder
+        mapper.selectedScript = script
+        mapper.selectedLayerOutput = layer
     }
 }

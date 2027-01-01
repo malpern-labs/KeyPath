@@ -77,7 +77,7 @@ extension OverlayMapperSection {
             if isAnyRecordingActive {
                 cancelAllRecording()
             }
-            if case .waiting = mapperStep { go(to: .start) }
+            viewModel.cancelChange()
         }
 
         let withInputChange = withExit.onChange(of: viewModel.inputKeyCode) { _, newKeyCode in
@@ -120,12 +120,7 @@ extension OverlayMapperSection {
         // Saving again when their recording flag changes races the same rule creation.
         // Hold and multi-tap save on a finished capture only. Watching their recording
         // flags instead saved cancelled captures and missed Triple Tap.
-        let withCaptureEnd = withSetAppCondition.onChange(of: isAnyRecordingActive) { _, isRecording in
-            guard !isRecording, case .waiting = mapperStep else { return }
-            go(to: .start)
-        }
-
-        let withBehaviorAutoSave = withCaptureEnd.onChange(of: viewModel.committedBehaviorCaptures) { _, _ in
+        let withBehaviorAutoSave = withSetAppCondition.onChange(of: viewModel.committedBehaviorCaptures) { _, _ in
             guard !shouldShowHealthGate else { return }
             // An app-only rule holds a replacement and nothing else.
             guard viewModel.selectedAppCondition == nil else {
@@ -142,7 +137,10 @@ extension OverlayMapperSection {
         }
 
         let withPickerClose = withDraftCancel.onChange(of: isSystemActionPickerOpen) { _, isOpen in
-            guard !isOpen, !isRecordingForCurrentSlot else { return }
+            guard !isOpen else { return }
+            // Closed without choosing an app.
+            if viewModel.change?.ask == .app { viewModel.cancelChange() }
+            guard !isRecordingForCurrentSlot else { return }
             discardEmptyDraft()
         }
 
@@ -242,6 +240,8 @@ extension OverlayMapperSection {
         }
         let selectedKeyInfo: LayerKeyInfo? = viewModel.inputKeyCode.flatMap { layerKeyMap[$0] }
         let withLayerMapRefresh = withHoldLayerConfirmation.onChange(of: selectedKeyInfo) { _, newInfo in
+            // The map is for the layer on screen and for every app. A rule opened from Rules may be for neither.
+            guard viewModel.selectedAppCondition == nil, isShowingLayerOnScreen else { return }
             refreshFromLayerMap(newInfo)
         }
 
@@ -309,7 +309,7 @@ extension OverlayMapperSection {
 
         let isClick = userInfo[MapperDrawerSelectionRequest.isClick] as? Bool == true
         if isClick, answerWaiting(withClicked: inputKey) { return }
-        if case .waiting = mapperStep { cancelAllRecording() }
+        viewModel.cancelChange()
 
         let keyCode = userInfo["keyCode"] as? UInt16
         let isAppRule = userInfo["appBundleId"] != nil
@@ -341,7 +341,8 @@ extension OverlayMapperSection {
         }
         selectedTapOutputMode = shiftedOutputKey == nil ? .default : .shifted
 
-        if let manager = kanataViewModel?.underlyingManager {
+        // An app's rule only replaces the key. The hold of the rule for every app is not part of it.
+        if !isAppRule, let manager = kanataViewModel?.underlyingManager {
             viewModel.loadBehaviorFromExistingRule(kanataManager: manager)
         }
 
@@ -378,6 +379,24 @@ extension OverlayMapperSection {
             return icon
         }
         return NSImage(systemSymbolName: "app.fill", accessibilityDescription: nil) ?? NSImage()
+    }
+
+    private var isShowingLayerOnScreen: Bool {
+        viewModel.currentLayer.lowercased() == editingLayer.lowercased()
+    }
+
+    /// Show what is saved for this key everywhere, and nothing left over from a change.
+    func showWhatIsSaved() {
+        guard let manager = kanataViewModel?.underlyingManager, let key = selectedKeyName else { return }
+        let answer = keyAnswer
+        if answer != nil, isShowingLayerOnScreen, let keyCode = viewModel.inputKeyCode {
+            refreshFromLayerMap(layerKeyMap[keyCode], allowUnmapped: true)
+        } else {
+            let rule = viewModel.storedRule(kanataManager: manager).flatMap { $0.isEnabled ? $0 : nil }
+            viewModel.setInputFromKeyClick(keyCode: viewModel.inputKeyCode, inputLabel: key, outputLabel: rule?.action.outputString ?? key)
+        }
+        viewModel.reloadStoredBehavior(kanataManager: manager)
+        if case .collection = answer?.source { viewModel.showPack(answer) }
     }
 
     private func refreshFromLayerMap(_ newInfo: LayerKeyInfo?, allowUnmapped: Bool = false) {
