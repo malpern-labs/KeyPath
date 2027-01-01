@@ -93,7 +93,7 @@ enum RuntimeControlHandler {
                         // The CLI may have added app rules, and a reload releases
                         // the current app's held virtual key either way.
                         await AppKeymapStore.shared.reloadFromDisk()
-                        await AppContextService.shared.reloadMappings(afterRuntimeReload: true)
+                        await AppContextService.shared.reloadMappings()
                         guard let manager else { return }
                         if await manager.ruleCollectionsManager.refreshExternallyAppliedRules() {
                             manager.refreshRuleMappings()
