@@ -20,8 +20,15 @@ final class KeyNamesTests: XCTestCase {
             XCTAssertEqual(KanataKeyCodeMap.keyCode(for: key.kanata), code)
             if let event = key.event { XCTAssertEqual(KanataKeyCodeMap.overlayName(for: code), event) }
         }
-        XCTAssertEqual(KeyNames.key(code: 114)?.kanata, "help", "a Mac's Help key is also a PC's Insert")
+        XCTAssertEqual(KeyNames.key(code: 114)?.kanata, "ins", "a Mac's Help key is a PC's Insert")
         XCTAssertEqual(KeyNames.key("insert")?.code, 114)
+    }
+
+    func testTheNumberPadKeepsTypingInTheNavigationLayer() throws {
+        let layout = try XCTUnwrap(PhysicalLayout.find(id: "ansi-100"))
+        let blocked = KanataConfiguration.navigationUnmappedKeys(excluding: [], keyCodes: layout.keys.map(\.keyCode))
+        XCTAssertTrue(blocked.contains("q"))
+        XCTAssertEqual(blocked.filter { $0.hasPrefix("kp") || $0 == "nlck" }, [])
     }
 
     /// What the app suggests must be what the configuration then holds.

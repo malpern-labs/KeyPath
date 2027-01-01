@@ -40223,6 +40223,9 @@
     "This isn’t the copy in Applications. Quit it and open that one." : {
 
     },
+    "This key already has a macro or a combo. Clear it first." : {
+
+    },
     "This key changed while you were looking. Check it and try again." : {
 
     },

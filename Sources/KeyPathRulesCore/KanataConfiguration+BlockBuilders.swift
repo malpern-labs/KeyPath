@@ -706,8 +706,8 @@ extension KanataConfiguration {
         keyCodes: [UInt16]
     ) -> [String] {
         let keys = keyCodes.compactMap { keyCode -> String? in
-            // The modifiers, Caps Lock and Fn keep working.
-            guard let key = KeyNames.key(code: keyCode), !key.isModifier, !["caps", "fn"].contains(key.kanata) else { return nil }
+            // The modifiers, Caps Lock, Fn and the number pad keep working.
+            guard let key = KeyNames.key(code: keyCode), key.event != nil, !key.isModifier, !["caps", "fn"].contains(key.kanata) else { return nil }
             let kanata = key.kanata
             // An activator may be named in either form.
             guard !key.spellings.contains(where: extraSkips.contains) else { return nil }

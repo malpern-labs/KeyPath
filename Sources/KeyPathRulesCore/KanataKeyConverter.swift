@@ -97,6 +97,9 @@ public enum KanataKeyConverter {
             return trimmed
         }
 
+        // "volume up" is a key, not two.
+        if trimmed.contains(" "), let key = KeyNames.key(trimmed) { return key.kanata }
+
         // Split on any whitespace
         let tokens = trimmed.components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }
 

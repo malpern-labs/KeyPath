@@ -16,7 +16,7 @@ struct RecordedKeyNameTests {
         (Int64(115), "home"), (116, "pgup"), (117, "del"), (119, "end"), (121, "pgdn"), (106, "f16"), (0, "a"),
         (36, "ret"), (48, "tab"), (49, "spc"), (51, "bspc"), (53, "esc"), (57, "caps"), (76, "kprt"), (71, "nlck"), (75, "kp/"), (81, nil), (82, "kp0"), (92, "kp9"), (123, "left"),
         (54, "rmet"), (55, "lmet"), (56, "lsft"), (58, "lalt"), (59, "lctl"), (60, "rsft"), (61, "ralt"), (62, "rctl"),
-        (64, "f17"), (79, "f18"), (80, "f19"), (10, "nubs"), (94, "ro"), (104, "kana"), (114, "help"), (200, nil)
+        (64, "f17"), (79, "f18"), (80, "f19"), (10, "nubs"), (94, "ro"), (104, "kana"), (114, "ins"), (200, nil)
     ] as [(Int64, String?)])
     func namesKeys(code: Int64, expected: String?) {
         #expect(name(code) == expected)
