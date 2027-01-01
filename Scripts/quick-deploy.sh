@@ -211,14 +211,14 @@ cleanup() {
 
 # --- Main Build Logic ---
 
-if ! keypath_acquire_deploy_lock "quick-deploy ($PROJECT_DIR)" "${KEYPATH_QUICK_DEPLOY_LOCK_TIMEOUT_SECONDS:-0}"; then
+if ! keypath_acquire_deploy_lock "quick-deploy ($PROJECT_DIR)" "${KEYPATH_QUICK_DEPLOY_LOCK_TIMEOUT_SECONDS:-600}"; then
     log_build_event "SKIPPED_DEPLOY_LOCK"
-    exit 0
+    exit 75  # Nothing was installed, so never report success.
 fi
 
 trap cleanup EXIT
 if ! acquire_lock; then
-    exit 0  # Exit cleanly - not an error, just skipped
+    exit 75  # Nothing was installed, so never report success.
 fi
 
 BUILD_START_MS=$(get_time_ms)
