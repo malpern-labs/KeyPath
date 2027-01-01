@@ -416,12 +416,12 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
             for await _ in saving {}
             let elsewhere = safari(store)
             elsewhere.choose(.url("https://example.com"))
-            for _ in 0 ..< 50 {
+            while await gate.placesTaken < 2 {
                 await Task.yield()
             }
             let vm = safari(store)
             vm.clear()
-            for _ in 0 ..< 50 {
+            while await gate.placesTaken < 3 {
                 await Task.yield()
             }
             finish.finish()

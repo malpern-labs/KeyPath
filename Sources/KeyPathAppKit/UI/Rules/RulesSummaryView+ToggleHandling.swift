@@ -120,7 +120,7 @@ extension RulesTabView {
             return false
         } catch {
             AppLogger.shared.log("⚠️ [Rules] Pack toggle failed for '\(pack.name)': \(error.localizedDescription)")
-            if let collectionID = pack.associatedCollectionID {
+            if needed.isEmpty, let collectionID = pack.associatedCollectionID {
                 await kanataManager.toggleRuleCollection(collectionID, enabled: isOn)
                 return kanataManager.ruleCollections.first { $0.id == collectionID }?.isEnabled == isOn
             } else {

@@ -51,6 +51,11 @@ package actor ConfigurationOperationGate {
     private var active: Permit?
     /// Everyone admitted or waiting, in the order they asked. The first has the turn.
     private var line: [UUID] = []
+    /// For a test that has to know a change has taken its place.
+    package var placesTaken: Int {
+        line.count
+    }
+
     private var waiters: [UUID: CheckedContinuation<Void, Never>] = [:]
 
     package init(configurationDirectory: URL? = nil) {

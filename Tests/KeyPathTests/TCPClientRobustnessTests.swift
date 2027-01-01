@@ -745,6 +745,47 @@ final class TCPClientRobustnessTests: XCTestCase {
         XCTAssertEqual(engine.received.count, 2, "the one waiting was not failed and sent again")
     }
 
+    private func portNobodyListensOn() throws -> Int {
+        let engine = try QuietEngine()
+        defer { engine.stop() }
+        return engine.port
+    }
+
+    /// A request still connecting ignored being cancelled, and everyone behind it waited.
+    func testCancellingARequestThatIsStillConnectingGivesItsTurnUp() async throws {
+        let client = try KanataTCPClient(port: portNobodyListensOn(), timeout: 30)
+        let started = ContinuousClock.now
+        let request = Task { try await client.requestLayerNames() }
+        while await client.connection == nil {
+            await Task.yield()
+        }
+        request.cancel()
+        _ = await request.result
+        XCTAssertLessThan(started.duration(to: .now), .seconds(10))
+        let sending = await client.isSending
+        XCTAssertFalse(sending)
+    }
+
+    func testConnectingCountsTowardsARequestsLimit() async throws {
+        let client = try KanataTCPClient(port: portNobodyListensOn(), timeout: 30)
+        let started = ContinuousClock.now
+        _ = try? await client.send(Data("{}\n".utf8), within: 0.3) { _, line in line }
+        XCTAssertLessThan(started.duration(to: .now), .seconds(10))
+    }
+
+    func testARequestIsNotSentAgainOnceTheOwnerCloses() async throws {
+        let engine = try QuietEngine(answers: 0)
+        defer { engine.stop() }
+        let client = KanataTCPClient(port: engine.port, timeout: 20)
+        let request = Task { try await client.requestLayerNames() }
+        await engine.waitToReceive("RequestLayerNames")
+        await client.cancelInflightAndCloseConnection()
+        _ = await request.result
+        XCTAssertEqual(engine.received.count, 1)
+        let connection = await client.connection
+        XCTAssertNil(connection)
+    }
+
     /// Answers as the engine's `tcp_server.rs` does: the layer on connecting, nothing for a layer
     /// switch or a virtual key it has, an `Error` for one it hasn't, and the names when asked.
     private final class QuietEngine: @unchecked Sendable {
@@ -790,7 +831,9 @@ final class TCPClientRobustnessTests: XCTestCase {
 
         /// The first request holds its turn from before it is sent, so later ones wait behind it.
         func waitToReceive(_ text: String) async {
-            while !received.contains(where: { $0.contains(text) }), !Task.isCancelled {
+            let limit = ContinuousClock.now + .seconds(20)
+            while !received.contains(where: { $0.contains(text) }) {
+                guard !Task.isCancelled, limit > .now else { return XCTFail("The engine never received \(text)") }
                 await Task.yield()
             }
         }

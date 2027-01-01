@@ -42,7 +42,6 @@ This document describes the diagnostic instrumentation added to investigate brok
 - `⏱️ t=0ms: Starting reload` - Reload begins
 - `⏱️ t=Xms: Sending reload request` - Request sent
 - `⏱️ t=Xms: First line received, connection state=...` - First line read complete
-- `⏱️ t=Xms: About to get connection for second line read` - Before ensureConnectionCore()
 - `⏱️ t=Xms: Starting second line read, connection state=...` - Second read begins
 - `⏱️ t=Xms: Second line received, connection state=...` - Second line read complete
 - `⏱️ t=Xms: Reload completed successfully` - Full success

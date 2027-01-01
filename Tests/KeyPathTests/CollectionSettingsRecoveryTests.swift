@@ -542,9 +542,10 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
         }
         for await _ in saving {}
         var waiting: [Task<Void, Never>] = []
+        let gate = manager.configurationService.operationGate
         for change in changes {
             waiting.append(Task { @MainActor in await change() })
-            for _ in 0 ..< 20 {
+            while await gate.placesTaken < waiting.count + 1 {
                 await Task.yield()
             }
         }
@@ -579,6 +580,19 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
         on = try await isOn(id)
         XCTAssertEqual(on, true)
         XCTAssertEqual(manager.ruleCollections.first { $0.id == id }?.configuration.homeRowModsConfig, chosen)
+    }
+
+    func testWhatAnOptionNeedsWhenItHasItsTurn() {
+        let rules = UUID()
+        let first = PackOption(packWasOn: false, rulesWereOn: false)
+        XCTAssertTrue(first.turnsPackOn(isOn: false), "the first option turns the pack on")
+        XCTAssertFalse(first.turnsPackOn(isOn: true))
+        XCTAssertEqual(first.rulesThatMustBeOn(rules), rules)
+        let whileOn = PackOption(packWasOn: true, rulesWereOn: true)
+        XCTAssertFalse(whileOn.turnsPackOn(isOn: false), "it was switched off later")
+        XCTAssertEqual(whileOn.rulesThatMustBeOn(rules), rules)
+        let afterAClash = PackOption(packWasOn: true, rulesWereOn: false)
+        XCTAssertNil(afterAClash.rulesThatMustBeOn(rules), "the option turns the pack's rules back on")
     }
 
     /// Turning on a pack and the packs it needs is one change, so a switch-off made meanwhile wins.

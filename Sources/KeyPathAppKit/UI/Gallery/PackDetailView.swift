@@ -170,7 +170,7 @@ struct PackDetailView: View {
                             managedSettingDecisions: state.preview.managedSettingDecisions,
                             following: state.following
                         )
-                        if let edit = state.edit { await finish(edit) }
+                        if let edit = state.edit { await finish(edit, needing: pack.associatedCollectionID) }
                     }
                 },
                 onCancel: {

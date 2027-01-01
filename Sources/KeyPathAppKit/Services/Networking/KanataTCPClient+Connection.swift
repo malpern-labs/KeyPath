@@ -8,7 +8,7 @@ extension KanataTCPClient {
     // MARK: - Connection Lifecycle
 
     /// Only the one whose turn it is connects, so there is never a second attempt beside it.
-    private func ensureConnectionCore() async throws -> NWConnection {
+    private func ensureConnectionCore(within seconds: TimeInterval) async throws -> NWConnection {
         // Return existing connection if ready
         if let connection, connection.state == .ready {
             AppLogger.shared.log("🔌 [TCP] Reusing existing connection (state=\(connection.state))")
@@ -18,6 +18,7 @@ extension KanataTCPClient {
         // Log if we have a connection but it's not ready
         if let connection {
             AppLogger.shared.log("🔌 [TCP] Existing connection not ready (state=\(connection.state)), creating new one")
+            close(connection) // With what was left unread on it.
         } else {
             AppLogger.shared.log("🔌 [TCP] No existing connection, creating new one")
         }
@@ -33,60 +34,65 @@ extension KanataTCPClient {
         connection = newConnection
 
         // Wait for connection to be ready with timeout.
-        return try await withThrowingTaskGroup(of: NWConnection.self) { group in
-            // Connection attempt task
-            group.addTask {
-                try await withCheckedThrowingContinuation { continuation in
-                    let completionFlag = CompletionFlag()
+        // A connection that is still trying ignores cancellation, so it is closed to end the wait.
+        return try await withTaskCancellationHandler {
+            try await withThrowingTaskGroup(of: NWConnection.self) { group in
+                // Connection attempt task
+                group.addTask {
+                    try await withCheckedThrowingContinuation { continuation in
+                        let completionFlag = CompletionFlag()
 
-                    newConnection.stateUpdateHandler = { state in
-                        AppLogger.shared.log("🔌 [TCP] Connection state changed: \(state)")
-                        switch state {
-                        case .ready:
-                            if completionFlag.markCompleted() {
-                                continuation.resume(returning: newConnection)
-                            }
+                        newConnection.stateUpdateHandler = { state in
+                            AppLogger.shared.log("🔌 [TCP] Connection state changed: \(state)")
+                            switch state {
+                            case .ready:
+                                if completionFlag.markCompleted() {
+                                    continuation.resume(returning: newConnection)
+                                }
 
-                        case let .failed(error):
-                            if completionFlag.markCompleted() {
-                                continuation.resume(
-                                    throwing: KeyPathError.communication(
-                                        .connectionFailed(reason: error.localizedDescription)
+                            case let .failed(error):
+                                if completionFlag.markCompleted() {
+                                    continuation.resume(
+                                        throwing: KeyPathError.communication(
+                                            .connectionFailed(reason: error.localizedDescription)
+                                        )
                                     )
-                                )
-                            }
-                            newConnection.cancel()
+                                }
+                                newConnection.cancel()
 
-                        case .cancelled:
-                            if completionFlag.markCompleted() {
-                                continuation.resume(
-                                    throwing: KeyPathError.communication(
-                                        .connectionFailed(reason: "Connection cancelled")
+                            case .cancelled:
+                                if completionFlag.markCompleted() {
+                                    continuation.resume(
+                                        throwing: KeyPathError.communication(
+                                            .connectionFailed(reason: "Connection cancelled")
+                                        )
                                     )
-                                )
-                            }
+                                }
 
-                        default:
-                            break
+                            default:
+                                break
+                            }
                         }
+
+                        newConnection.start(queue: .global())
                     }
-
-                    newConnection.start(queue: .global())
                 }
-            }
 
-            // Timeout task (use the configured timeout value)
-            group.addTask {
-                try await Task.sleep(for: .seconds(self.timeout))
-                newConnection.cancel() // Cancel the connection on timeout
-                throw KeyPathError.communication(.timeout)
-            }
+                // Timeout task
+                group.addTask {
+                    try await Task.sleep(for: .seconds(max(0, seconds)))
+                    newConnection.cancel() // Cancel the connection on timeout
+                    throw KeyPathError.communication(.timeout)
+                }
 
-            // Return first result and cancel other task
-            let result = try await group.next()!
-            group.cancelAll()
-            AppLogger.shared.log("🔌 [TCP] Connection established successfully")
-            return result
+                // Return first result and cancel other task
+                let result = try await group.next()!
+                group.cancelAll()
+                AppLogger.shared.log("🔌 [TCP] Connection established successfully")
+                return result
+            }
+        } onCancel: {
+            newConnection.cancel()
         }
     }
 
@@ -105,13 +111,16 @@ extension KanataTCPClient {
     ) async throws -> Answer {
         try await takeTurn()
         defer { giveUpTurn() }
+        let closings = closings
         let end = limit.map { CFAbsoluteTimeGetCurrent() + $0 } ?? .infinity
         do {
             return try await exchange(data, until: end, reading: answer)
         } catch let failure as NoFirstLine {
-            guard retrying, shouldRetry(failure.cause), CFAbsoluteTimeGetCurrent() + retryBackoffSeconds < end else { throw failure.cause }
+            guard retrying, closings == self.closings, shouldRetry(failure.cause),
+                  CFAbsoluteTimeGetCurrent() + retryBackoffSeconds < end else { throw failure.cause }
             AppLogger.shared.debug("🌐 [TCP] send retry after backoff: \(failure.cause)")
             try await Task.sleep(for: .seconds(retryBackoffSeconds))
+            guard closings == self.closings else { throw failure.cause }
             do {
                 return try await exchange(data, until: end, reading: answer)
             } catch let failure as NoFirstLine {
@@ -130,22 +139,26 @@ extension KanataTCPClient {
     ) async throws -> Answer {
         let connection: NWConnection
         do {
-            connection = try await ensureConnectionCore()
+            connection = try await ensureConnectionCore(within: min(timeout, end - CFAbsoluteTimeGetCurrent()))
         } catch {
             throw NoFirstLine(cause: error)
         }
-        let firstLine: Data
-        do {
-            firstLine = try await firstResponse(to: data, on: connection, within: min(timeout, end - CFAbsoluteTimeGetCurrent()))
-        } catch {
-            close(connection)
-            throw NoFirstLine(cause: error)
-        }
-        do {
-            return try await answer(connection, firstLine)
-        } catch {
-            close(connection)
-            throw error
+        return try await withTaskCancellationHandler {
+            let firstLine: Data
+            do {
+                firstLine = try await firstResponse(to: data, on: connection, within: min(timeout, end - CFAbsoluteTimeGetCurrent()))
+            } catch {
+                close(connection)
+                throw NoFirstLine(cause: error)
+            }
+            do {
+                return try await answer(connection, firstLine)
+            } catch {
+                close(connection)
+                throw error
+            }
+        } onCancel: {
+            connection.cancel()
         }
     }
 
@@ -219,8 +232,9 @@ extension KanataTCPClient {
     }
 
     /// The owner is done with this client. Whoever is still waiting for a turn is told so;
-    /// the one whose turn it is sees its connection close, and gives the turn up itself.
+    /// the one whose turn it is sees its connection close, and gives the turn up itself without trying again.
     func cancelInflightAndCloseConnection() {
+        closings += 1
         if let connection { close(connection) }
         let waiters = sendWaiters
         sendWaiters.removeAll()

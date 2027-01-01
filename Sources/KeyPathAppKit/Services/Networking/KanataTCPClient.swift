@@ -67,6 +67,8 @@ actor KanataTCPClient {
 
     /// Connection management
     var connection: NWConnection?
+    /// How often the owner has closed this client. A request it was closed under is not sent again.
+    var closings = 0
 
     // MARK: - Read Buffer (Critical for Two-Line Protocol)
 
