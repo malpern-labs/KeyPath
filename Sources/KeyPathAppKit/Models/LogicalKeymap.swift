@@ -337,7 +337,7 @@ struct LogicalKeymap: Identifiable {
 }
 
 enum KeymapPreferences {
-    fileprivate static let idKey = "overlayKeymapId"
+    fileprivate static let idKey = "activeKeymapId"
     fileprivate static let punctuationKey = "overlayKeymapIncludePunctuation"
 
     static func includePunctuation(for keymapId: String, store: String) -> Bool {
@@ -363,11 +363,12 @@ enum KeymapPreferences {
         if savedLayout(in: defaults) != id { defaults.set(id, forKey: idKey) }
     }
 
-    /// 1.8.0 kept the layout in use apart from the one shown. The one in use wins.
-    static func bringForwardLayoutInUse(in defaults: UserDefaults) {
-        guard let id = defaults.string(forKey: "activeKeymapId") else { return }
-        save(id, includePunctuation: defaults.bool(forKey: "keymapIncludesPunctuation"), to: defaults)
-        defaults.removeObject(forKey: "activeKeymapId")
+    /// 1.8.0 kept the picker's own choice beside the layout in use. Only the one in use is read,
+    /// so drop the other, and keep the punctuation that was in use with it.
+    static func dropPickersCopy(in defaults: UserDefaults) {
+        defaults.removeObject(forKey: "overlayKeymapId")
+        guard defaults.object(forKey: "keymapIncludesPunctuation") != nil else { return }
+        save(savedLayout(in: defaults), includePunctuation: defaults.bool(forKey: "keymapIncludesPunctuation"), to: defaults)
         defaults.removeObject(forKey: "keymapIncludesPunctuation")
     }
 

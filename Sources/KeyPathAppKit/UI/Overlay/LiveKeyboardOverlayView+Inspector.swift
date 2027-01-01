@@ -51,7 +51,7 @@ struct OverlayInspectorPanel: View {
     @ShownKeyboardLayout var selectedLayoutId: String
     @AppStorage("overlayColorwayId") var selectedColorwayId: String = GMKColorway.default.id
 
-    @State private var keymapBeingSaved: String?
+    @State private var keymapBeingSaved: (id: String, turn: UUID)?
 
     /// Category to scroll to in physical layout grid
     @State var scrollToLayoutCategory: LayoutCategory?
@@ -103,15 +103,16 @@ struct OverlayInspectorPanel: View {
 
     /// The picker marks a new layout at once. The keys and their labels change when it is saved.
     var markedKeymapId: String {
-        keymapBeingSaved ?? selectedKeymapId
+        keymapBeingSaved?.id ?? selectedKeymapId
     }
 
     func chooseKeymap(_ id: String) {
         guard id != markedKeymapId else { return }
-        keymapBeingSaved = id
+        let pick = (id: id, turn: UUID())
+        keymapBeingSaved = pick
         Task { @MainActor in
             await onKeymapChanged?(id, KeymapPreferences.includePunctuation(for: id, store: includePunctuationStore))
-            if keymapBeingSaved == id { keymapBeingSaved = nil }
+            if keymapBeingSaved?.turn == pick.turn { keymapBeingSaved = nil }
         }
     }
 

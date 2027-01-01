@@ -7,8 +7,8 @@ package struct CustomLayoutStore: Codable {
 
     package static let userDefaultsKey = "customKeyboardLayouts"
 
-    /// Load custom layouts from UserDefaults
-    package static func load(from userDefaults: UserDefaults = .standard) -> CustomLayoutStore {
+    /// The app's imported keyboards. A command asks the app's settings, not its own.
+    package static func load(from userDefaults: UserDefaults = RecoverableRuleWrite.PreferenceDefaults.canonical) -> CustomLayoutStore {
         guard let data = userDefaults.data(forKey: userDefaultsKey),
               let store = try? JSONDecoder().decode(CustomLayoutStore.self, from: data)
         else {
@@ -18,7 +18,7 @@ package struct CustomLayoutStore: Codable {
     }
 
     /// Save custom layouts to UserDefaults
-    package func save(to userDefaults: UserDefaults = .standard) {
+    package func save(to userDefaults: UserDefaults) {
         guard let data = try? JSONEncoder().encode(self) else {
             AppLogger.shared.error("🔧 [CustomLayoutStore] Failed to encode custom layouts")
             return
