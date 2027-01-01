@@ -666,7 +666,11 @@ public struct LauncherGridConfig: Codable, Equatable, Sendable {
             let key = KanataKeyConverter.identity(of: shortcut.key)
             if let index = mappings.firstIndex(where: { KanataKeyConverter.identity(of: $0.key) == key }) {
                 if mappings[index].action != shortcut.action { leftOut.append(shortcut) }
-                else if shortcut.isEnabled { mappings[index].isEnabled = true }
+                else if shortcut.isEnabled,
+                        !mappings.contains(where: { $0.isEnabled && KanataKeyConverter.identity(of: $0.key) == key })
+                {
+                    mappings[index].isEnabled = true
+                }
             } else {
                 mappings.append(shortcut)
             }

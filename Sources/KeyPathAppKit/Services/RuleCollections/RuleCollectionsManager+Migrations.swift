@@ -74,7 +74,11 @@ extension RuleCollectionsManager {
 
     /// Returns persistence failure or the actual reload result after persistence.
     /// Nil reload means explicitly skipped or no callback, never presumed applied.
-    func persistRules(skipReload: Bool = false, conflictResolutionDepth: Int = 0, mutationPermit: ConfigurationOperationGate.Permit? = nil) async -> RulePersistenceResult {
+    /// - Parameter asksAboutClashes: false when nobody asked for a change. The question
+    ///   holds the configuration until it is answered, which would hold up remapping.
+    func persistRules(skipReload: Bool = false, conflictResolutionDepth: Int = 0, asksAboutClashes: Bool = true,
+                      mutationPermit: ConfigurationOperationGate.Permit? = nil) async -> RulePersistenceResult
+    {
         do {
             return try await withStagedRuleMutation(using: mutationPermit) { @MainActor [self] permit in
                 AppLogger.shared.log("🔄 [RuleCollections] regenerateConfigFromCollections: \(ruleCollections.count) collections, \(customRules.count) custom rules")
@@ -132,7 +136,7 @@ extension RuleCollectionsManager {
                 } catch {
                     // #460: if the failure is a mapping conflict between real collections,
                     // offer to disable one inline and retry, instead of just showing an error.
-                    if let resolved = await tryResolveMappingConflict(
+                    if asksAboutClashes, let resolved = await tryResolveMappingConflict(
                         error, skipReload: skipReload, depth: conflictResolutionDepth,
                         mutationPermit: permit
                     ) {

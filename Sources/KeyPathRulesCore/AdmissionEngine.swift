@@ -202,6 +202,7 @@ package enum AdmissionEngine {
             var seen = Set<String>()
             for mapping in KanataConfiguration.effectiveMappings(for: owner.collection) {
                 if let keys = KanataKeyConverter.chordKeys(in: mapping.input) {
+                    guard seen.insert(chordInput(keys)).inserted else { continue }
                     globalChords[chordInput(keys), default: []].append(Stake(
                         subject: owner.subject, name: owner.collection.name,
                         detail: "\(owner.collection.name): \(mapping.action.displayName)"

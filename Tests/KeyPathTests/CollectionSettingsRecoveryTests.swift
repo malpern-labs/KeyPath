@@ -7,6 +7,8 @@ import KeyPathRulesCore
 final class CollectionSettingsRecoveryTests: KeyPathTestCase {
     private var directory: URL!
     private var manager: RuleCollectionsManager!
+    private var layoutPreferences: UserDefaults!
+    private var layoutSuite = ""
 
     override func setUp() async throws {
         try await super.setUp()
@@ -17,8 +19,11 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
         let rules = CustomRulesStore.testStore(at: directory.appendingPathComponent("CustomRules.json"))
         let service = ConfigurationService.sessionTestService(configDirectory: directory.path, ruleCollectionStore: collections, customRulesStore: rules)
         let tracker = InstalledPackTracker(fileURL: directory.appendingPathComponent("installed-packs.json"))
+        layoutSuite = "collection-settings-\(UUID().uuidString)"
+        layoutPreferences = try XCTUnwrap(UserDefaults(suiteName: layoutSuite))
         manager = RuleCollectionsManager(ruleCollectionStore: collections, customRulesStore: rules, configurationService: service,
-                                         installedPackTracker: tracker, notificationCenter: NotificationCenter())
+                                         keymapPreferences: layoutPreferences, installedPackTracker: tracker,
+                                         notificationCenter: NotificationCenter())
         manager.preferencesService.stageShortcutListGenerationInput(
             ShortcutListGenerationInput(triggerMode: .holdToShow, holdDelayPreset: .long, customHoldDelayMs: 200)
         )
@@ -33,6 +38,8 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
 
     override func tearDown() async throws {
         if let directory { try? FileManager.default.removeItem(at: directory) }
+        layoutPreferences?.removePersistentDomain(forName: layoutSuite)
+        layoutPreferences = nil
         manager = nil
         directory = nil
         try await super.tearDown()
@@ -118,12 +125,67 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
         }
         try await manager.ruleCollectionStore.saveCollections(manager.ruleCollections + clashing)
         let config = directory.appendingPathComponent("keypath.kbd")
+        var messages: [String] = []
+        manager.onError = { messages.append($0) }
         let edited = try String(contentsOf: config, encoding: .utf8).replacingOccurrences(of: "(deflayer base", with: ";; mine\n(deflayer base")
         try edited.write(to: config, atomically: true, encoding: .utf8)
         await manager.toggleCollection(id: clashing[0].id, isEnabled: false)
         XCTAssertEqual(try String(contentsOf: config, encoding: .utf8), edited)
         let saved = try await manager.ruleCollectionStore.loadForMutation()
         XCTAssertEqual(saved.suffix(2).map(\.isEnabled), [true, true])
+        XCTAssertTrue(messages.last?.contains("Your configuration was preserved") == true, "\(messages)")
+    }
+
+    /// The question holds the configuration, and remapping starts only once it is free.
+    func testLaunchReportsAClashWithoutWaitingForAnAnswer() async throws {
+        let clashing = ["a", "b"].map {
+            RuleCollection(name: $0, summary: "", category: .custom, mappings: [KeyMapping(input: "f17", action: .keystroke(key: $0))])
+        }
+        try await manager.ruleCollectionStore.saveCollections(manager.ruleCollections + clashing)
+        let config = directory.appendingPathComponent("keypath.kbd")
+        let before = try String(contentsOf: config, encoding: .utf8)
+        var messages: [String] = [], questions = 0
+        manager.onError = { messages.append($0) }
+        manager.onMappingConflictResolution = { _ in questions += 1; return clashing[1].id }
+        await manager.bootstrap()
+        XCTAssertEqual(questions, 0)
+        XCTAssertTrue(messages.contains { $0.contains("f17") }, "\(messages)")
+        XCTAssertEqual(try String(contentsOf: config, encoding: .utf8), before, "The last working configuration stays")
+
+        // The next change asks, and keeps both groups' rules.
+        await manager.toggleCollection(id: RuleCollectionIdentifier.vimNavigation, isEnabled: true)
+        XCTAssertEqual(questions, 1)
+        let saved = try await manager.ruleCollectionStore.loadForMutation().filter { item in clashing.contains { $0.id == item.id } }
+        XCTAssertEqual(saved.map(\.isEnabled), [true, false])
+        XCTAssertEqual(saved.map(\.mappings), clashing.map(\.mappings))
+    }
+
+    func testALayoutTurnedOffToSettleAClashStaysOff() async throws {
+        layoutPreferences.set("colemak-dh", forKey: "activeKeymapId")
+        var layout = try XCTUnwrap(KeymapMappingGenerator.generateCollection(for: "colemak-dh", includePunctuation: false))
+        for isEnabled in [true, false] {
+            layout.isEnabled = isEnabled
+            try await manager.ruleCollectionStore.saveCollections([layout] + manager.ruleCollections.filter { $0.id != layout.id })
+            await manager.bootstrap()
+            XCTAssertEqual(manager.ruleCollections.first { $0.id == layout.id }?.isEnabled, isEnabled)
+        }
+    }
+
+    func testImportNeverTurnsOnASecondShortcutForOneKey() {
+        let off = LauncherMapping(key: "q", action: .openURL("a.example"), isEnabled: false)
+        let on = LauncherMapping(key: "q", action: .openURL("b.example"))
+        var config = LauncherGridConfig.defaultConfig
+        config.mappings = [off, on]
+        XCTAssertEqual(config.addImported([LauncherMapping(key: "q", action: off.action)]), [])
+        XCTAssertEqual(config.mappings, [off, on])
+    }
+
+    func testAChordRepeatedInOneGroupDoesNotClashWithItself() {
+        let chord = { KeyMapping(input: "lsft a", action: .keystroke(key: "b")) }
+        let group = RuleCollection(name: "Chords", summary: "", category: .custom, mappings: [chord(), chord()])
+        XCTAssertTrue(AdmissionEngine.mappingConflicts(in: [group]).isEmpty)
+        let other = RuleCollection(name: "Other", summary: "", category: .custom, mappings: [chord()])
+        XCTAssertEqual(AdmissionEngine.mappingConflicts(in: [group, other]).count, 1)
     }
 
     func testImportedLaunchersLeaveUsedKeysAloneAndSaySo() async {

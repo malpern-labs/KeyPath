@@ -45,13 +45,16 @@ extension RuleCollectionsManager {
 
             // Restore keymap collection if a non-identity layout was active
             if activeKeymapId != LogicalKeymap.qwertyUSId, activeKeymapId != LogicalKeymap.systemId {
-                if let keymapCollection = KeymapMappingGenerator.generateCollection(
+                if var keymapCollection = KeymapMappingGenerator.generateCollection(
                     for: activeKeymapId,
                     includePunctuation: keymapIncludesPunctuation
                 ) {
+                    // Settling a clash can turn the layout off, and that choice must last.
+                    let wasOff = ruleCollections.contains { $0.id == RuleCollectionIdentifier.keymapLayout && !$0.isEnabled }
                     // Remove any stale keymap collection first
                     ruleCollections.removeAll { $0.id == RuleCollectionIdentifier.keymapLayout }
                     // Insert at beginning so custom rules take priority
+                    keymapCollection.isEnabled = !wasOff
                     ruleCollections.insert(keymapCollection, at: 0)
                     AppLogger.shared.log("⌨️ [RuleCollections] Restored keymap collection for \(activeKeymapId)")
                 }
@@ -64,13 +67,14 @@ extension RuleCollectionsManager {
             let didReconcileLeader = reconcileLeaderKeyFromCollection()
 
             if didReconcileLeader {
-                await commitRuleMutation(
+                _ = await commitRuleMutationResult(
                     snapshot: ruleSnapshot,
                     failureContext: "leader key",
                     leaderPreferenceBefore: leaderSnapshot,
+                    resolvesMappingConflicts: false,
                     mutationPermit: permit
                 )
-            } else if await regenerateConfigFromCollections(mutationPermit: permit) {
+            } else if await persistRules(asksAboutClashes: false, mutationPermit: permit).didPersist {
                 await forgetPacksTurnedOff()
             }
         }

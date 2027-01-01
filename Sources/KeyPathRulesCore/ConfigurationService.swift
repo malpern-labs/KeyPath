@@ -1000,15 +1000,21 @@ public final class ConfigurationService {
         // Ask this before generating: rules that clash cannot be generated, and refusing
         // here would also refuse the edit that settles the clash.
         if isUnchangedSinceManagedWrite(existing) { return }
-        let expected = try await generateConfiguration(
-            ruleCollections: persistedCollections,
-            customRules: persistedRules,
-            appSpecificKeys: inputs.appSpecificKeys,
-            leaderKeyPreference: persistedLeaderPreference(in: preferenceDefaults),
-            shortcutListGenerationInput: inputs.shortcut,
-            deviceGenerationInput: inputs.device
-        )
-        guard matchesGlobalManagedContent(existing, expected: expected.content) else {
+        let expected: KanataConfiguration?
+        do {
+            expected = try await generateConfiguration(
+                ruleCollections: persistedCollections,
+                customRules: persistedRules,
+                appSpecificKeys: inputs.appSpecificKeys,
+                leaderKeyPreference: persistedLeaderPreference(in: preferenceDefaults),
+                shortcutListGenerationInput: inputs.shortcut,
+                deviceGenerationInput: inputs.device
+            )
+        } catch KeyPathError.configuration(.mappingConflicts) {
+            // Settling the clash would not help: the edited file is what stops the save.
+            expected = nil
+        }
+        guard let expected, matchesGlobalManagedContent(existing, expected: expected.content) else {
             throw AppConfigError
                 .validationFailed(
                     errors: [
