@@ -10,8 +10,8 @@ import SwiftUI
 
 struct NumpadTransformGrid: View {
     let mappings: [KeyMapping]
-    @AppStorage(KeymapPreferences.keymapIdKey) private var selectedKeymapId: String = LogicalKeymap.defaultId
-    @AppStorage(KeymapPreferences.includePunctuationStoreKey) private var includePunctuationStore: String = "{}"
+    @SavedLetterLayout private var selectedKeymapId: String
+    @SavedLetterLayoutPunctuation private var includePunctuationStore: String
 
     private struct DisplayKey: Identifiable, Hashable {
         let keyCode: UInt16

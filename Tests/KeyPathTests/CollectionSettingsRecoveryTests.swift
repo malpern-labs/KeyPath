@@ -163,7 +163,7 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
     }
 
     func testALayoutTurnedOffToSettleAClashStaysOff() async throws {
-        layoutPreferences.set("colemak-dh", forKey: "activeKeymapId")
+        KeymapPreferences.save("colemak-dh", includePunctuation: false, to: layoutPreferences)
         var layout = try XCTUnwrap(KeymapMappingGenerator.generateCollection(for: "colemak-dh", includePunctuation: false))
         for isEnabled in [true, false] {
             layout.isEnabled = isEnabled
@@ -176,8 +176,7 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
 
     /// A restored backup can be older than the chosen layout.
     func testALayoutTheSavedRulesLackIsAskedAboutAndNeverDropped() async throws {
-        layoutPreferences.set("colemak-dh", forKey: "activeKeymapId")
-        layoutPreferences.set("colemak-dh", forKey: KeymapPreferences.keymapIdKey)
+        KeymapPreferences.save("colemak-dh", includePunctuation: false, to: layoutPreferences)
         let rule = CustomRule(input: "e", action: .keystroke(key: "f19"))
         try await manager.customRulesStore.saveRules([rule])
         var questions = 0
@@ -194,8 +193,7 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
         XCTAssertEqual(questions, 1, "The change must not quietly save without the layout")
         // Turned off, so nothing still shows it as chosen and picking it again works.
         XCTAssertEqual(manager.activeKeymapId, LogicalKeymap.defaultId)
-        XCTAssertEqual(layoutPreferences.string(forKey: KeymapPreferences.keymapIdKey), LogicalKeymap.defaultId)
-        XCTAssertEqual(layoutPreferences.string(forKey: "activeKeymapId"), LogicalKeymap.defaultId)
+        XCTAssertEqual(KeymapPreferences.savedLayout(in: layoutPreferences), LogicalKeymap.defaultId)
         let rules = try await manager.customRulesStore.loadForMutation()
         XCTAssertEqual(rules.map(\.isEnabled), [true])
     }
@@ -203,8 +201,7 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
     private func assertLayout(_ id: String, punctuation: Bool = false, _ when: String, line: UInt = #line) async throws {
         XCTAssertEqual(manager.activeKeymapId, id, when, line: line)
         XCTAssertEqual(manager.keymapIncludesPunctuation, punctuation, when, line: line)
-        XCTAssertEqual(layoutPreferences.string(forKey: "activeKeymapId"), id, when, line: line)
-        XCTAssertEqual(layoutPreferences.string(forKey: KeymapPreferences.keymapIdKey), id, "The picker, \(when)", line: line)
+        XCTAssertEqual(KeymapPreferences.savedLayout(in: layoutPreferences), id, "The picker, \(when)", line: line)
         XCTAssertEqual(KeymapPreferences.includePunctuation(for: id, userDefaults: layoutPreferences), punctuation, when, line: line)
         let saved = try await manager.ruleCollectionStore.loadForMutation()
             .first { $0.id == RuleCollectionIdentifier.keymapLayout && $0.isEnabled }
@@ -212,12 +209,21 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
     }
 
     private func pick(_ id: String, punctuation: Bool = false) async {
-        layoutPreferences.set(
-            KeymapPreferences.updatedIncludePunctuationStore(from: "{}", keymapId: id, includePunctuation: punctuation),
-            forKey: KeymapPreferences.includePunctuationStoreKey
-        )
-        layoutPreferences.set(id, forKey: KeymapPreferences.keymapIdKey)
         await manager.setActiveKeymap(id, includePunctuation: punctuation)
+    }
+
+    /// A command once read its own settings here, and wrote every file for a US keyboard.
+    func testTheFileIsWrittenForTheKeyboardTheAppShows() async throws {
+        let vim = try XCTUnwrap(RuleCollectionCatalog().defaultCollections().first { $0.id == RuleCollectionIdentifier.vimNavigation })
+        for (layout, hasISOKey) in [("macbook-us", false), ("macbook-iso", true)] {
+            layoutPreferences.set(layout, forKey: LayoutPreferences.layoutIdKey)
+            var collection = vim
+            collection.isEnabled = true
+            let content = try await manager.configurationService.generateConfiguration(
+                ruleCollections: [collection], preferenceDefaults: layoutPreferences
+            ).content
+            XCTAssertEqual(content.contains("nubs"), hasISOKey, layout)
+        }
     }
 
     func testEverySavedLayoutIsRecognised() {
@@ -496,8 +502,7 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
         manager.onRulesChanged = { Self.reload(.applied) }
         let manager = try XCTUnwrap(manager)
         func choose(_ id: String) -> Task<Void, Never> {
-            layoutPreferences.set(id, forKey: KeymapPreferences.keymapIdKey)
-            return Task { @MainActor in _ = await manager.setActiveKeymap(id, includePunctuation: false, onlyIfChanged: true) }
+            Task { @MainActor in _ = await manager.setActiveKeymap(id, includePunctuation: false, onlyIfChanged: true) }
         }
         let (saving, started) = AsyncStream.makeStream(of: Void.self)
         let (finishing, finish) = AsyncStream.makeStream(of: Void.self)
@@ -524,15 +529,6 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
         try await assertLayout(LogicalKeymap.defaultId, "after picking Dvorak and then QWERTY")
     }
 
-    func testLaunchCorrectsAPickerThatDisagrees() async throws {
-        manager.onRulesChanged = { Self.reload(.applied) }
-        await pick("dvorak")
-        layoutPreferences.set(LogicalKeymap.defaultId, forKey: KeymapPreferences.keymapIdKey)
-        await manager.bootstrap()
-        try await assertLayout("dvorak", "after launch")
-    }
-
-    /// `settings set letter-layout` changes the picker only after the save.
     func testALayoutSetFromTheCommandLineAndTurnedOffLeavesNoOtherShown() async throws {
         manager.onRulesChanged = { Self.reload(.applied) }
         await pick("dvorak")

@@ -7,7 +7,7 @@ import SwiftUI
 struct SimulatorView: View {
     @State private var viewModel = SimulatorViewModel()
     @FocusState private var isKeyboardFocused: Bool
-    @AppStorage(LayoutPreferences.layoutIdKey) private var selectedLayoutId: String = LayoutPreferences.defaultLayoutId
+    @ShownKeyboardLayout private var selectedLayoutId: String
 
     private var activeLayout: PhysicalLayout {
         PhysicalLayout.find(id: selectedLayoutId) ?? .macBookUS

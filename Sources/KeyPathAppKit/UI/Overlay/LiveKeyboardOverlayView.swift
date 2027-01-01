@@ -25,7 +25,7 @@ struct LiveKeyboardOverlayView: View {
     /// Callback when the inspector button is pressed
     var onToggleInspector: (() -> Void)?
     /// Callback when keymap selection changes (keymapId, includePunctuation)
-    var onKeymapChanged: ((String, Bool) -> Void)?
+    var onKeymapChanged: ((String, Bool) async -> Void)?
     /// Callback when health indicator is tapped (to launch wizard)
     var onHealthIndicatorTap: (() -> Void)?
 
@@ -38,9 +38,9 @@ struct LiveKeyboardOverlayView: View {
     @Environment(\.colorScheme) var colorScheme
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.accessibilityReduceTransparency) var reduceTransparency
-    @AppStorage(LayoutPreferences.layoutIdKey) private var selectedLayoutId: String = LayoutPreferences.defaultLayoutId
-    @AppStorage(KeymapPreferences.keymapIdKey) private var selectedKeymapId: String = LogicalKeymap.defaultId
-    @AppStorage(KeymapPreferences.includePunctuationStoreKey) private var keymapIncludePunctuationStore: String = "{}"
+    @ShownKeyboardLayout private var selectedLayoutId: String
+    @SavedLetterLayout private var selectedKeymapId: String
+    @SavedLetterLayoutPunctuation private var keymapIncludePunctuationStore: String
 
     // MARK: - Inspector State
 
@@ -585,58 +585,13 @@ struct LiveKeyboardOverlayView: View {
             )
         ) {
             QMKKeyboardSearchView(
-                selectedLayoutId: $selectedLayoutId,
-                initialQuery: autoDetectController.keyboardSearchQuery,
-                onImportComplete: {
-                    autoDetectController.rememberCurrentLayoutSelection(layoutId: selectedLayoutId)
-                }
+                selectedLayoutId: Binding(get: { selectedLayoutId }, set: { autoDetectController.selectLayout($0) }),
+                initialQuery: autoDetectController.keyboardSearchQuery
             )
         }
         .withToasts(toastState.manager)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("keyboard-overlay")
         .accessibilityLabel("KeyPath keyboard overlay")
-        .onChange(of: selectedLayoutId) { _, newLayoutId in
-            autoDetectController.overlayDisplayContextDidChange(
-                layoutId: newLayoutId,
-                keymapId: selectedKeymapId,
-                includePunctuationStore: keymapIncludePunctuationStore
-            )
-        }
-        .onChange(of: selectedKeymapId) { _, newKeymapId in
-            autoDetectController.overlayDisplayContextDidChange(
-                layoutId: selectedLayoutId,
-                keymapId: newKeymapId,
-                includePunctuationStore: keymapIncludePunctuationStore
-            )
-        }
-        .onChange(of: keymapIncludePunctuationStore) { _, newStore in
-            autoDetectController.overlayDisplayContextDidChange(
-                layoutId: selectedLayoutId,
-                keymapId: selectedKeymapId,
-                includePunctuationStore: newStore
-            )
-        }
-        .onChange(of: autoDetectController.activeKeyboardID) { oldKeyboardID, newKeyboardID in
-            Task { @MainActor in
-                if let restoredContext = await autoDetectController.activeKeyboardDidChange(
-                    from: oldKeyboardID,
-                    to: newKeyboardID,
-                    currentLayoutId: selectedLayoutId,
-                    currentKeymapId: selectedKeymapId,
-                    includePunctuationStore: keymapIncludePunctuationStore
-                ) {
-                    if selectedLayoutId != restoredContext.layoutId {
-                        selectedLayoutId = restoredContext.layoutId
-                    }
-                    if selectedKeymapId != restoredContext.keymapId {
-                        selectedKeymapId = restoredContext.keymapId
-                    }
-                    if keymapIncludePunctuationStore != restoredContext.includePunctuationStore {
-                        keymapIncludePunctuationStore = restoredContext.includePunctuationStore
-                    }
-                }
-            }
-        }
     }
 }

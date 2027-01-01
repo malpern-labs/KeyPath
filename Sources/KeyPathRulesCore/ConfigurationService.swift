@@ -1279,7 +1279,8 @@ public final class ConfigurationService {
         try KanataConfiguration.validateSequences(combinedCollections, leader: leaderKeyPref, appSpecificKeys: generationInputs.appSpecificKeys)
         let preservedSequences = try loadPreservedSequences()
 
-        let layoutID = UserDefaults.standard.string(forKey: LayoutPreferences.layoutIdKey)
+        // The app's saved choice, also when a command writes the file.
+        let layoutID = (preferenceDefaults ?? RecoverableRuleWrite.PreferenceDefaults.canonical).string(forKey: LayoutPreferences.layoutIdKey)
             ?? LayoutPreferences.defaultLayoutId
         let inputs = KanataGenerationInputs(
             leaderKeyPreference: leaderKeyPref,

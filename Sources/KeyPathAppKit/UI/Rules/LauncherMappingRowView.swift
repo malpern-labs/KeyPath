@@ -14,8 +14,8 @@ struct LauncherMappingRowView: View {
 
     @Environment(\.services) private var services
     @State private var icon: NSImage?
-    @AppStorage(KeymapPreferences.keymapIdKey) private var selectedKeymapId: String = LogicalKeymap.defaultId
-    @AppStorage(KeymapPreferences.includePunctuationStoreKey) private var includePunctuationStore: String = "{}"
+    @SavedLetterLayout private var selectedKeymapId: String
+    @SavedLetterLayoutPunctuation private var includePunctuationStore: String
 
     private var keyTranslator: LauncherKeymapTranslator {
         LauncherKeymapTranslator(keymapId: selectedKeymapId, includePunctuationStore: includePunctuationStore)

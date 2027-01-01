@@ -1,5 +1,6 @@
 import Foundation
 import KeyPathRulesCore
+import SwiftUI
 
 struct LogicalKeymap: Identifiable {
     let id: String
@@ -336,51 +337,38 @@ struct LogicalKeymap: Identifiable {
 }
 
 enum KeymapPreferences {
-    static let keymapIdKey = "overlayKeymapId"
-    static let includePunctuationStoreKey = "overlayKeymapIncludePunctuation"
+    fileprivate static let idKey = "overlayKeymapId"
+    fileprivate static let punctuationKey = "overlayKeymapIncludePunctuation"
 
     static func includePunctuation(for keymapId: String, store: String) -> Bool {
-        let map = decodeIncludeMap(from: store)
-        return map[keymapId] ?? false
+        decodeIncludeMap(from: store)[keymapId] ?? false
     }
 
-    static func includePunctuation(for keymapId: String, userDefaults: UserDefaults = .standard) -> Bool {
-        includePunctuation(
-            for: keymapId,
-            store: userDefaults.string(forKey: includePunctuationStoreKey) ?? "{}"
-        )
+    static func includePunctuation(for keymapId: String, userDefaults: UserDefaults) -> Bool {
+        includePunctuation(for: keymapId, store: userDefaults.string(forKey: punctuationKey) ?? "{}")
     }
 
-    static func updatedIncludePunctuationStore(
-        from store: String,
-        keymapId: String,
-        includePunctuation: Bool
-    ) -> String {
-        var map = decodeIncludeMap(from: store)
-        map[keymapId] = includePunctuation
-        return encodeIncludeMap(map)
+    static func savedLayout(in defaults: UserDefaults) -> String {
+        defaults.string(forKey: idKey) ?? LogicalKeymap.defaultId
     }
 
-    static func restoreFailedSelection(
-        attemptedID: String, attemptedPunctuation: Bool,
-        previousID: String, previousPunctuation: Bool,
-        userDefaults: UserDefaults
-    ) {
-        guard includePunctuation(for: attemptedID, userDefaults: userDefaults) == attemptedPunctuation
-        else { return }
-        // Keep remembered settings for all other layouts. A layout switch does
-        // not itself edit the destination layout's punctuation preference.
-        if attemptedID == previousID {
-            let store = userDefaults.string(forKey: includePunctuationStoreKey) ?? "{}"
-            userDefaults.set(updatedIncludePunctuationStore(
-                from: store, keymapId: previousID, includePunctuation: previousPunctuation
-            ), forKey: includePunctuationStoreKey)
+    /// Only the rules do this, once a change is saved, so the letters shown are the ones the keys type.
+    /// The punctuation goes first, for a view that redraws on each.
+    static func save(_ id: String, includePunctuation includes: Bool, to defaults: UserDefaults) {
+        if includePunctuation(for: id, userDefaults: defaults) != includes {
+            var map = decodeIncludeMap(from: defaults.string(forKey: punctuationKey) ?? "{}")
+            map[id] = includes
+            defaults.set(encodeIncludeMap(map), forKey: punctuationKey)
         }
-        // A failed punctuation edit still belongs to its original layout even
-        // if another layout has since been selected. Preserve that newer choice.
-        if userDefaults.string(forKey: keymapIdKey) == attemptedID {
-            userDefaults.set(previousID, forKey: keymapIdKey)
-        }
+        if savedLayout(in: defaults) != id { defaults.set(id, forKey: idKey) }
+    }
+
+    /// 1.8.0 kept the layout in use apart from the one shown. The one in use wins.
+    static func bringForwardLayoutInUse(in defaults: UserDefaults) {
+        guard let id = defaults.string(forKey: "activeKeymapId") else { return }
+        save(id, includePunctuation: defaults.bool(forKey: "keymapIncludesPunctuation"), to: defaults)
+        defaults.removeObject(forKey: "activeKeymapId")
+        defaults.removeObject(forKey: "keymapIncludesPunctuation")
     }
 
     private static func decodeIncludeMap(from store: String) -> [String: Bool] {
@@ -403,5 +391,36 @@ enum KeymapPreferences {
             return "{}"
         }
         return encoded
+    }
+}
+
+// MARK: - Reading them in a view
+
+// Read only: a picker asks for a change, and shows it once it is saved.
+
+/// The letter layout in use.
+@propertyWrapper
+struct SavedLetterLayout: DynamicProperty {
+    @AppStorage(KeymapPreferences.idKey) private var id = LogicalKeymap.defaultId
+    var wrappedValue: String {
+        id
+    }
+}
+
+/// Which letter layouts move the punctuation too, for `KeymapPreferences.includePunctuation`.
+@propertyWrapper
+struct SavedLetterLayoutPunctuation: DynamicProperty {
+    @AppStorage(KeymapPreferences.punctuationKey) private var store = "{}"
+    var wrappedValue: String {
+        store
+    }
+}
+
+/// The keyboard shown on screen. `AutoDetectKeyboardController` changes it.
+@propertyWrapper
+struct ShownKeyboardLayout: DynamicProperty {
+    @AppStorage(LayoutPreferences.layoutIdKey) private var id = LayoutPreferences.defaultLayoutId
+    var wrappedValue: String {
+        id
     }
 }

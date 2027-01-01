@@ -72,7 +72,32 @@ actor DeviceLayoutBindingStore {
 
     // MARK: - Persistence
 
+    /// 1.8.0 also kept the last keyboard shown for each device, in a file of its own.
+    private func bringForwardShownKeyboards() {
+        struct Shown: Decodable { let vendorProductKey, layoutId, keyboardName: String }
+        let old = fileURL.deletingLastPathComponent().appendingPathComponent("KeyboardDisplayContexts.json")
+        guard let data = try? Data(contentsOf: old) else { return }
+        var bindings = readBindings()
+        let known = Set(bindings.map(\.vendorProductKey))
+        for shown in (try? decoder.decode([Shown].self, from: data)) ?? [] where !known.contains(shown.vendorProductKey) {
+            bindings.append(Binding(
+                vendorProductKey: shown.vendorProductKey, layoutId: shown.layoutId, keyboardName: shown.keyboardName, acceptedAt: Date()
+            ))
+        }
+        do {
+            try persist(bindings)
+            try fileManager.removeItem(at: old)
+        } catch {
+            AppLogger.shared.warn("⚠️ [DeviceLayoutBindingStore] Failed to bring keyboards forward: \(error)")
+        }
+    }
+
     private func loadBindings() -> [Binding] {
+        bringForwardShownKeyboards()
+        return readBindings()
+    }
+
+    private func readBindings() -> [Binding] {
         guard fileManager.fileExists(atPath: fileURL.path) else { return [] }
         do {
             let data = try Data(contentsOf: fileURL)

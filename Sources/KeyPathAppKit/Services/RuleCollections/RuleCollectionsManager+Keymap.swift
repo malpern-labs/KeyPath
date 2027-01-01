@@ -23,20 +23,12 @@ extension RuleCollectionsManager {
             if onlyIfChanged, activeKeymapId == keymapId, keymapIncludesPunctuation == includePunctuation { return [] }
             AppLogger.shared.log("⌨️ [RuleCollections] Setting active keymap to '\(keymapId)' (punctuation: \(includePunctuation))")
 
-            let shownBefore = shownKeymapId
             do {
                 try await recoverRuleState(mutationPermit: permit)
             } catch {
-                KeymapPreferences.restoreFailedSelection(
-                    attemptedID: keymapId, attemptedPunctuation: includePunctuation,
-                    previousID: activeKeymapId, previousPunctuation: keymapIncludesPunctuation,
-                    userDefaults: keymapPreferences
-                )
                 if !(error is CancellationError) { onError?(error.localizedDescription) }
                 return []
             }
-            // Recovery can change the layout in use, which is the one a failure returns to.
-            if shownBefore == keymapId, shownKeymapId != keymapId { showKeymap(keymapId, includePunctuation: includePunctuation) }
             let keymapBefore = (id: activeKeymapId, includePunctuation: keymapIncludesPunctuation)
             let snapshot = snapshotRuleState()
             activeKeymapId = keymapId
@@ -71,10 +63,6 @@ extension RuleCollectionsManager {
             refreshLayerIndicatorState()
             if await commitRuleMutation(snapshot: snapshot, failureContext: "keyboard layout", keymapBefore: keymapBefore, mutationPermit: permit) {
                 persistKeymapState()
-                // A command changes the picker only afterwards, and settling a clash can turn the new layout off.
-                if activeKeymapId != keymapId, shownBefore != keymapId, shownKeymapId == shownBefore {
-                    showKeymap(activeKeymapId, includePunctuation: keymapIncludesPunctuation)
-                }
             }
 
             return conflicts
@@ -111,8 +99,8 @@ extension RuleCollectionsManager {
         return conflicts
     }
 
-    /// The saved rules decide which layout is in use, and the two preferences follow
-    /// them: a clash, Undo or a restored backup can change the rules without the picker.
+    /// The saved rules decide which layout is in use, and the saved choice follows them:
+    /// a clash, Undo or a restored backup can change the rules without the picker.
     func followSavedLayout(missingMeansQWERTY: Bool = false) {
         let layout: KeymapMappingGenerator.Layout
         if let saved = ruleCollections.first(where: { $0.id == RuleCollectionIdentifier.keymapLayout }) {
@@ -128,8 +116,6 @@ extension RuleCollectionsManager {
         let includes = layout.includesPunctuation ?? (sameLayout ? keymapIncludesPunctuation
             : KeymapPreferences.includePunctuation(for: layout.id, userDefaults: keymapPreferences))
         guard !sameLayout || keymapIncludesPunctuation != includes else { return }
-        // A layout picked while this was saving is kept: its own save comes next.
-        if shownKeymapId == activeKeymapId { showKeymap(layout.id, includePunctuation: includes) }
         activeKeymapId = layout.id
         keymapIncludesPunctuation = includes
         persistKeymapState()
@@ -140,9 +126,6 @@ extension RuleCollectionsManager {
     /// it, so an update to KeyPath's layouts takes effect.
     func bringBackChosenLayout(rebuilding: Bool = false) {
         followSavedLayout()
-        // Nothing is being picked at launch, so a picker that disagrees is left over, for
-        // example from quitting during a save.
-        if rebuilding, shownKeymapId != activeKeymapId { showKeymap(activeKeymapId, includePunctuation: keymapIncludesPunctuation) }
         guard rebuilding || !ruleCollections.contains(where: { $0.id == RuleCollectionIdentifier.keymapLayout }),
               let layout = KeymapMappingGenerator.generateCollection(for: activeKeymapId, includePunctuation: keymapIncludesPunctuation)
         else { return }
@@ -152,33 +135,16 @@ extension RuleCollectionsManager {
         AppLogger.shared.log("⌨️ [RuleCollections] Restored keymap collection for \(activeKeymapId)")
     }
 
-    private var shownKeymapId: String {
-        keymapPreferences.string(forKey: KeymapPreferences.keymapIdKey) ?? LogicalKeymap.defaultId
-    }
-
-    /// The punctuation first: the picker's observer reads both when the layout changes.
-    private func showKeymap(_ id: String, includePunctuation: Bool) {
-        let store = keymapPreferences.string(forKey: KeymapPreferences.includePunctuationStoreKey) ?? "{}"
-        keymapPreferences.set(
-            KeymapPreferences.updatedIncludePunctuationStore(from: store, keymapId: id, includePunctuation: includePunctuation),
-            forKey: KeymapPreferences.includePunctuationStoreKey
-        )
-        keymapPreferences.set(id, forKey: KeymapPreferences.keymapIdKey)
-    }
-
-    /// Persist the current keymap state to UserDefaults
-    func persistKeymapState() {
-        keymapPreferences.set(activeKeymapId, forKey: "activeKeymapId")
-        keymapPreferences.set(keymapIncludesPunctuation, forKey: "keymapIncludesPunctuation")
+    private func persistKeymapState() {
+        KeymapPreferences.save(activeKeymapId, includePunctuation: keymapIncludesPunctuation, to: keymapPreferences)
         AppLogger.shared.log("💾 [RuleCollections] Persisted keymap state: \(activeKeymapId)")
     }
 
-    /// Restore keymap state from UserDefaults (called during bootstrap)
+    /// Read the saved layout at launch.
     func restoreKeymapState() {
-        if let storedKeymapId = keymapPreferences.string(forKey: "activeKeymapId") {
-            activeKeymapId = storedKeymapId
-        }
-        keymapIncludesPunctuation = keymapPreferences.bool(forKey: "keymapIncludesPunctuation")
+        KeymapPreferences.bringForwardLayoutInUse(in: keymapPreferences)
+        activeKeymapId = KeymapPreferences.savedLayout(in: keymapPreferences)
+        keymapIncludesPunctuation = KeymapPreferences.includePunctuation(for: activeKeymapId, userDefaults: keymapPreferences)
         AppLogger.shared.log("📂 [RuleCollections] Restored keymap state: \(activeKeymapId) (punctuation: \(keymapIncludesPunctuation))")
     }
 }

@@ -28,7 +28,6 @@ final class AutoDetectKeyboardControllerTests: KeyPathAsyncTestCase {
     private func configureController(index: KeyboardDetectionIndex) {
         controller = AutoDetectKeyboardController(
             bindingStore: DeviceLayoutBindingStore.testStore(at: tempDirectory.appendingPathComponent("DeviceLayoutBindings.json")),
-            displayContextStore: KeyboardDisplayContextStore.testStore(at: tempDirectory.appendingPathComponent("KeyboardDisplayContexts.json")),
             recognitionService: DeviceRecognitionService(detectionIndex: index),
             defaults: preferences.defaults,
             notificationCenter: notificationCenter,
@@ -266,44 +265,39 @@ final class AutoDetectKeyboardControllerTests: KeyPathAsyncTestCase {
         XCTAssertNil(controller.activeKeyboard?.layoutId, "Possible matches should not activate a layout")
     }
 
-    func testDisconnectRestoresBaselineDisplayContextWhenNoKeyboardRemains() async {
-        configureController(index: KeyboardDetectionIndex(exactEntries: [
-            .init(
-                matchKey: "29EA:1001",
-                matchType: .exactVIDPID,
-                source: .override,
-                confidence: .high,
-                displayName: "Kinesis mWave",
-                manufacturer: "Kinesis",
-                qmkPath: nil,
-                builtInLayoutId: "kinesis-mwave"
-            )
-        ]))
+    /// The keyboard shown follows the one in use, and goes back when it is unplugged.
+    func testUnpluggingShowsTheKeyboardShownBefore() async {
+        controller.selectLayout("macbook-iso")
+        let corne = HIDDeviceMonitor.HIDKeyboardEvent(vendorID: 0xCB10, productID: 0x1256, productName: "Corne", isConnected: true)
+        await controller.handleConnectedKeyboardForTesting(corne, showFeedback: false)
+        controller.selectLayout("corne")
+        XCTAssertEqual(shown, "corne")
 
-        controller.overlayDisplayContextDidChange(
-            layoutId: "macbook-us",
-            keymapId: LogicalKeymap.defaultId,
-            includePunctuationStore: "{}"
-        )
+        controller.handleDisconnectedKeyboardForTesting(corne)
+        XCTAssertEqual(shown, "macbook-iso")
+        await controller.handleConnectedKeyboardForTesting(corne, showFeedback: false)
+        XCTAssertEqual(shown, "corne", "remembered for the Corne alone")
+    }
 
-        let event = HIDDeviceMonitor.HIDKeyboardEvent(
-            vendorID: 0x29EA,
-            productID: 0x1001,
-            productName: "mWave",
-            isConnected: true
-        )
-        await controller.handleConnectedKeyboardForTesting(event)
+    func testTheBuiltInKeyboardIsChosenOnceAndNeverOverAChoice() {
+        controller.chooseBuiltInLayoutOnce(recommended: "macbook-jis")
+        XCTAssertEqual(shown, "macbook-jis")
+        controller.selectLayout("macbook-iso")
+        controller.chooseBuiltInLayoutOnce(recommended: "macbook-jis")
+        XCTAssertEqual(shown, "macbook-iso")
+    }
 
-        let restoredBaseline = await controller.activeKeyboardDidChange(
-            from: event.id,
-            to: nil,
-            currentLayoutId: "kinesis-mwave",
-            currentKeymapId: "graphite",
-            includePunctuationStore: "{\"graphite\":false}"
-        )
+    private var shown: String? {
+        preferences.defaults.string(forKey: LayoutPreferences.layoutIdKey)
+    }
 
-        XCTAssertEqual(restoredBaseline?.layoutId, "macbook-us")
-        XCTAssertEqual(restoredBaseline?.keymapId, LogicalKeymap.defaultId)
-        XCTAssertEqual(restoredBaseline?.includePunctuationStore, "{}")
+    func testKeyboardsRememberedOnlyByTheOldDisplayFileAreKept() async throws {
+        let old = tempDirectory.appendingPathComponent("KeyboardDisplayContexts.json")
+        try Data(#"[{"vendorProductKey":"29EA:1001","layoutId":"kinesis-360","keymapId":"colemak","includePunctuationStore":"{}","keyboardName":"Kinesis","updatedAt":"2026-12-01T00:00:00Z"}]"#.utf8)
+            .write(to: old)
+        let store = DeviceLayoutBindingStore.testStore(at: tempDirectory.appendingPathComponent("DeviceLayoutBindings.json"))
+        let binding = await store.binding(vendorID: 0x29EA, productID: 0x1001)
+        XCTAssertEqual(binding?.layoutId, "kinesis-360")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: old.path))
     }
 }

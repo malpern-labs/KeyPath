@@ -258,9 +258,9 @@ private struct OnScreenDisplayCard<Picture: View>: View {
 private struct OnScreenKeyboardPicture: View {
     let keys: [UInt16: LayerKeyInfo]
     @Environment(\.colorScheme) private var scheme
-    @AppStorage(LayoutPreferences.layoutIdKey) private var layoutID = LayoutPreferences.defaultLayoutId
-    @AppStorage(KeymapPreferences.keymapIdKey) private var keymapID = LogicalKeymap.defaultId
-    @AppStorage(KeymapPreferences.includePunctuationStoreKey) private var punctuationStore = "{}"
+    @ShownKeyboardLayout private var layoutID: String
+    @SavedLetterLayout private var keymapID: String
+    @SavedLetterLayoutPunctuation private var punctuationStore: String
 
     var body: some View {
         let layout = PhysicalLayout.find(id: layoutID) ?? .macBookUS

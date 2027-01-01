@@ -18,7 +18,7 @@ struct OverlayInspectorPanel: View {
     let healthIndicatorState: HealthIndicatorState
     let onHealthTap: () -> Void
     /// Callback when keymap selection changes (keymapId, includePunctuation)
-    var onKeymapChanged: ((String, Bool) -> Void)?
+    var onKeymapChanged: ((String, Bool) async -> Void)?
     /// Whether settings shelf (gear mode) is active
     let isSettingsShelfActive: Bool
     /// Toggle settings shelf (gear mode)
@@ -46,10 +46,12 @@ struct OverlayInspectorPanel: View {
     /// Callback when hovering a rule row - passes inputKey for keyboard highlighting
     var onRuleHover: ((String?) -> Void)?
 
-    @AppStorage(KeymapPreferences.keymapIdKey) var selectedKeymapId: String = LogicalKeymap.defaultId
-    @AppStorage(KeymapPreferences.includePunctuationStoreKey) var includePunctuationStore: String = "{}"
-    @AppStorage(LayoutPreferences.layoutIdKey) var selectedLayoutId: String = LayoutPreferences.defaultLayoutId
+    @SavedLetterLayout var selectedKeymapId: String
+    @SavedLetterLayoutPunctuation var includePunctuationStore: String
+    @ShownKeyboardLayout var selectedLayoutId: String
     @AppStorage("overlayColorwayId") var selectedColorwayId: String = GMKColorway.default.id
+
+    @State private var keymapBeingSaved: String?
 
     /// Category to scroll to in physical layout grid
     @State var scrollToLayoutCategory: LayoutCategory?
@@ -99,8 +101,23 @@ struct OverlayInspectorPanel: View {
         activeDrawerPanel?.title ?? ""
     }
 
-    private var includePunctuation: Bool {
-        KeymapPreferences.includePunctuation(for: selectedKeymapId, store: includePunctuationStore)
+    /// The picker marks a new layout at once. The keys and their labels change when it is saved.
+    var markedKeymapId: String {
+        keymapBeingSaved ?? selectedKeymapId
+    }
+
+    func chooseKeymap(_ id: String) {
+        guard id != markedKeymapId else { return }
+        keymapBeingSaved = id
+        Task { @MainActor in
+            await onKeymapChanged?(id, KeymapPreferences.includePunctuation(for: id, store: includePunctuationStore))
+            if keymapBeingSaved == id { keymapBeingSaved = nil }
+        }
+    }
+
+    /// Every list of keyboards writes here.
+    var keyboardChoice: Binding<String> {
+        Binding(get: { selectedLayoutId }, set: { AutoDetectKeyboardController.shared.selectLayout($0) })
     }
 
     private var isLauncherCollectionEnabled: Bool {
@@ -204,12 +221,6 @@ struct OverlayInspectorPanel: View {
         )
         .saturation(Double(1 - fadeAmount)) // Monochromatic when faded
         .opacity(Double(1 - fadeAmount * 0.5)) // Fade with keyboard
-        .onChange(of: selectedKeymapId) { _, newValue in
-            onKeymapChanged?(newValue, includePunctuation)
-        }
-        .onChange(of: includePunctuationStore) { _, _ in
-            onKeymapChanged?(selectedKeymapId, includePunctuation)
-        }
         .overlay(alignment: .leading) {
             if showDrawerDebugOutline {
                 GeometryReader { proxy in

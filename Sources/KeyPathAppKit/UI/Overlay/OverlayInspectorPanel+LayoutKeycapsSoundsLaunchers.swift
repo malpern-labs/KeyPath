@@ -6,7 +6,7 @@ extension OverlayInspectorPanel {
 
     var physicalLayoutContent: some View {
         KeyboardSelectionGridView(
-            selectedLayoutId: $selectedLayoutId,
+            selectedLayoutId: keyboardChoice,
             isDark: isDark,
             scrollToCategory: $scrollToLayoutCategory
         )

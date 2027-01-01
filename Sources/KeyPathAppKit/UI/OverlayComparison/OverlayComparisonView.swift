@@ -20,9 +20,9 @@ struct OverlayComparisonView: View {
     let viewModel: KeyboardVisualizationViewModel
 
     @AppStorage("overlayComparisonShowing") private var showing: Showing = .both
-    @AppStorage(LayoutPreferences.layoutIdKey) private var selectedLayoutId = LayoutPreferences.defaultLayoutId
-    @AppStorage(KeymapPreferences.keymapIdKey) private var selectedKeymapId = LogicalKeymap.defaultId
-    @AppStorage(KeymapPreferences.includePunctuationStoreKey) private var punctuationStore = "{}"
+    @ShownKeyboardLayout private var selectedLayoutId: String
+    @SavedLetterLayout private var selectedKeymapId: String
+    @SavedLetterLayoutPunctuation private var punctuationStore: String
     @State private var installedPackIDs: Set<String> = []
     @Environment(\.services) private var services
 

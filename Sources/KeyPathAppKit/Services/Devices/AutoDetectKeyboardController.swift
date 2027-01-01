@@ -14,12 +14,6 @@ import SwiftUI
 final class AutoDetectKeyboardController {
     static let shared = AutoDetectKeyboardController()
 
-    private struct BaselineDisplayContext: Equatable {
-        let layoutId: String
-        let keymapId: String
-        let includePunctuationStore: String
-    }
-
     struct ConnectedKeyboard: Identifiable, Equatable {
         enum Status: Equatable {
             case remembered
@@ -107,21 +101,16 @@ final class AutoDetectKeyboardController {
     /// Cleared on disconnect so reconnecting the same keyboard triggers auto-switch.
     private var connectedVIDPIDs: Set<String> = []
     private var recognitionResultsByKeyboardID: [String: DeviceRecognitionService.RecognitionResult] = [:]
-    private var baselineDisplayContext: BaselineDisplayContext
     private let defaults: UserDefaults
     private let bindingStore: DeviceLayoutBindingStore
-    private let displayContextStore: KeyboardDisplayContextStore
     private let recognitionService: DeviceRecognitionService
     private let notificationCenter: NotificationCenter
     private let initialKeyboardEventsProvider: () -> [HIDDeviceMonitor.HIDKeyboardEvent]
 
-    private static let baselineLayoutDefaultsKey = "AutoDetectKeyboardController.baselineLayoutId"
-    private static let baselineKeymapDefaultsKey = "AutoDetectKeyboardController.baselineKeymapId"
-    private static let baselinePunctuationDefaultsKey = "AutoDetectKeyboardController.baselineIncludePunctuationStore"
+    private static let layoutWithoutKeyboardKey = "AutoDetectKeyboardController.baselineLayoutId"
 
     init(
         bindingStore: DeviceLayoutBindingStore = .shared,
-        displayContextStore: KeyboardDisplayContextStore = .shared,
         recognitionService: DeviceRecognitionService = .shared,
         defaults: UserDefaults = .standard,
         notificationCenter: NotificationCenter = .default,
@@ -130,20 +119,8 @@ final class AutoDetectKeyboardController {
             return current.isEmpty ? HIDDeviceMonitor.currentKeyboardSnapshot() : current
         }
     ) {
-        baselineDisplayContext = BaselineDisplayContext(
-            layoutId: defaults.string(forKey: Self.baselineLayoutDefaultsKey)
-                ?? defaults.string(forKey: LayoutPreferences.layoutIdKey)
-                ?? LayoutPreferences.defaultLayoutId,
-            keymapId: defaults.string(forKey: Self.baselineKeymapDefaultsKey)
-                ?? defaults.string(forKey: KeymapPreferences.keymapIdKey)
-                ?? LogicalKeymap.defaultId,
-            includePunctuationStore: defaults.string(forKey: Self.baselinePunctuationDefaultsKey)
-                ?? defaults.string(forKey: KeymapPreferences.includePunctuationStoreKey)
-                ?? "{}"
-        )
         self.defaults = defaults
         self.bindingStore = bindingStore
-        self.displayContextStore = displayContextStore
         self.recognitionService = recognitionService
         self.notificationCenter = notificationCenter
         self.initialKeyboardEventsProvider = initialKeyboardEventsProvider
@@ -225,7 +202,7 @@ final class AutoDetectKeyboardController {
                 ),
                 makeActive: true
             )
-            defaults.set(binding.layoutId, forKey: LayoutPreferences.layoutIdKey)
+            showActiveKeyboard()
             if showFeedback {
                 SoundPlayer.shared.playDeviceConnectedSound()
                 showAutoSwitchToast(keyboardName: binding.keyboardName)
@@ -251,6 +228,7 @@ final class AutoDetectKeyboardController {
                 ),
                 makeActive: true
             )
+            showActiveKeyboard()
             return
         }
 
@@ -289,9 +267,7 @@ final class AutoDetectKeyboardController {
             return
         }
 
-        if result.isBuiltIn, let layoutId = result.layoutId {
-            defaults.set(layoutId, forKey: LayoutPreferences.layoutIdKey)
-        }
+        showActiveKeyboard()
 
         // Show confirmation toast
         if showFeedback {
@@ -312,11 +288,8 @@ final class AutoDetectKeyboardController {
         recognitionResultsByKeyboardID.removeValue(forKey: event.id)
         connectedKeyboards.removeAll { $0.id == event.id }
         if activeKeyboardID == event.id {
-            let nextKeyboard = connectedKeyboards.last(where: \.canActivateOverlay)
-            activeKeyboardID = nextKeyboard?.id
-            if let layoutId = nextKeyboard?.layoutId {
-                defaults.set(layoutId, forKey: LayoutPreferences.layoutIdKey)
-            }
+            activeKeyboardID = connectedKeyboards.last(where: \.canActivateOverlay)?.id
+            showActiveKeyboard()
         }
         if feedbackVisible {
             SoundPlayer.shared.playDeviceDisconnectedSound()
@@ -350,8 +323,7 @@ final class AutoDetectKeyboardController {
 
         if result.isBuiltIn, let layoutId = result.layoutId {
             // Built-in layout is already selected on connect; accept persists it.
-            saveBinding(result: result, layoutId: layoutId)
-            markKeyboardAsRemembered(eventID: result.deviceEvent.id, layoutId: layoutId)
+            remember(layoutId, for: result.deviceEvent, named: result.keyboardName)
             AppLogger.shared.log("🔌 [AutoDetect] Accepted built-in layout: \(layoutId)")
             clearToast(cancelImport: false)
         } else {
@@ -371,8 +343,10 @@ final class AutoDetectKeyboardController {
         guard let keyboard = connectedKeyboards.first(where: { $0.id == keyboardID }) else { return }
         activeKeyboardID = keyboardID
 
-        if let layoutId = keyboard.layoutId {
-            defaults.set(layoutId, forKey: LayoutPreferences.layoutIdKey)
+        showActiveKeyboard()
+
+        if keyboard.layoutId != nil {
+            return
         } else if keyboard.status == .importRequired,
                   let result = recognitionResultsByKeyboardID[keyboardID]
         {
@@ -403,110 +377,43 @@ final class AutoDetectKeyboardController {
         isKeyboardSearchPresented = false
     }
 
-    /// Choose a layout from the Settings dropdown: show it now and remember it
-    /// for the active keyboard, exactly as choosing it in keyboard search does.
+    /// Choose the keyboard shown on screen, wherever that is done, and remember it for the
+    /// keyboard in use.
     func selectLayout(_ layoutId: String) {
         guard PhysicalLayout.find(id: layoutId) != nil else { return }
-        defaults.set(layoutId, forKey: LayoutPreferences.layoutIdKey)
-        rememberCurrentLayoutSelection(layoutId: layoutId)
+        if let keyboard = activeKeyboard {
+            remember(layoutId, for: keyboard.event, named: keyboard.keyboardName)
+        } else {
+            layoutWithoutKeyboard = layoutId
+        }
+        showActiveKeyboard()
     }
 
-    func rememberCurrentLayoutSelection(layoutId: String) {
-        guard let keyboard = activeKeyboard else { return }
-
-        let binding = DeviceLayoutBindingStore.Binding(
-            vendorProductKey: keyboard.vidPidKey,
-            layoutId: layoutId,
-            keyboardName: keyboard.keyboardName,
-            acceptedAt: Date()
-        )
-
-        Task {
-            do {
-                try await bindingStore.saveBinding(binding)
-            } catch {
-                AppLogger.shared.warnUnlessQuietTest("🔌 [AutoDetect] Failed to save binding for \(keyboard.keyboardName): \(error.localizedDescription)")
-            }
-        }
-
-        markKeyboardAsRemembered(eventID: keyboard.id, layoutId: layoutId)
+    /// At launch, once: the keyboard built into this Mac, unless another was chosen.
+    func chooseBuiltInLayoutOnce(recommended: @autoclosure () -> String) {
+        let doneKey = "keypath.layoutRefinedAtStartup"
+        guard !defaults.bool(forKey: doneKey) else { return }
+        defaults.set(true, forKey: doneKey)
+        let stored = defaults.string(forKey: LayoutPreferences.layoutIdKey)
+        guard let layoutId = KeyboardTypeDetector.refinedLayoutId(stored: stored, recommended: recommended()) else { return }
+        layoutWithoutKeyboard = layoutId
+        showActiveKeyboard()
+        AppLogger.shared.info("⌨️ [AutoDetect] Refined keyboard layout to \(layoutId) from the I/O Registry")
     }
 
-    func overlayDisplayContextDidChange(
-        layoutId: String,
-        keymapId: String,
-        includePunctuationStore: String
-    ) {
-        guard let keyboard = activeKeyboard, keyboard.canActivateOverlay else {
-            updateBaselineDisplayContext(
-                layoutId: layoutId,
-                keymapId: keymapId,
-                includePunctuationStore: includePunctuationStore
-            )
-            return
-        }
-
-        let context = KeyboardDisplayContextStore.Context(
-            vendorProductKey: keyboard.vidPidKey,
-            layoutId: layoutId,
-            keymapId: keymapId,
-            includePunctuationStore: includePunctuationStore,
-            keyboardName: keyboard.keyboardName,
-            updatedAt: Date()
-        )
-
-        Task {
-            do {
-                try await displayContextStore.saveContext(context)
-            } catch {
-                AppLogger.shared.warn("🔌 [AutoDetect] Failed to save display context for \(keyboard.keyboardName): \(error.localizedDescription)")
-            }
-        }
+    /// The one place that changes the keyboard shown. It follows the keyboard in use, and returns
+    /// to what was shown before when that one is unplugged or not known.
+    private func showActiveKeyboard() {
+        let shown = defaults.string(forKey: LayoutPreferences.layoutIdKey) ?? LayoutPreferences.defaultLayoutId
+        if defaults.string(forKey: Self.layoutWithoutKeyboardKey) == nil { layoutWithoutKeyboard = shown }
+        let keyboard = activeKeyboard.flatMap { $0.canActivateOverlay ? $0.layoutId : nil }
+        let layoutId = keyboard ?? layoutWithoutKeyboard
+        if layoutId != shown { defaults.set(layoutId, forKey: LayoutPreferences.layoutIdKey) }
     }
 
-    func activeKeyboardDidChange(
-        from previousKeyboardID: String?,
-        to newKeyboardID: String?,
-        currentLayoutId: String,
-        currentKeymapId: String,
-        includePunctuationStore: String
-    ) async -> KeyboardDisplayContextStore.Context? {
-        if let previousKeyboardID,
-           activeKeyboardID != previousKeyboardID,
-           let previousKeyboard = connectedKeyboards.first(where: { $0.id == previousKeyboardID }),
-           previousKeyboard.canActivateOverlay
-        {
-            let context = KeyboardDisplayContextStore.Context(
-                vendorProductKey: previousKeyboard.vidPidKey,
-                layoutId: currentLayoutId,
-                keymapId: currentKeymapId,
-                includePunctuationStore: includePunctuationStore,
-                keyboardName: previousKeyboard.keyboardName,
-                updatedAt: Date()
-            )
-
-            do {
-                try await displayContextStore.saveContext(context)
-            } catch {
-                AppLogger.shared.warn("🔌 [AutoDetect] Failed to save context for \(previousKeyboard.keyboardName): \(error.localizedDescription)")
-            }
-        }
-
-        guard let newKeyboardID,
-              let newKeyboard = connectedKeyboards.first(where: { $0.id == newKeyboardID }),
-              newKeyboard.canActivateOverlay
-        else {
-            return KeyboardDisplayContextStore.Context(
-                vendorProductKey: "__baseline__",
-                layoutId: baselineDisplayContext.layoutId,
-                keymapId: baselineDisplayContext.keymapId,
-                includePunctuationStore: baselineDisplayContext.includePunctuationStore,
-                keyboardName: "Current Keyboard",
-                updatedAt: Date()
-            )
-        }
-
-        return await displayContextStore.context(vendorProductKey: newKeyboard.vidPidKey)
+    private var layoutWithoutKeyboard: String {
+        get { defaults.string(forKey: Self.layoutWithoutKeyboardKey) ?? LayoutPreferences.defaultLayoutId }
+        set { defaults.set(newValue, forKey: Self.layoutWithoutKeyboardKey) }
     }
 
     func forgetKeyboard(_ keyboardID: String) {
@@ -520,12 +427,6 @@ final class AutoDetectKeyboardController {
                 )
             } catch {
                 AppLogger.shared.warn("🔌 [AutoDetect] Failed to remove binding for \(keyboard.keyboardName): \(error.localizedDescription)")
-            }
-
-            do {
-                try await displayContextStore.removeContext(vendorProductKey: keyboard.vidPidKey)
-            } catch {
-                AppLogger.shared.warn("🔌 [AutoDetect] Failed to remove display context for \(keyboard.keyboardName): \(error.localizedDescription)")
             }
         }
 
@@ -601,21 +502,18 @@ final class AutoDetectKeyboardController {
         }
     }
 
-    private func saveBinding(result: DeviceRecognitionService.RecognitionResult, layoutId: String) {
-        let event = result.deviceEvent
+    private func remember(_ layoutId: String, for event: HIDDeviceMonitor.HIDKeyboardEvent, named name: String) {
         let binding = DeviceLayoutBindingStore.Binding(
-            vendorProductKey: event.vidPidKey,
-            layoutId: layoutId,
-            keyboardName: result.keyboardName,
-            acceptedAt: Date()
+            vendorProductKey: event.vidPidKey, layoutId: layoutId, keyboardName: name, acceptedAt: Date()
         )
         Task {
             do {
                 try await bindingStore.saveBinding(binding)
             } catch {
-                AppLogger.shared.warn("🔌 [AutoDetect] Failed to save binding for \(result.keyboardName): \(error.localizedDescription)")
+                AppLogger.shared.warnUnlessQuietTest("🔌 [AutoDetect] Failed to save binding for \(name): \(error.localizedDescription)")
             }
         }
+        markKeyboardAsRemembered(eventID: event.id, layoutId: layoutId)
     }
 
     private func upsertConnectedKeyboard(_ keyboard: ConnectedKeyboard, makeActive: Bool) {
@@ -648,24 +546,6 @@ final class AutoDetectKeyboardController {
         connectedKeyboards[index].layoutId = layoutId
         connectedKeyboards[index].status = status
         connectedKeyboards[index].confidence = confidence
-    }
-
-    private func updateBaselineDisplayContext(
-        layoutId: String,
-        keymapId: String,
-        includePunctuationStore: String
-    ) {
-        let updatedContext = BaselineDisplayContext(
-            layoutId: layoutId,
-            keymapId: keymapId,
-            includePunctuationStore: includePunctuationStore
-        )
-        guard updatedContext != baselineDisplayContext else { return }
-
-        baselineDisplayContext = updatedContext
-        defaults.set(layoutId, forKey: Self.baselineLayoutDefaultsKey)
-        defaults.set(keymapId, forKey: Self.baselineKeymapDefaultsKey)
-        defaults.set(includePunctuationStore, forKey: Self.baselinePunctuationDefaultsKey)
     }
 
     // MARK: - QMK Import
@@ -739,9 +619,8 @@ final class AutoDetectKeyboardController {
                 guard !Task.isCancelled else { return }
 
                 // Switch to the imported layout and save the binding
-                defaults.set(parseResult.layout.id, forKey: LayoutPreferences.layoutIdKey)
-                saveBinding(result: result, layoutId: parseResult.layout.id)
-                markKeyboardAsRemembered(eventID: result.deviceEvent.id, layoutId: parseResult.layout.id)
+                remember(parseResult.layout.id, for: result.deviceEvent, named: result.keyboardName)
+                showActiveKeyboard()
                 AppLogger.shared.log("🔌 [AutoDetect] Imported and selected QMK layout: \(layoutName)")
                 toastMode = .importSucceeded
                 toastErrorMessage = nil

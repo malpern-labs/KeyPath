@@ -263,10 +263,10 @@ private struct FirstSuccessLauncherShortcutField: View {
     let model: FirstSuccessLauncherChoiceModel
 
     @State private var displayKey = ""
-    @AppStorage(KeymapPreferences.keymapIdKey)
-    private var selectedKeymapID: String = LogicalKeymap.defaultId
-    @AppStorage(KeymapPreferences.includePunctuationStoreKey)
-    private var includePunctuationStore = "{}"
+    @SavedLetterLayout
+    private var selectedKeymapID: String
+    @SavedLetterLayoutPunctuation
+    private var includePunctuationStore: String
 
     var body: some View {
         HStack(spacing: 10) {

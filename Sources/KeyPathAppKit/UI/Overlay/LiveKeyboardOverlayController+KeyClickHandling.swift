@@ -5,24 +5,19 @@ import KeyPathRulesCore
 extension LiveKeyboardOverlayController {
     // MARK: - Key Click Handling
 
-    func handleKeymapChanged(keymapId: String, includePunctuation: Bool) {
+    /// Returns once the change is saved or refused.
+    func handleKeymapChanged(keymapId: String, includePunctuation: Bool) async {
         guard let ruleCollectionsManager else {
             AppLogger.shared.log("⚠️ [OverlayController] Cannot apply keymap - RuleCollectionsManager not configured")
             return
         }
 
         AppLogger.shared.log("⌨️ [OverlayController] Keymap changed to '\(keymapId)' (punctuation: \(includePunctuation))")
-
-        Task { @MainActor in
-            // AppStorage observes rollback too. Do not turn restoration of the
-            // already-active selection into another save/reload attempt.
-            let conflicts = await ruleCollectionsManager.setActiveKeymap(
-                keymapId, includePunctuation: includePunctuation, onlyIfChanged: true
-            )
-
-            if !conflicts.isEmpty {
-                AppLogger.shared.log("⚠️ [OverlayController] Keymap change had \(conflicts.count) conflict(s)")
-            }
+        let conflicts = await ruleCollectionsManager.setActiveKeymap(
+            keymapId, includePunctuation: includePunctuation, onlyIfChanged: true
+        )
+        if !conflicts.isEmpty {
+            AppLogger.shared.log("⚠️ [OverlayController] Keymap change had \(conflicts.count) conflict(s)")
         }
     }
 

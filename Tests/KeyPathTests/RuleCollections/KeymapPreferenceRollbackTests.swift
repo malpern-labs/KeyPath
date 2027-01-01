@@ -16,8 +16,7 @@ final class KeymapPreferenceRollbackTests: KeyPathTestCase {
                 previous.name = "Customized Dvorak"
                 manager.ruleCollections = [previous]
                 if previouslyStored {
-                    preferences.set(oldID, forKey: "activeKeymapId")
-                    preferences.set(false, forKey: "keymapIncludesPunctuation")
+                    KeymapPreferences.save(oldID, includePunctuation: false, to: preferences)
                 }
                 var reloadCount = 0
                 manager.onRulesChanged = {
@@ -31,67 +30,10 @@ final class KeymapPreferenceRollbackTests: KeyPathTestCase {
                 XCTAssertEqual(manager.ruleCollections.first?.name, previous.name)
                 XCTAssertEqual(manager.ruleCollections.first?.mappings, previous.mappings)
                 XCTAssertEqual(reloadCount, 0)
-                if previouslyStored {
-                    XCTAssertEqual(preferences.string(forKey: "activeKeymapId"), oldID)
-                    XCTAssertEqual(preferences.object(forKey: "keymapIncludesPunctuation") as? Bool, false)
-                } else {
-                    XCTAssertNil(preferences.object(forKey: "activeKeymapId"))
-                    XCTAssertNil(preferences.object(forKey: "keymapIncludesPunctuation"))
-                }
+                XCTAssertEqual(KeymapPreferences.savedLayout(in: preferences), previouslyStored ? oldID : LogicalKeymap.defaultId)
+                XCTAssertFalse(KeymapPreferences.includePunctuation(for: LogicalKeymap.colemak.id, userDefaults: preferences))
             }
         }
-    }
-
-    func testFailedOverlaySelectionRestoresDisplayAndPreservesOtherLayoutPreferences() async throws {
-        for changesPunctuation in [false, true] {
-            try await withManager(blockWrites: true) { manager, preferences in
-                let oldID = LogicalKeymap.dvorak.id
-                let requestedID = changesPunctuation ? oldID : LogicalKeymap.colemak.id
-                manager.activeKeymapId = oldID
-                manager.keymapIncludesPunctuation = false
-                manager.ruleCollections = try [XCTUnwrap(KeymapMappingGenerator.generateCollection(for: oldID, includePunctuation: false))]
-                preferences.set(requestedID, forKey: KeymapPreferences.keymapIdKey)
-                let store = KeymapPreferences.updatedIncludePunctuationStore(
-                    from: "{\"unrelated-layout\":true}", keymapId: requestedID, includePunctuation: changesPunctuation
-                )
-                preferences.set(store, forKey: KeymapPreferences.includePunctuationStoreKey)
-                _ = await manager.setActiveKeymap(requestedID, includePunctuation: changesPunctuation)
-                XCTAssertEqual(preferences.string(forKey: KeymapPreferences.keymapIdKey), oldID)
-                XCTAssertFalse(KeymapPreferences.includePunctuation(for: oldID, userDefaults: preferences))
-                XCTAssertTrue(KeymapPreferences.includePunctuation(for: "unrelated-layout", userDefaults: preferences))
-            }
-        }
-    }
-
-    func testFailedSelectionDoesNotOverwriteANewerDisplayChoice() throws {
-        let suite = "KeymapRollbackTests.\(UUID().uuidString)"
-        let preferences = try XCTUnwrap(UserDefaults(suiteName: suite))
-        defer { preferences.removePersistentDomain(forName: suite) }
-        preferences.set(LogicalKeymap.colemak.id, forKey: KeymapPreferences.keymapIdKey)
-        KeymapPreferences.restoreFailedSelection(
-            attemptedID: LogicalKeymap.dvorak.id, attemptedPunctuation: true,
-            previousID: LogicalKeymap.qwertyUSId, previousPunctuation: false,
-            userDefaults: preferences
-        )
-        XCTAssertEqual(preferences.string(forKey: KeymapPreferences.keymapIdKey), LogicalKeymap.colemak.id)
-        XCTAssertNil(preferences.object(forKey: KeymapPreferences.includePunctuationStoreKey))
-    }
-
-    func testFailedPunctuationEditIsRestoredAfterSelectingAnotherLayout() throws {
-        let suite = "KeymapRollbackTests.\(UUID().uuidString)"
-        let preferences = try XCTUnwrap(UserDefaults(suiteName: suite))
-        defer { preferences.removePersistentDomain(forName: suite) }
-        preferences.set(LogicalKeymap.colemak.id, forKey: KeymapPreferences.keymapIdKey)
-        preferences.set(KeymapPreferences.updatedIncludePunctuationStore(
-            from: "{}", keymapId: LogicalKeymap.dvorak.id, includePunctuation: true
-        ), forKey: KeymapPreferences.includePunctuationStoreKey)
-        KeymapPreferences.restoreFailedSelection(
-            attemptedID: LogicalKeymap.dvorak.id, attemptedPunctuation: true,
-            previousID: LogicalKeymap.dvorak.id, previousPunctuation: false,
-            userDefaults: preferences
-        )
-        XCTAssertEqual(preferences.string(forKey: KeymapPreferences.keymapIdKey), LogicalKeymap.colemak.id)
-        XCTAssertFalse(KeymapPreferences.includePunctuation(for: LogicalKeymap.dvorak.id, userDefaults: preferences))
     }
 
     func testPendingSavePersistsTheSelectedKeymapAndPunctuation() async throws {
@@ -100,8 +42,8 @@ final class KeymapPreferenceRollbackTests: KeyPathTestCase {
                 ReloadResult(success: false, response: nil, errorMessage: "offline", disposition: .pending)
             }
             _ = await manager.setActiveKeymap(LogicalKeymap.dvorak.id, includePunctuation: true)
-            XCTAssertEqual(preferences.string(forKey: "activeKeymapId"), LogicalKeymap.dvorak.id)
-            XCTAssertTrue(preferences.bool(forKey: "keymapIncludesPunctuation"))
+            XCTAssertEqual(KeymapPreferences.savedLayout(in: preferences), LogicalKeymap.dvorak.id)
+            XCTAssertTrue(KeymapPreferences.includePunctuation(for: LogicalKeymap.dvorak.id, userDefaults: preferences))
             let stored = await manager.ruleCollectionStore.loadCollections()
             XCTAssertTrue(stored.contains { $0.id == RuleCollectionIdentifier.keymapLayout })
             manager.activeKeymapId = LogicalKeymap.qwertyUSId
@@ -117,11 +59,6 @@ final class KeymapPreferenceRollbackTests: KeyPathTestCase {
             _ = await manager.setActiveKeymap(LogicalKeymap.dvorak.id, includePunctuation: false)
             let originalCollections = manager.ruleCollections
             let before = try await self.files(manager)
-            preferences.set(LogicalKeymap.colemak.id, forKey: KeymapPreferences.keymapIdKey)
-            preferences.set(
-                KeymapPreferences.updatedIncludePunctuationStore(from: "{}", keymapId: LogicalKeymap.colemak.id, includePunctuation: true),
-                forKey: KeymapPreferences.includePunctuationStoreKey
-            )
             var reloads = 0
             var errors = 0
             manager.onRulesChanged = {
@@ -137,14 +74,14 @@ final class KeymapPreferenceRollbackTests: KeyPathTestCase {
                 XCTAssertEqual(manager.activeKeymapId, LogicalKeymap.dvorak.id)
                 XCTAssertFalse(manager.keymapIncludesPunctuation)
                 XCTAssertEqual(manager.ruleCollections, originalCollections)
-                XCTAssertEqual(preferences.string(forKey: KeymapPreferences.keymapIdKey), LogicalKeymap.dvorak.id)
+                XCTAssertEqual(KeymapPreferences.savedLayout(in: preferences), LogicalKeymap.dvorak.id, "nothing to put back")
             }
             _ = await manager.setActiveKeymap(LogicalKeymap.colemak.id, includePunctuation: true)
             XCTAssertEqual(reloads, 2)
             XCTAssertEqual(errors, 1)
             let after = try await self.files(manager)
             XCTAssertEqual(after, before)
-            XCTAssertEqual(preferences.string(forKey: "activeKeymapId"), LogicalKeymap.dvorak.id)
+            XCTAssertEqual(KeymapPreferences.savedLayout(in: preferences), LogicalKeymap.dvorak.id)
         }
     }
 
@@ -206,23 +143,28 @@ final class KeymapPreferenceRollbackTests: KeyPathTestCase {
         }
     }
 
-    func testRejectedReloadPreservesNewerOverlaySelection() async throws {
+    /// The labels read this value, so it must not change until the keys do.
+    func testTheSavedLayoutChangesOnlyOnceTheKeysHave() async throws {
         try await withManager(blockWrites: false) { manager, preferences in
-            _ = await manager.setActiveKeymap(LogicalKeymap.dvorak.id, includePunctuation: false)
-            preferences.set(LogicalKeymap.colemak.id, forKey: KeymapPreferences.keymapIdKey)
-            preferences.set(
-                KeymapPreferences.updatedIncludePunctuationStore(from: "{}", keymapId: LogicalKeymap.colemak.id, includePunctuation: true),
-                forKey: KeymapPreferences.includePunctuationStoreKey
-            )
-            var reloads = 0
             manager.onRulesChanged = {
-                reloads += 1
-                if reloads == 1 { preferences.set(LogicalKeymap.systemId, forKey: KeymapPreferences.keymapIdKey) }
-                return Self.reload(reloads == 1 ? .rejected : .applied)
+                XCTAssertEqual(KeymapPreferences.savedLayout(in: preferences), LogicalKeymap.defaultId)
+                return Self.reload(.applied)
             }
-            _ = await manager.setActiveKeymap(LogicalKeymap.colemak.id, includePunctuation: true)
+            _ = await manager.setActiveKeymap(LogicalKeymap.colemak.id, includePunctuation: false)
+            XCTAssertEqual(KeymapPreferences.savedLayout(in: preferences), LogicalKeymap.colemak.id)
+        }
+    }
+
+    func testTheLayoutInUseInAnOlderVersionIsKeptAndItsCopyRemoved() async throws {
+        try await withManager(blockWrites: false) { manager, preferences in
+            KeymapPreferences.save(LogicalKeymap.colemak.id, includePunctuation: false, to: preferences)
+            preferences.set(LogicalKeymap.dvorak.id, forKey: "activeKeymapId")
+            preferences.set(true, forKey: "keymapIncludesPunctuation")
+            manager.restoreKeymapState()
             XCTAssertEqual(manager.activeKeymapId, LogicalKeymap.dvorak.id)
-            XCTAssertEqual(preferences.string(forKey: KeymapPreferences.keymapIdKey), LogicalKeymap.systemId)
+            XCTAssertTrue(manager.keymapIncludesPunctuation)
+            XCTAssertEqual(KeymapPreferences.savedLayout(in: preferences), LogicalKeymap.dvorak.id)
+            XCTAssertNil(preferences.object(forKey: "activeKeymapId"))
         }
     }
 

@@ -32,9 +32,9 @@ struct AnimatedKeyboardTransformGrid: View {
     let mappings: [KeyMapping]
     var namespace: Namespace.ID
     var enableAnimation: Bool = false // Only animate after user interaction
-    @AppStorage(LayoutPreferences.layoutIdKey) private var selectedLayoutId: String = LayoutPreferences.defaultLayoutId
-    @AppStorage(KeymapPreferences.keymapIdKey) private var selectedKeymapId: String = LogicalKeymap.defaultId
-    @AppStorage(KeymapPreferences.includePunctuationStoreKey) private var includePunctuationStore: String = "{}"
+    @ShownKeyboardLayout private var selectedLayoutId: String
+    @SavedLetterLayout private var selectedKeymapId: String
+    @SavedLetterLayoutPunctuation private var includePunctuationStore: String
 
     private var activeKeymap: LogicalKeymap {
         .resolve(id: selectedKeymapId)
