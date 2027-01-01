@@ -181,6 +181,80 @@ final class SystemPackTransactionTests: KeyPathTestCase {
         }
     }
 
+    /// Something else can turn the pack's own rules off while its record stays.
+    private func turnOnAgainAfterItsRulesWentOff(
+        forgettingEmbeddedSnapshot: Bool = false, changingCapsTapTo newTap: String? = nil
+    ) async throws -> (mine: RuleCollection, record: InstalledPackRecord) {
+        let caps = RuleCollectionIdentifier.capsLockRemap
+        let index = try XCTUnwrap(manager.ruleCollections.firstIndex { $0.id == caps })
+        let config = try XCTUnwrap(manager.ruleCollections[index].configuration.tapHoldPickerConfig)
+        manager.ruleCollections[index].configuration = .tapHoldPicker(TapHoldPickerConfig(
+            inputKey: "rctl", tapOptions: config.tapOptions, holdOptions: config.holdOptions,
+            selectedTapOutput: "bspc", selectedHoldOutput: "lsft"
+        ))
+        let mine = manager.ruleCollections[index]
+        try await save()
+
+        var installed = try await install()
+        if forgettingEmbeddedSnapshot {
+            let older = try XCTUnwrap(installed.managedCollectionSnapshot)
+            let file = PackCollectionSnapshot.snapshotURL(for: pack.id, configDirectory: directory)
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(older).write(to: file)
+            installed.managedCollectionSnapshot = nil
+            try await tracker.upsert(installed)
+        }
+        let own = try XCTUnwrap(manager.ruleCollections.firstIndex { $0.id == pack.associatedCollectionID })
+        manager.ruleCollections[own].isEnabled = false
+        if let newTap {
+            manager.ruleCollections[index].configuration.updateSelectedTapOutput(newTap)
+        }
+        try await save()
+        let whileOff = await tracker.packsOn()
+        XCTAssertFalse(whileOff.contains(pack.id))
+
+        let record = try await install()
+        let on = await tracker.packsOn()
+        XCTAssertTrue(on.contains(pack.id))
+        return (mine, record)
+    }
+
+    private func save() async throws {
+        try await manager.configurationService.saveRuleState(
+            ruleCollections: manager.ruleCollections, customRules: [],
+            collectionStore: manager.ruleCollectionStore, customStore: manager.customRulesStore
+        )
+    }
+
+    private func assertRemovalRestores(_ mine: RuleCollection) async throws {
+        try await PackInstaller.testInstaller().uninstall(packID: pack.id, manager: manager, installedPackTracker: tracker)
+        let restored = try XCTUnwrap(manager.ruleCollections.first { $0.id == mine.id })
+        XCTAssertEqual(restored.configuration, mine.configuration)
+        XCTAssertEqual(restored.isEnabled, mine.isEnabled)
+    }
+
+    func testTurningAPackOnAgainKeepsTheSettingsItFirstReplaced() async throws {
+        let again = try await turnOnAgainAfterItsRulesWentOff()
+        let entry = try XCTUnwrap(again.record.managedCollectionSnapshot?.entries.first { $0.collectionID == again.mine.id })
+        XCTAssertEqual(try JSONDecoder().decode(RuleCollectionConfiguration.self, from: entry.configurationJSON), again.mine.configuration)
+        XCTAssertEqual(entry.wasEnabled, again.mine.isEnabled)
+        try await assertRemovalRestores(again.mine)
+    }
+
+    func testTurningAPackOnAgainSavesASettingChangedSince() async throws {
+        let again = try await turnOnAgainAfterItsRulesWentOff(changingCapsTapTo: "caps")
+        try await PackInstaller.testInstaller().uninstall(packID: pack.id, manager: manager, installedPackTracker: tracker)
+        let restored = try XCTUnwrap(manager.ruleCollections.first { $0.id == again.mine.id })
+        XCTAssertEqual(restored.configuration.tapHoldPickerConfig?.selectedTapOutput, "caps")
+        XCTAssertFalse(again.mine.isEnabled)
+        XCTAssertTrue(restored.isEnabled, "An edited rule that is in use stays on")
+    }
+
+    func testTurningAnOlderPackOnAgainKeepsTheSettingsInItsFile() async throws {
+        let again = try await turnOnAgainAfterItsRulesWentOff(forgettingEmbeddedSnapshot: true)
+        try await assertRemovalRestores(again.mine)
+    }
+
     func testRejectedInstallRestoresAllFilesAndOriginalCollections() async throws {
         let before = try files()
         let collections = manager.ruleCollections
