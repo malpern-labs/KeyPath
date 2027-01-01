@@ -387,7 +387,8 @@ public final class PackInstaller {
 
             // The pre-install snapshot travels inside the journaled record.
             if let previewedSystemCollections {
-                let managedSnapshot = try snapshotManagedCollections(pack: pack, manager: manager)
+                let kept = previousRecord.flatMap { Self.keptSnapshot(for: pack, record: $0, configDirectory: configDirectory) }
+                let managedSnapshot = try snapshotManagedCollections(pack: pack, manager: manager, keeping: kept)
                 var decisions = managedSettingDecisions
                 let proposed = collectionsForInstall(
                     pack: pack, current: manager.ruleCollections,
@@ -1147,21 +1148,45 @@ public final class PackInstaller {
         })
     }
 
+    /// The settings an installed pack replaced, from its record or an older version's file.
+    private static func keptSnapshot(for pack: Pack, record: InstalledPackRecord, configDirectory: URL) -> PackCollectionSnapshot? {
+        var kept = record.managedCollectionSnapshot ?? PackCollectionSnapshot.load(for: pack.id, configDirectory: configDirectory)
+        if kept == nil, pack.id == PackRegistry.vallackSystem.id {
+            kept = PackCollectionSnapshot.loadLegacyVallack(configDirectory: configDirectory)
+        }
+        return kept?.packID == pack.id ? kept : nil
+    }
+
+    /// What turning the pack off gives back. When the pack is turned on again, anything still
+    /// as the pack set it keeps its earlier value; anything changed since is saved as it is now.
     private func snapshotManagedCollections(
         pack: Pack,
-        manager: RuleCollectionsManager
+        manager: RuleCollectionsManager,
+        keeping kept: PackCollectionSnapshot? = nil
     ) throws -> PackCollectionSnapshot {
         let encoder = JSONEncoder()
         var entries: [PackCollectionSnapshot.Entry] = []
 
         for managed in pack.managedDefaults {
             let collection = manager.ruleCollections.first { $0.id == managed.collectionID }
-            let configJSON = try encoder.encode(collection?.configuration ?? .list)
-            entries.append(PackCollectionSnapshot.Entry(
+            var entry = try PackCollectionSnapshot.Entry(
                 collectionID: managed.collectionID,
                 wasEnabled: collection?.isEnabled ?? false,
-                configurationJSON: configJSON
-            ))
+                configurationJSON: encoder.encode(collection?.configuration ?? .list)
+            )
+            if let collection, let earlier = kept?.entries.first(where: { $0.collectionID == managed.collectionID }),
+               (try? JSONDecoder().decode(RuleCollectionConfiguration.self, from: earlier.configurationJSON)) != nil
+            {
+                if collection.configuration == managed.defaultConfiguration {
+                    entry.configurationJSON = earlier.configurationJSON
+                }
+                let packLeftItOn = managed.enableOnInstall && !managed.disableOnInstall
+                // The pack's own rules are off here because the pack is, not by choice.
+                if collection.id == pack.associatedCollectionID || collection.isEnabled == packLeftItOn {
+                    entry.wasEnabled = earlier.wasEnabled
+                }
+            }
+            entries.append(entry)
         }
 
         return PackCollectionSnapshot(packID: pack.id, entries: entries)

@@ -25,6 +25,9 @@ Versioning once public release tags are established.
   Settings now counts your own rules too.
 - **A rule you turned off stays off.** An old record of its pack could turn it
   back on the next time KeyPath opened.
+- **Turning a pack on again keeps the settings it gives back.** If something else
+  had turned off the rules of Quick Launcher or Home Row Navigation System, turning
+  the pack on again replaced its copy of your earlier settings.
 - **A pack is on when its rules are.** If you turned them on in Rules, `pack list`
   and the on-screen keyboard could treat the pack as off until you opened its page.
 - **Adding a pack checks it against the packs that are on.** One you turned on in
