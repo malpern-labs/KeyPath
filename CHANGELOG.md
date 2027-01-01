@@ -29,7 +29,8 @@ Fixes for 1.8, and one menu item that never worked is gone.
 
 ### Changed
 
-- **Keys have the same label everywhere**: in the Mapper, rules, history and shortcut guides.
+- **The same key names work everywhere.** The app, the command line and the shortcut guides now
+  know the same keys.
 - **Combo is offered only for keys that can have one.**
 
 ### Removed

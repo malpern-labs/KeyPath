@@ -146,8 +146,7 @@ initial creation, backup/fallback and journal recovery. Public signatures remain
 unchanged; trusted coordinator restoration and collection persistence forward
 permits through internal overloads. Missing-file backup reads carry the permit
 through self-healing creation so the backup retains stored rules. CLI operation
-ownership is described below. App-specific edits and Simple Modifications now
-use SaveCoordinator; startup app-include creation uses the same directory gate.
+ownership is described below. App-specific edits now use SaveCoordinator; startup app-include creation uses the same directory gate.
 `RuleCollectionsManager` refreshes its persisted collection and custom-rule
 sources once after each newly admitted root operation, before it snapshots an
 edit candidate. Trusted nested calls keep the same permit and therefore retain
@@ -303,9 +302,10 @@ Hand-written or divergent content remains untouched with an editing-limit error;
 explicit backed-up conversion is separate future work. Startup include creation
 also preserves existing differing content.
 
-Simple Key Mappings, which edited keypath.kbd itself, was removed in 1.8.1. Nothing in the app edits the
-generated file now, and GeneratedFileEditLintTests keeps it so. SaveCoordinator's raw saves remain for tests and
-for finishing a save that an older version left interrupted.
+Simple Key Mappings, which edited keypath.kbd itself, was removed in 1.8.1. No window edits the
+generated file now. SaveCoordinator still writes it when it puts an earlier one back or falls back to the safe one,
+and KanataConfigMigrationService can add the include line or move an old file. GeneratedFileEditLintTests lists
+every line that writes a text file, so a new one has to be explained.
 
 ## Pack metadata ownership
 
