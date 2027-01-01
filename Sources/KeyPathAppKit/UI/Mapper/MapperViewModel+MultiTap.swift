@@ -31,24 +31,7 @@ extension MapperViewModel {
     }
 
     func isRecordingMultiTap(for count: Int) -> Bool {
-        guard count >= 2 else { return false }
-        if count == 2 {
-            return isRecordingDoubleTap
-        }
-        let index = count - 3
-        guard index >= 0, index < tapDanceSteps.count else { return false }
-        return tapDanceSteps[index].isRecording
-    }
-
-    func toggleMultiTapRecording(for count: Int) {
-        guard count >= 2 else { return }
-        if count == 2 {
-            toggleDoubleTapRecording()
-        } else {
-            let index = count - 3
-            ensureTapDanceStepIndex(index)
-            toggleTapDanceRecording(at: index)
-        }
+        recording.kind == .multiTap(count)
     }
 
     func clearMultiTapAction(for count: Int) {
@@ -69,7 +52,7 @@ extension MapperViewModel {
             let nextIndex = tapDanceSteps.count
             guard nextIndex < Self.tapDanceLabels.count else { return }
             let label = Self.tapDanceLabels[nextIndex]
-            tapDanceSteps.append((label: label, action: "", isRecording: false))
+            tapDanceSteps.append((label: label, action: ""))
         }
     }
 

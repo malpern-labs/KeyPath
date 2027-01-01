@@ -221,22 +221,16 @@ extension OverlayMapperSection {
 
     /// After the saved rule changed under the editor, stop editing a row that is gone.
     func leaveUnavailableDraft() {
-        guard !isAnyRecordingActive else { return }
+        guard viewModel.recording.kind == nil else { return }
         selectBehavior(behaviorRows.selected)
     }
 
     func selectBehavior(_ kind: MapperBehaviorRows.Kind) {
         guard kind != selectedBehaviorKind else { return }
-        viewModel.endRecordings()
         switch kind {
-        case .tap:
-            selectedBehaviorSlot = .tap
-            selectedTapCount = 1
-        case .hold:
-            selectedBehaviorSlot = .hold
-        case let .multiTap(count):
-            selectedBehaviorSlot = .tap
-            selectedTapCount = count
+        case .tap: select(.tap)
+        case .hold: select(.hold)
+        case let .multiTap(count): select(.tap, taps: count)
         }
     }
 

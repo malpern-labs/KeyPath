@@ -62,12 +62,4 @@ extension OverlayMapperSection {
             return viewModel.isRecordingComboOutput
         }
     }
-
-    /// Whether any recording mode is active (for ESC cancel)
-    var isAnyRecordingActive: Bool {
-        viewModel.isRecordingInput ||
-            viewModel.isRecordingOutput ||
-            viewModel.isRecordingShiftedOutput ||
-            viewModel.advancedBehavior.isAnyRecording
-    }
 }

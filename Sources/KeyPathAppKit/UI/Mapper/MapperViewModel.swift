@@ -18,9 +18,27 @@ class MapperViewModel {
     var shiftedOutputLabel: String?
     /// Whether the current shifted output is the system default (not a custom override)
     var isShiftedOutputDefault = false
-    var isRecordingInput = false
-    var isRecordingOutput = false
-    var isRecordingShiftedOutput = false
+    let recording = MapperRecording()
+    var isRecordingInput: Bool {
+        recording.kind == .input
+    }
+
+    var isRecordingOutput: Bool {
+        recording.kind == .output
+    }
+
+    var isRecordingShiftedOutput: Bool {
+        recording.kind == .shiftedOutput
+    }
+
+    var isRecordingHold: Bool {
+        recording.kind == .hold
+    }
+
+    var isRecordingComboOutput: Bool {
+        recording.kind == .comboOutput
+    }
+
     /// Saves running now. One that ends does not hide another that is still running.
     private var savesRunning = 0
     @ObservationIgnored private var waitingForSaves: [CheckedContinuation<Void, Never>] = []
@@ -170,21 +188,6 @@ class MapperViewModel {
         set { advancedBehavior.tappingTerm = newValue }
     }
 
-    var isRecordingHold: Bool {
-        get { advancedBehavior.isRecordingHold }
-        set { advancedBehavior.isRecordingHold = newValue }
-    }
-
-    var isRecordingDoubleTap: Bool {
-        get { advancedBehavior.isRecordingDoubleTap }
-        set { advancedBehavior.isRecordingDoubleTap = newValue }
-    }
-
-    var isRecordingComboOutput: Bool {
-        get { advancedBehavior.isRecordingComboOutput }
-        set { advancedBehavior.isRecordingComboOutput = newValue }
-    }
-
     var comboOutput: String {
         get { advancedBehavior.comboOutput }
         set { advancedBehavior.comboOutput = newValue }
@@ -208,7 +211,7 @@ class MapperViewModel {
         set { advancedBehavior.customTapKeysText = newValue }
     }
 
-    var tapDanceSteps: [(label: String, action: String, isRecording: Bool)] {
+    var tapDanceSteps: [(label: String, action: String)] {
         get { advancedBehavior.tapDanceSteps }
         set { advancedBehavior.tapDanceSteps = newValue }
     }
@@ -230,23 +233,6 @@ class MapperViewModel {
         set { advancedBehavior.holdTimeout = newValue }
     }
 
-    var showConflictDialog: Bool {
-        get { advancedBehavior.showConflictDialog }
-        set { advancedBehavior.showConflictDialog = newValue }
-    }
-
-    typealias ConflictType = AdvancedBehaviorManager.ConflictType
-
-    var pendingConflictType: ConflictType? {
-        get { advancedBehavior.pendingConflictType }
-        set { advancedBehavior.pendingConflictType = newValue }
-    }
-
-    var pendingConflictField: String {
-        get { advancedBehavior.pendingConflictField }
-        set { advancedBehavior.pendingConflictField = newValue }
-    }
-
     /// Default KeySequence for A key - used as initial value so save works without capturing input first
     static let defaultAKeySequence = KeySequence(
         keys: [KeyPress(baseKey: "a", modifiers: [], keyCode: 0)],
@@ -260,12 +246,9 @@ class MapperViewModel {
     @ObservationIgnored var appKeymapStore = AppKeymapStore.shared
     /// The recording of one key that is under way. A key from an earlier one is not its answer.
     @ObservationIgnored var oneKeyRecording: UUID?
-    @ObservationIgnored var multiTapFinalizeTimer: Timer?
     @ObservationIgnored var multiTapPendingSequence: KeySequence?
-    @ObservationIgnored var multiTapUpdateHandler: ((String) -> Void)?
-    @ObservationIgnored var multiTapFinalizeHandler: ((String) -> Void)?
-    @ObservationIgnored var multiTapStopHandler: (() -> Void)?
-    @ObservationIgnored var multiTapCancelHandler: (() -> Void)?
+    /// What a multi-tap did before it was being recorded, put back if nothing is.
+    @ObservationIgnored var multiTapBefore: (action: String, macro: MacroBehavior?)?
     @ObservationIgnored var kanataManager: RuntimeCoordinator?
     var rulesManager: RuleCollectionsManager? {
         kanataManager?.rulesManager
@@ -389,9 +372,9 @@ class MapperViewModel {
     }
 
     func clearShiftedOutput() {
+        if isRecordingShiftedOutput { endRecordings(replacing: [.output]) }
         shiftedOutputLabel = nil
         shiftedOutputSequence = nil
-        isRecordingShiftedOutput = false
         isShiftedOutputDefault = false
     }
 
@@ -403,94 +386,49 @@ class MapperViewModel {
         return kanata.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : kanata
     }
 
-    /// Each of these ends any other recording first. Pressed again, it ends its own.
+    /// Pressed again, each of these ends its own recording. Starting one ends any other.
     func toggleInputRecording() {
-        let wasRecording = isRecordingInput
-        endRecordings()
-        if !wasRecording { startInputRecording() }
+        if isRecordingInput { endRecordings() } else { startInputRecording() }
     }
 
     func toggleOutputRecording() {
-        let wasRecording = isRecordingOutput
-        endRecordings()
-        if !wasRecording { startOutputRecording() }
+        if isRecordingOutput { endRecordings() } else { startOutputRecording() }
     }
 
     func toggleShiftedOutputRecording() {
-        let wasRecording = isRecordingShiftedOutput
-        endRecordings()
-        if !wasRecording { startShiftedOutputRecording() }
+        if isRecordingShiftedOutput { endRecordings() } else { startShiftedOutputRecording() }
     }
 
     func toggleHoldRecording() {
-        // Check for conflict: if tap-dance is set, show conflict dialog
-        if checkHoldConflict() {
-            pendingConflictType = .holdVsTapDance
-            pendingConflictField = "hold"
-            showConflictDialog = true
-            return
+        if isRecordingHold { return endRecordings() }
+        guard !advancedBehavior.checkHoldConflict() else {
+            let hasMultiTap = !doubleTapAction.isEmpty || tapDanceSteps.contains { !$0.action.isEmpty }
+            return refuseToRecord(hasMultiTap ? Self.holdOrMultiTapRefusal
+                : String(localized: "This key already has a macro or a combo. Clear it first."))
         }
-
-        if isRecordingHold {
-            endRecordings()
-        } else {
-            startHoldCapture()
-        }
+        startHoldCapture()
     }
 
-    func toggleDoubleTapRecording() {
-        let previousMacro = macroBehavior
-        // Clear macro if needed
-        if macroBehavior?.isValid == true {
-            macroBehavior = nil
-        }
+    func toggleMultiTapRecording(for count: Int) {
+        guard count >= 2 else { return }
+        if isRecordingMultiTap(for: count) { return endRecordings() }
+        guard holdAction.isEmpty else { return refuseToRecord(Self.holdOrMultiTapRefusal) }
+        startMultiTapCapture(for: count)
+    }
 
-        // Check for conflict: if hold is set, show conflict dialog
-        if advancedBehavior.checkTapDanceConflict() {
-            pendingConflictType = .holdVsTapDance
-            pendingConflictField = "doubleTap"
-            showConflictDialog = true
-            return
-        }
-
-        if isRecordingDoubleTap {
-            endRecordings()
-        } else {
-            // Stop any other recording
-            endRecordings()
-            isRecordingDoubleTap = true
-            let previousAction = doubleTapAction
-            startMultiTapSequenceCapture(
-                onUpdate: { [weak self] action in
-                    self?.doubleTapAction = action
-                },
-                onFinalize: { [weak self] action in
-                    self?.doubleTapAction = action
-                    self?.saveAddedBehavior()
-                },
-                onCancel: { [weak self] in
-                    self?.doubleTapAction = previousAction
-                    self?.macroBehavior = previousMacro
-                },
-                onStop: { [weak self] in
-                    self?.isRecordingDoubleTap = false
-                }
-            )
-        }
+    /// A button that cannot record says why.
+    private func refuseToRecord(_ reason: String) {
+        endRecordings()
+        refuse(reason)
     }
 
     func toggleComboOutputRecording() {
-        if isRecordingComboOutput {
-            endRecordings()
-        } else {
-            // Stop any other recording
-            endRecordings()
-            isRecordingComboOutput = true
-            recordOneKey(onCancel: { $0.cancelRecordings() }, onKey: { mapper, key in
-                mapper.comboOutput = key
-                mapper.isRecordingComboOutput = false
-            })
-        }
+        if isRecordingComboOutput { return endRecordings() }
+        begin(.comboOutput)
+        recordOneKey(onCancel: { $0.cancelRecordings() }, onKey: { mapper, key in
+            guard mapper.finish(.comboOutput) else { return }
+            mapper.comboOutput = key
+        })
     }
 }
 

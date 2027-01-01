@@ -140,51 +140,23 @@ final class MapperConflictAndSaveTests: XCTestCase {
 
     // MARK: - Conflict State
 
+    /// A key cannot have both, so the button says so instead of doing nothing.
     @MainActor
-    func testConflictDialog_DefaultsToHidden() {
+    func testRecordingAHoldOverAMultiTapSaysWhyNot() {
         let vm = MapperViewModel()
-        XCTAssertFalse(vm.showConflictDialog)
-        XCTAssertNil(vm.pendingConflictType)
-    }
-
-    @MainActor
-    func testConflictDialog_HoldVsTapDance() {
-        let vm = MapperViewModel()
-        vm.pendingConflictType = .holdVsTapDance
-        vm.showConflictDialog = true
-
-        XCTAssertTrue(vm.showConflictDialog)
-        XCTAssertEqual(vm.pendingConflictType, .holdVsTapDance)
-    }
-
-    @MainActor
-    func testResolveConflictKeepHold_ClearsTapDance() {
-        let vm = MapperViewModel()
-        vm.holdAction = "lctl"
         vm.doubleTapAction = "b"
-        vm.pendingConflictField = "tapDance"
-        vm.pendingConflictType = .holdVsTapDance
-        vm.showConflictDialog = true
-
-        vm.resolveConflictKeepHold()
-
-        XCTAssertFalse(vm.showConflictDialog)
-        XCTAssertEqual(vm.holdAction, "lctl", "Hold should be preserved")
-    }
-
-    @MainActor
-    func testResolveConflictKeepTapDance_ClearsHold() {
-        let vm = MapperViewModel()
+        vm.toggleHoldRecording()
+        XCTAssertNil(vm.recording.kind)
+        XCTAssertEqual(vm.statusMessage, MapperViewModel.holdOrMultiTapRefusal)
+        vm.doubleTapAction = ""
         vm.holdAction = "lctl"
-        vm.doubleTapAction = "b"
-        vm.pendingConflictField = "hold"
-        vm.pendingConflictType = .holdVsTapDance
-        vm.showConflictDialog = true
-
-        vm.resolveConflictKeepTapDance()
-
-        XCTAssertFalse(vm.showConflictDialog)
-        XCTAssertEqual(vm.holdAction, "", "Hold should be cleared")
+        for count in [2, 3] {
+            vm.dismissStatus()
+            vm.toggleMultiTapRecording(for: count)
+            XCTAssertNil(vm.recording.kind)
+            XCTAssertEqual(vm.statusMessage, MapperViewModel.holdOrMultiTapRefusal)
+        }
+        XCTAssertEqual(vm.holdAction, "lctl")
     }
 
     // MARK: - setInputFromKeyClick

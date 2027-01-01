@@ -249,7 +249,7 @@ extension OverlayMapperSection {
             selectBehavior(.multiTap(count))
         case .withShift, .withControl:
             openMoreChoices()
-            selectedBehaviorSlot = .shift
+            select(.shift)
         }
     }
 

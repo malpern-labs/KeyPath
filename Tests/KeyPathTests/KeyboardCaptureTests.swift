@@ -95,6 +95,24 @@ final class KeyboardCaptureTests: KeyPathTestCase {
         }
     }
 
+    /// Control was already down when recording began, as when VoiceOver presses the button. Letting go is not a press.
+    func testLettingGoOfAModifierHeldBeforeRecordingRecordsNothing() async throws {
+        let capture = KeyboardCapture()
+        var heard: [Int64] = [], released: [Int64] = []
+        capture.startSequenceCapture(mode: .sequence) { heard += $0.keys.map(\.keyCode) }
+        defer { capture.stopCapture() }
+        capture.onModifierReleased = { released.append($0) }
+        let event = try XCTUnwrap(CGEvent(keyboardEventSource: nil, virtualKey: 59, keyDown: false))
+        event.type = .flagsChanged
+        event.flags = []
+        capture.handleModifierEvent(event)
+        for _ in 0 ..< 100 where released.isEmpty {
+            await Task.yield()
+        }
+        XCTAssertEqual(released, [59])
+        XCTAssertEqual(heard, [])
+    }
+
     func testKeyCodeEdgeCases() {
         // Test edge cases
         let edgeCases: [(Int64, String)] = [

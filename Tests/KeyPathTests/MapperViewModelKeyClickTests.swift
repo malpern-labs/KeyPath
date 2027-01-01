@@ -329,8 +329,8 @@ final class MapperViewModelKeyClickTests: XCTestCase {
         let viewModel = MapperViewModel()
 
         // Start recording
-        viewModel.isRecordingInput = true
-        viewModel.isRecordingOutput = true
+        viewModel.begin(.input)
+        viewModel.begin(.output)
 
         viewModel.setInputFromKeyClick(keyCode: 0, inputLabel: "a", outputLabel: "b")
 

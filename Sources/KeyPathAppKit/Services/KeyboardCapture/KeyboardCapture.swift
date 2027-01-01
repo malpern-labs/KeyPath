@@ -71,7 +71,9 @@ public class KeyboardCapture {
         // Install a local keyDown monitor to (a) prevent the audible beep in this app
         // and (b) guarantee immediate UI feedback even if the global tap is delayed.
         // This only affects KeyPath while recording, not other apps.
-        if localMonitor == nil {
+        // Tests must not listen to the real keyboard.
+        let isTest = TestEnvironment.isRunningTests
+        if localMonitor == nil, !isTest {
             AppLogger.shared.log(
                 "🎹 [KeyboardCapture] Installing local keyDown monitor for recording (swallow only)"
             )
@@ -84,7 +86,7 @@ public class KeyboardCapture {
 
         // Install a global monitor for media keys (volume, brightness, play/pause, etc.)
         // These come through as systemDefined events, not regular keyDown events.
-        if mediaKeyMonitor == nil {
+        if mediaKeyMonitor == nil, !isTest {
             AppLogger.shared.log("🎹 [KeyboardCapture] Installing media key monitor")
             mediaKeyMonitor = NSEvent.addGlobalMonitorForEvents(matching: .systemDefined) { [weak self] event in
                 Task { @MainActor in
@@ -293,7 +295,7 @@ public class KeyboardCapture {
         }
     }
 
-    private func handleModifierEvent(_ event: CGEvent) {
+    func handleModifierEvent(_ event: CGEvent) {
         let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
         guard modifierForKeyCode(keyCode) != nil || keyCode == 57 else { return }
 

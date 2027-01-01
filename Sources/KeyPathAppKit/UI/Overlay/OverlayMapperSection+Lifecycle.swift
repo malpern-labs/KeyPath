@@ -85,9 +85,8 @@ extension OverlayMapperSection {
 
         let withInputChange = withExit.onChange(of: viewModel.inputKeyCode) { _, newKeyCode in
             onKeySelected?(newKeyCode)
-            selectedBehaviorSlot = .tap
+            selectTapOfNewKey()
             selectedTapOutputMode = .default
-            selectedTapCount = 1
             updateConfiguredBehaviorSlots()
         }
 
@@ -119,7 +118,7 @@ extension OverlayMapperSection {
             handleSetAppCondition(notification)
         }
 
-        // Output and shifted-output capture are saved by finalizeCapture().
+        // Output and shifted-output capture are saved when their recording ends.
         // Saving again when their recording flag changes races the same rule creation.
         // Hold and multi-tap are saved by saveAddedBehavior(), as soon as their recording is done.
         let withBehaviorAutoSave = withSetAppCondition.onChange(of: viewModel.committedBehaviorCaptures) { _, _ in
@@ -176,14 +175,13 @@ extension OverlayMapperSection {
                     selectedTapOutputMode = .default
                 }
                 if selectedBehaviorSlot == .shift {
-                    selectedBehaviorSlot = .tap
+                    select(.tap)
                 }
             }
         }
 
         let withSlotChange = withShiftAvailability.onChange(of: selectedBehaviorSlot) { _, newSlot in
             selectedTapOutputMode = newSlot == .shift ? .shifted : .default
-            if newSlot != .tap { selectedTapCount = 1 }
             playBehaviorAnimation(for: newSlot)
         }
 
@@ -305,6 +303,8 @@ extension OverlayMapperSection {
         let isAppRule = userInfo["appBundleId"] != nil
         // Clicking the same key again leaves every control where it is.
         if isAppRule {
+            // What is half typed belongs to every app, and the editor is about to show this one.
+            viewModel.endRecordings()
             go(to: .moreChoices)
         } else if !isClick || keyCode != viewModel.inputKeyCode {
             go(to: .start)
