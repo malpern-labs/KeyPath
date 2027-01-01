@@ -879,10 +879,22 @@ extension RuleCollectionsManager {
         await withRuleMutation(using: mutationPermit, failure: false) { [self] permit in
             AppLogger.shared.log("💾 [CustomRules] saveCustomRule called: id=\(rule.id), input='\(rule.input)', action='\(rule.action.displayName)'")
             guard let snapshot = await recoverAndSnapshotRuleState(mutationPermit: permit),
-                  await updateCustomRuleInMemory(rule, autoResolveConflicts: autoResolveConflicts, mutationPermit: permit) else { return false }
+                  await updateCustomRuleInMemory(autoResolveConflicts ? replacingRuleForSameKey(rule) : rule, autoResolveConflicts: autoResolveConflicts, mutationPermit: permit) else { return false }
 
             return await commitRuleMutation(snapshot: snapshot, skipReload: skipReload, mutationPermit: permit)
         }
+    }
+
+    /// A new choice for a key replaces the key's rule. Which rule that is can only be known here, when it is
+    /// written: two choices made in quick succession each thought they were the key's first.
+    private func replacingRuleForSameKey(_ rule: CustomRule) -> CustomRule {
+        guard !customRules.contains(where: { $0.id == rule.id }),
+              let existing = getCustomRule(forInput: rule.input, layer: rule.targetLayer) else { return rule }
+        return CustomRule(
+            id: existing.id, title: rule.title, input: rule.input, action: rule.action, shiftedOutput: rule.shiftedOutput,
+            isEnabled: rule.isEnabled, notes: rule.notes, createdAt: existing.createdAt, behavior: rule.behavior,
+            targetLayer: rule.targetLayer, deviceOverrides: rule.deviceOverrides, packSource: rule.packSource
+        )
     }
 
     struct RemapUndo: Sendable {
@@ -900,6 +912,7 @@ extension RuleCollectionsManager {
     func saveRemap(_ rule: CustomRule) async -> RemapSaveOutcome {
         await withRuleMutation(failure: RemapSaveOutcome.failed) { [self] permit in
             guard let before = await recoverAndSnapshotRuleState(mutationPermit: permit) else { return .failed }
+            let rule = replacingRuleForSameKey(rule)
             if rule.isRedundantOnBase, customRules.contains(where: { $0.id == rule.id }) {
                 // Set back to itself: a leftover rule could clash with a pack later.
                 customRules.removeAll { $0.id == rule.id }

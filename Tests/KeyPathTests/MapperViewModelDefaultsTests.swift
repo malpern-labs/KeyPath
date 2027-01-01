@@ -120,7 +120,7 @@ final class MapperViewModelDefaultsTests: XCTestCase {
     @MainActor
     func testShiftedOutput_BlockedWhenSystemActionSelected() {
         let viewModel = MapperViewModel()
-        viewModel.selectedSystemAction = SystemActionInfo(id: "spotlight", name: "Spotlight", sfSymbol: "magnifyingglass")
+        viewModel.output = .systemAction(SystemActionInfo(id: "spotlight", name: "Spotlight", sfSymbol: "magnifyingglass"))
 
         XCTAssertFalse(viewModel.canUseShiftedOutput)
         XCTAssertEqual(viewModel.shiftedOutputBlockingReason, "Shift output works only with keystroke output.")

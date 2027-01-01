@@ -164,6 +164,14 @@ extension OverlayMapperSection {
                 }
                 .font(.system(size: 14))
             }
+            // The header names the layer on the keyboard, which may not be this rule's.
+            if viewModel.layerFromString(viewModel.currentLayer) != .base {
+                Text("On the \(LayerInfo.displayName(for: viewModel.currentLayer)) layer")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 6)
+                    .accessibilityIdentifier("overlay-mapper-first-layer")
+            }
             if let origin = origin(of: answer) {
                 Text("From \(origin)")
                     .font(.system(size: 12))
@@ -216,10 +224,8 @@ extension OverlayMapperSection {
 
     /// The first view is about the key everywhere, so a choice of app or keyboard ends here.
     func leaveMoreChoices() {
-        let keyCode = viewModel.inputKeyCode
-        Task {
-            await viewModel.finishRecordings()
-            guard viewModel.inputKeyCode == keyCode, mapperStep == .moreChoices else { return }
+        Task.immediate {
+            guard await viewModel.finishRecordings(), mapperStep == .moreChoices else { return }
             showWhatIsSaved()
             go(to: .start)
         }

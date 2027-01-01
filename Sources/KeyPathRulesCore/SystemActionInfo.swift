@@ -206,7 +206,8 @@ public struct SystemActionInfo: Equatable, Hashable, Identifiable, Sendable {
             case let .hidKeycode(keycode, simulator):
                 keycode.lowercased() == lower || simulator?.lowercased() == lower
             case let .modifierCombo(combo):
-                combo.lowercased() == lower
+                // One key can have several names, such as M-grave and M-grv.
+                KanataKeyConverter.convertToKanataKey(combo).lowercased() == KanataKeyConverter.convertToKanataKey(trimmed).lowercased()
             }
         }
     }

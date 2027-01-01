@@ -67,11 +67,7 @@ extension MapperViewModel {
         if let outputSequence {
             return outputSequence.isEmpty ? nil : convertSequenceToKanataFormat(outputSequence)
         }
-        if let selectedApp { return selectedApp.kanataOutput }
-        if let selectedSystemAction { return selectedSystemAction.kanataOutput }
-        if let selectedFolder { return KeyAction.openFolder(path: selectedFolder.path, name: selectedFolder.name).kanataOutput }
-        if let selectedScript { return KeyAction.runScript(path: selectedScript.path, name: selectedScript.name).kanataOutput }
-        return selectedURL.map { KeyAction.openURL($0).kanataOutput }
+        return output.action?.kanataOutput
     }
 
     /// Remove one added behavior from the saved rule, keeping Tap and the rest.
@@ -106,8 +102,8 @@ extension MapperViewModel {
         }
         guard let stored else { return false }
 
-        isSaving = true
-        defer { isSaving = false }
+        beginSaving()
+        defer { endSaving() }
         // Clear first so a save started meanwhile cannot put the action back.
         let previous = EditorBehavior(advancedBehavior)
         clearEditorAction(for: behavior)

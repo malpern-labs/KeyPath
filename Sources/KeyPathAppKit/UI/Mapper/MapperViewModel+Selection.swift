@@ -4,7 +4,7 @@ import KeyPathRulesCore
 
 extension MapperViewModel {
     var canSave: Bool {
-        inputSequence != nil && (outputSequence != nil || selectedApp != nil || selectedSystemAction != nil || selectedURL != nil)
+        inputSequence != nil && (outputSequence != nil || output.action != nil)
     }
 
     var hasShiftedOutputConfigured: Bool {
@@ -20,7 +20,7 @@ extension MapperViewModel {
         if selectedAppCondition != nil {
             return String(localized: "Shift output is only available for rules that apply everywhere.")
         }
-        if selectedApp != nil || selectedSystemAction != nil || selectedURL != nil {
+        if output.action != nil {
             return String(localized: "Shift output works only with keystroke output.")
         }
         if advancedBehavior.hasAdvancedConfig {
@@ -34,10 +34,7 @@ extension MapperViewModel {
     }
 
     var isIdentityKeystrokeMapping: Bool {
-        guard selectedApp == nil,
-              selectedSystemAction == nil,
-              selectedURL == nil,
-              !advancedBehavior.hasAdvancedConfig,
+        guard !advancedBehavior.hasAdvancedConfig,
               let inputKanata = currentInputKanataString(),
               let outputSequence
         else {
@@ -57,10 +54,8 @@ extension MapperViewModel {
 
     /// Set the current layer.
     func setLayer(_ layer: String) {
-        // A capture belongs to the key and layer it started on.
-        if layer != currentLayer, advancedBehavior.isAnyRecording { stopAllRecording() }
         if layer != currentLayer {
-            cancelChange()
+            endRecordings()
             dismissStatus()
             packAnswer = nil
         }
@@ -94,39 +89,11 @@ extension MapperViewModel {
             captureMode: .single
         )
 
-        ChosenOutput(label: self.outputLabel).apply(to: self)
         selectedAppCondition = nil
         selectedDeviceCondition = nil
         clearShiftedOutput()
 
-        if let appId = appIdentifier, let appInfo = appLaunchInfo(for: appId) {
-            selectedApp = appInfo
-            self.outputLabel = appInfo.name
-            outputSequence = nil
-            AppLogger.shared.pressedKey("🖱️ [MapperViewModel] Key click - app launch: \(inputLabel) -> \(appInfo.name)")
-        } else if let urlId = urlIdentifier {
-            selectedURL = urlId
-            self.outputLabel = extractDomain(from: urlId)
-            outputSequence = nil
-            AppLogger.shared.pressedKey("🖱️ [MapperViewModel] Key click - URL: \(inputLabel) -> \(urlId)")
-        } else if let systemId = systemActionIdentifier, let systemAction = SystemActionInfo.find(byOutput: systemId) {
-            selectedSystemAction = systemAction
-            self.outputLabel = systemAction.name
-            outputSequence = nil
-            AppLogger.shared.pressedKey("🖱️ [MapperViewModel] Key click - system action: \(inputLabel) -> \(systemAction.name)")
-        } else if let systemAction = SystemActionInfo.find(byOutput: outputLabel) {
-            selectedSystemAction = systemAction
-            self.outputLabel = systemAction.name
-            outputSequence = nil
-            AppLogger.shared.pressedKey("🖱️ [MapperViewModel] Key click - system action (fallback): \(inputLabel) -> \(systemAction.name)")
-        } else {
-            self.outputLabel = formatKeyForDisplay(outputLabel)
-            outputSequence = KeySequence(
-                keys: [KeyPress(baseKey: outputLabel, modifiers: [], keyCode: 0)],
-                captureMode: .single
-            )
-            AppLogger.shared.pressedKey("🖱️ [MapperViewModel] Key click - key mapping: \(inputLabel) -> \(outputLabel)")
-        }
+        output = output(app: appIdentifier, url: urlIdentifier, systemAction: systemActionIdentifier, key: outputLabel)
         applyShiftedOutputPreset(shiftedOutputKey)
 
         if !hasShiftedOutputConfigured, let defaultShift = defaultShiftSymbol {
@@ -173,7 +140,7 @@ extension MapperViewModel {
             AppLogger.shared.pressedKey("📖 [MapperViewModel] No existing behavior for input '\(inputKey)'")
             return
         }
-        if existingRule.isEnabled { showFolderOrScript(of: existingRule) }
+        if existingRule.isEnabled, let chosen = output(for: existingRule.behavior?.tapAction ?? existingRule.action) { output = chosen }
         applyShiftedOutputPreset(existingRule.shiftedOutput)
         if hasShiftedOutputConfigured {
             isShiftedOutputDefault = false
@@ -194,20 +161,72 @@ extension MapperViewModel {
         load(behavior, for: inputKey)
     }
 
-    /// The on-screen keyboard has no name for these, so they come from the rule.
-    private func showFolderOrScript(of rule: CustomRule) {
-        var output = ChosenOutput(label: outputLabel)
-        switch rule.behavior?.tapAction ?? rule.action {
-        case let .openFolder(path, name):
-            output.folder = (path, name)
-            output.label = name ?? URL(fileURLWithPath: path).lastPathComponent
-        case let .runScript(path, name):
-            output.script = (path, name)
-            output.label = name ?? URL(fileURLWithPath: path).lastPathComponent
-        default:
-            return
+    /// The one way to change which app a rule is for. Shows what is saved for that app, or for every
+    /// app, and keeps nothing that was on screen for the other.
+    func limit(to app: AppConditionInfo?, keepingKeyboard: Bool = false) {
+        endRecordings()
+        if !keepingKeyboard { selectedDeviceCondition = nil }
+        show(savedFor: app)
+        let key = currentInputKanataString()
+        let shown = outputLabel
+        appRuleLoad = Task {
+            if isSaving {
+                await savesToFinish()
+                guard isShowing(app, key: key, output: shown) else { return }
+                show(savedFor: app)
+            }
+            guard let app, let key, layerFromString(currentLayer) == .base else { return }
+            let shown = outputLabel
+            let apps = await appKeymapStore.getAppsWithMapping(forInputKey: key)
+            guard isShowing(app, key: key, output: shown),
+                  let rule = apps.first(where: { $0.mapping.bundleIdentifier == app.bundleIdentifier })?.overrides.first(where: { $0.isForKey(key) })
+            else { return }
+            show(rule.action)
         }
-        output.apply(to: self)
+    }
+
+    /// The one way to choose which keyboard a rule is for.
+    func limit(toKeyboard keyboard: DeviceConditionInfo?) {
+        endRecordings()
+        selectedDeviceCondition = keyboard
+    }
+
+    /// Whether the editor is still where it was, with nothing recorded or chosen since.
+    func isShowing(_ app: AppConditionInfo?, key: String?, output: String) -> Bool {
+        selectedAppCondition?.bundleIdentifier == app?.bundleIdentifier && currentInputKanataString() == key
+            && outputLabel == output && !isSaving && !isRecordingAnything
+    }
+
+    private func show(savedFor app: AppConditionInfo?) {
+        showSavedForEveryApp()
+        selectedAppCondition = app
+        guard app != nil else { return }
+        // An app's rule only replaces the key. Hold and Shift belong to the rule for every app.
+        advancedBehavior.reset()
+        clearShiftedOutput()
+    }
+
+    /// Show what this key does in every app, by the saved rules and packs.
+    private func showSavedForEveryApp() {
+        guard let kanataManager, let key = inputKeyCode.map({ OverlayKeyboardView.keyCodeToKanataName($0) }) ?? currentInputKanataString() else { return }
+        let rules = kanataManager.rulesManager
+        let answer = SavedRules(collections: rules.ruleCollections, customRules: rules.customRules)
+            .answer(for: key, layer: layerFromString(currentLayer))
+        let input = (label: inputLabel, sequence: inputSequence)
+        let keyboard = selectedDeviceCondition
+        setInputFromKeyClick(keyCode: inputKeyCode, inputLabel: key, outputLabel: key)
+        selectedDeviceCondition = keyboard
+        // A combination stays as it was recorded.
+        if inputKeyCode == nil { (inputLabel, inputSequence) = input }
+        if let tap = answer?.parts.first(where: { $0.trigger == .tap })?.action { show(tap) }
+        reloadStoredBehavior(kanataManager: kanataManager)
+        if case .collection = answer?.source { showPack(answer) }
+    }
+
+    func show(_ action: KeyAction) {
+        let action = if case let .rawKanata(text) = action { KanataBehaviorRenderer.parseActionString(text) } else { action }
+        output = output(for: action)
+            ?? ChosenOutput(label: KeyDisplayFormatter.format(action.displayName), .keys(Self.sequence(of: action.outputString)))
     }
 
     /// Show a saved behavior in the editor.
@@ -269,86 +288,7 @@ extension MapperViewModel {
             return
         }
         let inputKey = OverlayKeyboardView.keyCodeToKanataName(keyCode)
-        appsWithCurrentKeyMapping = await AppKeymapStore.shared.getAppsWithMapping(forInputKey: inputKey)
-    }
-
-    /// Apply preset values from overlay click.
-    func applyPresets(
-        input: String,
-        output: String,
-        layer: String? = nil,
-        inputKeyCode: UInt16? = nil,
-        appIdentifier: String? = nil,
-        systemActionIdentifier: String? = nil,
-        urlIdentifier: String? = nil,
-        shiftedOutput: String? = nil
-    ) {
-        stopRecording()
-
-        originalInputKey = input
-        originalOutputKey = output
-        originalShiftedOutputKey = shiftedOutput
-        originalAppIdentifier = appIdentifier
-        originalSystemActionIdentifier = systemActionIdentifier
-        originalURL = urlIdentifier
-        originalLayer = layer
-
-        lastSavedRuleID = nil
-        selectedApp = nil
-        selectedSystemAction = nil
-        selectedURL = nil
-        clearShiftedOutput()
-
-        if let layer {
-            currentLayer = layer
-        }
-
-        inputLabel = formatKeyForDisplay(input)
-        let keyCodeToUse = inputKeyCode ?? 0
-        inputSequence = KeySequence(
-            keys: [KeyPress(baseKey: input, modifiers: [], keyCode: Int64(keyCodeToUse))],
-            captureMode: .single
-        )
-
-        if let appIdentifier, let appInfo = appLaunchInfo(for: appIdentifier) {
-            selectedApp = appInfo
-            outputLabel = appInfo.name
-            outputSequence = nil
-            AppLogger.shared.log("🗺️ [MapperViewModel] Preset output is app launch: \(appInfo.name)")
-        } else if let urlIdentifier {
-            selectedURL = urlIdentifier
-            outputLabel = extractDomain(from: urlIdentifier)
-            outputSequence = nil
-            AppLogger.shared.log("🗺️ [MapperViewModel] Preset output is URL: \(urlIdentifier)")
-        } else if let systemActionIdentifier,
-                  let systemAction = SystemActionInfo.find(byOutput: systemActionIdentifier)
-        {
-            selectedSystemAction = systemAction
-            outputLabel = systemAction.name
-            outputSequence = nil
-            AppLogger.shared.log("🗺️ [MapperViewModel] Preset output is system action: \(systemAction.name)")
-        } else if let systemAction = SystemActionInfo.find(byOutput: output) {
-            selectedSystemAction = systemAction
-            outputLabel = systemAction.name
-            outputSequence = nil
-            AppLogger.shared.log("🗺️ [MapperViewModel] Preset output is system action: \(systemAction.name)")
-        } else {
-            outputLabel = formatKeyForDisplay(output)
-            outputSequence = KeySequence(
-                keys: [KeyPress(baseKey: output, modifiers: [], keyCode: 0)],
-                captureMode: .single
-            )
-        }
-        applyShiftedOutputPreset(shiftedOutput)
-
-        if let inputKeyCode {
-            self.inputKeyCode = inputKeyCode
-        }
-
-        statusMessage = nil
-        statusIsError = false
-
-        AppLogger.shared.pressedKey("📝 [MapperViewModel] Applied presets: \(input) → \(output) [layer: \(currentLayer)] [inputKeyCode: \(keyCodeToUse)]")
+        appsWithCurrentKeyMapping = await appKeymapStore.getAppsWithMapping(forInputKey: inputKey)
     }
 
     /// Format a kanata key name for display (e.g., "leftmeta" -> "cmd").
@@ -374,7 +314,6 @@ extension MapperViewModel {
             return
         }
 
-        originalShiftedOutputKey = shiftedOutput
         shiftedOutputLabel = formattedSequenceForDisplay(shiftedOutput)
         shiftedOutputSequence = KeySequence(
             keys: [KeyPress(baseKey: shiftedOutput, modifiers: [], keyCode: 0)],

@@ -13,14 +13,21 @@ import SwiftUI
 class MapperViewModel {
     var onRemapApplied: ((UInt16, String, RuleCollectionsManager.RemapUndo) -> Void)?
     var inputLabel: String = "A"
-    var outputLabel: String = "A"
+    /// What the tap does.
+    var output = ChosenOutput(label: "A", .keys(MapperViewModel.defaultAKeySequence))
     var shiftedOutputLabel: String?
     /// Whether the current shifted output is the system default (not a custom override)
     var isShiftedOutputDefault = false
     var isRecordingInput = false
     var isRecordingOutput = false
     var isRecordingShiftedOutput = false
-    var isSaving = false
+    /// Saves running now. One that ends does not hide another that is still running.
+    private var savesRunning = 0
+    @ObservationIgnored private var waitingForSaves: [CheckedContinuation<Void, Never>] = []
+    var isSaving: Bool {
+        savesRunning > 0
+    }
+
     /// The change being made in the first view, if one is.
     var change: KeyChange?
     var statusMessage: String? {
@@ -58,31 +65,12 @@ class MapperViewModel {
 
     var currentLayer: String = "base"
     var availableLayers: [String] = ["base", "nav"]
-    /// Selected app for launch action (nil = normal key output)
-    var selectedApp: AppLaunchInfo?
-    /// Selected system action (nil = normal key output)
-    var selectedSystemAction: SystemActionInfo?
-    /// Selected URL for web URL mapping (nil = normal key output)
-    var selectedURL: String? {
-        didSet {
-            if selectedURL != oldValue {
-                selectedURLFavicon = nil
-            }
-        }
-    }
-
-    /// Favicon for the selected URL
-    var selectedURLFavicon: NSImage?
     /// Whether the URL input dialog is visible
     var showingURLDialog = false
     /// A picked script waiting for the user to allow scripts at all.
     var scriptAwaitingPermission: PickedScript?
     /// Text input for URL dialog
     var urlInputText = ""
-    /// Selected folder path for folder-open mapping (nil = normal key output)
-    var selectedFolder: (path: String, name: String?)?
-    /// Selected script path for script-run mapping (nil = normal key output)
-    var selectedScript: (path: String, name: String?)?
 
     // MARK: - Output-Type Picker (Overlay) Navigation State
 
@@ -111,8 +99,6 @@ class MapperViewModel {
     /// The row the output picker edits, fixed when it opens. A URL, folder or
     /// script is chosen after the picker has closed, so this outlives it.
     var outputPickerTarget: MapperBehaviorRows.Kind = .tap
-    /// Selected layer name for "Go to Layer" output (nil = not a layer output).
-    var selectedLayerOutput: String?
     /// Filter text for the Launch App sub-page's known-apps list. Lives here
     /// (not `@State` on the view) because the picker popover is hoisted; a
     /// `TextField` bound to view `@State` from that detached layer wouldn't
@@ -272,9 +258,11 @@ class MapperViewModel {
         captureMode: .single
     )
     @ObservationIgnored var inputSequence: KeySequence? = MapperViewModel.defaultAKeySequence
-    @ObservationIgnored var outputSequence: KeySequence? = MapperViewModel.defaultAKeySequence
     @ObservationIgnored var shiftedOutputSequence: KeySequence?
     @ObservationIgnored var keyboardCapture: KeyboardCapture?
+    @ObservationIgnored var appRuleLoad: Task<Void, Never>?
+    @ObservationIgnored var removal: Task<Void, Never>?
+    @ObservationIgnored var appKeymapStore = AppKeymapStore.shared
     @ObservationIgnored var simpleKeyCaptureMonitor: Any?
     @ObservationIgnored var simpleKeyCaptureToken: UUID?
     @ObservationIgnored var multiTapFinalizeTimer: Timer?
@@ -291,16 +279,11 @@ class MapperViewModel {
     @ObservationIgnored var finalizeTimer: Timer?
     /// ID of the last saved custom rule (for clearing/deleting)
     @ObservationIgnored var lastSavedRuleID: UUID?
-    /// Original key context from overlay click (for reset after clear)
-    @ObservationIgnored var originalInputKey: String?
-    @ObservationIgnored var originalOutputKey: String?
-    @ObservationIgnored var originalShiftedOutputKey: String?
-    @ObservationIgnored var originalAppIdentifier: String?
-    @ObservationIgnored var originalSystemActionIdentifier: String?
-    @ObservationIgnored var originalURL: String?
-    /// Original layer from overlay click
-    @ObservationIgnored var originalLayer: String?
+    /// How many times each key was saved, by its place. Tells a removal that a newer choice came after it.
+    @ObservationIgnored private var saveCounts: [SavePlace: Int] = [:]
 
+    /// The key shown before another was being recorded, put back if none is.
+    @ObservationIgnored var savedInput: (label: String, sequence: KeySequence?, keyCode: UInt16?)?
     /// State saved before starting output recording (for restore on cancel)
     @ObservationIgnored var savedOutput: ChosenOutput?
     /// What a pack's key does, while one part of it is being changed.
@@ -367,10 +350,53 @@ class MapperViewModel {
         }
     }
 
+    /// Every save of a rule is between these two, whoever starts it.
+    func beginSaving() {
+        savesRunning += 1
+    }
+
+    func endSaving() {
+        savesRunning -= 1
+        guard !isSaving else { return }
+        let waiting = waitingForSaves
+        waitingForSaves = []
+        waiting.forEach { $0.resume() }
+    }
+
+    struct SavePlace: Hashable {
+        /// The key by its one name, however it was spelled.
+        private let key: String
+        let layer: RuleCollectionLayer
+        private let app: String?
+
+        init(input: String, layer: RuleCollectionLayer, app: String? = nil) {
+            key = KanataKeyConverter.identity(of: input)
+            self.layer = layer
+            self.app = app
+        }
+    }
+
+    func countSave(at place: SavePlace) {
+        saveCounts[place, default: 0] += 1
+    }
+
+    /// A removal waits for a save still running, which would put the rule back.
+    /// False when the same key was given something new while it waited.
+    func canRemove(at place: SavePlace) async -> Bool {
+        let count = saveCounts[place]
+        await savesToFinish()
+        return saveCounts[place] == count
+    }
+
+    func savesToFinish() async {
+        while isSaving {
+            await withCheckedContinuation { waitingForSaves.append($0) }
+        }
+    }
+
     func clearShiftedOutput() {
         shiftedOutputLabel = nil
         shiftedOutputSequence = nil
-        originalShiftedOutputKey = nil
         isRecordingShiftedOutput = false
         isShiftedOutputDefault = false
     }

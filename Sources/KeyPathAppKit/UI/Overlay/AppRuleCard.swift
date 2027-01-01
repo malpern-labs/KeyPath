@@ -38,6 +38,8 @@ struct AppRuleCard: View {
                     Image(systemName: "plus")
                         .font(.caption.weight(.medium))
                         .foregroundStyle(.secondary)
+                        .frame(width: 28, height: 18, alignment: .trailing)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .opacity(isCardHovered ? 1.0 : 0.5)
@@ -150,6 +152,9 @@ private struct KeyChip: View {
     var body: some View {
         Text(text.capitalized.replacingOccurrences(of: "_", with: " "))
             .font(.body.monospaced().weight(.semibold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .help(text)
             .foregroundStyle(Self.textColor)
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
@@ -208,7 +213,7 @@ struct GlobalRulesCard: View {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 8) {
                         // Input key chip
-                        GlobalKeyChip(text: MapperBehaviorRows.inputLabel(for: rule.input))
+                        KeyChip(text: MapperBehaviorRows.inputLabel(for: rule.input))
 
                         // Arrow (matching Settings style)
                         Image(systemName: "arrow.right")
@@ -219,7 +224,7 @@ struct GlobalRulesCard: View {
                         if let layerName = LayerInfo.extractLayerName(from: rule.action.kanataOutput) {
                             DrawerLayerChip(layerName: layerName)
                         } else {
-                            GlobalKeyChip(text: rule.action.ruleListLabel)
+                            KeyChip(text: rule.action.ruleListLabel)
                         }
 
                         Spacer(minLength: 0)
@@ -295,32 +300,6 @@ struct GlobalRulesCard: View {
 
     private var cardBackground: some ShapeStyle {
         Color(NSColor.controlBackgroundColor).opacity(isCardHovered ? 1.0 : 0.8)
-    }
-}
-
-/// Key chip for global rules - same style as KeyChip in AppRuleCard
-private struct GlobalKeyChip: View {
-    let text: String
-
-    /// Text color matching overlay keycaps (light blue-white)
-    private static let textColor = KeyPathColors.keycapText
-    /// Background color matching overlay keycaps (dark gray)
-    private static let backgroundColor = Color(white: 0.12)
-
-    var body: some View {
-        Text(text.capitalized.replacingOccurrences(of: "_", with: " "))
-            .font(.body.monospaced().weight(.semibold))
-            .foregroundStyle(Self.textColor)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(
-                RoundedRectangle(cornerRadius: 6)
-                    .fill(Self.backgroundColor)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 6)
-                    .strokeBorder(Color.secondary.opacity(0.15), lineWidth: 0.5)
-            )
     }
 }
 

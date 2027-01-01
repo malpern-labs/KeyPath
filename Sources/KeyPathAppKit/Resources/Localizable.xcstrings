@@ -1132,6 +1132,16 @@
         }
       }
     },
+    "%@ has no rule of its own for this key." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このキーには%@専用のルールがありません。"
+          }
+        }
+      }
+    },
     "%@ help" : {
       "localizations" : {
         "ja" : {
@@ -4038,6 +4048,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "✓ 削除しました"
+          }
+        }
+      }
+    },
+    "✓ Removed from %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "✓ %@から削除しました"
           }
         }
       }
@@ -9987,6 +10007,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "覚えやすいアプリと文字を1つずつ選択してください。KeyPathが実際のショートカットをここに保存します。"
+          }
+        }
+      }
+    },
+    "Choose one app or one keyboard, not both." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリかキーボードのどちらか一方を選んでください。"
           }
         }
       }
@@ -16303,6 +16333,7 @@
       }
     },
     "Failed to save app-specific rule" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -27928,6 +27959,16 @@
         }
       }
     },
+    "On the %@ layer" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@レイヤー"
+          }
+        }
+      }
+    },
     "On-Screen Hints" : {
       "localizations" : {
         "ja" : {
@@ -39104,6 +39145,16 @@
     "the %@ layer" : {
 
     },
+    "The %@ layer has no keys yet. Add one first." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@レイヤーにはまだキーがありません。先にキーを追加してください。"
+          }
+        }
+      }
+    },
     "The %@ preference changed outside this operation. Recovery was stopped to preserve it." : {
       "localizations" : {
         "ja" : {
@@ -40147,6 +40198,16 @@
     },
     "This key does something special. See More choices." : {
 
+    },
+    "This key is on the %@ layer. Rules for one app work on Base only." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このキーは%@レイヤーにあります。特定のアプリ用のルールは、ベースレイヤーでのみ使えます。"
+          }
+        }
+      }
     },
     "This keyboard could not be verified for Caps Lock setup. Profiles without Caps Lock rules can still run." : {
       "localizations" : {

@@ -207,12 +207,7 @@ final class MapperFirstViewTests: KeyPathTestCase {
 
     /// Whatever the editor behind More choices still holds, only the answer is saved.
     private func fillEditor(_ vm: MapperViewModel) {
-        vm.outputLabel = "Leftover"
-        vm.outputSequence = KeySequence(keys: [press("x", 7)], captureMode: .single)
-        vm.selectedURL = "https://example.com"
-        vm.selectedFolder = ("/tmp", "Folder")
-        vm.selectedScript = ("/tmp/a.sh", "Script")
-        vm.selectedLayerOutput = "nav"
+        vm.output = .url("https://example.com")
         vm.holdAction = "lmet"
         vm.doubleTapAction = "y"
         vm.shiftedOutputSequence = KeySequence(keys: [press("z", 6)], captureMode: .single)
@@ -406,13 +401,30 @@ final class MapperFirstViewTests: KeyPathTestCase {
                 try await settle { vm.outputSequence?.keys.first?.baseKey == "b" }
                 accepts = succeeds
                 defer { accepts = true }
-                await vm.finishRecordings()
+                let sameKey = await vm.finishRecordings()
+                XCTAssertTrue(sameKey)
                 XCTAssertFalse(vm.isRecordingAnything)
                 XCTAssertNotNil(vm.statusMessage, "the result of the save stays")
                 XCTAssertEqual(vm.statusIsError, !succeeds, vm.statusMessage ?? "")
                 XCTAssertEqual(actions("a")?.first, .keystroke(key: succeeds ? "b" : "a"), vm.statusMessage ?? "")
                 XCTAssertEqual(actions("a")?.count, 2, "the pack's hold stays")
             }
+        }
+    }
+
+    /// Back leaves at once while a key is being recorded, whether or not one was pressed.
+    func testLeavingMoreChoicesWhileRecordingAKeyIsOnePress() async {
+        for pressed in [true, false] {
+            let vm = MapperViewModel()
+            vm.setInputFromKeyClick(keyCode: 3, inputLabel: "f", outputLabel: "f")
+            vm.savedInput = (vm.inputLabel, vm.inputSequence, vm.inputKeyCode)
+            vm.isRecordingInput = true
+            vm.inputKeyCode = nil
+            vm.inputSequence = pressed ? MapperViewModel.sequence(of: "j", keyCode: 38) : nil
+            let sameKey = await vm.finishRecordings()
+            XCTAssertTrue(sameKey, "pressed: \(pressed)")
+            XCTAssertFalse(vm.isRecordingAnything)
+            XCTAssertEqual(vm.inputKeyCode, pressed ? 38 : 3)
         }
     }
 
@@ -574,8 +586,7 @@ final class MapperFirstViewTests: KeyPathTestCase {
     func testCancellingPutsBackEveryKindOfOutput() {
         let (vm, _) = mapper(3, "f")
         vm.outputLabel = "Folder"
-        vm.outputSequence = nil
-        vm.selectedFolder = ("/tmp", "Folder")
+        vm.output = .folder(path: "/tmp", name: "Folder")
         vm.startOutputRecording()
         XCTAssertNil(vm.selectedFolder)
         vm.stopRecording()

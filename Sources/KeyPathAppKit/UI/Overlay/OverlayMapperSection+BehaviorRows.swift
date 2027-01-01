@@ -284,7 +284,7 @@ extension OverlayMapperSection {
         guard let behavior = kind.addedBehavior, let manager = kanataViewModel?.underlyingManager else { return }
         cancelAllRecording()
         let keyCode = viewModel.inputKeyCode
-        Task {
+        Task.immediate {
             guard await viewModel.removeBehavior(behavior, kanataManager: manager) else { return }
             SoundPlayer.shared.playSuccessSound()
             guard viewModel.inputKeyCode == keyCode else { return }

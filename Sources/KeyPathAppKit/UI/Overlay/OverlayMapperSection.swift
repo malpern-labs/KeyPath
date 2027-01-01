@@ -76,9 +76,7 @@ struct OverlayMapperSection: View {
     private var hasAnyModifiedMapping: Bool {
         // Tap slot modified
         let tapModified = viewModel.inputLabel.lowercased() != viewModel.outputLabel.lowercased() ||
-            viewModel.selectedApp != nil ||
-            viewModel.selectedSystemAction != nil ||
-            viewModel.selectedURL != nil ||
+            viewModel.output.action != nil ||
             viewModel.hasShiftedOutputConfigured ||
             viewModel.selectedAppCondition != nil
 
@@ -95,9 +93,7 @@ struct OverlayMapperSection: View {
         let hasKeyRemapping = viewModel.inputLabel.lowercased() != viewModel.outputLabel.lowercased()
 
         // Check if there's an action assigned (app, system action, URL)
-        let hasAction = viewModel.selectedApp != nil ||
-            viewModel.selectedSystemAction != nil ||
-            viewModel.selectedURL != nil
+        let hasAction = viewModel.output.action != nil
 
         return hasKeyRemapping || hasAction || hasMultiTapConfigured
     }
@@ -207,7 +203,7 @@ struct OverlayMapperSection: View {
                                                 maxWidth: keycapWidth,
                                                 appInfo: selectedTapOutputMode == .default ? viewModel.selectedApp : nil,
                                                 systemActionInfo: selectedTapOutputMode == .default ? viewModel.selectedSystemAction : nil,
-                                                urlFavicon: selectedTapOutputMode == .default ? viewModel.selectedURLFavicon : nil,
+                                                urlFavicon: selectedTapOutputMode == .default ? viewModel.selectedURLIcon : nil,
                                                 folderInfo: selectedTapOutputMode == .default ? viewModel.selectedFolder : nil,
                                                 scriptInfo: selectedTapOutputMode == .default ? viewModel.selectedScript : nil,
                                                 fadeAmount: fadeAmount,

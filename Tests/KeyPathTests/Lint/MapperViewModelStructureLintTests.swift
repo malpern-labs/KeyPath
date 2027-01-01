@@ -10,7 +10,6 @@ final class MapperViewModelStructureLintTests: XCTestCase {
             "extension MapperViewModel",
             "func setInputFromKeyClick(",
             "func loadBehaviorFromExistingRule(",
-            "func applyPresets(",
             "func applyShiftedOutputPreset(",
         ] {
             XCTAssertTrue(contents.contains(requiredText), "Selection extension missing: \(requiredText)")
@@ -24,7 +23,6 @@ final class MapperViewModelStructureLintTests: XCTestCase {
             patterns: [
                 #"func\s+setInputFromKeyClick\("#,
                 #"func\s+loadBehaviorFromExistingRule\("#,
-                #"func\s+applyPresets\("#,
                 #"func\s+applyShiftedOutputPreset\("#,
             ]
         )

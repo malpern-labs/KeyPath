@@ -246,8 +246,8 @@ extension OverlayMapperSection {
         }
         let selectedKeyInfo: LayerKeyInfo? = viewModel.inputKeyCode.flatMap { layerKeyMap[$0] }
         let withLayerMapRefresh = withHoldLayerConfirmation.onChange(of: selectedKeyInfo) { _, newInfo in
-            // The map is for the layer on screen and for every app. A rule opened from Rules may be for neither.
-            guard viewModel.selectedAppCondition == nil, isShowingLayerOnScreen else { return }
+            // The map is for the layer on screen, every app and every keyboard. What is being edited may be for none of them.
+            guard viewModel.selectedAppCondition == nil, viewModel.selectedDeviceCondition == nil, isShowingLayerOnScreen else { return }
             refreshFromLayerMap(newInfo)
         }
 
@@ -276,7 +276,7 @@ extension OverlayMapperSection {
             let vm = viewModel
             AppConditionPickerSheet(
                 onSelect: { condition in
-                    vm.selectedAppCondition = condition
+                    vm.limit(to: condition)
                 },
                 onBrowse: {
                     pickAppForCondition()
@@ -292,9 +292,9 @@ extension OverlayMapperSection {
     }
 
     private func autosaveCurrentMapping(keepingStoredTap: Bool = false) {
-        guard let manager = kanataViewModel?.underlyingManager else { return }
+        guard let save = viewModel.saveNow(keepingStoredTap: keepingStoredTap) else { return }
         Task {
-            await viewModel.save(kanataManager: manager, keepingStoredTap: keepingStoredTap)
+            await save.value
             updateConfiguredBehaviorSlots()
         }
     }
@@ -325,7 +325,8 @@ extension OverlayMapperSection {
         } else if !isClick || keyCode != viewModel.inputKeyCode {
             go(to: .start)
         }
-        viewModel.setLayer(userInfo["layer"] as? String ?? editingLayer)
+        // A rule for one app is always on Base.
+        viewModel.setLayer(isAppRule ? "base" : userInfo["layer"] as? String ?? editingLayer)
         let appId = userInfo["appIdentifier"] as? String
         let systemId = userInfo["systemActionIdentifier"] as? String
         let urlId = userInfo["urlIdentifier"] as? String
@@ -347,7 +348,6 @@ extension OverlayMapperSection {
         }
         selectedTapOutputMode = shiftedOutputKey == nil ? .default : .shifted
 
-        // An app's rule only replaces the key. The hold of the rule for every app is not part of it.
         if !isAppRule, let manager = kanataViewModel?.underlyingManager {
             viewModel.loadBehaviorFromExistingRule(kanataManager: manager)
         }
@@ -355,11 +355,7 @@ extension OverlayMapperSection {
         if let bundleId = userInfo["appBundleId"] as? String,
            let displayName = userInfo["appDisplayName"] as? String
         {
-            viewModel.selectedAppCondition = AppConditionInfo(
-                bundleIdentifier: bundleId,
-                displayName: displayName,
-                icon: appIcon(bundleIdentifier: bundleId)
-            )
+            viewModel.limit(to: AppConditionInfo(bundleIdentifier: bundleId, displayName: displayName, icon: appIcon(bundleIdentifier: bundleId)))
         }
     }
 
@@ -369,12 +365,9 @@ extension OverlayMapperSection {
               let displayName = notification.userInfo?["displayName"] as? String
         else { return }
 
-        viewModel.selectedAppCondition = AppConditionInfo(
-            bundleIdentifier: bundleId,
-            displayName: displayName,
-            icon: appIcon(bundleIdentifier: bundleId)
-        )
+        viewModel.setLayer("base")
         viewModel.resetForNewMapping()
+        viewModel.limit(to: AppConditionInfo(bundleIdentifier: bundleId, displayName: displayName, icon: appIcon(bundleIdentifier: bundleId)))
         go(to: .moreChoices)
     }
 

@@ -304,7 +304,7 @@ final class MapperViewModelKeyClickTests: XCTestCase {
         let reset = viewModel.resetActionForCurrentMapping()
 
         viewModel.setInputFromKeyClick(keyCode: 2, inputLabel: "d", outputLabel: "f")
-        viewModel.selectedURL = "https://example.com"
+        viewModel.output = .url("https://example.com")
         reset()
 
         XCTAssertEqual(viewModel.inputLabel, "D")
@@ -314,7 +314,7 @@ final class MapperViewModelKeyClickTests: XCTestCase {
     func testPendingResetClearsTheUnchangedMapping() {
         let viewModel = MapperViewModel()
         viewModel.setInputFromKeyClick(keyCode: 0, inputLabel: "a", outputLabel: "b")
-        viewModel.selectedURL = "https://example.com"
+        viewModel.output = .url("https://example.com")
         let reset = viewModel.resetActionForCurrentMapping()
 
         reset()
