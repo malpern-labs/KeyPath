@@ -5,31 +5,9 @@ import Network
 // MARK: - Core Send/Receive
 
 extension KanataTCPClient {
-    /// Send TCP message and receive response with timeout
-    func send(_ data: Data) async throws -> Data {
-        do {
-            return try await sendCore(data)
-        } catch {
-            if shouldRetry(error) {
-                AppLogger.shared.debug("🌐 [TCP] send retry after backoff: \(error)")
-                try? await Task.sleep(for: .seconds(retryBackoffSeconds))
-                closeConnection()
-                return try await sendCore(data)
-            }
-            throw error
-        }
-    }
-
-    func sendCore(_ data: Data) async throws -> Data {
-        // Ensure connection is ready
-        let connection = try await ensureConnectionCore()
-
-        // Serialize request/response cycles on the shared connection.
-        try await acquireSendLock()
-        defer { releaseSendLock() }
-
-        // Send with timeout
-        return try await withThrowingTaskGroup(of: Data.self) { group in
+    /// The first line that answers this request. Called by `send`, which holds the turn.
+    func firstResponse(to data: Data, on connection: NWConnection, within seconds: TimeInterval) async throws -> Data {
+        try await withThrowingTaskGroup(of: Data.self) { group in
             // Main send/receive task
             group.addTask {
                 try await self.sendAndReceive(on: connection, data: data)
@@ -37,8 +15,8 @@ extension KanataTCPClient {
 
             // Timeout task
             group.addTask {
-                try await Task.sleep(for: .seconds(self.timeout))
-                await self.closeTimedOutConnection(connection)
+                try await Task.sleep(for: .seconds(max(0, seconds)))
+                await self.close(connection)
                 throw KeyPathError.communication(.timeout)
             }
 
@@ -78,7 +56,7 @@ extension KanataTCPClient {
             if let deadline {
                 let timeLeft = deadline - CFAbsoluteTimeGetCurrent()
                 guard timeLeft > 0 else {
-                    closeTimedOutConnection(connection)
+                    close(connection)
                     throw OperationTimeoutError()
                 }
                 remaining = timeLeft
@@ -90,7 +68,7 @@ extension KanataTCPClient {
             do {
                 chunk = try await receiveChunk(on: connection, maxLength: maxLength, timeout: remaining)
             } catch let error as OperationTimeoutError {
-                closeTimedOutConnection(connection)
+                close(connection)
                 throw error
             }
 

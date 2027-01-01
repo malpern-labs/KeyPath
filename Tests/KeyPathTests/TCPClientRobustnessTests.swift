@@ -705,6 +705,46 @@ final class TCPClientRobustnessTests: XCTestCase {
         XCTAssertEqual(engine.received.filter { $0.contains("ChangeLayer") }.count, 1)
     }
 
+    // MARK: - Turns
+
+    /// The result of a reload comes on a second line. Another question asked meanwhile used to
+    /// read that line as its own answer, and the reload was then reported as unconfirmed.
+    func testAReloadKeepsItsAnswerWhileOthersAsk() async throws {
+        let engine = try QuietEngine(reloadTakes: 0.4)
+        defer { engine.stop() }
+        let client = KanataTCPClient(port: engine.port, timeout: 2)
+
+        async let reload = client.reloadConfig(timeoutMs: 1500)
+        await engine.waitToReceive("Reload")
+        async let layers = client.requestLayerNames()
+        async let keys = client.requestFakeKeyNames()
+
+        let result = await reload
+        XCTAssertTrue(result.isSuccess, result.errorMessage ?? "")
+        let answers = try await (layers, keys)
+        XCTAssertEqual(answers.0, ["base", "nav"])
+        XCTAssertEqual(answers.1, ["vk_mail"])
+        XCTAssertTrue(engine.received.first?.contains("Reload") == true)
+        XCTAssertEqual(engine.received.count, 3, "each is sent once")
+    }
+
+    /// A reload that gives up leaves its late result on a connection nobody else reads.
+    func testALateReloadResultIsNotTheNextAnswer() async throws {
+        let engine = try QuietEngine(reloadTakes: 1.5)
+        defer { engine.stop() }
+        let client = KanataTCPClient(port: engine.port, timeout: 2)
+
+        async let reload = client.reloadConfig(timeoutMs: 100)
+        await engine.waitToReceive("Reload")
+        async let layer = client.requestCurrentLayerName()
+
+        let result = await reload
+        XCTAssertFalse(result.isSuccess)
+        let name = try await layer
+        XCTAssertEqual(name, "base")
+        XCTAssertEqual(engine.received.count, 2, "the one waiting was not failed and sent again")
+    }
+
     /// Answers as the engine's `tcp_server.rs` does: the layer on connecting, nothing for a layer
     /// switch or a virtual key it has, an `Error` for one it hasn't, and the names when asked.
     private final class QuietEngine: @unchecked Sendable {
@@ -713,6 +753,7 @@ final class TCPClientRobustnessTests: XCTestCase {
         private var answersLeft = 0
         private var keys = ["vk_mail"]
         private let losesKey: Bool
+        private let reloadTakes: TimeInterval
         private var listener: NWListener?
         private let connections = AcceptedConnections()
         private(set) var port = 0
@@ -721,7 +762,8 @@ final class TCPClientRobustnessTests: XCTestCase {
             lock.withLock { lines }
         }
 
-        init(answers: Int = .max, losesKeyAfterFirstAnswer: Bool = false) throws {
+        init(answers: Int = .max, losesKeyAfterFirstAnswer: Bool = false, reloadTakes: TimeInterval = 0) throws {
+            self.reloadTakes = reloadTakes
             losesKey = losesKeyAfterFirstAnswer
             answersLeft = answers
             let listener = try NWListener(using: .tcp, on: .any)
@@ -746,6 +788,13 @@ final class TCPClientRobustnessTests: XCTestCase {
             connections.cancelAll()
         }
 
+        /// The first request holds its turn from before it is sent, so later ones wait behind it.
+        func waitToReceive(_ text: String) async {
+            while !received.contains(where: { $0.contains(text) }), !Task.isCancelled {
+                await Task.yield()
+            }
+        }
+
         private func read(_ connection: NWConnection) {
             connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, done, error in
                 guard let self, let data, error == nil else { return }
@@ -753,6 +802,13 @@ final class TCPClientRobustnessTests: XCTestCase {
                 lock.withLock { self.lines += new }
                 for line in new {
                     var reply: String?
+                    if line.contains("\"Reload\"") {
+                        reply = #"{"status":"Ok"}"#
+                        DispatchQueue.global().asyncAfter(deadline: .now() + reloadTakes) {
+                            connection.send(content: Data("{\"ReloadResult\":{\"ok\":true}}\n".utf8), completion: .contentProcessed { _ in })
+                        }
+                    }
+                    if line.contains("RequestCurrentLayerName") { reply = #"{"CurrentLayerName":{"name":"base"}}"# }
                     if line.contains("RequestLayerNames") { reply = #"{"LayerNames":{"names":["base","nav"]}}"# }
                     if line.contains("RequestFakeKeyNames") {
                         let names = lock.withLock { self.keys.map { "\"\($0)\"" }.joined(separator: ",") }
