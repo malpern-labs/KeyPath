@@ -276,7 +276,8 @@ public struct WizardKanataServicePage: View {
         case .running:
             String(localized: "KeyPath Runtime, powered by Kanata Engine, is running and ready to process keyboard events.")
         case .stopped:
-            String(localized: "Preparing your keyboard shortcuts…")
+            kanataManager?.isTurnedOff == true
+                ? String(localized: "KeyPath is Off") : String(localized: "Preparing your keyboard shortcuts…")
         case let .failed(error):
             error
         case .starting:
