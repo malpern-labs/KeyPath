@@ -330,6 +330,10 @@ extension OverlayKeycapView {
         if !info.displayLabel.isEmpty, info.displayLabel != keyName {
             return String(localized: "\(keyName), mapped to \(info.displayLabel)")
         }
+        // Left and right Shift share a symbol, so one mapped to the other is named in words.
+        if let output = info.outputKey, let code = info.outputKeyCode, code != key.keyCode {
+            return String(localized: "\(keyName), mapped to \(KeyAnswerSentence.action(.keystroke(key: output)))")
+        }
         return keyName
     }
 

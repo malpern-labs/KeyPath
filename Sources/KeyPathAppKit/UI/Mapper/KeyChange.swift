@@ -75,8 +75,7 @@ extension MapperViewModel {
 
     /// Take the first key or shortcut. Escape cancels; the on-screen keyboard can still answer.
     private func listen(for change: KeyChange) {
-        let capture = keyboardCapture ?? KeyboardCapture()
-        keyboardCapture = capture
+        let capture = recorder()
         var presses = SingleKeyCapture()
         // A key delivered after the change ended belongs to nothing.
         let take: @MainActor (MapperViewModel, KeyPress) -> Void = { mapper, press in
@@ -93,11 +92,6 @@ extension MapperViewModel {
         capture.startSequenceCapture(mode: .sequence) { [weak self] sequence in
             Task { @MainActor [weak self] in
                 guard let self, self.change?.id == change.id, let key = sequence.keys.last else { return }
-                // Recording could not start, and the "key" is the reason.
-                guard key.keyCode >= 0 else {
-                    cancelChange()
-                    return refuse(key.baseKey)
-                }
                 switch presses.pressed(key) {
                 case .wait: break
                 case .cancel: cancelChange()

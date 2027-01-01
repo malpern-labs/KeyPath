@@ -134,9 +134,9 @@ struct KeyDisplayFormatterFormatTests {
 
     @Test("Unknown multi-char key uppercases")
     func unknownMultiCharKeyUppercases() {
-        #expect(KeyDisplayFormatter.format("pgup") == "PGUP")
-        #expect(KeyDisplayFormatter.format("pgdn") == "PGDN")
-        #expect(KeyDisplayFormatter.format("home") == "HOME")
+        #expect(KeyDisplayFormatter.format("pgup") == "Pg Up")
+        #expect(KeyDisplayFormatter.format("pgdn") == "Pg Dn")
+        #expect(KeyDisplayFormatter.format("home") == "Home")
     }
 
     @Test("Format trims whitespace before lookup")

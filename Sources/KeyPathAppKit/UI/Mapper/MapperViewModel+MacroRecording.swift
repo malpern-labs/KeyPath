@@ -28,16 +28,7 @@ extension MapperViewModel {
         isRecordingMacro = true
         savedMacroBehavior = macroBehavior
 
-        if keyboardCapture == nil {
-            keyboardCapture = KeyboardCapture()
-        }
-
-        guard let capture = keyboardCapture else {
-            isRecordingMacro = false
-            return
-        }
-
-        capture.startSequenceCapture(mode: .sequence) { [weak self] sequence in
+        recorder().startSequenceCapture(mode: .sequence) { [weak self] sequence in
             guard let self else { return }
             let viewModel = self
 

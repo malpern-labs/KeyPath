@@ -116,6 +116,23 @@ final class LayerKeyMapperTests: XCTestCase {
         XCTAssertEqual(keyBMapping?.displayLabel, "C", "Key b should display as C")
     }
 
+    // MARK: - Labels
+
+    /// A rule's label and the simulator's are compared to tell a tap from a hold, so they must match.
+    func testEveryKeyHasOneLabel() async {
+        let mapper = LayerKeyMapper()
+        for code in UInt16(0) ... 127 where code != 49 {
+            let name = KanataKeyCodeMap.overlayName(for: code)
+            guard !name.hasPrefix("unknown-"), !name.hasPrefix("intl") else { continue }
+            let simulated = await mapper.kanataKeyToDisplayLabel(name)
+            XCTAssertEqual(simulated, KeyDisplayFormatter.formatSequence(name), name)
+            // The converter gives Hangul the name of a different key.
+            guard name != "hangeul" else { continue }
+            let converted = await mapper.kanataKeyToDisplayLabel(KanataKeyConverter.convertToKanataKey(name))
+            XCTAssertEqual(converted, simulated, "\(name) by its other name")
+        }
+    }
+
     // MARK: - Push-msg Parsing Tests
 
     func testExtractsURLMappingFromPushMsg() {

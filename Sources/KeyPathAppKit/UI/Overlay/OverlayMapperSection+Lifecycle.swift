@@ -74,7 +74,12 @@ extension OverlayMapperSection {
             viewModel.stopKeyCapture()
         }
 
-        let withExit = withDisappear.onExitCommand {
+        // The wizard hides the keyboard without closing it. Its keys are not answers to the Mapper.
+        let withWizard = withDisappear.onReceive(NotificationCenter.default.publisher(for: .wizardOpened)) { _ in
+            viewModel.stopKeyCapture()
+        }
+
+        let withExit = withWizard.onExitCommand {
             if isAnyRecordingActive {
                 cancelAllRecording()
             }

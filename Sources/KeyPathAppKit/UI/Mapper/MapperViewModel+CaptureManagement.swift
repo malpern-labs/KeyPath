@@ -60,17 +60,7 @@ extension MapperViewModel {
         multiTapStopHandler = onStop
         multiTapPendingSequence = nil
 
-        if keyboardCapture == nil {
-            keyboardCapture = KeyboardCapture()
-        }
-
-        guard let capture = keyboardCapture else {
-            AppLogger.shared.error("❌ [MapperViewModel] Failed to create KeyboardCapture for multi-tap")
-            stopMultiTapSequenceCapture(finalize: false)
-            return
-        }
-
-        capture.startSequenceCapture(mode: .sequence) { [weak self] sequence in
+        recorder().startSequenceCapture(mode: .sequence) { [weak self] sequence in
             guard let self else { return }
             let viewModel = self
 
@@ -309,19 +299,8 @@ extension MapperViewModel {
     }
 
     func startCapture(target: CaptureTarget) {
-        // Create keyboard capture if needed
-        if keyboardCapture == nil {
-            keyboardCapture = KeyboardCapture()
-        }
-
-        guard let capture = keyboardCapture else {
-            AppLogger.shared.error("❌ [MapperViewModel] Failed to create KeyboardCapture")
-            stopRecording()
-            return
-        }
-
         // Use sequence mode for multi-key support
-        capture.startSequenceCapture(mode: .sequence) { [weak self] sequence in
+        recorder().startSequenceCapture(mode: .sequence) { [weak self] sequence in
             guard let self else { return }
             let viewModel = self
 
@@ -593,6 +572,19 @@ extension MapperViewModel {
 
         statusMessage = nil
         if capturedOutput, !replacingOutput { autosaveCapturedMapping() }
+    }
+
+    /// The one capture every recording uses. If it cannot start, whatever was recording ends and says why.
+    func recorder() -> KeyboardCapture {
+        let capture = keyboardCapture ?? KeyboardCapture()
+        keyboardCapture = capture
+        capture.onFailure = { [weak self] reason in
+            Task { @MainActor [weak self] in
+                self?.stopKeyCapture()
+                self?.refuse(reason)
+            }
+        }
+        return capture
     }
 
     func stopKeyCapture() {

@@ -223,6 +223,8 @@ extension OverlayMapperSection {
         Task {
             await save?.value
             guard viewModel.inputKeyCode == keyCode, mapperStep == .moreChoices else { return }
+            // Something else may have started recording during the save.
+            cancelAllRecording()
             showWhatIsSaved()
             go(to: .start)
         }

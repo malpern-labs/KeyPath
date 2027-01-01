@@ -40,6 +40,8 @@ public class KeyboardCapture {
     @ObservationIgnored var pressedModifierKeyCodes: Set<Int64> = []
     /// A modifier was let go during this capture. Cleared when the capture stops.
     @ObservationIgnored var onModifierReleased: ((Int64) -> Void)?
+    /// Recording could not start, and why. Kept apart from the keys, so it cannot be saved as one.
+    @ObservationIgnored var onFailure: ((String) -> Void)?
     /// Listen until stopped, however long the person takes, instead of ending a sequence
     /// after a pause. Set before starting; cleared when the capture stops.
     @ObservationIgnored var listensUntilStopped = false
@@ -273,17 +275,8 @@ public class KeyboardCapture {
 
     func handleEventTapCreationFailure() {
         AppLogger.shared.error("❌ [KeyboardCapture] Failed to create session event tap")
-        let sequence = sequenceCallback
-        let capture = captureCallback
         stopCapture()
-
-        let message = String(localized: "⚠️ Couldn't start recording")
-        if let sequence {
-            let key = KeyPress(baseKey: message, modifiers: [], timestamp: Date(), keyCode: -1)
-            sequence(KeySequence(keys: [key], captureMode: .single))
-        } else {
-            capture?(message)
-        }
+        onFailure?(String(localized: "⚠️ Couldn't start recording"))
     }
 
     private func handleKeyEvent(_ event: CGEvent, type: CGEventType) {

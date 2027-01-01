@@ -367,21 +367,35 @@ final class MapperFirstViewTests: KeyPathTestCase {
         }
     }
 
-    func testACaptureThatCannotStartSaysWhyAndSavesNothing() async throws {
+    /// Each way of recording, in the first view and behind More choices.
+    func testARecordingThatCannotStartSaysWhyAndSavesNothing() async throws {
         try await withBridge {
-            try await start(with: [])
-            let (vm, capture) = mapper(3, "f")
-            ask(.key, "f", vm)
-            type(press("Couldn't start", -1), capture)
-            try await settle { vm.change == nil }
-            XCTAssertEqual(vm.statusMessage, "Couldn't start")
-            XCTAssertTrue(vm.statusIsError)
-            XCTAssertTrue(manager.customRules.isEmpty)
+            let recordings: [(String, (MapperViewModel) -> Void)] = [
+                ("first view", { self.ask(.key, "f", $0) }),
+                ("output", { $0.toggleOutputRecording() }),
+                ("double tap", { $0.toggleMultiTapRecording(for: 2) }),
+                ("macro", { $0.toggleMacroRecording() })
+            ]
+            for (name, record) in recordings {
+                try await start(with: [])
+                let (vm, capture) = mapper(3, "f")
+                let before = vm.outputLabel
+                record(vm)
+                let fail = try XCTUnwrap(capture.onFailure, name)
+                fail("Couldn't start")
+                try await settle { vm.statusMessage == "Couldn't start" }
+                XCTAssertTrue(vm.statusIsError, name)
+                XCTAssertNil(vm.change, name)
+                XCTAssertFalse(vm.isRecordingOutput || vm.isRecordingMacro || vm.advancedBehavior.isAnyRecording, name)
+                XCTAssertEqual(vm.outputLabel, before, name)
+                await vm.autosave?.value
+                XCTAssertTrue(manager.customRules.isEmpty, name)
+            }
         }
     }
 
-    /// Back waits for this before it shows what is saved.
-    func testARecordingAnsweredJustBeforeLeavingIsSaved() async throws {
+    /// Back waits for `autosave`. This covers the save, not Back's wait, which is in the view.
+    func testTheSaveOfAStoppedRecordingCanBeWaitedFor() async throws {
         try await withBridge {
             try await start(with: [mods])
             let (vm, capture) = mapper(0, "a")
