@@ -254,6 +254,11 @@ final class RuleCollectionsManager {
         self.notificationCenter = notificationCenter
     }
 
+    /// Set around a change that is only wanted while this collection is on, such as an option on
+    /// its own page. Saving an option turns its collection on, so one that was switched off while
+    /// the option waited would come back. Looked at when the change has its turn.
+    @TaskLocal static var collectionThatMustBeOn: UUID?
+
     /// Hold rule changes for the duration of a write, including reload
     /// and recovery. Nested operations using the same permit share the draft.
     func withStagedRuleMutation<Result: Sendable>(

@@ -153,10 +153,12 @@ extension PackDetailView {
 
     /// Every option on this page saves through here. The first one chosen turns the pack on,
     /// with its reload left to the save that follows. If that first needs an answer, the
-    /// option waits for it, and is dropped if the answer is no.
+    /// option waits for it, and is dropped if the answer is no. An option chosen while the pack
+    /// was on never turns it on: if it is off by then, it was switched off later.
     func edit(_ save: @escaping @MainActor () async -> Void) async {
+        let wasOn = isInstalled
         await editQueue.run {
-            if installPreview == nil, !isInstalled { await install(skipFinalReload: true) }
+            if installPreview == nil, !isInstalled, !wasOn { await install(skipFinalReload: true) }
             await finish(save)
         }
     }
@@ -171,7 +173,9 @@ extension PackDetailView {
                 await save()
             }
         } else if isInstalled {
-            await saveEdit(save)
+            await RuleCollectionsManager.$collectionThatMustBeOn.withValue(pack.associatedCollectionID) { await saveEdit(save) }
+            // Switched off elsewhere while this waited: nothing was saved, so show what is.
+            if let id = pack.associatedCollectionID, liveCollection(for: id)?.isEnabled != true { editorReloads += 1 }
         } else {
             editorReloads += 1
         }

@@ -513,7 +513,8 @@ final class PackInstallPreviewTests: KeyPathTestCase {
         try await saveVimNavigation(on: true)
         let result = try await PackInstaller.testInstaller().turnOnFromSwitch(PackRegistry.kindaVim, manager: manager,
                                                                               installedPackTracker: tracker)
-        guard case let .needsPage(reason) = result else { return XCTFail("\(result)") }
+        guard case let .needsPage(packID, reason) = result else { return XCTFail("\(result)") }
+        XCTAssertEqual(packID, PackRegistry.kindaVim.id)
         XCTAssertFalse(reason.isEmpty)
         let on = await tracker.packsOn()
         XCTAssertEqual(on, ["com.keypath.pack.vim-navigation"])

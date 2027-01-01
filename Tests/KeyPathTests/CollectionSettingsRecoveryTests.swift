@@ -529,6 +529,74 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
         try await assertLayout(LogicalKeymap.defaultId, "after picking Dvorak and then QWERTY")
     }
 
+    /// Runs each change while another save holds the line, in the order given.
+    private func whileASaveRuns(_ changes: [@MainActor () async -> Void]) async {
+        let manager = manager!
+        let (saving, started) = AsyncStream.makeStream(of: Void.self)
+        let (finishing, finish) = AsyncStream.makeStream(of: Void.self)
+        let save = Task { @MainActor in
+            await manager.withRuleMutation(failure: ()) { _ in
+                started.finish()
+                for await _ in finishing {}
+            }
+        }
+        for await _ in saving {}
+        var waiting: [Task<Void, Never>] = []
+        for change in changes {
+            waiting.append(Task { @MainActor in await change() })
+            for _ in 0 ..< 20 {
+                await Task.yield()
+            }
+        }
+        finish.finish()
+        await save.value
+        for change in waiting {
+            await change.value
+        }
+    }
+
+    /// Saving an option turns its rules on, so one still waiting would undo the switch.
+    func testAnOptionWaitingOnAPackPageDoesNotTurnThePackBackOn() async throws {
+        manager.onRulesChanged = { Self.reload(.applied) }
+        _ = try await turnOnHomeRowMods()
+        let manager = try XCTUnwrap(manager)
+        let id = RuleCollectionIdentifier.homeRowMods
+        let saved = try XCTUnwrap(manager.ruleCollections.first { $0.id == id }?.configuration.homeRowModsConfig)
+        let chosen = HomeRowSetup.command.applying(to: saved)
+        XCTAssertNotEqual(chosen, saved)
+        func choose() async {
+            await RuleCollectionsManager.$collectionThatMustBeOn.withValue(id) { _ = await manager.updateHomeRowModsConfig(id: id, config: chosen) }
+        }
+        await whileASaveRuns([
+            { try? await PackInstaller.shared.uninstall(packID: PackRegistry.homeRowMods.id, manager: manager, installedPackTracker: manager.installedPackTracker) },
+            { await choose() }
+        ])
+        var on = try await isOn(id)
+        XCTAssertEqual(on, false)
+
+        await manager.toggleCollection(id: id, isEnabled: true)
+        await choose()
+        on = try await isOn(id)
+        XCTAssertEqual(on, true)
+        XCTAssertEqual(manager.ruleCollections.first { $0.id == id }?.configuration.homeRowModsConfig, chosen)
+    }
+
+    /// Turning on a pack and the packs it needs is one change, so a switch-off made meanwhile wins.
+    func testSwitchingOffWhilePacksTurnOnWins() async throws {
+        manager.onRulesChanged = { Self.reload(.applied) }
+        let manager = try XCTUnwrap(manager)
+        let pack = PackRegistry.homeRowMods
+        let first = try XCTUnwrap(PackRegistry.starterKit.first { $0.associatedCollectionID == RuleCollectionIdentifier.leaderKey })
+        await whileASaveRuns([
+            { _ = try? await PackInstaller.shared.turnOnFromSwitch(pack, turningOnFirst: [first], manager: manager, installedPackTracker: manager.installedPackTracker) },
+            { try? await PackInstaller.shared.uninstall(packID: pack.id, manager: manager, installedPackTracker: manager.installedPackTracker) }
+        ])
+        let on = try await isOn(RuleCollectionIdentifier.homeRowMods)
+        XCTAssertEqual(on, false)
+        let needed = try await isOn(RuleCollectionIdentifier.leaderKey)
+        XCTAssertEqual(needed, true)
+    }
+
     func testALayoutSetFromTheCommandLineAndTurnedOffLeavesNoOtherShown() async throws {
         manager.onRulesChanged = { Self.reload(.applied) }
         await pick("dvorak")

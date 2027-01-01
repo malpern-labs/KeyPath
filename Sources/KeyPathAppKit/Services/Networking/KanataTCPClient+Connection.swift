@@ -8,7 +8,7 @@ extension KanataTCPClient {
     // MARK: - Connection Lifecycle
 
     /// Only the one whose turn it is connects, so there is never a second attempt beside it.
-    func ensureConnectionCore() async throws -> NWConnection {
+    private func ensureConnectionCore() async throws -> NWConnection {
         // Return existing connection if ready
         if let connection, connection.state == .ready {
             AppLogger.shared.log("🔌 [TCP] Reusing existing connection (state=\(connection.state))")

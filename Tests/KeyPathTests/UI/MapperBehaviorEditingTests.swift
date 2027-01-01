@@ -400,6 +400,40 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
         AppKeymapStore.testStore(at: directory.appendingPathComponent("AppKeymaps.json"))
     }
 
+    /// The rule was looked for before the removal had its turn, so one still being saved was missed.
+    func testRemovingAnAppsRuleWaitsForASaveMadeElsewhere() async throws {
+        try await withBridge {
+            let store = appStore()
+            let (saving, started) = AsyncStream.makeStream(of: Void.self)
+            let (finishing, finish) = AsyncStream.makeStream(of: Void.self)
+            let gate = service.operationGate
+            let held = Task {
+                try await gate.withOperation { _ in
+                    started.finish()
+                    for await _ in finishing {}
+                }
+            }
+            for await _ in saving {}
+            let elsewhere = safari(store)
+            elsewhere.choose(.url("https://example.com"))
+            for _ in 0 ..< 50 {
+                await Task.yield()
+            }
+            let vm = safari(store)
+            vm.clear()
+            for _ in 0 ..< 50 {
+                await Task.yield()
+            }
+            finish.finish()
+            try await held.value
+            await elsewhere.autosave?.value
+            await vm.removal?.value
+            let saved = await store.loadKeymaps()
+            XCTAssertTrue(saved.isEmpty, "\(saved)")
+            XCTAssertEqual(vm.statusMessage, "✓ Removed from Safari")
+        }
+    }
+
     /// Going back to the plain key in one app used to delete the rule for every app.
     func testRemovingAnAppsActionKeepsTheRuleForEveryApp() async throws {
         try await withBridge {
