@@ -13,6 +13,7 @@
 
 import AppKit
 import KeyPathCore
+import KeyPathRulesCore
 import Observation
 
 @MainActor
@@ -126,17 +127,9 @@ final class VimSequenceObserver {
     /// them since they're functionally the same "I reached past vim"
     /// signal.
     private static func nonVimNavigationName(for keyCode: UInt16) -> String? {
-        switch keyCode {
-        case 123: "left"
-        case 124: "right"
-        case 125: "down"
-        case 126: "up"
-        case 116: "pageup"
-        case 121: "pagedown"
-        case 115: "home"
-        case 119: "end"
-        default: nil
-        }
+        guard let key = KeyNames.key(code: keyCode),
+              ["left", "right", "down", "up", "pgup", "pgdn", "home", "end"].contains(key.kanata) else { return nil }
+        return key.event
     }
 
     /// Re-read the current mode and apply the hard-reset if it changed.

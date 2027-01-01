@@ -216,11 +216,11 @@ public struct KanataConfiguration: Sendable {
         let pathBlocks = customPaths.compactMap { path -> String? in
             guard let name = path.destinationLayer, let layer = path.targetLayer else { return nil }
             let original = Dictionary(blocks.flatMap(\.entries).compactMap { entry in
-                entry.layerOutputs[layer].map { (SequenceDefinition.normalizedToken(entry.sourceKey), $0) }
+                entry.layerOutputs[layer].map { (entry.sourceKey, $0) }
             }, uniquingKeysWith: { first, _ in first })
             let changes = path.bindings
             return renderLayerBlock(name: name, blocks: blocks) { entry in
-                switch changes[SequenceDefinition.normalizedToken(entry.sourceKey)] {
+                switch changes[entry.sourceKey] {
                 case let .perform(action): action.kanataOutput
                 case let .original(key): original[key] ?? fallback(for: entry)
                 case .omit: fallback(for: entry)

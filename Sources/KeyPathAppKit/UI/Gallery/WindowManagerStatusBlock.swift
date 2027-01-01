@@ -158,12 +158,9 @@ struct WindowManagerStatusBlock: View {
     /// The shortcut as the window manager's own settings show it: ⌃⌥⇧⌘H.
     static func keys(_ shortcut: WindowManagerShortcut) -> String {
         let key = shortcut.key ?? ""
-        let named = [
-            "left": "←", "right": "→", "up": "↑", "down": "↓", "grave": "`", "grv": "`", "minus": "-", "equal": "=",
-            "comma": ",", "dot": ".", "slash": "/", "semicolon": ";", "apostrophe": "'", "leftbrace": "[", "rightbrace": "]",
-            "backslash": "\\", "space": "Space", "enter": "↩", "tab": "⇥",
-        ]
-        return shortcut.modifiers.symbols + (named[key] ?? key.uppercased())
+        let known = KeyNames.key(key)
+        let label = known?.kanata == "spc" ? "Space" : known?.menuSymbol ?? key.uppercased()
+        return shortcut.modifiers.symbols + label
     }
 
     private func row(_ label: String, _ value: String) -> some View {

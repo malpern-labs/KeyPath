@@ -70,9 +70,9 @@ enum PackSummaryProvider {
             ?? defaultHold
             ?? input.pack.bindings.first?.holdOutput
 
-        let tapLabel = tap.map(formatKey) ?? "—"
+        let tapLabel = tap.map(KeyDisplayFormatter.shortNameWithSymbol) ?? "—"
         if let hold, !hold.isEmpty {
-            return String(localized: "Tap: \(tapLabel)  ·  Hold: \(formatKey(hold))")
+            return String(localized: "Tap: \(tapLabel)  ·  Hold: \(KeyDisplayFormatter.shortNameWithSymbol(hold))")
         }
         return String(localized: "Tap: \(tapLabel)")
     }
@@ -86,39 +86,18 @@ enum PackSummaryProvider {
         guard let output else { return nil }
         // Prefer the preset's label (e.g. "⎋ Escape") over a raw token.
         let presetLabel = config?.presetOptions.first { $0.output == output }?.label
-        let outputLabel = presetLabel ?? formatKey(output)
-        let inputLabel = formatKey(inputKey)
+        let outputLabel = presetLabel ?? KeyDisplayFormatter.shortNameWithSymbol(output)
+        let inputLabel = KeyDisplayFormatter.shortNameWithSymbol(inputKey)
         return "\(inputLabel) → \(outputLabel)"
     }
 
     private static func templateSummary(_ template: PackBindingTemplate) -> String {
-        let tap = formatKey(template.output)
+        let tap = KeyDisplayFormatter.shortNameWithSymbol(template.output)
         if let hold = template.holdOutput, !hold.isEmpty {
-            return String(localized: "Tap: \(tap)  ·  Hold: \(formatKey(hold))")
+            return String(localized: "Tap: \(tap)  ·  Hold: \(KeyDisplayFormatter.shortNameWithSymbol(hold))")
         }
         return String(localized: "Tap: \(tap)")
     }
 
     // MARK: - Key formatting
-
-    /// Inline copy of `RuleBehaviorSummaryView.formatKeyForBehavior` so
-    /// this file stays in the non-UI layer. Any change here should be
-    /// mirrored in RuleBehaviorSummaryView (both render the same tokens).
-    static func formatKey(_ key: String) -> String {
-        let keySymbols: [String: String] = [
-            "spc": "␣ Space", "space": "␣ Space",
-            "caps": "⇪ Caps", "caps-word": "⇪ Caps Word", "tab": "⇥ Tab",
-            "ret": "↩ Return", "bspc": "⌫ Delete",
-            "del": "⌦ Fwd Del", "esc": "⎋ Escape",
-            "lmet": "⌘ Cmd", "rmet": "⌘ Cmd",
-            "lalt": "⌥ Opt", "ralt": "⌥ Opt",
-            "lctl": "⌃ Ctrl", "rctl": "⌃ Ctrl",
-            "lsft": "⇧ Shift", "rsft": "⇧ Shift",
-            "hyper": "✦ Hyper", "meh": "◇ Meh"
-        ]
-        if let symbol = keySymbols[key.lowercased()] {
-            return symbol
-        }
-        return key
-    }
 }

@@ -722,25 +722,17 @@ public struct LauncherGridConfig: Codable, Equatable, Sendable {
         "backslash"
     ]
 
-    private static let punctuationAliases: [String: String] = [
-        ";": "semicolon",
-        "'": "apostrophe",
-        ",": "comma",
-        ".": "dot",
-        "/": "slash",
-        "-": "minus",
-        "=": "equal",
-        "`": "grave",
-        "[": "leftbrace",
-        "]": "rightbrace",
-        "\\": "backslash"
-    ]
+    /// The name a launcher key is saved under, for a key given by the character it types.
+    private static func named(byCharacter character: String) -> String? {
+        guard let key = KeyNames.key(character), key.character == character else { return nil }
+        return key.event
+    }
 
     /// Normalize a key for launcher mappings (lowercased, canonical).
     public static func normalizeKey(_ key: String) -> String {
         let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if trimmed.isEmpty { return "" }
-        if let canonical = punctuationAliases[trimmed] {
+        if let canonical = named(byCharacter: trimmed) {
             return canonical
         }
         if allowedKeySet.contains(trimmed) {
@@ -752,7 +744,7 @@ public struct LauncherGridConfig: Codable, Equatable, Sendable {
     /// Validate that a launcher key is supported (canonical or punctuation alias).
     public static func isValidKey(_ key: String) -> Bool {
         let normalized = key.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        if let canonical = punctuationAliases[normalized] {
+        if let canonical = named(byCharacter: normalized) {
             return allowedKeySet.contains(canonical)
         }
         return allowedKeySet.contains(normalized)

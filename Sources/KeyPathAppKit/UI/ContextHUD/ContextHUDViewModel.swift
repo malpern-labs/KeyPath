@@ -246,7 +246,7 @@ final class ContextHUDViewModel {
                 let kanataName = OverlayKeyboardView.keyCodeToKanataName(entry.keyCode).lowercased()
                 let inputKey = mappingsByInput[kanataName] != nil
                     ? kanataName
-                    : Self.punctuationShortNames[kanataName] ?? kanataName
+                    : KeyNames.key(kanataName)?.character ?? kanataName
                 let mapping = mappingsByInput[inputKey]
                 let section = sectionForInput[inputKey] ?? 0
 
@@ -294,7 +294,7 @@ final class ContextHUDViewModel {
             HUDKeyGroup(name: section.title, color: color, entries: lines.compactMap { line in
                 let row = line[0], last = line[line.count - 1]
                 guard let keyCode = KanataKeyCodeMap.keyCode(for: row.key), let lastCode = KanataKeyCodeMap.keyCode(for: last.key) else { return nil }
-                let label = Self.navigationKeySymbols[row.key] ?? keycapLabel(for: keyCode)
+                let label = KeyNames.key(row.key).flatMap { $0.character == nil ? $0.menuSymbol : nil } ?? keycapLabel(for: keyCode)
                 let keycap = label + (line.count > 1 ? "–\(keycapLabel(for: lastCode))" : "")
                 return HUDKeyEntry(
                     keycap: row.held.symbols + keycap, action: row.title(through: last), sfSymbol: row.shortcut.symbol,
@@ -322,47 +322,6 @@ final class ContextHUDViewModel {
     }
 
     // MARK: - Private Helpers
-
-    /// Kanata full names → short symbol names used in KeyMapping.input
-    static let punctuationShortNames: [String: String] = [
-        "semicolon": ";",
-        "apostrophe": "'",
-        "comma": ",",
-        "dot": ".",
-        "slash": "/",
-        "backslash": "\\",
-        "leftbrace": "[",
-        "rightbrace": "]",
-        "equal": "=",
-        "minus": "-",
-        "grave": "`",
-    ]
-
-    /// As macOS menus show them.
-    private static let navigationKeySymbols = [
-        "left": "←", "down": "↓", "up": "↑", "right": "→",
-        "home": "↖", "end": "↘", "pageup": "⇞", "pagedown": "⇟",
-    ]
-
-    /// Punctuation key names → display symbols
-    private static let keycapSymbols: [String: String] = [
-        "SLASH": "/",
-        "DOT": ".",
-        "COMMA": ",",
-        "SEMICOLON": ";",
-        "APOSTROPHE": "'",
-        "BACKSLASH": "\\",
-        "LBRACKET": "[",
-        "RBRACKET": "]",
-        "EQUAL": "=",
-        "MINUS": "-",
-        "GRAVE": "`",
-        "ENTER": "↩",
-        "TAB": "⇥",
-        "SPACE": "␣",
-        "BACKSPACE": "⌫",
-        "RIGHTSHIFT": "⇧R",
-    ]
 
     /// VIM keycap overrides — show vim motion instead of physical key
     private static let vimKeycapOverrides: [String: String] = [
@@ -413,12 +372,10 @@ final class ContextHUDViewModel {
     private func keycapLabel(for keyCode: UInt16) -> String {
         if keyCode == 57 { return String(localized: "Caps Lock") }
         let name = OverlayKeyboardView.keyCodeToKanataName(keyCode)
-        let upper = name.uppercased()
-        // Show symbol for punctuation keys
-        if let symbol = Self.keycapSymbols[upper] {
-            return symbol
-        }
-        return upper
+        let known = KeyNames.key(name)
+        // Modifiers, arrows and the like are spelled out here.
+        let showsSymbol = known?.character != nil || ["ret", "tab", "spc", "bspc", "rsft"].contains(known?.kanata)
+        return (showsSymbol ? KeyDisplayFormatter.smallKeycap(name) : nil) ?? name.uppercased()
     }
 
     /// Same color the overlay gives this rule's keys (one table, so the two never drift).

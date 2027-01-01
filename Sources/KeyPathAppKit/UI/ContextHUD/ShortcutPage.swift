@@ -237,8 +237,7 @@ struct ShortcutCatalog {
     }
 
     static func normalized(_ key: String) -> String {
-        let name = LayerKeyMapper.normalizeKeyName(key)
-        return ContextHUDViewModel.punctuationShortNames[name] ?? name
+        KeyNames.key(key)?.character ?? LayerKeyMapper.normalizeKeyName(key)
     }
 
     static func label(_ key: String) -> String {
@@ -250,7 +249,8 @@ struct ShortcutCatalog {
                 remaining = remaining.dropFirst(prefix.count)
             }
         }
-        let name = normalized(String(remaining))
+        var name = normalized(String(remaining))
+        name = ["esc": "escape", "del": "delete"][name] ?? name
         return modifiers + (name.count == 1 ? name.uppercased() : name.capitalized)
     }
 }

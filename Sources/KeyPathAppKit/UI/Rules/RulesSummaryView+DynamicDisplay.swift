@@ -197,12 +197,6 @@ extension RulesTabView {
 
     /// Format a modifier key for display
     func formatModifierForDisplay(_ modifier: String) -> String {
-        let displayNames: [String: String] = [
-            "lmet": "⌘", "rmet": "⌘",
-            "lalt": "⌥", "ralt": "⌥",
-            "lctl": "⌃", "rctl": "⌃",
-            "lsft": "⇧", "rsft": "⇧",
-        ]
-        return displayNames[modifier] ?? modifier
+        KeyDisplayFormatter.symbol(for: modifier) ?? modifier
     }
 }

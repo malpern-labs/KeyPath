@@ -145,12 +145,7 @@ struct VimLayerKeyboardMap: View {
 
     /// Mapping inputs use typed characters; the layout uses kanata key names.
     nonisolated static func keyName(forInput input: String) -> String {
-        let aliases = [
-            "/": "slash", ";": "semicolon", ",": "comma", ".": "dot",
-            "'": "apostrophe", "[": "leftbrace", "]": "rightbrace", "-": "minus", "=": "equal",
-            "spc": "space"
-        ]
-        return aliases[input] ?? input
+        KeyNames.key(input)?.event ?? input
     }
 
     private var drawnKeys: [DrawnKey] {

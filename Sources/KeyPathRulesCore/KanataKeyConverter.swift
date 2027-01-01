@@ -27,23 +27,11 @@ public enum KanataKeyConverter {
         return convertToKanataKey(input)
     }
 
-    private static let spacedKeyAliases: [String: String] = [
-        "caps lock": "caps",
-        "left command": "lmet",
-        "right command": "rmet",
-        "left shift": "lsft",
-        "right shift": "rsft",
-        "left control": "lctl",
-        "right control": "rctl",
-        "left option": "lalt",
-        "right option": "ralt",
-    ]
-
     /// Simultaneous inputs use space-separated key tokens. A spelled-out
     /// single key such as "left shift" still occupies one normal key slot.
     package static func chordKeys(in input: String) -> [String]? {
         let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard spacedKeyAliases[trimmed.lowercased()] == nil else { return nil }
+        guard KeyNames.key(trimmed) == nil else { return nil }
         let keys = trimmed.split(separator: " ").map(String.init)
         return keys.count > 1 ? keys : nil
     }
@@ -89,131 +77,14 @@ public enum KanataKeyConverter {
             return knownKanataKey(String(trimmed.dropFirst(prefix.count))).map { prefix + $0 }
         }
 
-        // Use the same key mapping logic as the original RuntimeCoordinator
-        let keyMap: [String: String] = [
-            "caps": "caps",
-            "capslock": "caps",
-            "space": "spc",
-            "spacebar": "spc",
-            "enter": "ret",
-            "return": "ret",
-            "tab": "tab",
-            "escape": "esc",
-            "esc": "esc",
-            "backspace": "bspc",
-            "delete": "del",
-            "cmd": "lmet",
-            "command": "lmet",
-            "lcmd": "lmet",
-            "rcmd": "rmet",
-            "leftcmd": "lmet",
-            "rightcmd": "rmet",
-            "lshift": "lsft",
-            "rshift": "rsft",
-            "lctrl": "lctl",
-            "ctrl": "lctl",
-            "rctrl": "rctl",
-            "lalt": "lalt",
-            "ralt": "ralt",
-            "(": "lpar",
-            ")": "rpar",
-            // Punctuation keys - must be converted to kanata's abbreviated names
-            "apostrophe": "'",
-            "semicolon": ";",
-            "comma": ",",
-            "dot": ".",
-            "period": ".",
-            "slash": "/",
-            "minus": "min",
-            "equal": "eql",
-            "equals": "eql",
-            "grave": "grv",
-            "backslash": "\\",
-            "leftbrace": "[",
-            "rightbrace": "]",
-            "leftbracket": "[",
-            "rightbracket": "]",
-            // Short aliases produced internally (e.g. AutoShiftSymbolsConfig.allSymbolKeys)
-            // that kanata itself doesn't accept in defsrc. Map them to the literal
-            // single-char tokens kanata does accept.
-            "apos": "'",
-            "bsls": "\\",
-            "comm": ",",
-            "lbrc": "[",
-            "rbrc": "]",
-            "scln": ";",
-            "slsh": "/",
-            // International/locale-specific keys
-            // Korean keyboard keys
-            "hangeul": "kana", // Korean Hanja key → maps to Japanese kana (similar input mode toggle)
-            "hanja": "eisu", // Korean Han/Eng toggle → maps to Japanese eisu (alphanumeric mode)
-            // ISO/International keys
-            "intlbackslash": "nubs", // ISO key between Left Shift and Z (Non-US Backslash)
-            "intlro": "ro", // ABNT2/JIS Ro key (extra key between slash and right shift)
-            // JIS keys (already have native Kanata names, but add aliases)
-            "eisu": "eisu", // Japanese alphanumeric key
-            "kana": "kana", // Japanese kana key
-            // Modifier names from keyCodeToKanataName (concatenated form without space)
-            "leftshift": "lsft",
-            "rightshift": "rsft",
-            "leftctrl": "lctl",
-            "rightctrl": "rctl",
-            "leftalt": "lalt",
-            "rightalt": "ralt",
-            "leftmeta": "lmet",
-            "rightmeta": "rmet",
-            // Navigation keys (keyCodeToKanataName returns long names, kanata expects short)
-            "pageup": "pgup",
-            "pagedown": "pgdn",
-            "home": "home",
-            "end": "end",
-            "help": "help"
-        ]
+        if let key = KeyNames.key(lowercased) { return key.kanata }
 
-        // Check if we have a specific mapping
-        if let mapped = spacedKeyAliases[lowercased] ?? keyMap[lowercased] {
-            return mapped
-        }
-
-        // For single characters, return as-is
-        if lowercased.count == 1 {
-            return lowercased
-        }
+        // Any other single character is a key on some keyboard.
+        if lowercased.count == 1 { return lowercased }
 
         // For tokens that would break Kanata syntax, replace parens explicitly
         if lowercased.contains("(") { return "lpar" }
         if lowercased.contains(")") { return "rpar" }
-
-        // Function keys (f1-f24) are valid kanata names
-        if lowercased.hasPrefix("f"), let num = Int(lowercased.dropFirst()), (1 ... 24).contains(num) {
-            return lowercased
-        }
-
-        // Known valid kanata key names that need no conversion (pass-through is safe)
-        let validKanataPassthrough: Set = [
-            // Arrow keys
-            "up", "down", "left", "right",
-            // Navigation
-            "home", "end", "pgup", "pgdn", "del", "ins",
-            // Media/system
-            "brdn", "brup", "prev", "pp", "next", "mute", "vold", "volu", "eject",
-            // Modifiers (kanata native names)
-            "lsft", "rsft", "lctl", "rctl", "lalt", "ralt", "lmet", "rmet",
-            "caps", "esc", "ret", "spc", "tab", "bspc", "grv", "min", "eql",
-            // International
-            "nubs", "ro", "eisu", "kana", "help",
-            // Numpad
-            "kp0", "kp1", "kp2", "kp3", "kp4", "kp5", "kp6", "kp7", "kp8", "kp9",
-            "kprt", "kp+", "kp-", "kp*", "kp/", "kp.", "nlck",
-            // Other
-            "prtsc", "slck", "pause", "menu", "comp", "fn",
-            "ssrq", "102d"
-        ]
-
-        if validKanataPassthrough.contains(lowercased) {
-            return lowercased
-        }
-
         return nil
     }
 
@@ -225,6 +96,9 @@ public enum KanataKeyConverter {
         if trimmed.hasPrefix("("), trimmed.hasSuffix(")") {
             return trimmed
         }
+
+        // "volume up" is a key, not two.
+        if trimmed.contains(" "), let key = KeyNames.key(trimmed) { return key.kanata }
 
         // Split on any whitespace
         let tokens = trimmed.components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }
@@ -273,50 +147,19 @@ public enum KanataKeyConverter {
             }
         }
 
-        // Kanata decides what is a key. A name it knows (`f21`, `calc`) is
+        // A name KeyPath offers in its key lists is that key, whether or not the engine spells it so.
+        let name = token.lowercased()
+        let key = KeyNames.key(name)
+        if let key, name == key.typed || name == key.kanata { return false }
+
+        // Kanata decides what else is a key. A name it knows (`f21`, `calc`) is
         // emitted as a key, so admission can refuse it with a reason if the
         // backend cannot send it, rather than typing its letters. Only a word
-        // Kanata does not know is text to type. The list below is the fallback
-        // when no bridge is available to ask.
+        // Kanata does not know is text to type.
         if let known = BackendCapabilityProfile.shared.knowsKey(token) {
             return !known
         }
-
-        // Known key names that shouldn't be split into macros
-        let keyNames: Set = [
-            "escape", "esc", "return", "ret", "enter",
-            "backspace", "bspc", "delete", "del",
-            "tab", "space", "spc",
-            "capslock", "caps", "capslk",
-            "leftshift", "lsft", "rightshift", "rsft",
-            "leftctrl", "lctl", "rightctrl", "rctl", "ctrl",
-            "leftalt", "lalt", "rightalt", "ralt",
-            "leftmeta", "lmet", "rightmeta", "rmet",
-            "leftcmd", "rightcmd", "cmd", "command", "lcmd", "rcmd",
-            "up", "down", "left", "right",
-            "home", "end", "pageup", "pgup", "pagedown", "pgdn",
-            "f1", "f2", "f3", "f4", "f5", "f6",
-            "f7", "f8", "f9", "f10", "f11", "f12", "f13", "f14", "f15",
-            "f16", "f17", "f18", "f19", "f20",
-            // Kanata media/system outputs
-            "brdn", "brup", "mission_control", "launchpad",
-            "prev", "pp", "next", "mute", "vold", "volu",
-            // Numpad keys
-            "kp0", "kp1", "kp2", "kp3", "kp4", "kp5", "kp6", "kp7", "kp8", "kp9",
-            "kprt", "kp+", "kp-", "kp*", "kp/", "kp.", "nlck",
-            // Other hardware keys
-            "prtsc", "slck", "pause", "menu", "comp", "fn", "ins",
-            "ssrq", "102d", "nubs", "ro", "eisu", "kana", "help",
-            "grv", "min", "eql"
-        ]
-
-        // If it's a known key name, don't convert to macro
-        if keyNames.contains(token.lowercased()) {
-            return false
-        }
-
-        // If it contains multiple alphanumeric characters or symbols, treat as text to type
-        return token.count > 1
+        return key == nil && !["mission_control", "launchpad"].contains(name)
     }
 }
 

@@ -441,13 +441,7 @@ extension LayerKeyMapper {
 
         // Normalize modifier aliases to canonical left-side names for Hyper/Meh detection
         let normalizedSet: Set<String> = Set(outputs.map { key in
-            switch key {
-            case "cmd", "lcmd", "command", "lcommand", "meta", "rmet": "lmet"
-            case "lctrl", "ctrl", "control", "lcontrol", "rctl", "rctrl", "rcontrol": "lctl"
-            case "ralt": "lalt"
-            case "rsft", "rshift", "shift": "lsft"
-            default: key
-            }
+            KeyNames.key(key)?.isModifier == true ? normalizeKeyName(key) : key
         })
 
         // Hyper detection (Ctrl+Cmd+Alt+Shift)

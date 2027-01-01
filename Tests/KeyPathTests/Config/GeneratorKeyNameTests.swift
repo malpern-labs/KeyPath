@@ -33,6 +33,27 @@ final class GeneratorKeyNameTests: KeyPathTestCase {
         }
     }
 
+    /// A name the engine lacks makes it refuse the whole configuration.
+    func testTheEngineKnowsEveryKeyInTheTable() {
+        let profile = SessionBridgeTestFixture.profile
+        XCTAssertEqual(KeyNames.all.map(\.kanata).filter { profile.knowsKey($0) != true }, [])
+        let presets = SimpleModsCatalog.shared.getAllPresets().flatMap { [$0.fromKey, $0.toKey] }
+        XCTAssertEqual(Set(presets).filter { profile.knowsKey($0) != true }, [])
+    }
+
+    /// "volume up" was accepted as one key and written as two words, so the engine refused every rule.
+    func testEveryNameAcceptedForAKeyIsWrittenAsOne() {
+        BackendCapabilityProfile.$testOverride.withValue(SessionBridgeTestFixture.profile) {
+            let profile = SessionBridgeTestFixture.profile
+            for name in CustomRuleValidator.validKanataKeys.union(CustomRuleValidator.keyAliases.keys) {
+                let action = RulesFacade.remapRule(input: "f13", output: name).action
+                XCTAssertEqual(profile.knowsKey(KanataKeyConverter.convertToKanataSequence(action.outputString)), true, name)
+            }
+            XCTAssertEqual(KanataKeyConverter.convertToKanataSequence("volume up"), "volu", "as 1.8.0 saved it")
+            XCTAssertEqual(KanataKeyConverter.convertToKanataSequence("a b"), "(macro a b)")
+        }
+    }
+
     func testTheProfileTellsKeysFromWordsAndSaysWhenItCannot() {
         let profile = SessionBridgeTestFixture.profile
         XCTAssertEqual(profile.knowsKey("f21"), true)

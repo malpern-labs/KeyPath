@@ -1,4 +1,5 @@
 import Foundation
+import KeyPathRulesCore
 
 /// Unified formatter for converting kanata key names to display symbols.
 ///
@@ -30,125 +31,71 @@ public enum KeyDisplayFormatter {
             "tab": "⇥ Tab",
             "ret": "↩ Return",
             "spc": "␣ Space",
-            "space": "␣ Space",
             "bspc": "⌫ Delete",
             "del": "⌦ Forward Delete",
         ]
-        return keySymbols[key.lowercased()] ?? key.capitalized
+        return keySymbols[KeyNames.key(key)?.kanata ?? key.lowercased()] ?? key.capitalized
     }
 
     static let capsWordGlyph = "⇪W"
 
     // MARK: - Primary Symbols
 
-    /// Map of kanata key names to display symbols
-    private static let symbolMap: [String: String] = [
-        // Modifier keys
-        "leftmeta": "⌘",
-        "rightmeta": "⌘",
-        "lmet": "⌘",
-        "rmet": "⌘",
-        "cmd": "⌘",
-        "command": "⌘",
-
-        "leftalt": "⌥",
-        "rightalt": "⌥",
-        "lalt": "⌥",
-        "ralt": "⌥",
-        "alt": "⌥",
-        "opt": "⌥",
-        "option": "⌥",
-
-        "leftshift": "⇧",
-        "rightshift": "⇧",
-        "lsft": "⇧",
-        "rsft": "⇧",
-        "shift": "⇧",
-
-        "leftctrl": "⌃",
-        "rightctrl": "⌃",
-        "lctl": "⌃",
-        "rctl": "⌃",
-        "ctrl": "⌃",
-        "control": "⌃",
-
-        "capslock": "⇪",
-        "caps": "⇪",
-
-        // Composite modifiers
+    /// What is not one key, or not on a Mac's keyboard.
+    private static let otherSymbols = [
         "hyper": "✦",
         "meh": "◆",
-
-        // Special keys
-        "space": "⎵",
-        "spc": "⎵",
-        "sp": "⎵",
         "⎵": "⎵",
-
-        "enter": "↩",
-        "ret": "↩",
-        "return": "↩",
-
-        "tab": "⇥",
-        "⭾": "⇥",
-
-        "backspace": "⌫",
-        "bspc": "⌫",
-
-        "delete": "⌦",
-        "del": "⌦",
-
-        "esc": "⎋",
-        "escape": "⎋",
-
-        // Arrow keys
-        "left": "←",
-        "right": "→",
-        "up": "↑",
-        "down": "↓",
-        "arrowleft": "←",
-        "arrowright": "→",
-        "arrowup": "↑",
-        "arrowdown": "↓",
         "←": "←",
         "→": "→",
         "↑": "↑",
-        "↓": "↓",
-
-        // Navigation keys, as printed on the drawn keyboard
-        "home": "Home",
-        "end": "End",
-        "pageup": "PgUp",
-        "pgup": "PgUp",
-        "pagedown": "PgDn",
-        "pgdn": "PgDn",
-
-        // Function/Globe key - keep as "fn" so keycap views can render SF Symbol
-        "fn": "fn",
-        "function": "fn",
-
-        // Punctuation
-        "grave": "`",
-        "grv": "`",
-        "minus": "-",
-        "min": "-",
-        "equal": "=",
-        "eql": "=",
-        "leftbrace": "[",
-        "lbrc": "[",
-        "rightbrace": "]",
-        "rbrc": "]",
-        "backslash": "\\",
-        "bksl": "\\",
-        "semicolon": ";",
-        "scln": ";",
-        "apostrophe": "'",
-        "apos": "'",
-        "comma": ",",
-        "comm": ",",
-        "dot": ".",
-        "slash": "/"
+        "↓": "↓"
     ]
+
+    private static func knownSymbol(_ key: String) -> String? {
+        guard let symbol = KeyNames.key(key)?.symbol else { return otherSymbols[key] }
+        // "a" and ";" are their own labels.
+        return key.count == 1 && symbol.lowercased() == key ? nil : symbol
+    }
+
+    /// The symbol and a short word, for a rule's small key labels: "⌘ Cmd", "⌘C".
+    static func shortNameWithSymbol(_ key: String) -> String {
+        if let name = shortName(key) { return name }
+        for (prefix, symbol) in [("M-", "⌘"), ("C-", "⌃"), ("A-", "⌥"), ("S-", "⇧")] where key.hasPrefix(prefix) {
+            let rest = String(key.dropFirst(prefix.count))
+            return symbol + (shortName(rest) ?? (rest.count == 1 ? rest.uppercased() : rest))
+        }
+        return key.count == 1 ? key.uppercased() : key
+    }
+
+    private static func shortName(_ key: String) -> String? {
+        switch KeyNames.key(key)?.kanata ?? key.lowercased() {
+        case "spc": "␣ Space"
+        case "caps": "⇪ Caps"
+        case "caps-word": "⇪ Caps Word"
+        case "tab": "⇥ Tab"
+        case "ret": "↩ Return"
+        case "bspc": "⌫ Delete"
+        case "del": "⌦ Fwd Del"
+        case "esc": "⎋ Escape"
+        case "lmet", "rmet": "⌘ Cmd"
+        case "lalt", "ralt": "⌥ Opt"
+        case "lctl", "rctl": "⌃ Ctrl"
+        case "lsft", "rsft": "⇧ Shift"
+        case "hyper": "✦ Hyper"
+        case "meh": "◆ Meh"
+        default: nil
+        }
+    }
+
+    /// On a small key beside others, where Space needs a mark that is not a bracket and the right Shift says which it is.
+    static func smallKeycap(_ key: String) -> String? {
+        switch KeyNames.key(key)?.kanata {
+        case "spc": "␣"
+        case "rsft": "⇧R"
+        default: symbol(for: key)
+        }
+    }
 
     // MARK: - Public API
 
@@ -157,7 +104,7 @@ public enum KeyDisplayFormatter {
     /// - Parameter key: The kanata key name (e.g., "leftmeta", "lctl", "a")
     /// - Returns: The display symbol if found in the mapping, nil otherwise
     public static func symbol(for key: String) -> String? {
-        symbolMap[key.lowercased()]
+        knownSymbol(key.lowercased())
     }
 
     /// Format a kanata key name for display.
@@ -169,7 +116,7 @@ public enum KeyDisplayFormatter {
         let normalized = key.lowercased().trimmingCharacters(in: .whitespaces)
 
         // Check symbol map first
-        if let symbol = symbolMap[normalized] {
+        if let symbol = knownSymbol(normalized) {
             return symbol
         }
 
@@ -243,7 +190,7 @@ public enum KeyDisplayFormatter {
             return ""
         }
 
-        if let symbol = symbolMap[key] {
+        if let symbol = knownSymbol(key) {
             return symbol
         }
 

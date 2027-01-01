@@ -257,13 +257,7 @@ struct HomeRowKeyChip: View {
     }
 
     private func modifierDisplay(for modifier: String) -> String {
-        let displayNames: [String: String] = [
-            "lmet": "⌘", "rmet": "⌘",
-            "lalt": "⌥", "ralt": "⌥",
-            "lctl": "⌃", "rctl": "⌃",
-            "lsft": "⇧", "rsft": "⇧"
-        ]
-        return displayNames[modifier] ?? modifier
+        KeyDisplayFormatter.symbol(for: modifier) ?? modifier
     }
 
     var body: some View {

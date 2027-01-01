@@ -190,19 +190,9 @@ public struct SequenceDefinition: Codable, Equatable, Sendable, Identifiable {
     public static let keyChoices = ["space"] + "abcdefghijklmnopqrstuvwxyz0123456789;,./[]-=".map(String.init)
     private static let choicesByKey = Dictionary(uniqueKeysWithValues: keyChoices.map { (sourceKey($0), $0) })
 
-    /// Layer mappings can use a literal or the equivalent Kanata token.
-    /// Compare both spellings as the same key, including in defsrc.
-    static func normalizedToken(_ input: String) -> String {
-        switch input {
-        case "-": "min"
-        case "=": "eql"
-        case "`": "grv"
-        default: input
-        }
-    }
-
+    /// One name for a key, in a layer, a sequence or defsrc, whichever of its names was used.
     package static func sourceKey(_ input: String) -> String {
-        normalizedToken(KanataKeyConverter.convertToKanataKey(input))
+        KanataKeyConverter.convertToKanataKey(input)
     }
 
     package static func keyChoice(for key: String) -> String {

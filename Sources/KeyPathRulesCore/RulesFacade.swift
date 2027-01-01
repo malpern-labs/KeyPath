@@ -223,12 +223,16 @@ public struct RulesFacade: Sendable {
 
     /// The rule that `rule ensure` asks for.
     package static func remapRule(input: String, output: String, hold: String? = nil, timeout: Int = 200) -> CustomRule {
-        CustomRule(
+        /// A name that means a key is saved as that key, as `rule add` does.
+        func key(_ name: String) -> KeyAction {
+            .keystroke(key: CustomRuleValidator.isValidKey(name) ? CustomRuleValidator.normalizeKey(name) : name)
+        }
+        return CustomRule(
             input: input,
-            action: .keystroke(key: output),
+            action: key(output),
             behavior: hold.map { .dualRole(DualRoleBehavior(
-                tapAction: .keystroke(key: output),
-                holdAction: .keystroke(key: $0),
+                tapAction: key(output),
+                holdAction: key($0),
                 tapTimeout: timeout
             )) }
         )

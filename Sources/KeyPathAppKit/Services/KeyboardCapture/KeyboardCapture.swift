@@ -548,45 +548,9 @@ public class KeyboardCapture {
         stopCapture()
     }
 
+    /// The engine's name for a key, which is what a rule is written with.
     func keyCodeToString(_ keyCode: Int64) -> String {
-        // Map common key codes to readable names
-        let keyMap: [Int64: String] = [
-            // Letters
-            0: "a", 1: "s", 2: "d", 3: "f", 4: "h", 5: "g", 6: "z", 7: "x",
-            8: "c", 9: "v", 11: "b", 12: "q", 13: "w", 14: "e", 15: "r",
-            16: "y", 17: "t", 31: "o", 32: "u", 34: "i", 35: "p", 37: "l",
-            38: "j", 40: "k", 45: "n", 46: "m",
-            // Numbers
-            18: "1", 19: "2", 20: "3", 21: "4", 22: "6",
-            23: "5", 25: "9", 26: "7", 28: "8", 29: "0",
-            // Symbols
-            24: "=", 27: "-", 30: "]", 33: "[", 39: "'", 41: ";", 42: "\\",
-            43: ",", 44: "/", 47: ".", 50: "`",
-            // Control keys
-            36: "return", 48: "tab", 49: "space", 51: "delete", 53: "escape",
-            // Modifiers
-            54: "rmet", 55: "lmet", 56: "lsft", 57: "caps", 58: "lalt",
-            59: "lctl", 60: "rsft", 61: "ralt", 62: "rctl", 63: "fn",
-            // Arrow keys
-            123: "left", 124: "right", 125: "down", 126: "up",
-            // Navigation
-            115: "home", 116: "pageup", 117: "forwarddelete", 119: "end", 121: "pagedown",
-            // Function keys
-            122: "f1", 120: "f2", 99: "f3", 118: "f4", 96: "f5", 97: "f6",
-            98: "f7", 100: "f8", 101: "f9", 109: "f10", 103: "f11", 111: "f12",
-            105: "f13", 107: "f14", 113: "f15", 106: "f16",
-            // Numpad
-            65: "kp.", 67: "kp*", 69: "kp+", 71: "clear", 75: "kp/", 76: "kpenter",
-            78: "kp-", 81: "kp=", 82: "kp0", 83: "kp1", 84: "kp2", 85: "kp3",
-            86: "kp4", 87: "kp5", 88: "kp6", 89: "kp7", 91: "kp8", 92: "kp9"
-        ]
-
-        if let keyName = keyMap[keyCode] {
-            return keyName
-        }
-        // F17 to F19, Help, and the keys only ISO, Brazilian and Korean keyboards have.
-        let name = UInt16(exactly: keyCode).map { KanataKeyCodeMap.overlayName(for: $0) }
-        return name.flatMap { $0.hasPrefix("unknown") ? nil : $0 } ?? "key\(keyCode)"
+        UInt16(exactly: keyCode).flatMap { KeyNames.key(code: $0)?.kanata } ?? "key\(keyCode)"
     }
 
     /// Check permissions without prompting - using synchronous method to avoid deadlocks

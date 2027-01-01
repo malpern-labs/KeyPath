@@ -59,21 +59,21 @@ public final class SimpleModsCatalog: Sendable {
                 description: String(localized: "Maps F13 to media Play/Pause"),
                 category: String(localized: "Media"),
                 fromKey: "f13",
-                toKey: "playpause"
+                toKey: "pp"
             ),
             SimpleModPreset(
                 name: String(localized: "F14 → Volume Down"),
                 description: String(localized: "Maps F14 to Volume Down"),
                 category: String(localized: "Media"),
                 fromKey: "f14",
-                toKey: "volup"
+                toKey: "vold"
             ),
             SimpleModPreset(
                 name: String(localized: "F15 → Volume Up"),
                 description: String(localized: "Maps F15 to Volume Up"),
                 category: String(localized: "Media"),
                 fromKey: "f15",
-                toKey: "voldown"
+                toKey: "volu"
             ),
 
             // Common Swaps

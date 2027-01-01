@@ -509,56 +509,8 @@ struct CustomRuleRow: View {
                 .font(.caption)
             Text(label)
                 .font(.caption)
-            KeyCapChip(text: formatKeyForBehavior(key))
+            KeyCapChip(text: KeyDisplayFormatter.shortNameWithSymbol(key))
         }
-    }
-
-    private func formatKeyForBehavior(_ key: String) -> String {
-        let keySymbols: [String: String] = [
-            "spc": "␣ Space",
-            "space": "␣ Space",
-            "caps": "⇪ Caps",
-            "tab": "⇥ Tab",
-            "ret": "↩ Return",
-            "bspc": "⌫ Delete",
-            "del": "⌦ Fwd Del",
-            "esc": "⎋ Escape",
-            "lmet": "⌘ Cmd",
-            "rmet": "⌘ Cmd",
-            "lalt": "⌥ Opt",
-            "ralt": "⌥ Opt",
-            "lctl": "⌃ Ctrl",
-            "rctl": "⌃ Ctrl",
-            "lsft": "⇧ Shift",
-            "rsft": "⇧ Shift"
-        ]
-
-        if let symbol = keySymbols[key.lowercased()] {
-            return symbol
-        }
-
-        // Handle modifier prefixes
-        var result = key
-        var prefix = ""
-        if result.hasPrefix("M-") {
-            prefix = "⌘"
-            result = String(result.dropFirst(2))
-        } else if result.hasPrefix("C-") {
-            prefix = "⌃"
-            result = String(result.dropFirst(2))
-        } else if result.hasPrefix("A-") {
-            prefix = "⌥"
-            result = String(result.dropFirst(2))
-        } else if result.hasPrefix("S-") {
-            prefix = "⇧"
-            result = String(result.dropFirst(2))
-        }
-
-        if let symbol = keySymbols[result.lowercased()] {
-            return prefix + symbol
-        }
-
-        return prefix + result.capitalized
     }
 }
 

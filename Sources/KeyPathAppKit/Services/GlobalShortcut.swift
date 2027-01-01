@@ -88,9 +88,10 @@ struct GlobalShortcut: Equatable {
     }
 
     @MainActor private var keyLabel: String {
-        let named = ["space": String(localized: "Space"), "enter": "↩", "tab": "⇥", "backspace": "⌫", "delete": "⌦", "esc": "⎋",
-                     "left": "←", "right": "→", "up": "↑", "down": "↓", "home": "↖", "end": "↘", "pageup": "⇞", "pagedown": "⇟"]
-        return named[keyName] ?? (isFunctionKey ? keyName : SystemKeyLabelProvider.shared.currentLabels[keyCode] ?? keyName).uppercased()
+        let key = KeyNames.key(keyName)
+        if key?.kanata == "spc" { return String(localized: "Space") }
+        if key?.character == nil, let symbol = key?.menuSymbol { return symbol }
+        return (isFunctionKey ? keyName : SystemKeyLabelProvider.shared.currentLabels[keyCode] ?? keyName).uppercased()
     }
 
     @MainActor var label: String {

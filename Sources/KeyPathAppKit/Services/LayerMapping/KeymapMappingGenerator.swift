@@ -69,17 +69,8 @@ enum KeymapMappingGenerator {
 
     /// Get the QWERTY character for punctuation key codes
     private static func punctuationForKeyCode(_ keyCode: UInt16) -> String? {
-        // Standard QWERTY punctuation positions
-        let punctuationMap: [UInt16: String] = [
-            50: "`", // grave
-            27: "-", // minus
-            24: "=", // equal
-            33: "[", // left bracket
-            30: "]", // right bracket
-            42: "\\", // backslash
-            39: "'" // apostrophe
-        ]
-        return punctuationMap[keyCode]
+        // The others, such as ";", are among the letter keys of some layout.
+        [50, 27, 24, 33, 30, 42, 39].contains(keyCode) ? KeyNames.key(code: keyCode)?.character : nil
     }
 
     struct Layout: Equatable {

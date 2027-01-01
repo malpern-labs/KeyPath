@@ -93,20 +93,7 @@ final class LauncherStore {
 
     private static func normalizeCanonicalKey(_ key: String) -> String {
         let normalized = key.lowercased()
-        let aliases: [String: String] = [
-            ";": "semicolon",
-            "'": "apostrophe",
-            ",": "comma",
-            ".": "dot",
-            "/": "slash",
-            "-": "minus",
-            "=": "equal",
-            "`": "grave",
-            "[": "leftbrace",
-            "]": "rightbrace",
-            "\\": "backslash"
-        ]
-        return aliases[normalized] ?? normalized
+        return KeyNames.key(normalized)?.event ?? normalized
     }
 
     /// Check if an app is installed on the system

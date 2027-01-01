@@ -153,13 +153,7 @@ struct ExpandableCollectionRow: View {
 
     /// Format a modifier key for display
     private func formatModifierForDisplay(_ modifier: String) -> String {
-        let displayNames: [String: String] = [
-            "lmet": "⌘", "rmet": "⌘",
-            "lalt": "⌥", "ralt": "⌥",
-            "lctl": "⌃", "rctl": "⌃",
-            "lsft": "⇧", "rsft": "⇧"
-        ]
-        return displayNames[modifier] ?? modifier
+        KeyDisplayFormatter.symbol(for: modifier) ?? modifier
     }
 
     var body: some View {

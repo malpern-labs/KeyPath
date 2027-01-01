@@ -71,11 +71,14 @@ struct RuleAdd: AsyncParsableCommand, PreviewsChanges, Sendable {
         let ctx = globals.outputContext
         let validator = SimulatorFacade()
 
-        guard validator.validateKey(input) != nil else {
-            let error = CLIError.invalidKey(input, label: "input")
+        /// The key a name means, which is what a rule saves: "volume up" as it stands is two words.
+        func key(_ name: String, _ label: String) throws -> String {
+            if let key = validator.validateKey(name) { return key }
+            let error = CLIError.invalidKey(name, label: label)
             CLIOutput.writeError(error, context: ctx)
             throw error.code.exitCode
         }
+        _ = try key(input, "input")
 
         let resolvedAction: KeyAction
         var resolvedBehavior: MappingBehavior?
@@ -83,13 +86,7 @@ struct RuleAdd: AsyncParsableCommand, PreviewsChanges, Sendable {
         if let actionJSON = action {
             resolvedAction = try decodeAction(actionJSON, context: ctx)
         } else if let tap, let hold {
-            for (key, label) in [(tap, "tap"), (hold, "hold")] {
-                guard validator.validateKey(key) != nil else {
-                    let error = CLIError.invalidKey(key, label: label)
-                    CLIOutput.writeError(error, context: ctx)
-                    throw error.code.exitCode
-                }
-            }
+            let (tap, hold) = try (key(tap, "tap"), key(hold, "hold"))
             resolvedAction = .keystroke(key: tap)
             resolvedBehavior = .dualRole(DualRoleBehavior(
                 tapAction: .keystroke(key: tap),
@@ -97,12 +94,7 @@ struct RuleAdd: AsyncParsableCommand, PreviewsChanges, Sendable {
                 tapTimeout: tapTimeout
             ))
         } else if let output {
-            guard validator.validateKey(output) != nil else {
-                let error = CLIError.invalidKey(output, label: "output")
-                CLIOutput.writeError(error, context: ctx)
-                throw error.code.exitCode
-            }
-            resolvedAction = .keystroke(key: output)
+            resolvedAction = try .keystroke(key: key(output, "output"))
         } else {
             resolvedAction = .empty
         }

@@ -324,7 +324,7 @@ struct EventCardView: View {
         FlowLayout(spacing: 3) {
             ForEach(Array(keys.enumerated()), id: \.offset) { _, entry in
                 HStack(spacing: 1) {
-                    Text(TimelineGrouper.nonPrintableDisplayNames[entry.key.lowercased()] ?? entry.key)
+                    Text(TimelineGrouper.symbol(for: entry.key))
                         .font(.system(size: 11, weight: .medium, design: .monospaced))
                         .foregroundStyle(.secondary)
                     if entry.count > 1 {

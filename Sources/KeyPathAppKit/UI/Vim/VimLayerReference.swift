@@ -281,12 +281,13 @@ enum VimLayerReference {
                 text.removeFirst(token.count)
                 break
             }
-            let keys: [String: String] = [
-                "left": "←", "right": "→", "up": "↑", "down": "↓", "ret": "↩",
-                "bspc": "⌫", "del": "⌦", "pgup": String(localized: "Page Up"), "pgdn": String(localized: "Page Down"),
-                "esc": "⎋", "tab": "⇥", "spc": String(localized: "Space", comment: "Key name: the space bar")
-            ]
-            let key = keys[text] ?? (text.count == 1 ? text.uppercased() : text)
+            let known = KeyNames.key(text)
+            let key = switch known?.kanata {
+            case "pgup": String(localized: "Page Up")
+            case "pgdn": String(localized: "Page Down")
+            case "spc": String(localized: "Space", comment: "Key name: the space bar")
+            default: known?.symbol ?? (text.count == 1 ? text.uppercased() : text)
+            }
             return prefix + key
         }.joined(separator: " ")
     }

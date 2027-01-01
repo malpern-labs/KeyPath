@@ -1,4 +1,5 @@
 import Foundation
+import KeyPathRulesCore
 import SwiftUI
 
 @MainActor
@@ -15,22 +16,11 @@ extension KeyboardVisualizationViewModel {
 
     // MARK: - One-Shot Modifier State
 
-    /// One-shot modifier key codes for visual highlighting
-    /// Maps modifier name to keyCode (e.g., "lsft" -> 56)
-    static let oneShotModifierKeyCodes: [String: UInt16] = [
-        "lsft": 56, "rsft": 60,
-        "lctl": 59, "rctl": 62,
-        "lalt": 58, "ralt": 61,
-        "lmet": 55, "rmet": 54,
-        "lcmd": 55, "rcmd": 54,
-        "lopt": 58, "ropt": 61
-    ]
-
     /// Get key codes for currently active one-shot modifiers
     var oneShotHighlightedKeyCodes: Set<UInt16> {
         var codes = Set<UInt16>()
         for modifier in activeOneShotModifiers {
-            if let code = Self.oneShotModifierKeyCodes[modifier.lowercased()] {
+            if let code = KeyNames.key(modifier).flatMap({ $0.isModifier ? $0.code : nil }) {
                 codes.insert(code)
             }
         }

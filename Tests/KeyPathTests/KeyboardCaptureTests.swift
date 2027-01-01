@@ -66,12 +66,12 @@ final class KeyboardCaptureTests: KeyPathTestCase {
             (6, "z"), (7, "x"), (8, "c"), (9, "v"), (11, "b"), (12, "q"),
             (13, "w"), (14, "e"), (15, "r"), (16, "y"), (17, "t"),
             (18, "1"), (19, "2"), (20, "3"), (21, "4"), (22, "6"), (23, "5"),
-            (24, "="), (25, "9"), (26, "7"), (27, "-"), (28, "8"), (29, "0"),
+            (24, "eql"), (25, "9"), (26, "7"), (27, "min"), (28, "8"), (29, "0"),
             (30, "]"), (31, "o"), (32, "u"), (33, "["), (34, "i"), (35, "p"),
-            (36, "return"), (37, "l"), (38, "j"), (39, "'"), (40, "k"),
+            (36, "ret"), (37, "l"), (38, "j"), (39, "'"), (40, "k"),
             (41, ";"), (42, "\\"), (43, ","), (44, "/"), (45, "n"),
-            (46, "m"), (47, "."), (48, "tab"), (49, "space"), (50, "`"),
-            (51, "delete"), (53, "escape"),
+            (46, "m"), (47, "."), (48, "tab"), (49, "spc"), (50, "grv"),
+            (51, "bspc"), (53, "esc"),
             // Modifier keys (corrected mapping)
             (54, "rmet"), (55, "lmet"), (56, "lsft"), (57, "caps"),
             (58, "lalt"), (59, "lctl"), (60, "rsft"), (61, "ralt"), (62, "rctl")
@@ -119,7 +119,7 @@ final class KeyboardCaptureTests: KeyPathTestCase {
             (Int64.max, "key\(Int64.max)"),
             (Int64.min, "key\(Int64.min)"),
             (0, "a"), // Should be 'a', not 'key0'
-            (10, "intlbackslash"), // Only on ISO keyboards
+            (10, "nubs"), // Only on ISO keyboards
             (52, "key52") // Gap in mapping
         ]
 
