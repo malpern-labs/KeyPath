@@ -68,15 +68,15 @@ extension RuleCollectionsManager {
     /// Compatibility API: `true` means persistence completed, not engine application.
     /// Keep this meaning until callers participate in the multi-store transaction.
     @discardableResult
-    func regenerateConfigFromCollections(skipReload: Bool = false, conflictResolutionDepth: Int = 0, mutationPermit: ConfigurationOperationGate.Permit? = nil) async -> Bool {
-        await persistRules(skipReload: skipReload, conflictResolutionDepth: conflictResolutionDepth, mutationPermit: mutationPermit).didPersist
+    func regenerateConfigFromCollections(skipReload: Bool = false, mutationPermit: ConfigurationOperationGate.Permit? = nil) async -> Bool {
+        await persistRules(skipReload: skipReload, mutationPermit: mutationPermit).didPersist
     }
 
     /// Returns persistence failure or the actual reload result after persistence.
     /// Nil reload means explicitly skipped or no callback, never presumed applied.
     /// - Parameter asksAboutClashes: false when nobody asked for a change. The question
     ///   holds the configuration until it is answered, which would hold up remapping.
-    func persistRules(skipReload: Bool = false, conflictResolutionDepth: Int = 0, asksAboutClashes: Bool = true,
+    func persistRules(skipReload: Bool = false, asksAboutClashes: Bool = true,
                       mutationPermit: ConfigurationOperationGate.Permit? = nil) async -> RulePersistenceResult
     {
         do {
@@ -117,6 +117,7 @@ extension RuleCollectionsManager {
                     }
                     AppLogger.shared.log("✅ [RuleCollections] configurationService.saveRuleState succeeded")
 
+                    chooseQWERTYIfLayoutIsOff()
                     // The generated file and both stores are committed before notification.
                     AppLogger.shared.log("✅ [RuleCollections] Stores persisted")
 
@@ -137,7 +138,7 @@ extension RuleCollectionsManager {
                     // #460: if the failure is a mapping conflict between real collections,
                     // offer to disable one inline and retry, instead of just showing an error.
                     if asksAboutClashes, let resolved = await tryResolveMappingConflict(
-                        error, skipReload: skipReload, depth: conflictResolutionDepth,
+                        error, skipReload: skipReload,
                         mutationPermit: permit
                     ) {
                         return resolved
@@ -157,9 +158,11 @@ extension RuleCollectionsManager {
                     }
 
                     // Extract user-friendly error message
-                    let userMessage: String = if let keyPathError = error as? KeyPathError,
-                                                 case let .configuration(configError) = keyPathError,
-                                                 case let .validationFailed(errors) = configError
+                    let userMessage: String = if let atLaunch = clashAtLaunch(error) {
+                        atLaunch
+                    } else if let keyPathError = error as? KeyPathError,
+                              case let .configuration(configError) = keyPathError,
+                              case let .validationFailed(errors) = configError
                     {
                         String(localized: "Configuration validation failed:\n\n\(errors.joined(separator: "\n"))")
                     } else if let keyPathError = error as? KeyPathError,

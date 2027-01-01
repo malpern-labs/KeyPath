@@ -109,7 +109,7 @@ extension RuleCollectionsManager {
     @discardableResult
     func applyShortcutListGenerationInput(_ input: ShortcutListGenerationInput) async -> Bool {
         await withRuleMutation(failure: false) { [self] permit in
-            guard await recoverAndSnapshotRuleState(mutationPermit: permit) != nil else { return false }
+            guard let snapshot = await recoverAndSnapshotRuleState(mutationPermit: permit) else { return false }
             let defaults = preferencesService.persistenceDefaults
             let changes: [RecoverableRuleWrite.PreferenceChange]
             do {
@@ -141,6 +141,7 @@ extension RuleCollectionsManager {
                 reloadHandler: onRulesChanged
             )
             guard result.success else {
+                restore(snapshot)
                 reportFailure(result.error, context: String(localized: "Leader Key"))
                 return false
             }
@@ -159,7 +160,7 @@ extension RuleCollectionsManager {
         restartHandler: @escaping @MainActor @Sendable () async -> Bool
     ) async -> Bool {
         await withRuleMutation(failure: false) { [self] permit in
-            guard await recoverAndSnapshotRuleState(mutationPermit: permit) != nil else { return false }
+            guard let snapshot = await recoverAndSnapshotRuleState(mutationPermit: permit) else { return false }
             let reloadHandler: () async -> ReloadResult = {
                 let restarted = await restartHandler()
                 return ReloadResult(
@@ -177,6 +178,7 @@ extension RuleCollectionsManager {
                 reloadHandler: reloadHandler
             )
             guard result.success else {
+                restore(snapshot)
                 reportFailure(result.error, context: String(localized: "keyboard selection"))
                 return false
             }
@@ -265,6 +267,7 @@ extension RuleCollectionsManager {
             if hasPersistedCustomRules {
                 customRules = rules
             }
+            bringBackChosenLayout()
             needsRecoveredRuleStateRefresh = false
             observedRuleRecoveryRevision = configurationService.ruleRecoveryRevision
             lastRuleStateRefreshOperationID = mutationPermit.operationID
@@ -336,10 +339,17 @@ extension RuleCollectionsManager {
         return (combined, turnedOff)
     }
 
+    /// A clash found while loading stops nothing, and nobody was changing a rule.
+    func clashAtLaunch(_ error: Error) -> String? {
+        guard isLoadingRules, case let KeyPathError.configuration(.mappingConflicts(conflicts)) = error else { return nil }
+        let clashes = conflicts.map(\.userExplanation).joined(separator: "\n\n")
+        return clashes + "\n\n" + String(localized: "All your rules are still saved, and your last working setup stays in use. The next time you change a rule, KeyPath asks which one to keep.")
+    }
+
     /// Every change that didn't happen says so. Cancelling is the person's own choice.
     func reportFailure(_ error: Error?, context: String?, detail: String = "") {
         guard let error, !(error is CancellationError) else { return }
-        let message = context.map { String(localized: "Could not save \($0): \(error.localizedDescription)") } ?? error.localizedDescription
+        let message = clashAtLaunch(error) ?? context.map { String(localized: "Could not save \($0): \(error.localizedDescription)") } ?? error.localizedDescription
         onError?(message + detail)
         SoundManager.shared.playErrorSound()
     }

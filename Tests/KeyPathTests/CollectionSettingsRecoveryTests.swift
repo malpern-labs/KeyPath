@@ -149,7 +149,7 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
         manager.onMappingConflictResolution = { _ in questions += 1; return clashing[1].id }
         await manager.bootstrap()
         XCTAssertEqual(questions, 0)
-        XCTAssertTrue(messages.contains { $0.contains("f17") }, "\(messages)")
+        XCTAssertTrue(messages.contains { $0.contains("f17") && $0.contains("last working setup stays in use") }, "\(messages)")
         XCTAssertEqual(try String(contentsOf: config, encoding: .utf8), before, "The last working configuration stays")
 
         // The next change asks, and keeps both groups' rules.
@@ -168,7 +168,63 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
             try await manager.ruleCollectionStore.saveCollections([layout] + manager.ruleCollections.filter { $0.id != layout.id })
             await manager.bootstrap()
             XCTAssertEqual(manager.ruleCollections.first { $0.id == layout.id }?.isEnabled, isEnabled)
+            XCTAssertEqual(manager.activeKeymapId, isEnabled ? "colemak-dh" : LogicalKeymap.defaultId)
         }
+    }
+
+    /// A restored backup can be older than the chosen layout.
+    func testALayoutTheSavedRulesLackIsAskedAboutAndNeverDropped() async throws {
+        layoutPreferences.set("colemak-dh", forKey: "activeKeymapId")
+        layoutPreferences.set("colemak-dh", forKey: KeymapPreferences.keymapIdKey)
+        let rule = CustomRule(input: "e", action: .keystroke(key: "f19"))
+        try await manager.customRulesStore.saveRules([rule])
+        var questions = 0
+        manager.onMappingConflictResolution = { context in
+            questions += 1
+            XCTAssertTrue(context.options.contains { $0.id == RuleCollectionIdentifier.keymapLayout })
+            return RuleCollectionIdentifier.keymapLayout
+        }
+        await manager.bootstrap()
+        XCTAssertEqual(questions, 0)
+        XCTAssertEqual(manager.activeKeymapId, "colemak-dh")
+
+        await manager.toggleCollection(id: RuleCollectionIdentifier.vimNavigation, isEnabled: true)
+        XCTAssertEqual(questions, 1, "The change must not quietly save without the layout")
+        // Turned off, so nothing still shows it as chosen and picking it again works.
+        XCTAssertEqual(manager.activeKeymapId, LogicalKeymap.defaultId)
+        XCTAssertEqual(layoutPreferences.string(forKey: KeymapPreferences.keymapIdKey), LogicalKeymap.defaultId)
+        XCTAssertEqual(layoutPreferences.string(forKey: "activeKeymapId"), LogicalKeymap.defaultId)
+        let rules = try await manager.customRulesStore.loadForMutation()
+        XCTAssertEqual(rules.map(\.isEnabled), [true])
+    }
+
+    func testAnyNumberOfClashesCanBeSettledInOneChange() async throws {
+        let pairs = (13 ... 20).flatMap { key in
+            ["a", "b"].map {
+                RuleCollection(name: "f\(key) \($0)", summary: "", category: .custom,
+                               mappings: [KeyMapping(input: "f\(key)", action: .keystroke(key: $0))])
+            }
+        }
+        try await manager.ruleCollectionStore.saveCollections(manager.ruleCollections + pairs)
+        manager.onMappingConflictResolution = { $0.options.first?.id }
+        await manager.toggleCollection(id: RuleCollectionIdentifier.vimNavigation, isEnabled: true)
+        let saved = try await manager.ruleCollectionStore.loadForMutation().filter { item in pairs.contains { $0.id == item.id } }
+        XCTAssertEqual(saved.count, pairs.count)
+        XCTAssertEqual(saved.filter(\.isEnabled).count, pairs.count / 2)
+    }
+
+    func testARefusedKeyboardChoiceLeavesMemoryAsTheFilesAre() async throws {
+        let clashing = ["a", "b"].map {
+            RuleCollection(name: $0, summary: "", category: .custom, mappings: [KeyMapping(input: "f17", action: .keystroke(key: $0))])
+        }
+        try await manager.ruleCollectionStore.saveCollections(manager.ruleCollections + clashing)
+        var questions = 0
+        manager.onMappingConflictResolution = { _ in questions += 1; return clashing[1].id }
+        let applied = await manager.applyDeviceSelections([]) { false }
+        XCTAssertFalse(applied)
+        XCTAssertEqual(questions, 1)
+        let saved = try await manager.ruleCollectionStore.loadForMutation()
+        XCTAssertEqual(manager.ruleCollections.map(\.isEnabled), saved.map(\.isEnabled))
     }
 
     func testImportNeverTurnsOnASecondShortcutForOneKey() {

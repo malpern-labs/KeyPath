@@ -371,7 +371,8 @@ struct WizardKarabinerImportPage: View {
         if !imported.saved { errors.append(String(localized: "Launcher mappings were not imported.")) }
 
         if !errors.isEmpty {
-            errorMessage = String(localized: "Some items failed to import: \(errors.joined(separator: "; "))")
+            let failures = String(localized: "Some items failed to import: \(errors.joined(separator: "; "))")
+            errorMessage = [failures, imported.notice].compactMap(\.self).joined(separator: "\n\n")
         } else {
             errorMessage = imported.notice
             withAnimation {

@@ -64,7 +64,7 @@ extension RuleCollectionsManager {
 
             refreshLayerIndicatorState()
             if await commitRuleMutation(snapshot: snapshot, failureContext: "keyboard layout", keymapBefore: keymapBefore, mutationPermit: permit) {
-                await persistKeymapState()
+                persistKeymapState()
             }
 
             return conflicts
@@ -101,8 +101,39 @@ extension RuleCollectionsManager {
         return conflicts
     }
 
+    /// The saved rules may lack the chosen layout, for example after restoring an older
+    /// backup. Every change must see it, or saving would drop it without a word.
+    /// Launch also rebuilds it, so an update to KeyPath's layouts takes effect.
+    func bringBackChosenLayout(rebuilding: Bool = false) {
+        chooseQWERTYIfLayoutIsOff()
+        guard activeKeymapId != LogicalKeymap.qwertyUSId, activeKeymapId != LogicalKeymap.systemId,
+              rebuilding || !ruleCollections.contains(where: { $0.id == RuleCollectionIdentifier.keymapLayout }),
+              let layout = KeymapMappingGenerator.generateCollection(for: activeKeymapId, includePunctuation: keymapIncludesPunctuation)
+        else { return }
+        ruleCollections.removeAll { $0.id == RuleCollectionIdentifier.keymapLayout }
+        // At the beginning, so custom rules take priority
+        ruleCollections.insert(layout, at: 0)
+        AppLogger.shared.log("⌨️ [RuleCollections] Restored keymap collection for \(activeKeymapId)")
+    }
+
+    /// Settling a clash can turn the layout's rules off. The layout is then no longer
+    /// in use, so nothing may still show it as chosen or turn it back on.
+    func chooseQWERTYIfLayoutIsOff() {
+        guard activeKeymapId != LogicalKeymap.qwertyUSId, activeKeymapId != LogicalKeymap.systemId,
+              ruleCollections.contains(where: { $0.id == RuleCollectionIdentifier.keymapLayout && !$0.isEnabled })
+        else { return }
+        KeymapPreferences.restoreFailedSelection(
+            attemptedID: activeKeymapId, attemptedPunctuation: keymapIncludesPunctuation,
+            previousID: LogicalKeymap.defaultId, previousPunctuation: false,
+            userDefaults: keymapPreferences
+        )
+        activeKeymapId = LogicalKeymap.defaultId
+        keymapIncludesPunctuation = false
+        persistKeymapState()
+    }
+
     /// Persist the current keymap state to UserDefaults
-    func persistKeymapState() async {
+    func persistKeymapState() {
         keymapPreferences.set(activeKeymapId, forKey: "activeKeymapId")
         keymapPreferences.set(keymapIncludesPunctuation, forKey: "keymapIncludesPunctuation")
         AppLogger.shared.log("💾 [RuleCollections] Persisted keymap state: \(activeKeymapId)")

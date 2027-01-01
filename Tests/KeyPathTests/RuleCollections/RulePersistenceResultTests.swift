@@ -106,7 +106,7 @@ final class RulePersistenceResultTests: KeyPathTestCase {
         let conflict = KeyPathError.configuration(.mappingConflicts(conflicts: [
             KeyPathError.MappingConflictInfo(inputKey: "a", layer: "Base", conflictingCollections: [first.name, second.name])
         ]))
-        let result = await manager.tryResolveMappingConflict(conflict, skipReload: false, depth: 0)
+        let result = await manager.tryResolveMappingConflict(conflict, skipReload: false)
         guard case let .persisted(reloadResult)? = result else { return XCTFail("Conflict retry should persist") }
         XCTAssertEqual(reloadResult?.disposition, .pending)
         XCTAssertEqual(reloadResult?.errorMessage, "pending detail")

@@ -258,7 +258,6 @@ final class SaveCoordinator {
             return try await configurationService.operationGate.withOperation(using: mutationPermit) { @MainActor [self] permit in
                 saveStatus = .saving
                 _ = try await configurationService.applyRecoveredRuntimeIfNeeded(mutationPermit: permit, reloadHandler: reloadHandler)
-                var conflictDepth = 0
                 while true {
                     var staged: ConfigurationService.RuleWrite?
                     var reload: ReloadResult?
@@ -294,15 +293,15 @@ final class SaveCoordinator {
                         }
                         guard let staged else { throw AppConfigError.validationUnavailable }
                         try await configurationService.settleRuleWrite(staged, commit: true, mutationPermit: permit)
+                        manager.chooseQWERTYIfLayoutIsOff()
                         saveStatus = .success
                         scheduleStatusReset()
                         return SaveResult(success: true, error: nil, mappings: manager.enabledMappings(),
                                           reloadResult: result, recoveryResult: .notAttempted, packsTurnedOff: packs.turnedOff)
                     } catch {
                         if resolvesMappingConflicts, !automatic, staged == nil, reload == nil,
-                           await manager.resolveMappingConflictInMemory(error, depth: conflictDepth, mutationPermit: permit)
+                           await manager.resolveMappingConflictInMemory(error, mutationPermit: permit)
                         {
-                            conflictDepth += 1
                             continue
                         }
                         var recovery: SaveRecoveryResult = .notAttempted

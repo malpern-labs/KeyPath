@@ -43,22 +43,7 @@ extension RuleCollectionsManager {
 
             await restorePackCollections(lost: loadResult.notSaved)
 
-            // Restore keymap collection if a non-identity layout was active
-            if activeKeymapId != LogicalKeymap.qwertyUSId, activeKeymapId != LogicalKeymap.systemId {
-                if var keymapCollection = KeymapMappingGenerator.generateCollection(
-                    for: activeKeymapId,
-                    includePunctuation: keymapIncludesPunctuation
-                ) {
-                    // Settling a clash can turn the layout off, and that choice must last.
-                    let wasOff = ruleCollections.contains { $0.id == RuleCollectionIdentifier.keymapLayout && !$0.isEnabled }
-                    // Remove any stale keymap collection first
-                    ruleCollections.removeAll { $0.id == RuleCollectionIdentifier.keymapLayout }
-                    // Insert at beginning so custom rules take priority
-                    keymapCollection.isEnabled = !wasOff
-                    ruleCollections.insert(keymapCollection, at: 0)
-                    AppLogger.shared.log("⌨️ [RuleCollections] Restored keymap collection for \(activeKeymapId)")
-                }
-            }
+            bringBackChosenLayout(rebuilding: true)
 
             refreshLayerIndicatorState()
 

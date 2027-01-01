@@ -483,12 +483,15 @@ public struct PacksFacade: Sendable {
         context: String, permit: ConfigurationOperationGate.Permit
     ) async throws {
         guard await ruleFiles(manager) == files else { throw RulesChangedDuringEditError() }
+        // Renaming or deleting leaves any other clash, and only the app can ask about those.
+        let questions = Questions(resolving: [], turningOff: true)
+        questions.answer(for: manager)
         let saved = await manager.commitRuleMutationResult(
             snapshot: before, skipReload: true, failureContext: context, mutationPermit: permit
         )
         if saved.success { return }
         if case .changedFile? = saved.error as? RecoverableRuleWrite.Failure { throw RulesChangedDuringEditError() }
-        throw CLIPackSaveFailed(message: saved.error?.localizedDescription)
+        throw questions.problem ?? CLIPackSaveFailed(message: saved.error?.localizedDescription)
     }
 
     private static func refusal(_ problem: LayerEdit.Problem, layer: String) -> Error {
@@ -546,7 +549,7 @@ public struct PacksFacade: Sendable {
                        manager: RuleCollectionsManager, permit: ConfigurationOperationGate.Permit) async throws -> [String]
     {
         let before = manager.snapshotRuleState()
-        let questions = Questions(resolving: resolving)
+        let questions = Questions(resolving: resolving, turningOff: !enabled)
         questions.answer(for: manager)
         var replaced: Set<UUID> = []
         var record: InstalledPackTracker.RecordChange?
@@ -577,9 +580,11 @@ public struct PacksFacade: Sendable {
     private final class Questions {
         private(set) var problem: CLIPackNeedsChoice?
         let resolving: CLIPackResolution
+        private let turningOff: Bool
 
-        init(resolving: CLIPackResolution) {
+        init(resolving: CLIPackResolution, turningOff: Bool = false) {
             self.resolving = resolving
+            self.turningOff = turningOff
         }
 
         func answer(for manager: RuleCollectionsManager) {
@@ -590,7 +595,10 @@ public struct PacksFacade: Sendable {
             }
             manager.onMappingConflictResolution = { [self] context in
                 // Which of several rules to turn off is never guessed.
-                ask("\(context.explanation) Turn one of them off first.", nil)
+                // Turning one off was just tried: these are other rules, and every clash must go at once.
+                let next = turningOff ? "These saved rules clash too. Open KeyPath and change any rule: it asks which ones to keep."
+                    : "Turn one of them off first."
+                ask("\(context.explanation) \(next)", nil)
                 return nil
             }
             manager.onPrerequisiteResolution = { [self] context in
