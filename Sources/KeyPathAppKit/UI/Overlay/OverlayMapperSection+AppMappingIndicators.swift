@@ -65,13 +65,7 @@ extension OverlayMapperSection {
         let icon = AppIconResolver.icon(forBundleIdentifier: bundleId)
             ?? NSImage(systemSymbolName: "app.fill", accessibilityDescription: displayName)!
 
-        let condition = AppConditionInfo(bundleIdentifier: bundleId, displayName: displayName, icon: icon)
-        let inputKey = viewModel.inputKeyCode.map(OverlayKeyboardView.keyCodeToKanataName)
-        if let override = appKeymap.overrides.first(where: { inputKey.map($0.isForKey) ?? false }) {
-            viewModel.showAppRule(override.action, for: condition)
-        } else {
-            viewModel.selectedAppCondition = condition
-        }
+        viewModel.limit(to: AppConditionInfo(bundleIdentifier: bundleId, displayName: displayName, icon: icon))
     }
 
     var behaviorSectionHeader: some View {
@@ -194,8 +188,7 @@ extension OverlayMapperSection {
     var everywhereOption: some View {
         let isSelected = viewModel.selectedAppCondition == nil && viewModel.selectedDeviceCondition == nil
         return Button {
-            viewModel.selectedAppCondition = nil
-            viewModel.selectedDeviceCondition = nil
+            viewModel.limit(to: nil)
             isAppConditionPickerOpen = false
         } label: {
             HStack(spacing: 10) {
@@ -274,11 +267,10 @@ extension OverlayMapperSection {
 
     /// Clear all behavior slots for the current key (tap, hold, combo)
     func clearAllBehaviorsForCurrentKey() {
-        // Clear tap (remove any app/system/URL mapping)
+        // Hold and the rest go with the rule for every app. An app's rule has none of its own.
+        let isForEveryApp = viewModel.selectedAppCondition == nil
         viewModel.revertToKeystroke()
-
-        // Clear all advanced behaviors (hold, multi-tap, timing, etc.)
-        viewModel.advancedBehavior.reset()
+        if isForEveryApp { viewModel.advancedBehavior.reset() }
 
         // Update UI state
         updateConfiguredBehaviorSlots()
@@ -333,7 +325,7 @@ extension OverlayMapperSection {
             let icon = NSWorkspace.shared.icon(forFile: url.path)
             let bundleId = Bundle(url: url)?.bundleIdentifier ?? url.lastPathComponent
             DispatchQueue.main.async {
-                vm.selectedAppCondition = AppConditionInfo(bundleIdentifier: bundleId, displayName: displayName, icon: icon)
+                vm.limit(to: AppConditionInfo(bundleIdentifier: bundleId, displayName: displayName, icon: icon))
             }
         }
     }

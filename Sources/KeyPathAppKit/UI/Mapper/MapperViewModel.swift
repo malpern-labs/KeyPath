@@ -254,6 +254,7 @@ class MapperViewModel {
     @ObservationIgnored var inputSequence: KeySequence? = MapperViewModel.defaultAKeySequence
     @ObservationIgnored var shiftedOutputSequence: KeySequence?
     @ObservationIgnored var keyboardCapture: KeyboardCapture?
+    @ObservationIgnored var appRuleLoad: Task<Void, Never>?
     @ObservationIgnored var removal: Task<Void, Never>?
     @ObservationIgnored var appKeymapStore = AppKeymapStore.shared
     @ObservationIgnored var simpleKeyCaptureMonitor: Any?

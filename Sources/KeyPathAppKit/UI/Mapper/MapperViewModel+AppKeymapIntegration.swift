@@ -26,11 +26,15 @@ extension MapperViewModel {
         isSaving = false
     }
 
+    /// Rules for one app exist on Base only.
+    var reasonLayerCannotHoldAppRule: String? {
+        guard layerFromString(currentLayer) != .base else { return nil }
+        return String(localized: "This key is on the \(LayerInfo.displayName(for: currentLayer)) layer. Rules for one app work on Base only.")
+    }
+
     /// A rule for one app is for the Base layer and every keyboard. Say so rather than save something wider.
     private func reasonAppRuleCannotHold(_ action: KeyAction, kanataManager: RuntimeCoordinator) -> String? {
-        if layerFromString(currentLayer) != .base {
-            return String(localized: "This key is on the \(LayerInfo.displayName(for: currentLayer)) layer. Rules for one app work on Base only.")
-        }
+        if let reasonLayerCannotHoldAppRule { return reasonLayerCannotHoldAppRule }
         if selectedDeviceCondition != nil {
             return String(localized: "Choose one app or one keyboard, not both.")
         }
@@ -65,6 +69,7 @@ extension MapperViewModel {
                 AppKeymapStore.upsert(keymap, in: &keymaps)
             }
 
+            await updateAppsWithMapping()
             AppLogger.shared.log("✅ [MapperViewModel] App-specific mapping saved")
             return true
         } catch {
@@ -76,11 +81,15 @@ extension MapperViewModel {
     }
 
     /// Remove the mapping for a specific app for the given input key.
+    /// - Returns: whether there was one, or nil if it could not be removed.
     func removeAppSpecificMapping(
         inputKey: String,
         appCondition: AppConditionInfo
-    ) async {
+    ) async -> Bool? {
         do {
+            let hadRule = await appKeymapStore.getAppsWithMapping(forInputKey: inputKey)
+                .contains { $0.mapping.bundleIdentifier == appCondition.bundleIdentifier }
+            guard hadRule else { return false }
             guard let kanataManager else { throw AppConfigError.validationUnavailable }
             try await kanataManager.mutateAppKeymaps(store: appKeymapStore) { keymaps in
                 guard let index = keymaps.firstIndex(where: { $0.mapping.bundleIdentifier == appCondition.bundleIdentifier }) else { return }
@@ -90,10 +99,12 @@ extension MapperViewModel {
 
             await updateAppsWithMapping()
             AppLogger.shared.log("✅ [MapperViewModel] Removed app-specific mapping")
+            return true
         } catch {
             AppLogger.shared.error("❌ [MapperViewModel] Failed to remove app-specific mapping: \(error)")
             statusMessage = error.localizedDescription
             statusIsError = true
+            return nil
         }
     }
 }

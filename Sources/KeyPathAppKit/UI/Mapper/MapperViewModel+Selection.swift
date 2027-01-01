@@ -163,10 +163,38 @@ extension MapperViewModel {
         load(behavior, for: inputKey)
     }
 
-    /// Show the rule an app has for this key.
-    func showAppRule(_ action: KeyAction, for condition: AppConditionInfo) {
-        selectedAppCondition = condition
-        show(action)
+    /// The one way to change which app a rule is for. Shows what is saved for that app, or for every
+    /// app, and keeps nothing that was on screen for the other.
+    func limit(to app: AppConditionInfo?) {
+        showSavedForEveryApp()
+        selectedAppCondition = app
+        guard let app else { return }
+        // An app's rule only replaces the key. Hold and Shift belong to the rule for every app.
+        advancedBehavior.reset()
+        clearShiftedOutput()
+        guard layerFromString(currentLayer) == .base, let key = currentInputKanataString() else { return }
+        let shown = outputLabel
+        appRuleLoad = Task {
+            let apps = await appKeymapStore.getAppsWithMapping(forInputKey: key)
+            guard selectedAppCondition?.bundleIdentifier == app.bundleIdentifier, currentInputKanataString() == key,
+                  outputLabel == shown, !isSaving, !isRecordingOutput,
+                  let rule = apps.first(where: { $0.mapping.bundleIdentifier == app.bundleIdentifier })?.overrides.first(where: { $0.isForKey(key) })
+            else { return }
+            show(rule.action)
+        }
+    }
+
+    /// Show what this key does in every app, by the saved rules and packs.
+    private func showSavedForEveryApp() {
+        selectedDeviceCondition = nil
+        guard let kanataManager, let key = inputKeyCode.map({ OverlayKeyboardView.keyCodeToKanataName($0) }) ?? currentInputKanataString() else { return }
+        let rules = kanataManager.rulesManager
+        let answer = SavedRules(collections: rules.ruleCollections, customRules: rules.customRules)
+            .answer(for: key, layer: layerFromString(currentLayer))
+        setInputFromKeyClick(keyCode: inputKeyCode, inputLabel: key, outputLabel: key)
+        if let tap = answer?.parts.first(where: { $0.trigger == .tap })?.action { show(tap) }
+        reloadStoredBehavior(kanataManager: kanataManager)
+        if case .collection = answer?.source { showPack(answer) }
     }
 
     func show(_ action: KeyAction) {

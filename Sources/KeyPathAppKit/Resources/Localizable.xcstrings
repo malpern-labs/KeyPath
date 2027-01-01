@@ -1132,6 +1132,16 @@
         }
       }
     },
+    "%@ has no rule of its own for this key." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このキーには%@専用のルールがありません。"
+          }
+        }
+      }
+    },
     "%@ help" : {
       "localizations" : {
         "ja" : {

@@ -276,7 +276,7 @@ extension OverlayMapperSection {
             let vm = viewModel
             AppConditionPickerSheet(
                 onSelect: { condition in
-                    vm.selectedAppCondition = condition
+                    vm.limit(to: condition)
                 },
                 onBrowse: {
                     pickAppForCondition()
@@ -348,7 +348,6 @@ extension OverlayMapperSection {
         }
         selectedTapOutputMode = shiftedOutputKey == nil ? .default : .shifted
 
-        // An app's rule only replaces the key. The hold of the rule for every app is not part of it.
         if !isAppRule, let manager = kanataViewModel?.underlyingManager {
             viewModel.loadBehaviorFromExistingRule(kanataManager: manager)
         }
@@ -356,10 +355,7 @@ extension OverlayMapperSection {
         if let bundleId = userInfo["appBundleId"] as? String,
            let displayName = userInfo["appDisplayName"] as? String
         {
-            viewModel.showAppRule(
-                KanataBehaviorRenderer.parseActionString(outputKey),
-                for: AppConditionInfo(bundleIdentifier: bundleId, displayName: displayName, icon: appIcon(bundleIdentifier: bundleId))
-            )
+            viewModel.limit(to: AppConditionInfo(bundleIdentifier: bundleId, displayName: displayName, icon: appIcon(bundleIdentifier: bundleId)))
         }
     }
 
@@ -370,12 +366,8 @@ extension OverlayMapperSection {
         else { return }
 
         viewModel.setLayer("base")
-        viewModel.selectedAppCondition = AppConditionInfo(
-            bundleIdentifier: bundleId,
-            displayName: displayName,
-            icon: appIcon(bundleIdentifier: bundleId)
-        )
         viewModel.resetForNewMapping()
+        viewModel.limit(to: AppConditionInfo(bundleIdentifier: bundleId, displayName: displayName, icon: appIcon(bundleIdentifier: bundleId)))
         go(to: .moreChoices)
     }
 

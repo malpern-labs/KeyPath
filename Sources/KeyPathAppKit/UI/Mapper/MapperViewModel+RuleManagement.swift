@@ -268,16 +268,14 @@ extension MapperViewModel {
         advancedBehavior.reset()
     }
 
-    /// Reset for a new mapping but preserve selectedAppCondition
-    /// Used when adding a new rule to a specific app
+    /// Start on the A key, as when nothing is selected yet.
     func resetForNewMapping() {
         inputLabel = "A"
         outputLabel = "A"
         clearShiftedOutput()
-        inputKeyCode = 0 // Default to A key
+        inputKeyCode = 0
         inputSequence = Self.defaultAKeySequence
         outputSequence = Self.defaultAKeySequence
-        // Keep selectedAppCondition - don't reset it
         statusMessage = nil
     }
 
@@ -294,18 +292,24 @@ extension MapperViewModel {
         }
     }
 
-    /// Delete the chosen app's rule, then show what the key does in every app. False when no app is chosen.
+    /// Delete the chosen app's rule, then show what the key does there now. False when no app is chosen.
     private func removeAppRule() -> Bool {
-        guard let condition = selectedAppCondition, let manager = kanataManager, let input = currentInputKanataString() else { return false }
-        removal = Task { await removeAppSpecificMapping(inputKey: input, appCondition: condition) }
-        selectedAppCondition = nil
-        let rule = manager.getCustomRule(forInput: input, layer: layerFromString(currentLayer))
-        let action = rule?.isEnabled == true ? rule?.behavior?.tapAction ?? rule?.action : packAnswer?.behavior?.tapAction
-        outputLabel = inputLabel
-        outputSequence = inputSequence
-        if let action { show(action) }
-        statusMessage = String(localized: "✓ Removed from \(condition.displayName)")
-        statusIsError = false
+        guard let app = selectedAppCondition else { return false }
+        guard let input = currentInputKanataString(), kanataManager != nil else { return true }
+        if let reason = reasonLayerCannotHoldAppRule {
+            refuse(reason)
+            return true
+        }
+        removal = Task {
+            guard let removed = await removeAppSpecificMapping(inputKey: input, appCondition: app),
+                  selectedAppCondition?.bundleIdentifier == app.bundleIdentifier, currentInputKanataString() == input
+            else { return }
+            limit(to: app)
+            statusMessage = removed
+                ? String(localized: "✓ Removed from \(app.displayName)")
+                : String(localized: "\(app.displayName) has no rule of its own for this key.")
+            statusIsError = false
+        }
         return true
     }
 

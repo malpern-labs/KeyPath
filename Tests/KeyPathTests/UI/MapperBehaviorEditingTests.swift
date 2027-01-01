@@ -419,9 +419,85 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
                 saved = await store.loadKeymaps()
                 XCTAssertTrue(saved.isEmpty)
                 XCTAssertEqual(rules.first?.action, .keystroke(key: "esc"))
-                XCTAssertNil(vm.selectedAppCondition)
+                XCTAssertEqual(vm.statusMessage, "✓ Removed from Safari")
+                XCTAssertNotNil(vm.selectedAppCondition, "The next key pressed is still for Safari.")
                 XCTAssertEqual(vm.output.action?.kanataOutput ?? vm.outputSequence?.keys.first?.baseKey, "esc", "The editor shows what the key does now.")
             }
+        }
+    }
+
+    /// Switching between an app and every app shows, and so saves, only what belongs to each.
+    func testSwitchingAppsLoadsWhatIsSavedForEach() async throws {
+        try await withBridge {
+            let hold = MappingBehavior.dualRole(DualRoleBehavior(tapAction: .keystroke(key: "esc"), holdAction: .keystroke(key: "lctl")))
+            _ = await coordinator.saveCustomRule(CustomRule(input: "f", action: .keystroke(key: "esc"), behavior: hold))
+            let vm = safari(appStore())
+            let app = try XCTUnwrap(vm.selectedAppCondition)
+            vm.choose(.url("https://example.com"))
+            await vm.autosave?.value
+            XCTAssertEqual(vm.appsWithCurrentKeyMapping.count, 1, "The app's icon shows once its rule is saved.")
+
+            vm.limit(to: nil)
+            XCTAssertNil(vm.output.action)
+            XCTAssertEqual(vm.outputSequence?.keys.first?.baseKey, "esc")
+            XCTAssertEqual(vm.holdAction, "lctl")
+            vm.limit(to: app)
+            await vm.appRuleLoad?.value
+            XCTAssertEqual(vm.output.action, .openURL("https://example.com"))
+            XCTAssertEqual(vm.holdAction, "")
+
+            vm.clear()
+            await vm.removal?.value
+            vm.limit(to: nil)
+            vm.selectOutputKeystroke("tab")
+            await vm.save(kanataManager: coordinator)
+            guard case let .dualRole(saved) = rules.first?.behavior else { return XCTFail("The Hold was lost.") }
+            XCTAssertEqual(saved.holdAction, .keystroke(key: "lctl"))
+            XCTAssertEqual(saved.tapAction, .keystroke(key: "tab"))
+        }
+    }
+
+    /// With no rule for every app, going back to it shows the plain key, not the app's output.
+    func testAnAppsOutputDoesNotFollowToEveryApp() async throws {
+        try await withBridge {
+            let vm = safari(appStore())
+            await vm.save(kanataManager: coordinator)
+            vm.limit(to: nil)
+            XCTAssertEqual(vm.outputSequence?.keys.first?.baseKey, "f")
+            XCTAssertTrue(rules.isEmpty)
+        }
+    }
+
+    func testClearingRemovesOnlyARuleThatIsOnScreen() async throws {
+        try await withBridge {
+            let store = appStore()
+            let vm = safari(store)
+            vm.clear()
+            await vm.removal?.value
+            XCTAssertEqual(vm.statusMessage, "Safari has no rule of its own for this key.")
+
+            vm.choose(.url("https://example.com"))
+            await vm.autosave?.value
+            vm.setLayer("nav")
+            vm.revertToKeystroke()
+            await vm.removal?.value
+            XCTAssertEqual(vm.statusMessage, "This key is on the Nav layer. Rules for one app work on Base only.")
+            let saved = await store.loadKeymaps()
+            XCTAssertEqual(saved.count, 1)
+        }
+    }
+
+    func testATypedSequenceForAnAppReadsBackAsTheSameKeys() async throws {
+        try await withBridge {
+            let vm = safari(appStore())
+            let app = try XCTUnwrap(vm.selectedAppCondition)
+            vm.outputSequence = MapperViewModel.sequence(of: "a b")
+            await vm.save(kanataManager: coordinator)
+            let typed = vm.outputSequence.map(vm.convertSequenceToKanataFormat)
+            vm.limit(to: nil)
+            vm.limit(to: app)
+            await vm.appRuleLoad?.value
+            XCTAssertEqual(vm.outputSequence.map(vm.convertSequenceToKanataFormat), typed)
         }
     }
 
@@ -431,7 +507,7 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
             let action = try XCTUnwrap(chosen.action)
             for stored in [action, .rawKanata(action.kanataOutput)] {
                 let vm = mapper()
-                vm.showAppRule(stored, for: AppConditionInfo(bundleIdentifier: "a", displayName: "A", icon: NSImage()))
+                vm.show(stored)
                 XCTAssertEqual(vm.output.action?.kanataOutput, action.kanataOutput, chosen.label)
                 XCTAssertEqual(vm.outputLabel, chosen.label)
             }

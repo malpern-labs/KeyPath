@@ -39,6 +39,19 @@ final class KeyChangeLintTests: XCTestCase {
         }
     }
 
+    /// Setting the app alone left the other scope's tap, Hold and Shift on screen, to be saved for the wrong one.
+    func testTheAppARuleIsForChangesInOnePlace() throws {
+        let change = #"\bselectedAppCondition = "#
+        XCTAssertNotNil("viewModel.selectedAppCondition = condition".range(of: change, options: .regularExpression))
+        let owners: Set = ["MapperViewModel.swift", "MapperViewModel+Selection.swift", "MapperViewModel+RuleManagement.swift", "AppConditionManager.swift"]
+        for folder in ["Mapper", "Overlay"] {
+            XCTAssertEqual(
+                try LintScanner.matchingLines(under: LintScanner.path("Sources/KeyPathAppKit/UI/\(folder)"), patterns: [change], allowFileNames: owners), [],
+                "Use limit(to:), which also loads what is saved."
+            )
+        }
+    }
+
     /// `Text(verbatim:)` takes plain text, so a styled `Text` inside it shows as "Text(storage: …".
     func testStyledTextIsNeverPutInsideVerbatimText() throws {
         let files = try LintScanner.swiftFiles(under: LintScanner.path("Sources"))
