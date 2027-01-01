@@ -294,15 +294,27 @@ extension MapperViewModel {
         }
     }
 
-    /// Delete the rule on screen: the one for the chosen app, or the one for every app.
+    /// Delete the chosen app's rule, then show what the key does in every app. False when no app is chosen.
+    private func removeAppRule() -> Bool {
+        guard let condition = selectedAppCondition, let manager = kanataManager, let input = currentInputKanataString() else { return false }
+        removal = Task { await removeAppSpecificMapping(inputKey: input, appCondition: condition) }
+        selectedAppCondition = nil
+        let rule = manager.getCustomRule(forInput: input, layer: layerFromString(currentLayer))
+        let action = rule?.isEnabled == true ? rule?.behavior?.tapAction ?? rule?.action : packAnswer?.behavior?.tapAction
+        outputLabel = inputLabel
+        outputSequence = inputSequence
+        if let action { show(action) }
+        statusMessage = String(localized: "✓ Removed from \(condition.displayName)")
+        statusIsError = false
+        return true
+    }
+
+    /// Delete the rule for every app.
     private func removeSavedRule() {
         guard let manager = kanataManager else { return }
         let ruleID = lastSavedRuleID
         lastSavedRuleID = nil
-        if let condition = selectedAppCondition {
-            guard let input = currentInputKanataString() else { return }
-            removal = Task { await removeAppSpecificMapping(inputKey: input, appCondition: condition) }
-        } else if let id = ruleID ?? currentInputKanataString().map({
+        if let id = ruleID ?? currentInputKanataString().map({
             // Finds the rule already saved for this key, if there is one.
             manager.makeCustomRule(input: $0, output: "xx", layer: layerFromString(currentLayer)).id
         }) {
@@ -317,6 +329,7 @@ extension MapperViewModel {
     /// Clear all values, delete the saved rule, and reset to original key context (or default)
     func clear() {
         stopRecording()
+        if removeAppRule() { return }
 
         removeSavedRule()
 
@@ -347,6 +360,7 @@ extension MapperViewModel {
     /// Used when switching from system action/app/URL back to plain keystroke
     func revertToKeystroke() {
         stopRecording()
+        if removeAppRule() { return }
 
         clearShiftedOutput()
 

@@ -419,6 +419,8 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
                 saved = await store.loadKeymaps()
                 XCTAssertTrue(saved.isEmpty)
                 XCTAssertEqual(rules.first?.action, .keystroke(key: "esc"))
+                XCTAssertNil(vm.selectedAppCondition)
+                XCTAssertEqual(vm.output.action?.kanataOutput ?? vm.outputSequence?.keys.first?.baseKey, "esc", "The editor shows what the key does now.")
             }
         }
     }
@@ -443,10 +445,10 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
             onNav.currentLayer = "nav"
             let forDesk = safari(store)
             forDesk.selectedDeviceCondition = DeviceConditionInfo(deviceHash: "0x1", displayName: "Desk", sfSymbolName: "keyboard")
-            for vm in [onNav, forDesk] {
+            for (vm, reason) in [(onNav, "This key is on the Nav layer. Rules for one app work on Base only."), (forDesk, "Choose one app or one keyboard, not both.")] {
                 vm.choose(.url("https://example.com"))
                 await vm.autosave?.value
-                XCTAssertTrue(vm.statusIsError)
+                XCTAssertEqual(vm.statusMessage, reason)
                 await vm.save(kanataManager: coordinator)
             }
             let toEmptyLayer = safari(store)
@@ -484,7 +486,9 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
         try await withBridge {
             let vm = mapper()
             vm.choose(.url("https://example.com"))
-            while !vm.isSaving { await Task.yield() }
+            while !vm.isSaving {
+                await Task.yield()
+            }
             vm.setInputFromKeyClick(keyCode: 5, inputLabel: "g", outputLabel: "g")
             await vm.autosave?.value
             XCTAssertEqual(rules.map(\.input), ["f"])

@@ -4042,6 +4042,16 @@
         }
       }
     },
+    "✓ Removed from %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "✓ %@から削除しました"
+          }
+        }
+      }
+    },
     "✓ Reverted to keystroke" : {
       "localizations" : {
         "ja" : {
@@ -27939,6 +27949,16 @@
         }
       }
     },
+    "On the %@ layer" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@レイヤー"
+          }
+        }
+      }
+    },
     "On-Screen Hints" : {
       "localizations" : {
         "ja" : {
@@ -33628,16 +33648,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ルール"
-          }
-        }
-      }
-    },
-    "Rules for one app work on the Base layer only." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "特定のアプリ用のルールは、ベースレイヤーでのみ使えます。"
           }
         }
       }
@@ -40178,6 +40188,16 @@
     },
     "This key does something special. See More choices." : {
 
+    },
+    "This key is on the %@ layer. Rules for one app work on Base only." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このキーは%@レイヤーにあります。特定のアプリ用のルールは、ベースレイヤーでのみ使えます。"
+          }
+        }
+      }
     },
     "This keyboard could not be verified for Caps Lock setup. Profiles without Caps Lock rules can still run." : {
       "localizations" : {

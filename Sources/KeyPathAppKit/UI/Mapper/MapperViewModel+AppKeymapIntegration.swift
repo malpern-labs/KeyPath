@@ -29,7 +29,7 @@ extension MapperViewModel {
     /// A rule for one app is for the Base layer and every keyboard. Say so rather than save something wider.
     private func reasonAppRuleCannotHold(_ action: KeyAction, kanataManager: RuntimeCoordinator) -> String? {
         if layerFromString(currentLayer) != .base {
-            return String(localized: "Rules for one app work on the Base layer only.")
+            return String(localized: "This key is on the \(LayerInfo.displayName(for: currentLayer)) layer. Rules for one app work on Base only.")
         }
         if selectedDeviceCondition != nil {
             return String(localized: "Choose one app or one keyboard, not both.")

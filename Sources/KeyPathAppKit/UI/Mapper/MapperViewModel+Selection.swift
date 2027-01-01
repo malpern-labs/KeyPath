@@ -166,6 +166,10 @@ extension MapperViewModel {
     /// Show the rule an app has for this key.
     func showAppRule(_ action: KeyAction, for condition: AppConditionInfo) {
         selectedAppCondition = condition
+        show(action)
+    }
+
+    func show(_ action: KeyAction) {
         // Rules saved before 1.8 hold the action as text.
         let action = if case let .rawKanata(text) = action { KanataBehaviorRenderer.parseActionString(text) } else { action }
         output = output(for: action)
