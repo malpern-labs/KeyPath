@@ -36,7 +36,7 @@ final class AppContextServiceTests: XCTestCase {
         await service.simulateAppActivation(bundleIdentifier: "test.app")
         await service.reloadMappings()
         XCTAssertEqual(actions, ["Press \(keymap.mapping.virtualKeyName)"])
-        await service.reloadMappings(afterRuntimeReload: true)
+        await service.engineDidReload()
         XCTAssertEqual(actions, ["Press \(keymap.mapping.virtualKeyName)", "Press \(keymap.mapping.virtualKeyName)"])
     }
 
@@ -61,7 +61,7 @@ final class AppContextServiceTests: XCTestCase {
         XCTAssertNil(service.currentVirtualKey)
 
         actions = []
-        duringFirst = { await service.reloadMappings(afterRuntimeReload: true) }
+        duringFirst = { await service.engineDidReload() }
         await service.simulateAppActivation(bundleIdentifier: "test.app")
         XCTAssertEqual(actions, ["Press", "Press"], "the reload let go of the first press")
         XCTAssertEqual(service.currentVirtualKey, keymap.mapping.virtualKeyName)
@@ -72,11 +72,24 @@ final class AppContextServiceTests: XCTestCase {
     func testLeavingAnAppWhoseKeyMetAReloadReleasesIt() async throws {
         let (service, log) = try await service()
         log.during = {
-            await service.reloadMappings(afterRuntimeReload: true)
+            await service.engineDidReload()
             await service.simulateAppActivation(bundleIdentifier: "other.app")
         }
         await service.simulateAppActivation(bundleIdentifier: "test.app")
         XCTAssertEqual(log.actions, ["Press", "Release"])
+    }
+
+    /// Saves, Reset, the file watcher and the command line all reload through this coordinator.
+    @MainActor
+    func testEveryReloadPressesTheCurrentAppsKeyAgain() async throws {
+        let (service, log) = try await service()
+        await service.simulateAppActivation(bundleIdentifier: "test.app")
+        let manager = RuntimeCoordinator(appContextService: service)
+        manager.configReloadCoordinator.onReloadSuccess?()
+        for _ in 0 ..< 200 where log.actions.count < 2 {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertEqual(log.actions, ["Press", "Press"])
     }
 
     /// The app can change between the engine's reload and the news of it.
@@ -85,7 +98,7 @@ final class AppContextServiceTests: XCTestCase {
         let (service, log) = try await service()
         await service.simulateAppActivation(bundleIdentifier: "test.app")
         service.simulateLeaving(for: "other.app")
-        await service.reloadMappings(afterRuntimeReload: true)
+        await service.engineDidReload()
         XCTAssertEqual(log.actions, ["Press", "Release"])
     }
 

@@ -9,13 +9,15 @@ Versioning once public release tags are established.
 
 ## [1.7.1]
 
-Two fixes for 1.7.
+Three fixes for 1.7.
 
 ### Fixed
 
 - **Rules for one app stay in that app.** If you left an app within about ten
   seconds, its rules could follow you into the next one. The same fault could
   bring back a layer you had just left.
+- **App rules keep working after a save.** If you switched apps while a rule was
+  saving, the new app's rules could stay off until you left it and came back.
 - **The "Ready" badge goes away.** It could stay on the on-screen keyboard and
   cover the layer picker.
 

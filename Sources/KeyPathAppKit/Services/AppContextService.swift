@@ -129,16 +129,20 @@ public final class AppContextService {
         AppLogger.shared.log("✅ [AppContextService] Stopped")
     }
 
+    /// The engine replaces its layout when it reloads, and lets go of every virtual key. Press
+    /// the current app's key again. Anything in `possiblyHeld` stays there, because a press may
+    /// have reached the new layout before this call.
+    func engineDidReload() async {
+        currentVirtualKey = nil
+        engineReloads += 1
+        if let bundleId = currentBundleIdentifier {
+            await handleAppActivation(bundleIdentifier: bundleId)
+        }
+    }
+
     /// Reload mappings from the store.
     /// Call this after modifying app keymaps to pick up changes.
-    public func reloadMappings(afterRuntimeReload: Bool = false) async {
-        // Kanata replaces its layout on reload, clearing held virtual keys even
-        // when the current application's virtual-key name did not change.
-        if afterRuntimeReload {
-            currentVirtualKey = nil
-            engineReloads += 1
-            // `possiblyHeld` stays: a press may have reached the new layout before this call.
-        }
+    public func reloadMappings() async {
         bundleToVKMapping = await appKeymapStore.getBundleToVKMapping()
         AppLogger.shared.log("🔄 [AppContextService] Reloaded \(bundleToVKMapping.count) app mappings")
 
