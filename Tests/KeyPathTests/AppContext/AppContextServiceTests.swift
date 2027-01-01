@@ -36,7 +36,7 @@ final class AppContextServiceTests: XCTestCase {
         await service.simulateAppActivation(bundleIdentifier: "test.app")
         await service.reloadMappings()
         XCTAssertEqual(actions, ["Press \(keymap.mapping.virtualKeyName)"])
-        await service.reloadMappings(afterRuntimeReload: true)
+        await service.engineDidReload()
         XCTAssertEqual(actions, ["Press \(keymap.mapping.virtualKeyName)", "Press \(keymap.mapping.virtualKeyName)"])
     }
 
@@ -61,7 +61,7 @@ final class AppContextServiceTests: XCTestCase {
         XCTAssertNil(service.currentVirtualKey)
 
         actions = []
-        duringFirst = { await service.reloadMappings(afterRuntimeReload: true) }
+        duringFirst = { await service.engineDidReload() }
         await service.simulateAppActivation(bundleIdentifier: "test.app")
         XCTAssertEqual(actions, ["Press", "Press"], "the reload let go of the first press")
         XCTAssertEqual(service.currentVirtualKey, keymap.mapping.virtualKeyName)
@@ -72,10 +72,20 @@ final class AppContextServiceTests: XCTestCase {
     func testLeavingAnAppWhoseKeyMetAReloadReleasesIt() async throws {
         let (service, log) = try await service()
         log.during = {
-            await service.reloadMappings(afterRuntimeReload: true)
+            await service.engineDidReload()
             await service.simulateAppActivation(bundleIdentifier: "other.app")
         }
         await service.simulateAppActivation(bundleIdentifier: "test.app")
+        XCTAssertEqual(log.actions, ["Press", "Release"])
+    }
+
+    /// The app can change between the engine's reload and the news of it.
+    @MainActor
+    func testLeavingAnAppPressedJustBeforeTheReloadNewsReleasesIt() async throws {
+        let (service, log) = try await service()
+        await service.simulateAppActivation(bundleIdentifier: "test.app")
+        service.simulateLeaving(for: "other.app")
+        await service.engineDidReload()
         XCTAssertEqual(log.actions, ["Press", "Release"])
     }
 
