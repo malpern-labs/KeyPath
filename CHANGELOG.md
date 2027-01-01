@@ -13,10 +13,10 @@ Pick a key. KeyPath asks what you want it to do, and tells you what it does now.
 
 ### Start from the key
 
-Right-click a key on the on-screen keyboard and choose **Remap**. If it has no job yet, choose one: another key,
-a shortcut, an app, or something different when held. If it has one, you see it in a
-sentence, such as "When tapped Z, when held Left Option". Click an underlined
-part to change it, or turn it off. Everything else is under **More choices**.
+Right-click a key on the on-screen keyboard and choose **Remap**. If it has no job yet,
+choose one: another key, a shortcut, an app, or something different when held. If it has
+one, you see it in a sentence, such as "When tapped Z, when held Left Option". Click an
+underlined part to change it, or turn it off. Everything else is under **More choices**.
 
 ### Keep the rest
 
@@ -32,14 +32,14 @@ turns something off, KeyPath tells you.
 ### Undo brings back what a pack replaced
 
 Turn on a pack, and for a few seconds its page offers Undo. That now also brings back
-what the pack replaced, such as your Colemak layout.
-In the Mapper, Undo takes back the change its message is about.
+what the pack replaced, such as your Colemak layout. In the Mapper, Undo takes back the
+change its message is about.
 
 ### Off means off
 
 Turn KeyPath off and the menu bar, the on-screen keyboard and Settings all say so. You
-can turn it back on from each. It no
-longer looks like a fault, and looking at its status in Settings no longer turns it on.
+can turn it back on from each. It no longer looks like a fault, and looking at its status
+in Settings no longer turns it on.
 
 ### Debug Logging, if you want it
 
@@ -57,6 +57,7 @@ It replaces Verbose Logging, which no longer did anything.
   these changed the key in every app.
 - **A new key replaces what the key did before.** An old website, folder or script could
   be saved again.
+- **Two quick changes to the same key keep the newer one.** The older one could win.
 - **Recording the Delete key gives you Delete**, not Forward Delete.
 
 **Your saved rules**
