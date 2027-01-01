@@ -306,13 +306,9 @@ final class ErrorHandlingTests: KeyPathTestCase {
 
     func testResourceCleanupErrorHandling() {
         // Test that resources are cleaned up properly even when errors occur
-        var captureCallbackCount = 0
-
         // Start and stop capture multiple times rapidly
         for _ in 0 ..< 20 {
-            capture.startCapture { _ in
-                captureCallbackCount += 1
-            }
+            capture.startSequenceCapture(mode: .sequence) { _ in }
             capture.stopCapture()
         }
 

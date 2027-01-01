@@ -60,7 +60,8 @@ final class MapperKanataFormatTests: XCTestCase {
         var wrong: [String] = []
         for code in Int64(0) ... 127 {
             let name = capture.keyCodeToString(code)
-            guard name != "key\(code)" else { continue }
+            // RecordedKeyNameTests covers the keypad, which KanataKeyCodeMap does not list.
+            guard name != "key\(code)", !(65 ... 92).contains(code) else { continue }
             let saved = KeyMappingFormatter.toKanataFormat(makeSequence(keys: [KeyPress(baseKey: name, modifiers: [], keyCode: code)]))
             let meant = KanataKeyCodeMap.keyCode(for: KanataKeyConverter.convertToKanataKey(saved))
             if meant.map(Int64.init) != code { wrong.append("\(code) \(name) → \(saved) → \(meant.map(String.init) ?? "nothing")") }
@@ -161,27 +162,6 @@ final class MapperKanataFormatTests: XCTestCase {
 
     func testExtractDomain_NakedDomain() {
         XCTAssertEqual(KeyMappingFormatter.extractDomain(from: "google.com"), "google.com")
-    }
-
-    // MARK: - keyOutputFromPress (Multi-Tap helper)
-
-    @MainActor
-    func testKeyOutputFromPress_PlainKey() {
-        let press = KeyPress(baseKey: "a", modifiers: [], keyCode: 0)
-        XCTAssertEqual(MapperViewModel.keyOutputFromPress(press), "a")
-    }
-
-    @MainActor
-    func testKeyOutputFromPress_WithCommand() {
-        let press = KeyPress(baseKey: "s", modifiers: .command, keyCode: 1)
-        XCTAssertEqual(MapperViewModel.keyOutputFromPress(press), "M-s")
-    }
-
-    @MainActor
-    func testKeyOutputFromPress_AllModifiers() {
-        let mods: ModifierSet = [.command, .control, .option, .shift]
-        let press = KeyPress(baseKey: "a", modifiers: mods, keyCode: 0)
-        XCTAssertEqual(MapperViewModel.keyOutputFromPress(press), "M-C-A-S-a")
     }
 
     // MARK: - Helpers

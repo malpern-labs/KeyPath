@@ -14,9 +14,10 @@ final class MapperAutosaveVisibilityTests: KeyPathTestCase {
         let vm = MapperViewModel()
         vm.kanataManager = nil
         vm.inputSequence = sequence("grave", keyCode: 50)
+        vm.begin(.output)
         vm.outputSequence = sequence("mute", keyCode: 1007)
         XCTAssertTrue(vm.canSave)
-        vm.finalizeCapture()
+        vm.endRecordings()
         XCTAssertTrue(vm.statusIsError)
         XCTAssertEqual(vm.statusMessage, "Couldn't save: the Mapper isn't connected to the runtime. Reopen the overlay.")
     }

@@ -29,7 +29,7 @@ final class MapperMultiTapTests: XCTestCase {
     func testMultiTapAction_Count3_ReturnsTapDanceStep0() {
         let vm = MapperViewModel()
         vm.tapDanceSteps = [
-            (label: "Triple Tap", action: "c", isRecording: false),
+            (label: "Triple Tap", action: "c"),
         ]
         XCTAssertEqual(vm.multiTapAction(for: 3), "c")
     }
@@ -38,8 +38,8 @@ final class MapperMultiTapTests: XCTestCase {
     func testMultiTapAction_Count4_ReturnsTapDanceStep1() {
         let vm = MapperViewModel()
         vm.tapDanceSteps = [
-            (label: "Triple Tap", action: "c", isRecording: false),
-            (label: "Quad Tap", action: "d", isRecording: false),
+            (label: "Triple Tap", action: "c"),
+            (label: "Quad Tap", action: "d"),
         ]
         XCTAssertEqual(vm.multiTapAction(for: 4), "d")
     }
@@ -122,7 +122,7 @@ final class MapperMultiTapTests: XCTestCase {
     func testIsRecordingMultiTap_Count2_ChecksDoubleTap() {
         let vm = MapperViewModel()
         XCTAssertFalse(vm.isRecordingMultiTap(for: 2))
-        vm.isRecordingDoubleTap = true
+        vm.begin(.multiTap(2))
         XCTAssertTrue(vm.isRecordingMultiTap(for: 2))
     }
 
@@ -135,9 +135,7 @@ final class MapperMultiTapTests: XCTestCase {
     @MainActor
     func testIsRecordingMultiTap_Count3_ChecksTapDanceStep() {
         let vm = MapperViewModel()
-        vm.tapDanceSteps = [
-            (label: "Triple Tap", action: "", isRecording: true),
-        ]
+        vm.begin(.multiTap(3))
         XCTAssertTrue(vm.isRecordingMultiTap(for: 3))
     }
 

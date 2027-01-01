@@ -69,8 +69,8 @@ public final class AdvancedBehaviorManager {
     public var doubleTapAction: String = ""
 
     /// Tap-dance steps beyond double tap (Triple Tap, Quad Tap, etc.)
-    /// Each step has a label, action, and recording state
-    public var tapDanceSteps: [(label: String, action: String, isRecording: Bool)] = []
+    /// Each step has a label and an action
+    public var tapDanceSteps: [(label: String, action: String)] = []
 
     /// Labels for tap-dance steps
     public static let tapDanceLabels = [String(localized: "Triple Tap"), String(localized: "Quad Tap"), String(localized: "Quint Tap"), String(localized: "Sext Tap"), String(localized: "Sept Tap")]
@@ -79,9 +79,6 @@ public final class AdvancedBehaviorManager {
 
     /// Macro behavior for one-input → many-outputs
     public var macroBehavior: MacroBehavior?
-
-    /// Whether currently recording macro outputs
-    public var isRecordingMacro = false
 
     // MARK: - Timing
 
@@ -112,33 +109,6 @@ public final class AdvancedBehaviorManager {
     /// Timing window for combo detection in milliseconds
     public var comboTimeout: Int = 200
 
-    // MARK: - Recording State
-
-    /// Whether currently recording hold action
-    public var isRecordingHold = false
-
-    /// Whether currently recording double tap action
-    public var isRecordingDoubleTap = false
-
-    /// Whether currently recording combo output
-    public var isRecordingComboOutput = false
-
-    // MARK: - Conflict Detection
-
-    /// Type of conflict between hold and tap-dance
-    public enum ConflictType: Sendable {
-        case holdVsTapDance
-    }
-
-    /// Whether conflict dialog should be shown
-    public var showConflictDialog = false
-
-    /// The type of pending conflict
-    public var pendingConflictType: ConflictType?
-
-    /// The field that triggered the conflict ("hold", "doubleTap", or "tapDance-N")
-    public var pendingConflictField: String = ""
-
     // MARK: - Initialization
 
     public init() {}
@@ -150,7 +120,7 @@ public final class AdvancedBehaviorManager {
         let index = tapDanceSteps.count
         guard index < Self.tapDanceLabels.count else { return }
         let label = Self.tapDanceLabels[index]
-        tapDanceSteps.append((label: label, action: "", isRecording: false))
+        tapDanceSteps.append((label: label, action: ""))
     }
 
     /// Remove tap-dance step at index
@@ -175,59 +145,6 @@ public final class AdvancedBehaviorManager {
             hasValidCombo
     }
 
-    /// Check if setting tap-dance would conflict with existing hold
-    public func checkTapDanceConflict() -> Bool {
-        !holdAction.isEmpty || (macroBehavior?.isValid == true)
-    }
-
-    /// Check if setting macro would conflict with existing advanced behaviors
-    public func checkMacroConflict() -> Bool {
-        !holdAction.isEmpty || !doubleTapAction.isEmpty || tapDanceSteps.contains { !$0.action.isEmpty }
-    }
-
-    // MARK: - Conflict Resolution
-
-    /// Resolve conflict by keeping hold (clears all tap-dance actions)
-    public func resolveConflictKeepHold() {
-        doubleTapAction = ""
-        for i in tapDanceSteps.indices {
-            tapDanceSteps[i].action = ""
-        }
-        macroBehavior = nil
-        showConflictDialog = false
-        pendingConflictType = nil
-        pendingConflictField = ""
-    }
-
-    /// Resolve conflict by keeping tap-dance (clears hold action)
-    public func resolveConflictKeepTapDance() {
-        holdAction = ""
-        holdBehavior = .basic
-        customTapKeysText = ""
-        macroBehavior = nil
-        showConflictDialog = false
-        pendingConflictType = nil
-        pendingConflictField = ""
-    }
-
-    // MARK: - Recording Control
-
-    /// Stop all recording states
-    public func stopAllRecording() {
-        isRecordingHold = false
-        isRecordingDoubleTap = false
-        isRecordingComboOutput = false
-        isRecordingMacro = false
-        for i in tapDanceSteps.indices {
-            tapDanceSteps[i].isRecording = false
-        }
-    }
-
-    /// Check if any recording is active
-    public var isAnyRecording: Bool {
-        isRecordingHold || isRecordingDoubleTap || isRecordingComboOutput || tapDanceSteps.contains { $0.isRecording }
-    }
-
     // MARK: - Reset
 
     /// Reset all advanced behavior state
@@ -245,10 +162,6 @@ public final class AdvancedBehaviorManager {
         holdTimeout = 200
         showAdvanced = false
         showTimingAdvanced = false
-        stopAllRecording()
-        showConflictDialog = false
-        pendingConflictType = nil
-        pendingConflictField = ""
     }
 
     // MARK: - Has Advanced Config

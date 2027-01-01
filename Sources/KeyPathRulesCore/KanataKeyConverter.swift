@@ -196,7 +196,7 @@ public enum KanataKeyConverter {
             // Navigation
             "home", "end", "pgup", "pgdn", "del", "ins",
             // Media/system
-            "brdn", "brup", "prev", "pp", "next", "mute", "vold", "volu",
+            "brdn", "brup", "prev", "pp", "next", "mute", "vold", "volu", "eject",
             // Modifiers (kanata native names)
             "lsft", "rsft", "lctl", "rctl", "lalt", "ralt", "lmet", "rmet",
             "caps", "esc", "ret", "spc", "tab", "bspc", "grv", "min", "eql",

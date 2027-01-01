@@ -43,14 +43,14 @@ struct OverlayMapperSection: View {
     @State var isHoldVariantPopoverOpen = false
     @State var showMultiTapSlideOver = false
     /// Selected tap count (1 = single, 2 = double, 3 = triple)
-    @State var selectedTapCount: Int = 1
+    @State private(set) var selectedTapCount: Int = 1
     /// The row to return to when a new row is cancelled before it has an action
     @State var behaviorBeforeDraft: MapperBehaviorRows.Kind = .tap
     /// Cached set of installed pack IDs (for green dot on visual-only packs)
     @State var installedPackIDs: Set<String> = []
 
     /// Current behavior slot being edited (tap is default)
-    @State var selectedBehaviorSlot: BehaviorSlot = .tap
+    @State private(set) var selectedBehaviorSlot: BehaviorSlot = .tap
     /// Current tap output mode (default or shift variant)
     @State var selectedTapOutputMode: TapOutputMode = .default
     /// Which behavior slots have actions configured for current key
@@ -328,6 +328,27 @@ struct OverlayMapperSection: View {
         }
     }
 
+    /// A person chose another part of the key, so what was said about the last one goes.
+    func choose(_ slot: BehaviorSlot, taps: Int = 1) {
+        if slot != selectedBehaviorSlot || taps != selectedTapCount { viewModel.dismissStatus() }
+        select(slot, taps: taps)
+    }
+
+    /// The one way to change which part of the key is edited. What is being recorded belongs to the part it was begun on.
+    /// The editor also moves by itself, when a row comes or goes, and that leaves what a save just said on screen.
+    func select(_ slot: BehaviorSlot, taps: Int = 1) {
+        guard slot != selectedBehaviorSlot || taps != selectedTapCount else { return }
+        viewModel.endRecordings()
+        selectedBehaviorSlot = slot
+        selectedTapCount = taps
+    }
+
+    /// The key itself is being recorded, or was just chosen; either way nothing of the old one is left to end.
+    func selectTapOfNewKey() {
+        selectedBehaviorSlot = .tap
+        selectedTapCount = 1
+    }
+
     private static let statusID = "overlay-mapper-status-line"
     private static let topID = "overlay-mapper-top"
 
@@ -349,11 +370,11 @@ struct OverlayMapperSection: View {
             appConditionPopover
         }
         .confirmationDialog("How many taps?", isPresented: $showTapCountPicker) {
-            Button("Single Tap") { selectedTapCount = 1 }
+            Button("Single Tap") { choose(.tap, taps: 1) }
                 .accessibilityIdentifier("overlay-mapper-single-tap")
-            Button("Double Tap") { selectedTapCount = 2 }
+            Button("Double Tap") { choose(.tap, taps: 2) }
                 .accessibilityIdentifier("overlay-mapper-double-tap")
-            Button("Triple Tap") { selectedTapCount = 3 }
+            Button("Triple Tap") { choose(.tap, taps: 3) }
                 .accessibilityIdentifier("overlay-mapper-triple-tap")
             Button("Cancel", role: .cancel) {}
                 .accessibilityIdentifier("overlay-mapper-tap-count-cancel")
@@ -399,7 +420,8 @@ struct OverlayMapperSection: View {
             VStack(spacing: 0) {
                 // Behavior section
                 behaviorSectionHeader
-                ForEach(BehaviorSlot.allCases) { slot in
+                // No part of this editor chooses a combo's other keys, so it can change a combo but not make one.
+                ForEach(BehaviorSlot.allCases.filter { $0 != .combo || configuredBehaviorSlots.contains(.combo) }) { slot in
                     behaviorSlotOption(for: slot)
                 }
                 PopoverListDivider()

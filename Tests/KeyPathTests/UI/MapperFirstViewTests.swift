@@ -370,7 +370,7 @@ final class MapperFirstViewTests: KeyPathTestCase {
                 ("first view", { self.ask(.key, "f", $0) }),
                 ("output", { $0.toggleOutputRecording() }),
                 ("double tap", { $0.toggleMultiTapRecording(for: 2) }),
-                ("macro", { $0.toggleMacroRecording() })
+                ("hold", { $0.toggleHoldRecording() })
             ]
             for (name, record) in recordings {
                 try await start(with: [])
@@ -382,7 +382,7 @@ final class MapperFirstViewTests: KeyPathTestCase {
                 try await settle { vm.statusMessage == "Couldn't start" }
                 XCTAssertTrue(vm.statusIsError, name)
                 XCTAssertNil(vm.change, name)
-                XCTAssertFalse(vm.isRecordingOutput || vm.isRecordingMacro || vm.advancedBehavior.isAnyRecording, name)
+                XCTAssertFalse(vm.isRecordingOutput || vm.isRecordingAddedBehavior, name)
                 XCTAssertEqual(vm.outputLabel, before, name)
                 await vm.autosave?.value
                 XCTAssertTrue(manager.customRules.isEmpty, name)
@@ -398,7 +398,7 @@ final class MapperFirstViewTests: KeyPathTestCase {
                 ("input", { $0.toggleInputRecording() }),
                 ("output", { $0.toggleOutputRecording() }),
                 ("double tap", { $0.toggleMultiTapRecording(for: 2) }),
-                ("macro", { $0.toggleMacroRecording() })
+                ("hold", { $0.toggleHoldRecording() })
             ]
             for (name, record) in recordings {
                 try await start(with: [])
@@ -418,6 +418,201 @@ final class MapperFirstViewTests: KeyPathTestCase {
                 await drain(vm)
                 XCTAssertTrue(manager.customRules.isEmpty, name)
             }
+        }
+    }
+
+    /// One rule, however a recording ends: what was typed is kept, for the key it was typed for.
+    func testWhatWasTypedIsSavedForItsKeyWhenTheRecordingEndsEarly() async throws {
+        let endings: [(String, (MapperViewModel, KeyboardCapture) -> Void)] = [
+            ("another app", { $1.appCameForward(1) }),
+            ("another key", { vm, _ in vm.setInputFromKeyClick(keyCode: 5, inputLabel: "g", outputLabel: "g") }),
+            ("another layer", { vm, _ in vm.setLayer("nav") })
+        ]
+        let recordings: [(String, (MapperViewModel) -> Void, [KeyAction])] = [
+            ("output", { $0.toggleOutputRecording() }, [.keystroke(key: "b")]),
+            ("double tap", { $0.toggleMultiTapRecording(for: 2) }, [.keystroke(key: "f"), .keystroke(key: "b")])
+        ]
+        try await withBridge {
+            for (ending, end) in endings {
+                for (name, record, expected) in recordings {
+                    try await start(with: [])
+                    let (vm, _) = mapper(3, "f")
+                    let capture = KeyboardCapture()
+                    vm.keyboardCapture = capture
+                    record(vm)
+                    capture.processKeyPress(press("b", 11))
+                    try await settle { vm.outputSequence?.keys.first?.baseKey == "b" || vm.doubleTapAction == "b" }
+                    end(vm, capture)
+                    await drain(vm)
+                    XCTAssertFalse(capture.isCapturing || vm.isRecordingAnything, "\(name), \(ending)")
+                    XCTAssertEqual(manager.customRules.map(\.input), ["f"], "\(name), \(ending)")
+                    XCTAssertEqual(actions("f"), expected, "\(name), \(ending)")
+                }
+            }
+        }
+    }
+
+    /// What was typed is saved before the next recording listens, whichever comes next.
+    func testStartingAnotherRecordingKeepsWhatWasTyped() async throws {
+        let next: [(String, (MapperViewModel) -> Void)] = [
+            ("shift", { $0.toggleShiftedOutputRecording() }), ("hold", { $0.startHoldCapture() }),
+            ("double tap", { $0.toggleMultiTapRecording(for: 2) }), ("input", { $0.toggleInputRecording() })
+        ]
+        try await withBridge {
+            for (name, begin) in next {
+                try await start(with: [])
+                let (vm, _) = mapper(3, "f")
+                let capture = KeyboardCapture()
+                vm.keyboardCapture = capture
+                vm.toggleOutputRecording()
+                capture.processKeyPress(press("b", 11))
+                try await settle { vm.outputSequence?.keys.first?.baseKey == "b" }
+                begin(vm)
+                await drain(vm)
+                XCTAssertEqual(actions("f"), [.keystroke(key: "b")], name)
+                vm.cancelRecordings()
+            }
+        }
+    }
+
+    /// The reason a recording was not saved outlives the next recording's prompt, and is given to whoever moves on.
+    func testWhyARecordingWasNotSavedStaysWhenTheNextBegins() async throws {
+        func typed() async throws -> MapperViewModel {
+            let vm = MapperViewModel()
+            vm.setInputFromKeyClick(keyCode: 3, inputLabel: "f", outputLabel: "f")
+            let capture = KeyboardCapture()
+            vm.keyboardCapture = capture
+            vm.toggleOutputRecording()
+            capture.processKeyPress(press("b", 11))
+            try await settle { vm.outputSequence?.keys.first?.baseKey == "b" }
+            return vm
+        }
+        // Nothing to save with, so the save is refused.
+        let next = try await typed()
+        next.toggleShiftedOutputRecording()
+        XCTAssertTrue(next.isRecordingShiftedOutput && next.statusIsError && next.statusMessage != nil)
+        next.cancelRecordings()
+        XCTAssertTrue(next.statusIsError && next.statusMessage != nil)
+
+        let moved = try await typed()
+        let refusal = moved.endRecordings()
+        XCTAssertNotNil(refusal)
+        XCTAssertEqual(refusal, moved.statusMessage)
+        XCTAssertNil(moved.endRecordings(), "said once")
+    }
+
+    /// Every way of starting, while every other is under way: only the second is on, and it listens.
+    func testStartingARecordingEndsTheOneBeforeIt() {
+        typealias Start = (name: String, start: (MapperViewModel) -> Void, isOn: (MapperViewModel) -> Bool)
+        let starts: [Start] = [
+            ("input", { $0.toggleInputRecording() }, { $0.isRecordingInput }),
+            ("output", { $0.toggleOutputRecording() }, { $0.isRecordingOutput }),
+            ("shift", { $0.toggleShiftedOutputRecording() }, { $0.isRecordingShiftedOutput }),
+            ("hold", { $0.startHoldCapture() }, { $0.isRecordingHold }),
+            ("double tap", { $0.toggleMultiTapRecording(for: 2) }, { $0.isRecordingMultiTap(for: 2) }),
+            ("triple tap", { $0.toggleMultiTapRecording(for: 3) }, { $0.isRecordingMultiTap(for: 3) }),
+            ("combo", { $0.toggleComboOutputRecording() }, { $0.isRecordingComboOutput })
+        ]
+        for first in starts {
+            for second in starts where second.name != first.name {
+                let vm = MapperViewModel()
+                vm.setInputFromKeyClick(keyCode: 3, inputLabel: "f", outputLabel: "f")
+                let capture = KeyboardCapture()
+                vm.keyboardCapture = capture
+                defer { capture.stopCapture() }
+                first.start(vm)
+                XCTAssertTrue(first.isOn(vm), first.name)
+                second.start(vm)
+                XCTAssertEqual(starts.filter { $0.isOn(vm) }.map(\.name), [second.name], "\(second.name) after \(first.name)")
+                XCTAssertTrue(capture.isCapturing, "\(second.name) after \(first.name) listens")
+                vm.endRecordings()
+                XCTAssertFalse(vm.isRecordingAnything || capture.isCapturing, "\(second.name) after \(first.name)")
+            }
+        }
+    }
+
+    /// Undo and Clear take the Shift output off the screen. Its recorder must not go on listening unseen.
+    func testClearingTheShiftOutputEndsItsRecording() {
+        let vm = MapperViewModel()
+        vm.setInputFromKeyClick(keyCode: 3, inputLabel: "f", outputLabel: "f")
+        let capture = KeyboardCapture()
+        vm.keyboardCapture = capture
+        vm.toggleShiftedOutputRecording()
+        XCTAssertTrue(capture.isCapturing)
+        vm.clearShiftedOutput()
+        XCTAssertFalse(vm.isRecordingAnything || capture.isCapturing)
+    }
+
+    /// Removing Hold right after typing a new tap does both, in that order.
+    func testRemovingHoldWhileANewTapIsSavingWaitsForIt() async throws {
+        try await withBridge {
+            try await start(with: [], rules: [CustomRule(
+                input: "f", action: .keystroke(key: "f"),
+                behavior: .dualRole(DualRoleBehavior(tapAction: .keystroke(key: "f"), holdAction: .keystroke(key: "lctl")))
+            )])
+            let (vm, _) = mapper(3, "f")
+            vm.reloadStoredBehavior(kanataManager: coordinator)
+            let capture = KeyboardCapture()
+            vm.keyboardCapture = capture
+            vm.toggleOutputRecording()
+            capture.processKeyPress(press("b", 11))
+            try await settle { vm.outputSequence?.keys.first?.baseKey == "b" }
+            vm.endRecordings()
+            let removed = await vm.removeBehavior(.hold, kanataManager: coordinator)
+            XCTAssertTrue(removed)
+            await drain(vm)
+            XCTAssertEqual(manager.customRules.first?.action, .keystroke(key: "b"))
+            XCTAssertNil(manager.customRules.first?.behavior)
+        }
+    }
+
+    /// Escape and Cancel drop what was typed, for every kind of recording alike.
+    func testCancellingDropsWhatWasTyped() async throws {
+        try await withBridge {
+            for record in [{ $0.toggleOutputRecording() }, { $0.toggleMultiTapRecording(for: 2) }] as [(MapperViewModel) -> Void] {
+                try await start(with: [])
+                let (vm, _) = mapper(3, "f")
+                let capture = KeyboardCapture()
+                vm.keyboardCapture = capture
+                let before = vm.outputLabel
+                record(vm)
+                capture.processKeyPress(press("b", 11))
+                try await settle { vm.outputSequence?.keys.first?.baseKey == "b" || vm.doubleTapAction == "b" }
+                vm.cancelRecordings()
+                await drain(vm)
+                XCTAssertFalse(vm.isRecordingAnything || capture.isCapturing)
+                XCTAssertEqual(vm.outputLabel, before)
+                XCTAssertEqual(vm.doubleTapAction, "")
+                XCTAssertTrue(manager.customRules.isEmpty)
+            }
+        }
+    }
+
+    func testHoldIsRecordedByTheSharedRecorder() async throws {
+        try await withBridge {
+            try await start(with: [])
+            let (vm, _) = mapper(3, "f")
+            let capture = KeyboardCapture()
+            vm.keyboardCapture = capture
+            vm.toggleHoldRecording()
+            XCTAssertTrue(capture.isCapturing)
+            // No name for this one, so it is not an answer.
+            capture.processKeyPress(press("key200", 200))
+            await drain(vm)
+            XCTAssertTrue(vm.isRecordingHold)
+            capture.processKeyPress(press("lctl", 59))
+            await drain(vm)
+            XCTAssertTrue(vm.isRecordingHold, "held, perhaps for a shortcut")
+            capture.onModifierReleased?(59)
+            await drain(vm)
+            XCTAssertFalse(vm.isRecordingHold || capture.isCapturing)
+            XCTAssertEqual(actions("f"), [.keystroke(key: "f"), .keystroke(key: "lctl")])
+
+            vm.toggleHoldRecording()
+            capture.processKeyPress(press("escape", 53))
+            await drain(vm)
+            XCTAssertFalse(vm.isRecordingHold || capture.isCapturing)
+            XCTAssertEqual(vm.holdAction, "lctl", "Escape leaves the current one alone")
         }
     }
 
@@ -450,7 +645,7 @@ final class MapperFirstViewTests: KeyPathTestCase {
             let vm = MapperViewModel()
             vm.setInputFromKeyClick(keyCode: 3, inputLabel: "f", outputLabel: "f")
             vm.savedInput = (vm.inputLabel, vm.inputSequence, vm.inputKeyCode)
-            vm.isRecordingInput = true
+            vm.begin(.input)
             vm.inputKeyCode = nil
             vm.inputSequence = pressed ? MapperViewModel.sequence(of: "j", keyCode: 38) : nil
             let sameKey = await vm.finishRecordings()
@@ -621,7 +816,7 @@ final class MapperFirstViewTests: KeyPathTestCase {
         vm.output = .folder(path: "/tmp", name: "Folder")
         vm.startOutputRecording()
         XCTAssertNil(vm.selectedFolder)
-        vm.stopRecording()
+        vm.endRecordings()
         XCTAssertEqual(vm.selectedFolder?.path, "/tmp")
         XCTAssertEqual(vm.outputLabel, "Folder")
     }

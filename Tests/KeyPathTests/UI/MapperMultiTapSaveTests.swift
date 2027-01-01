@@ -91,7 +91,7 @@ final class MapperMultiTapSaveTests: KeyPathTestCase {
             defer { try? FileManager.default.removeItem(at: fixture.directory) }
             let before = config(fixture)
             let vm = mapper(fixture)
-            vm.tapDanceSteps = [(label: "Triple Tap", action: "tab", isRecording: false)]
+            vm.tapDanceSteps = [(label: "Triple Tap", action: "tab")]
 
             await vm.save(kanataManager: fixture.coordinator)
 
@@ -110,7 +110,7 @@ final class MapperMultiTapSaveTests: KeyPathTestCase {
                 ("double", { $0.doubleTapAction = "tab" }, "(esc tab))"),
                 ("double and triple", {
                     $0.doubleTapAction = "tab"
-                    $0.tapDanceSteps = [(label: "Triple Tap", action: "ret", isRecording: false)]
+                    $0.tapDanceSteps = [(label: "Triple Tap", action: "ret")]
                 }, "(esc tab ret))"),
             ]
             for setup in setups {

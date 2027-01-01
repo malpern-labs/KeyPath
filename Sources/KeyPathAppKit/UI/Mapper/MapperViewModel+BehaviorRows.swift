@@ -9,27 +9,29 @@ extension MapperViewModel {
         String(localized: "Hold and multi-tap actions are only available for rules that apply everywhere.")
     }
 
-    /// Record a Hold action. Escape or the timeout leaves the current one alone.
+    /// Record a Hold action. Escape leaves the current one alone.
     func startHoldCapture() {
-        stopRecording()
-        stopAllRecording()
-        isRecordingHold = true
-        startSimpleKeyCapture { [weak self] keyName in
-            self?.completeHoldCapture(keyName)
-        }
+        begin(.hold)
+        recordOneKey(onCancel: { $0.cancelRecordings() }, onKey: { $0.completeHoldCapture($1) })
     }
 
     func completeHoldCapture(_ keyName: String) {
-        guard isRecordingHold else { return }
+        guard finish(.hold) else { return }
         holdAction = keyName
-        isRecordingHold = false
+        saveAddedBehavior()
+    }
+
+    /// Save a finished Hold or multi-tap at once, while the editor still shows the key it is for.
+    func saveAddedBehavior() {
         committedBehaviorCaptures += 1
+        // An app-only rule holds a replacement and nothing else.
+        guard selectedAppCondition == nil else { return refuse(Self.addedBehaviorScopeRefusal) }
+        saveNow(keepingStoredTap: true)
     }
 
     /// Use a picked action for one added behavior. Tap and the other rows stay.
     func setAddedAction(_ action: String, for behavior: AddedBehavior) {
-        stopRecording()
-        stopAllRecording()
+        endRecordings(replacing: [.addedBehavior])
         guard selectedAppCondition == nil else {
             refuse(Self.addedBehaviorScopeRefusal)
             return
@@ -38,7 +40,7 @@ extension MapperViewModel {
         case .hold: holdAction = action
         case let .multiTap(count): setMultiTapAction(action, for: count)
         }
-        committedBehaviorCaptures += 1
+        saveAddedBehavior()
     }
 
     /// The saved Hold or multi-tap action, empty when the row has none yet.
@@ -74,9 +76,12 @@ extension MapperViewModel {
     /// Returns false when nothing changed; the status line then says why.
     @discardableResult
     func removeBehavior(_ behavior: AddedBehavior, kanataManager: RuntimeCoordinator) async -> Bool {
-        guard !isSaving else { return false }
         let keyCode = inputKeyCode
         let layer = currentLayer
+        // What was being recorded for this key may be saving. A second press finds nothing left to remove.
+        let waited = isSaving
+        await savesToFinish()
+        guard inputKeyCode == keyCode, currentLayer == layer else { return false }
         let targetLayer = layerFromString(layer)
         let stored = storedRule(kanataManager: kanataManager)
 
@@ -86,6 +91,7 @@ extension MapperViewModel {
         case .notPresent:
             // Either an action that never saved, or one that no rule of ours holds.
             guard hasEditorAction(for: behavior) else {
+                if waited { return false }
                 refuse(String(localized: "This action comes from a pack. Change it in the pack's settings."))
                 return false
             }
@@ -133,7 +139,7 @@ extension MapperViewModel {
 
     /// Show the behaviors that are saved now, after something other than the editor changed them.
     func reloadStoredBehavior(kanataManager: RuntimeCoordinator) {
-        guard !advancedBehavior.isAnyRecording else { return }
+        guard !isRecordingAddedBehavior else { return }
         EditorBehavior().apply(to: advancedBehavior)
         advancedBehavior.macroBehavior = nil
         advancedBehavior.comboKeys = []
@@ -202,7 +208,7 @@ extension MapperViewModel {
         var holdBehavior = HoldBehaviorType.basic
         var customTapKeysText = ""
         var doubleTapAction = ""
-        var laterTaps: [(label: String, action: String, isRecording: Bool)] = []
+        var laterTaps: [(label: String, action: String)] = []
         var tapTimeout = 200
         var holdTimeout = 200
 

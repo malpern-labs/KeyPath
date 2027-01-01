@@ -55,8 +55,9 @@ extension MapperViewModel {
     /// Set the current layer.
     func setLayer(_ layer: String) {
         if layer != currentLayer {
-            endRecordings()
+            // First, so a reason the recording could not be saved stays on screen.
             dismissStatus()
+            endRecordings()
             packAnswer = nil
         }
         currentLayer = layer
@@ -76,9 +77,11 @@ extension MapperViewModel {
     ) {
         // The drawer refreshes the same key when a save lands, which must not
         // take away what the save just said.
-        let isRefresh = keyCode != nil && keyCode == inputKeyCode && !isRecordingMacro && !isRecordingInput && !isRecordingOutput && !isRecordingShiftedOutput
-        if !isRefresh { stopRecording() }
-        if keyCode != inputKeyCode, advancedBehavior.isAnyRecording { stopAllRecording() }
+        let isRefresh = keyCode != nil && keyCode == inputKeyCode && !isRecordingInput && !isRecordingOutput && !isRecordingShiftedOutput
+        if !isRefresh {
+            statusMessage = nil
+            endRecordings()
+        }
         lastSavedRuleID = nil
         if !isRefresh { packAnswer = nil }
 
@@ -108,7 +111,7 @@ extension MapperViewModel {
         Task { await updateAppsWithMapping() }
 
         // The same key refreshing (a save just landed) must not end a capture in progress.
-        guard !advancedBehavior.isAnyRecording else { return }
+        guard !isRecordingAddedBehavior else { return }
         advancedBehavior.holdAction = ""
         advancedBehavior.doubleTapAction = ""
         advancedBehavior.tapDanceSteps = []
@@ -136,7 +139,7 @@ extension MapperViewModel {
                 isShiftedOutputDefault = true
             }
             // A pack's hold stays with the key while the drawer refreshes.
-            if let behavior = packAnswer?.behavior, !advancedBehavior.isAnyRecording { load(behavior, for: inputKey) }
+            if let behavior = packAnswer?.behavior, !isRecordingAddedBehavior { load(behavior, for: inputKey) }
             AppLogger.shared.pressedKey("📖 [MapperViewModel] No existing behavior for input '\(inputKey)'")
             return
         }
@@ -153,7 +156,7 @@ extension MapperViewModel {
             isShiftedOutputDefault = true
         }
 
-        guard !advancedBehavior.isAnyRecording else { return }
+        guard !isRecordingAddedBehavior else { return }
         guard let behavior = existingRule.behavior else {
             AppLogger.shared.pressedKey("📖 [MapperViewModel] No existing behavior for input '\(inputKey)'")
             return
@@ -261,7 +264,7 @@ extension MapperViewModel {
                 }
                 if tapDance.steps.count > 2 {
                     advancedBehavior.tapDanceSteps = tapDance.steps.dropFirst(2).map { step in
-                        (label: step.label, action: step.actionString, isRecording: false)
+                        (label: step.label, action: step.actionString)
                     }
                 }
 
