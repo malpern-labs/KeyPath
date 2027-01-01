@@ -4,6 +4,41 @@ import KeyPathRulesCore
 import SwiftUI
 
 extension OverlayMapperSection {
+    /// Load the editor and let it save. Waits until nothing stands in its place.
+    private func connect() {
+        guard !shouldShowHealthGate, let kanataViewModel else { return }
+        isConnected = true
+        viewModel.configure(kanataManager: kanataViewModel.underlyingManager)
+        viewModel.setLayer(editingLayer)
+        let remapApplied = onRemapApplied
+        let mapper = viewModel
+        mapper.onRemapApplied = { [weak mapper] keyCode, layer, undo in
+            guard let mapper else { return }
+            remapApplied?(keyCode, layer, undo, mapper)
+        }
+        if let pending = MapperDrawerSelectionRequest.take() {
+            applyDrawerKeySelection(pending)
+            onKeySelected?(viewModel.inputKeyCode)
+            updateConfiguredBehaviorSlots()
+            return
+        }
+        let defaultKeyCode: UInt16 = 0
+        let layerInfo = layerKeyMap[defaultKeyCode]
+        let inputLabel = "a"
+        let outputLabel = layerInfo?.displayLabel ?? "a"
+        viewModel.setInputFromKeyClick(
+            keyCode: defaultKeyCode,
+            inputLabel: inputLabel,
+            outputLabel: outputLabel,
+            appIdentifier: layerInfo?.appLaunchIdentifier,
+            systemActionIdentifier: layerInfo?.systemActionIdentifier,
+            urlIdentifier: layerInfo?.urlIdentifier
+        )
+        viewModel.loadBehaviorFromExistingRule(kanataManager: kanataViewModel.underlyingManager)
+        onKeySelected?(viewModel.inputKeyCode)
+        updateConfiguredBehaviorSlots()
+    }
+
     var bodyView: some View {
         let base = VStack(spacing: 8) {
             if shouldShowHealthGate {
@@ -15,36 +50,11 @@ extension OverlayMapperSection {
 
         let withAppear = base.onAppear {
             refreshInstalledPacks()
-            guard !shouldShowHealthGate, let kanataViewModel else { return }
-            viewModel.configure(kanataManager: kanataViewModel.underlyingManager)
-            viewModel.setLayer(editingLayer)
-            let remapApplied = onRemapApplied
-            let mapper = viewModel
-            mapper.onRemapApplied = { [weak mapper] keyCode, layer, undo in
-                guard let mapper else { return }
-                remapApplied?(keyCode, layer, undo, mapper)
-            }
-            if let pending = MapperDrawerSelectionRequest.take() {
-                applyDrawerKeySelection(pending)
-                onKeySelected?(viewModel.inputKeyCode)
-                updateConfiguredBehaviorSlots()
-                return
-            }
-            let defaultKeyCode: UInt16 = 0
-            let layerInfo = layerKeyMap[defaultKeyCode]
-            let inputLabel = "a"
-            let outputLabel = layerInfo?.displayLabel ?? "a"
-            viewModel.setInputFromKeyClick(
-                keyCode: defaultKeyCode,
-                inputLabel: inputLabel,
-                outputLabel: outputLabel,
-                appIdentifier: layerInfo?.appLaunchIdentifier,
-                systemActionIdentifier: layerInfo?.systemActionIdentifier,
-                urlIdentifier: layerInfo?.urlIdentifier
-            )
-            viewModel.loadBehaviorFromExistingRule(kanataManager: kanataViewModel.underlyingManager)
-            onKeySelected?(viewModel.inputKeyCode)
-            updateConfiguredBehaviorSlots()
+            connect()
+        }
+        // The drawer may have opened while KeyPath was off or still starting.
+        .onChange(of: shouldShowHealthGate) { _, _ in
+            if !isConnected { connect() }
         }
 
         let withPackChanges = withAppear.onReceive(

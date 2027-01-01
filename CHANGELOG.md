@@ -36,6 +36,8 @@ Versioning once public release tags are established.
   the on-screen keyboard now say "KeyPath is Off" and can turn it back on. Opening the
   remapping status in Settings no longer turns it on by itself. If KeyPath starts again
   and later stops by itself, that now shows as a problem.
+- **Editing a key works after KeyPath starts.** If the on-screen keyboard's drawer was
+  open while KeyPath was off or starting, edits were refused until you reopened it.
 
 ### Command line: check your scripts
 

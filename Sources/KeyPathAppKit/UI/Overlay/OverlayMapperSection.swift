@@ -22,6 +22,7 @@ struct OverlayMapperSection: View {
 
     @Environment(\.services) var services
     @State var viewModel = MapperViewModel()
+    @State var isConnected = false
     @State var isSystemActionPickerOpen = false
     @State var isAppConditionPickerOpen = false
     @State var showTapCountPicker = false
