@@ -58,7 +58,7 @@ final class PressedKeyLoggingLintTests: XCTestCase {
 
     func testKeyPressLogsNeedDebugLogging() throws {
         var problems: [String] = []
-        let mapper = try FileManager.default.contentsOfDirectory(atPath: LintScanner.path(Self.mapper)).filter { $0.hasSuffix(".swift") }
+        let mapper = try FileManager.default.contentsOfDirectory(atPath: LintScanner.path(Self.mapper).path).filter { $0.hasSuffix(".swift") }
         XCTAssertFalse(mapper.isEmpty)
         for file in Self.files + mapper.map({ "\(Self.mapper)/\($0)" }) {
             let source = try String(contentsOf: LintScanner.path(file), encoding: .utf8)
