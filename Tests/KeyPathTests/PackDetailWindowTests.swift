@@ -4,26 +4,54 @@ import XCTest
 
 /// Tests for Pack Detail window sizing and pack metadata.
 final class PackDetailWindowTests: XCTestCase {
-    func testQuickToggleUndoesOnlyTheLatestChangeWithItsSettings() {
-        let first = PackUndoBanner.Entry(action: .uninstall, note: nil)
-        let latest = PackUndoBanner.Entry(action: .reinstall(quickSettingValues: ["holdTimeout": 240]), note: nil)
+    private func change(_ packID: String) -> PackChange {
+        let state = PackChange.State(rules: .init(collections: [], customRules: []), packs: [:])
+        return PackChange(packID: packID, before: state, after: state)
+    }
+
+    func testQuickToggleUndoesOnlyTheLatestChange() {
+        let first = PackUndoBanner.Entry(change: change("first"), expectsInstalled: true, note: nil)
+        let latest = PackUndoBanner.Entry(change: change("latest"), expectsInstalled: false, note: nil)
         var banner = PackUndoBanner(current: first)
         banner.current = latest
         banner.dismiss(id: first.id)
         XCTAssertNil(banner.take(id: first.id, isInstalled: false))
-        XCTAssertEqual(banner.take(id: latest.id, isInstalled: false), .reinstall(quickSettingValues: ["holdTimeout": 240]))
+        XCTAssertEqual(banner.take(id: latest.id, isInstalled: false), change("latest"))
         XCTAssertNil(banner.take(id: latest.id, isInstalled: false))
     }
 
     func testInstallNoteKeepsUndoUntilExpiryOrAnExternalChange() {
-        let entry = PackUndoBanner.Entry(action: .uninstall, note: "Caps Lock will use F19 instead")
+        let entry = PackUndoBanner.Entry(change: change("caps"), expectsInstalled: true, note: "Caps Lock will use F19 instead")
         var banner = PackUndoBanner(current: entry)
-        XCTAssertEqual(banner.take(id: entry.id, isInstalled: true), .uninstall)
+        XCTAssertEqual(banner.take(id: entry.id, isInstalled: true), change("caps"))
         banner.current = entry
         banner.dismiss(id: entry.id)
         XCTAssertNil(banner.take(id: entry.id, isInstalled: true))
         banner.current = entry
         XCTAssertNil(banner.take(id: entry.id, isInstalled: false))
+    }
+
+    func testAnUndoThatWasPressedDoesNotExpireWhileItWaits() {
+        let entry = PackUndoBanner.Entry(change: change("caps"), expectsInstalled: true, note: nil)
+        var banner = PackUndoBanner(current: entry)
+        banner.choose(id: entry.id)
+        banner.dismiss(id: entry.id)
+        XCTAssertEqual(banner.take(id: entry.id, isInstalled: true), change("caps"))
+        XCTAssertNil(banner.take(id: entry.id, isInstalled: true))
+    }
+
+    /// A change outside the queue can turn a pack on twice, or back on after it was turned off.
+    func testEveryChangeOnThePageWaitsItsTurn() throws {
+        let files = ["PackDetailView.swift", "PackDetailView+PackActions.swift", "PackDetailView+Toast.swift", "PackDetailView+BindingRows.swift"]
+        let source = try files.map {
+            try String(contentsOf: LintScanner.path("Sources/KeyPathAppKit/UI/Gallery/\($0)"), encoding: .utf8)
+        }.joined(separator: "\n")
+        let outside = try NSRegularExpression(
+            pattern: #"Task \{\s*(newValue \? )?(_ = )?await (install|uninstall|putBack|undoChange|resolveConflictAndInstall|saveEdit|kanataManager\.update\w+)\("#
+        )
+        let found = outside.matches(in: source, range: NSRange(source.startIndex..., in: source)).compactMap { Range($0.range, in: source).map { source[$0] } }
+        XCTAssertEqual(found, [], "Use inTurn.")
+        XCTAssertTrue(source.contains("inTurn { await install() }"), "the check must still find it")
     }
 
     func testNarrowPacksGetNarrowWindow() {

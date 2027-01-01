@@ -36,9 +36,13 @@ extension PackDetailView {
             // methods Rules uses so hold-to-layer bindings work here too.
             if isInstalled, managingPackID == nil {
                 HomeRowTuningButton(config: homeRowModsConfig) { expected, next in
-                    let persisted = await kanataManager.updateHomeRowModsConfig(collectionId: collectionID, config: next, expected: expected)
-                    homeRowModsConfig = persisted
-                    quickSettingValues["holdTimeout"] = persisted.timing.holdDelay
+                    await editQueue.run {
+                        await saveEdit {
+                            let persisted = await kanataManager.updateHomeRowModsConfig(collectionId: collectionID, config: next, expected: expected)
+                            homeRowModsConfig = persisted
+                            quickSettingValues["holdTimeout"] = persisted.timing.holdDelay
+                        }
+                    }
                 }
                 .disabled(savingHomeRowSetup)
             }
@@ -195,8 +199,8 @@ extension PackDetailView {
                         Task { await applyWindowConventionEdit(convention, collectionID: collection.id) }
                     },
                     onActivationModeChange: { mode in
-                        Task {
-                            _ = await kanataManager.updateWindowSnappingActivationMode(collectionId: collection.id, mode: mode)
+                        inTurn {
+                            await saveEdit { _ = await kanataManager.updateWindowSnappingActivationMode(collectionId: collection.id, mode: mode) }
                         }
                     }
                 )

@@ -7,13 +7,23 @@ import SwiftUI
 extension PackDetailView {
     func handleToggle(to newValue: Bool) {
         guard newValue != isInstalled else { return }
-        isInstalled = newValue
-        toggleTask?.cancel()
         if newValue, pack.id == PackRegistry.keystrokeHistory.id {
+            isInstalled = true
             showKeystrokeHistoryConsent = true
             return
         }
-        toggleTask = Task { newValue ? await install() : await uninstall() }
+        inTurn {
+            // Set here, not on the click: an option chosen before it must still see the pack as it was.
+            guard newValue != isInstalled else { return }
+            isInstalled = newValue
+            newValue ? await install() : await uninstall()
+        }
+    }
+
+    /// Everything on this page that changes rules goes through here, so each change finishes
+    /// before the next one looks at whether the pack is on.
+    func inTurn(_ change: @escaping @MainActor () async -> Void) {
+        Task { await editQueue.run(change) }
     }
 
     /// Install through admission (decision 4): one click when nothing the user
@@ -21,7 +31,8 @@ extension PackDetailView {
     /// blocks; automatic resolutions become a one-line note afterwards.
     func install(
         skipFinalReload: Bool = false, admission: PackInstallAdmission = .checked,
-        managedSettingDecisions: [UUID: PackInstallPreview.ManagedSettingDecision] = [:]
+        managedSettingDecisions: [UUID: PackInstallPreview.ManagedSettingDecision] = [:],
+        following earlier: PackChange? = nil
     ) async {
         isWorking = true
         undoBanner.current = nil
@@ -30,25 +41,26 @@ extension PackDetailView {
         do {
             let manager = kanataManager.underlyingManager.ruleCollectionsManager
             let summary = await PackInstaller.shared.admissionPreview(for: pack, manager: manager).summaryLines
-            _ = try await PackInstaller.shared.install(
-                pack,
-                quickSettingValues: quickSettingValues,
-                manager: manager,
-                skipFinalReload: skipFinalReload,
-                admission: admission,
-                managedSettingDecisions: managedSettingDecisions
-            )
-            await refreshInstallState()
-            withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
-                undoBanner.current = .init(action: .uninstall, note: summary.first)
+            let change = try await PackInstaller.shared.recordingChange(to: pack.id, manager: manager) { [pack, quickSettingValues] permit in
+                _ = try await PackInstaller.shared.install(
+                    pack,
+                    quickSettingValues: quickSettingValues,
+                    manager: manager,
+                    skipFinalReload: skipFinalReload,
+                    mutationPermit: permit,
+                    admission: admission,
+                    managedSettingDecisions: managedSettingDecisions
+                )
             }
-        } catch is CancellationError {
             await refreshInstallState()
-        } catch let error as PackInstaller.InstallError {
+            offerUndo(of: change.following(earlier), turnedOn: true, note: summary.first)
+        } catch let PackInstaller.InstallError.needsReview(preview) {
             await refreshInstallState()
-            if case let .needsReview(preview) = error {
-                installPreview = PackInstallPreviewState(pack: pack, preview: preview)
-            } else if case let .mutuallyExclusive(conflicts) = error {
+            installPreview = PackInstallPreviewState(pack: pack, preview: preview, following: earlier)
+        } catch {
+            await putBack(earlier)
+            await refreshInstallState()
+            if case let PackInstaller.InstallError.mutuallyExclusive(conflicts) = error {
                 packConflict = PackConflictState(
                     packToInstall: pack,
                     conflictingPacks: conflicts
@@ -56,11 +68,22 @@ extension PackDetailView {
             } else {
                 showRefusal(error, unlessReportedSince: reported)
             }
-        } catch {
-            await refreshInstallState()
-            showRefusal(error, unlessReportedSince: reported)
         }
         isWorking = false
+    }
+
+    /// The packs turned off to make room come back when this one isn't turned on after all.
+    func putBack(_ replaced: PackChange?) async {
+        guard let replaced else { return }
+        let reported = kanataManager.ruleFailure
+        do {
+            let manager = kanataManager.underlyingManager.ruleCollectionsManager
+            if try await PackInstaller.shared.undo(replaced, manager: manager) == nil {
+                showTemporaryError(String(localized: "Could not undo this change. Your current rules were kept."))
+            }
+        } catch {
+            showRefusal(error, unlessReportedSince: reported)
+        }
     }
 
     func uninstall() async {
@@ -70,11 +93,37 @@ extension PackDetailView {
         let reported = kanataManager.ruleFailure
         do {
             let manager = kanataManager.underlyingManager.ruleCollectionsManager
-            let settings = quickSettingValues
-            try await PackInstaller.shared.uninstall(packID: pack.id, manager: manager)
+            let change = try await PackInstaller.shared.recordingChange(to: pack.id, manager: manager) { [pack] permit in
+                try await PackInstaller.shared.uninstall(packID: pack.id, manager: manager, mutationPermit: permit)
+            }
             await refreshInstallState()
-            withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
-                undoBanner.current = .init(action: .reinstall(quickSettingValues: settings), note: nil)
+            offerUndo(of: change, turnedOn: false)
+        } catch {
+            await refreshInstallState()
+            showRefusal(error, unlessReportedSince: reported)
+        }
+        isWorking = false
+    }
+
+    private func offerUndo(of change: PackChange, turnedOn: Bool, note: String? = nil) {
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
+            undoBanner.current = .init(change: change, expectsInstalled: turnedOn, note: note)
+        }
+    }
+
+    func undoChange(id: UUID) async {
+        guard let change = undoBanner.take(id: id, isInstalled: isInstalled), managingPackName == nil else { return }
+        isWorking = true
+        errorMessage = nil
+        let reported = kanataManager.ruleFailure
+        do {
+            let manager = kanataManager.underlyingManager.ruleCollectionsManager
+            let undone = try await PackInstaller.shared.undo(change, manager: manager)
+            await refreshInstallState()
+            if let undone {
+                offerUndo(of: undone, turnedOn: isInstalled)
+            } else {
+                showTemporaryError(String(localized: "Could not undo this change. Your current rules were kept."))
             }
         } catch {
             await refreshInstallState()
@@ -83,29 +132,59 @@ extension PackDetailView {
         isWorking = false
     }
 
-    func undoChange(id: UUID) async {
-        guard !isWorking, managingPackName == nil,
-              let action = undoBanner.take(id: id, isInstalled: isInstalled) else { return }
-        switch action {
-        case .uninstall:
-            await uninstall()
-        case let .reinstall(settings):
-            quickSettingValues = settings
-            await install()
-        }
-    }
-
     func resolveConflictAndInstall(_ conflict: PackConflictState) async {
         let manager = kanataManager.underlyingManager.ruleCollectionsManager
         let reported = kanataManager.ruleFailure
+        isWorking = true
+        var removal: PackChange?
         do {
             for conflicting in conflict.conflictingPacks {
-                try await PackInstaller.shared.uninstall(packID: conflicting.id, manager: manager)
+                removal = try await PackInstaller.shared.recordingChange(to: pack.id, manager: manager) { permit in
+                    try await PackInstaller.shared.uninstall(packID: conflicting.id, manager: manager, mutationPermit: permit)
+                }.following(removal)
             }
-            await install()
+            await install(following: removal)
         } catch {
+            await putBack(removal)
             showRefusal(error, unlessReportedSince: reported)
+            isWorking = false
         }
+    }
+
+    /// Every option on this page saves through here. The first one chosen turns the pack on,
+    /// with its reload left to the save that follows. If that first needs an answer, the
+    /// option waits for it, and is dropped if the answer is no.
+    func edit(_ save: @escaping @MainActor () async -> Void) async {
+        await editQueue.run {
+            if installPreview == nil, !isInstalled { await install(skipFinalReload: true) }
+            await finish(save)
+        }
+    }
+
+    /// Save an option once its pack is on. While a question is open it waits for the answer,
+    /// and when the pack stays off the editor goes back to what is saved.
+    func finish(_ save: @escaping @MainActor () async -> Void) async {
+        if let waiting = installPreview {
+            let earlier = waiting.edit
+            installPreview?.edit = {
+                await earlier?()
+                await save()
+            }
+        } else if isInstalled {
+            await saveEdit(save)
+        } else {
+            editorReloads += 1
+        }
+    }
+
+    /// An option saved while Undo is showing can turn other rules off, so Undo learns of it.
+    func saveEdit(_ save: @escaping @MainActor () async -> Void) async {
+        guard let entry = undoBanner.current, entry.expectsInstalled else { return await save() }
+        let manager = kanataManager.underlyingManager.ruleCollectionsManager
+        let before = try? await PackInstaller.shared.currentState(manager: manager)
+        await save()
+        guard let before, let after = try? await PackInstaller.shared.currentState(manager: manager) else { return }
+        undoBanner.extend(id: entry.id, with: PackChange(packID: pack.id, before: before, after: after))
     }
 
     /// Apply a picker-driven edit to the installed rule / collection. If
@@ -117,9 +196,10 @@ extension PackDetailView {
     func applyPickerEdit(tap: String?, hold: String?) async {
         AppLogger.shared
             .log("📦 [PackDetail] applyPickerEdit called: tap=\(tap ?? "nil"), hold=\(hold ?? "nil"), isInstalled=\(isInstalled), collectionID=\(pack.associatedCollectionID?.uuidString ?? "nil")")
-        if !isInstalled {
-            await install(skipFinalReload: true)
-        }
+        await edit { await savePickerEdit(tap: tap, hold: hold) }
+    }
+
+    private func savePickerEdit(tap: String?, hold: String?) async {
         if let collectionID = pack.associatedCollectionID {
             // Collection-backed: edits go through the same API Rules uses,
             // modifying the collection's TapHoldPickerConfig selections.
@@ -166,12 +246,7 @@ extension PackDetailView {
         let editID = UUID()
         singleKeyEditID = editID
         singleKeySelection = output
-        if !isInstalled {
-            await install(skipFinalReload: true)
-        }
-        if isInstalled {
-            await kanataManager.updateCollectionOutput(collectionID, output: output)
-        }
+        await edit { await kanataManager.updateCollectionOutput(collectionID, output: output) }
         let persistedSelection = await liveSingleKeySelection()
         guard singleKeyEditID == editID else { return }
         singleKeyEditID = nil
@@ -187,37 +262,28 @@ extension PackDetailView {
         if holdTimingQuickSetting != nil {
             quickSettingValues["holdTimeout"] = newConfig.timing.holdDelay
         }
-        if !isInstalled {
-            await install(skipFinalReload: true)
-        }
-        // VM method returns Void (it's the manager layer underneath that
-        // returns Bool-for-newly-enabled). Mirrors Rules' call site. If we
-        // want surfaced error toasts here later, call the manager directly.
-        let persistedConfig = await kanataManager.updateHomeRowModsConfig(
-            collectionId: collectionID,
-            config: newConfig
-        )
-        await MainActor.run {
-            homeRowModsConfig = persistedConfig
+        await edit {
+            homeRowModsConfig = await kanataManager.updateHomeRowModsConfig(collectionId: collectionID, config: newConfig)
         }
     }
 
     /// Mirror of `applyHomeRowEdit` for Auto Shift Symbols.
     func applyAutoShiftEdit(_ newConfig: AutoShiftSymbolsConfig, collectionID: UUID) async {
         autoShiftConfig = newConfig
-        if !isInstalled {
-            await install(skipFinalReload: true)
+        await edit {
+            await kanataManager.updateAutoShiftSymbolsConfig(
+                collectionId: collectionID,
+                config: newConfig
+            )
         }
-        await kanataManager.updateAutoShiftSymbolsConfig(
-            collectionId: collectionID,
-            config: newConfig
-        )
     }
 
     /// Mirror of `applyHomeRowEdit` for Window Snapping's convention picker
     /// (Standard L/R/U/I/J/K vs Vim H/L/Y/U/B/N).
     func applyWindowConventionEdit(_ convention: WindowKeyConvention, collectionID: UUID) async {
-        await kanataManager.updateWindowKeyConvention(collectionID, convention: convention)
+        await editQueue.run {
+            await saveEdit { await kanataManager.updateWindowKeyConvention(collectionID, convention: convention) }
+        }
     }
 
     /// Mirror of `applyHomeRowEdit` for layer-preset packs (Symbol, Fun).
@@ -225,41 +291,37 @@ extension PackDetailView {
     /// selected preset so the generated kanata config rebinds the layer.
     func applyLayerPresetEdit(presetId: String, collectionID: UUID) async {
         selectedLayerPresetId = presetId
-        if !isInstalled {
-            await install(skipFinalReload: true)
+        await edit {
+            await kanataManager.updateCollectionLayerPreset(collectionID, presetId: presetId)
         }
-        await kanataManager.updateCollectionLayerPreset(collectionID, presetId: presetId)
     }
 
     /// Mirror of `applyHomeRowEdit` for the Key Repeat Control pack.
     func applyKeyRepeatEdit(_ newConfig: KeyRepeatControlConfig, collectionID: UUID) async {
         keyRepeatConfig = newConfig
-        if !isInstalled {
-            await install(skipFinalReload: true)
+        await edit {
+            await kanataManager.updateKeyRepeatControlConfig(
+                collectionId: collectionID,
+                config: newConfig
+            )
         }
-        await kanataManager.updateKeyRepeatControlConfig(
-            collectionId: collectionID,
-            config: newConfig
-        )
     }
 
     /// Mirror of `applyHomeRowEdit` for the Quick Launcher pack. Persists
     /// activation-mode + key mappings via the same VM hook Rules uses.
     func applyLauncherEdit(_ newConfig: LauncherGridConfig, collectionID: UUID) async {
         launcherConfig = newConfig
-        if !isInstalled {
-            await install(skipFinalReload: true)
+        await edit {
+            await kanataManager.updateLauncherConfig(collectionID, config: newConfig)
         }
-        await kanataManager.updateLauncherConfig(collectionID, config: newConfig)
     }
 
     /// Mirror of `applyHomeRowEdit` for Chord Groups. Persists
     /// chord definitions and group settings.
     func applyChordGroupsEdit(_ newConfig: ChordGroupsConfig, collectionID: UUID) async {
         chordGroupsConfig = newConfig
-        if !isInstalled {
-            await install(skipFinalReload: true)
+        await edit {
+            await kanataManager.updateChordGroupsConfig(collectionId: collectionID, config: newConfig)
         }
-        await kanataManager.updateChordGroupsConfig(collectionId: collectionID, config: newConfig)
     }
 }

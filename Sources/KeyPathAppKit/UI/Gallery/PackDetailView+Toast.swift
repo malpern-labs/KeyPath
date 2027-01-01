@@ -2,32 +2,38 @@ import SwiftUI
 
 /// A delayed dismissal or a second press must never act on a newer change.
 struct PackUndoBanner {
-    enum Action: Equatable {
-        case uninstall
-        case reinstall(quickSettingValues: [String: Int])
-    }
-
     struct Entry: Identifiable {
         let id = UUID()
-        let action: Action
+        fileprivate(set) var change: PackChange
+        let expectsInstalled: Bool
         let note: String?
+        fileprivate var isChosen = false
 
-        var expectsInstalled: Bool {
-            action == .uninstall
+        init(change: PackChange, expectsInstalled: Bool, note: String?) {
+            (self.change, self.expectsInstalled, self.note) = (change, expectsInstalled, note)
         }
     }
 
     var current: Entry?
 
     mutating func dismiss(id: UUID) {
-        if current?.id == id { current = nil }
+        if let entry = current, entry.id == id, !entry.isChosen { current = nil }
     }
 
-    mutating func take(id: UUID, isInstalled: Bool) -> Action? {
+    /// Undo was pressed. It may have to wait for a save, and must not expire meanwhile.
+    mutating func choose(id: UUID) {
+        if current?.id == id { current?.isChosen = true }
+    }
+
+    mutating func extend(id: UUID, with edit: PackChange) {
+        guard let entry = current, entry.id == id else { return }
+        current?.change = entry.change.including(edit)
+    }
+
+    mutating func take(id: UUID, isInstalled: Bool) -> PackChange? {
         guard let entry = current, entry.id == id else { return nil }
         current = nil
-        guard entry.expectsInstalled == isInstalled else { return nil }
-        return entry.action
+        return entry.expectsInstalled == isInstalled ? entry.change : nil
     }
 }
 
@@ -52,7 +58,10 @@ extension PackDetailView {
                 icon: entry.note == nil ? "checkmark.circle.fill" : "info.circle.fill",
                 iconColor: entry.note == nil ? .green : .blue,
                 message: entry.note ?? (isInstalled ? installedToastMessage : String(localized: "\(pack.name) turned off.")),
-                action: (String(localized: "Undo"), { Task { await undoChange(id: entry.id) } })
+                action: (String(localized: "Undo"), {
+                    undoBanner.choose(id: entry.id)
+                    inTurn { await undoChange(id: entry.id) }
+                })
             )
             .transition(.move(edge: .bottom).combined(with: .opacity))
             .padding(.bottom, 72)

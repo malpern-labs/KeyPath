@@ -111,11 +111,17 @@ public actor InstalledPackTracker {
             replacedPackIDs = []
         }
 
-        /// Put back the records an undone edit had removed.
-        package init?(tracker: InstalledPackTracker, restoring records: [InstalledPackRecord]) {
-            guard let first = records.first else { return nil }
-            self.init(tracker: tracker, record: first)
-            alsoRestored = Array(records.dropFirst())
+        /// Put back the records an undone change had removed, and drop those it had added.
+        package init?(tracker: InstalledPackTracker, restoring records: [InstalledPackRecord], removing packIDs: Set<String> = []) {
+            if let first = records.first {
+                self.init(tracker: tracker, record: first, replacing: packIDs)
+                alsoRestored = Array(records.dropFirst())
+            } else if let first = packIDs.first {
+                self.init(tracker: tracker, removing: first)
+                replacedPackIDs = packIDs
+            } else {
+                return nil
+            }
         }
     }
 

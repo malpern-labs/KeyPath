@@ -49,7 +49,9 @@ package actor ConfigurationOperationGate {
     private var pendingOperations = 0
     private var uninstallWaiters: [CheckedContinuation<Void, Never>] = []
     private var active: Permit?
-    private var waiters: [CheckedContinuation<Permit, Never>] = []
+    /// Everyone admitted or waiting, in the order they asked. The first has the turn.
+    private var line: [UUID] = []
+    private var waiters: [UUID: CheckedContinuation<Void, Never>] = [:]
 
     package init(configurationDirectory: URL? = nil) {
         self.configurationDirectory = configurationDirectory
@@ -129,8 +131,13 @@ package actor ConfigurationOperationGate {
         if let active, Self.activeOperations.contains(active.operation) {
             throw Failure.recursiveOperation
         }
-        // Check inherited directory ownership before joining this service's queue:
-        // its current operation may itself be waiting for the callback owner's lease.
+        // Take a place before the first suspension. Opening the lease takes a varying time,
+        // and a later save that opened its own faster used to go first.
+        let place = UUID()
+        line.append(place)
+        defer { leaveLine(place) }
+        // Check inherited directory ownership before waiting for a turn:
+        // this service's current operation may itself be waiting for the callback owner's lease.
         let lease: FileLease? = if let configurationDirectory {
             try await FileLease.open(directory: configurationDirectory)
         } else {
@@ -143,11 +150,7 @@ package actor ConfigurationOperationGate {
                 throw Failure.recursiveOperation
             }
         }
-        let admitted = await acquire()
-        defer {
-            lease?.release()
-            release()
-        }
+        let admitted = await turn(of: place)
         // Cancelled waiters retain their FIFO place, then leave without mutation.
         guard !uninstalling else { throw Failure.uninstalling }
         try Task.checkCancellation()
@@ -163,23 +166,23 @@ package actor ConfigurationOperationGate {
         }
     }
 
-    private func acquire() async -> Permit {
-        if active != nil {
-            return await withCheckedContinuation { waiters.append($0) }
+    private func turn(of place: UUID) async -> Permit {
+        if line.first != place {
+            await withCheckedContinuation { waiters[place] = $0 }
         }
-        let permit = Permit(owner: owner, operation: UUID())
+        let permit = Permit(owner: owner, operation: place)
         active = permit
         return permit
     }
 
-    private func release() {
-        guard !waiters.isEmpty else {
-            active = nil
-            return
-        }
-        let next = Permit(owner: owner, operation: UUID())
-        active = next
-        waiters.removeFirst().resume(returning: next)
+    /// Ends the turn, or gives up the place of one that never had it.
+    private func leaveLine(_ place: UUID) {
+        let hadTurn = line.first == place
+        line.removeAll { $0 == place }
+        guard hadTurn else { return }
+        active = nil
+        // The next may still be opening its lease. It then finds itself first.
+        if let next = line.first { waiters.removeValue(forKey: next)?.resume() }
     }
 
     private final nonisolated class FileLease: Sendable {

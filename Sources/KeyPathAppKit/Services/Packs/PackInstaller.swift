@@ -1010,7 +1010,7 @@ public final class PackInstaller {
     }
 
     /// The settings an installed pack replaced, from its record or an older version's file.
-    private static func keptSnapshot(for pack: Pack, record: InstalledPackRecord, configDirectory: URL) -> PackCollectionSnapshot? {
+    static func keptSnapshot(for pack: Pack, record: InstalledPackRecord, configDirectory: URL) -> PackCollectionSnapshot? {
         var kept = record.managedCollectionSnapshot ?? PackCollectionSnapshot.load(for: pack.id, configDirectory: configDirectory)
         if kept == nil, pack.id == PackRegistry.vallackSystem.id {
             kept = PackCollectionSnapshot.loadLegacyVallack(configDirectory: configDirectory)

@@ -7,6 +7,10 @@ struct PackInstallPreviewState: Identifiable {
     let id = UUID()
     let pack: Pack
     let preview: PackInstallPreview
+    /// A pack already turned off to make room, so that one Undo brings it back too.
+    var following: PackChange?
+    /// The option whose choice asked to turn this pack on, saved once it is.
+    var edit: (@MainActor () async -> Void)?
 }
 
 struct PackInstallPreviewSheet: View {

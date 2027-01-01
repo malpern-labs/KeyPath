@@ -6193,6 +6193,16 @@
         }
       }
     },
+    "All your rules are still saved, and your last working setup stays in use. The next time you change a rule, KeyPath asks which one to keep." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ルールはすべて保存されたままで、最後に正常に動作した設定が引き続き使われます。次にルールを変更するときに、どちらを残すかをKeyPathが確認します。"
+          }
+        }
+      }
+    },
     "Allow" : {
       "localizations" : {
         "ja" : {
@@ -12338,6 +12348,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "リマップを取り消せませんでした。現在のルールは変更されていません。"
+          }
+        }
+      }
+    },
+    "Could not undo this change. Your current rules were kept." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この変更を取り消せませんでした。現在のルールは変更されていません。"
           }
         }
       }
@@ -22580,6 +22600,16 @@
         }
       }
     },
+    "KeyPath couldn’t apply your saved rules" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存されたルールを適用できませんでした"
+          }
+        }
+      }
+    },
     "KeyPath couldn’t confirm remapping is running. Release all keys, then open Status and start remapping if it’s off." : {
 
     },
@@ -22589,26 +22619,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "KeyPathはシステムの状態の確認を完了できませんでした。ヘルパーまたはサービスが応答しない場合に発生することがあります。"
-          }
-        }
-      }
-    },
-    "All your rules are still saved, and your last working setup stays in use. The next time you change a rule, KeyPath asks which one to keep." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ルールはすべて保存されたままで、最後に正常に動作した設定が引き続き使われます。次にルールを変更するときに、どちらを残すかをKeyPathが確認します。"
-          }
-        }
-      }
-    },
-    "KeyPath couldn’t apply your saved rules" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "保存されたルールを適用できませんでした"
           }
         }
       }
