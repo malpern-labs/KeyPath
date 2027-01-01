@@ -66,6 +66,57 @@ final class CLIPackCRUDTests: XCTestCase {
         XCTAssertEqual(after?.isInstalled, false)
     }
 
+    /// Ben Vallack Nav turns Home Row Mods on and needs it.
+    func testAPackThatAnotherPackManagesIsNotTurnedOffOrChanged() async throws {
+        let child = PackRegistry.homeRowMods
+        try await installedPacks.upsert(InstalledPackRecord(packID: PackRegistry.vallackSystem.id, version: "1"))
+        let store = RuleCollectionStore(fileURL: tempDir.appendingPathComponent("RuleCollections.json"))
+        try await store.saveCollections(RuleCollectionCatalog().defaultCollections().map {
+            var collection = $0
+            if collection.id == child.associatedCollectionID { collection.isEnabled = true }
+            return collection
+        })
+        let listed = await facade.listPacks().first { $0.id == child.id }
+        XCTAssertEqual(listed?.isInstalled, false)
+        do {
+            _ = try await facade.uninstallPack(nameOrId: child.id)
+            XCTFail("Turned off rules that another pack needs")
+        } catch is PackManagedCollectionError {}
+        do {
+            _ = try await facade.configurePack(nameOrId: child.id, settingValues: ["holdTimeout": 250])
+            XCTFail("Changed rules that another pack manages")
+        } catch is PackManagedCollectionError {}
+        let saved = await store.loadCollections().first { $0.id == child.associatedCollectionID }
+        XCTAssertEqual(saved?.isEnabled, true)
+    }
+
+    /// Its record stays because it holds the settings to put back, so it can still be uninstalled.
+    func testAPackWithItsRulesOffIsOffAndCanStillBeUninstalled() async throws {
+        let pack = PackRegistry.vallackSystem
+        try await installedPacks.upsert(InstalledPackRecord(packID: pack.id, version: "1"))
+        let store = RuleCollectionStore(fileURL: tempDir.appendingPathComponent("RuleCollections.json"))
+        try await store.saveCollections(RuleCollectionCatalog().defaultCollections().map {
+            var collection = $0
+            if collection.id == pack.associatedCollectionID { collection.isEnabled = false }
+            return collection
+        })
+        let listed = await facade.listPacks().first { $0.id == pack.id }
+        XCTAssertEqual(listed?.isInstalled, false)
+        let again = try await facade.installPack(nameOrId: pack.id)
+        XCTAssertEqual(again.action, "already-installed")
+        XCTAssertFalse(again.warnings.isEmpty, "Says how to turn it on")
+        let preview = try await facade.uninstallPack(nameOrId: pack.id, keepSettings: true, dryRun: true)
+        XCTAssertEqual(preview.action, "would-uninstall")
+    }
+
+    func testListingPacksLeavesADamagedRulesFileAlone() async throws {
+        try Data("[{\"name\": \"broken\"}]".utf8).write(to: tempDir.appendingPathComponent("RuleCollections.json"))
+        let before = try FileManager.default.subpathsOfDirectory(atPath: tempDir.path)
+        let listed = await facade.listPacks()
+        XCTAssertFalse(listed.contains(where: \.isInstalled))
+        XCTAssertEqual(try FileManager.default.subpathsOfDirectory(atPath: tempDir.path), before)
+    }
+
     func testShowReadsCatalogTimingWithoutRewritingInstallRecord() async throws {
         let pack = PackRegistry.homeRowMods
         _ = try await facade.installPack(nameOrId: pack.id, settingValues: ["holdTimeout": 200])

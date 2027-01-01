@@ -31,6 +31,10 @@ Versioning once public release tags are established.
   `rule add --layer` used to save other names, which KeyPath then couldn't apply.
 - **`collection duplicate`** refuses Neovim Terminal, Sequences and Chord Groups.
   KeyPath supports only one of each.
+- **`pack list` counts a pack as installed when its rules are on**, even if you
+  turned them on in Rules. Such a pack has no `installedAt`.
+- **`pack uninstall` and pack settings** refuse, with exit code 4, a pack that
+  another pack manages.
 - **A command stops with exit code 4** if your rules changed while it was running.
   Run it again.
 

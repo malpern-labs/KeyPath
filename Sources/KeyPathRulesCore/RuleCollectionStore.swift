@@ -121,6 +121,15 @@ package actor RuleCollectionStore {
         try snapshotForEditing().collections
     }
 
+    /// The collections that are on, and those the file itself says are off. A built-in
+    /// default says nothing about one the file lacks. Only reads; a damaged file gives none.
+    package func collectionsWithASavedState() -> [RuleCollection] {
+        guard let (collections, data) = try? snapshotForEditing() else { return [] }
+        let saved = data.flatMap { try? decodeEveryCollection(from: $0) } ?? []
+        let savedIDs = Set(saved.map(\.id))
+        return collections.filter { $0.isEnabled || savedIDs.contains($0.id) }
+    }
+
     private func currentData() throws -> Data? {
         guard fileManager.fileExists(atPath: fileURL.path) else { return nil }
         do { return try Data(contentsOf: fileURL) }

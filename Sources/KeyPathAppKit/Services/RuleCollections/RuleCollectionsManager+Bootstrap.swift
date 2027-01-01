@@ -71,11 +71,10 @@ extension RuleCollectionsManager {
                     leaderPreferenceBefore: leaderSnapshot,
                     mutationPermit: permit
                 )
-            } else if await !recordingPacksTurnedOff(in: nil).turnedOff.isEmpty,
-                      // Saving also records that those packs are off.
-                      await commitRuleMutationResult(snapshot: ruleSnapshot, automatic: true, mutationPermit: permit).success
-            {
-                AppLogger.shared.log("🔧 [Bootstrap] Recorded packs whose rules are off as off")
+            } else if await !recordingPacksTurnedOff(in: nil).turnedOff.isEmpty {
+                // This saves the configuration too. If it is refused, a second try would be as well.
+                let saved = await commitRuleMutationResult(snapshot: ruleSnapshot, automatic: true, mutationPermit: permit)
+                if saved.success { AppLogger.shared.log("🔧 [Bootstrap] Recorded packs whose rules are off as off") }
             } else {
                 await regenerateConfigFromCollections(mutationPermit: permit)
             }

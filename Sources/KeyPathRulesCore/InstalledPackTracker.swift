@@ -184,28 +184,29 @@ public actor InstalledPackTracker {
         return records[packID] != nil
     }
 
-    /// Every pack that is on: those with a record, and those whose own rules are on.
-    package func packsOn(_ collections: [RuleCollection]) -> Set<String> {
+    /// Every pack that is on. A pack with a record is on unless its own rules are saved as off.
+    /// A pack without one is on when its rules are. Only reads, from the files beside the records.
+    package func packsOn() async -> Set<String> {
+        let store = RuleCollectionStore(fileURL: fileURL.deletingLastPathComponent().appendingPathComponent("RuleCollections.json"))
+        let collections = await store.collectionsWithASavedState()
         let recorded = Set(readSnapshot().keys)
         let installed = recorded.compactMap(PackRegistry.pack(id:))
-        return recorded.union(PackRegistry.starterKit.filter {
+        let off = Set(installed.filter { pack in
+            collections.contains { $0.id == pack.associatedCollectionID && !$0.isEnabled }
+        }.map(\.id))
+        return recorded.subtracting(off).union(PackRegistry.starterKit.filter {
             Self.isOn($0, byItsRulesIn: collections, installed: installed)
         }.map(\.id))
     }
 
     /// Someone can turn a pack's rules on without the pack, in Rules for example. The pack
-    /// is then on too, unless the rules belong to another system that is on.
+    /// is then on too, unless another pack that is on manages those rules.
     package static func isOn(_ pack: Pack, byItsRulesIn collections: [RuleCollection], installed: [Pack]) -> Bool {
         guard let own = pack.associatedCollectionID,
-              PackDependencyChecker.overlappingSystemPacks(for: pack, installed: installed).isEmpty
+              PackDependencyChecker.overlappingSystemPacks(for: pack, installed: installed).isEmpty,
+              !installed.contains(where: { $0.id != pack.id && $0.associatedCollectionID != own && $0.managedCollectionIDs.contains(own) })
         else { return false }
         return collections.contains { $0.id == own && $0.isEnabled }
-    }
-
-    /// The same, with the collections saved beside the records.
-    package func packsOn() async -> Set<String> {
-        let store = RuleCollectionStore(fileURL: fileURL.deletingLastPathComponent().appendingPathComponent("RuleCollections.json"))
-        return await packsOn(store.loadCollections())
     }
 
     /// Return the record for a specific pack, or nil if not installed.

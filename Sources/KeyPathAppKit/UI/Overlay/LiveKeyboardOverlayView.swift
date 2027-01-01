@@ -235,7 +235,7 @@ struct LiveKeyboardOverlayView: View {
     }
 
     private func refreshInstalledPackIDs() async {
-        let ids = await InstalledPackTracker.shared.packsOn(SavedRules.load().collections)
+        let ids = await InstalledPackTracker.shared.packsOn()
         await MainActor.run { installedPackIDs = ids }
         await refreshLayerPreviewConfig(installedPackIDs: ids)
     }

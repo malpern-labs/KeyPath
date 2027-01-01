@@ -259,7 +259,7 @@ extension OverlayMapperSection {
 
     private func refreshInstalledPacks() {
         Task {
-            installedPackIDs = await InstalledPackTracker.shared.packsOn(SavedRules.load().collections)
+            installedPackIDs = await InstalledPackTracker.shared.packsOn()
         }
     }
 
