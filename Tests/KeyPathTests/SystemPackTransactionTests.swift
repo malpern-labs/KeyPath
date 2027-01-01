@@ -246,7 +246,8 @@ final class SystemPackTransactionTests: KeyPathTestCase {
         try await PackInstaller.testInstaller().uninstall(packID: pack.id, manager: manager, installedPackTracker: tracker)
         let restored = try XCTUnwrap(manager.ruleCollections.first { $0.id == again.mine.id })
         XCTAssertEqual(restored.configuration.tapHoldPickerConfig?.selectedTapOutput, "caps")
-        XCTAssertEqual(restored.isEnabled, again.mine.isEnabled)
+        XCTAssertFalse(again.mine.isEnabled)
+        XCTAssertTrue(restored.isEnabled, "An edited rule that is in use stays on")
     }
 
     func testTurningAnOlderPackOnAgainKeepsTheSettingsInItsFile() async throws {

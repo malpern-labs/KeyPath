@@ -1175,14 +1175,17 @@ public final class PackInstaller {
                 configurationJSON: encoder.encode(collection?.configuration ?? .list)
             )
             if let collection, let earlier = kept?.entries.first(where: { $0.collectionID == managed.collectionID }),
-               (try? JSONDecoder().decode(RuleCollectionConfiguration.self, from: earlier.configurationJSON)) != nil
+               let earlierConfiguration = try? JSONDecoder().decode(RuleCollectionConfiguration.self, from: earlier.configurationJSON)
             {
-                if collection.configuration == managed.defaultConfiguration {
+                let isAsThePackSetIt = collection.configuration == managed.defaultConfiguration
+                if isAsThePackSetIt {
                     entry.configurationJSON = earlier.configurationJSON
                 }
+                // Someone who has changed the rule since is using it, so it stays on or off as it is.
+                let isUnedited = isAsThePackSetIt || managed.defaultConfiguration == nil || collection.configuration == earlierConfiguration
                 let packLeftItOn = managed.enableOnInstall && !managed.disableOnInstall
                 // The pack's own rules are off here because the pack is, not by choice.
-                if collection.id == pack.associatedCollectionID || collection.isEnabled == packLeftItOn {
+                if collection.id == pack.associatedCollectionID || (isUnedited && collection.isEnabled == packLeftItOn) {
                     entry.wasEnabled = earlier.wasEnabled
                 }
             }
