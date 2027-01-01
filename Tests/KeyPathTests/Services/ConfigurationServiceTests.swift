@@ -766,7 +766,7 @@ class ConfigurationServiceTests: KeyPathTestCase {
 
     func testConvertToKanataSequence_HardwareKeysNotSplitIntoMacro() {
         // Hardware keys that should pass through, not become macros
-        let hardwareKeys = ["prtsc", "slck", "pause", "menu", "grv", "min", "eql", "ins"]
+        let hardwareKeys = ["slck", "pause", "menu", "grv", "min", "eql", "ins"]
 
         for key in hardwareKeys {
             let result = KanataKeyConverter.convertToKanataSequence(key)
@@ -1280,7 +1280,7 @@ class ConfigurationServiceTests: KeyPathTestCase {
                        "pagedown must convert to pgdn for kanata")
         XCTAssertEqual(KanataKeyConverter.convertToKanataKey("home"), "home")
         XCTAssertEqual(KanataKeyConverter.convertToKanataKey("end"), "end")
-        XCTAssertEqual(KanataKeyConverter.convertToKanataKey("help"), "help")
+        XCTAssertEqual(KanataKeyConverter.convertToKanataKey("help"), "ins", "the engine has no help key")
     }
 
     /// REGRESSION TEST: Modifier names from keyCodeToKanataName must convert
@@ -1317,7 +1317,7 @@ class ConfigurationServiceTests: KeyPathTestCase {
             // Arrow keys
             "up", "down", "left", "right",
             // Navigation
-            "home", "end", "pgup", "pgdn", "help",
+            "home", "end", "pgup", "pgdn", "ins",
             // International
             "nubs", "ro", "kana", "eisu",
             // Function keys

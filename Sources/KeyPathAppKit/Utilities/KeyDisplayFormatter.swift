@@ -63,9 +63,9 @@ public enum KeyDisplayFormatter {
         if let name = shortName(key) { return name }
         for (prefix, symbol) in [("M-", "⌘"), ("C-", "⌃"), ("A-", "⌥"), ("S-", "⇧")] where key.hasPrefix(prefix) {
             let rest = String(key.dropFirst(prefix.count))
-            return symbol + (shortName(rest) ?? rest)
+            return symbol + (shortName(rest) ?? (rest.count == 1 ? rest.uppercased() : rest))
         }
-        return key
+        return key.count == 1 ? key.uppercased() : key
     }
 
     private static func shortName(_ key: String) -> String? {

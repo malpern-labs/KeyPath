@@ -125,7 +125,7 @@ final class PackSummaryProviderTests: XCTestCase {
             ]
         )
         let summary = PackSummaryProvider.summary(for: makeInput(pack: pack, collection: nil))
-        XCTAssertEqual(summary, "Tap: b  ·  Hold: ⇧ Shift")
+        XCTAssertEqual(summary, "Tap: B  ·  Hold: ⇧ Shift")
     }
 
     // MARK: - Formatter
@@ -136,5 +136,7 @@ final class PackSummaryProviderTests: XCTestCase {
         XCTAssertEqual(KeyDisplayFormatter.shortNameWithSymbol("caps"), "⇪ Caps")
         XCTAssertEqual(KeyDisplayFormatter.shortNameWithSymbol("esc"), "⎋ Escape")
         XCTAssertEqual(KeyDisplayFormatter.shortNameWithSymbol("someCustomThing"), "someCustomThing")
+        XCTAssertEqual(KeyDisplayFormatter.shortNameWithSymbol("M-c"), "⌘C")
+        XCTAssertEqual(KeyDisplayFormatter.shortNameWithSymbol("a"), "A")
     }
 }

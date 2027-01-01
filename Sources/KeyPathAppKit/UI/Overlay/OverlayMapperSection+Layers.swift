@@ -170,7 +170,7 @@ extension OverlayMapperSection {
     private func applyHoldLayerRemap(_ assignment: RuleCollectionsManager.HoldLayerRemap) {
         guard let manager = kanataViewModel?.underlyingManager, let keyCode = viewModel.inputKeyCode,
               !viewModel.isSaving,
-              OverlayKeyboardView.keyCodeToKanataName(keyCode) == assignment.rule.input,
+              assignment.rule.isForKey(OverlayKeyboardView.keyCodeToKanataName(keyCode)),
               RuleCollectionLayer(kanataName: viewModel.currentLayer) == assignment.rule.targetLayer
         else { return }
 

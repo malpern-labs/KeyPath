@@ -31,7 +31,7 @@ package struct KeyNames: Sendable {
         self.symbol = symbol
     }
 
-    /// A key of the number pad. The drawn keyboard does not have one.
+    /// A key of the number pad, which has no `event` name. The drawn keyboard does not have one.
     private static func pad(_ kanata: String, _ code: UInt16, typed: String? = nil) -> KeyNames {
         KeyNames(undrawn: kanata, code: code, typed: typed ?? kanata)
     }
@@ -45,7 +45,7 @@ package struct KeyNames: Sendable {
         symbol = nil
     }
 
-    /// Where two rows share a code, the first is the key macOS means by it.
+    /// The engine must know every `kanata` name: `GeneratorKeyNameTests` asks it.
     package static let all: [KeyNames] = letters + digits + functionKeys + [
         KeyNames("min", 27, event: "minus", also: ["hyphen", "-", "−"], symbol: "-"),
         KeyNames("eql", 24, event: "equal", also: ["equals", "="], symbol: "="),
@@ -87,9 +87,8 @@ package struct KeyNames: Sendable {
         KeyNames("end", 119, symbol: "End"),
         KeyNames("pgup", 116, event: "pageup", also: ["page up"], symbol: "PgUp"),
         KeyNames("pgdn", 121, event: "pagedown", also: ["page down"], symbol: "PgDn"),
-        // A Mac's Help key is a PC keyboard's Insert.
-        KeyNames("help", 114),
-        KeyNames("ins", 114, also: ["insert"]),
+        // A Mac's Help key is a PC keyboard's Insert, which is the only name the engine has for it.
+        KeyNames("ins", 114, event: "help", also: ["insert"], symbol: "Help"),
 
         // Between Left Shift and Z on ISO keyboards; before Right Shift on Brazilian and Japanese ones.
         KeyNames("nubs", 10, event: "intlbackslash", also: ["102d"]),
@@ -114,7 +113,7 @@ package struct KeyNames: Sendable {
         KeyNames("prev", also: ["previous", "prev track"]),
         KeyNames("eject"),
 
-        KeyNames("prtsc"), KeyNames("slck"), KeyNames("pause"), KeyNames("menu"), KeyNames("comp"), KeyNames("ssrq")
+        KeyNames("slck"), KeyNames("pause"), KeyNames("menu"), KeyNames("comp"), KeyNames("ssrq")
     ]
 
     private static let letters = [
