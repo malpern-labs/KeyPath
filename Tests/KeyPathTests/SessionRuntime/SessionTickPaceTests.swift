@@ -10,7 +10,7 @@ final class SessionTickPaceTests: XCTestCase {
         var asked = false
         XCTAssertNil(pace.slowInterval(now: 11 * second - 1, isQuiet: { asked = true; return true }))
         XCTAssertFalse(asked, "The engine is not asked on every fast tick")
-        // A held key, a sequence or a one-shot can still produce output by itself.
+        // A pending hold, a sequence or a one-shot can still produce output by itself.
         XCTAssertNil(pace.slowInterval(now: 20 * second, isQuiet: { false }))
         XCTAssertFalse(pace.isSlow)
     }

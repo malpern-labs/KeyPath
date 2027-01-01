@@ -218,6 +218,26 @@ final class SessionOutputDrainTests: XCTestCase {
         }
     }
 
+    /// The app can send a macro while the worker looks for output less often.
+    func testAMacroThatArrivesDuringASlowTickLosesNoErase() {
+        var drain = SessionOutputDrain()
+        func send(_ usages: [UInt32]) -> [SessionOutputDrain.Decision] {
+            usages.flatMap { usage in
+                [UInt64(1), 0].map { drain.admit(.init(value: $0, usagePage: 7, usage: usage)) }
+            }
+        }
+        drain.allowForSlowTick()
+        XCTAssertEqual(Set(send(Array(repeating: 42, count: 6))), [.forward])
+        drain.observedEmpty()
+        drain.allowForSlowTick()
+        XCTAssertEqual(Set(send([42, 80, 42, 80, 42, 80, 42, 80, 42, 80, 42])), [.forward], "Arrows between erases")
+
+        // Runaway erasing is still cut short, and the usual limit returns once caught up.
+        XCTAssertTrue(send(Array(repeating: 42, count: 2 * SessionOutputDrain.slowTickErases)).contains { $0 != .forward })
+        drain.observedEmpty()
+        XCTAssertEqual(send(Array(repeating: 42, count: 5)).filter { $0 == .forward }.count, 2 * SessionOutputDrain.eraseLimit)
+    }
+
     func testSuppressedReleaseCrossesEmptyReadWithoutSwallowingNextPress() {
         var drain = SessionOutputDrain()
         let down = KanataHostBridgePassthruOutputEvent(value: 1, usagePage: 7, usage: 42)

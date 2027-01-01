@@ -692,7 +692,10 @@ public final class SessionRuntimeWorker {
         inputCount += 1
         lastEngineInputNanos = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
         // Its output must not wait for the next slow tick.
-        if pace.noteActivity(now: lastEngineInputNanos) { scheduleTick(after: SessionTickPace.busyInterval) }
+        if pace.noteActivity(now: lastEngineInputNanos) {
+            outputDrain.allowForSlowTick()
+            scheduleTick(after: SessionTickPace.busyInterval)
+        }
         return true
     }
 
@@ -788,6 +791,7 @@ public final class SessionRuntimeWorker {
                 return SessionNativeIdentityModifiers.replaysAreStale(owed: replay.owed, owners: owners)
             }
             : []
+        if pace.isSlow { outputDrain.allowForSlowTick() }
         // Native input passes through as soon as we return. Do not defer
         // available output or modifier transitions to a separate queue.
         SessionOutputDrain.run(receive: runtime.tryReceiveOutput) { result in
@@ -1631,9 +1635,13 @@ struct SessionOutputDrain {
     }
 
     static let burstLimit = 256
-    // Managed repeat uses release/press pairs. Do not play a backlog of
-    // destructive presses into the foreground app if the consumer stalls.
+    /// Managed repeat uses release/press pairs. Do not play a backlog of
+    /// destructive presses into the foreground app if the consumer stalls.
     static let eraseLimit = 4
+    /// What a macro sent by the app can erase, at about 2 ms each, before a slow
+    /// tick looks. No key is held then, so this is not the backlog of a held Delete.
+    static let slowTickErases = Int((SessionTickPace.quietInterval / 0.002).rounded(.up))
+    private var allowedErases = Self.eraseLimit
     private(set) var eraseCount = 0
     private(set) var eraseBlocked = false
     private(set) var largeOutputBursts = 0
@@ -1682,8 +1690,8 @@ struct SessionOutputDrain {
             return .suppress
         }
         guard event.value != 0 else { return .forward }
-        guard eraseCount < Self.eraseLimit else {
-            guard event.value == 1, alternatingEdges >= 2 * Self.eraseLimit + 1, suppressedDown == nil else {
+        guard eraseCount < allowedErases else {
+            guard event.value == 1, alternatingEdges >= 2 * allowedErases + 1, suppressedDown == nil else {
                 eraseBlocked = true
                 return .stop
             }
@@ -1694,7 +1702,13 @@ struct SessionOutputDrain {
         return .forward
     }
 
+    /// Lasts until the queue is seen empty, when the worker has caught up.
+    mutating func allowForSlowTick() {
+        allowedErases = Self.eraseLimit + Self.slowTickErases
+    }
+
     mutating func observedEmpty() {
+        allowedErases = Self.eraseLimit
         consecutive = 0
         repeats = 0
         eraseCount = 0

@@ -6,7 +6,7 @@ import Foundation
 /// on-screen keyboard, can wait up to `quietInterval`.
 struct SessionTickPace {
     static let busyInterval: TimeInterval = 0.005
-    static let quietInterval: TimeInterval = 0.05
+    static let quietInterval: TimeInterval = 0.025
     /// Long enough that ordinary pauses in typing keep the fast pace.
     static let settleNanos: UInt64 = 1_000_000_000
 
