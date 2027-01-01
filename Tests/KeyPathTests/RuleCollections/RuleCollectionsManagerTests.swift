@@ -1389,9 +1389,12 @@ final class RuleCollectionsManagerTests: XCTestCase {
             collection.isEnabled = false
             return collection
         })
+        var reloads = 0
+        manager.onRulesChanged = { reloads += 1; return ReloadResult(success: true, response: nil, errorMessage: nil, disposition: .applied) }
 
         await manager.bootstrap()
 
+        XCTAssertEqual(reloads, 1)
         let caps = manager.ruleCollections.first { $0.id == RuleCollectionIdentifier.capsLockRemap }
         XCTAssertEqual(caps?.isEnabled, false)
         let isInstalled = await manager.installedPackTracker.isInstalled(packID: packID)

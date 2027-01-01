@@ -291,7 +291,7 @@ public struct PacksFacade: Sendable {
         }
     }
 
-    /// Another pack that is on needs these rules as they are, so the change belongs there.
+    /// Another installed pack set these rules up and will put them back, so the change belongs there.
     private func refuseIfManagedByAnother(_ pack: Pack) async throws {
         guard let own = pack.associatedCollectionID, let owner = await installedPackTracker.packManagingCollection(own),
               owner.packID != pack.id else { return }

@@ -71,12 +71,8 @@ extension RuleCollectionsManager {
                     leaderPreferenceBefore: leaderSnapshot,
                     mutationPermit: permit
                 )
-            } else if await !recordingPacksTurnedOff(in: nil).turnedOff.isEmpty {
-                // This saves the configuration too. If it is refused, a second try would be as well.
-                let saved = await commitRuleMutationResult(snapshot: ruleSnapshot, automatic: true, mutationPermit: permit)
-                if saved.success { AppLogger.shared.log("🔧 [Bootstrap] Recorded packs whose rules are off as off") }
-            } else {
-                await regenerateConfigFromCollections(mutationPermit: permit)
+            } else if await regenerateConfigFromCollections(mutationPermit: permit) {
+                await forgetPacksTurnedOff()
             }
         }
     }
@@ -121,6 +117,19 @@ extension RuleCollectionsManager {
 
         if fixedCount > 0 {
             AppLogger.shared.log("🔧 [Bootstrap] Pack reconciliation fixed \(fixedCount) collection(s)")
+        }
+    }
+
+    /// Once the rules are saved, drop the records of packs whose rules are off. One that
+    /// can't be dropped only waits for the next launch: lists already call that pack off.
+    private func forgetPacksTurnedOff() async {
+        for record in await recordingPacksTurnedOff(in: nil).turnedOff {
+            do {
+                try await installedPackTracker.remove(packID: record.packID)
+                AppLogger.shared.log("🔧 [Bootstrap] Recorded \(record.packID) as off, like its rules")
+            } catch {
+                AppLogger.shared.warn("⚠️ [Bootstrap] Could not record \(record.packID) as off: \(error.localizedDescription)")
+            }
         }
     }
 
