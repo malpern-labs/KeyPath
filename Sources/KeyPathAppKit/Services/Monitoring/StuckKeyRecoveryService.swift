@@ -178,7 +178,7 @@ final class StuckKeyRecoveryService {
         lines.append("session_id: \(snapshot.tracker.sessionID.map(String.init) ?? "none")")
         lines.append("")
 
-        lines.append(contentsOf: runtimeEvidenceLines(snapshot.worker))
+        lines.append(contentsOf: runtimeEvidenceLines(snapshot.worker, namesKeys: snapshot.namesKeys))
 
         // CPU starvation is the leading trigger for the VHID disconnects
         // behind stuck keys (MAL-57); record load so incidents can confirm or
@@ -204,7 +204,7 @@ final class StuckKeyRecoveryService {
     /// The session worker's last report attached to a snapshot, if it ever wrote one.
     typealias WorkerEvidence = (report: SessionRuntimeReport, current: Bool)?
 
-    nonisolated static func runtimeEvidenceLines(_ worker: WorkerEvidence) -> [String] {
+    nonisolated static func runtimeEvidenceLines(_ worker: WorkerEvidence, namesKeys: Bool) -> [String] {
         var lines: [String] = []
         lines.append("=== Session Worker ===")
         guard let worker else {
@@ -224,7 +224,9 @@ final class StuckKeyRecoveryService {
         lines.append("tap_active: \(report.tapActive)")
         lines.append("accessibility: \(report.accessibility) input_access: \(report.effectiveInputAccess)")
         lines.append("input_count: \(report.inputCount) output_count: \(report.outputCount)")
-        lines.append("held_output_usages: \(report.heldOutputUsages.isEmpty ? "none" : report.heldOutputUsages.map(String.init).joined(separator: ","))")
+        let held = report.heldOutputUsages
+        lines.append("held_output_usages: " + (held.isEmpty ? "none"
+                : namesKeys ? held.map(String.init).joined(separator: ",") : "\(held.count) held"))
         lines.append("managed_caps: \(report.managedCapsGeneration == nil ? "no" : "yes")")
         lines.append("")
         return lines

@@ -148,13 +148,13 @@ extension KeyboardVisualizationViewModel {
         for mod in mods {
             activeOneShotModifiers.insert(mod)
         }
-        AppLogger.shared.debug("⚡ [KeyboardViz] One-shot activated: \(modifiers) → active: \(activeOneShotModifiers)")
+        AppLogger.shared.pressedKey("⚡ [KeyboardViz] One-shot activated: \(modifiers) → active: \(activeOneShotModifiers)")
     }
 
     /// Clear one-shot modifiers (called after next key press)
     func clearOneShotModifiers() {
         guard !activeOneShotModifiers.isEmpty else { return }
-        AppLogger.shared.debug("⚡ [KeyboardViz] Clearing one-shot modifiers: \(activeOneShotModifiers)")
+        AppLogger.shared.pressedKey("⚡ [KeyboardViz] Clearing one-shot modifiers: \(activeOneShotModifiers)")
         activeOneShotModifiers.removeAll()
     }
 

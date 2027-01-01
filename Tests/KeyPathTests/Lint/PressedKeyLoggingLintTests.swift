@@ -19,11 +19,13 @@ final class PressedKeyLoggingLintTests: XCTestCase {
         "Sources/KeyPathAppKit/UI/KeyboardVisualization/KeyboardVisualizationViewModel+TCP.swift",
         "Sources/KeyPathAppKit/UI/Overlay/LiveKeyboardOverlayController+LayerState.swift",
     ]
+    /// Recording a shortcut passes through all of these, saved or not.
+    private static let mapper = "Sources/KeyPathAppKit/UI/Mapper"
     /// Interpolations that carry a pressed key or an engine frame.
     /// Any interpolation whose expression names a key (`key`, `keys`, `keyName`,
     /// `keyPress.baseKey`, `pressedKeyCodes`, ...) or a raw engine `line`.
     private static let keyInterpolation = try! NSRegularExpression(
-        pattern: #"\\\([^)]*([kK]ey|\bline\b)[^)]*\)|\.make\w*(Key|Autorepeat)\w*Log\("#
+        pattern: #"\\\([^)]*([kK]ey|\bline\b|[iI]nput(Kanata|Seq|Label)|output(Kanata|Label|String)|origInput|[mM]odifiers|refusal|(?<=\()input\b)[^)]*\)|\.make\w*(Key|Autorepeat)\w*Log\("#
     )
     /// A comment on the line before marks a key that comes from the config, not a press.
     private static let configMarker = "not a key press"
@@ -42,7 +44,7 @@ final class PressedKeyLoggingLintTests: XCTestCase {
             let range = NSRange(line.startIndex..., in: line)
             // A length (`key.utf8.count`) says nothing about which key it was.
             let namesAKey = keyInterpolation.matches(in: line, range: range).contains { match in
-                Range(match.range, in: line).map { !line[$0].contains(".count") } ?? false
+                Range(match.range, in: line).map { !line[$0].contains(".count") && !line[$0].contains("!= nil") } ?? false
             }
             guard let call = currentCall, namesAKey else {
                 if line.trimmingCharacters(in: .whitespaces).hasSuffix(")") { currentCall = nil }
@@ -56,7 +58,9 @@ final class PressedKeyLoggingLintTests: XCTestCase {
 
     func testKeyPressLogsNeedDebugLogging() throws {
         var problems: [String] = []
-        for file in Self.files {
+        let mapper = try FileManager.default.contentsOfDirectory(atPath: LintScanner.path(Self.mapper)).filter { $0.hasSuffix(".swift") }
+        XCTAssertFalse(mapper.isEmpty)
+        for file in Self.files + mapper.map({ "\(Self.mapper)/\($0)" }) {
             let source = try String(contentsOf: LintScanner.path(file), encoding: .utf8)
             problems += Self.violations(in: source).map { "\(file):\($0)" }
         }

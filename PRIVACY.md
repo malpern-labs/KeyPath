@@ -51,6 +51,9 @@ KeyPath needs **Accessibility** permission to read and remap keys.
   as an app you open. Review a log before sharing it.
 - Versions 1.7.1 and earlier could also name a key that was held down when
   remapping stopped responding, or one you recorded for a shortcut.
+- While remapping runs, KeyPath keeps a small private file of the keys currently
+  held down, so it can release them if remapping stops. It is deleted when
+  remapping stops; a crash can leave the last one behind.
 - If you turn on Activity Insights, usage statistics (shortcuts used, app
   switches, actions) are stored encrypted. It does not store typed text.
 

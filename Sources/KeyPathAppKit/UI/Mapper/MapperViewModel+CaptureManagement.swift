@@ -390,7 +390,7 @@ extension MapperViewModel {
                 originalSystemActionIdentifier = nil
                 originalURL = nil
                 originalShiftedOutputKey = nil
-                AppLogger.shared.log("🔍 [MapperViewModel] Key \(keyCode) is app launch: \(appInfo.name)")
+                AppLogger.shared.pressedKey("🔍 [MapperViewModel] Key \(keyCode) is app launch: \(appInfo.name)")
             } else if let url = info.urlIdentifier {
                 selectedURL = url
                 outputLabel = extractDomain(from: url)
@@ -399,7 +399,7 @@ extension MapperViewModel {
                 originalAppIdentifier = nil
                 originalSystemActionIdentifier = nil
                 originalShiftedOutputKey = nil
-                AppLogger.shared.log("🔍 [MapperViewModel] Key \(keyCode) is URL: \(url)")
+                AppLogger.shared.pressedKey("🔍 [MapperViewModel] Key \(keyCode) is URL: \(url)")
             } else if let systemId = info.systemActionIdentifier,
                       let systemAction = SystemActionInfo.find(byOutput: systemId) ?? SystemActionInfo.find(byOutput: info.displayLabel)
             {
@@ -410,7 +410,7 @@ extension MapperViewModel {
                 originalAppIdentifier = nil
                 originalURL = nil
                 originalShiftedOutputKey = nil
-                AppLogger.shared.log("🔍 [MapperViewModel] Key \(keyCode) is system action: \(systemAction.name)")
+                AppLogger.shared.pressedKey("🔍 [MapperViewModel] Key \(keyCode) is system action: \(systemAction.name)")
             } else if let outputKey = info.outputKey {
                 outputLabel = formatKeyForDisplay(outputKey)
                 outputSequence = KeySequence(
@@ -441,7 +441,7 @@ extension MapperViewModel {
             originalLayer = mapping.layer
             currentLayer = mapping.layer
 
-            AppLogger.shared.log("🔍 [MapperViewModel] Key \(keyCode) maps to: \(outputLabel) in layer \(currentLayer)")
+            AppLogger.shared.pressedKey("🔍 [MapperViewModel] Key \(keyCode) maps to: \(outputLabel) in layer \(currentLayer)")
         } else {
             // No mapping found - default to key maps to itself
             outputLabel = formatKeyForDisplay(inputKey)

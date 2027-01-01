@@ -34,7 +34,7 @@ extension MapperViewModel {
         kanataManager: RuntimeCoordinator
     ) async -> Bool {
         let action: KeyAction = outputAction.contains("(") ? .rawKanata(outputAction) : .keystroke(key: outputAction)
-        AppLogger.shared.log("🎯 [MapperViewModel] Saving app-specific mapping: \(inputKey) → \(outputAction) [only in \(appCondition.displayName)]")
+        AppLogger.shared.pressedKey("🎯 [MapperViewModel] Saving app-specific mapping: \(inputKey) → \(outputAction) [only in \(appCondition.displayName)]")
 
         do {
             try await kanataManager.mutateAppKeymaps { keymaps in

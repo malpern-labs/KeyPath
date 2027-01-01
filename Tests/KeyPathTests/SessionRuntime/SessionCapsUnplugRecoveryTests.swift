@@ -280,7 +280,7 @@ final class SessionCapsUnplugRecoveryTests: XCTestCase {
         for count: UInt64 in [0, 7] {
             let report = SessionRuntimeReport(nonce: UUID().uuidString, pid: 4242, uid: 501, state: .running, accessibility: true,
                                               effectiveInputAccess: true, tapActive: true, inputCount: count, outputCount: count)
-            let lines = StuckKeyRecoveryService.runtimeEvidenceLines((report, true))
+            let lines = StuckKeyRecoveryService.runtimeEvidenceLines((report, true), namesKeys: true)
             XCTAssertTrue(lines.contains("tap_active: true"))
             XCTAssertTrue(lines.contains("per_keyboard_delivery: unknown (session counters are aggregate)"))
         }
@@ -290,16 +290,18 @@ final class SessionCapsUnplugRecoveryTests: XCTestCase {
         let report = SessionRuntimeReport(nonce: "n", pid: 4242, uid: 501, state: .failed, accessibility: true,
                                           effectiveInputAccess: true, tapActive: false, inputCount: 7, outputCount: 5, failure: "output-queue-overrun",
                                           heldOutputUsages: [4, 225])
-        let lines = StuckKeyRecoveryService.runtimeEvidenceLines((report, false))
+        let lines = StuckKeyRecoveryService.runtimeEvidenceLines((report, false), namesKeys: true)
         XCTAssertTrue(lines.contains("=== Session Worker ==="))
         XCTAssertTrue(lines.contains("state: failed"))
         XCTAssertTrue(lines.contains("worker_pid: 4242"))
         XCTAssertTrue(lines.contains("report_current: false"))
         XCTAssertTrue(lines.contains("held_output_usages: 4,225"))
+        let unnamed = StuckKeyRecoveryService.runtimeEvidenceLines((report, false), namesKeys: false)
+        XCTAssertTrue(unnamed.contains("held_output_usages: 2 held"), "a code says which key was held")
         XCTAssertTrue(lines.contains("failure: output-queue-overrun"))
         XCTAssertFalse(lines.contains { $0.contains("Kanata Stderr") || $0.contains("Kanata Stdout") })
 
-        let none = StuckKeyRecoveryService.runtimeEvidenceLines(nil)
+        let none = StuckKeyRecoveryService.runtimeEvidenceLines(nil, namesKeys: true)
         XCTAssertTrue(none.contains { $0.contains("no worker report") })
         XCTAssertFalse(none.contains { $0.contains("Kanata Stderr") })
     }

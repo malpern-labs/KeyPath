@@ -71,7 +71,7 @@ extension MapperViewModel {
            !hasDeviceCondition,
            let refusal = identityRefusal(input: inputKey, kanataManager: kanataManager)
         {
-            AppLogger.shared.log("🚫 [MapperViewModel] Save declined: '\(inputKey)' maps to itself")
+            AppLogger.shared.pressedKey("🚫 [MapperViewModel] Save declined: '\(inputKey)' maps to itself")
             statusMessage = refusal
             statusIsError = true
             return
@@ -88,7 +88,8 @@ extension MapperViewModel {
                laterTapActions: tapDanceSteps.map(\.action)
            )
         {
-            AppLogger.shared.log("🚫 [MapperViewModel] Save declined: \(refusal)")
+            AppLogger.shared.log("🚫 [MapperViewModel] Save declined")
+            AppLogger.shared.pressedKey("🚫 [MapperViewModel] Save declined: \(refusal)")
             statusMessage = refusal
             statusIsError = true
             return
@@ -111,9 +112,10 @@ extension MapperViewModel {
             if success {
                 showTransientStatus(String(localized: "✓ Saved"))
                 SoundPlayer.shared.playSuccessSound()
-                AppLogger.shared.log("✅ [MapperViewModel] Saved app-specific mapping: \(inputSeq.displayString) → \(outputKanata) [only in \(appCondition.displayName)]")
+                AppLogger.shared.pressedKey("✅ [MapperViewModel] Saved app-specific mapping: \(inputSeq.displayString) → \(outputKanata) [only in \(appCondition.displayName)]")
             } else {
-                AppLogger.shared.log("🚫 [MapperViewModel] App-specific save failed: \(inputKanata) → \(outputKanata) for \(appCondition.bundleIdentifier)")
+                AppLogger.shared.log("🚫 [MapperViewModel] App-specific save failed for \(appCondition.bundleIdentifier)")
+                AppLogger.shared.pressedKey("🚫 [MapperViewModel] App-specific save failed: \(inputKanata) → \(outputKanata) for \(appCondition.bundleIdentifier)")
                 statusMessage = String(localized: "Failed to save app-specific rule")
                 statusIsError = true
             }
@@ -152,7 +154,7 @@ extension MapperViewModel {
                 timeout: advancedBehavior.comboTimeout
             )
             customRule.behavior = .chord(chord)
-            AppLogger.shared.log("💾 [MapperViewModel] Adding chord behavior: keys=\(allKeys), output='\(chord.outputString)'")
+            AppLogger.shared.pressedKey("💾 [MapperViewModel] Adding chord behavior: keys=\(allKeys), output='\(chord.outputString)'")
         } else if !holdAction.isEmpty {
             let dualRole = DualRoleBehavior(
                 tapAction: KanataBehaviorRenderer.parseActionString(outputKanata),
@@ -164,7 +166,7 @@ extension MapperViewModel {
                 customTapKeys: holdBehavior == .customKeys ? customTapKeysText.split(separator: " ").map(String.init) : []
             )
             customRule.behavior = .dualRole(dualRole)
-            AppLogger.shared.log("💾 [MapperViewModel] Adding dualRole behavior: tap='\(outputKanata)', hold='\(holdAction)'")
+            AppLogger.shared.pressedKey("💾 [MapperViewModel] Adding dualRole behavior: tap='\(outputKanata)', hold='\(holdAction)'")
         } else if !doubleTapAction.isEmpty || tapDanceSteps.contains(where: { !$0.action.isEmpty }) {
             var steps = [
                 TapDanceStep(label: String(localized: "Single tap"), action: KanataBehaviorRenderer.parseActionString(outputKanata)),
@@ -200,12 +202,13 @@ extension MapperViewModel {
         if let refusal = review.refusal {
             statusMessage = refusal
             statusIsError = true
-            AppLogger.shared.log("🚫 [MapperViewModel] Admission refused '\(inputKanata)' → '\(outputKanata)': \(refusal)")
+            AppLogger.shared.log("🚫 [MapperViewModel] Admission refused the rule")
+            AppLogger.shared.pressedKey("🚫 [MapperViewModel] Admission refused '\(inputKanata)' → '\(outputKanata)': \(refusal)")
             isSaving = false
             return
         }
 
-        AppLogger.shared.log("💾 [MapperViewModel] Saving '\(inputKanata)' → '\(outputKanata)' [layer: \(currentLayer)]")
+        AppLogger.shared.pressedKey("💾 [MapperViewModel] Saving '\(inputKanata)' → '\(outputKanata)' [layer: \(currentLayer)]")
         let ruleBefore = storedRule(kanataManager: kanataManager)
         let editedKey = inputKeyCode
         let editedLayer = currentLayer
@@ -247,11 +250,12 @@ extension MapperViewModel {
             } else {
                 showSaved(String(localized: "✓ Saved"), offering: tryIt)
             }
-            AppLogger.shared.log("✅ [MapperViewModel] Saved mapping: \(inputSeq.displayString) → \(outputKanata) [layer: \(currentLayer)] (ruleID: \(customRule.id))")
+            AppLogger.shared.pressedKey("✅ [MapperViewModel] Saved mapping: \(inputSeq.displayString) → \(outputKanata) [layer: \(currentLayer)] (ruleID: \(customRule.id))")
         } else {
             statusMessage = String(localized: "Rule save failed — config could not be applied")
             statusIsError = true
-            AppLogger.shared.error("❌ [MapperViewModel] saveCustomRule returned false for input='\(inputKanata)', output='\(outputKanata)'")
+            AppLogger.shared.error("❌ [MapperViewModel] saveCustomRule returned false")
+            AppLogger.shared.pressedKey("❌ [MapperViewModel] saveCustomRule returned false for input='\(inputKanata)', output='\(outputKanata)'")
         }
 
         isSaving = false
@@ -325,7 +329,7 @@ extension MapperViewModel {
                 let probeRule = manager.makeCustomRule(input: inputKanata, output: "xx", layer: layerFromString(currentLayer))
                 Task {
                     await manager.removeCustomRule(withID: probeRule.id)
-                    AppLogger.shared.log("🧹 [MapperViewModel] Deleted rule by input \(inputKanata) (id: \(probeRule.id))")
+                    AppLogger.shared.pressedKey("🧹 [MapperViewModel] Deleted rule by input \(inputKanata) (id: \(probeRule.id))")
                 }
             }
         }
@@ -369,7 +373,7 @@ extension MapperViewModel {
             applyShiftedOutputPreset(originalShiftedOutputKey)
 
             statusMessage = nil
-            AppLogger.shared.log("🧹 [MapperViewModel] Reset to original key: \(origInput) → \(origOutput)")
+            AppLogger.shared.pressedKey("🧹 [MapperViewModel] Reset to original key: \(origInput) → \(origOutput)")
         } else {
             // No context - reset to default
             reset()
@@ -405,13 +409,13 @@ extension MapperViewModel {
                 }
                 lastSavedRuleID = nil
             } else if let inputKanata = currentInputKanataString() {
-                AppLogger.shared.log("🧹 [MapperViewModel] revertToKeystroke: no lastSavedRuleID, probing by input='\(inputKanata)'")
+                AppLogger.shared.pressedKey("🧹 [MapperViewModel] revertToKeystroke: no lastSavedRuleID, probing by input='\(inputKanata)'")
                 let probeRule = manager.makeCustomRule(input: inputKanata, output: "xx", layer: layerFromString(currentLayer))
                 AppLogger.shared.log("🧹 [MapperViewModel] revertToKeystroke: probeRule.id=\(probeRule.id)")
                 Task {
                     await manager.removeCustomRule(withID: probeRule.id)
                     NotificationCenter.default.post(name: .kanataConfigChanged, object: nil)
-                    AppLogger.shared.log("🧹 [MapperViewModel] Reverted to keystroke, deleted rule by input \(inputKanata)")
+                    AppLogger.shared.pressedKey("🧹 [MapperViewModel] Reverted to keystroke, deleted rule by input \(inputKanata)")
                 }
             } else {
                 AppLogger.shared.log("⚠️ [MapperViewModel] revertToKeystroke: no lastSavedRuleID and currentInputKanataString() is nil")
@@ -519,7 +523,7 @@ extension MapperViewModel {
         outputSequence = nil // Clear any key sequence output
 
         AppLogger.shared.log("📱 [MapperViewModel] Selected app: \(appInfo.name) (\(appInfo.bundleIdentifier ?? "no bundle ID"))")
-        AppLogger.shared.log("📱 [MapperViewModel] kanataOutput will be: \(appInfo.kanataOutput)")
+        AppLogger.shared.pressedKey("📱 [MapperViewModel] kanataOutput will be: \(appInfo.kanataOutput)")
 
         // Auto-save if input is already set
         if let manager = kanataManager, inputSequence != nil {
@@ -528,7 +532,8 @@ extension MapperViewModel {
                 await saveAppLaunchMapping(kanataManager: manager)
             }
         } else {
-            AppLogger.shared.log("📱 [MapperViewModel] Waiting for input to be recorded (inputSequence=\(inputSequence?.displayString ?? "nil"), manager=\(kanataManager != nil ? "set" : "nil"))")
+            AppLogger.shared
+                .pressedKey("📱 [MapperViewModel] Waiting for input to be recorded (inputSequence=\(inputSequence?.displayString ?? "nil"), manager=\(kanataManager != nil ? "set" : "nil"))")
         }
     }
 }
