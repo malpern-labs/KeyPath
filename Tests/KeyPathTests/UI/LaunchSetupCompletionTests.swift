@@ -7,11 +7,18 @@ import XCTest
 @MainActor
 final class LaunchSetupCompletionTests: XCTestCase {
     func testPendingRuntimeRecoveryCountsAsCompletedSetup() {
-        XCTAssertTrue(AppDelegate.initialSetupComplete(runtimeReady: false, runtimeRecoveryPending: true))
+        XCTAssertTrue(AppDelegate.initialSetupComplete(runtimeReady: false, runtimeRecoveryPending: true, stoppedOnPurpose: false))
     }
 
     func testReadyRuntimeCompletesSetupAndStoppedRuntimeDoesNot() {
-        XCTAssertTrue(AppDelegate.initialSetupComplete(runtimeReady: true, runtimeRecoveryPending: false))
-        XCTAssertFalse(AppDelegate.initialSetupComplete(runtimeReady: false, runtimeRecoveryPending: false))
+        XCTAssertTrue(AppDelegate.initialSetupComplete(runtimeReady: true, runtimeRecoveryPending: false, stoppedOnPurpose: false))
+        XCTAssertFalse(AppDelegate.initialSetupComplete(runtimeReady: false, runtimeRecoveryPending: false, stoppedOnPurpose: false))
+    }
+
+    /// Reopening KeyPath while it was off opened setup and hid the on-screen keyboard.
+    func testKeyPathTurnedOffOrPausedIsStillSetUp() {
+        XCTAssertTrue(AppDelegate.initialSetupComplete(
+            runtimeReady: false, runtimeRecoveryPending: false, stoppedOnPurpose: true
+        ))
     }
 }
