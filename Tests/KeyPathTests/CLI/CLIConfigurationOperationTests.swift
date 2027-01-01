@@ -23,6 +23,55 @@ final class CLIConfigurationOperationTests: KeyPathTestCase {
         }
     }
 
+    /// Saving first changed a file that recovery then refused, which blocked every later save.
+    func testCollectionCommandsFinishAnInterruptedSaveFirst() async throws {
+        try await withDirectory { directory in
+            let store = RuleCollectionStore(fileURL: directory.appendingPathComponent("RuleCollections.json"))
+            let rules = CustomRulesStore(fileURL: directory.appendingPathComponent("CustomRules.json"))
+            try await store.saveCollections([])
+            try await rules.saveRules([])
+            let files = [
+                "config": directory.appendingPathComponent("keypath.kbd"),
+                "collections": directory.appendingPathComponent("RuleCollections.json"),
+                "customRules": directory.appendingPathComponent("CustomRules.json"),
+                "deviceTargetingManifest": directory.appendingPathComponent("keypath-device-targeting.manifest")
+            ]
+            try Data("(defcfg)".utf8).write(to: XCTUnwrap(files["config"]))
+            try Data().write(to: XCTUnwrap(files["deviceTargetingManifest"]))
+            let contents = try files.mapValues { try Data(contentsOf: $0) }
+            _ = try RecoverableRuleWrite.stage(files: files, contents: contents, directory: directory, scope: .rules)
+            let journal = RecoverableRuleWrite.journalURL(directory, scope: .rules)
+
+            // Without recovery the save is refused.
+            do {
+                try await CLIConfigurationOperation.run(configDirectory: directory.path) {
+                    _ = try await $0.collections.createLayer(name: "too_early")
+                }
+                XCTFail("Saved over an interrupted save")
+            } catch is InterruptedSaveError {}
+            do {
+                try await CLIConfigurationOperation.run(configDirectory: directory.path) {
+                    _ = try await $0.rules.addSimpleRemap(input: "f13", output: "f14")
+                }
+                XCTFail("Saved over an interrupted save")
+            } catch is InterruptedSaveError {}
+            XCTAssertTrue(FileManager.default.fileExists(atPath: journal.path))
+
+            let suite = "cli-operation-\(UUID().uuidString)"
+            defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+            try await CLIConfigurationOperation.edit(configDirectory: directory.path, config: {
+                ConfigFacade(configDirectory: directory.path, ruleCollectionLoader: { [] }, customRuleLoader: { [] },
+                             preferenceDefaults: UserDefaults(suiteName: suite), reloadHandler: { true }, operation: $0)
+            }) {
+                _ = try await $0.collections.createLayer(name: "kept")
+            }
+            XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
+            let layers = await CollectionsFacade(store: store).listDefinedLayers()
+            XCTAssertTrue(layers.contains("kept"))
+            XCTAssertFalse(layers.contains("too_early"))
+        }
+    }
+
     func testPreviewReadsDeviceSelectionFromItsOwnConfigurationDirectory() async throws {
         try await withDirectory { directory in
             let metadata = directory.appendingPathComponent("DeviceSelection.json")

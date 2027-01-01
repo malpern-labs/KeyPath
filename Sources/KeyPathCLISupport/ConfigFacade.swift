@@ -293,14 +293,8 @@ public struct ConfigFacade: Sendable {
 
     private func requireNoPendingRecovery(in scopes: [RecoverableRuleWrite.Scope], _ message: String) throws {
         let directory = URL(fileURLWithPath: configDirectory, isDirectory: true)
-        for scope in scopes {
-            let journal = RecoverableRuleWrite.journalURL(directory, scope: scope)
-            var metadata = stat()
-            // lstat also catches dangling journal symlinks. An unreadable path must
-            // not be interpreted as proof that no recovery is pending.
-            if lstat(journal.path, &metadata) == 0 || errno != ENOENT {
-                throw Self.error(message)
-            }
+        if scopes.contains(where: { RecoverableRuleWrite.isInterrupted($0, in: directory) }) {
+            throw Self.error(message)
         }
     }
 

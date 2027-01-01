@@ -671,21 +671,40 @@ extension RuleCollectionsManager {
     func editLauncherConfiguration(
         _ edit: @escaping @MainActor @Sendable (inout LauncherGridConfig) -> Void
     ) async -> Bool {
-        await withRuleMutation(failure: false) { [self] permit in
-            guard await recoverAndSnapshotRuleState(mutationPermit: permit) != nil else { return false }
+        await changeLauncher(edit) != nil
+    }
+
+    /// Add launcher shortcuts from a Karabiner import.
+    /// - Returns: what the person should know went wrong, or nil if every shortcut was added.
+    func importLaunchers(_ shortcuts: [LauncherMapping]) async -> String? {
+        guard !shortcuts.isEmpty else { return nil }
+        guard let leftOut = await changeLauncher({ $0.addImported(shortcuts) }) else {
+            return String(localized: "Launcher mappings were not imported.")
+        }
+        guard !leftOut.isEmpty else { return nil }
+        let names = leftOut.map { "\($0.key.uppercased()) (\($0.action.displayName))" }.formatted(.list(type: .and))
+        return String(localized: "These launcher keys are already used, so they were left as they are: \(names)")
+    }
+
+    /// - Returns: what `edit` returned, or nil if the change was not saved.
+    private func changeLauncher<Result: Sendable>(
+        _ edit: @escaping @MainActor @Sendable (inout LauncherGridConfig) -> Result
+    ) async -> Result? {
+        await withRuleMutation(failure: nil) { [self] permit in
+            guard await recoverAndSnapshotRuleState(mutationPermit: permit) != nil else { return nil }
             let id = RuleCollectionIdentifier.launcher
             guard var candidate = ruleCollections.first(where: { $0.id == id })
                 ?? RuleCollectionCatalog().defaultCollections().first(where: { $0.id == id }),
                 var config = candidate.configuration.launcherGridConfig
-            else { return false }
+            else { return nil }
             let previous = config
-            edit(&config)
-            guard config != previous else { return true }
+            let result = edit(&config)
+            guard config != previous else { return result }
             candidate.configuration.updateLauncherGridConfig(config)
             let applied = await applyProposedCollectionWithPrerequisites(candidate, mutationPermit: permit)
-            guard applied != nil else { return false }
+            guard applied != nil else { return nil }
             await warmLauncherIconCache(for: config)
-            return true
+            return result
         }
     }
 

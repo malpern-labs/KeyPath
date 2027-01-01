@@ -62,6 +62,11 @@ public struct PackCollectionSnapshot: Codable, Equatable, Sendable {
         try? FileManager.default.removeItem(at: snapshotURL(for: packID, configDirectory: configDirectory))
     }
 
+    /// Where the settings that packs replaced are kept, in this version and older ones.
+    package static func locations(in configDirectory: URL) -> [URL] {
+        [snapshotsDirectory(in: configDirectory), legacyVallackURL(in: configDirectory)]
+    }
+
     // MARK: - Legacy Vallack Migration
 
     private static func legacyVallackURL(in configDirectory: URL) -> URL {

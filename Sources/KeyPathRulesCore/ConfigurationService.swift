@@ -533,17 +533,19 @@ public final class ConfigurationService {
         }
     }
 
+    /// The defaults are already saved, so a file that can't be moved doesn't fail the reset.
+    private func setAsideAfterReset(_ urls: [URL]) {
+        do {
+            for url in urls where FileManager.default.fileExists(atPath: url.path) {
+                try RecoverableRuleWrite.setAside(url)
+            }
+        } catch { AppLogger.shared.log("⚠️ [Reset] Could not set aside a file: \(error.localizedDescription)") }
+    }
+
     /// Rename app shortcuts or keyboard choices that cannot be read: every rule
     /// save reads them, so damage there would refuse each save after a reset.
     /// The reset is already saved, so a file that cannot be renamed is only logged.
     private func setAsideDamagedGenerationInputs() async {
-        func setAside(_ urls: [URL]) {
-            do {
-                for url in urls where FileManager.default.fileExists(atPath: url.path) {
-                    try RecoverableRuleWrite.setAside(url)
-                }
-            } catch { AppLogger.shared.log("⚠️ [Reset] Could not set aside a damaged file: \(error.localizedDescription)") }
-        }
         let directory = URL(fileURLWithPath: configDirectory)
         let appKeymapStore = AppKeymapStore(fileURL: directory.appendingPathComponent("AppKeymaps.json"))
         do { _ = try await appKeymapStore.loadForMutation() }
@@ -551,12 +553,12 @@ public final class ConfigurationService {
             // The include is generated from the shortcuts. Left behind, it no longer
             // matches them and every app shortcut save is refused. Move it first, so
             // the damaged file is still there for another reset if this one stops.
-            await setAside([directory.appendingPathComponent("keypath-apps.kbd"), appKeymapStore.persistenceURL])
+            await setAsideAfterReset([directory.appendingPathComponent("keypath-apps.kbd"), appKeymapStore.persistenceURL])
             await AppKeymapStore.shared.invalidateCache()
         }
         do { _ = try await deviceSelectionStore.loadForMutation() }
         catch {
-            await setAside([deviceSelectionStore.persistenceURL])
+            await setAsideAfterReset([deviceSelectionStore.persistenceURL])
             await deviceSelectionStore.publishSelectionsToCache([])
         }
     }
@@ -637,6 +639,10 @@ public final class ConfigurationService {
             recordManagedConfigFingerprint(content)
             // Only now: the previous configuration may include the app shortcuts.
             await setAsideDamagedGenerationInputs()
+            // Every pack is off, so the settings they replaced belong to the old setup.
+            for url in PackCollectionSnapshot.locations(in: directory) {
+                setAsideAfterReset([url])
+            }
             await installedPackTracker.publishCommittedUpdate(packUpdate)
         }
     }

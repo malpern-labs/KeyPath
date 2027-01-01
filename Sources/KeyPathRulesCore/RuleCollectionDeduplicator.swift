@@ -9,8 +9,11 @@ package enum RuleCollectionDeduplicator {
     /// Deduplicates collections by removing duplicate input keys.
     /// - First collection to claim an input key (per layer) wins
     /// - Custom rules come before preset collections, so they take priority
+    ///
+    /// The result is saved, so a key that turns on a layer is never removed here. Two
+    /// collections may share one; each needs its own for when the other is turned off.
+    /// The config generator writes a shared one once.
     package static func dedupe(_ collections: [RuleCollection]) -> [RuleCollection] {
-        var seenActivators: Set<ActivatorKey> = []
         // Track seen input keys per layer across ALL enabled collections
         var seenInputKeys: Set<InputKey> = []
 
@@ -21,19 +24,6 @@ package enum RuleCollectionDeduplicator {
             // They don't claim keys and don't need their mappings filtered
             guard collection.isEnabled else {
                 return deduped
-            }
-
-            // Dedupe activators (existing logic)
-            if let activator = collection.momentaryActivator {
-                let key = ActivatorKey(
-                    input: KanataKeyConverter.convertToKanataKey(activator.input),
-                    layer: activator.targetLayer
-                )
-                if seenActivators.contains(key) {
-                    deduped.momentaryActivator = nil
-                } else {
-                    seenActivators.insert(key)
-                }
             }
 
             // Dedupe mappings - remove any mapping whose input key was already claimed
@@ -85,11 +75,6 @@ package enum RuleCollectionDeduplicator {
         }
 
         return unique
-    }
-
-    private struct ActivatorKey: Hashable {
-        let input: String
-        let layer: RuleCollectionLayer
     }
 
     /// Key for tracking which input keys have been claimed (across collections)

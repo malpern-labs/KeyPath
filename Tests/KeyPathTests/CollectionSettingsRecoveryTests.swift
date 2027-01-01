@@ -55,6 +55,46 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
         XCTAssertEqual(viewModel.refusedEdits, 1)
     }
 
+    /// Turning off one collection must not strand another that uses the same layer key.
+    func testALayerKeepsItsKeyWhenTheCollectionSharingItIsTurnedOff() async throws {
+        let shared = ["f17", "f18"].map {
+            RuleCollection(
+                name: $0, summary: "", category: .custom, mappings: [KeyMapping(input: $0, action: .keystroke(key: "a"))],
+                targetLayer: .custom("work"), momentaryActivator: MomentaryActivator(input: "f16", targetLayer: .custom("work"))
+            )
+        }
+        for collection in shared {
+            let added = await manager.addCollection(collection)
+            XCTAssertTrue(added)
+        }
+        await manager.toggleCollection(id: shared[0].id, isEnabled: false)
+        let saved = try await manager.ruleCollectionStore.loadForMutation().first { $0.id == shared[1].id }
+        XCTAssertEqual(saved?.momentaryActivator, shared[1].momentaryActivator)
+        let config = try String(contentsOf: directory.appendingPathComponent("keypath.kbd"), encoding: .utf8)
+        XCTAssertTrue(config.contains("layer_work_f16"))
+    }
+
+    func testImportedLaunchersLeaveUsedKeysAloneAndSaySo() async {
+        let launcher = { [manager] in
+            manager?.ruleCollections.first { $0.id == RuleCollectionIdentifier.launcher }?.configuration.launcherGridConfig?.mappings ?? []
+        }
+        let kept = LauncherMapping(key: "semicolon", action: .openURL("kept.example"), isEnabled: false)
+        let prepared = await manager.editLauncherConfiguration { $0.mappings = [kept] }
+        XCTAssertTrue(prepared)
+        let clash = LauncherMapping(key: ";", action: .openURL("clash.example"))
+        let new = LauncherMapping(key: "q", action: .openURL("new.example"))
+        let twin = LauncherMapping(key: "Q", action: .openURL("twin.example"))
+
+        let problem = await manager.importLaunchers([clash, new, twin])
+        XCTAssertEqual(launcher(), [kept, new])
+        XCTAssertTrue(problem?.contains("clash.example") == true && problem?.contains("twin.example") == true, problem ?? "nil")
+
+        // Importing the same shortcut again is not a problem, and adds nothing.
+        let again = await manager.importLaunchers([new])
+        XCTAssertNil(again)
+        XCTAssertEqual(launcher(), [kept, new])
+    }
+
     private func persistFixture() async throws {
         try await manager.configurationService.saveRuleState(ruleCollections: manager.ruleCollections, customRules: manager.customRules,
                                                              collectionStore: manager.ruleCollectionStore, customStore: manager.customRulesStore)

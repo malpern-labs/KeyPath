@@ -250,23 +250,6 @@ final class MultiCollectionConflictTests: XCTestCase {
         XCTAssertEqual(deduped[2].mappings.count, 0, "Third enabled loses to first")
     }
 
-    // MARK: - Deduplicator Activator Conflicts
-
-    func testDeduplicator_DuplicateActivatorRemoved() {
-        let a = collection(
-            name: "A", mappings: [("h", "left")], layer: .navigation,
-            activator: MomentaryActivator(input: "space", targetLayer: .navigation)
-        )
-        let b = collection(
-            name: "B", mappings: [("j", "down")], layer: .navigation,
-            activator: MomentaryActivator(input: "space", targetLayer: .navigation)
-        )
-
-        let deduped = RuleCollectionDeduplicator.dedupe([a, b])
-        XCTAssertNotNil(deduped[0].momentaryActivator, "First keeps activator")
-        XCTAssertNil(deduped[1].momentaryActivator, "Second's duplicate activator removed")
-    }
-
     // MARK: - Neovim Terminal Exclusion
 
     func testConflictInfo_NeovimTerminalNeverConflicts() throws {

@@ -39948,6 +39948,16 @@
         }
       }
     },
+    "These launcher keys are already used, so they were left as they are: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次のランチャーキーはすでに使われているため、変更しませんでした: %@"
+          }
+        }
+      }
+    },
     "These rules apply on every keyboard" : {
       "localizations" : {
         "ja" : {

@@ -1,8 +1,9 @@
 import ArgumentParser
 import Foundation
+import KeyPathCLISupport
 import KeyPathRulesCore
 
-struct LayerCreate: AsyncParsableCommand {
+struct LayerCreate: AsyncParsableCommand, Sendable {
     static let configuration = CommandConfiguration(
         commandName: "create",
         abstract: "Create a new layer (with an empty collection targeting it)"
@@ -14,7 +15,8 @@ struct LayerCreate: AsyncParsableCommand {
     var name: String
 
     mutating func run() async throws {
-        try await run(facade: CollectionsFacade())
+        let command = self
+        try await CLIConfigurationOperation.edit { try await command.run(facade: $0.collections) }
     }
 
     func run(facade: CollectionsFacade) async throws {

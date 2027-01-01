@@ -367,11 +367,8 @@ struct WizardKarabinerImportPage: View {
 
         // Launcher mappings only if the person kept them in the review list.
         let launchers = launchersToImport(result.launcherMappings)
-        if !launchers.isEmpty {
-            let manager = kanataManager.underlyingManager.ruleCollectionsManager
-            if await !(manager.editLauncherConfiguration { $0.mappings.append(contentsOf: launchers) }) {
-                errors.append(String(localized: "Launcher mappings were not imported."))
-            }
+        if let problem = await kanataManager.underlyingManager.ruleCollectionsManager.importLaunchers(launchers) {
+            errors.append(problem)
         }
 
         if !errors.isEmpty {
