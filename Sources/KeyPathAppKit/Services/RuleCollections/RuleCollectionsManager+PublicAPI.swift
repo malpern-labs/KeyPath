@@ -952,7 +952,7 @@ extension RuleCollectionsManager {
                 // Set back to itself: a leftover rule could clash with a pack later.
                 customRules.removeAll { $0.id == rule.id }
                 refreshLayerIndicatorState()
-            } else if await !updateCustomRuleInMemory(rule, autoResolveConflicts: true, mutationPermit: permit) {
+            } else if await !updateCustomRuleInMemory(rule, autoResolveConflicts: true, keepsRestOfPack: true, mutationPermit: permit) {
                 return .failed
             }
             let result = await commitRuleMutationResult(snapshot: before, mutationPermit: permit)
@@ -1029,7 +1029,8 @@ extension RuleCollectionsManager {
 
     /// Prepare the intended rule state under admission. Persistence belongs to the
     /// caller so the mapper can retain its transaction through runtime recovery.
-    func updateCustomRuleInMemory(_ rule: CustomRule, autoResolveConflicts: Bool = false,
+    /// With `keepsRestOfPack`, a pack that can leave out one key gives up only this one.
+    func updateCustomRuleInMemory(_ rule: CustomRule, autoResolveConflicts: Bool = false, keepsRestOfPack: Bool = false,
                                   mutationPermit: ConfigurationOperationGate.Permit) async -> Bool
     {
         await withRuleMutation(using: mutationPermit, failure: false) { [self] _ in
@@ -1040,7 +1041,9 @@ extension RuleCollectionsManager {
                     AppLogger.shared.log(
                         "🔄 [CustomRules] Auto-resolving conflict: \(rule.displayTitle) wins over \(conflict.displayName) on \(conflict.keys)"
                     )
-                    await disableConflicting(conflict.source, regenerate: false)
+                    if !(keepsRestOfPack && leaveOutKey(of: rule, from: conflict.source)) {
+                        await disableConflicting(conflict.source, regenerate: false)
+                    }
                 } else {
                     let context = RuleConflictContext(
                         newRule: .customRule(rule),

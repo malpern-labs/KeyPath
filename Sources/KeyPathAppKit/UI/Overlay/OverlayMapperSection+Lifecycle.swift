@@ -77,10 +77,12 @@ extension OverlayMapperSection {
             if isAnyRecordingActive {
                 cancelAllRecording()
             }
+            if case .waiting = mapperStep { go(to: .start) }
         }
 
         let withInputChange = withExit.onChange(of: viewModel.inputKeyCode) { _, newKeyCode in
             onKeySelected?(newKeyCode)
+            go(to: .start)
             selectedBehaviorSlot = .tap
             selectedTapOutputMode = .default
             selectedTapCount = 1
@@ -103,6 +105,7 @@ extension OverlayMapperSection {
             NotificationCenter.default.publisher(for: .openMapperAppConditionPicker)
         ) { _ in
             guard !shouldShowHealthGate else { return }
+            go(to: .moreChoices)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
                 isAppConditionPickerOpen = true
             }
@@ -118,7 +121,12 @@ extension OverlayMapperSection {
         // Saving again when their recording flag changes races the same rule creation.
         // Hold and multi-tap save on a finished capture only. Watching their recording
         // flags instead saved cancelled captures and missed Triple Tap.
-        let withBehaviorAutoSave = withSetAppCondition.onChange(of: viewModel.committedBehaviorCaptures) { _, _ in
+        let withCaptureEnd = withSetAppCondition.onChange(of: isAnyRecordingActive) { _, isRecording in
+            guard !isRecording, case .waiting = mapperStep else { return }
+            go(to: .start)
+        }
+
+        let withBehaviorAutoSave = withCaptureEnd.onChange(of: viewModel.committedBehaviorCaptures) { _, _ in
             guard !shouldShowHealthGate else { return }
             // An app-only rule holds a replacement and nothing else.
             guard viewModel.selectedAppCondition == nil else {
@@ -301,6 +309,8 @@ extension OverlayMapperSection {
               let outputKey = userInfo["outputKey"] as? String
         else { return }
 
+        if answerWaiting(withClicked: inputKey) { return }
+
         viewModel.setLayer(userInfo["layer"] as? String ?? editingLayer)
         let appId = userInfo["appIdentifier"] as? String
         let systemId = userInfo["systemActionIdentifier"] as? String
@@ -335,6 +345,8 @@ extension OverlayMapperSection {
                 displayName: displayName,
                 icon: appIcon(bundleIdentifier: bundleId)
             )
+            // Selecting another key goes back to the first view, so open this after it.
+            Task { go(to: .moreChoices) }
         }
     }
 
@@ -350,6 +362,7 @@ extension OverlayMapperSection {
             icon: appIcon(bundleIdentifier: bundleId)
         )
         viewModel.resetForNewMapping()
+        Task { go(to: .moreChoices) }
     }
 
     private func appIcon(bundleIdentifier: String) -> NSImage {

@@ -156,7 +156,7 @@ extension MapperViewModel {
             customRule.behavior = .chord(chord)
             AppLogger.shared.pressedKey("💾 [MapperViewModel] Adding chord behavior: keys=\(allKeys), output='\(chord.outputString)'")
         } else if !holdAction.isEmpty {
-            let dualRole = DualRoleBehavior(
+            var dualRole = DualRoleBehavior(
                 tapAction: KanataBehaviorRenderer.parseActionString(outputKanata),
                 holdAction: KanataBehaviorRenderer.parseActionString(holdAction),
                 tapTimeout: tapTimeout,
@@ -165,6 +165,12 @@ extension MapperViewModel {
                 quickTap: holdBehavior == .quickTap,
                 customTapKeys: holdBehavior == .customKeys ? customTapKeysText.split(separator: " ").map(String.init) : []
             )
+            // A pack's key keeps the pack's timing and same-hand protection.
+            if var pack = packDualRole {
+                pack.tapAction = dualRole.tapAction
+                pack.holdAction = dualRole.holdAction
+                dualRole = pack
+            }
             customRule.behavior = .dualRole(dualRole)
             AppLogger.shared.pressedKey("💾 [MapperViewModel] Adding dualRole behavior: tap='\(outputKanata)', hold='\(holdAction)'")
         } else if !doubleTapAction.isEmpty || tapDanceSteps.contains(where: { !$0.action.isEmpty }) {

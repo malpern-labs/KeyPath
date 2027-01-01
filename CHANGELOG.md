@@ -14,6 +14,15 @@ Versioning once public release tags are established.
   and is off until you turn it on. It replaces Verbose Logging, which no longer
   did anything.
 
+### Changed
+
+- **The Mapper starts from the key.** Choose a key and it asks what you want the key
+  to do, or says what it does now, such as "When tapped A, when held Left Shift". Click
+  a part to change it, or turn it off. Everything else is under More choices.
+- **Changing one key of a pack leaves the rest of the pack on**, for packs that can
+  leave a key out, such as Home Row Mods. Before, the whole pack turned off. Changing
+  only what the key does when tapped keeps what it does when held, and its timing.
+
 ### Fixed
 
 - **Logs no longer name keys you pressed** unless Debug Logging is on. A report

@@ -33,6 +33,7 @@ final class KeyNameComparisonLintTests: XCTestCase {
         "Sources/KeyPathRulesCore/CapsWord.swift": (1, "one of KeyPath's own shortcuts"),
         "Sources/KeyPathRulesCore/ConfigurationService.swift": (1, "must match the alias in the app rules file"),
         "Sources/KeyPathRulesCore/KanataConfiguration+BlockBuilders.swift": (3, "hyper is not a key"),
+        "Sources/KeyPathRulesCore/KeyAnswer.swift": (1, "hyper is not a key"),
         "Sources/KeyPathRulesCore/KarabinerConverterService.swift": (1, "both names come from one conversion"),
         "Sources/KeyPathRulesCore/RuleBook.swift": (1, "chooses between two names of one key"),
         "Sources/KeyPathRulesCore/RuleCollectionCatalog.swift": (1, "asks whether a saved picker still has KeyPath's own key")

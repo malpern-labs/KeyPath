@@ -298,6 +298,8 @@ class MapperViewModel {
     /// State saved before starting output recording (for restore on cancel)
     @ObservationIgnored var savedOutputLabel: String?
     @ObservationIgnored var savedOutputSequence: KeySequence?
+    /// The tap and hold of a pack's key whose tap or hold is being changed.
+    @ObservationIgnored var packDualRole: DualRoleBehavior?
     @ObservationIgnored var savedShiftedOutputLabel: String?
     @ObservationIgnored var savedShiftedOutputSequence: KeySequence?
     @ObservationIgnored var savedSelectedApp: AppLaunchInfo?

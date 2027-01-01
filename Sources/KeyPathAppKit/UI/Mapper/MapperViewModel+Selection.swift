@@ -80,6 +80,7 @@ extension MapperViewModel {
         if !isRefresh { stopRecording() }
         if keyCode != inputKeyCode, advancedBehavior.isAnyRecording { stopAllRecording() }
         lastSavedRuleID = nil
+        if !isRefresh { packDualRole = nil }
 
         inputKeyCode = keyCode
         self.inputLabel = formatKeyForDisplay(inputLabel)
@@ -185,7 +186,11 @@ extension MapperViewModel {
             AppLogger.shared.pressedKey("📖 [MapperViewModel] No existing behavior for input '\(inputKey)'")
             return
         }
+        load(behavior, for: inputKey)
+    }
 
+    /// Show a saved behavior in the editor.
+    func load(_ behavior: MappingBehavior, for inputKey: String) {
         switch behavior {
         case let .dualRole(dualRole):
             advancedBehavior.holdAction = dualRole.holdActionString

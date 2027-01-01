@@ -129,6 +129,21 @@ extension RuleCollectionsManager {
         }
     }
 
+    /// Give a rule its key by taking only that key out of the pack that had it.
+    func leaveOutKey(of rule: CustomRule, from source: RuleConflictInfo.Source) -> Bool {
+        guard case let .collection(collection) = source,
+              let index = ruleCollections.firstIndex(where: { $0.id == collection.id }),
+              let configuration = ruleCollections[index].configuration.leavingOut(rule.input) else { return false }
+        let original = ruleCollections[index].configuration
+        ruleCollections[index].configuration = configuration
+        // The pack may also open a layer with this key, which leaving it out does not change.
+        if let left = conflictInfo(for: rule), case let .collection(other) = left.source, other.id == collection.id {
+            ruleCollections[index].configuration = original
+            return false
+        }
+        return true
+    }
+
     /// Disable a conflicting rule source (collection or custom rule)
     ///
     /// When `regenerate` is false, this only updates in-memory state so callers can

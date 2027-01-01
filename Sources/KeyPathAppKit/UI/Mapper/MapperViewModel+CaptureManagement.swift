@@ -271,7 +271,8 @@ extension MapperViewModel {
         startCapture(target: .input)
     }
 
-    func startOutputRecording() {
+    /// With `single`, the first key or shortcut is saved at once instead of waiting for more.
+    func startOutputRecording(single: Bool = false) {
         // Save current output state before recording (for restore on cancel)
         savedOutputLabel = outputLabel
         savedOutputSequence = outputSequence
@@ -284,9 +285,9 @@ extension MapperViewModel {
         // Clear system action/app so keycap shows recording state
         selectedSystemAction = nil
         selectedApp = nil
-        statusMessage = String(localized: "Press keys (sequence supported)")
+        statusMessage = single ? nil : String(localized: "Press keys (sequence supported)")
         statusIsError = false
-        startCapture(target: .output)
+        startCapture(target: .output, single: single)
     }
 
     func startShiftedOutputRecording() {
@@ -307,7 +308,7 @@ extension MapperViewModel {
         startCapture(target: .shiftedOutput)
     }
 
-    func startCapture(target: CaptureTarget) {
+    func startCapture(target: CaptureTarget, single: Bool = false) {
         // Create keyboard capture if needed
         if keyboardCapture == nil {
             keyboardCapture = KeyboardCapture()
@@ -347,6 +348,11 @@ extension MapperViewModel {
                     viewModel.shiftedOutputLabel = sequence.displayString
                 } else {
                     viewModel.applyCapturedOutput(sequence)
+                }
+                if single {
+                    // A cancel can arrive before this does.
+                    if viewModel.isRecordingOutput { viewModel.finalizeCapture() }
+                    return
                 }
 
                 // Reset finalize timer - wait for more keys

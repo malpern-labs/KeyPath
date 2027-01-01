@@ -51,14 +51,14 @@ extension MapperViewModel {
 
     /// Put the key's saved Hold or multi-tap back on a rule rebuilt for a new tap.
     func keepAddedBehavior(in rule: inout CustomRule, kanataManager: RuntimeCoordinator) {
-        guard selectedDeviceCondition == nil, let stored = storedRule(kanataManager: kanataManager) else { return }
+        guard selectedDeviceCondition == nil, let stored = storedRule(kanataManager: kanataManager), stored.isEnabled else { return }
         rule.behavior = stored.behavior?.replacingTap(with: KanataBehaviorRenderer.parseActionString(rule.action.kanataOutput))
     }
 
     /// What a single tap sends now. Editing another row passes the saved tap
     /// through untouched: the editor cannot show every kind of tap action.
     func tapOutput(keepingStoredTap: Bool, kanataManager: RuntimeCoordinator) -> String? {
-        if keepingStoredTap, let stored = storedRule(kanataManager: kanataManager), stored.deviceOverrides?.isEmpty != false {
+        if keepingStoredTap, let stored = storedRule(kanataManager: kanataManager), stored.isEnabled, stored.deviceOverrides?.isEmpty != false {
             return (stored.behavior?.tapAction ?? stored.action).kanataOutput
         }
         if let outputSequence {
@@ -138,6 +138,28 @@ extension MapperViewModel {
         advancedBehavior.comboKeys = []
         advancedBehavior.comboOutput = ""
         loadBehaviorFromExistingRule(kanataManager: kanataManager)
+    }
+
+    /// Start a change from what the key does now: nothing, the person's rule, or a pack's
+    /// tap and hold, so that changing one part keeps the other.
+    func startChange(from answer: KeyAnswer?, kanataManager: RuntimeCoordinator) {
+        stopRecording()
+        stopAllRecording()
+        EditorBehavior().apply(to: advancedBehavior)
+        advancedBehavior.macroBehavior = nil
+        advancedBehavior.comboKeys = []
+        advancedBehavior.comboOutput = ""
+        packDualRole = nil
+        switch answer?.source {
+        case nil:
+            clearShiftedOutput()
+        case .rule:
+            loadBehaviorFromExistingRule(kanataManager: kanataManager)
+        case .collection:
+            guard let behavior = answer?.behavior else { return }
+            load(behavior, for: currentInputKanataString() ?? "")
+            if case let .dualRole(dualRole) = behavior { packDualRole = dualRole }
+        }
     }
 
     static var laterTapRefusal: String {

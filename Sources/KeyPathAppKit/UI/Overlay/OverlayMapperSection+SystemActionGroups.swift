@@ -65,7 +65,8 @@ extension OverlayMapperSection {
             // Always open at the root list; the selected type is shown with a
             // checkmark there, and a predictable entry point avoids surprising
             // the user with a deep page on reopen.
-            viewModel.outputPickerPage = .root
+            viewModel.outputPickerPage = outputPickerStartPage
+            outputPickerStartPage = .root
             viewModel.launchAppSearchText = ""
             loadKnownApps()
         }
