@@ -16,6 +16,9 @@ Versioning once public release tags are established.
 
 ### Fixed
 
+- **Turning on a pack that conflicts with several rules asks about each one.** It asked
+  only about the first, then could leave the pack off. If you keep any of them, nothing
+  changes.
 - **Logs no longer name keys you pressed** unless Debug Logging is on. A report
   about a stuck key named the keys that were held, and recording a shortcut wrote
   its keys to the log even if you didn't save it.

@@ -129,6 +129,45 @@ extension RuleCollectionsManager {
         }
     }
 
+    enum ConflictOutcome {
+        case settled, unanswered, keptExisting
+    }
+
+    /// Settle everything that conflicts with a rule or pack about to be turned on, in memory.
+    /// Each conflict is asked about, or the new one wins. The caller saves. Nothing stays
+    /// turned off unless everything that can be turned off settles it: a clash with the
+    /// Leader key is left for the save, which explains it.
+    func settleConflicts(of new: RuleConflictInfo.Source, ignoring ids: Set<UUID> = [], newWins: Bool = false) async -> ConflictOutcome {
+        let before = snapshotRuleState()
+        while let conflict = conflictInfo(for: new, ignoring: ids) {
+            if !newWins {
+                let context = RuleConflictContext(newRule: new, existingRule: conflict.source, conflictingKeys: conflict.keys)
+                let choice = await onConflictResolution?(context)
+                guard choice == .keepNew else {
+                    ruleCollections = before.collections
+                    customRules = before.customRules
+                    return choice == nil ? .unanswered : .keptExisting
+                }
+            }
+            guard conflict.source.canBeDisabled else {
+                ruleCollections = before.collections
+                customRules = before.customRules
+                break
+            }
+            AppLogger.shared.log("🔄 [RuleCollections] \(conflict.displayName) gives way on \(conflict.keys)")
+            await disableConflicting(conflict.source, regenerate: false)
+        }
+        return .settled
+    }
+
+    private func conflictInfo(for new: RuleConflictInfo.Source, ignoring ids: Set<UUID>) -> RuleConflictInfo? {
+        switch new {
+        case let .collection(collection): conflictInfo(for: collection, ignoringCollectionIDs: ids)
+        case let .customRule(rule): conflictInfo(for: rule)
+        case .named: nil
+        }
+    }
+
     /// Disable a conflicting rule source (collection or custom rule)
     ///
     /// When `regenerate` is false, this only updates in-memory state so callers can

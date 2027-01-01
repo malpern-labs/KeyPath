@@ -398,7 +398,7 @@ public struct PacksFacade: Sendable {
 
     /// Turn a collection on or off with the same checks as its switch in the app.
     @MainActor
-    public func setCollection(nameOrId: String, enabled: Bool, resolving: CLIPackResolution = []) async throws -> String? {
+    public func setCollection(nameOrId: String, enabled: Bool, resolving: CLIPackResolution = []) async throws -> CLICollectionSwitch? {
         try await withPackOperation { manager, permit in
             try await loadPackSources(into: manager)
             guard let index = try RuleCollectionLookup.index(nameOrId: nameOrId, in: manager.ruleCollections) else { return nil }
@@ -406,10 +406,11 @@ public struct PacksFacade: Sendable {
             if let owner = await installedPackTracker.packManagingCollection(collection.id) {
                 throw PackManagedCollectionError(collectionName: collection.name, packName: owner.packName, packID: owner.packID)
             }
+            var turnedOff: [String] = []
             if collection.isEnabled != enabled {
-                try await apply(collection, enabled: enabled, resolving: resolving, manager: manager, permit: permit)
+                turnedOff = try await apply(collection, enabled: enabled, resolving: resolving, manager: manager, permit: permit)
             }
-            return collection.name
+            return CLICollectionSwitch(name: collection.name, turnedOff: turnedOff)
         }
     }
 
@@ -539,10 +540,12 @@ public struct PacksFacade: Sendable {
         guard result.success else { throw CLIPackSaveFailed(message: result.error?.localizedDescription) }
     }
 
-    @MainActor
+    /// - Returns: The names of the other collections and rules this turned off.
+    @MainActor @discardableResult
     private func apply(_ proposed: RuleCollection, enabled: Bool, resolving: CLIPackResolution,
-                       manager: RuleCollectionsManager, permit: ConfigurationOperationGate.Permit) async throws
+                       manager: RuleCollectionsManager, permit: ConfigurationOperationGate.Permit) async throws -> [String]
     {
+        let before = manager.snapshotRuleState()
         let questions = Questions(resolving: resolving)
         questions.answer(for: manager)
         var replaced: Set<UUID> = []
@@ -561,8 +564,11 @@ public struct PacksFacade: Sendable {
             id: proposed.id, isEnabled: enabled, bypassOwnershipCheck: true, proposed: proposed,
             additionalCollectionIDsToDisable: replaced, packRecord: record, mutationPermit: permit
         )
-        guard !result.success else { return }
-        throw questions.problem ?? CLIPackSaveFailed(message: result.error?.localizedDescription)
+        guard result.success else { throw questions.problem ?? CLIPackSaveFailed(message: result.error?.localizedDescription) }
+        let collectionsOn = Set(manager.ruleCollections.filter(\.isEnabled).map(\.id))
+        let rulesOn = Set(manager.customRules.filter(\.isEnabled).map(\.id))
+        return before.collections.filter { $0.isEnabled && $0.id != proposed.id && !collectionsOn.contains($0.id) }.map(\.name)
+            + before.customRules.filter { $0.isEnabled && !rulesOn.contains($0.id) }.map(\.displayTitle)
     }
 
     /// Answers the app's questions from the command's flags, and remembers the
@@ -699,6 +705,12 @@ public struct PacksFacade: Sendable {
 }
 
 // MARK: - Pack CLI Types
+
+/// A collection that a command turned on or off, and what it turned off to do so.
+public struct CLICollectionSwitch: Equatable, Sendable {
+    public let name: String
+    public let turnedOff: [String]
+}
 
 /// What a command may decide for the person, from its flags. Nothing by default.
 public struct CLIPackResolution: OptionSet, Sendable {
