@@ -46,6 +46,12 @@ final class MapperKanataFormatTests: XCTestCase {
         XCTAssertEqual(KeyMappingFormatter.toKanataFormat(seq), "del")
     }
 
+    /// Capture names Backspace after its keycap.
+    func testSpecialKeyMapping_TheDeleteKeyIsBackspace() {
+        let seq = makeSequence(keys: [KeyPress(baseKey: "delete", modifiers: .option, keyCode: 51)])
+        XCTAssertEqual(KeyMappingFormatter.toKanataFormat(seq), "A-bspc")
+    }
+
     // MARK: - Modifier Formatting
 
     func testControlModifier() {

@@ -54,7 +54,8 @@ extension OverlayMapperSection {
         }
         // The drawer may have opened, or a key been chosen, while KeyPath was off or starting.
         .onChange(of: shouldShowHealthGate) { _, isGated in
-            guard !isGated else { return }
+            // There is no way to cancel a capture that is out of sight.
+            guard !isGated else { return viewModel.stopKeyCapture() }
             if !isConnected {
                 connect()
             } else if let pending = MapperDrawerSelectionRequest.take() {

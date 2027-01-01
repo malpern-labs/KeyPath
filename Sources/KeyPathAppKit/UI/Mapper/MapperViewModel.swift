@@ -38,6 +38,8 @@ class MapperViewModel {
     private var statusDismissTask: Task<Void, Never>?
     /// The message that stays until it is answered, if one was shown.
     private var lastingStatus: String?
+    /// The save of a recording that has ended, which reads the editor while it runs.
+    @ObservationIgnored var autosave: Task<Void, Never>?
     /// Undoes the change just saved, until the message about it takes it. Set by the
     /// overlay, which owns the undo history.
     @ObservationIgnored var undoLastRemap: PendingUndo?

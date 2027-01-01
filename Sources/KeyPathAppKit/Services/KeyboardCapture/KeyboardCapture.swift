@@ -40,6 +40,9 @@ public class KeyboardCapture {
     @ObservationIgnored var pressedModifierKeyCodes: Set<Int64> = []
     /// A modifier was let go during this capture. Cleared when the capture stops.
     @ObservationIgnored var onModifierReleased: ((Int64) -> Void)?
+    /// Listen until stopped, however long the person takes, instead of ending a sequence
+    /// after a pause. Set before starting; cleared when the capture stops.
+    @ObservationIgnored var listensUntilStopped = false
 
     // Emergency stop sequence detection
     @ObservationIgnored var emergencyObserver: ObservingEventTap?
@@ -189,6 +192,7 @@ public class KeyboardCapture {
         captureCallback = nil
         sequenceCallback = nil
         onModifierReleased = nil
+        listensUntilStopped = false
         capturedKeys = []
         lastKeyTime = nil
 
@@ -526,6 +530,7 @@ public class KeyboardCapture {
 
             // Reset sequence timer
             sequenceTimer?.invalidate()
+            guard !listensUntilStopped else { return }
             sequenceTimer = Timer.scheduledTimer(withTimeInterval: sequenceTimeout, repeats: false) { [weak self] _ in
                 MainActor.assumeIsolated { self?.completeSequence() }
             }

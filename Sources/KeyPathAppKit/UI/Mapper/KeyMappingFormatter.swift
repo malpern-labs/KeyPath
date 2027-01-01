@@ -41,8 +41,10 @@ public enum KeyMappingFormatter {
         let keyStrings = sequence.keys.map { keyPress -> String in
             var result = keyPress.baseKey.lowercased()
 
-            // Handle special key names
-            if let mapped = keyNameMap[result] {
+            // Capture calls Backspace "delete", as the keycap does. Kanata's "delete" is Forward Delete.
+            if result == "delete", keyPress.keyCode == 51 {
+                result = "bspc"
+            } else if let mapped = keyNameMap[result] {
                 result = mapped
             }
 

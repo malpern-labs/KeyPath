@@ -144,16 +144,20 @@ extension OverlayMapperSection {
                 FlowLayout(spacing: 5) {
                     ForEach(Array(answer.parts.enumerated()), id: \.element.trigger) { index, part in
                         Text(KeyAnswerSentence.lead(part.trigger, isFirst: index == 0))
-                        Button { change(part.trigger) } label: {
-                            let action = Text(KeyAnswerSentence.action(part.action)).foregroundStyle(Color.accentColor).fontWeight(.medium)
-                                .underline(true, color: Color.accentColor.opacity(0.4))
-                            Text(verbatim: "\(action)\(index < answer.parts.count - 1 ? "," : "")")
+                        let canChange = answer.canChange(part.trigger)
+                        let action = Text(KeyAnswerSentence.action(part.action)).foregroundStyle(canChange ? Color.accentColor : .primary)
+                            .fontWeight(.medium).underline(canChange, color: Color.accentColor.opacity(0.4))
+                        let label = Text(verbatim: "\(action)\(index < answer.parts.count - 1 ? "," : "")")
+                        if canChange {
+                            Button { change(part.trigger) } label: { label }
+                                .buttonStyle(.plain)
+                                .help(String(localized: "Change this"))
+                                .accessibilityIdentifier("overlay-mapper-first-part-\(index)")
+                                .accessibilityLabel("\(KeyAnswerSentence.lead(part.trigger, isFirst: true)) \(KeyAnswerSentence.action(part.action))")
+                                .accessibilityHint(String(localized: "Change this"))
+                        } else {
+                            label
                         }
-                        .buttonStyle(.plain)
-                        .help(String(localized: "Change this"))
-                        .accessibilityIdentifier("overlay-mapper-first-part-\(index)")
-                        .accessibilityLabel("\(KeyAnswerSentence.lead(part.trigger, isFirst: true)) \(KeyAnswerSentence.action(part.action))")
-                        .accessibilityHint(String(localized: "Change this"))
                     }
                 }
                 .font(.system(size: 14))
@@ -211,8 +215,15 @@ extension OverlayMapperSection {
     /// The first view is about the key everywhere, so a choice of app or keyboard ends here.
     func leaveMoreChoices() {
         cancelAllRecording()
-        showWhatIsSaved()
-        go(to: .start)
+        // A recording that was just answered is still being saved, from what the editor holds.
+        let save = viewModel.autosave
+        let keyCode = viewModel.inputKeyCode
+        Task {
+            await save?.value
+            guard viewModel.inputKeyCode == keyCode, mapperStep == .moreChoices else { return }
+            showWhatIsSaved()
+            go(to: .start)
+        }
     }
 
     private func start(_ ask: KeyChange.Ask) {
@@ -231,7 +242,7 @@ extension OverlayMapperSection {
         case let .repeatedTap(count):
             openMoreChoices()
             selectBehavior(.multiTap(count))
-        case .withShift:
+        case .withShift, .withControl:
             openMoreChoices()
             selectedBehaviorSlot = .shift
         }

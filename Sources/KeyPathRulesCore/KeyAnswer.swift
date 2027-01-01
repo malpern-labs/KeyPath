@@ -7,6 +7,7 @@ package struct KeyAnswer: Equatable, Sendable {
         case hold
         case repeatedTap(Int)
         case withShift
+        case withControl
     }
 
     package struct Part: Equatable, Sendable {
@@ -42,6 +43,17 @@ package struct KeyAnswer: Equatable, Sendable {
     package let reach: Reach
     /// The rule does something else on some keyboards. The parts are for the others.
     package var dependsOnKeyboard = false
+
+    /// Whether this part can be changed without losing the others. A pack that opens a layer
+    /// needs its key for both tap and hold, and a pack's Shift and Control have no editor.
+    package func canChange(_ trigger: Trigger) -> Bool {
+        guard case .collection = source else { return true }
+        switch trigger {
+        case .withShift, .withControl: return false
+        case .tap: return behavior != nil || !parts.contains { $0.trigger == .hold }
+        case .hold, .repeatedTap: return true
+        }
+    }
 
     package static func parts(tap: KeyAction, behavior: MappingBehavior?) -> [Part] {
         switch behavior {
@@ -89,7 +101,11 @@ package extension SavedRules {
                 KanataKeyConverter.chordKeys(in: $0.input) == nil && KanataKeyConverter.isSameKey($0.input, input)
             }) else { continue }
             let reach = collection.configuration.leavingOut(input).map { KeyAnswer.Reach.key(in: collection.id, leaving: $0) }
-            return KeyAnswer(parts: KeyAnswer.parts(tap: mapping.action, behavior: mapping.behavior), behavior: mapping.behavior,
+            var parts = KeyAnswer.parts(tap: mapping.action, behavior: mapping.behavior)
+            for (trigger, output) in [(KeyAnswer.Trigger.withShift, mapping.shiftedOutput), (.withControl, mapping.ctrlOutput)] {
+                if let output, !output.isEmpty { parts.append(KeyAnswer.Part(trigger: trigger, action: .keystroke(key: output))) }
+            }
+            return KeyAnswer(parts: parts, behavior: mapping.behavior,
                              source: .collection(collection.id), reach: reach ?? .collection(collection.id))
         }
         return nil

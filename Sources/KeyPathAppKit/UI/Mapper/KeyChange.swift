@@ -58,7 +58,7 @@ struct KeyChange: Identifiable {
 extension MapperViewModel {
     /// Begin a change to the selected key. Any other change or capture ends.
     func startChange(_ ask: KeyChange.Ask, of answer: KeyAnswer?, key: String, layer: RuleCollectionLayer) {
-        guard !isSaving, answer?.dependsOnKeyboard != true else { return }
+        guard !isSaving, answer?.dependsOnKeyboard != true, answer?.canChange(ask == .hold ? .hold : .tap) != false else { return }
         stopRecording()
         stopAllRecording()
         dismissStatus()
@@ -89,9 +89,15 @@ extension MapperViewModel {
                 take(self, press)
             }
         }
+        capture.listensUntilStopped = true
         capture.startSequenceCapture(mode: .sequence) { [weak self] sequence in
             Task { @MainActor [weak self] in
                 guard let self, self.change?.id == change.id, let key = sequence.keys.last else { return }
+                // Recording could not start, and the "key" is the reason.
+                guard key.keyCode >= 0 else {
+                    cancelChange()
+                    return refuse(key.baseKey)
+                }
                 switch presses.pressed(key) {
                 case .wait: break
                 case .cancel: cancelChange()

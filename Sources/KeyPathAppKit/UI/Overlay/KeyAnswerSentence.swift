@@ -11,6 +11,7 @@ enum KeyAnswerSentence {
         case .repeatedTap(2): String(localized: "when tapped twice")
         case let .repeatedTap(count): String(localized: "when tapped \(count) times")
         case .withShift: String(localized: "with Shift")
+        case .withControl: String(localized: "with Control")
         }
     }
 

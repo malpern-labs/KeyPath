@@ -516,7 +516,7 @@ extension MapperViewModel {
             statusIsError = true
             return
         }
-        Task {
+        autosave = Task {
             if selectedURL != nil {
                 AppLogger.shared.log("🎯 [MapperViewModel] Calling saveURLMapping")
                 await saveURLMapping(kanataManager: manager)

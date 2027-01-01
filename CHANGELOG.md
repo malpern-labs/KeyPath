@@ -30,6 +30,8 @@ Versioning once public release tags are established.
   its keys to the log even if you didn't save it.
 - **A new key replaces what the key did before.** In the Mapper, recording a key for
   one that opened a website, folder or script could save the old action again.
+- **Recording the Delete key gives you Delete.** The Mapper saved Forward Delete
+  instead.
 - **Undo in the Mapper undoes the change its message is about**, once, even if you have
   changed something else since.
 - **A layer that has only your own rules shows up everywhere.** It was missing

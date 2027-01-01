@@ -347,6 +347,77 @@ final class MapperFirstViewTests: KeyPathTestCase {
         }
     }
 
+    /// The real capture ends a sequence after a pause. Here the person may take their time.
+    func testHoldingAModifierDoesNotEndTheWait() async throws {
+        try await withBridge {
+            try await start(with: [])
+            let (vm, _) = mapper(3, "f")
+            let capture = KeyboardCapture()
+            vm.keyboardCapture = capture
+            defer { capture.stopCapture() }
+            ask(.shortcut, "f", vm)
+            capture.processKeyPress(press("lmet", 55))
+            XCTAssertNil(capture.sequenceTimer, "nothing ends it but the person")
+            XCTAssertTrue(capture.isCapturing)
+            capture.processKeyPress(press("c", 8, .command))
+            try await settle { !manager.customRules.isEmpty && !vm.isSaving }
+            XCTAssertEqual(actions("f"), [.keystroke(key: "M-c")], vm.statusMessage ?? "")
+            XCTAssertFalse(capture.isCapturing)
+            XCTAssertFalse(capture.listensUntilStopped, "other recordings still end after a pause")
+        }
+    }
+
+    func testACaptureThatCannotStartSaysWhyAndSavesNothing() async throws {
+        try await withBridge {
+            try await start(with: [])
+            let (vm, capture) = mapper(3, "f")
+            ask(.key, "f", vm)
+            type(press("Couldn't start", -1), capture)
+            try await settle { vm.change == nil }
+            XCTAssertEqual(vm.statusMessage, "Couldn't start")
+            XCTAssertTrue(vm.statusIsError)
+            XCTAssertTrue(manager.customRules.isEmpty)
+        }
+    }
+
+    /// Back waits for this before it shows what is saved.
+    func testARecordingAnsweredJustBeforeLeavingIsSaved() async throws {
+        try await withBridge {
+            try await start(with: [mods])
+            let (vm, capture) = mapper(0, "a")
+            vm.showPack(answer("a"))
+            vm.toggleOutputRecording()
+            type(press("b", 11), capture)
+            try await settle { vm.outputSequence?.keys.first?.baseKey == "b" }
+            vm.stopRecording()
+            await vm.autosave?.value
+            XCTAssertEqual(actions("a")?.first, .keystroke(key: "b"), vm.statusMessage ?? "")
+            XCTAssertEqual(actions("a")?.count, 2, "the pack's hold stays")
+        }
+    }
+
+    /// Its tap cannot change without losing the layer, so the view does not offer it.
+    func testTheTapOfAKeyThatOpensALayerIsNotChangedAlone() async throws {
+        try await withBridge {
+            try await start(with: [RuleCollectionIdentifier.vimNavigation])
+            let activator = try XCTUnwrap(manager.ruleCollections.first?.momentaryActivator)
+            let shown = try XCTUnwrap(answer(activator.input))
+            XCTAssertEqual(shown.parts.map(\.trigger), [.tap, .hold])
+            XCTAssertFalse(shown.canChange(.tap))
+            XCTAssertTrue(shown.canChange(.hold))
+            let (vm, _) = mapper(49, "spc")
+            vm.startChange(.key, of: shown, key: activator.input, layer: .base)
+            XCTAssertNil(vm.change)
+        }
+    }
+
+    func testAPacksShiftIsShownButNotOffered() async throws {
+        try await start(with: [RuleCollectionIdentifier.vimNavigation])
+        let shown = try XCTUnwrap(answer("g", .navigation))
+        XCTAssertNotNil(shown.parts.first { $0.trigger == .withShift })
+        XCTAssertFalse(shown.canChange(.withShift))
+    }
+
     func testAKeyThatChangedMeanwhileIsNotOverwritten() async throws {
         try await withBridge {
             try await start(with: [])
