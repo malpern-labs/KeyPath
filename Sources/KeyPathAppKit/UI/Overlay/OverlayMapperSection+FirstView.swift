@@ -145,9 +145,11 @@ extension OverlayMapperSection {
                     ForEach(Array(answer.parts.enumerated()), id: \.element.trigger) { index, part in
                         Text(KeyAnswerSentence.lead(part.trigger, isFirst: index == 0))
                         let canChange = answer.canChange(part.trigger)
-                        let action = Text(KeyAnswerSentence.action(part.action)).foregroundStyle(canChange ? Color.accentColor : .primary)
-                            .fontWeight(.medium).underline(canChange, color: Color.accentColor.opacity(0.4))
-                        let label = Text(verbatim: "\(action)\(index < answer.parts.count - 1 ? "," : "")")
+                        let label = HStack(spacing: 0) {
+                            Text(KeyAnswerSentence.action(part.action)).foregroundStyle(canChange ? Color.accentColor : .primary)
+                                .fontWeight(.medium).underline(canChange, color: Color.accentColor.opacity(0.4))
+                            if index < answer.parts.count - 1 { Text(verbatim: ",") }
+                        }
                         if canChange {
                             Button { change(part.trigger) } label: { label }
                                 .buttonStyle(.plain)

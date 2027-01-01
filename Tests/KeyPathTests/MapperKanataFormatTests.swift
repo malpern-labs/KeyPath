@@ -1,5 +1,6 @@
 @testable import KeyPathAppKit
 import KeyPathCore
+@testable import KeyPathRulesCore
 import XCTest
 
 /// Tests for KeyMappingFormatter: KeySequence → kanata format conversion.
@@ -50,6 +51,21 @@ final class MapperKanataFormatTests: XCTestCase {
     func testSpecialKeyMapping_TheDeleteKeyIsBackspace() {
         let seq = makeSequence(keys: [KeyPress(baseKey: "delete", modifiers: .option, keyCode: 51)])
         XCTAssertEqual(KeyMappingFormatter.toKanataFormat(seq), "A-bspc")
+    }
+
+    /// Every key a recording can name must be saved as that same key.
+    @MainActor
+    func testEveryRecordedKeyIsSavedAsItself() {
+        let capture = KeyboardCapture()
+        var wrong: [String] = []
+        for code in Int64(0) ... 127 {
+            let name = capture.keyCodeToString(code)
+            guard name != "key\(code)" else { continue }
+            let saved = KeyMappingFormatter.toKanataFormat(makeSequence(keys: [KeyPress(baseKey: name, modifiers: [], keyCode: code)]))
+            let meant = KanataKeyCodeMap.keyCode(for: KanataKeyConverter.convertToKanataKey(saved))
+            if meant.map(Int64.init) != code { wrong.append("\(code) \(name) → \(saved) → \(meant.map(String.init) ?? "nothing")") }
+        }
+        XCTAssertEqual(wrong, [])
     }
 
     // MARK: - Modifier Formatting

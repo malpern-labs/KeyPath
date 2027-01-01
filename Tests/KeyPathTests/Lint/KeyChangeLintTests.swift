@@ -16,4 +16,17 @@ final class KeyChangeLintTests: XCTestCase {
             XCTAssertEqual(lines, [], "Put what the save needs in KeyChange.")
         }
     }
+
+    /// `Text(verbatim:)` takes plain text, so a styled `Text` inside it shows as "Text(storage: …".
+    func testStyledTextIsNeverPutInsideVerbatimText() throws {
+        let files = try LintScanner.swiftFiles(under: LintScanner.path("Sources"))
+        XCTAssertGreaterThan(files.count, 100)
+        for file in files {
+            let source = try String(contentsOf: file, encoding: .utf8)
+            for match in source.matches(of: /let (\w+) = Text\(/) {
+                let used = source.range(of: #"verbatim: "[^\n]*\\\(\#(match.1)\)"#, options: .regularExpression)
+                XCTAssertNil(used, "\(file.lastPathComponent): put \(match.1) beside the other text instead.")
+            }
+        }
+    }
 }

@@ -607,7 +607,7 @@ public class KeyboardCapture {
         }
     }
 
-    private func keyCodeToString(_ keyCode: Int64) -> String {
+    func keyCodeToString(_ keyCode: Int64) -> String {
         // Map common key codes to readable names
         let keyMap: [Int64: String] = [
             // Letters
