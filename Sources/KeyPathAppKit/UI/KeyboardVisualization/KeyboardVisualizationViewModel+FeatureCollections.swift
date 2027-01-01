@@ -7,7 +7,7 @@ extension KeyboardVisualizationViewModel {
     /// Load enabled states for optional feature collections (Typing Sounds)
     func loadFeatureCollectionStates() {
         Task { @MainActor in
-            let collections = await RuleCollectionStore.shared.loadCollections()
+            let collections = await SavedRules.load().collections
             isTypingSoundsEnabled = collections.first { $0.id == RuleCollectionIdentifier.typingSounds }?.isEnabled ?? false
             updateTapHoldIdleLabels(from: collections)
             notePacks(collections)
@@ -55,7 +55,7 @@ extension KeyboardVisualizationViewModel {
     func preloadAllIcons() {
         Task {
             // Load collections once for both preload methods
-            let collections = await RuleCollectionStore.shared.loadCollections()
+            let collections = await SavedRules.load().collections
 
             // Preload launcher grid icons (app icons and favicons)
             await IconResolverService.shared.preloadLauncherIcons()

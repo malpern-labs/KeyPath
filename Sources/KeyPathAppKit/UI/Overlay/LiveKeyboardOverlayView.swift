@@ -200,10 +200,8 @@ struct LiveKeyboardOverlayView: View {
         }
         let hasRuntimeIssue = runtimeIssue != nil
 
-        if !hasRuntimeIssue {
-            if let state = MainAppStateController.shared.validationState, state != .checking {
-                runtimeState.hasSeenHealthy = true
-            }
+        if !hasRuntimeIssue, let state = MainAppStateController.shared.validationState, state != .checking {
+            runtimeState.hasSeenHealthy = true
         }
 
         // Grace period: don't show alert within 10s of launch (service may bounce during startup/deploy)
@@ -246,8 +244,9 @@ struct LiveKeyboardOverlayView: View {
     private func refreshLayerPreviewConfig(installedPackIDs ids: Set<String>? = nil) async {
         let packIDs = ids ?? installedPackIDs
         let packConfig = PackZoneResolver.layerPreviewConfig(installedPackIDs: packIDs)
-        let capsConfig = await Self.capsLockLayerPreviewTargets()
-        let momentaryConfig = await Self.momentaryActivatorLayerPreviewTargets()
+        let collections = await SavedRules.load().enabledCollections
+        let capsConfig = Self.capsLockLayerPreviewTargets(collections)
+        let momentaryConfig = Self.momentaryActivatorLayerPreviewTargets(collections)
         let leaderConfig = await Self.leaderKeyPreviewTargets()
 
         await MainActor.run {
@@ -262,12 +261,9 @@ struct LiveKeyboardOverlayView: View {
 
     /// Detect whether Caps Lock holds Hyper and there's a hyper-linked layer to preview.
     /// Returns keyCode 57 (caps) → target layer name, or empty dict.
-    private static func capsLockLayerPreviewTargets() async -> [UInt16: String] {
-        let collections = await RuleCollectionStore.shared.loadCollections()
-
+    private static func capsLockLayerPreviewTargets(_ collections: [RuleCollection]) -> [UInt16: String] {
         let capsHoldsHyper = collections.contains { collection in
-            guard collection.isEnabled, collection.id == RuleCollectionIdentifier.capsLockRemap else { return false }
-            guard let config = collection.configuration.tapHoldPickerConfig else { return false }
+            guard collection.isEnabled, collection.id == RuleCollectionIdentifier.capsLockRemap, let config = collection.configuration.tapHoldPickerConfig else { return false }
             return config.selectedHoldOutput?.lowercased() == "hyper"
         }
         guard capsHoldsHyper else { return [:] }
@@ -285,16 +281,14 @@ struct LiveKeyboardOverlayView: View {
 
     /// Scan all enabled rule collections for momentary activators that map a physical
     /// key to a layer. Returns keyCode → target layer name for each one found.
-    private static func momentaryActivatorLayerPreviewTargets() async -> [UInt16: String] {
-        let collections = await RuleCollectionStore.shared.loadCollections()
+    private static func momentaryActivatorLayerPreviewTargets(_ collections: [RuleCollection]) -> [UInt16: String] {
         var result: [UInt16: String] = [:]
 
         for collection in collections {
             guard collection.isEnabled, let activator = collection.momentaryActivator else { continue }
             let input = activator.input.lowercased()
             // Skip virtual inputs (hyper, meh) — those are handled by capsLockLayerPreviewTargets
-            guard input != "hyper", input != "meh" else { continue }
-            guard let keyCode = KeyboardVisualizationViewModel.kanataNameToKeyCode(input) else { continue }
+            guard input != "hyper", input != "meh", let keyCode = KeyboardVisualizationViewModel.kanataNameToKeyCode(input) else { continue }
             result[keyCode] = activator.targetLayer.kanataName
         }
 
@@ -312,8 +306,7 @@ struct LiveKeyboardOverlayView: View {
         } else {
             .default
         }
-        guard pref.enabled else { return [:] }
-        guard let keyCode = KeyboardVisualizationViewModel.kanataNameToKeyCode(pref.key) else { return [:] }
+        guard pref.enabled, let keyCode = KeyboardVisualizationViewModel.kanataNameToKeyCode(pref.key) else { return [:] }
         return [keyCode: pref.targetLayer.kanataName]
     }
 

@@ -140,11 +140,7 @@ extension RulesTabView {
     }
 
     func availableHomeRowLayers(for _: RuleCollection) -> [String] {
-        let existingLayerNames = Set(
-            kanataManager.ruleCollections
-                .map(\.targetLayer.kanataName)
-                .filter { $0.lowercased() != "base" }
-        )
-        return Array(existingLayerNames).sorted()
+        SavedRules(collections: kanataManager.ruleCollections, customRules: kanataManager.customRules).allLayers
+            .subtracting([RuleCollectionLayer.base.kanataName]).sorted()
     }
 }

@@ -215,7 +215,7 @@ struct Completions: ParsableCommand {
                     CLIOutput.writeRaw(slug)
                 }
             case "collection":
-                let collections = await RuleCollectionStore.shared.listCollections()
+                let collections = await CollectionsFacade().loadRuleCollections()
                 for c in collections {
                     CLIOutput.writeRaw(c.name)
                 }
@@ -226,7 +226,7 @@ struct Completions: ParsableCommand {
                     CLIOutput.writeRaw(layer)
                 }
             case "rule":
-                let rules = await CustomRulesStore.shared.listRules()
+                let rules = await RulesFacade().listRules()
                 for rule in rules {
                     CLIOutput.writeRaw(rule.input)
                 }

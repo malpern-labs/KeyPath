@@ -22,10 +22,7 @@ extension LiveKeyboardOverlayView {
 
         Task {
             // Load the launcher config to pass to welcome dialog
-            let collections = await services.ruleCollectionStore.loadCollections()
-            if let launcherCollection = collections.first(where: { $0.id == RuleCollectionIdentifier.launcher }),
-               let config = launcherCollection.configuration.launcherGridConfig
-            {
+            if let config = await services.savedRules().launcher {
                 await MainActor.run {
                     pendingLauncherConfig = config
                     showLauncherWelcomeWindow()

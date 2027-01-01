@@ -12,7 +12,7 @@ struct CollectionList: AsyncParsableCommand {
 
     mutating func run() async throws {
         let ctx = globals.outputContext
-        let collections = await RuleCollectionStore.shared.listCollections()
+        let collections = await CollectionsFacade().loadRuleCollections()
 
         CLIOutput.write(collections, context: ctx) {
             if collections.isEmpty {

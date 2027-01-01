@@ -7,6 +7,13 @@ Versioning once public release tags are established.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A layer that has only your own rules shows up everywhere.** It was missing
+  from the on-screen keyboard's layer menu, the home row layer choices and the
+  names that Tab completes in Terminal. The on-screen keyboard's preview in
+  Settings now counts your own rules too.
+
 ### Command line: check your scripts
 
 - **`rule` commands act on one layer.** Add `--layer` to name it. `rule remove`

@@ -402,19 +402,7 @@ struct OverlayDragHeader: View {
 
     private func refreshAvailableLayers() {
         Task {
-            let collections = await services.ruleCollectionStore.loadCollections()
-            var layers = Set<String>(["base", "nav"])
-
-            // Add layers from enabled rule collections
-            for collection in collections where collection.isEnabled {
-                // Add the collection's target layer
-                layers.insert(collection.targetLayer.kanataName)
-
-                // Also add layer from momentary activator if present
-                if let activator = collection.momentaryActivator {
-                    layers.insert(activator.targetLayer.kanataName)
-                }
-            }
+            var layers = await services.savedRules().layersInUse
 
             // A Leader shortcut's temporary path is never a selectable layer.
             if !SequenceDefinition.isPathLayer(currentLayerName) {
