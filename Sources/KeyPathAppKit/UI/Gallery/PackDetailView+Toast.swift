@@ -2,19 +2,11 @@ import SwiftUI
 
 /// A delayed dismissal or a second press must never act on a newer change.
 struct PackUndoBanner {
-    enum Action: Equatable {
-        case uninstall
-        case reinstall(quickSettingValues: [String: Int])
-    }
-
     struct Entry: Identifiable {
         let id = UUID()
-        let action: Action
+        let change: PackChange
+        let expectsInstalled: Bool
         let note: String?
-
-        var expectsInstalled: Bool {
-            action == .uninstall
-        }
     }
 
     var current: Entry?
@@ -23,11 +15,10 @@ struct PackUndoBanner {
         if current?.id == id { current = nil }
     }
 
-    mutating func take(id: UUID, isInstalled: Bool) -> Action? {
+    mutating func take(id: UUID, isInstalled: Bool) -> PackChange? {
         guard let entry = current, entry.id == id else { return nil }
         current = nil
-        guard entry.expectsInstalled == isInstalled else { return nil }
-        return entry.action
+        return entry.expectsInstalled == isInstalled ? entry.change : nil
     }
 }
 

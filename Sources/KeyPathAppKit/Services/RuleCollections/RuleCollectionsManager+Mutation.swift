@@ -326,6 +326,7 @@ extension RuleCollectionsManager {
         if let change {
             installed.subtract(change.replacedPackIDs)
             if change.record == nil { installed.remove(change.packID) } else { installed.insert(change.packID) }
+            installed.formUnion(change.alsoRestored.map(\.packID))
         }
         let switchedOff = Set(installed.compactMap(PackRegistry.pack(id:)).flatMap { $0.managedDefaults.filter(\.disableOnInstall).map(\.collectionID) })
         let off = Set(ruleCollections.filter { !$0.isEnabled }.map(\.id))

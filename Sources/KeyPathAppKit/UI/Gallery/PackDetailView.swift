@@ -167,13 +167,17 @@ struct PackDetailView: View {
                     Task {
                         await install(
                             admission: admission,
-                            managedSettingDecisions: state.preview.managedSettingDecisions
+                            managedSettingDecisions: state.preview.managedSettingDecisions,
+                            following: state.following
                         )
                     }
                 },
                 onCancel: {
                     installPreview = nil
-                    Task { await refreshInstallState() }
+                    Task {
+                        await putBack(state.following)
+                        await refreshInstallState()
+                    }
                 }
             )
         }

@@ -21,7 +21,8 @@ extension PackDetailView {
     /// blocks; automatic resolutions become a one-line note afterwards.
     func install(
         skipFinalReload: Bool = false, admission: PackInstallAdmission = .checked,
-        managedSettingDecisions: [UUID: PackInstallPreview.ManagedSettingDecision] = [:]
+        managedSettingDecisions: [UUID: PackInstallPreview.ManagedSettingDecision] = [:],
+        following earlier: PackChange? = nil
     ) async {
         isWorking = true
         undoBanner.current = nil
@@ -30,25 +31,26 @@ extension PackDetailView {
         do {
             let manager = kanataManager.underlyingManager.ruleCollectionsManager
             let summary = await PackInstaller.shared.admissionPreview(for: pack, manager: manager).summaryLines
-            _ = try await PackInstaller.shared.install(
-                pack,
-                quickSettingValues: quickSettingValues,
-                manager: manager,
-                skipFinalReload: skipFinalReload,
-                admission: admission,
-                managedSettingDecisions: managedSettingDecisions
-            )
-            await refreshInstallState()
-            withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
-                undoBanner.current = .init(action: .uninstall, note: summary.first)
+            let change = try await PackInstaller.shared.recordingChange(to: pack.id, manager: manager) { [pack, quickSettingValues] permit in
+                _ = try await PackInstaller.shared.install(
+                    pack,
+                    quickSettingValues: quickSettingValues,
+                    manager: manager,
+                    skipFinalReload: skipFinalReload,
+                    mutationPermit: permit,
+                    admission: admission,
+                    managedSettingDecisions: managedSettingDecisions
+                )
             }
-        } catch is CancellationError {
             await refreshInstallState()
-        } catch let error as PackInstaller.InstallError {
+            offerUndo(of: change.following(earlier), turnedOn: true, note: summary.first)
+        } catch let PackInstaller.InstallError.needsReview(preview) {
             await refreshInstallState()
-            if case let .needsReview(preview) = error {
-                installPreview = PackInstallPreviewState(pack: pack, preview: preview)
-            } else if case let .mutuallyExclusive(conflicts) = error {
+            installPreview = PackInstallPreviewState(pack: pack, preview: preview, following: earlier)
+        } catch {
+            await putBack(earlier)
+            await refreshInstallState()
+            if case let PackInstaller.InstallError.mutuallyExclusive(conflicts) = error {
                 packConflict = PackConflictState(
                     packToInstall: pack,
                     conflictingPacks: conflicts
@@ -56,11 +58,22 @@ extension PackDetailView {
             } else {
                 showRefusal(error, unlessReportedSince: reported)
             }
-        } catch {
-            await refreshInstallState()
-            showRefusal(error, unlessReportedSince: reported)
         }
         isWorking = false
+    }
+
+    /// The packs turned off to make room come back when this one isn't turned on after all.
+    func putBack(_ replaced: PackChange?) async {
+        guard let replaced else { return }
+        let reported = kanataManager.ruleFailure
+        do {
+            let manager = kanataManager.underlyingManager.ruleCollectionsManager
+            if try await PackInstaller.shared.undo(replaced, manager: manager) == nil {
+                showTemporaryError(String(localized: "Could not undo this change. Your current rules were kept."))
+            }
+        } catch {
+            showRefusal(error, unlessReportedSince: reported)
+        }
     }
 
     func uninstall() async {
@@ -70,11 +83,38 @@ extension PackDetailView {
         let reported = kanataManager.ruleFailure
         do {
             let manager = kanataManager.underlyingManager.ruleCollectionsManager
-            let settings = quickSettingValues
-            try await PackInstaller.shared.uninstall(packID: pack.id, manager: manager)
+            let change = try await PackInstaller.shared.recordingChange(to: pack.id, manager: manager) { [pack] permit in
+                try await PackInstaller.shared.uninstall(packID: pack.id, manager: manager, mutationPermit: permit)
+            }
             await refreshInstallState()
-            withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
-                undoBanner.current = .init(action: .reinstall(quickSettingValues: settings), note: nil)
+            offerUndo(of: change, turnedOn: false)
+        } catch {
+            await refreshInstallState()
+            showRefusal(error, unlessReportedSince: reported)
+        }
+        isWorking = false
+    }
+
+    private func offerUndo(of change: PackChange, turnedOn: Bool, note: String? = nil) {
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
+            undoBanner.current = .init(change: change, expectsInstalled: turnedOn, note: note)
+        }
+    }
+
+    func undoChange(id: UUID) async {
+        guard !isWorking, managingPackName == nil,
+              let change = undoBanner.take(id: id, isInstalled: isInstalled) else { return }
+        isWorking = true
+        errorMessage = nil
+        let reported = kanataManager.ruleFailure
+        do {
+            let manager = kanataManager.underlyingManager.ruleCollectionsManager
+            let undone = try await PackInstaller.shared.undo(change, manager: manager)
+            await refreshInstallState()
+            if let undone {
+                offerUndo(of: undone, turnedOn: isInstalled)
+            } else {
+                showTemporaryError(String(localized: "Could not undo this change. Your current rules were kept."))
             }
         } catch {
             await refreshInstallState()
@@ -83,26 +123,16 @@ extension PackDetailView {
         isWorking = false
     }
 
-    func undoChange(id: UUID) async {
-        guard !isWorking, managingPackName == nil,
-              let action = undoBanner.take(id: id, isInstalled: isInstalled) else { return }
-        switch action {
-        case .uninstall:
-            await uninstall()
-        case let .reinstall(settings):
-            quickSettingValues = settings
-            await install()
-        }
-    }
-
     func resolveConflictAndInstall(_ conflict: PackConflictState) async {
         let manager = kanataManager.underlyingManager.ruleCollectionsManager
         let reported = kanataManager.ruleFailure
         do {
-            for conflicting in conflict.conflictingPacks {
-                try await PackInstaller.shared.uninstall(packID: conflicting.id, manager: manager)
+            let removal = try await PackInstaller.shared.recordingChange(to: pack.id, manager: manager) { permit in
+                for conflicting in conflict.conflictingPacks {
+                    try await PackInstaller.shared.uninstall(packID: conflicting.id, manager: manager, mutationPermit: permit)
+                }
             }
-            await install()
+            await install(following: removal)
         } catch {
             showRefusal(error, unlessReportedSince: reported)
         }

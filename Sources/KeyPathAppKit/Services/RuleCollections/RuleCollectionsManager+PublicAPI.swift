@@ -951,33 +951,52 @@ extension RuleCollectionsManager {
 
     func undoRemap(_ undo: RemapUndo) async -> Bool {
         await withRuleMutation(failure: false) { [self] permit in
-            guard let current = await recoverAndSnapshotRuleState(mutationPermit: permit),
-                  let rules = Self.revertingRemapChanges(current.customRules, before: undo.before.customRules, after: undo.after.customRules),
-                  let collections = Self.revertingRemapChanges(current.collections, before: undo.before.collections, after: undo.after.collections)
-            else { return false }
-            customRules = rules
-            ruleCollections = collections
-
-            let restoredRules = rules.filter { $0.isEnabled && !current.customRules.contains($0) }
-            let restoredCollections = collections.filter { $0.isEnabled && !current.collections.contains($0) }
-            guard !restoredRules.contains(where: { conflictInfo(for: $0) != nil }),
-                  !restoredCollections.contains(where: { conflictInfo(for: $0) != nil })
-            else {
-                customRules = current.customRules
-                ruleCollections = current.collections
-                return false
-            }
-            refreshLayerIndicatorState()
-            // A leftover record of a pack that was already off stays gone.
-            let on = Set(collections.filter(\.isEnabled).map(\.id))
-            let packs = undo.packsTurnedOff.filter { record in
-                PackRegistry.pack(id: record.packID)?.associatedCollectionID.map(on.contains) == true
-            }
-            return await commitRuleMutationResult(
-                snapshot: current, packRecord: .init(tracker: installedPackTracker, restoring: packs),
-                resolvesMappingConflicts: false, mutationPermit: permit
-            ).success
+            guard await recoverAndSnapshotRuleState(mutationPermit: permit) != nil else { return false }
+            return await revertRules(
+                before: undo.before, after: undo.after,
+                packRecord: { [installedPackTracker] collections in
+                    // A leftover record of a pack that was already off stays gone.
+                    let on = Set(collections.filter(\.isEnabled).map(\.id))
+                    return .init(tracker: installedPackTracker, restoring: undo.packsTurnedOff.filter { record in
+                        PackRegistry.pack(id: record.packID)?.associatedCollectionID.map(on.contains) == true
+                    })
+                },
+                mutationPermit: permit
+            )?.success == true
         }
+    }
+
+    /// Every Undo goes through here. Puts back what changed between two states and leaves
+    /// everything else alone. The caller has recovered the saved rules first. Returns nil,
+    /// with nothing changed, when a newer edit is in the way.
+    func revertRules(
+        before: RuleStateSnapshot, after: RuleStateSnapshot,
+        packRecord: ([RuleCollection]) -> InstalledPackTracker.RecordChange?,
+        mutationPermit: ConfigurationOperationGate.Permit
+    ) async -> SaveResult? {
+        let current = snapshotRuleState()
+        guard let rules = Self.revertingRemapChanges(current.customRules, before: before.customRules, after: after.customRules),
+              let collections = Self.revertingRemapChanges(current.collections, before: before.collections, after: after.collections)
+        else { return nil }
+        customRules = rules
+        ruleCollections = collections
+
+        let restoredRules = rules.filter { $0.isEnabled && !current.customRules.contains($0) }
+        let restoredCollections = collections.filter { $0.isEnabled && !current.collections.contains($0) }
+        guard !restoredRules.contains(where: { conflictInfo(for: $0) != nil }),
+              !restoredCollections.contains(where: { conflictInfo(for: $0) != nil })
+        else {
+            restore(current)
+            return nil
+        }
+        let leader = { (collections: [RuleCollection]) in collections.first { $0.id == RuleCollectionIdentifier.leaderKey } }
+        let leaderBefore = leader(collections) == leader(current.collections) ? nil : snapshotLeaderPreference()
+        if leaderBefore != nil { stageLeaderSelection() }
+        refreshLayerIndicatorState()
+        return await commitRuleMutationResult(
+            snapshot: current, leaderPreferenceBefore: leaderBefore, packRecord: packRecord(collections),
+            resolvesMappingConflicts: false, mutationPermit: mutationPermit
+        )
     }
 
     static func revertingRemapChanges<Item: Identifiable & Equatable>(

@@ -7,6 +7,8 @@ struct PackInstallPreviewState: Identifiable {
     let id = UUID()
     let pack: Pack
     let preview: PackInstallPreview
+    /// A pack already turned off to make room, so that one Undo brings it back too.
+    var following: PackChange?
 }
 
 struct PackInstallPreviewSheet: View {

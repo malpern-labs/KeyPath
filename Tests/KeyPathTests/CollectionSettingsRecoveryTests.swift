@@ -243,6 +243,155 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
         try await assertLayout("dvorak", punctuation: true, "after Undo")
     }
 
+    private func turnOnHomeRowMods(turningOff collections: Set<UUID> = [], rules: Set<UUID> = []) async throws -> PackChange {
+        let manager = manager!
+        return try await PackInstaller.shared.recordingChange(
+            to: PackRegistry.homeRowMods.id, manager: manager, installedPackTracker: manager.installedPackTracker
+        ) { permit in
+            _ = try await PackInstaller.shared.install(
+                PackRegistry.homeRowMods, manager: manager, installedPackTracker: manager.installedPackTracker, mutationPermit: permit,
+                admission: .confirmed(disablingCollections: collections, disablingRules: rules, removingPacks: [], skippingBindings: [])
+            )
+        }
+    }
+
+    private func undo(_ change: PackChange) async throws -> PackChange? {
+        try await PackInstaller.shared.undo(change, manager: manager, installedPackTracker: manager.installedPackTracker)
+    }
+
+    private func isOn(_ id: UUID) async throws -> Bool? {
+        try await manager.ruleCollectionStore.loadForMutation().first { $0.id == id }?.isEnabled
+    }
+
+    /// Undo only turned Home Row Mods off, so someone who typed in Colemak was left in QWERTY.
+    func testUndoingAPackBringsBackTheLayoutAndRuleItTurnedOff() async throws {
+        manager.onRulesChanged = { Self.reload(.applied) }
+        await pick("colemak")
+        let rule = CustomRule(input: "a", action: .keystroke(key: "f19"))
+        let saved = await manager.saveCustomRule(rule)
+        XCTAssertTrue(saved)
+        let pack = PackRegistry.homeRowMods
+
+        let change = try await turnOnHomeRowMods(turningOff: [RuleCollectionIdentifier.keymapLayout], rules: [rule.id])
+        try await assertLayout(LogicalKeymap.defaultId, "after the pack took its keys")
+        XCTAssertEqual(manager.customRules.map(\.isEnabled), [false])
+
+        let undone = try await undo(change)
+        try await assertLayout("colemak", "after Undo")
+        XCTAssertEqual(manager.customRules.map(\.isEnabled), [true])
+        var installed = await manager.installedPackTracker.isInstalled(packID: pack.id)
+        XCTAssertFalse(installed)
+        var on = try await isOn(RuleCollectionIdentifier.homeRowMods)
+        XCTAssertEqual(on, false)
+
+        // Undo can itself be undone.
+        let again = try await undo(XCTUnwrap(undone))
+        XCTAssertNotNil(again)
+        try await assertLayout(LogicalKeymap.defaultId, "after undoing the Undo")
+        installed = await manager.installedPackTracker.isInstalled(packID: pack.id)
+        XCTAssertTrue(installed)
+        on = try await isOn(RuleCollectionIdentifier.homeRowMods)
+        XCTAssertEqual(on, true)
+    }
+
+    func testUndoingAPackKeepsAnAdjustmentMadeToItSince() async throws {
+        manager.onRulesChanged = { Self.reload(.applied) }
+        await pick("colemak")
+        let change = try await turnOnHomeRowMods(turningOff: [RuleCollectionIdentifier.keymapLayout])
+        let id = RuleCollectionIdentifier.homeRowMods
+        let original = try XCTUnwrap(manager.ruleCollections.first { $0.id == id }?.configuration.homeRowModsConfig)
+        let pair = HomeRowSetup.command.applying(to: original)
+        let adjusted = await manager.changeHomeRowKeys(from: original, to: pair, enabled: true)
+        XCTAssertEqual(adjusted, .saved)
+
+        let undone = try await undo(change)
+        XCTAssertNotNil(undone)
+        try await assertLayout("colemak", "after Undo")
+        let saved = try await manager.ruleCollectionStore.loadForMutation().first { $0.id == id }
+        XCTAssertEqual(saved?.isEnabled, false)
+        XCTAssertEqual(saved?.configuration.homeRowModsConfig, pair)
+    }
+
+    func testUndoingAPackNeverReplacesANewerChoice() async throws {
+        manager.onRulesChanged = { Self.reload(.applied) }
+        await pick("colemak")
+        let change = try await turnOnHomeRowMods(turningOff: [RuleCollectionIdentifier.keymapLayout])
+        let off = try await PackInstaller.shared.recordingChange(
+            to: PackRegistry.homeRowMods.id, manager: manager, installedPackTracker: manager.installedPackTracker
+        ) { [manager] permit in
+            try await PackInstaller.shared.uninstall(packID: PackRegistry.homeRowMods.id, manager: manager!,
+                                                     installedPackTracker: manager!.installedPackTracker, mutationPermit: permit)
+        }
+        await pick("dvorak")
+        let before = try files()
+        let undone = try await undo(change)
+        XCTAssertNil(undone)
+        XCTAssertEqual(try files(), before)
+        try await assertLayout("dvorak", "after a refused Undo")
+        // Turning the pack back on would now clash with the newer layout.
+        let clashing = try await undo(off)
+        XCTAssertNil(clashing)
+        XCTAssertEqual(try files(), before)
+        let installed = await manager.installedPackTracker.isInstalled(packID: PackRegistry.homeRowMods.id)
+        XCTAssertFalse(installed)
+    }
+
+    func testARefusedUndoLeavesThePackOn() async throws {
+        manager.onRulesChanged = { Self.reload(.applied) }
+        await pick("colemak")
+        let change = try await turnOnHomeRowMods(turningOff: [RuleCollectionIdentifier.keymapLayout])
+        let before = try files()
+        manager.onRulesChanged = { Self.reload(.rejected) }
+        do {
+            _ = try await undo(change)
+            XCTFail("The engine refused it")
+        } catch {}
+        XCTAssertEqual(try files(), before)
+        let installed = await manager.installedPackTracker.isInstalled(packID: PackRegistry.homeRowMods.id)
+        XCTAssertTrue(installed)
+        try await assertLayout(LogicalKeymap.defaultId, "after the engine refused")
+    }
+
+    /// Switching packs takes two saves. One Undo goes back past both, with the settings the
+    /// first pack keeps for when it is turned off.
+    func testUndoingASwitchBetweenPacksBringsBackTheFirst() async throws {
+        manager.onRulesChanged = { Self.reload(.applied) }
+        let first = PackRegistry.vallackSystem
+        let tracker = manager.installedPackTracker
+        let installer = PackInstaller.testInstaller()
+        _ = try await installer.install(first, manager: manager, installedPackTracker: tracker)
+        let record = await tracker.record(for: first.id)
+        XCTAssertNotNil(record?.managedCollectionSnapshot)
+        let collections = manager.ruleCollections
+
+        let removal = try await installer.recordingChange(to: PackRegistry.homeRowMods.id, manager: manager, installedPackTracker: tracker) { [manager] permit in
+            try await installer.uninstall(packID: first.id, manager: manager!, installedPackTracker: tracker, mutationPermit: permit)
+        }
+        let second = try await turnOnHomeRowMods()
+        let undone = try await undo(second.following(removal))
+        XCTAssertNotNil(undone)
+        let restored = await tracker.allInstalled()
+        XCTAssertEqual(restored, [record])
+        XCTAssertEqual(manager.ruleCollections, collections)
+
+        // A change made between the two is not part of the switch.
+        XCTAssertEqual(removal.following(second), removal)
+    }
+
+    func testUndoingThePackOfTheLeaderKeyTurnsItOff() async throws {
+        manager.onRulesChanged = { Self.reload(.applied) }
+        let pack = try XCTUnwrap(PackRegistry.starterKit.first { $0.associatedCollectionID == RuleCollectionIdentifier.leaderKey })
+        let manager = manager!
+        manager.preferencesService.leaderKeyPreference.enabled = false
+        let change = try await PackInstaller.shared.recordingChange(to: pack.id, manager: manager, installedPackTracker: manager.installedPackTracker) { permit in
+            _ = try await PackInstaller.shared.install(pack, manager: manager, installedPackTracker: manager.installedPackTracker, mutationPermit: permit)
+        }
+        XCTAssertTrue(manager.preferencesService.leaderKeyPreference.enabled)
+        let undone = try await undo(change)
+        XCTAssertNotNil(undone)
+        XCTAssertFalse(manager.preferencesService.leaderKeyPreference.enabled)
+    }
+
     func testRestoringABackupRestoresItsLayout() async throws {
         manager.onRulesChanged = { Self.reload(.applied) }
         let backups = ConfigBackupManager(configPath: directory.appendingPathComponent("keypath.kbd").path)

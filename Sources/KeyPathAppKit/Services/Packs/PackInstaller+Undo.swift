@@ -1,0 +1,122 @@
+import Foundation
+import KeyPathCore
+import KeyPathRulesCore
+
+/// What one press of a pack's switch changed: its own rules, and everything it turned
+/// off to make room for them. Undo puts back exactly this.
+struct PackChange: Equatable, Sendable {
+    struct State: Equatable, Sendable {
+        var rules: RuleCollectionsManager.RuleStateSnapshot
+        var packs: [String: InstalledPackRecord]
+    }
+
+    let packID: String
+    var before: State
+    var after: State
+
+    /// Replacing a pack takes two steps, and one Undo goes back past both, unless
+    /// something else changed in between.
+    func following(_ earlier: PackChange?) -> PackChange {
+        guard let earlier, earlier.after == before else { return self }
+        return PackChange(packID: packID, before: earlier.before, after: after)
+    }
+}
+
+extension PackInstaller {
+    /// Run a change to a pack and note what it did. Nothing else can save in between.
+    func recordingChange(
+        to packID: String, manager: RuleCollectionsManager, installedPackTracker: InstalledPackTracker = .shared,
+        _ change: @escaping @MainActor @Sendable (ConfigurationOperationGate.Permit) async throws -> Void
+    ) async throws -> PackChange {
+        try await manager.withStagedRuleMutation { @MainActor [self] permit in
+            try await recoverAndValidateState(manager: manager, tracker: installedPackTracker, permit: permit)
+            let before = try await state(manager: manager, tracker: installedPackTracker)
+            try await change(permit)
+            return try await PackChange(packID: packID, before: before, after: state(manager: manager, tracker: installedPackTracker))
+        }
+    }
+
+    /// Put back what a change replaced, in one save. Newer edits win: returns nil, having
+    /// changed nothing, when something it would put back was changed since.
+    func undo(
+        _ change: PackChange, manager: RuleCollectionsManager, installedPackTracker: InstalledPackTracker = .shared
+    ) async throws -> PackChange? {
+        // A pack that only shows something has no rules to save.
+        if change.before.rules == change.after.rules, let pack = PackRegistry.pack(id: change.packID), pack.visualOnly,
+           change.before.packs.filter({ $0.key != pack.id }) == change.after.packs.filter({ $0.key != pack.id })
+        {
+            let previous = change.before.packs[pack.id]
+            return try await recordingChange(to: pack.id, manager: manager, installedPackTracker: installedPackTracker) { [self] permit in
+                _ = try await setVisualPackEnabled(
+                    pack, enabled: previous != nil, quickSettingValues: previous?.quickSettingValues,
+                    manager: manager, installedPackTracker: installedPackTracker, mutationPermit: permit
+                )
+            }
+        }
+        do {
+            return try await recordingChange(to: change.packID, manager: manager, installedPackTracker: installedPackTracker) { [self] permit in
+                let current = try await state(manager: manager, tracker: installedPackTracker)
+                let wanted = change.keepingOwnEdits(in: current)
+                guard let packs = wanted.recordsToChange(in: current) else { throw NewerChange() }
+                let result = await manager.revertRules(
+                    before: wanted.before.rules, after: wanted.after.rules,
+                    packRecord: { _ in .init(tracker: installedPackTracker, restoring: packs.restored, removing: packs.removed) },
+                    mutationPermit: permit
+                )
+                guard let result else { throw NewerChange() }
+                guard result.success else {
+                    throw result.error ?? InstallError.saveFailed(String(localized: "Pack change could not be committed"))
+                }
+            }
+        } catch is NewerChange {
+            return nil
+        }
+    }
+
+    private struct NewerChange: Error {}
+
+    private func state(manager: RuleCollectionsManager, tracker: InstalledPackTracker) async throws -> PackChange.State {
+        var rules = manager.snapshotRuleState()
+        rules.customRules = try await manager.customRulesStore.rulesInPersistenceFormat(rules.customRules)
+        let configDirectory = URL(fileURLWithPath: manager.configurationService.configDirectory, isDirectory: true)
+        var packs: [String: InstalledPackRecord] = [:]
+        for var record in await tracker.allInstalled() {
+            // Older versions kept the replaced settings in a file, which turning the pack off deletes.
+            if record.managedCollectionSnapshot == nil, let pack = PackRegistry.pack(id: record.packID), pack.isSystemPack {
+                record.managedCollectionSnapshot = Self.keptSnapshot(for: pack, record: record, configDirectory: configDirectory)
+            }
+            packs[record.packID] = record
+        }
+        return .init(rules: rules, packs: packs)
+    }
+}
+
+private extension PackChange {
+    /// Someone can adjust a pack while its Undo is still showing. Undo then turns the pack
+    /// off and keeps the adjustment for next time, as its switch does.
+    func keepingOwnEdits(in current: State) -> PackChange {
+        guard before.packs[packID] == nil, after.packs[packID] != nil, let pack = PackRegistry.pack(id: packID) else { return self }
+        var wanted = self
+        if let own = pack.associatedCollectionID,
+           let now = current.rules.collections.first(where: { $0.id == own }),
+           let was = before.rules.collections.firstIndex(where: { $0.id == own }),
+           let became = after.rules.collections.firstIndex(where: { $0.id == own }),
+           now != after.rules.collections[became], now.isEnabled == after.rules.collections[became].isEnabled
+        {
+            wanted.before.rules.collections[was] = now
+            wanted.before.rules.collections[was].isEnabled = before.rules.collections[was].isEnabled
+            wanted.after.rules.collections[became] = now
+        }
+        for (index, rule) in after.rules.customRules.enumerated() where rule.packSource == packID {
+            if let now = current.rules.customRules.first(where: { $0.id == rule.id }) { wanted.after.rules.customRules[index] = now }
+        }
+        if let now = current.packs[packID] { wanted.after.packs[packID] = now }
+        return wanted
+    }
+
+    func recordsToChange(in current: State) -> (restored: [InstalledPackRecord], removed: Set<String>)? {
+        let changed = Set(before.packs.keys).union(after.packs.keys).filter { before.packs[$0] != after.packs[$0] }
+        guard changed.allSatisfy({ current.packs[$0] == after.packs[$0] }) else { return nil }
+        return (changed.sorted().compactMap { before.packs[$0] }, changed.filter { before.packs[$0] == nil })
+    }
+}
