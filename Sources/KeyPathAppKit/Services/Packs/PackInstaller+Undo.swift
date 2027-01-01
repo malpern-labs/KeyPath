@@ -20,6 +20,31 @@ struct PackChange: Equatable, Sendable {
         guard let earlier, earlier.after == before else { return self }
         return PackChange(packID: packID, before: earlier.before, after: after)
     }
+
+    /// Choosing an option on a pack saves after turning it on, and that save can turn
+    /// other rules off too. One Undo covers both. The pack's own new settings are left out,
+    /// because turning a pack off keeps them.
+    func including(_ edit: PackChange) -> PackChange {
+        guard keepingOwnSettings(in: edit.before) == after else { return self }
+        return PackChange(packID: packID, before: before, after: keepingOwnSettings(in: edit.after))
+    }
+
+    /// `state`, but with the pack's own rules and record as this change left them.
+    private func keepingOwnSettings(in state: State) -> State {
+        var state = state
+        if let own = PackRegistry.pack(id: packID)?.associatedCollectionID,
+           let index = state.rules.collections.firstIndex(where: { $0.id == own }),
+           let ours = after.rules.collections.first(where: { $0.id == own }),
+           ours.isEnabled == state.rules.collections[index].isEnabled
+        {
+            state.rules.collections[index] = ours
+        }
+        for (index, rule) in state.rules.customRules.enumerated() where rule.packSource == packID {
+            if let ours = after.rules.customRules.first(where: { $0.id == rule.id }) { state.rules.customRules[index] = ours }
+        }
+        if state.packs[packID] != nil, let ours = after.packs[packID] { state.packs[packID] = ours }
+        return state
+    }
 }
 
 extension PackInstaller {
@@ -73,6 +98,10 @@ extension PackInstaller {
         }
     }
 
+    func currentState(manager: RuleCollectionsManager, installedPackTracker: InstalledPackTracker = .shared) async throws -> PackChange.State {
+        try await recordingChange(to: "", manager: manager, installedPackTracker: installedPackTracker) { _ in }.after
+    }
+
     private struct NewerChange: Error {}
 
     private func state(manager: RuleCollectionsManager, tracker: InstalledPackTracker) async throws -> PackChange.State {
@@ -103,8 +132,9 @@ private extension PackChange {
            let became = after.rules.collections.firstIndex(where: { $0.id == own }),
            now != after.rules.collections[became], now.isEnabled == after.rules.collections[became].isEnabled
         {
-            wanted.before.rules.collections[was] = now
-            wanted.before.rules.collections[was].isEnabled = before.rules.collections[was].isEnabled
+            wanted.before.rules.collections[was] = PackPlan.undoing(
+                now, wasOn: before.rules.collections[was].isEnabled, record: current.packs[packID]
+            )
             wanted.after.rules.collections[became] = now
         }
         for (index, rule) in after.rules.customRules.enumerated() where rule.packSource == packID {

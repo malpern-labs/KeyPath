@@ -4,7 +4,7 @@ import SwiftUI
 struct PackUndoBanner {
     struct Entry: Identifiable {
         let id = UUID()
-        let change: PackChange
+        fileprivate(set) var change: PackChange
         let expectsInstalled: Bool
         let note: String?
     }
@@ -13,6 +13,11 @@ struct PackUndoBanner {
 
     mutating func dismiss(id: UUID) {
         if current?.id == id { current = nil }
+    }
+
+    mutating func extend(id: UUID, with edit: PackChange) {
+        guard let entry = current, entry.id == id else { return }
+        current?.change = entry.change.including(edit)
     }
 
     mutating func take(id: UUID, isInstalled: Bool) -> PackChange? {
@@ -43,7 +48,7 @@ extension PackDetailView {
                 icon: entry.note == nil ? "checkmark.circle.fill" : "info.circle.fill",
                 iconColor: entry.note == nil ? .green : .blue,
                 message: entry.note ?? (isInstalled ? installedToastMessage : String(localized: "\(pack.name) turned off.")),
-                action: (String(localized: "Undo"), { Task { await undoChange(id: entry.id) } })
+                action: (String(localized: "Undo"), { Task { await editQueue.run { await undoChange(id: entry.id) } } })
             )
             .transition(.move(edge: .bottom).combined(with: .opacity))
             .padding(.bottom, 72)

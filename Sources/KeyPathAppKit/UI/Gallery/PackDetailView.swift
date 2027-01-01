@@ -35,6 +35,7 @@ struct PackDetailView: View {
     @State var isWorking = false
     @State var toggleTask: Task<Void, Never>?
     @State var undoBanner = PackUndoBanner()
+    @State var editQueue = PackEditQueue()
     @State var errorMessage: String?
     @State var packConflict: PackConflictState?
     @State var installPreview: PackInstallPreviewState?
@@ -170,13 +171,18 @@ struct PackDetailView: View {
                             managedSettingDecisions: state.preview.managedSettingDecisions,
                             following: state.following
                         )
+                        if let edit = state.edit, isInstalled { await saveEdit(edit) }
                     }
                 },
                 onCancel: {
                     installPreview = nil
                     Task {
+                        isWorking = true
                         await putBack(state.following)
                         await refreshInstallState()
+                        // An option that was waiting for this answer goes back to what is saved.
+                        if state.edit != nil { editorReloads += 1 }
+                        isWorking = false
                     }
                 }
             )

@@ -126,16 +126,55 @@ extension PackDetailView {
     func resolveConflictAndInstall(_ conflict: PackConflictState) async {
         let manager = kanataManager.underlyingManager.ruleCollectionsManager
         let reported = kanataManager.ruleFailure
+        isWorking = true
+        var removal: PackChange?
         do {
-            let removal = try await PackInstaller.shared.recordingChange(to: pack.id, manager: manager) { permit in
-                for conflicting in conflict.conflictingPacks {
+            for conflicting in conflict.conflictingPacks {
+                removal = try await PackInstaller.shared.recordingChange(to: pack.id, manager: manager) { permit in
                     try await PackInstaller.shared.uninstall(packID: conflicting.id, manager: manager, mutationPermit: permit)
-                }
+                }.following(removal)
             }
             await install(following: removal)
         } catch {
+            await putBack(removal)
             showRefusal(error, unlessReportedSince: reported)
+            isWorking = false
         }
+    }
+
+    /// Every option on this page saves through here. The first one chosen turns the pack on,
+    /// with its reload left to the save that follows. If that first needs an answer, the
+    /// option waits for it, and is dropped if the answer is no.
+    func edit(_ save: @escaping @MainActor () async -> Void) async {
+        await editQueue.run {
+            await toggleTask?.value
+            if installPreview != nil {
+                installPreview?.edit = save
+                return
+            }
+            if !isInstalled {
+                await install(skipFinalReload: true)
+                if installPreview != nil {
+                    installPreview?.edit = save
+                    return
+                }
+                guard isInstalled else {
+                    editorReloads += 1
+                    return
+                }
+            }
+            await saveEdit(save)
+        }
+    }
+
+    /// An option saved while Undo is showing can turn other rules off, so Undo learns of it.
+    func saveEdit(_ save: @escaping @MainActor () async -> Void) async {
+        guard let entry = undoBanner.current, entry.expectsInstalled else { return await save() }
+        let manager = kanataManager.underlyingManager.ruleCollectionsManager
+        let before = try? await PackInstaller.shared.currentState(manager: manager)
+        await save()
+        guard let before, let after = try? await PackInstaller.shared.currentState(manager: manager) else { return }
+        undoBanner.extend(id: entry.id, with: PackChange(packID: pack.id, before: before, after: after))
     }
 
     /// Apply a picker-driven edit to the installed rule / collection. If
@@ -147,9 +186,10 @@ extension PackDetailView {
     func applyPickerEdit(tap: String?, hold: String?) async {
         AppLogger.shared
             .log("📦 [PackDetail] applyPickerEdit called: tap=\(tap ?? "nil"), hold=\(hold ?? "nil"), isInstalled=\(isInstalled), collectionID=\(pack.associatedCollectionID?.uuidString ?? "nil")")
-        if !isInstalled {
-            await install(skipFinalReload: true)
-        }
+        await edit { await savePickerEdit(tap: tap, hold: hold) }
+    }
+
+    private func savePickerEdit(tap: String?, hold: String?) async {
         if let collectionID = pack.associatedCollectionID {
             // Collection-backed: edits go through the same API Rules uses,
             // modifying the collection's TapHoldPickerConfig selections.
@@ -196,12 +236,7 @@ extension PackDetailView {
         let editID = UUID()
         singleKeyEditID = editID
         singleKeySelection = output
-        if !isInstalled {
-            await install(skipFinalReload: true)
-        }
-        if isInstalled {
-            await kanataManager.updateCollectionOutput(collectionID, output: output)
-        }
+        await edit { await kanataManager.updateCollectionOutput(collectionID, output: output) }
         let persistedSelection = await liveSingleKeySelection()
         guard singleKeyEditID == editID else { return }
         singleKeyEditID = nil
@@ -217,37 +252,28 @@ extension PackDetailView {
         if holdTimingQuickSetting != nil {
             quickSettingValues["holdTimeout"] = newConfig.timing.holdDelay
         }
-        if !isInstalled {
-            await install(skipFinalReload: true)
-        }
-        // VM method returns Void (it's the manager layer underneath that
-        // returns Bool-for-newly-enabled). Mirrors Rules' call site. If we
-        // want surfaced error toasts here later, call the manager directly.
-        let persistedConfig = await kanataManager.updateHomeRowModsConfig(
-            collectionId: collectionID,
-            config: newConfig
-        )
-        await MainActor.run {
-            homeRowModsConfig = persistedConfig
+        await edit {
+            homeRowModsConfig = await kanataManager.updateHomeRowModsConfig(collectionId: collectionID, config: newConfig)
         }
     }
 
     /// Mirror of `applyHomeRowEdit` for Auto Shift Symbols.
     func applyAutoShiftEdit(_ newConfig: AutoShiftSymbolsConfig, collectionID: UUID) async {
         autoShiftConfig = newConfig
-        if !isInstalled {
-            await install(skipFinalReload: true)
+        await edit {
+            await kanataManager.updateAutoShiftSymbolsConfig(
+                collectionId: collectionID,
+                config: newConfig
+            )
         }
-        await kanataManager.updateAutoShiftSymbolsConfig(
-            collectionId: collectionID,
-            config: newConfig
-        )
     }
 
     /// Mirror of `applyHomeRowEdit` for Window Snapping's convention picker
     /// (Standard L/R/U/I/J/K vs Vim H/L/Y/U/B/N).
     func applyWindowConventionEdit(_ convention: WindowKeyConvention, collectionID: UUID) async {
-        await kanataManager.updateWindowKeyConvention(collectionID, convention: convention)
+        await editQueue.run {
+            await saveEdit { await kanataManager.updateWindowKeyConvention(collectionID, convention: convention) }
+        }
     }
 
     /// Mirror of `applyHomeRowEdit` for layer-preset packs (Symbol, Fun).
@@ -255,41 +281,37 @@ extension PackDetailView {
     /// selected preset so the generated kanata config rebinds the layer.
     func applyLayerPresetEdit(presetId: String, collectionID: UUID) async {
         selectedLayerPresetId = presetId
-        if !isInstalled {
-            await install(skipFinalReload: true)
+        await edit {
+            await kanataManager.updateCollectionLayerPreset(collectionID, presetId: presetId)
         }
-        await kanataManager.updateCollectionLayerPreset(collectionID, presetId: presetId)
     }
 
     /// Mirror of `applyHomeRowEdit` for the Key Repeat Control pack.
     func applyKeyRepeatEdit(_ newConfig: KeyRepeatControlConfig, collectionID: UUID) async {
         keyRepeatConfig = newConfig
-        if !isInstalled {
-            await install(skipFinalReload: true)
+        await edit {
+            await kanataManager.updateKeyRepeatControlConfig(
+                collectionId: collectionID,
+                config: newConfig
+            )
         }
-        await kanataManager.updateKeyRepeatControlConfig(
-            collectionId: collectionID,
-            config: newConfig
-        )
     }
 
     /// Mirror of `applyHomeRowEdit` for the Quick Launcher pack. Persists
     /// activation-mode + key mappings via the same VM hook Rules uses.
     func applyLauncherEdit(_ newConfig: LauncherGridConfig, collectionID: UUID) async {
         launcherConfig = newConfig
-        if !isInstalled {
-            await install(skipFinalReload: true)
+        await edit {
+            await kanataManager.updateLauncherConfig(collectionID, config: newConfig)
         }
-        await kanataManager.updateLauncherConfig(collectionID, config: newConfig)
     }
 
     /// Mirror of `applyHomeRowEdit` for Chord Groups. Persists
     /// chord definitions and group settings.
     func applyChordGroupsEdit(_ newConfig: ChordGroupsConfig, collectionID: UUID) async {
         chordGroupsConfig = newConfig
-        if !isInstalled {
-            await install(skipFinalReload: true)
+        await edit {
+            await kanataManager.updateChordGroupsConfig(collectionId: collectionID, config: newConfig)
         }
-        await kanataManager.updateChordGroupsConfig(collectionId: collectionID, config: newConfig)
     }
 }

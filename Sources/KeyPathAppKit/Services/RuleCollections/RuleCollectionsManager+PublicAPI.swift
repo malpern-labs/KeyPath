@@ -981,17 +981,19 @@ extension RuleCollectionsManager {
         customRules = rules
         ruleCollections = collections
 
-        let restoredRules = rules.filter { $0.isEnabled && !current.customRules.contains($0) }
-        let restoredCollections = collections.filter { $0.isEnabled && !current.collections.contains($0) }
-        guard !restoredRules.contains(where: { conflictInfo(for: $0) != nil }),
-              !restoredCollections.contains(where: { conflictInfo(for: $0) != nil })
-        else {
-            restore(current)
-            return nil
-        }
         let leader = { (collections: [RuleCollection]) in collections.first { $0.id == RuleCollectionIdentifier.leaderKey } }
         let leaderBefore = leader(collections) == leader(current.collections) ? nil : snapshotLeaderPreference()
         if leaderBefore != nil { stageLeaderSelection() }
+
+        let restoredRules = customRules.filter { $0.isEnabled && !current.customRules.contains($0) }
+        let restoredCollections = ruleCollections.filter { $0.isEnabled && !current.collections.contains($0) }
+        guard !restoredRules.contains(where: { conflictInfo(for: $0) != nil }),
+              !restoredCollections.contains(where: { conflictInfo(for: $0) != nil })
+        else {
+            pendingLeaderKeyPreference = nil
+            restore(current)
+            return nil
+        }
         refreshLayerIndicatorState()
         return await commitRuleMutationResult(
             snapshot: current, leaderPreferenceBefore: leaderBefore, packRecord: packRecord(collections),

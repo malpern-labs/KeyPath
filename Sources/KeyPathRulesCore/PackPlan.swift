@@ -156,6 +156,15 @@ package struct PackPlan: Sendable {
         return skipped.isEmpty ? nil : skipped
     }
 
+    /// A pack's collection as Undo leaves it: on or off as before, with its current settings
+    /// and the keys it gave up when it was turned on.
+    package static func undoing(_ collection: RuleCollection, wasOn: Bool, record: InstalledPackRecord?) -> RuleCollection {
+        var restored = [collection]
+        restoreSkippedBindings(from: record, in: &restored)
+        restored[0].isEnabled = wasOn
+        return restored[0]
+    }
+
     package static func restoreSkippedBindings(from record: InstalledPackRecord?, in collections: inout [RuleCollection]) {
         for binding in record?.skippedCollectionBindings ?? [] {
             switch binding {

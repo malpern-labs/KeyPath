@@ -22,7 +22,9 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
         layoutSuite = "collection-settings-\(UUID().uuidString)"
         layoutPreferences = try XCTUnwrap(UserDefaults(suiteName: layoutSuite))
         manager = RuleCollectionsManager(ruleCollectionStore: collections, customRulesStore: rules, configurationService: service,
-                                         keymapPreferences: layoutPreferences, installedPackTracker: tracker,
+                                         keymapPreferences: layoutPreferences,
+                                         preferencesService: PreferencesService(leaderDefaults: layoutPreferences, defaults: layoutPreferences),
+                                         installedPackTracker: tracker,
                                          notificationCenter: NotificationCenter())
         manager.preferencesService.stageShortcutListGenerationInput(
             ShortcutListGenerationInput(triggerMode: .holdToShow, holdDelayPreset: .long, customHoldDelayMs: 200)
@@ -378,18 +380,94 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
         XCTAssertEqual(removal.following(second), removal)
     }
 
-    func testUndoingThePackOfTheLeaderKeyTurnsItOff() async throws {
+    private func edited(_ change: PackChange, by edit: () async -> Void) async throws -> PackChange {
+        let before = try await PackInstaller.shared.currentState(manager: manager, installedPackTracker: manager.installedPackTracker)
+        await edit()
+        let after = try await PackInstaller.shared.currentState(manager: manager, installedPackTracker: manager.installedPackTracker)
+        return change.including(PackChange(packID: change.packID, before: before, after: after))
+    }
+
+    /// Choosing a key on the Leader page turns it on, then saves the key, which rewrites
+    /// the keys that open other collections. Undo has to know about both saves.
+    func testUndoingALeaderTurnedOnByChoosingItsKey() async throws {
         manager.onRulesChanged = { Self.reload(.applied) }
         let pack = try XCTUnwrap(PackRegistry.starterKit.first { $0.associatedCollectionID == RuleCollectionIdentifier.leaderKey })
         let manager = manager!
-        manager.preferencesService.leaderKeyPreference.enabled = false
-        let change = try await PackInstaller.shared.recordingChange(to: pack.id, manager: manager, installedPackTracker: manager.installedPackTracker) { permit in
-            _ = try await PackInstaller.shared.install(pack, manager: manager, installedPackTracker: manager.installedPackTracker, mutationPermit: permit)
+        for key in ["caps", "tab"] {
+            await manager.updateCollectionOutput(id: RuleCollectionIdentifier.leaderKey, output: key)
+            await manager.toggleCollection(id: RuleCollectionIdentifier.leaderKey, isEnabled: false)
+            let activators = manager.ruleCollections.map(\.momentaryActivator)
+            XCTAssertFalse(manager.preferencesService.leaderKeyPreference.enabled)
+
+            var change = try await PackInstaller.shared.recordingChange(to: pack.id, manager: manager, installedPackTracker: manager.installedPackTracker) { permit in
+                _ = try await PackInstaller.shared.install(pack, manager: manager, installedPackTracker: manager.installedPackTracker, mutationPermit: permit)
+            }
+            change = try await edited(change) { await manager.updateCollectionOutput(id: RuleCollectionIdentifier.leaderKey, output: "tab") }
+            XCTAssertEqual(manager.preferencesService.leaderKeyPreference.key, "tab")
+            XCTAssertTrue(manager.preferencesService.leaderKeyPreference.enabled)
+
+            let undone = try await undo(change)
+            XCTAssertNotNil(undone, "from \(key)")
+            XCTAssertFalse(manager.preferencesService.leaderKeyPreference.enabled)
+            XCTAssertEqual(manager.ruleCollections.map(\.momentaryActivator), activators)
+            let on = try await isOn(RuleCollectionIdentifier.leaderKey)
+            XCTAssertEqual(on, false)
         }
-        XCTAssertTrue(manager.preferencesService.leaderKeyPreference.enabled)
+    }
+
+    /// The save of an option can turn off a rule of its own.
+    func testUndoBringsBackARuleThatAnOptionTurnedOff() async throws {
+        manager.onRulesChanged = { Self.reload(.applied) }
+        await pick("colemak")
+        let rule = CustomRule(input: "f13", action: .keystroke(key: "f19"))
+        let saved = await manager.saveCustomRule(rule)
+        XCTAssertTrue(saved)
+        var change = try await turnOnHomeRowMods(turningOff: [RuleCollectionIdentifier.keymapLayout])
+        let id = RuleCollectionIdentifier.homeRowMods
+        let original = try XCTUnwrap(manager.ruleCollections.first { $0.id == id }?.configuration.homeRowModsConfig)
+        let pair = HomeRowSetup.command.applying(to: original)
+        for config in [pair, original, pair] {
+            change = try await edited(change) {
+                _ = await manager.updateHomeRowModsConfig(id: id, config: config)
+                await manager.toggleCustomRule(id: rule.id, isEnabled: config != pair)
+            }
+        }
+        XCTAssertEqual(manager.customRules.map(\.isEnabled), [false])
+
         let undone = try await undo(change)
         XCTAssertNotNil(undone)
-        XCTAssertFalse(manager.preferencesService.leaderKeyPreference.enabled)
+        XCTAssertEqual(manager.customRules.map(\.isEnabled), [true])
+        try await assertLayout("colemak", "after Undo")
+        let kept = manager.ruleCollections.first { $0.id == id }
+        XCTAssertEqual(kept?.isEnabled, false)
+        XCTAssertEqual(kept?.configuration.homeRowModsConfig, pair, "Turning a pack off keeps its settings")
+    }
+
+    /// Something changed elsewhere between the two is not the option's doing.
+    func testUndoLeavesOutAChangeMadeElsewhere() async throws {
+        manager.onRulesChanged = { Self.reload(.applied) }
+        let change = try await turnOnHomeRowMods()
+        let saved = await manager.saveCustomRule(CustomRule(input: "f13", action: .keystroke(key: "f19")))
+        XCTAssertTrue(saved)
+        let later = try await edited(change) { _ = await manager.saveCustomRule(CustomRule(input: "f14", action: .keystroke(key: "f18"))) }
+        XCTAssertEqual(later, change)
+        let undone = try await undo(later)
+        XCTAssertNotNil(undone)
+        XCTAssertEqual(manager.customRules.map(\.input), ["f13", "f14"])
+    }
+
+    func testAPagesEditsRunOneAtATimeInOrder() async {
+        let queue = PackEditQueue()
+        var log: [String] = []
+        func edit(_ name: String) -> Task<Void, Never> {
+            Task { await queue.run { log.append("\(name) starts"); await Task.yield(); await Task.yield(); log.append("\(name) ends") } }
+        }
+        let first = edit("first")
+        await Task.yield()
+        let second = edit("second")
+        await first.value
+        await second.value
+        XCTAssertEqual(log, ["first starts", "first ends", "second starts", "second ends"])
     }
 
     func testRestoringABackupRestoresItsLayout() async throws {
