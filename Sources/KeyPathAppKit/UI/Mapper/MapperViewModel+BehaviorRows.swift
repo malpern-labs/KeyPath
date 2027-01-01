@@ -102,8 +102,8 @@ extension MapperViewModel {
         }
         guard let stored else { return false }
 
-        isSaving = true
-        defer { isSaving = false }
+        beginSaving()
+        defer { endSaving() }
         // Clear first so a save started meanwhile cannot put the action back.
         let previous = EditorBehavior(advancedBehavior)
         clearEditorAction(for: behavior)

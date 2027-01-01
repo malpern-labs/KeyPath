@@ -95,7 +95,8 @@ extension MapperViewModel {
             return
         }
 
-        isSaving = true
+        beginSaving()
+        defer { endSaving() }
         statusMessage = nil
 
         // Check if this is an app-specific mapping
@@ -176,7 +177,6 @@ extension MapperViewModel {
             statusIsError = true
             AppLogger.shared.log("🚫 [MapperViewModel] Admission refused the rule")
             AppLogger.shared.pressedKey("🚫 [MapperViewModel] Admission refused '\(inputKanata)' → '\(outputKanata)': \(refusal)")
-            isSaving = false
             return
         }
 
@@ -211,8 +211,6 @@ extension MapperViewModel {
             AppLogger.shared.error("❌ [MapperViewModel] saveCustomRule returned false")
             AppLogger.shared.pressedKey("❌ [MapperViewModel] saveCustomRule returned false for input='\(inputKanata)', output='\(outputKanata)'")
         }
-
-        isSaving = false
     }
 
     /// Save a rule with its Undo. A pack that can leave out one key keeps the rest;
@@ -224,6 +222,7 @@ extension MapperViewModel {
         let packsBefore = kanataManager.rulesManager.ruleCollections.filter(\.isEnabled)
         let saved: Bool
         undoLastRemap = nil
+        countSave(at: SavePlace(input: rule.input, layer: rule.targetLayer))
         if let onRemapApplied, let inputKeyCode, input.keys.count == 1, !advancedBehavior.hasValidCombo {
             let result = await kanataManager.rulesManager.saveRemap(rule)
             kanataManager.refreshRuleMappings()
@@ -270,6 +269,7 @@ extension MapperViewModel {
 
     /// Start on the A key, as when nothing is selected yet.
     func resetForNewMapping() {
+        endRecordings()
         inputLabel = "A"
         outputLabel = "A"
         clearShiftedOutput()
@@ -301,10 +301,10 @@ extension MapperViewModel {
             return true
         }
         let shown = outputLabel
-        removal = Task {
-            guard let removed = await removeAppSpecificMapping(inputKey: input, appCondition: app),
-                  isShowing(app, key: input, output: shown)
-            else { return }
+        removal = Task.immediate {
+            guard await canRemove(at: SavePlace(input: input, layer: .base, app: app.bundleIdentifier)) else { return }
+            let removed = await removeAppSpecificMapping(inputKey: input, appCondition: app)
+            guard let removed, isShowing(app, key: input, output: shown) else { return }
             limit(to: app)
             statusMessage = removed
                 ? String(localized: "✓ Removed from \(app.displayName)")
@@ -315,50 +315,38 @@ extension MapperViewModel {
     }
 
     /// Delete the rule for every app.
-    private func removeSavedRule() {
-        guard let manager = kanataManager else { return }
-        let ruleID = lastSavedRuleID
+    private func removeSavedRule(saying message: String? = nil) {
+        statusMessage = message
+        guard let manager = kanataManager, let input = currentInputKanataString() else { return }
+        let lastSaved = lastSavedRuleID
         lastSavedRuleID = nil
-        if let id = ruleID ?? currentInputKanataString().map({
+        let place = SavePlace(input: input, layer: layerFromString(currentLayer))
+        removal = Task.immediate {
+            let wasSaving = isSaving
+            guard await canRemove(at: place) else { return }
             // Finds the rule already saved for this key, if there is one.
-            manager.makeCustomRule(input: $0, output: "xx", layer: layerFromString(currentLayer)).id
-        }) {
-            removal = Task {
-                await manager.removeCustomRule(withID: id)
-                NotificationCenter.default.post(name: .kanataConfigChanged, object: nil)
-                AppLogger.shared.log("🧹 [MapperViewModel] Deleted rule \(id)")
+            let id = lastSaved ?? manager.makeCustomRule(input: input, output: "xx", layer: place.layer).id
+            await manager.removeCustomRule(withID: id)
+            NotificationCenter.default.post(name: .kanataConfigChanged, object: nil)
+            AppLogger.shared.log("🧹 [MapperViewModel] Deleted rule \(id)")
+            if lastSavedRuleID == id { lastSavedRuleID = nil }
+            // The save that was running said "Saved".
+            if wasSaving, let message, currentInputKanataString() == input, layerFromString(currentLayer) == place.layer, !isSaving {
+                statusMessage = message
+                statusIsError = false
             }
         }
     }
 
-    /// Clear all values, delete the saved rule, and reset to original key context (or default)
+    /// Delete the saved rule and start again on the A key.
     func clear() {
         stopRecording()
         if removeAppRule() { return }
 
         removeSavedRule()
 
-        // Reset to original key context if opened from overlay, otherwise default
-        if let origInput = originalInputKey, let origOutput = originalOutputKey {
-            // Re-apply the original presets
-            inputLabel = formatKeyForDisplay(origInput)
-            inputSequence = KeySequence(
-                keys: [KeyPress(baseKey: origInput, modifiers: [], keyCode: 0)],
-                captureMode: .single
-            )
-
-            output = output(
-                app: originalAppIdentifier, url: originalURL, systemAction: originalSystemActionIdentifier, key: origOutput
-            )
-            applyShiftedOutputPreset(originalShiftedOutputKey)
-
-            statusMessage = nil
-            AppLogger.shared.pressedKey("🧹 [MapperViewModel] Reset to original key: \(origInput) → \(origOutput)")
-        } else {
-            // No context - reset to default
-            reset()
-            AppLogger.shared.log("🧹 [MapperViewModel] Cleared mapping (no key context)")
-        }
+        reset()
+        AppLogger.shared.log("🧹 [MapperViewModel] Cleared mapping")
     }
 
     /// Revert to keystroke mode - clears any actions and resets output to match input
@@ -373,8 +361,7 @@ extension MapperViewModel {
         outputLabel = inputLabel
         outputSequence = inputSequence
 
-        removeSavedRule()
-        statusMessage = String(localized: "✓ Reverted to keystroke")
+        removeSavedRule(saying: String(localized: "✓ Reverted to keystroke"))
     }
 
     /// Reset entire keyboard by clearing all custom rules (preserves rule collections)
@@ -387,10 +374,6 @@ extension MapperViewModel {
         // Reset local state
         reset()
         lastSavedRuleID = nil
-        originalInputKey = nil
-        originalOutputKey = nil
-        originalShiftedOutputKey = nil
-        originalLayer = nil
         currentLayer = "base"
 
         // Post notification to update keyboard

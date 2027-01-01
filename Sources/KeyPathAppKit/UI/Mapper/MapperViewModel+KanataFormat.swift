@@ -15,18 +15,8 @@ extension MapperViewModel {
         KeyMappingFormatter.toKanataFormat(sequence)
     }
 
-    /// Best-effort input kanata string for rule removal
+    /// The key being edited. Nil while another is being recorded.
     func currentInputKanataString() -> String? {
-        if let inputSeq = inputSequence {
-            return convertSequenceToKanataFormat(inputSeq)
-        }
-        if let origInput = originalInputKey {
-            let seq = KeySequence(
-                keys: [KeyPress(baseKey: origInput, modifiers: [], keyCode: 0)],
-                captureMode: .single
-            )
-            return convertSequenceToKanataFormat(seq)
-        }
-        return nil
+        inputSequence.map(convertSequenceToKanataFormat)
     }
 }

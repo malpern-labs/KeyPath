@@ -9,9 +9,9 @@ extension MapperViewModel {
     /// Finish a Mapper save without widening the selected app scope.
     func saveScopedOutput(input: String, action: KeyAction, condition: AppConditionInfo, kanataManager: RuntimeCoordinator) async {
         if let reason = reasonAppRuleCannotHold(action, kanataManager: kanataManager) {
-            isSaving = false
             return refuse(reason)
         }
+        countSave(at: SavePlace(input: input, layer: .base, app: condition.bundleIdentifier))
         let success = await saveAppSpecificMapping(
             inputKey: input,
             action: action,
@@ -23,7 +23,6 @@ extension MapperViewModel {
             SoundPlayer.shared.playSuccessSound()
             AppLogger.shared.log("✅ [MapperViewModel] Saved app-specific mapping in \(condition.displayName)")
         }
-        isSaving = false
     }
 
     /// Rules for one app exist on Base only.
@@ -87,9 +86,9 @@ extension MapperViewModel {
         appCondition: AppConditionInfo
     ) async -> Bool? {
         do {
-            let hadRule = await appKeymapStore.getAppsWithMapping(forInputKey: inputKey)
+            let hasRule = await appKeymapStore.getAppsWithMapping(forInputKey: inputKey)
                 .contains { $0.mapping.bundleIdentifier == appCondition.bundleIdentifier }
-            guard hadRule else { return false }
+            guard hasRule else { return false }
             guard let kanataManager else { throw AppConfigError.validationUnavailable }
             try await kanataManager.mutateAppKeymaps(store: appKeymapStore) { keymaps in
                 guard let index = keymaps.firstIndex(where: { $0.mapping.bundleIdentifier == appCondition.bundleIdentifier }) else { return }

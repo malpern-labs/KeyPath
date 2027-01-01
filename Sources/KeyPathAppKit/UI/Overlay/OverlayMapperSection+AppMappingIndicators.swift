@@ -531,7 +531,7 @@ extension OverlayMapperSection {
 
     var allKeyboardsOption: some View {
         Button {
-            viewModel.selectedDeviceCondition = nil
+            viewModel.limit(toKeyboard: nil)
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: "globe")
@@ -559,11 +559,11 @@ extension OverlayMapperSection {
     func deviceOption(for device: ConnectedDevice) -> some View {
         let isSelected = viewModel.selectedDeviceCondition?.deviceHash == device.hash
         return Button {
-            viewModel.selectedDeviceCondition = DeviceConditionInfo(
+            viewModel.limit(toKeyboard: DeviceConditionInfo(
                 deviceHash: device.hash,
                 displayName: device.displayName,
                 sfSymbolName: device.sfSymbolName
-            )
+            ))
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: device.sfSymbolName)

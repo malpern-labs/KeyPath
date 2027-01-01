@@ -119,8 +119,8 @@ extension OverlayMapperSection {
 
         if viewModel.isIdentityKeystrokeMapping {
             viewModel.revertToKeystroke()
-        } else if let manager = kanataViewModel?.underlyingManager {
-            Task { await viewModel.save(kanataManager: manager) }
+        } else {
+            viewModel.saveNow()
         }
     }
 

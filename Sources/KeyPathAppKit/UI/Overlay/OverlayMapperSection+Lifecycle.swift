@@ -246,8 +246,8 @@ extension OverlayMapperSection {
         }
         let selectedKeyInfo: LayerKeyInfo? = viewModel.inputKeyCode.flatMap { layerKeyMap[$0] }
         let withLayerMapRefresh = withHoldLayerConfirmation.onChange(of: selectedKeyInfo) { _, newInfo in
-            // The map is for the layer on screen and for every app. A rule opened from Rules may be for neither.
-            guard viewModel.selectedAppCondition == nil, isShowingLayerOnScreen else { return }
+            // The map is for the layer on screen, every app and every keyboard. What is being edited may be for none of them.
+            guard viewModel.selectedAppCondition == nil, viewModel.selectedDeviceCondition == nil, isShowingLayerOnScreen else { return }
             refreshFromLayerMap(newInfo)
         }
 
@@ -292,9 +292,9 @@ extension OverlayMapperSection {
     }
 
     private func autosaveCurrentMapping(keepingStoredTap: Bool = false) {
-        guard let manager = kanataViewModel?.underlyingManager else { return }
+        guard let save = viewModel.saveNow(keepingStoredTap: keepingStoredTap) else { return }
         Task {
-            await viewModel.save(kanataManager: manager, keepingStoredTap: keepingStoredTap)
+            await save.value
             updateConfiguredBehaviorSlots()
         }
     }

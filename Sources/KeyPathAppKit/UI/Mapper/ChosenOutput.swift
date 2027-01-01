@@ -144,6 +144,9 @@ extension MapperViewModel {
         case let .runScript(path, name): .script(path: path, name: name)
         case let .activateLayer(name): .layer(name)
         case let .launchApp(name, bundleId): appLaunchInfo(for: bundleId ?? name).map(ChosenOutput.app)
+        // Rules saved before 1.8 hold the action as text.
+        case let .rawKanata(text) where KanataBehaviorRenderer.parseActionString(text) != action:
+            output(for: KanataBehaviorRenderer.parseActionString(text))
         default: SystemActionInfo.find(byOutput: action.kanataOutput).map(ChosenOutput.systemAction)
         }
     }
@@ -161,8 +164,8 @@ extension MapperViewModel {
         if let selectedSystemAction, !selectedSystemAction.isSupportedInDriverlessSession {
             return refuse(SystemActionInfo.driverlessMediaUnavailableReason)
         }
-        isSaving = true
-        defer { isSaving = false }
+        beginSaving()
+        defer { endSaving() }
         statusMessage = nil
 
         let input = convertSequenceToKanataFormat(inputSequence)
@@ -190,7 +193,9 @@ extension MapperViewModel {
             return refuse(String(localized: "Failed to save"))
         }
         // Another key may have been selected while this one was saving.
-        if inputKeyCode == editedKey, currentLayer == editedLayer { lastSavedRuleID = rule.id }
+        if inputKeyCode == editedKey, currentLayer == editedLayer {
+            lastSavedRuleID = kanataManager.rulesManager.customRules.contains { $0.id == rule.id } ? rule.id : nil
+        }
         if turnedOff.isEmpty, let note = review.notes.first {
             showSaved(String(localized: "✓ Saved. \(note)"), offering: nil, duration: .seconds(6))
         } else {

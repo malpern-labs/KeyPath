@@ -39,17 +39,19 @@ final class KeyChangeLintTests: XCTestCase {
         }
     }
 
-    /// Setting the app alone left the other scope's tap, Hold and Shift on screen, to be saved for the wrong one.
-    func testTheAppARuleIsForChangesInOnePlace() throws {
-        let change = #"\bselectedAppCondition = "#
-        XCTAssertNotNil("viewModel.selectedAppCondition = condition".range(of: change, options: .regularExpression))
-        let owners: Set = ["MapperViewModel.swift", "MapperViewModel+Selection.swift", "MapperViewModel+RuleManagement.swift", "AppConditionManager.swift"]
-        for folder in ["Mapper", "Overlay"] {
-            XCTAssertEqual(
-                try LintScanner.matchingLines(under: LintScanner.path("Sources/KeyPathAppKit/UI/\(folder)"), patterns: [change], allowFileNames: owners), [],
-                "Use limit(to:), which also loads what is saved."
-            )
-        }
+    /// Setting the app or keyboard alone left the other scope's tap, Hold and Shift on screen, and a recording
+    /// still running, to be saved for the wrong one. A view's own save could also read the editor too late.
+    func testWhereARuleIsForChangesInOnePlaceAndViewsSaveOneWay() throws {
+        let changes = #"\b(selectedAppCondition|selectedDeviceCondition|inputKeyCode|currentLayer) = "#
+        let saves = #"\.save\(kanataManager"#
+        XCTAssertNotNil("viewModel.selectedAppCondition = condition".range(of: changes, options: .regularExpression))
+        XCTAssertNotNil("await viewModel.save(kanataManager: manager)".range(of: saves, options: .regularExpression))
+        XCTAssertEqual(
+            try LintScanner.matchingLines(
+                under: LintScanner.path("Sources/KeyPathAppKit/UI/Overlay"), patterns: [#"viewModel\."# + changes, saves]
+            ), [],
+            "Use limit(to:), limit(toKeyboard:), setLayer or setInputFromKeyClick, and saveNow()."
+        )
     }
 
     /// `Text(verbatim:)` takes plain text, so a styled `Text` inside it shows as "Text(storage: …".

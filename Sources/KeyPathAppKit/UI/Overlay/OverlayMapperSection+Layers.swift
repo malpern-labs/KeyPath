@@ -174,10 +174,10 @@ extension OverlayMapperSection {
               RuleCollectionLayer(kanataName: viewModel.currentLayer) == assignment.rule.targetLayer
         else { return }
 
-        viewModel.isSaving = true
+        viewModel.beginSaving()
         viewModel.undoLastRemap = nil
         Task {
-            defer { viewModel.isSaving = false }
+            defer { viewModel.endSaving() }
             let result = await manager.rulesManager.saveHoldLayerRemap(assignment)
             manager.refreshRuleMappings()
             if let undo = result.undo {

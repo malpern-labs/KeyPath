@@ -21,7 +21,13 @@ class MapperViewModel {
     var isRecordingInput = false
     var isRecordingOutput = false
     var isRecordingShiftedOutput = false
-    var isSaving = false
+    /// Saves running now. One that ends does not hide another that is still running.
+    private var savesRunning = 0
+    @ObservationIgnored private var waitingForSaves: [CheckedContinuation<Void, Never>] = []
+    var isSaving: Bool {
+        savesRunning > 0
+    }
+
     /// The change being made in the first view, if one is.
     var change: KeyChange?
     var statusMessage: String? {
@@ -273,16 +279,11 @@ class MapperViewModel {
     @ObservationIgnored var finalizeTimer: Timer?
     /// ID of the last saved custom rule (for clearing/deleting)
     @ObservationIgnored var lastSavedRuleID: UUID?
-    /// Original key context from overlay click (for reset after clear)
-    @ObservationIgnored var originalInputKey: String?
-    @ObservationIgnored var originalOutputKey: String?
-    @ObservationIgnored var originalShiftedOutputKey: String?
-    @ObservationIgnored var originalAppIdentifier: String?
-    @ObservationIgnored var originalSystemActionIdentifier: String?
-    @ObservationIgnored var originalURL: String?
-    /// Original layer from overlay click
-    @ObservationIgnored var originalLayer: String?
+    /// How many times each key was saved, by its place. Tells a removal that a newer choice came after it.
+    @ObservationIgnored private var saveCounts: [SavePlace: Int] = [:]
 
+    /// The key shown before another was being recorded, put back if none is.
+    @ObservationIgnored var savedInput: (label: String, sequence: KeySequence?, keyCode: UInt16?)?
     /// State saved before starting output recording (for restore on cancel)
     @ObservationIgnored var savedOutput: ChosenOutput?
     /// What a pack's key does, while one part of it is being changed.
@@ -349,10 +350,53 @@ class MapperViewModel {
         }
     }
 
+    /// Every save of a rule is between these two, whoever starts it.
+    func beginSaving() {
+        savesRunning += 1
+    }
+
+    func endSaving() {
+        savesRunning -= 1
+        guard !isSaving else { return }
+        let waiting = waitingForSaves
+        waitingForSaves = []
+        waiting.forEach { $0.resume() }
+    }
+
+    struct SavePlace: Hashable {
+        /// The key by its one name, however it was spelled.
+        private let key: String
+        let layer: RuleCollectionLayer
+        private let app: String?
+
+        init(input: String, layer: RuleCollectionLayer, app: String? = nil) {
+            key = KanataKeyConverter.identity(of: input)
+            self.layer = layer
+            self.app = app
+        }
+    }
+
+    func countSave(at place: SavePlace) {
+        saveCounts[place, default: 0] += 1
+    }
+
+    /// A removal waits for a save still running, which would put the rule back.
+    /// False when the same key was given something new while it waited.
+    func canRemove(at place: SavePlace) async -> Bool {
+        let count = saveCounts[place]
+        await savesToFinish()
+        return saveCounts[place] == count
+    }
+
+    func savesToFinish() async {
+        while isSaving {
+            await withCheckedContinuation { waitingForSaves.append($0) }
+        }
+    }
+
     func clearShiftedOutput() {
         shiftedOutputLabel = nil
         shiftedOutputSequence = nil
-        originalShiftedOutputKey = nil
         isRecordingShiftedOutput = false
         isShiftedOutputDefault = false
     }

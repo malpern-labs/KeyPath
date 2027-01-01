@@ -13,13 +13,6 @@ extension LiveKeyboardOverlayController {
         viewModel.currentLayerName
     }
 
-    func lookupCurrentMapping(forKeyCode keyCode: UInt16) -> (layer: String, info: LayerKeyInfo)? {
-        guard let info = viewModel.layerKeyMap[keyCode] else {
-            return nil
-        }
-        return (layer: viewModel.currentLayerName, info: info)
-    }
-
     func setLoadingLayerMap(_ isLoading: Bool) {
         viewModel.isLoadingLayerMap = isLoading
     }

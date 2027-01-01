@@ -499,9 +499,11 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
             let leave: [(MapperViewModel) -> Void] = [
                 { $0.limit(to: app) },
                 { $0.setInputFromKeyClick(keyCode: 5, inputLabel: "g", outputLabel: "g") },
-                { $0.stopKeyCapture(); $0.setLayer("nav") },
+                { $0.setLayer("nav") },
+                { $0.resetForNewMapping() },
+                { $0.limit(toKeyboard: DeviceConditionInfo(deviceHash: "0x1", displayName: "Desk", sfSymbolName: "keyboard")) },
             ]
-            for (key, leave) in zip(["tab", "ret", "spc"], leave) {
+            for (key, leave) in zip(["tab", "ret", "spc", "del", "up"], leave) {
                 vm.setLayer("base")
                 vm.setInputFromKeyClick(keyCode: 3, inputLabel: "f", outputLabel: "f")
                 vm.isRecordingOutput = true
@@ -535,8 +537,8 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
                     vm.limit(to: condition)
                     await vm.appRuleLoad?.value
                     vm.isRecordingInput = true
-                    vm.inputSequence = MapperViewModel.sequence(of: "f")
-                    vm.inputKeyCode = 3
+                    vm.inputKeyCode = nil
+                    vm.inputSequence = MapperViewModel.sequence(of: "f", keyCode: 3)
                     finish(vm)
                     await vm.autosave?.value
                     await vm.appRuleLoad?.value
@@ -570,6 +572,102 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
             vm.isRecordingOutput = true
             await vm.removal?.value
             XCTAssertTrue(vm.isRecordingOutput)
+        }
+    }
+
+    func testRecordingAKeyKeepsTheKeyboardItIsFor() async throws {
+        try await withBridge {
+            let vm = mapper()
+            vm.limit(toKeyboard: DeviceConditionInfo(deviceHash: "0x1", displayName: "Desk", sfSymbolName: "keyboard"))
+            vm.isRecordingInput = true
+            vm.inputKeyCode = nil
+            vm.inputSequence = MapperViewModel.sequence(of: "j", keyCode: 38)
+            vm.finalizeCapture()
+            XCTAssertEqual(vm.inputKeyCode, 38)
+            vm.selectOutputKeystroke("esc")
+            await vm.autosave?.value
+            XCTAssertNotNil(vm.selectedDeviceCondition)
+            XCTAssertTrue(vm.statusIsError, "This engine has no per-keyboard rules, and says so.")
+            XCTAssertTrue(rules.isEmpty, "It must not be saved for every keyboard instead.")
+        }
+    }
+
+    func testCancellingARecordedKeyPutsTheOldOneBack() {
+        let vm = mapper()
+        vm.savedInput = (vm.inputLabel, vm.inputSequence, vm.inputKeyCode)
+        vm.isRecordingInput = true
+        (vm.inputLabel, vm.inputSequence, vm.inputKeyCode) = ("...", nil, nil)
+        XCTAssertNil(vm.currentInputKanataString())
+        vm.stopRecording()
+        XCTAssertEqual(vm.currentInputKanataString(), "f")
+        XCTAssertEqual(vm.inputKeyCode, 3)
+        XCTAssertEqual(vm.inputLabel, "F")
+    }
+
+    /// Clearing a key while its rule is still being saved deletes that rule too.
+    func testClearingWhileSavingLeavesNoRule() async throws {
+        try await withBridge {
+            let store = appStore()
+            let forSafari = safari(store)
+            forSafari.choose(.url("https://example.com"))
+            XCTAssertTrue(forSafari.isSaving)
+            forSafari.clear()
+            await forSafari.removal?.value
+            await forSafari.autosave?.value
+            let saved = await store.loadKeymaps()
+            XCTAssertEqual(saved.count, 0)
+            XCTAssertEqual(forSafari.statusMessage, "✓ Removed from Safari")
+
+            let everywhere = mapper()
+            everywhere.choose(.url("https://example.com"))
+            XCTAssertTrue(everywhere.isSaving)
+            everywhere.revertToKeystroke()
+            await everywhere.autosave?.value
+            await everywhere.removal?.value
+            XCTAssertTrue(rules.isEmpty)
+            XCTAssertEqual(everywhere.statusMessage, "✓ Reverted to keystroke")
+
+            // Something new chosen after the clear is kept.
+            everywhere.choose(.url("https://example.com"))
+            everywhere.revertToKeystroke()
+            everywhere.choose(.url("https://example.org"))
+            await everywhere.autosave?.value
+            await everywhere.removal?.value
+            XCTAssertEqual(rules.map(\.action), [.openURL("https://example.org")])
+        }
+    }
+
+    /// Choosing an app while any save runs still shows that app's rule once it has finished.
+    func testAnAppsRuleLoadsAfterAnySave() async throws {
+        try await withBridge {
+            let vm = safari(appStore())
+            let app = try XCTUnwrap(vm.selectedAppCondition)
+            vm.choose(.url("https://example.com"))
+            await vm.autosave?.value
+            vm.limit(to: nil)
+            vm.beginSaving()
+            vm.beginSaving()
+            vm.limit(to: app)
+            // Let it start waiting.
+            for _ in 0 ..< 5 {
+                await Task.yield()
+            }
+            vm.endSaving()
+            XCTAssertTrue(vm.isSaving)
+            vm.endSaving()
+            await vm.appRuleLoad?.value
+            XCTAssertEqual(vm.output.action, .openURL("https://example.com"))
+        }
+    }
+
+    /// A website saved as text by 1.7 opens as the website, in its own capitals.
+    func testAnOlderTextRuleOpensAsWhatItDoes() async throws {
+        try await withBridge {
+            let url = KeyAction.openURL("https://example.com/Path")
+            _ = await coordinator.saveCustomRule(CustomRule(input: "f", action: .rawKanata(url.kanataOutput)))
+            let vm = mapper()
+            vm.loadBehaviorFromExistingRule(kanataManager: coordinator)
+            XCTAssertEqual(vm.output.action, url)
         }
     }
 

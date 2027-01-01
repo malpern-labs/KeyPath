@@ -127,8 +127,8 @@ extension MapperViewModel {
         let review = kanataManager.reviewAdmission(forProposed: rule)
         if let refusal = review.refusal { return refuse(refusal) }
 
-        isSaving = true
-        defer { isSaving = false }
+        beginSaving()
+        defer { endSaving() }
         statusMessage = nil
         undoLastRemap = nil
         let packsBefore = rules.ruleCollections.filter(\.isEnabled)
