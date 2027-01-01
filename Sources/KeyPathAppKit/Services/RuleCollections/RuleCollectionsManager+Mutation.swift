@@ -369,7 +369,6 @@ extension RuleCollectionsManager {
                                   mutationPermit: ConfigurationOperationGate.Permit) async -> SaveResult
     {
         let preparedLeaderPreference = pendingLeaderKeyPreference ?? preferencesService.leaderKeyPreference
-        let preparedKeymap = (id: activeKeymapId, includePunctuation: keymapIncludesPunctuation)
         var preferenceChanges: [RecoverableRuleWrite.PreferenceChange] = []
         do {
             if leaderPreferenceBefore != nil {
@@ -408,11 +407,6 @@ extension RuleCollectionsManager {
             if let keymapBefore {
                 activeKeymapId = keymapBefore.id
                 keymapIncludesPunctuation = keymapBefore.includePunctuation
-                KeymapPreferences.restoreFailedSelection(
-                    attemptedID: preparedKeymap.id, attemptedPunctuation: preparedKeymap.includePunctuation,
-                    previousID: keymapBefore.id, previousPunctuation: keymapBefore.includePunctuation,
-                    userDefaults: keymapPreferences
-                )
             }
             refreshLayerIndicatorState()
             if automatic {

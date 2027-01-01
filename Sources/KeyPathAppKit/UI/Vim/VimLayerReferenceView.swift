@@ -130,8 +130,8 @@ struct VimLayerKeyboardMap: View {
     let modifier: VimLayerModifier
     @Binding var highlighted: String?
 
-    @AppStorage(LayoutPreferences.layoutIdKey) private var selectedLayoutId: String = LayoutPreferences.defaultLayoutId
-    @AppStorage(KeymapPreferences.keymapIdKey) private var selectedKeymapId: String = LogicalKeymap.defaultId
+    @ShownKeyboardLayout private var selectedLayoutId: String
+    @SavedLetterLayout private var selectedKeymapId: String
 
     private struct DrawnKey: Identifiable {
         let id: UUID

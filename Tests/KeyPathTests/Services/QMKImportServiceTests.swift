@@ -91,6 +91,24 @@ final class QMKImportServiceTests: XCTestCase {
 
     // MARK: - Parsing Tests
 
+    /// A command has settings of its own, where an imported keyboard is never found.
+    func testImportedKeyboardsAreReadFromTheAppsSettings() {
+        let app = RecoverableRuleWrite.PreferenceDefaults.canonical
+        defer { app.removeObject(forKey: CustomLayoutStore.userDefaultsKey) }
+        let name = UUID().uuidString
+        var store = CustomLayoutStore.load(from: app)
+        store.layouts = [StoredLayout(name: name, layoutJSON: sampleQMKJSON)]
+        store.save(to: app)
+        XCTAssertEqual(CustomLayoutStore.load().layouts.map(\.name), [name])
+    }
+
+    /// A file's own ID is not the one it is saved under, so selecting by it found nothing.
+    func testASavedImportIsFoundByTheIDReturned() async throws {
+        let layout = try XCTUnwrap(PhysicalLayout.find(id: "corne"))
+        let id = await service.saveCustomLayout(layout: layout, name: "From a file", sourceURL: nil, layoutJSON: sampleQMKJSON, layoutVariant: nil)
+        XCTAssertEqual(CustomLayoutStore.load(from: testUserDefaults).layouts.map { "custom-\($0.id)" }, [id])
+    }
+
     func testCatalogImportReplacesStoredLayoutAndPreservesMatchingStrategy() async throws {
         let data = sampleQMKJSON
         let keyboard = KeyboardMetadata(

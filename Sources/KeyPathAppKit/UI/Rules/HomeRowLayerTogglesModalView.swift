@@ -11,7 +11,7 @@ struct HomeRowLayerTogglesModalView: View {
     let onCancel: () -> Void
     let initialSelectedKey: String?
 
-    @AppStorage(KeymapPreferences.keymapIdKey) private var selectedKeymapId: String = LogicalKeymap.defaultId
+    @SavedLetterLayout private var selectedKeymapId: String
     @State private var localConfig: HomeRowLayerTogglesConfig
     @State private var selectedKey: String?
     @State private var showLayerPicker = false

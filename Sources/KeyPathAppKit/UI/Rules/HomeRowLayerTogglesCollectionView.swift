@@ -9,7 +9,7 @@ struct HomeRowLayerTogglesCollectionView: View {
     @Binding var config: HomeRowLayerTogglesConfig
     let onConfigChanged: (HomeRowLayerTogglesConfig) -> Void
 
-    @AppStorage(KeymapPreferences.keymapIdKey) private var selectedKeymapId: String = LogicalKeymap.defaultId
+    @SavedLetterLayout private var selectedKeymapId: String
     @State private var showCustomize = false
     @State private var selectedKey: String?
     @State private var showLayerPicker = false

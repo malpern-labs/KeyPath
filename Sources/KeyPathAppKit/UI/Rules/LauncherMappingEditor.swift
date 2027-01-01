@@ -31,8 +31,8 @@ struct LauncherMappingEditor: View {
     @State private var isScriptExecutionEnabled: Bool = ScriptSecurityService.shared.isScriptExecutionEnabled
     @State private var showScriptEnableConfirmation = false
     @State private var icon: NSImage?
-    @AppStorage(KeymapPreferences.keymapIdKey) private var selectedKeymapId: String = LogicalKeymap.defaultId
-    @AppStorage(KeymapPreferences.includePunctuationStoreKey) private var includePunctuationStore: String = "{}"
+    @SavedLetterLayout private var selectedKeymapId: String
+    @SavedLetterLayoutPunctuation private var includePunctuationStore: String
 
     enum TargetType: String, CaseIterable {
         case app = "App"

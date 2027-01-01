@@ -127,16 +127,12 @@ extension AppSettings {
     }
 
     private static func keyboard(_ defaults: UserDefaults, _ services: Services) -> [Setting] {
-        let keymap: @MainActor () -> String = { defaults.string(forKey: KeymapPreferences.keymapIdKey) ?? LogicalKeymap.defaultId }
+        let keymap: @MainActor () -> String = { KeymapPreferences.savedLayout(in: defaults) }
         let punctuation: @MainActor () -> Bool = { KeymapPreferences.includePunctuation(for: keymap(), userDefaults: defaults) }
         let apply: @MainActor (String, Bool) async throws -> Void = { id, includes in
             guard await services.applyKeymap(id, includes) else {
                 throw Problem(message: "KeyPath couldn't switch to that layout. The letter layout is \(keymap()).")
             }
-            let store = defaults.string(forKey: KeymapPreferences.includePunctuationStoreKey) ?? "{}"
-            defaults.set(KeymapPreferences.updatedIncludePunctuationStore(from: store, keymapId: id, includePunctuation: includes),
-                         forKey: KeymapPreferences.includePunctuationStoreKey)
-            defaults.set(id, forKey: KeymapPreferences.keymapIdKey)
         }
         return [
             pick("keyboard", "The keyboard shown on screen", PhysicalLayout.all.map(\.id),

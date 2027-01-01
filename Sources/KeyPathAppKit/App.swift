@@ -295,9 +295,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // Start investigation event tap if duplicate key investigation is enabled
         InvestigationEventTapService.shared.startIfNeeded()
 
-        // Set smart default keyboard layout on first launch
-        setSmartKeyboardLayoutDefault()
-
         // Handle one-shot probe modes (diagnostics, bridge prep, repair, etc.)
         if OneShotProbeHandler.handleIfNeeded() {
             return
@@ -950,24 +947,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         return nil
-    }
-
-    // MARK: - Private: Keyboard Layout Detection
-
-    /// Sets a default keyboard layout on first launch.
-    /// Uses ANSI as the synchronous default. Registry-based detection, which needs no
-    /// permission, refines it in `CompositionRoot.scheduleDeferredStartupServices()`.
-    private func setSmartKeyboardLayoutDefault() {
-        let key = LayoutPreferences.layoutIdKey
-
-        if UserDefaults.standard.string(forKey: key) != nil {
-            AppLogger.shared.debug("⌨️ [AppDelegate] Keyboard layout already set by user, skipping auto-detect")
-            return
-        }
-
-        // Set ANSI as default; deferred startup refines it from the I/O Registry
-        UserDefaults.standard.set(LayoutPreferences.defaultLayoutId, forKey: key)
-        AppLogger.shared.info("⌨️ [AppDelegate] First launch - set default layout: \(LayoutPreferences.defaultLayoutId) (refined from the I/O Registry at startup)")
     }
 
     // MARK: - Private: Emergency Stop

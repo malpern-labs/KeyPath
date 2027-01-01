@@ -149,17 +149,7 @@ enum CompositionRoot {
             // Refine the keyboard layout once, and only while it is still the default.
             // Before detection stopped needing Input Monitoring, this flag stayed unset
             // for most users, so the stored layout may be one they chose themselves.
-            let layoutRefinedKey = "keypath.layoutRefinedAtStartup"
-            if !UserDefaults.standard.bool(forKey: layoutRefinedKey) {
-                UserDefaults.standard.set(true, forKey: layoutRefinedKey)
-                let layoutKey = LayoutPreferences.layoutIdKey
-                let stored = UserDefaults.standard.string(forKey: layoutKey)
-                let recommended = KeyboardTypeDetector.recommendedLayoutId()
-                if let refined = KeyboardTypeDetector.refinedLayoutId(stored: stored, recommended: recommended) {
-                    UserDefaults.standard.set(refined, forKey: layoutKey)
-                    AppLogger.shared.info("⌨️ [App] Refined keyboard layout to \(refined) from the I/O Registry")
-                }
-            }
+            AutoDetectKeyboardController.shared.chooseBuiltInLayoutOnce(recommended: KeyboardTypeDetector.recommendedLayoutId())
 
             // Track connected keyboards from launch, not only while the overlay is
             // open: Settings reads them, and showed "No keyboard detected" until the

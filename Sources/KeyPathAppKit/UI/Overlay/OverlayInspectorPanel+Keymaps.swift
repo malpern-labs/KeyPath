@@ -127,36 +127,36 @@ extension OverlayInspectorPanel {
         VStack(alignment: .leading, spacing: 16) {
             // System keymap card (uses current OS input source)
             SystemKeymapCard(
-                isSelected: selectedKeymapId == LogicalKeymap.systemId,
+                isSelected: markedKeymapId == LogicalKeymap.systemId,
                 isDark: isDark,
                 fadeAmount: fadeAmount
             ) {
-                selectedKeymapId = LogicalKeymap.systemId
+                chooseKeymap(LogicalKeymap.systemId)
             }
 
-            KeymapGuidance(selectedID: selectedKeymapId)
+            KeymapGuidance(selectedID: markedKeymapId)
 
             // Alt layouts section (QWERTY + ergonomic layouts) - no header
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                 // QWERTY first
                 KeymapCard(
                     keymap: LogicalKeymap.qwertyUS,
-                    isSelected: selectedKeymapId == LogicalKeymap.qwertyUS.id,
+                    isSelected: markedKeymapId == LogicalKeymap.qwertyUS.id,
                     isDark: isDark,
                     fadeAmount: fadeAmount
                 ) {
-                    selectedKeymapId = LogicalKeymap.qwertyUS.id
+                    chooseKeymap(LogicalKeymap.qwertyUS.id)
                 }
 
                 // Then alt layouts
                 ForEach(LogicalKeymap.altLayouts) { keymap in
                     KeymapCard(
                         keymap: keymap,
-                        isSelected: selectedKeymapId == keymap.id,
+                        isSelected: markedKeymapId == keymap.id,
                         isDark: isDark,
                         fadeAmount: fadeAmount
                     ) {
-                        selectedKeymapId = keymap.id
+                        chooseKeymap(keymap.id)
                     }
                 }
             }
@@ -179,11 +179,11 @@ extension OverlayInspectorPanel {
                     ForEach(LogicalKeymap.internationalLayouts) { keymap in
                         KeymapCard(
                             keymap: keymap,
-                            isSelected: selectedKeymapId == keymap.id,
+                            isSelected: markedKeymapId == keymap.id,
                             isDark: isDark,
                             fadeAmount: fadeAmount
                         ) {
-                            selectedKeymapId = keymap.id
+                            chooseKeymap(keymap.id)
                         }
                     }
                 }

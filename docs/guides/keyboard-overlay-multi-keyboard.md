@@ -140,7 +140,7 @@ flowchart TD
 
 1. **Layout Loading**: `QMKLayoutParser` reads JSON file, extracts physical positions (x, y, w, h, r) and key mappings (keyCode, label)
 2. **Layout Registry**: `PhysicalLayout.all` maintains list of available layouts
-3. **User Selection**: UI selects layout via `@AppStorage("overlayLayoutId")`
+3. **User Selection**: every picker calls `AutoDetectKeyboardController.selectLayout`; views read `@ShownKeyboardLayout`
 4. **Layer Mapping**: `LayerKeyMapper.buildMappingWithSimulator()` uses the selected layout's keys to query Kanata simulator
 5. **Key Identity Resolution**: Each key's `keyCode` is converted to Kanata name via `keyCodeToKanataName()`
 6. **Simulation**: Kanata simulator returns what each key outputs in the current layer

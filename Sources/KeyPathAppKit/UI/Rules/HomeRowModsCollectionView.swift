@@ -17,7 +17,7 @@ struct HomeRowModsCollectionView: View {
     var isCollectionEnabled: Bool = true
     var setupEnabledState: Bool?
 
-    @AppStorage(KeymapPreferences.keymapIdKey) private var selectedKeymapId: String = LogicalKeymap.defaultId
+    @SavedLetterLayout private var selectedKeymapId: String
     @Binding var savingSetup: Bool
     @State var showingCustomizeWindow = false
     @State var selectedKey: String?

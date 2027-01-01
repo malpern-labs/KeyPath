@@ -4,7 +4,7 @@ import SwiftUI
 
 struct HomeRowTuningButton: View {
     @Environment(KanataViewModel.self) private var manager
-    @AppStorage(KeymapPreferences.keymapIdKey) private var layout = LogicalKeymap.defaultId
+    @SavedLetterLayout private var layout: String
     @State private var showing = false
     let config: HomeRowModsConfig
     let save: (HomeRowModsConfig, HomeRowModsConfig) async -> Void

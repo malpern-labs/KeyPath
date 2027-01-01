@@ -352,7 +352,7 @@ struct QMKImportSheet: View {
             let matchRatio = totalKeys > 0 ? Double(totalKeys - unmatchedKeys) / Double(totalKeys) : 0
 
             // Save the layout
-            await QMKImportService.shared.saveCustomLayout(
+            let savedLayoutId = await QMKImportService.shared.saveCustomLayout(
                 layout: layout,
                 name: layoutName,
                 sourceURL: importMethod == .url ? urlString : nil,
@@ -363,7 +363,7 @@ struct QMKImportSheet: View {
             )
 
             // Select the imported layout
-            selectedLayoutId = layout.id
+            selectedLayoutId = savedLayoutId
 
             // Notify completion handler
             onImportComplete?()

@@ -1204,8 +1204,8 @@ private struct FirstSuccessKeyboardHero: View {
     let entrance: KeyboardStageEntranceController
     let displayMode: KeyboardStageDisplayMode
 
-    @AppStorage(LayoutPreferences.layoutIdKey) private var selectedLayoutID = LayoutPreferences.defaultLayoutId
-    @AppStorage(KeymapPreferences.keymapIdKey) private var selectedKeymapID = LogicalKeymap.defaultId
+    @ShownKeyboardLayout private var selectedLayoutID: String
+    @SavedLetterLayout private var selectedKeymapID: String
 
     var body: some View {
         let layout = PhysicalLayout.find(id: selectedLayoutID) ?? .macBookUS

@@ -919,7 +919,7 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
                 self?.toggleInspectorPanel()
             },
             onKeymapChanged: { [weak self] keymapId, includePunctuation in
-                self?.handleKeymapChanged(keymapId: keymapId, includePunctuation: includePunctuation)
+                await self?.handleKeymapChanged(keymapId: keymapId, includePunctuation: includePunctuation)
             },
             onHealthIndicatorTap: { [weak self] in
                 self?.handleHealthIndicatorTap()

@@ -62,8 +62,8 @@ struct ZonedKeyboardDiagram: View {
     let keycapSize: CGFloat
     let highlightOnly: Bool
 
-    @AppStorage(LayoutPreferences.layoutIdKey) private var selectedLayoutId: String = LayoutPreferences.defaultLayoutId
-    @AppStorage(KeymapPreferences.keymapIdKey) private var selectedKeymapId: String = LogicalKeymap.defaultId
+    @ShownKeyboardLayout private var selectedLayoutId: String
+    @SavedLetterLayout private var selectedKeymapId: String
 
     init(
         zones: [UInt16: KeyboardZone],
