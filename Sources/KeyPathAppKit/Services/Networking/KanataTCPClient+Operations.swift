@@ -465,34 +465,13 @@ extension KanataTCPClient {
         AppLogger.shared.log("🎹 [TCP] ActOnFakeKey: \(name) \(action.rawValue)")
 
         do {
-            let requestId = generateRequestId()
-            let req: [String: Any] = [
-                "ActOnFakeKey": [
-                    "name": name,
-                    "action": action.rawValue,
-                    "request_id": requestId
-                ]
-            ]
-            let requestData = try JSONSerialization.data(withJSONObject: req)
-
-            let responseData = try await send(requestData)
-            let responseStr = String(data: responseData, encoding: .utf8) ?? ""
-            AppLogger.shared.log("🎹 [TCP] ActOnFakeKey response: \(responseStr)")
-
-            // Parse response
-            if let json = try? JSONSerialization.jsonObject(with: responseData) as? [String: Any],
-               let status = json["status"] as? String
-            {
-                if status.lowercased() == "ok" {
-                    AppLogger.shared.log("✅ [TCP] ActOnFakeKey success: \(name)")
-                    return .success
-                } else {
-                    let errorMsg = json["msg"] as? String ?? "Unknown error"
-                    AppLogger.shared.log("❌ [TCP] ActOnFakeKey failed: \(errorMsg)")
-                    return .error(errorMsg)
-                }
+            guard try await requestFakeKeyNames().contains(name),
+                  try await sendOnce(["ActOnFakeKey": ["name": name, "action": action.rawValue]], thenAsk: "RequestFakeKeyNames", for: "FakeKeyNames").contains(name)
+            else {
+                AppLogger.shared.log("❌ [TCP] ActOnFakeKey failed: unknown key \(name)")
+                return .error("unknown virtual/fake key: \(name)")
             }
-
+            AppLogger.shared.log("✅ [TCP] ActOnFakeKey success: \(name)")
             return .success
         } catch {
             AppLogger.shared.error("❌ [TCP] ActOnFakeKey error: \(error)")
@@ -501,6 +480,30 @@ extension KanataTCPClient {
             }
             return .networkError(error.localizedDescription)
         }
+    }
+
+    // MARK: - Commands without an answer
+
+    /// The engine carries out some commands without answering them. Waiting for an answer always
+    /// timed out, and the retry then did the same thing again seconds later. So this sends the
+    /// command once, with a question the engine does answer. It works in order, so the answer
+    /// means the command has been carried out.
+    ///
+    /// Ask for the names first: that can safely be repeated, so it also replaces a connection
+    /// that died with an earlier engine.
+    /// - Returns: The names the engine knows just after the command. Without the one in the command,
+    ///   it did nothing.
+    private func sendOnce(_ command: [String: Any], thenAsk question: String, for answer: String) async throws -> [String] {
+        var message = try JSONSerialization.data(withJSONObject: command)
+        message.append(0x0A)
+        try message.append(JSONSerialization.data(withJSONObject: [question: [String: String]()]))
+        let response = try await sendCore(message)
+        let json = try JSONSerialization.jsonObject(with: response) as? [String: Any]
+        guard let names = (json?[answer] as? [String: Any])?["names"] as? [String] else {
+            closeConnection()
+            throw KeyPathError.communication(.invalidResponse)
+        }
+        return names
     }
 
     // MARK: - Change Layer
@@ -516,33 +519,13 @@ extension KanataTCPClient {
         AppLogger.shared.log("🔀 [TCP] ChangeLayer: \(layerName)")
 
         do {
-            let requestId = generateRequestId()
-            let req: [String: Any] = [
-                "ChangeLayer": [
-                    "new": layerName,
-                    "request_id": requestId
-                ]
-            ]
-            let requestData = try JSONSerialization.data(withJSONObject: req)
-
-            let responseData = try await send(requestData)
-            let responseStr = String(data: responseData, encoding: .utf8) ?? ""
-            AppLogger.shared.log("🔀 [TCP] ChangeLayer response: \(responseStr)")
-
-            // Parse response
-            if let json = try? JSONSerialization.jsonObject(with: responseData) as? [String: Any],
-               let status = json["status"] as? String
-            {
-                if status.lowercased() == "ok" {
-                    AppLogger.shared.log("✅ [TCP] ChangeLayer success: \(layerName)")
-                    return .success
-                } else {
-                    let errorMsg = json["msg"] as? String ?? "Unknown error"
-                    AppLogger.shared.log("❌ [TCP] ChangeLayer failed: \(errorMsg)")
-                    return .error(errorMsg)
-                }
+            guard try await requestLayerNames().contains(layerName),
+                  try await sendOnce(["ChangeLayer": ["new": layerName]], thenAsk: "RequestLayerNames", for: "LayerNames").contains(layerName)
+            else {
+                AppLogger.shared.log("❌ [TCP] ChangeLayer failed: unknown layer \(layerName)")
+                return .error("unknown layer: \(layerName)")
             }
-
+            AppLogger.shared.log("✅ [TCP] ChangeLayer success: \(layerName)")
             return .success
         } catch {
             AppLogger.shared.error("❌ [TCP] ChangeLayer error: \(error)")
