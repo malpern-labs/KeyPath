@@ -20,6 +20,37 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         -->
         <!-- Releases go here (newest first) -->
         <item>
+            <title>1.7.1</title>
+            <pubDate>Thu, 31 Dec 2026 17:55:40 -0800</pubDate>
+            <link>https://keypath-app.com</link>
+            <sparkle:fullReleaseNotesLink>https://github.com/malpern-labs/KeyPath/releases/tag/v1.7.1</sparkle:fullReleaseNotesLink>
+            <sparkle:phasedRolloutInterval>86400</sparkle:phasedRolloutInterval>
+            <sparkle:version>20</sparkle:version>
+            <sparkle:shortVersionString>1.7.1</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
+            <description><![CDATA[<style>
+    :root { color-scheme: light dark; }
+    body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; font-size: 13px; line-height: 1.6; padding: 8px; }
+    h2 { font-size: 18px; margin: 0 0 8px; }
+    h3 { font-size: 13px; margin: 14px 0 2px; }
+    p { margin: 6px 0; }
+</style>
+
+<h2>KeyPath 1.7.1</h2>
+<p>Three fixes for 1.7.</p>
+
+<h3>Rules for one app stay in that app</h3>
+<p>If you left an app within about ten seconds, its rules could follow you into the next one. The same fault could bring back a layer you had just left.</p>
+
+<h3>App rules keep working after a save</h3>
+<p>If you switched apps while a rule was saving, the new app’s rules could stay off until you left it and came back.</p>
+
+<h3>The Ready badge</h3>
+<p>“Ready” could stay on the on-screen keyboard and cover the layer picker. Now it goes away.</p>
+]]></description>
+            <enclosure url="https://github.com/malpern-labs/KeyPath/releases/download/v1.7.1/KeyPath-1.7.1.zip" length="64034200" type="application/octet-stream" sparkle:edSignature="l/HASUP5/MXyV9ps0igy/eW9qbYSNqU1q1KNv2ry6vUCRIAZVbvtJvedbtdfWXSM9cN1gYAPRFQV8b9yOkjOCg=="/>
+        </item>
+        <item>
             <title>1.7.0</title>
             <pubDate>Thu, 31 Dec 2026 14:39:38 -0800</pubDate>
             <link>https://keypath-app.com</link>
@@ -358,6 +389,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: hQBv6f+r0hIgw5YATK/8VcFVoIqs0hsPJIAQ9Wv25tXI+d7rAHXj2+BVGI4W+S20JWE58Z6lVK/uBV6wGTpFCQ==
-length: 23223
+edSignature: jc6hlqY6iYLG5HyyH6fNS6bHDwSaSyLRnR4+nyqRMjM971vqWZuz/B7o9+aVJLpLyYRcuGfMoc0nSM7NBezOAA==
+length: 24991
 -->
