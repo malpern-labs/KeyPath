@@ -7,12 +7,22 @@ struct PackUndoBanner {
         fileprivate(set) var change: PackChange
         let expectsInstalled: Bool
         let note: String?
+        fileprivate var isChosen = false
+
+        init(change: PackChange, expectsInstalled: Bool, note: String?) {
+            (self.change, self.expectsInstalled, self.note) = (change, expectsInstalled, note)
+        }
     }
 
     var current: Entry?
 
     mutating func dismiss(id: UUID) {
-        if current?.id == id { current = nil }
+        if let entry = current, entry.id == id, !entry.isChosen { current = nil }
+    }
+
+    /// Undo was pressed. It may have to wait for a save, and must not expire meanwhile.
+    mutating func choose(id: UUID) {
+        if current?.id == id { current?.isChosen = true }
     }
 
     mutating func extend(id: UUID, with edit: PackChange) {
@@ -48,7 +58,10 @@ extension PackDetailView {
                 icon: entry.note == nil ? "checkmark.circle.fill" : "info.circle.fill",
                 iconColor: entry.note == nil ? .green : .blue,
                 message: entry.note ?? (isInstalled ? installedToastMessage : String(localized: "\(pack.name) turned off.")),
-                action: (String(localized: "Undo"), { Task { await editQueue.run { await undoChange(id: entry.id) } } })
+                action: (String(localized: "Undo"), {
+                    undoBanner.choose(id: entry.id)
+                    inTurn { await undoChange(id: entry.id) }
+                })
             )
             .transition(.move(edge: .bottom).combined(with: .opacity))
             .padding(.bottom, 72)

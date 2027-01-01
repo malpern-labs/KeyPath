@@ -33,7 +33,6 @@ struct PackDetailView: View {
 
     @State var isInstalled = false
     @State var isWorking = false
-    @State var toggleTask: Task<Void, Never>?
     @State var undoBanner = PackUndoBanner()
     @State var editQueue = PackEditQueue()
     @State var errorMessage: String?
@@ -117,7 +116,7 @@ struct PackDetailView: View {
         .task {
             await refreshInstallState()
             loadDefaultQuickSettings()
-            if turningOn, !isInstalled, !Task.isCancelled { await install() }
+            if turningOn, !isInstalled, !Task.isCancelled { inTurn { if !isInstalled { await install() } } }
         }
         .onDisappear {
             refreshTask?.cancel()
@@ -152,7 +151,7 @@ struct PackDetailView: View {
             KeystrokeHistoryConsentDialog(
                 onConfirm: {
                     showKeystrokeHistoryConsent = false
-                    toggleTask = Task { await install() }
+                    inTurn { await install() }
                 },
                 onCancel: {
                     showKeystrokeHistoryConsent = false
@@ -165,18 +164,18 @@ struct PackDetailView: View {
                 state: state,
                 onInstall: { admission in
                     installPreview = nil
-                    Task {
+                    inTurn {
                         await install(
                             admission: admission,
                             managedSettingDecisions: state.preview.managedSettingDecisions,
                             following: state.following
                         )
-                        if let edit = state.edit, isInstalled { await saveEdit(edit) }
+                        if let edit = state.edit { await finish(edit) }
                     }
                 },
                 onCancel: {
                     installPreview = nil
-                    Task {
+                    inTurn {
                         isWorking = true
                         await putBack(state.following)
                         await refreshInstallState()
@@ -193,7 +192,7 @@ struct PackDetailView: View {
                 onChoice: { choice in
                     packConflict = nil
                     if choice == .switchToNew {
-                        Task { await resolveConflictAndInstall(conflict) }
+                        inTurn { await resolveConflictAndInstall(conflict) }
                     }
                 },
                 onCancel: { packConflict = nil }
@@ -202,7 +201,7 @@ struct PackDetailView: View {
         .alert("Part of a Pack", isPresented: $showManagedAlert) {
             if let managingPackName, let managingPackID {
                 Button("Turn Off \(managingPackName)", role: .destructive) {
-                    Task {
+                    inTurn {
                         let manager = kanataManager.underlyingManager.ruleCollectionsManager
                         let reported = kanataManager.ruleFailure
                         do {

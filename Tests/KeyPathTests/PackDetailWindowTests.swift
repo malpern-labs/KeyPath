@@ -31,6 +31,29 @@ final class PackDetailWindowTests: XCTestCase {
         XCTAssertNil(banner.take(id: entry.id, isInstalled: false))
     }
 
+    func testAnUndoThatWasPressedDoesNotExpireWhileItWaits() {
+        let entry = PackUndoBanner.Entry(change: change("caps"), expectsInstalled: true, note: nil)
+        var banner = PackUndoBanner(current: entry)
+        banner.choose(id: entry.id)
+        banner.dismiss(id: entry.id)
+        XCTAssertEqual(banner.take(id: entry.id, isInstalled: true), change("caps"))
+        XCTAssertNil(banner.take(id: entry.id, isInstalled: true))
+    }
+
+    /// A change outside the queue can turn a pack on twice, or back on after it was turned off.
+    func testEveryChangeOnThePageWaitsItsTurn() throws {
+        let files = ["PackDetailView.swift", "PackDetailView+PackActions.swift", "PackDetailView+Toast.swift", "PackDetailView+BindingRows.swift"]
+        let source = try files.map {
+            try String(contentsOf: LintScanner.path("Sources/KeyPathAppKit/UI/Gallery/\($0)"), encoding: .utf8)
+        }.joined(separator: "\n")
+        let outside = try NSRegularExpression(
+            pattern: #"Task \{\s*(newValue \? )?(_ = )?await (install|uninstall|putBack|undoChange|resolveConflictAndInstall|saveEdit|kanataManager\.update\w+)\("#
+        )
+        let found = outside.matches(in: source, range: NSRange(source.startIndex..., in: source)).compactMap { Range($0.range, in: source).map { source[$0] } }
+        XCTAssertEqual(found, [], "Use inTurn.")
+        XCTAssertTrue(source.contains("inTurn { await install() }"), "the check must still find it")
+    }
+
     func testNarrowPacksGetNarrowWindow() {
         let narrowPacks = [
             "com.keypath.pack.caps-lock-to-escape",

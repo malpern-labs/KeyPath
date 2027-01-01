@@ -7,13 +7,23 @@ import SwiftUI
 extension PackDetailView {
     func handleToggle(to newValue: Bool) {
         guard newValue != isInstalled else { return }
-        isInstalled = newValue
-        toggleTask?.cancel()
         if newValue, pack.id == PackRegistry.keystrokeHistory.id {
+            isInstalled = true
             showKeystrokeHistoryConsent = true
             return
         }
-        toggleTask = Task { newValue ? await install() : await uninstall() }
+        inTurn {
+            // Set here, not on the click: an option chosen before it must still see the pack as it was.
+            guard newValue != isInstalled else { return }
+            isInstalled = newValue
+            newValue ? await install() : await uninstall()
+        }
+    }
+
+    /// Everything on this page that changes rules goes through here, so each change finishes
+    /// before the next one looks at whether the pack is on.
+    func inTurn(_ change: @escaping @MainActor () async -> Void) {
+        Task { await editQueue.run(change) }
     }
 
     /// Install through admission (decision 4): one click when nothing the user
@@ -102,8 +112,7 @@ extension PackDetailView {
     }
 
     func undoChange(id: UUID) async {
-        guard !isWorking, managingPackName == nil,
-              let change = undoBanner.take(id: id, isInstalled: isInstalled) else { return }
+        guard let change = undoBanner.take(id: id, isInstalled: isInstalled), managingPackName == nil else { return }
         isWorking = true
         errorMessage = nil
         let reported = kanataManager.ruleFailure
@@ -147,23 +156,24 @@ extension PackDetailView {
     /// option waits for it, and is dropped if the answer is no.
     func edit(_ save: @escaping @MainActor () async -> Void) async {
         await editQueue.run {
-            await toggleTask?.value
-            if installPreview != nil {
-                installPreview?.edit = save
-                return
+            if installPreview == nil, !isInstalled { await install(skipFinalReload: true) }
+            await finish(save)
+        }
+    }
+
+    /// Save an option once its pack is on. While a question is open it waits for the answer,
+    /// and when the pack stays off the editor goes back to what is saved.
+    func finish(_ save: @escaping @MainActor () async -> Void) async {
+        if let waiting = installPreview {
+            let earlier = waiting.edit
+            installPreview?.edit = {
+                await earlier?()
+                await save()
             }
-            if !isInstalled {
-                await install(skipFinalReload: true)
-                if installPreview != nil {
-                    installPreview?.edit = save
-                    return
-                }
-                guard isInstalled else {
-                    editorReloads += 1
-                    return
-                }
-            }
+        } else if isInstalled {
             await saveEdit(save)
+        } else {
+            editorReloads += 1
         }
     }
 
