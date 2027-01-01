@@ -73,6 +73,8 @@ extension RuleCollectionsManager {
                 }
                 refreshLayerIndicatorState()
                 if result.success {
+                    // A backup holds every layout but QWERTY, so one without a layout was QWERTY.
+                    followSavedLayout(missingMeansQWERTY: true)
                     preferencesService.reloadLeaderKeyPreference(from: defaults)
                     preferencesService.reloadShortcutListGenerationInput(from: defaults)
                     NotificationCenter.default.post(name: .ruleCollectionsChanged, object: nil)

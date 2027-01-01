@@ -117,7 +117,7 @@ extension RuleCollectionsManager {
                     }
                     AppLogger.shared.log("✅ [RuleCollections] configurationService.saveRuleState succeeded")
 
-                    chooseQWERTYIfLayoutIsOff()
+                    followSavedLayout()
                     // The generated file and both stores are committed before notification.
                     AppLogger.shared.log("✅ [RuleCollections] Stores persisted")
 

@@ -198,6 +198,83 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
         XCTAssertEqual(rules.map(\.isEnabled), [true])
     }
 
+    private func assertLayout(_ id: String, punctuation: Bool = false, _ when: String, line: UInt = #line) async throws {
+        XCTAssertEqual(manager.activeKeymapId, id, when, line: line)
+        XCTAssertEqual(manager.keymapIncludesPunctuation, punctuation, when, line: line)
+        XCTAssertEqual(layoutPreferences.string(forKey: "activeKeymapId"), id, when, line: line)
+        XCTAssertEqual(layoutPreferences.string(forKey: KeymapPreferences.keymapIdKey), id, "The picker, \(when)", line: line)
+        XCTAssertEqual(KeymapPreferences.includePunctuation(for: id, userDefaults: layoutPreferences), punctuation, when, line: line)
+        let saved = try await manager.ruleCollectionStore.loadForMutation()
+            .first { $0.id == RuleCollectionIdentifier.keymapLayout && $0.isEnabled }
+        XCTAssertEqual(saved.flatMap(KeymapMappingGenerator.layout)?.id ?? LogicalKeymap.defaultId, id, "The saved rules, \(when)", line: line)
+    }
+
+    private func pick(_ id: String, punctuation: Bool = false) async {
+        layoutPreferences.set(
+            KeymapPreferences.updatedIncludePunctuationStore(from: "{}", keymapId: id, includePunctuation: punctuation),
+            forKey: KeymapPreferences.includePunctuationStoreKey
+        )
+        layoutPreferences.set(id, forKey: KeymapPreferences.keymapIdKey)
+        await manager.setActiveKeymap(id, includePunctuation: punctuation)
+    }
+
+    func testEverySavedLayoutIsRecognised() {
+        for keymap in LogicalKeymap.all {
+            for includes in [false, true] {
+                guard let collection = KeymapMappingGenerator.generateCollection(for: keymap.id, includePunctuation: includes) else { continue }
+                let found = KeymapMappingGenerator.layout(of: collection)
+                XCTAssertEqual(found?.id, keymap.id)
+                XCTAssertTrue(found?.includesPunctuation == nil || found?.includesPunctuation == includes, keymap.id)
+            }
+        }
+        let dvorak = KeymapMappingGenerator.generateCollection(for: "dvorak", includePunctuation: true)
+        XCTAssertEqual(dvorak.flatMap(KeymapMappingGenerator.layout)?.includesPunctuation, true)
+    }
+
+    func testUndoingARemapBringsBackTheLayoutAndItsChoice() async throws {
+        manager.onRulesChanged = { Self.reload(.applied) }
+        await pick("dvorak", punctuation: true)
+        try await assertLayout("dvorak", punctuation: true, "after picking it")
+        let saved = await manager.saveRemap(CustomRule(input: "e", action: .keystroke(key: "f19")))
+        XCTAssertTrue(saved.saved)
+        try await assertLayout(LogicalKeymap.defaultId, "after a rule took its key")
+        let undone = try await manager.undoRemap(XCTUnwrap(saved.undo))
+        XCTAssertTrue(undone)
+        try await assertLayout("dvorak", punctuation: true, "after Undo")
+    }
+
+    func testRestoringABackupRestoresItsLayout() async throws {
+        manager.onRulesChanged = { Self.reload(.applied) }
+        let backups = ConfigBackupManager(configPath: directory.appendingPathComponent("keypath.kbd").path)
+        func backUp() throws -> BackupInfo {
+            let before = Set(backups.getAvailableBackups().map(\.filename))
+            XCTAssertTrue(backups.createPreEditBackup(generationPreferences: RuleBackupPreferences(defaults: manager.preferencesService.persistenceDefaults)))
+            return try XCTUnwrap(backups.getAvailableBackups().first { !before.contains($0.filename) })
+        }
+        let withoutLayout = try backUp()
+        await pick("dvorak", punctuation: true)
+        let withDvorak = try backUp()
+        await pick("colemak")
+
+        var result = await manager.restoreConfigurationBackup(withDvorak)
+        XCTAssertTrue(result.success, "\(String(describing: result.error))")
+        try await assertLayout("dvorak", punctuation: true, "after restoring Dvorak")
+        result = await manager.restoreConfigurationBackup(withoutLayout)
+        XCTAssertTrue(result.success, "\(String(describing: result.error))")
+        try await assertLayout(LogicalKeymap.defaultId, "after restoring a backup from before any layout")
+    }
+
+    /// `settings set letter-layout` changes the picker only after the save.
+    func testALayoutSetFromTheCommandLineAndTurnedOffLeavesNoOtherShown() async throws {
+        manager.onRulesChanged = { Self.reload(.applied) }
+        await pick("dvorak")
+        let taken = RuleCollection(name: "Taken", summary: "", category: .custom, mappings: [KeyMapping(input: "j", action: .keystroke(key: "f19"))])
+        manager.onMappingConflictResolution = { _ in RuleCollectionIdentifier.keymapLayout }
+        try await manager.ruleCollectionStore.saveCollections(manager.ruleCollections + [taken])
+        await manager.setActiveKeymap("colemak", includePunctuation: false)
+        try await assertLayout(LogicalKeymap.defaultId, "after the clash was settled")
+    }
+
     func testAnyNumberOfClashesCanBeSettledInOneChange() async throws {
         let pairs = (13 ... 20).flatMap { key in
             ["a", "b"].map {

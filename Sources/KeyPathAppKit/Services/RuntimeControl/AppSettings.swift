@@ -131,7 +131,7 @@ extension AppSettings {
         let punctuation: @MainActor () -> Bool = { KeymapPreferences.includePunctuation(for: keymap(), userDefaults: defaults) }
         let apply: @MainActor (String, Bool) async throws -> Void = { id, includes in
             guard await services.applyKeymap(id, includes) else {
-                throw Problem(message: "KeyPath couldn't save that layout, so nothing changed.")
+                throw Problem(message: "KeyPath couldn't switch to that layout. The letter layout is \(keymap()).")
             }
             let store = defaults.string(forKey: KeymapPreferences.includePunctuationStoreKey) ?? "{}"
             defaults.set(KeymapPreferences.updatedIncludePunctuationStore(from: store, keymapId: id, includePunctuation: includes),

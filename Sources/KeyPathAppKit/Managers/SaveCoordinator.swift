@@ -293,7 +293,7 @@ final class SaveCoordinator {
                         }
                         guard let staged else { throw AppConfigError.validationUnavailable }
                         try await configurationService.settleRuleWrite(staged, commit: true, mutationPermit: permit)
-                        manager.chooseQWERTYIfLayoutIsOff()
+                        manager.followSavedLayout()
                         saveStatus = .success
                         scheduleStatusReset()
                         return SaveResult(success: true, error: nil, mappings: manager.enabledMappings(),
