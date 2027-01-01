@@ -30,7 +30,7 @@ final class SavedRulesReaderLintTests: XCTestCase {
     /// turning something on. Caps Word's both-Shift question is about an option, not a rule.
     func testConflictsAreSettledInOnePlace() throws {
         let asks = try LintScanner.matchingLines(
-            under: LintScanner.path("Sources/KeyPathAppKit"), patterns: [#"onConflictResolution\?\("#]
+            under: LintScanner.path("Sources/KeyPathAppKit"), patterns: [#"onConflictResolution(\?\(|!\(| else|\s*\{)|= (self\.)?onConflictResolution"#]
         )
         XCTAssertEqual(asks.filter { $0.contains("+ConflictResolution.swift") }.count, 1, "the check must still find it")
         let others = asks.filter { !$0.contains("+ConflictResolution.swift") }

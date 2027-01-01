@@ -135,7 +135,8 @@ extension RuleCollectionsManager {
 
     /// Settle everything that conflicts with a rule or pack about to be turned on, in memory.
     /// Each conflict is asked about, or the new one wins. The caller saves. Nothing stays
-    /// turned off unless they are all settled.
+    /// turned off unless everything that can be turned off settles it: a clash with the
+    /// Leader key is left for the save, which explains it.
     func settleConflicts(of new: RuleConflictInfo.Source, ignoring ids: Set<UUID> = [], newWins: Bool = false) async -> ConflictOutcome {
         let before = snapshotRuleState()
         while let conflict = conflictInfo(for: new, ignoring: ids) {
@@ -148,11 +149,13 @@ extension RuleCollectionsManager {
                     return choice == nil ? .unanswered : .keptExisting
                 }
             }
+            guard conflict.source.canBeDisabled else {
+                ruleCollections = before.collections
+                customRules = before.customRules
+                break
+            }
             AppLogger.shared.log("🔄 [RuleCollections] \(conflict.displayName) gives way on \(conflict.keys)")
-            let previous = snapshotRuleState()
             await disableConflicting(conflict.source, regenerate: false)
-            // The Leader key and chord groups are not rules to turn off. Saving explains those.
-            if snapshotRuleState() == previous { break }
         }
         return .settled
     }

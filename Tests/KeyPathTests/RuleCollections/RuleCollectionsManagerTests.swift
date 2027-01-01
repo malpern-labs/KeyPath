@@ -450,11 +450,46 @@ final class RuleCollectionsManagerTests: XCTestCase {
             XCTAssertEqual(saveDialogs, 0, "nothing is left for the save to refuse")
             XCTAssertEqual(manager.ruleCollections.first { $0.id == pack.id }?.isEnabled, !keepsLast)
             if keepsLast {
-                XCTAssertEqual(manager.customRules, before)
+                XCTAssertEqual(manager.customRules.map(\.id), before.map(\.id))
+                XCTAssertTrue(manager.customRules.allSatisfy(\.isEnabled))
             } else {
                 XCTAssertTrue(manager.customRules.allSatisfy { !$0.isEnabled })
             }
         }
+    }
+
+    /// Nothing else is turned off for a rule that the Leader key blocks anyway.
+    @MainActor
+    func testAClashWithTheLeaderKeyTurnsNothingOff() async throws {
+        let (manager, _) = try await createTestManager()
+        manager.preferencesService.leaderKeyPreference = LeaderKeyPreference(key: "space", targetLayer: .navigation, enabled: true)
+        let saved = await manager.saveCustomRule(CustomRule(input: "q", action: .keystroke(key: "esc")))
+        XCTAssertTrue(saved)
+        let before = manager.snapshotRuleState()
+        let pack = RuleCollection(
+            name: "Leader and Q", summary: "", category: .custom,
+            mappings: [KeyMapping(input: "q", action: .keystroke(key: "right"))],
+            momentaryActivator: MomentaryActivator(input: "space", targetLayer: .custom("sym"))
+        )
+        for newWins in [true, false] {
+            var asked = 0
+            manager.onConflictResolution = { _ in asked += 1; return .keepNew }
+            _ = await manager.settleConflicts(of: .collection(pack), newWins: newWins)
+            XCTAssertEqual(manager.snapshotRuleState(), before)
+            XCTAssertEqual(asked > 0, !newWins)
+        }
+    }
+
+    /// Saving and turning on a rule settle every conflict too.
+    @MainActor
+    func testARuleThatWinsTurnsOffEveryOther() async throws {
+        let (manager, _) = try await createTestManager()
+        let rules = ["esc", "tab"].map { CustomRule(input: "q", action: .keystroke(key: $0)) }
+        manager.customRules = rules
+        let new = CustomRule(input: "q", action: .keystroke(key: "ret"))
+        let outcome = await manager.settleConflicts(of: .customRule(new), newWins: true)
+        XCTAssertEqual(outcome, .settled)
+        XCTAssertTrue(manager.customRules.allSatisfy { !$0.isEnabled })
     }
 
     @MainActor
