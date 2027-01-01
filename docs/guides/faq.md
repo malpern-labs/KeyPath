@@ -38,10 +38,10 @@ KeyPath shows a short note beside a password field the first three times, or eve
 
 ### Why does KeyPath say "Paused by macOS"?
 
-An app is using Secure Input. Usually it is a password field, and the pause ends when you leave it. If it lasts more than about ten seconds elsewhere, KeyPath names the app when macOS reports it.
+An app is using Secure Input. Usually it is a password field, and the pause ends when you leave it. If it lasts more than about ten seconds elsewhere, KeyPath names the app macOS reports. That can be the app in front when one in the background is responsible, so treat the name as a place to start.
 
 - **Terminal or iTerm2:** turn off **Secure Keyboard Entry** in the app's menu to use your remaps there.
-- **Another app:** finish or close its password prompt. If the pause stays, quit and reopen that app.
+- **Another app:** finish or close its password prompt. If the pause stays, quit and reopen that app, then try your other apps.
 
 ### Why not use a driver so remaps work everywhere?
 
