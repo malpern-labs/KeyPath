@@ -5,13 +5,16 @@ import XCTest
 /// a file itself can forget what the others count, such as custom rules or rules that are off.
 final class SavedRulesReaderLintTests: XCTestCase {
     /// These read the files in order to change them, under the operation that saves the change.
-    private static let editors: Set<String> = [
-        "Sources/KeyPathAppKit/CLI/PacksFacade.swift",
-        "Sources/KeyPathAppKit/Services/Configuration/AppConfigGenerator+IncludeFile.swift",
-        "Sources/KeyPathAppKit/Services/Packs/PackInstaller.swift",
-        "Sources/KeyPathAppKit/Services/RuleCollections/RuleCollectionsManager+Bootstrap.swift",
-        "Sources/KeyPathAppKit/Services/RuleCollections/RuleCollectionsManager+Layers.swift",
-        "Sources/KeyPathAppKit/Services/RuleCollections/RuleCollectionsManager+Mutation.swift",
+    /// How many lines each may have. Lower the count when one goes.
+    private static let editors: [String: Int] = [
+        "Sources/KeyPathAppKit/CLI/PacksFacade.swift": 2,
+        // App rules, which SavedRules does not hold.
+        "Sources/KeyPathAppKit/Services/Configuration/AppConfigGenerator+IncludeFile.swift": 1,
+        "Sources/KeyPathAppKit/Services/Packs/PackInstaller.swift": 2,
+        "Sources/KeyPathAppKit/Services/RuleCollections/RuleCollectionsManager+Bootstrap.swift": 2,
+        // App rules and what a pack replaced.
+        "Sources/KeyPathAppKit/Services/RuleCollections/RuleCollectionsManager+Layers.swift": 2,
+        "Sources/KeyPathAppKit/Services/RuleCollections/RuleCollectionsManager+Mutation.swift": 2
     ]
 
     /// A second copy of the decoding can give a damaged or missing setting another default.
@@ -28,12 +31,17 @@ final class SavedRulesReaderLintTests: XCTestCase {
         let app = try LintScanner.matchingLines(
             under: LintScanner.path("Sources/KeyPathAppKit"), patterns: [
                 #"\.(loadCollections|loadCollectionsDetailed|loadCollectionsForEditing|loadRules|loadForMutation|collectionsWithASavedState|listCollections|listRules)\("#
-            ], allowList: Self.editors
+            ]
         )
+        let found = Dictionary(grouping: app) { String($0.prefix { $0 != ":" }) }
+        for file in Set(found.keys).union(Self.editors.keys).sorted() {
+            XCTAssertEqual(found[file]?.count ?? 0, Self.editors[file] ?? 0,
+                           "\(file): use SavedRules.load().\n\(found[file]?.joined(separator: "\n") ?? "")")
+        }
         let commands = try LintScanner.matchingLines(
             under: LintScanner.path("Sources/KeyPathCLI"), patterns: [#"(RuleCollectionStore|CustomRulesStore)\.shared|\.(loadCollections|loadRules)\(\)"#]
         )
-        XCTAssertEqual(app + commands, [], "Use SavedRules.load(), or the facade for a command.")
+        XCTAssertEqual(commands, [], "Use SavedRules.load(), or the facade for a command.")
     }
 
     /// `PackPlan` works out what a pack turns on or off, for the preview and the change alike.

@@ -2,7 +2,7 @@ import Darwin
 @testable import KeyPathAppKit
 @testable import KeyPathCLISupport
 import KeyPathCore
-import KeyPathRulesCore
+@testable import KeyPathRulesCore
 import XCTest
 
 final class ConfigFacadeTests: XCTestCase {

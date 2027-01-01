@@ -1,6 +1,6 @@
 import Foundation
 @testable import KeyPathAppKit
-import KeyPathRulesCore
+@testable import KeyPathRulesCore
 import XCTest
 
 final class RecoverableRuleWriteTests: XCTestCase {

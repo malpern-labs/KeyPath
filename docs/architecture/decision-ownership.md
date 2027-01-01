@@ -91,8 +91,10 @@ allows one `commit` in each. Each command still chooses what to check inside `ed
 refuses if the file changed after it was read. The unchecked `saveRules` and `saveCollections` are gone.
 
 App rules save through `stageAppKeymapChange`, and a pack's record through `commitPackRecord` when no rule changes
-with it, both in ConfigurationService. Their stores' own saves are internal to KeyPathRulesCore, so the app and the
-command line cannot compile another way. The test above covers the code inside that module.
+with it, both in ConfigurationService. Their stores' own saves, and the function that writes a rule file, are internal
+to KeyPathRulesCore, so the app and the command line cannot call them. The test above covers the code inside that
+module, and counts every place a store encodes or writes. The app can still build a file's contents itself and write
+them with Foundation; the test refuses the usual ways of doing that, not every possible one.
 
 Reset saves through `resetRuleState` in ConfigurationService: the configuration, both rule files and the pack
 records change in one recoverable write. It is the way out of a broken setup, so it alone skips validation,

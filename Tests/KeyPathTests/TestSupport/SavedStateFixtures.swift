@@ -17,10 +17,6 @@ extension AppKeymapStore {
         Self.upsert(keymap, in: &keymaps)
         try saveKeymaps(keymaps)
     }
-
-    func removeKeymap(bundleIdentifier: String) throws {
-        try saveKeymaps(loadKeymaps().filter { $0.mapping.bundleIdentifier != bundleIdentifier })
-    }
 }
 
 extension InstalledPackTracker {

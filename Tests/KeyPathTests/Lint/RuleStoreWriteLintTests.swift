@@ -235,6 +235,41 @@ final class RuleStoreWriteLintTests: XCTestCase {
         XCTAssertEqual(references(#"let label = "saved \(try store.saveRules([]))""#).map(\.method), ["saveRules"])
     }
 
+    /// A save can be written without any of the names above: encode the value, then write the file.
+    /// So count those two acts in each store. A new one needs a reason here.
+    func testEachStoreEncodesInOnePlaceAndWritesOnlyInItsCheckedSave() throws {
+        let acts = [#"\.encode\("#, #"\bwrite\s*\("#, #"writeFile\("#, #"DurableRuleFile"#, #"createFile|FileHandle|FileOutputStream|OutputStream|replaceItem"#]
+        let expected: [String: [String]] = [
+            "AppKeymapStore": ["try encoder.encode(keymaps)"],
+            "InstalledPackTracker": [
+                "private var writeFile: @Sendable (Data, URL) throws -> Void = { try DurableRuleFile.write($0, $1) }",
+                "try writeFile(update.contents, fileURL)", "return try encoder.encode(records)"
+            ],
+            "CustomRulesStore": ["try encodedRules(edit.rules).write(to: fileURL, options: .atomic)", "try encoder.encode(rules)"],
+            "RuleCollectionStore": [
+                "try encodedCollections(edit.collections).write(to: fileURL, options: .atomic)",
+                "let encoded = try encoder.encode(VersionedCollections(schemaVersion: Self.currentSchemaVersion, collections: collections))"
+            ]
+        ]
+        for (store, lines) in expected {
+            let found = try LintScanner.matchingLines(in: LintScanner.path("Sources/KeyPathRulesCore/\(store).swift"), patterns: acts)
+            XCTAssertEqual(found.count, lines.count, "\(store) has another way to save.\n\(found.joined(separator: "\n"))")
+            for line in lines {
+                XCTAssertTrue(found.contains { $0.hasSuffix(line) }, "\(store) no longer has: \(line)\n\(found.joined(separator: "\n"))")
+            }
+        }
+    }
+
+    /// The compiler cannot stop the app writing a file with Foundation. This finds the usual ways, not every one.
+    func testTheAppDoesNotWriteBesideAStoresFile() throws {
+        for folder in ["KeyPathAppKit", "KeyPathCLI"] {
+            let named = try LintScanner.matchingLines(under: LintScanner.path("Sources/\(folder)"), patterns: [
+                #"persistenceURL.*write|write.*persistenceURL"#, #"write.*"(AppKeymaps|installed-packs|RuleCollections|CustomRules)\.json""#
+            ])
+            XCTAssertEqual(named, [], "Save through ConfigurationService.")
+        }
+    }
+
     /// It deletes rules, so only the config generator may use it. Saving the result lost them for good.
     func testOnlyTheGeneratorRemovesDuplicateRules() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
