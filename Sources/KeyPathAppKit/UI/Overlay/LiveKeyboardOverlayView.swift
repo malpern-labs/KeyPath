@@ -235,8 +235,7 @@ struct LiveKeyboardOverlayView: View {
     }
 
     private func refreshInstalledPackIDs() async {
-        let records = await InstalledPackTracker.shared.allInstalled()
-        let ids = Set(records.map(\.packID))
+        let ids = await InstalledPackTracker.shared.packsOn(SavedRules.load().collections)
         await MainActor.run { installedPackIDs = ids }
         await refreshLayerPreviewConfig(installedPackIDs: ids)
     }
@@ -503,7 +502,7 @@ struct LiveKeyboardOverlayView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .ruleCollectionsChanged)) { _ in
             Task {
-                await refreshLayerPreviewConfig()
+                await refreshInstalledPackIDs()
             }
         }
         .windowAnchoredPopoverHost()

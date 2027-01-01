@@ -15,6 +15,8 @@ Versioning once public release tags are established.
   Settings now counts your own rules too.
 - **A rule you turned off stays off.** An old record of its pack could turn it
   back on the next time KeyPath opened.
+- **A pack is on when its rules are.** If you turned them on in Rules, `pack list`
+  and the on-screen keyboard could treat the pack as off until you opened its page.
 
 ### Command line: check your scripts
 

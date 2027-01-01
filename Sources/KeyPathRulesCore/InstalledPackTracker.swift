@@ -184,6 +184,30 @@ public actor InstalledPackTracker {
         return records[packID] != nil
     }
 
+    /// Every pack that is on: those with a record, and those whose own rules are on.
+    package func packsOn(_ collections: [RuleCollection]) -> Set<String> {
+        let recorded = Set(readSnapshot().keys)
+        let installed = recorded.compactMap(PackRegistry.pack(id:))
+        return recorded.union(PackRegistry.starterKit.filter {
+            Self.isOn($0, byItsRulesIn: collections, installed: installed)
+        }.map(\.id))
+    }
+
+    /// Someone can turn a pack's rules on without the pack, in Rules for example. The pack
+    /// is then on too, unless the rules belong to another system that is on.
+    package static func isOn(_ pack: Pack, byItsRulesIn collections: [RuleCollection], installed: [Pack]) -> Bool {
+        guard let own = pack.associatedCollectionID,
+              PackDependencyChecker.overlappingSystemPacks(for: pack, installed: installed).isEmpty
+        else { return false }
+        return collections.contains { $0.id == own && $0.isEnabled }
+    }
+
+    /// The same, with the collections saved beside the records.
+    package func packsOn() async -> Set<String> {
+        let store = RuleCollectionStore(fileURL: fileURL.deletingLastPathComponent().appendingPathComponent("RuleCollections.json"))
+        return await packsOn(store.loadCollections())
+    }
+
     /// Return the record for a specific pack, or nil if not installed.
     public func record(for packID: String) async -> InstalledPackRecord? {
         let records = readSnapshot()

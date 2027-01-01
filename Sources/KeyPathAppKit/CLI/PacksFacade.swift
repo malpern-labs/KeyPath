@@ -172,7 +172,7 @@ public struct PacksFacade: Sendable {
                 throw CLIPackNotFound(query: nameOrId)
             }
 
-            let isInstalled = await installedPackTracker.isInstalled(packID: pack.id)
+            let isInstalled = await installedPackTracker.packsOn().contains(pack.id)
             guard isInstalled else {
                 return CLIPackInstallResult(
                     packID: pack.id,
@@ -200,6 +200,9 @@ public struct PacksFacade: Sendable {
             }
 
             try await loadPackSources(into: manager)
+            _ = try await installer.reconcileInstallRecord(
+                for: pack, manager: manager, installedPackTracker: installedPackTracker, mutationPermit: permit
+            )
             try await installer.uninstall(packID: pack.id, manager: manager, installedPackTracker: installedPackTracker, mutationPermit: permit)
 
             return CLIPackInstallResult(
@@ -223,7 +226,7 @@ public struct PacksFacade: Sendable {
                 throw CLIPackNotFound(query: nameOrId)
             }
 
-            let isInstalled = await installedPackTracker.isInstalled(packID: pack.id)
+            let isInstalled = await installedPackTracker.packsOn().contains(pack.id)
             guard isInstalled else {
                 return CLIPackInstallResult(
                     packID: pack.id,
@@ -260,6 +263,9 @@ public struct PacksFacade: Sendable {
             }
 
             try await loadPackSources(into: manager)
+            _ = try await PackInstaller.shared.reconcileInstallRecord(
+                for: pack, manager: manager, installedPackTracker: installedPackTracker, mutationPermit: permit
+            )
             try await PackInstaller.shared.updateQuickSettings(
                 packID: pack.id,
                 newValues: settingValues,
@@ -362,7 +368,7 @@ public struct PacksFacade: Sendable {
     @MainActor
     private func target(_ nameOrId: String, in manager: RuleCollectionsManager) async throws -> Target {
         if let pack = try resolvePack(nameOrId: nameOrId) {
-            return try await Target(id: pack.id, name: pack.name, isOn: installedPackTracker.isInstalled(packID: pack.id),
+            return try await Target(id: pack.id, name: pack.name, isOn: installedPackTracker.packsOn().contains(pack.id),
                                     collection: pack.associatedCollectionID == nil ? nil : collection(for: pack, in: manager))
         }
         guard let index = try RuleCollectionLookup.index(nameOrId: nameOrId, in: manager.ruleCollections) else {

@@ -39,6 +39,33 @@ final class CLIPackCRUDTests: XCTestCase {
         }
     }
 
+    /// `pack list` called the pack off, and `pack uninstall` did nothing, until someone opened its page in the app.
+    func testAPackWhoseRulesAreOnIsOnAndCanBeTurnedOff() async throws {
+        let pack = PackRegistry.capsLockToEscape
+        let store = RuleCollectionStore(fileURL: tempDir.appendingPathComponent("RuleCollections.json"))
+        try await store.saveCollections(RuleCollectionCatalog().defaultCollections().map {
+            var collection = $0
+            if collection.id == pack.associatedCollectionID { collection.isEnabled = true }
+            return collection
+        })
+
+        let listed = await facade.listPacks().first { $0.id == pack.id }
+        XCTAssertEqual(listed?.isInstalled, true)
+        let shown = try await facade.showPack(nameOrId: pack.id)
+        XCTAssertEqual(shown?.isInstalled, true)
+        let preview = try await facade.uninstallPack(nameOrId: pack.id, dryRun: true)
+        XCTAssertEqual(preview.action, "would-uninstall")
+        let recorded = await installedPacks.isInstalled(packID: pack.id)
+        XCTAssertFalse(recorded, "Looking and previewing save nothing")
+
+        let removed = try await facade.uninstallPack(nameOrId: pack.id)
+        XCTAssertEqual(removed.action, "uninstalled")
+        let saved = await store.loadCollections().first { $0.id == pack.associatedCollectionID }
+        XCTAssertEqual(saved?.isEnabled, false)
+        let after = await facade.listPacks().first { $0.id == pack.id }
+        XCTAssertEqual(after?.isInstalled, false)
+    }
+
     func testShowReadsCatalogTimingWithoutRewritingInstallRecord() async throws {
         let pack = PackRegistry.homeRowMods
         _ = try await facade.installPack(nameOrId: pack.id, settingValues: ["holdTimeout": 200])

@@ -49,6 +49,7 @@ extension OverlayMapperSection {
 
         let withPackChanges = withAppear.onReceive(
             NotificationCenter.default.publisher(for: .installedPacksChanged)
+                .merge(with: NotificationCenter.default.publisher(for: .ruleCollectionsChanged))
         ) { _ in
             refreshInstalledPacks()
         }
@@ -258,8 +259,7 @@ extension OverlayMapperSection {
 
     private func refreshInstalledPacks() {
         Task {
-            let records = await InstalledPackTracker.shared.allInstalled()
-            installedPackIDs = Set(records.map(\.packID))
+            installedPackIDs = await InstalledPackTracker.shared.packsOn(SavedRules.load().collections)
         }
     }
 
