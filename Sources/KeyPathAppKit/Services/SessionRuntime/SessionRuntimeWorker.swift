@@ -1639,7 +1639,7 @@ struct SessionOutputDrain {
     /// destructive presses into the foreground app if the consumer stalls.
     static let eraseLimit = 4
     /// What a macro sent by the app can erase, at about 2 ms each, before a slow
-    /// tick looks. No key is held then, so this is not the backlog of a held Delete.
+    /// tick looks. A repeating Delete keeps the pace fast, so this is not its backlog.
     static let slowTickErases = Int((SessionTickPace.quietInterval / 0.002).rounded(.up))
     private var allowedErases = Self.eraseLimit
     private(set) var eraseCount = 0
