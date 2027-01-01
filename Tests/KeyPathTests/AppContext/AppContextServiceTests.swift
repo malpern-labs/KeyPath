@@ -79,6 +79,16 @@ final class AppContextServiceTests: XCTestCase {
         XCTAssertEqual(log.actions, ["Press", "Release"])
     }
 
+    /// The app can change between the engine's reload and the news of it.
+    @MainActor
+    func testLeavingAnAppPressedJustBeforeTheReloadNewsReleasesIt() async throws {
+        let (service, log) = try await service()
+        await service.simulateAppActivation(bundleIdentifier: "test.app")
+        service.simulateLeaving(for: "other.app")
+        await service.reloadMappings(afterRuntimeReload: true)
+        XCTAssertEqual(log.actions, ["Press", "Release"])
+    }
+
     @MainActor
     func testAFailedPressOrReleaseIsTriedAgain() async throws {
         let (service, log) = try await service()

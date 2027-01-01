@@ -137,7 +137,7 @@ public final class AppContextService {
         if afterRuntimeReload {
             currentVirtualKey = nil
             engineReloads += 1
-            if !isApplyingVirtualKey { possiblyHeld = [] }
+            // `possiblyHeld` stays: a press may have reached the new layout before this call.
         }
         bundleToVKMapping = await appKeymapStore.getBundleToVKMapping()
         AppLogger.shared.log("🔄 [AppContextService] Reloaded \(bundleToVKMapping.count) app mappings")
@@ -258,6 +258,11 @@ public final class AppContextService {
         /// For testing: what `start()` does to work left over from an earlier engine
         func simulateNewSession() {
             beginSession()
+        }
+
+        /// For testing: the user is in another app, and the service has not acted on it yet
+        func simulateLeaving(for bundleIdentifier: String?) {
+            currentBundleIdentifier = bundleIdentifier
         }
 
         /// For testing: simulate an app activation
