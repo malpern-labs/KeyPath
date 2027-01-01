@@ -18,6 +18,26 @@ final class KeymapMappingGeneratorTests: XCTestCase {
 
     // MARK: - QWERTY Tests
 
+    /// The on-screen keyboard showed each layout key's note ("Keymap: e → f") as its label.
+    func testLayoutKeysShowTheLettersTheyType() throws {
+        for keymap in LogicalKeymap.all {
+            guard let collection = KeymapMappingGenerator.generateCollection(for: keymap.id, includePunctuation: true) else { continue }
+            let keys = try collection.mappings.map { try XCTUnwrap(KanataKeyCodeMap.keyCode(for: $0.input)) }
+            let shown = LayerMappingBuilder.augmentWithPushMsgActions(
+                mapping: Dictionary(uniqueKeysWithValues: keys.map { ($0, .transparent(fallbackLabel: "")) }), customRules: [], ruleCollections: [collection], currentLayerName: "base"
+            )
+            // A character no key types, such as Ö, is not labelled here.
+            for (keyCode, mapping) in zip(keys, collection.mappings)
+                where KanataKeyCodeMap.keyCode(for: mapping.action.outputString.lowercased()) != nil
+            {
+                XCTAssertEqual(
+                    shown[keyCode]?.displayLabel, KeyDisplayFormatter.formatSequence(mapping.action.outputString),
+                    "\(keymap.name) \(mapping.input)"
+                )
+            }
+        }
+    }
+
     func testQWERTYGeneratesNoMappings() {
         let mappings = KeymapMappingGenerator.generateMappings(
             to: .qwertyUS,

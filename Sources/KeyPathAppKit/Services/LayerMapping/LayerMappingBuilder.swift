@@ -154,11 +154,13 @@ enum LayerMappingBuilder {
 
             for keyMapping in collection.mappings {
                 let input = KanataKeyConverter.identity(of: keyMapping.input)
-                if let info = extractPushMsgInfo(from: keyMapping.action.kanataOutput, description: keyMapping.description) {
+                // A layout's keys are letters. Their description is a note for the Rules list.
+                let description = collection.id == RuleCollectionIdentifier.keymapLayout ? nil : keyMapping.description
+                if let info = extractPushMsgInfo(from: keyMapping.action.kanataOutput, description: description) {
                     actionByInput[input] = info
                 } else {
                     let outputKey = keyMapping.action.outputString.lowercased()
-                    if let description = keyMapping.description,
+                    if let description,
                        let outputKeyCode = KanataKeyCodeMap.keyCode(for: outputKey)
                     {
                         actionByInput[input] = .mapped(
@@ -170,7 +172,7 @@ enum LayerMappingBuilder {
                     } else if let systemAction = SystemActionInfo.find(byOutput: outputKey) {
                         actionByInput[input] = .systemAction(
                             action: systemAction.id,
-                            description: keyMapping.description ?? systemAction.name,
+                            description: description ?? systemAction.name,
                             collectionId: collection.id
                         )
                     } else if let outputKeyCode = KanataKeyCodeMap.keyCode(for: outputKey) {
