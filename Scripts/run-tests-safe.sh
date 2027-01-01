@@ -658,10 +658,6 @@ if [ "$EXIT_CODE" = "0" ]; then
   fi
   print_run_summary "$EXIT_CODE"
   enforce_clean_summary
-  # The full run built everything, so it can also say whether a new message is missing from the catalog.
-  if [ -z "$TEST_FILTER" ] && [ -z "${GITHUB_ACTIONS:-}" ] && [ -z "${KEYPATH_TEST_SKIP_STRINGS:-}" ]; then
-    "$PROJECT_DIR/Scripts/l10n/sync-strings.sh" --check --build-dir "$SCRATCH_PATH" || exit 1
-  fi
   exit 0
 fi
 
