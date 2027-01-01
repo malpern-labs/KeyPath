@@ -180,13 +180,9 @@ struct CustomRulesView: View {
     }
 
     private func openRuleInDrawer(_ rule: CustomRule) {
-        var userInfo: [String: Any] = [
-            "inputKey": rule.input,
-            "outputKey": rule.action.outputString
-        ]
-        if let shiftedOutput = rule.shiftedOutput {
-            userInfo["shiftedOutputKey"] = shiftedOutput
-        }
+        let userInfo = MapperDrawerSelectionRequest.editing(
+            input: rule.input, output: rule.action.outputString, shiftedOutput: rule.shiftedOutput, layer: rule.targetLayer
+        )
         NotificationCenter.default.post(
             name: .openOverlayWithMapperPreset,
             object: nil,

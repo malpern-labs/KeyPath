@@ -65,7 +65,8 @@ extension OverlayMapperSection {
             // Always open at the root list; the selected type is shown with a
             // checkmark there, and a predictable entry point avoids surprising
             // the user with a deep page on reopen.
-            viewModel.outputPickerPage = .root
+            viewModel.outputPickerPage = outputPickerStartPage
+            outputPickerStartPage = .root
             viewModel.launchAppSearchText = ""
             loadKnownApps()
         }
@@ -293,8 +294,10 @@ extension OverlayMapperSection {
                 }
             } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: "chevron.left")
-                        .font(.body.weight(.semibold))
+                    if viewModel.change == nil {
+                        Image(systemName: "chevron.left")
+                            .font(.body.weight(.semibold))
+                    }
                     Text(title)
                         .font(.body.weight(.semibold))
                     Spacer()
@@ -306,6 +309,8 @@ extension OverlayMapperSection {
             }
             .buttonStyle(LayerPickerItemButtonStyle())
             .focusable(false)
+            // Open an App asks only which app; the other kinds are in More choices.
+            .disabled(viewModel.change != nil)
             .accessibilityIdentifier("overlay-mapper-output-back")
 
             PopoverListDivider()

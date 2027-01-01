@@ -16,6 +16,9 @@ enum RuleDependentResolutionChoice: Equatable, Sendable {
 }
 
 extension RuleCollectionsManager {
+    /// Set while turning off something already agreed to, so that no later step asks again.
+    @TaskLocal static var confirmedProvider: UUID?
+
     /// Confirms a proposed disable before any mutation occurs.
     ///
     /// Interactive app callers receive the reverse-dependency dialog.
@@ -24,6 +27,7 @@ extension RuleCollectionsManager {
         id providerID: UUID,
         name providerName: String
     ) async -> Bool {
+        guard Self.confirmedProvider != providerID else { return true }
         let dependentMappings = dependents(ifDisabling: providerID)
         guard !dependentMappings.isEmpty else { return true }
 

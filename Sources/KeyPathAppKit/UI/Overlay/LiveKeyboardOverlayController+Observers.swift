@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import KeyPathCore
+import KeyPathRulesCore
 import SwiftUI
 
 extension LiveKeyboardOverlayController {
@@ -25,6 +26,7 @@ extension LiveKeyboardOverlayController {
             let inputKey = notification.userInfo?["inputKey"] as? String
             let outputKey = notification.userInfo?["outputKey"] as? String
             let shiftedOutputKey = notification.userInfo?["shiftedOutputKey"] as? String
+            let layer = notification.userInfo?["layer"] as? String
             let appBundleId = notification.userInfo?["appBundleId"] as? String
             let appDisplayName = notification.userInfo?["appDisplayName"] as? String
             Task { @MainActor in
@@ -32,6 +34,7 @@ extension LiveKeyboardOverlayController {
                     inputKey: inputKey,
                     outputKey: outputKey,
                     shiftedOutputKey: shiftedOutputKey,
+                    layer: layer,
                     appBundleId: appBundleId,
                     appDisplayName: appDisplayName
                 )
@@ -64,6 +67,7 @@ extension LiveKeyboardOverlayController {
         inputKey: String?,
         outputKey: String?,
         shiftedOutputKey: String?,
+        layer: String? = nil,
         appBundleId: String?,
         appDisplayName: String?
     ) {
@@ -76,14 +80,10 @@ extension LiveKeyboardOverlayController {
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1, execute: DispatchWorkItem {
             var notificationUserInfo: [String: Any] = [:]
-            if let inputKey {
-                notificationUserInfo["inputKey"] = inputKey
-            }
-            if let outputKey {
-                notificationUserInfo["outputKey"] = outputKey
-            }
-            if let shiftedOutputKey {
-                notificationUserInfo["shiftedOutputKey"] = shiftedOutputKey
+            if let inputKey, let outputKey {
+                notificationUserInfo = MapperDrawerSelectionRequest.editing(
+                    input: inputKey, output: outputKey, shiftedOutput: shiftedOutputKey, layer: layer.map { RuleCollectionLayer(kanataName: $0) }
+                )
             }
             if let appBundleId {
                 notificationUserInfo["appBundleId"] = appBundleId

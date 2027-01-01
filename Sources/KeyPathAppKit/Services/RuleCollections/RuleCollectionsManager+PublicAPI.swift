@@ -904,7 +904,7 @@ extension RuleCollectionsManager {
                 // Set back to itself: a leftover rule could clash with a pack later.
                 customRules.removeAll { $0.id == rule.id }
                 refreshLayerIndicatorState()
-            } else if await !updateCustomRuleInMemory(rule, autoResolveConflicts: true, mutationPermit: permit) {
+            } else if await !updateCustomRuleInMemory(rule, autoResolveConflicts: true, keepsRestOfPack: true, mutationPermit: permit) {
                 return .failed
             }
             let result = await commitRuleMutationResult(snapshot: before, mutationPermit: permit)
@@ -981,11 +981,12 @@ extension RuleCollectionsManager {
 
     /// Prepare the intended rule state under admission. Persistence belongs to the
     /// caller so the mapper can retain its transaction through runtime recovery.
-    func updateCustomRuleInMemory(_ rule: CustomRule, autoResolveConflicts: Bool = false,
+    /// With `keepsRestOfPack`, a pack that can leave out one key gives up only this one.
+    func updateCustomRuleInMemory(_ rule: CustomRule, autoResolveConflicts: Bool = false, keepsRestOfPack: Bool = false,
                                   mutationPermit: ConfigurationOperationGate.Permit) async -> Bool
     {
         await withRuleMutation(using: mutationPermit, failure: false) { [self] _ in
-            if rule.isEnabled, await settleConflicts(of: .customRule(rule), newWins: autoResolveConflicts) != .settled { return false }
+            if rule.isEnabled, await settleConflicts(of: .customRule(rule), newWins: autoResolveConflicts, keepsRestOfPack: keepsRestOfPack) != .settled { return false }
 
             let existingIndex = customRules.firstIndex(where: { $0.id == rule.id })
 

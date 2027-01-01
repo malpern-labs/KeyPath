@@ -1234,6 +1234,9 @@
         }
       }
     },
+    "%@ is off" : {
+
+    },
     "%@ is part of the %@ pack. To change it independently, turn off the pack first." : {
       "localizations" : {
         "en" : {
@@ -9158,6 +9161,9 @@
     "Change linked layer" : {
 
     },
+    "Change this" : {
+
+    },
     "Change..." : {
       "localizations" : {
         "ja" : {
@@ -12289,6 +12295,9 @@
           }
         }
       }
+    },
+    "Could not turn it off. Nothing was changed." : {
+
     },
     "Could not undo the assignment change. Your current rules were kept." : {
 
@@ -17255,6 +17264,9 @@
       }
     },
     "Found a better fit" : {
+
+    },
+    "From %@" : {
 
     },
     "From config" : {
@@ -24123,6 +24135,9 @@
         }
       }
     },
+    "Left Command" : {
+
+    },
     "Left Command → Right Command" : {
       "localizations" : {
         "ja" : {
@@ -24202,6 +24217,9 @@
         }
       }
     },
+    "Left Option" : {
+
+    },
     "Left Option → Right Option" : {
       "localizations" : {
         "ja" : {
@@ -24213,6 +24231,9 @@
       }
     },
     "Left out of the menu" : {
+
+    },
+    "Left Shift" : {
 
     },
     "left/down/up/right" : {
@@ -25747,6 +25768,9 @@
           }
         }
       }
+    },
+    "More choices" : {
+
     },
     "More shortcuts" : {
       "localizations" : {
@@ -28187,6 +28211,9 @@
         }
       }
     },
+    "Open an app" : {
+
+    },
     "Open Application…" : {
 
     },
@@ -28886,6 +28913,9 @@
       }
     },
     "Or add a shortcut or group below." : {
+
+    },
+    "Or click it on the keyboard" : {
 
     },
     "orange" : {
@@ -30209,6 +30239,9 @@
         }
       }
     },
+    "Press a shortcut" : {
+
+    },
     "Press a Shortcut" : {
       "localizations" : {
         "ja" : {
@@ -30369,6 +30402,9 @@
     "Press the illustrated switch" : {
 
     },
+    "Press the key you want" : {
+
+    },
     "Press the same key twice within %lld ms. Hold the second press to repeat the letter instead of starting a shortcut." : {
       "localizations" : {
         "ja" : {
@@ -30388,6 +30424,9 @@
           }
         }
       }
+    },
+    "Press the shortcut you want" : {
+
     },
     "Press these 3 keys simultaneously:" : {
       "localizations" : {
@@ -30427,6 +30466,9 @@
           }
         }
       }
+    },
+    "Press what you want when it's held" : {
+
     },
     "pressed" : {
       "comment" : "Keycap accessibility state",
@@ -31855,6 +31897,7 @@
       }
     },
     "Remap undone" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -33268,6 +33311,9 @@
         }
       }
     },
+    "Right Command" : {
+
+    },
     "Right Command → Left Command" : {
       "localizations" : {
         "ja" : {
@@ -33277,6 +33323,9 @@
           }
         }
       }
+    },
+    "Right Control" : {
+
     },
     "Right Half" : {
       "localizations" : {
@@ -33357,6 +33406,9 @@
         }
       }
     },
+    "Right Option" : {
+
+    },
     "Right Option → Left Option" : {
       "localizations" : {
         "ja" : {
@@ -33366,6 +33418,9 @@
           }
         }
       }
+    },
+    "Right Shift" : {
+
     },
     "Room for navigation keys and a separate number pad." : {
 
@@ -36673,6 +36728,9 @@
     "Something changed" : {
 
     },
+    "Something different when held" : {
+
+    },
     "Something else uses these shortcuts too" : {
 
     },
@@ -39043,6 +39101,9 @@
         }
       }
     },
+    "the %@ layer" : {
+
+    },
     "The %@ preference changed outside this operation. Recovery was stopped to preserve it." : {
       "localizations" : {
         "ja" : {
@@ -40079,6 +40140,12 @@
       }
     },
     "This isn’t the copy in Applications. Quit it and open that one." : {
+
+    },
+    "This key changed while you were looking. Check it and try again." : {
+
+    },
+    "This key does something special. See More choices." : {
 
     },
     "This keyboard could not be verified for Caps Lock setup. Profiles without Caps Lock rules can still run." : {
@@ -41340,6 +41407,9 @@
     "Tune Typing…" : {
 
     },
+    "Turn off" : {
+
+    },
     "Turn off %@" : {
       "localizations" : {
         "ja" : {
@@ -41668,6 +41738,9 @@
         }
       }
     },
+    "Type another key" : {
+
+    },
     "Type iPhone" : {
       "localizations" : {
         "ja" : {
@@ -41862,6 +41935,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最後の移動を取り消す"
+          }
+        }
+      }
+    },
+    "Undone" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取り消しました"
           }
         }
       }
@@ -43585,6 +43668,9 @@
         }
       }
     },
+    "What do you want this key to do?" : {
+
+    },
     "What gets in your way?" : {
 
     },
@@ -43597,6 +43683,9 @@
           }
         }
       }
+    },
+    "What this key does depends on the keyboard. See More choices." : {
+
     },
     "What this shortcut does (optional)" : {
       "localizations" : {
@@ -43703,6 +43792,24 @@
           }
         }
       }
+    },
+    "when held" : {
+
+    },
+    "When held" : {
+
+    },
+    "when tapped" : {
+
+    },
+    "When tapped" : {
+
+    },
+    "when tapped %lld times" : {
+
+    },
+    "when tapped twice" : {
+
     },
     "When you are ready, a clean prefix plus one memorable letter can launch any app." : {
       "localizations" : {
@@ -43941,6 +44048,9 @@
         }
       }
     },
+    "with Control" : {
+
+    },
     "With Control → %@" : {
 
     },
@@ -43964,6 +44074,9 @@
           }
         }
       }
+    },
+    "with Shift" : {
+
     },
     "With Shift → %@" : {
 

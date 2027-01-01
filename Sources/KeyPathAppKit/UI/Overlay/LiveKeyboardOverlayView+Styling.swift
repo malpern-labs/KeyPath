@@ -131,21 +131,28 @@ extension LiveKeyboardOverlayView {
                       let runtime = kanataViewModel?.underlyingManager
                 else { return }
                 let undoManager = window.remapUndoManager
-                undoManager.registerUndo(withTarget: viewModel) { [weak mapper] _ in
+                let pending = PendingUndo { [weak mapper] in
                     Task { @MainActor in
                         if await runtime.rulesManager.undoRemap(undo) {
                             runtime.refreshRuleMappings()
                             mapper?.lastSavedRuleID = nil
                             mapper?.reloadStoredBehavior(kanataManager: runtime)
-                            mapper?.showTransientStatus(String(localized: "Remap undone"))
+                            mapper?.showTransientStatus(String(localized: "Undone"))
                         } else {
                             mapper?.statusMessage = String(localized: "Could not undo the remap. Your current rules were kept.")
                             mapper?.statusIsError = true
                         }
                     }
                 }
+                // The Edit menu undoes the newest change; the message undoes its own, which
+                // may no longer be the newest. Either way it is then gone from both.
+                undoManager.registerUndo(withTarget: pending) { [weak mapper] _ in
+                    if mapper?.statusUndo === pending { mapper?.dismissStatus() }
+                    pending.perform()
+                }
                 undoManager.setActionName(String(localized: "Remap"))
-                mapper.undoLastRemap = { [weak undoManager] in undoManager?.undo() }
+                pending.willPerform = { [weak undoManager] undo in undoManager?.removeAllActions(withTarget: undo) }
+                mapper.undoLastRemap = pending
             },
             hasCustomRules: hasCustomRules,
             customRules: cachedCustomRules,

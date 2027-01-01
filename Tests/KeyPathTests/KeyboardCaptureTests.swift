@@ -40,7 +40,8 @@ final class KeyboardCaptureTests: KeyPathTestCase {
         defer { capture.stopCapture() }
 
         var reportedError = false
-        capture.captureCallback = { _ in
+        capture.captureCallback = { _ in XCTFail("The reason is not a key") }
+        capture.onFailure = { _ in
             XCTAssertNil(self.capture.localMonitor)
             XCTAssertFalse(self.capture.isCapturing)
             reportedError = true

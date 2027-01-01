@@ -334,13 +334,10 @@ struct RulesTabView: View {
                                 onEditMapping: { id in
                                     // Open overlay with mapper tab and preset values for editing
                                     if let rule = kanataManager.customRules.first(where: { $0.id == id }) {
-                                        var userInfo: [String: Any] = [
-                                            "inputKey": rule.input,
-                                            "outputKey": rule.action.outputString
-                                        ]
-                                        if let shiftedOutput = rule.shiftedOutput {
-                                            userInfo["shiftedOutputKey"] = shiftedOutput
-                                        }
+                                        let userInfo = MapperDrawerSelectionRequest.editing(
+                                            input: rule.input, output: rule.action.outputString,
+                                            shiftedOutput: rule.shiftedOutput, layer: rule.targetLayer
+                                        )
                                         NotificationCenter.default.post(
                                             name: .openOverlayWithMapperPreset,
                                             object: nil,

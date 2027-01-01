@@ -187,6 +187,7 @@ extension OverlayMapperSection {
         else { return }
 
         viewModel.isSaving = true
+        viewModel.undoLastRemap = nil
         Task {
             defer { viewModel.isSaving = false }
             let result = await manager.rulesManager.saveHoldLayerRemap(assignment)
@@ -290,13 +291,16 @@ extension OverlayMapperSection {
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
         panel.message = String(localized: "Choose an app to launch when this key is pressed")
+        // The list may close behind this window, which would end the change.
+        let change = viewModel.change
 
         if panel.runModal() == .OK, let url = panel.url {
             let displayName = url.deletingPathExtension().lastPathComponent
             let icon = NSWorkspace.shared.icon(forFile: url.path)
             icon.size = NSSize(width: 32, height: 32)
             let bundleId = Bundle(url: url)?.bundleIdentifier ?? url.lastPathComponent
-            selectKnownOutputApp(AppLaunchInfo(name: displayName, bundleIdentifier: bundleId, icon: icon))
+            let app = AppLaunchInfo(name: displayName, bundleIdentifier: bundleId, icon: icon)
+            if let change { finish(change, doing: app.kanataOutput) } else { selectKnownOutputApp(app) }
         }
     }
 

@@ -129,6 +129,21 @@ extension RuleCollectionsManager {
         }
     }
 
+    /// Give a rule its key by taking only that key out of the pack that had it.
+    func leaveOutKey(of rule: CustomRule, from source: RuleConflictInfo.Source) -> Bool {
+        guard case let .collection(collection) = source,
+              let index = ruleCollections.firstIndex(where: { $0.id == collection.id }),
+              let configuration = ruleCollections[index].configuration.leavingOut(rule.input) else { return false }
+        let original = ruleCollections[index].configuration
+        ruleCollections[index].configuration = configuration
+        // The pack may also open a layer with this key, which leaving it out does not change.
+        if let left = conflictInfo(for: rule), case let .collection(other) = left.source, other.id == collection.id {
+            ruleCollections[index].configuration = original
+            return false
+        }
+        return true
+    }
+
     enum ConflictOutcome {
         case settled, unanswered, keptExisting
     }
@@ -137,7 +152,7 @@ extension RuleCollectionsManager {
     /// Each conflict is asked about, or the new one wins. The caller saves. Nothing stays
     /// turned off unless everything that can be turned off settles it: a clash with the
     /// Leader key is left for the save, which explains it.
-    func settleConflicts(of new: RuleConflictInfo.Source, ignoring ids: Set<UUID> = [], newWins: Bool = false) async -> ConflictOutcome {
+    func settleConflicts(of new: RuleConflictInfo.Source, ignoring ids: Set<UUID> = [], newWins: Bool = false, keepsRestOfPack: Bool = false) async -> ConflictOutcome {
         let before = snapshotRuleState()
         while let conflict = conflictInfo(for: new, ignoring: ids) {
             if !newWins {
@@ -155,6 +170,7 @@ extension RuleCollectionsManager {
                 break
             }
             AppLogger.shared.log("🔄 [RuleCollections] \(conflict.displayName) gives way on \(conflict.keys)")
+            if newWins, keepsRestOfPack, case let .customRule(rule) = new, leaveOutKey(of: rule, from: conflict.source) { continue }
             await disableConflicting(conflict.source, regenerate: false)
         }
         return .settled

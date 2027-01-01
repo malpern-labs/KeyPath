@@ -148,14 +148,13 @@ extension MapperViewModel {
             customRule.action = .keystroke(key: inputKanata)
         }
 
-        let success = await kanataManager.saveCustomRule(customRule, skipReload: false)
+        let (success, turnedOff) = await commit(customRule, from: inputSeq, kanataManager: kanataManager)
         AppLogger.shared.log("🚀 [MapperViewModel] saveCustomRule returned: \(success)")
 
         if success {
             lastSavedRuleID = customRule.id
             // Note: .kanataConfigChanged notification is posted by onRulesChanged callback
-            statusMessage = String(localized: "✓ Saved")
-            statusIsError = false
+            showSaved(turningOff: turnedOff)
             AppLogger.shared.pressedKey("✅ [MapperViewModel] Saved app launch: \(inputSeq.displayString) → launch:\(app.name) [layer: \(currentLayer)]")
         } else {
             statusMessage = String(localized: "Failed to save")
@@ -173,14 +172,7 @@ extension MapperViewModel {
             statusIsError = true
             return
         }
-        selectedSystemAction = action
-        selectedApp = nil
-        selectedURL = nil
-        selectedFolder = nil
-        selectedScript = nil
-        outputSequence = nil
-        clearShiftedOutput()
-        outputLabel = action.name
+        showSystemAction(action)
 
         AppLogger.shared.log("⚙️ [MapperViewModel] Selected system action: \(action.name) (\(action.id))")
 
@@ -191,6 +183,18 @@ extension MapperViewModel {
                 await saveSystemActionMapping(kanataManager: manager)
             }
         }
+    }
+
+    /// Make this action the output without saving it.
+    func showSystemAction(_ action: SystemActionInfo) {
+        selectedSystemAction = action
+        selectedApp = nil
+        selectedURL = nil
+        selectedFolder = nil
+        selectedScript = nil
+        outputSequence = nil
+        clearShiftedOutput()
+        outputLabel = action.name
     }
 
     /// Save a mapping that triggers a system action
@@ -240,14 +244,13 @@ extension MapperViewModel {
             customRule.action = .keystroke(key: inputKanata)
         }
 
-        let success = await kanataManager.saveCustomRule(customRule, skipReload: false)
+        let (success, turnedOff) = await commit(customRule, from: inputSeq, kanataManager: kanataManager)
         AppLogger.shared.log("⚙️ [MapperViewModel] saveCustomRule returned: \(success)")
 
         if success {
             lastSavedRuleID = customRule.id
             // Note: .kanataConfigChanged notification is posted by onRulesChanged callback
-            statusMessage = String(localized: "✓ Saved")
-            statusIsError = false
+            showSaved(turningOff: turnedOff)
             AppLogger.shared.pressedKey("✅ [MapperViewModel] Saved system action: \(inputSeq.displayString) → \(action.name) [layer: \(currentLayer)]")
         } else {
             statusMessage = String(localized: "Failed to save")
@@ -349,13 +352,12 @@ extension MapperViewModel {
             customRule.action = .keystroke(key: inputKanata)
         }
 
-        let success = await kanataManager.saveCustomRule(customRule, skipReload: false)
+        let (success, turnedOff) = await commit(customRule, from: inputSeq, kanataManager: kanataManager)
         AppLogger.shared.log("🌐 [MapperViewModel] saveCustomRule returned: \(success)")
 
         if success {
             lastSavedRuleID = customRule.id
-            statusMessage = String(localized: "✓ Saved")
-            statusIsError = false
+            showSaved(turningOff: turnedOff)
             AppLogger.shared.pressedKey("✅ [MapperViewModel] Saved URL mapping: \(inputSeq.displayString) → open:\(url) [layer: \(currentLayer)]")
 
             // Trigger favicon fetch (fire-and-forget)
@@ -424,12 +426,11 @@ extension MapperViewModel {
             customRule.action = .keystroke(key: inputKanata)
         }
 
-        let success = await kanataManager.saveCustomRule(customRule, skipReload: false)
+        let (success, turnedOff) = await commit(customRule, from: inputSeq, kanataManager: kanataManager)
 
         if success {
             lastSavedRuleID = customRule.id
-            statusMessage = String(localized: "✓ Saved")
-            statusIsError = false
+            showSaved(turningOff: turnedOff)
             AppLogger.shared.pressedKey("✅ [MapperViewModel] Saved folder mapping: \(inputSeq.displayString) → open:\(folder.path)")
         } else {
             statusMessage = String(localized: "Failed to save")
@@ -508,12 +509,11 @@ extension MapperViewModel {
             customRule.action = .keystroke(key: inputKanata)
         }
 
-        let success = await kanataManager.saveCustomRule(customRule, skipReload: false)
+        let (success, turnedOff) = await commit(customRule, from: inputSeq, kanataManager: kanataManager)
 
         if success {
             lastSavedRuleID = customRule.id
-            statusMessage = String(localized: "✓ Saved")
-            statusIsError = false
+            showSaved(turningOff: turnedOff)
             AppLogger.shared.pressedKey("✅ [MapperViewModel] Saved script mapping: \(inputSeq.displayString) → run:\(script.path)")
         } else {
             statusMessage = String(localized: "Failed to save")

@@ -14,6 +14,15 @@ Versioning once public release tags are established.
   and is off until you turn it on. It replaces Verbose Logging, which no longer
   did anything.
 
+### Changed
+
+- **The Mapper starts from the key.** Choose a key and it asks what you want the key
+  to do, or says what it does now, such as "When tapped A, when held Left Shift". Click
+  a part to change it, or turn it off. Everything else is under More choices.
+- **Changing one key of a pack leaves the rest of the pack on**, for packs that can
+  leave a key out, such as Home Row Mods. Before, the whole pack turned off. Changing
+  only what the key does when tapped keeps what it does when held, and its timing.
+
 ### Fixed
 
 - **Turning on a pack that conflicts with several rules asks about each one.** It asked
@@ -22,6 +31,12 @@ Versioning once public release tags are established.
 - **Logs no longer name keys you pressed** unless Debug Logging is on. A report
   about a stuck key named the keys that were held, and recording a shortcut wrote
   its keys to the log even if you didn't save it.
+- **A new key replaces what the key did before.** In the Mapper, recording a key for
+  one that opened a website, folder or script could save the old action again.
+- **Recording the Delete key gives you Delete.** The Mapper saved Forward Delete
+  instead.
+- **Undo in the Mapper undoes the change its message is about**, once, even if you have
+  changed something else since.
 - **A layer that has only your own rules shows up everywhere.** It was missing
   from the on-screen keyboard's layer menu, the home row layer choices and the
   names that Tab completes in Terminal. The on-screen keyboard's preview in

@@ -51,21 +51,26 @@ extension MapperViewModel {
 
     /// Put the key's saved Hold or multi-tap back on a rule rebuilt for a new tap.
     func keepAddedBehavior(in rule: inout CustomRule, kanataManager: RuntimeCoordinator) {
-        guard selectedDeviceCondition == nil, let stored = storedRule(kanataManager: kanataManager) else { return }
-        rule.behavior = stored.behavior?.replacingTap(with: KanataBehaviorRenderer.parseActionString(rule.action.kanataOutput))
+        guard selectedDeviceCondition == nil else { return }
+        let stored = storedRule(kanataManager: kanataManager)
+        let behavior = stored?.isEnabled == true ? stored?.behavior : packAnswer?.behavior
+        rule.behavior = behavior?.replacingTap(with: KanataBehaviorRenderer.parseActionString(rule.action.kanataOutput))
     }
 
     /// What a single tap sends now. Editing another row passes the saved tap
     /// through untouched: the editor cannot show every kind of tap action.
     func tapOutput(keepingStoredTap: Bool, kanataManager: RuntimeCoordinator) -> String? {
-        if keepingStoredTap, let stored = storedRule(kanataManager: kanataManager), stored.deviceOverrides?.isEmpty != false {
+        if keepingStoredTap, let stored = storedRule(kanataManager: kanataManager), stored.isEnabled, stored.deviceOverrides?.isEmpty != false {
             return (stored.behavior?.tapAction ?? stored.action).kanataOutput
         }
+        if keepingStoredTap, let tap = packAnswer?.parts.first(where: { $0.trigger == .tap }) { return tap.action.kanataOutput }
         if let outputSequence {
             return outputSequence.isEmpty ? nil : convertSequenceToKanataFormat(outputSequence)
         }
         if let selectedApp { return selectedApp.kanataOutput }
         if let selectedSystemAction { return selectedSystemAction.kanataOutput }
+        if let selectedFolder { return KeyAction.openFolder(path: selectedFolder.path, name: selectedFolder.name).kanataOutput }
+        if let selectedScript { return KeyAction.runScript(path: selectedScript.path, name: selectedScript.name).kanataOutput }
         return selectedURL.map { KeyAction.openURL($0).kanataOutput }
     }
 
@@ -137,14 +142,29 @@ extension MapperViewModel {
         advancedBehavior.macroBehavior = nil
         advancedBehavior.comboKeys = []
         advancedBehavior.comboOutput = ""
+        packAnswer = nil
         loadBehaviorFromExistingRule(kanataManager: kanataManager)
+    }
+
+    /// Show a pack's tap and hold, so that a change to one keeps the other.
+    func showPack(_ answer: KeyAnswer?) {
+        packAnswer = answer
+        if let behavior = answer?.behavior { load(behavior, for: currentInputKanataString() ?? "") }
+    }
+
+    /// The key's tap and hold before this change: the person's rule, or the pack's.
+    func savedDualRole(kanataManager: RuntimeCoordinator) -> DualRoleBehavior? {
+        let stored = storedRule(kanataManager: kanataManager)
+        let behavior = stored?.isEnabled == true ? stored?.behavior : packAnswer?.behavior
+        guard case let .dualRole(dualRole) = behavior else { return nil }
+        return dualRole
     }
 
     static var laterTapRefusal: String {
         String(localized: "Remove the higher tap count first.")
     }
 
-    private func refuse(_ message: String) {
+    func refuse(_ message: String) {
         statusMessage = message
         statusIsError = true
     }
@@ -211,5 +231,26 @@ extension MapperViewModel {
             editor.tapTimeout = tapTimeout
             editor.holdTimeout = holdTimeout
         }
+    }
+}
+
+extension DualRoleBehavior {
+    /// The hold style as the editor shows it, which is one choice.
+    private var shownStyle: (early: Bool, quickTap: Bool, keys: [String]) {
+        if activateHoldOnOtherKey { return (true, false, []) }
+        if quickTap { return (false, true, []) }
+        return (false, false, customTapKeys)
+    }
+
+    /// An edited tap and hold with the saved settings the editor cannot show.
+    /// Choosing another hold style replaces them, because they decide the style too.
+    func keepingWhatIsNotShown(of saved: DualRoleBehavior) -> DualRoleBehavior {
+        guard shownStyle == saved.shownStyle else { return self }
+        var result = saved
+        if tapAction.kanataOutput != saved.tapAction.kanataOutput { result.tapAction = tapAction }
+        if holdAction.kanataOutput != saved.holdAction.kanataOutput { result.holdAction = holdAction }
+        result.tapTimeout = tapTimeout
+        result.holdTimeout = holdTimeout
+        return result
     }
 }

@@ -262,15 +262,9 @@ extension OverlayInspectorPanel {
         // Use UserDefaults directly since @AppStorage can't be accessed from nested functions
         UserDefaults.standard.set(InspectorSection.mapper.rawValue, forKey: "inspectorSection")
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1, execute: DispatchWorkItem {
-            // Convert input key label to keyCode for proper keyboard highlighting
-            let keyCode = LogicalKeymap.keyCode(forQwertyLabel: override.inputKey) ?? 0
-            let userInfo: [String: Any] = [
-                "keyCode": keyCode,
-                "inputKey": override.inputKey,
-                "outputKey": override.action.outputString,
-                "appBundleId": keymap.mapping.bundleIdentifier,
-                "appDisplayName": keymap.mapping.displayName
-            ]
+            var userInfo = MapperDrawerSelectionRequest.editing(input: override.inputKey, output: override.action.outputString)
+            userInfo["appBundleId"] = keymap.mapping.bundleIdentifier
+            userInfo["appDisplayName"] = keymap.mapping.displayName
             Foundation.NotificationCenter.default.post(
                 name: Foundation.Notification.Name.mapperDrawerKeySelected,
                 object: nil,
@@ -300,17 +294,10 @@ extension OverlayInspectorPanel {
         // Open mapper with the global rule preloaded (no app condition)
         onSelectSection(.mapper)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1, execute: DispatchWorkItem {
-            // Convert input key label to keyCode for proper keyboard highlighting
-            let keyCode = LogicalKeymap.keyCode(forQwertyLabel: rule.input) ?? 0
-            var userInfo: [String: Any] = [
-                "keyCode": keyCode,
-                "inputKey": rule.input,
-                "outputKey": rule.action.outputString
-                // No appBundleId means global/everywhere
-            ]
-            if let shiftedOutput = rule.shiftedOutput {
-                userInfo["shiftedOutputKey"] = shiftedOutput
-            }
+            // No app means everywhere.
+            let userInfo = MapperDrawerSelectionRequest.editing(
+                input: rule.input, output: rule.action.outputString, shiftedOutput: rule.shiftedOutput, layer: rule.targetLayer
+            )
             Foundation.NotificationCenter.default.post(
                 name: Foundation.Notification.Name.mapperDrawerKeySelected,
                 object: nil,

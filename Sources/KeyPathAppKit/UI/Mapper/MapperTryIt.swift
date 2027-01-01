@@ -162,11 +162,14 @@ struct MapperRehearsal: Equatable {
 extension MapperViewModel {
     /// Say a save worked. A newly added behavior also offers practice, and then the
     /// message waits, as it does when `needsAnswer`.
-    func showSaved(_ message: String, offering tryIt: MapperTryIt?, needsAnswer: Bool = false, duration: Duration = .seconds(2)) {
+    func showSaved(
+        _ message: String, offering tryIt: MapperTryIt?, needsAnswer: Bool = false, duration: Duration = .seconds(2),
+        offersUndo: Bool = false
+    ) {
         if needsAnswer || tryIt != nil {
             showLastingStatus(message, tryIt: tryIt)
         } else {
-            showTransientStatus(message, duration: duration)
+            showTransientStatus(message, duration: duration, offersUndo: offersUndo)
         }
     }
 

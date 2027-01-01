@@ -59,14 +59,19 @@ extension MapperViewModel {
     func setLayer(_ layer: String) {
         // A capture belongs to the key and layer it started on.
         if layer != currentLayer, advancedBehavior.isAnyRecording { stopAllRecording() }
-        if layer != currentLayer { dismissStatus() }
+        if layer != currentLayer {
+            cancelChange()
+            dismissStatus()
+            packAnswer = nil
+        }
         currentLayer = layer
         AppLogger.shared.log("🗂️ [MapperViewModel] Layer set to: \(layer)")
     }
 
     /// Update input from a key click in the overlay (used by mapper drawer).
+    /// An input that is not one key, such as a combination, has no key code.
     func setInputFromKeyClick(
-        keyCode: UInt16,
+        keyCode: UInt16?,
         inputLabel: String,
         outputLabel: String,
         appIdentifier: String? = nil,
@@ -76,21 +81,20 @@ extension MapperViewModel {
     ) {
         // The drawer refreshes the same key when a save lands, which must not
         // take away what the save just said.
-        let isRefresh = keyCode == inputKeyCode && !isRecordingMacro && !isRecordingInput && !isRecordingOutput && !isRecordingShiftedOutput
+        let isRefresh = keyCode != nil && keyCode == inputKeyCode && !isRecordingMacro && !isRecordingInput && !isRecordingOutput && !isRecordingShiftedOutput
         if !isRefresh { stopRecording() }
         if keyCode != inputKeyCode, advancedBehavior.isAnyRecording { stopAllRecording() }
         lastSavedRuleID = nil
+        if !isRefresh { packAnswer = nil }
 
         inputKeyCode = keyCode
         self.inputLabel = formatKeyForDisplay(inputLabel)
         inputSequence = KeySequence(
-            keys: [KeyPress(baseKey: inputLabel, modifiers: [], keyCode: Int64(keyCode))],
+            keys: [KeyPress(baseKey: inputLabel, modifiers: [], keyCode: Int64(keyCode ?? 0))],
             captureMode: .single
         )
 
-        selectedApp = nil
-        selectedSystemAction = nil
-        selectedURL = nil
+        ChosenOutput(label: self.outputLabel).apply(to: self)
         selectedAppCondition = nil
         selectedDeviceCondition = nil
         clearShiftedOutput()
@@ -152,9 +156,8 @@ extension MapperViewModel {
 
     /// Load behavior from existing custom rule for the current input key.
     func loadBehaviorFromExistingRule(kanataManager: RuntimeCoordinator) {
-        guard let keyCode = inputKeyCode else { return }
+        guard let inputKey = inputKeyCode.map({ OverlayKeyboardView.keyCodeToKanataName($0) }) ?? currentInputKanataString() else { return }
         dropStaleTryIt(kanataManager: kanataManager)
-        let inputKey = OverlayKeyboardView.keyCodeToKanataName(keyCode)
 
         guard let existingRule = kanataManager.getCustomRule(forInput: inputKey, layer: layerFromString(currentLayer)) else {
             if !hasShiftedOutputConfigured, let defaultShift = defaultShiftSymbol {
@@ -165,9 +168,12 @@ extension MapperViewModel {
                 )
                 isShiftedOutputDefault = true
             }
+            // A pack's hold stays with the key while the drawer refreshes.
+            if let behavior = packAnswer?.behavior, !advancedBehavior.isAnyRecording { load(behavior, for: inputKey) }
             AppLogger.shared.pressedKey("📖 [MapperViewModel] No existing behavior for input '\(inputKey)'")
             return
         }
+        if existingRule.isEnabled { showFolderOrScript(of: existingRule) }
         applyShiftedOutputPreset(existingRule.shiftedOutput)
         if hasShiftedOutputConfigured {
             isShiftedOutputDefault = false
@@ -185,7 +191,27 @@ extension MapperViewModel {
             AppLogger.shared.pressedKey("📖 [MapperViewModel] No existing behavior for input '\(inputKey)'")
             return
         }
+        load(behavior, for: inputKey)
+    }
 
+    /// The on-screen keyboard has no name for these, so they come from the rule.
+    private func showFolderOrScript(of rule: CustomRule) {
+        var output = ChosenOutput(label: outputLabel)
+        switch rule.behavior?.tapAction ?? rule.action {
+        case let .openFolder(path, name):
+            output.folder = (path, name)
+            output.label = name ?? URL(fileURLWithPath: path).lastPathComponent
+        case let .runScript(path, name):
+            output.script = (path, name)
+            output.label = name ?? URL(fileURLWithPath: path).lastPathComponent
+        default:
+            return
+        }
+        output.apply(to: self)
+    }
+
+    /// Show a saved behavior in the editor.
+    func load(_ behavior: MappingBehavior, for inputKey: String) {
         switch behavior {
         case let .dualRole(dualRole):
             advancedBehavior.holdAction = dualRole.holdActionString

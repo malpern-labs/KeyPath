@@ -38,6 +38,13 @@ public class KeyboardCapture {
     @ObservationIgnored var lastCaptureAt: Date?
     @ObservationIgnored let dedupWindow: TimeInterval = 0.04 // 40ms
     @ObservationIgnored var pressedModifierKeyCodes: Set<Int64> = []
+    /// A modifier was let go during this capture. Cleared when the capture stops.
+    @ObservationIgnored var onModifierReleased: ((Int64) -> Void)?
+    /// Recording could not start, and why. Kept apart from the keys, so it cannot be saved as one.
+    @ObservationIgnored var onFailure: ((String) -> Void)?
+    /// Listen until stopped, however long the person takes, instead of ending a sequence
+    /// after a pause. Set before starting; cleared when the capture stops.
+    @ObservationIgnored var listensUntilStopped = false
 
     // Emergency stop sequence detection
     @ObservationIgnored var emergencyObserver: ObservingEventTap?
@@ -186,6 +193,8 @@ public class KeyboardCapture {
         isContinuous = false
         captureCallback = nil
         sequenceCallback = nil
+        onModifierReleased = nil
+        listensUntilStopped = false
         capturedKeys = []
         lastKeyTime = nil
 
@@ -266,17 +275,8 @@ public class KeyboardCapture {
 
     func handleEventTapCreationFailure() {
         AppLogger.shared.error("❌ [KeyboardCapture] Failed to create session event tap")
-        let sequence = sequenceCallback
-        let capture = captureCallback
         stopCapture()
-
-        let message = String(localized: "⚠️ Couldn't start recording")
-        if let sequence {
-            let key = KeyPress(baseKey: message, modifiers: [], timestamp: Date(), keyCode: -1)
-            sequence(KeySequence(keys: [key], captureMode: .single))
-        } else {
-            capture?(message)
-        }
+        onFailure?(String(localized: "⚠️ Couldn't start recording"))
     }
 
     private func handleKeyEvent(_ event: CGEvent, type: CGEventType) {
@@ -351,6 +351,8 @@ public class KeyboardCapture {
         // flagsChanged fires for both press and release; only capture presses
         if pressedModifierKeyCodes.contains(keyCode) {
             pressedModifierKeyCodes.remove(keyCode)
+            // Delivered the way presses are, so it cannot overtake one.
+            Task { @MainActor [weak self] in self?.onModifierReleased?(keyCode) }
             return
         }
         pressedModifierKeyCodes.insert(keyCode)
@@ -521,6 +523,7 @@ public class KeyboardCapture {
 
             // Reset sequence timer
             sequenceTimer?.invalidate()
+            guard !listensUntilStopped else { return }
             sequenceTimer = Timer.scheduledTimer(withTimeInterval: sequenceTimeout, repeats: false) { [weak self] _ in
                 MainActor.assumeIsolated { self?.completeSequence() }
             }
@@ -597,7 +600,7 @@ public class KeyboardCapture {
         }
     }
 
-    private func keyCodeToString(_ keyCode: Int64) -> String {
+    func keyCodeToString(_ keyCode: Int64) -> String {
         // Map common key codes to readable names
         let keyMap: [Int64: String] = [
             // Letters

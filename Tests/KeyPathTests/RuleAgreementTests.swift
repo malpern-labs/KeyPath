@@ -90,6 +90,31 @@ final class RuleAgreementTests: KeyPathTestCase {
         try await check(Setup(name: "pack that is off", collections: [arrows], asks: [Ask(key: "h", types: nil, owner: .nobody)]))
     }
 
+    /// Tap and hold as the Mapper words them, and what is left when one key is turned off.
+    func testAPackThatCanLeaveOneKeyOut() async throws {
+        var mods = try XCTUnwrap(RuleCollectionCatalog().defaultCollections().first { $0.id == RuleCollectionIdentifier.homeRowMods })
+        mods.isEnabled = true
+        let setup = Setup(name: "home row mods", collections: [mods], asks: [Ask(key: "a", types: nil, owner: .collection(mods.id))])
+        try await check(setup)
+
+        let answer = try XCTUnwrap(SavedRules(collections: [mods], customRules: []).answer(for: "a", layer: .base))
+        let hold = try XCTUnwrap(answer.parts.first { $0.trigger == .hold }?.action.outputString)
+        // The pack holds only when the other hand presses a key, and not right after typing.
+        let held = try await pressed("t:500 d:a t:80 d:p t:50 u:p t:50 u:a t:250", manager: save(setup))
+        XCTAssertEqual(held.map(KanataKeyCodeMap.keyCode(for:)), [hold, "p"].map(KanataKeyCodeMap.keyCode(for:)), "engine: held")
+
+        guard case let .key(id, left) = answer.reach else { return XCTFail("turning A off should leave the pack on") }
+        XCTAssertEqual(id, mods.id)
+        mods.configuration = left
+        let without = Setup(name: "without A", collections: [mods], asks: [Ask(key: "a", types: nil, owner: .nobody)])
+        try await check(without)
+        let manager = try await save(without)
+        let typed = try await pressed("t:500 d:a t:80 d:p t:50 u:p t:50 u:a t:250", manager: manager)
+        XCTAssertEqual(typed, ["a", "p"], "engine: A no longer does anything when held")
+        let other = try await pressed("t:500 d:s t:80 d:p t:50 u:p t:50 u:s t:250", manager: manager)
+        XCTAssertNotEqual(other.first, "s", "the rest of the pack still works")
+    }
+
     func testAnAppRule() async throws {
         let app = Self.app("a", "c")
         try await check(Setup(name: "app rule alone", apps: [app], asks: [
@@ -405,6 +430,16 @@ final class RuleAgreementTests: KeyPathTestCase {
             if case let .rule(name) = ask.owner { title = name }
             let mapped = manager.getCustomRule(forInput: ask.key, layer: layer)
             XCTAssertEqual(mapped?.title, title, "Mapper: \(at)")
+
+            // What the Mapper says the key does before anything is changed.
+            let answer = SavedRules(collections: manager.ruleCollections, customRules: manager.customRules).answer(for: ask.key, layer: layer)
+            let source: KeyAnswer.Source? = mapped.map { .rule($0.id) } ?? collection.map { .collection($0) }
+            XCTAssertEqual(answer?.source, source, "Mapper's first view: \(at)")
+            if let answer {
+                let tap = answer.parts.first { $0.trigger == .tap }?.action.outputString
+                XCTAssertEqual(tap.flatMap(KanataKeyCodeMap.keyCode(for:)), wanted, "Mapper's first view: \(at)")
+                XCTAssertEqual(answer.parts.first { $0.trigger == .withShift }?.action.outputString, ask.shifted, "Mapper's first view: \(at)")
+            }
             let shown = await RulesFacade(store: manager.customRulesStore).showRule(input: ask.key, layer: ask.layer)
             XCTAssertEqual(shown?.title, title, "command line: \(at)")
             if title != nil {
