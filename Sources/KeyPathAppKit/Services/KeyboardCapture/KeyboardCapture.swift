@@ -34,6 +34,8 @@ public class KeyboardCapture {
     @ObservationIgnored var sequenceTimer: Timer?
     @ObservationIgnored var localMonitor: Any?
     @ObservationIgnored var mediaKeyMonitor: Any?
+    @ObservationIgnored var otherAppClickMonitor: Any?
+    @ObservationIgnored var appActivationObserver: NSObjectProtocol?
     @ObservationIgnored var lastCapturedKey: KeyPress?
     @ObservationIgnored var lastCaptureAt: Date?
     @ObservationIgnored let dedupWindow: TimeInterval = 0.04 // 40ms
@@ -42,6 +44,9 @@ public class KeyboardCapture {
     @ObservationIgnored var onModifierReleased: ((Int64) -> Void)?
     /// Recording could not start, and why. Kept apart from the keys, so it cannot be saved as one.
     @ObservationIgnored var onFailure: ((String) -> Void)?
+    /// The person went to another app, where keys are typing and not answers.
+    /// Called once the capture has stopped.
+    @ObservationIgnored var onLeave: (() -> Void)?
     /// Listen until stopped, however long the person takes, instead of ending a sequence
     /// after a pause. Set before starting; cleared when the capture stops.
     @ObservationIgnored var listensUntilStopped = false
@@ -167,6 +172,7 @@ public class KeyboardCapture {
                 }
             }
         }
+        stopWhenLeaving()
         // These timers are scheduled on the main run loop. Handle expiry there
         // so invalidating a timer also prevents a queued callback on the next capture.
         noKeyBreadcrumbTimer?.invalidate()
@@ -184,6 +190,37 @@ public class KeyboardCapture {
         }
 
         setupEventTap()
+    }
+
+    /// The event tap takes keys from every app, so a capture must not outlast KeyPath being in use.
+    /// A click is watched too: the app under the keyboard may be in front already.
+    private func stopWhenLeaving() {
+        // Another app on the Mac running the tests must not end theirs.
+        guard !TestEnvironment.isRunningTests else { return }
+        otherAppClickMonitor = NSEvent.addGlobalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.leave() }
+        }
+        appActivationObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { [weak self] notification in
+            let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            let processID = app?.processIdentifier
+            MainActor.assumeIsolated { self?.appCameForward(processID) }
+        }
+    }
+
+    func appCameForward(_ processID: pid_t?) {
+        guard let processID, processID != ProcessInfo.processInfo.processIdentifier else { return }
+        leave()
+    }
+
+    func leave() {
+        guard isCapturing else { return }
+        AppLogger.shared.log("🎹 [KeyboardCapture] Another app is in use; recording ends")
+        stopCapture()
+        onLeave?()
     }
 
     func stopCapture() {
@@ -229,6 +266,15 @@ public class KeyboardCapture {
         if let monitor = mediaKeyMonitor {
             NSEvent.removeMonitor(monitor)
             mediaKeyMonitor = nil
+        }
+
+        if let monitor = otherAppClickMonitor {
+            NSEvent.removeMonitor(monitor)
+            otherAppClickMonitor = nil
+        }
+        if let observer = appActivationObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(observer)
+            appActivationObserver = nil
         }
 
         pressedModifierKeyCodes.removeAll()

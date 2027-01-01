@@ -53,6 +53,28 @@ final class KeyboardCaptureTests: KeyPathTestCase {
         XCTAssertFalse(capture.isContinuous)
     }
 
+    func testRecordingEndsWhenAnotherAppComesForwardButNotKeyPath() {
+        defer { capture.stopCapture() }
+        var left = 0
+        capture.onLeave = {
+            XCTAssertFalse(self.capture.isCapturing)
+            left += 1
+        }
+        capture.startSequenceCapture(mode: .sequence) { _ in XCTFail("Nothing was pressed") }
+
+        capture.appCameForward(ProcessInfo.processInfo.processIdentifier)
+        capture.appCameForward(nil)
+        XCTAssertTrue(capture.isCapturing)
+
+        capture.appCameForward(1)
+        XCTAssertFalse(capture.isCapturing)
+        XCTAssertNil(capture.sequenceCallback)
+
+        // Leaving again, with nothing being recorded, says nothing.
+        capture.leave()
+        XCTAssertEqual(left, 1)
+    }
+
     func testPauseExpiryEndsCaptureBeforeTheTimerReturns() throws {
         capture.isCapturing = true
         capture.isContinuous = true

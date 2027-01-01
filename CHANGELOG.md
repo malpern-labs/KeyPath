@@ -7,6 +7,11 @@ Versioning once public release tags are established.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Going to another app ends a key change you started.** The next letter you typed there
+  became the new rule, and the app never got it.
+
 ## [1.8.0]
 
 Pick a key. KeyPath asks what you want it to do, and tells you what it does now.
