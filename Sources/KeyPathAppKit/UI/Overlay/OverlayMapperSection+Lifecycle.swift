@@ -52,9 +52,14 @@ extension OverlayMapperSection {
             refreshInstalledPacks()
             connect()
         }
-        // The drawer may have opened while KeyPath was off or still starting.
-        .onChange(of: shouldShowHealthGate) { _, _ in
-            if !isConnected { connect() }
+        // The drawer may have opened, or a key been chosen, while KeyPath was off or starting.
+        .onChange(of: shouldShowHealthGate) { _, isGated in
+            guard !isGated else { return }
+            if !isConnected {
+                connect()
+            } else if let pending = MapperDrawerSelectionRequest.take() {
+                applyDrawerKeySelection(pending)
+            }
         }
 
         let withPackChanges = withAppear.onReceive(
@@ -282,8 +287,11 @@ extension OverlayMapperSection {
     }
 
     private func handleDrawerKeySelection(_ notification: Notification) {
-        MapperDrawerSelectionRequest.pending = nil
-        applyDrawerKeySelection(notification.userInfo ?? [:])
+        if let selection = MapperDrawerSelectionRequest.receive(
+            notification.userInfo ?? [:], isReady: !shouldShowHealthGate
+        ) {
+            applyDrawerKeySelection(selection)
+        }
     }
 
     private func applyDrawerKeySelection(_ userInfo: [AnyHashable: Any]) {
