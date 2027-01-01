@@ -388,6 +388,7 @@ actor KanataEventListener {
     private var activeConnection: NWConnection?
     private var sessionCounter = 0
     private var currentSessionID: Int?
+    private var layerReplies = LayerReplyLog()
     private var isHrmTraceSubscribed = false
     private var isAwaitingHrmTraceSubscribeAck = false
     private var isAwaitingCapsWordState = false
@@ -677,8 +678,9 @@ actor KanataEventListener {
     private func handleLine(_ line: String, sessionID: Int) async {
         guard currentSessionID == sessionID, !Task.isCancelled else { return }
         // Reduce log noise - log heartbeat messages at debug level
+        let isNews = layerReplies.isNews(line)
         // Engine frames carry the keys the user presses.
-        AppLogger.shared.pressedKey("🌐 [EventListener] Received line: '\(line)'")
+        if isNews { AppLogger.shared.pressedKey("🌐 [EventListener] Received line: '\(line)'") }
 
         guard let data = line.data(using: .utf8) else {
             AppLogger.shared.log("🌐 [EventListener] Failed to convert line to UTF8 data")
@@ -692,7 +694,7 @@ actor KanataEventListener {
         }
 
         // The message's JSON field names, not a key press.
-        AppLogger.shared.debug("🌐 [EventListener] Parsed JSON keys: \(json.keys.joined(separator: ", "))")
+        if isNews { AppLogger.shared.debug("🌐 [EventListener] Parsed JSON keys: \(json.keys.joined(separator: ", "))") }
 
         if json["SeqState"] != nil {
             if wantsSequenceHints, let change = sequences.receive(data) {
@@ -719,7 +721,7 @@ actor KanataEventListener {
         if let current = json["CurrentLayerName"] as? [String: Any],
            let name = current["name"] as? String
         {
-            AppLogger.shared.debug("🌐 [EventListener] Current layer -> \(name)")
+            if isNews { AppLogger.shared.debug("🌐 [EventListener] Current layer -> \(name)") }
             if let handler = layerHandler {
                 await handler(name)
             }
@@ -1132,5 +1134,17 @@ final class ResumeOnce<Value: Sendable>: Sendable {
         guard let pending else { return false }
         pending.resume(with: result)
         return true
+    }
+}
+
+/// KeyPath asks for the current layer twice a second. Writing every answer to the
+/// debug log cost about 2 GB of disk writes in six hours, so only a new one is written.
+struct LayerReplyLog {
+    private var last: String?
+
+    mutating func isNews(_ line: String) -> Bool {
+        guard line.hasPrefix("{\"CurrentLayerName\"") else { return true }
+        defer { last = line }
+        return line != last
     }
 }
