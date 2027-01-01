@@ -65,12 +65,10 @@ actor KanataTCPClient {
     let timeout: TimeInterval
     let retryBackoffSeconds: TimeInterval = 0.5
 
-    // Connection management
+    /// Connection management
     var connection: NWConnection?
-    var isConnecting = false
-    /// Waiters for an in-flight connection attempt. Callers that arrive while isConnecting
-    /// is true register here and are resumed when the connection completes or fails.
-    var connectionWaiters: [CheckedContinuation<NWConnection, any Error>] = []
+    /// How often the owner has closed this client. A request it was closed under is not sent again.
+    var closings = 0
 
     // MARK: - Read Buffer (Critical for Two-Line Protocol)
 

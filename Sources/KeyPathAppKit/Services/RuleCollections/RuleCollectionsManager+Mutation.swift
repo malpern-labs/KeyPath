@@ -196,9 +196,14 @@ extension RuleCollectionsManager {
         failure: Result,
         _ operation: @escaping @MainActor @Sendable (ConfigurationOperationGate.Permit) async -> Result
     ) async -> Result {
+        let needed = Self.collectionThatMustBeOn
         do {
-            return try await withStagedRuleMutation(using: permit) { @MainActor admitted in
-                await operation(admitted)
+            return try await withStagedRuleMutation(using: permit) { @MainActor [self] admitted in
+                if let needed {
+                    guard await recoverAndSnapshotRuleState(mutationPermit: admitted) != nil,
+                          ruleCollections.contains(where: { $0.id == needed && $0.isEnabled }) else { return failure }
+                }
+                return await operation(admitted)
             }
         } catch is CancellationError {
             return failure

@@ -86,12 +86,12 @@ extension MapperViewModel {
         appCondition: AppConditionInfo
     ) async -> Bool? {
         do {
-            let hasRule = await appKeymapStore.getAppsWithMapping(forInputKey: inputKey)
-                .contains { $0.mapping.bundleIdentifier == appCondition.bundleIdentifier }
-            guard hasRule else { return false }
             guard let kanataManager else { throw AppConfigError.validationUnavailable }
             try await kanataManager.mutateAppKeymaps(store: appKeymapStore) { keymaps in
-                guard let index = keymaps.firstIndex(where: { $0.mapping.bundleIdentifier == appCondition.bundleIdentifier }) else { return }
+                // Looked at here, once it is this change's turn: a save before it may have added the rule.
+                guard let index = keymaps.firstIndex(where: { $0.mapping.bundleIdentifier == appCondition.bundleIdentifier }),
+                      keymaps[index].overrides.contains(where: { $0.isForKey(inputKey) })
+                else { throw CancellationError() }
                 keymaps[index].overrides.removeAll { $0.isForKey(inputKey) }
                 if keymaps[index].overrides.isEmpty { keymaps.remove(at: index) }
             }
@@ -99,6 +99,8 @@ extension MapperViewModel {
             await updateAppsWithMapping()
             AppLogger.shared.log("✅ [MapperViewModel] Removed app-specific mapping")
             return true
+        } catch is CancellationError {
+            return Task.isCancelled ? nil : false
         } catch {
             AppLogger.shared.error("❌ [MapperViewModel] Failed to remove app-specific mapping: \(error)")
             statusMessage = error.localizedDescription

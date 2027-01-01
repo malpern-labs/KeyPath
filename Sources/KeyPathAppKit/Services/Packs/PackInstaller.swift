@@ -134,19 +134,34 @@ public final class PackInstaller {
     enum SwitchResult: Equatable {
         case done
         /// Another pack or rule is in the way. The pack's page asks what to do about it.
-        case needsPage(reason: String)
+        case needsPage(packID: String, reason: String)
     }
 
     /// Turn a pack on from a plain switch, which has no room for a question.
-    func turnOnFromSwitch(_ pack: Pack, manager: RuleCollectionsManager,
+    /// - Parameter needed: Packs to turn on first. All of it is one change, so switching the pack
+    ///   off meanwhile comes after the whole of it, and wins.
+    func turnOnFromSwitch(_ pack: Pack, turningOnFirst needed: [Pack] = [], manager: RuleCollectionsManager,
                           installedPackTracker: InstalledPackTracker = .shared) async throws -> SwitchResult
     {
+        try await manager.withStagedRuleMutation { @MainActor [self] permit in
+            for pack in needed + [pack] {
+                let result = try await turnOn(pack, manager: manager, installedPackTracker: installedPackTracker, mutationPermit: permit)
+                if result != .done { return result }
+            }
+            return .done
+        }
+    }
+
+    private func turnOn(_ pack: Pack, manager: RuleCollectionsManager, installedPackTracker: InstalledPackTracker,
+                        mutationPermit: ConfigurationOperationGate.Permit) async throws -> SwitchResult
+    {
         do {
-            _ = try await install(pack, manager: manager, installedPackTracker: installedPackTracker, admission: .checked)
+            _ = try await install(pack, manager: manager, installedPackTracker: installedPackTracker,
+                                  mutationPermit: mutationPermit, admission: .checked)
             return .done
         } catch let error as InstallError {
             switch error {
-            case .needsReview, .mutuallyExclusive: return .needsPage(reason: error.localizedDescription)
+            case .needsReview, .mutuallyExclusive: return .needsPage(packID: pack.id, reason: error.localizedDescription)
             case .noRuleCollectionsManager, .saveFailed, .dependencyMissing: throw error
             }
         }

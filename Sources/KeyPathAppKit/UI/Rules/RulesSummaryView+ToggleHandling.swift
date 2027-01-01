@@ -45,16 +45,7 @@ extension RulesTabView {
                 if allAutoResolvable {
                     pendingToggles[collection.id] = true
                     Task {
-                        for dep in unmet {
-                            if let depPack = PackRegistry.pack(id: dep.dependency.packID) {
-                                guard await toggleViaPack(depPack, isOn: true) else {
-                                    pendingToggles.removeValue(forKey: collection.id)
-                                    refreshUnmetDependencies()
-                                    return
-                                }
-                            }
-                        }
-                        await toggleViaPack(pack, isOn: true)
+                        await toggleViaPack(pack, isOn: true, turningOnFirst: unmet.compactMap { PackRegistry.pack(id: $0.dependency.packID) })
                         pendingToggles.removeValue(forKey: collection.id)
                         refreshUnmetDependencies()
                         guard kanataManager.ruleCollections.first(where: { $0.id == collection.id })?.isEnabled == true else { return }
@@ -106,11 +97,13 @@ extension RulesTabView {
 
     /// False when the pack's page has taken over, or the pack could not be turned on.
     @discardableResult
-    func toggleViaPack(_ pack: Pack, isOn: Bool) async -> Bool {
+    func toggleViaPack(_ pack: Pack, isOn: Bool, turningOnFirst needed: [Pack] = []) async -> Bool {
         let manager = kanataManager.underlyingManager.ruleCollectionsManager
         do {
             if isOn {
-                if case let .needsPage(reason) = try await PackInstaller.shared.turnOnFromSwitch(pack, manager: manager) {
+                let result = try await PackInstaller.shared.turnOnFromSwitch(pack, turningOnFirst: needed, manager: manager)
+                if case let .needsPage(packID, reason) = result {
+                    let pack = PackRegistry.pack(id: packID) ?? pack
                     if pack.associatedCollectionID == RuleCollectionIdentifier.sequences {
                         // Sequences has no page of its own: this row is where it is edited.
                         settingsToastManager.showError(reason)
@@ -127,7 +120,7 @@ extension RulesTabView {
             return false
         } catch {
             AppLogger.shared.log("⚠️ [Rules] Pack toggle failed for '\(pack.name)': \(error.localizedDescription)")
-            if let collectionID = pack.associatedCollectionID {
+            if needed.isEmpty, let collectionID = pack.associatedCollectionID {
                 await kanataManager.toggleRuleCollection(collectionID, enabled: isOn)
                 return kanataManager.ruleCollections.first { $0.id == collectionID }?.isEnabled == isOn
             } else {

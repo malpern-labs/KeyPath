@@ -155,15 +155,16 @@ extension PackDetailView {
     /// with its reload left to the save that follows. If that first needs an answer, the
     /// option waits for it, and is dropped if the answer is no.
     func edit(_ save: @escaping @MainActor () async -> Void) async {
+        let option = PackOption(packWasOn: isInstalled, rulesWereOn: liveAssociatedCollection?.isEnabled == true)
         await editQueue.run {
-            if installPreview == nil, !isInstalled { await install(skipFinalReload: true) }
-            await finish(save)
+            if installPreview == nil, option.turnsPackOn(isOn: isInstalled) { await install(skipFinalReload: true) }
+            await finish(save, needing: option.rulesThatMustBeOn(pack.associatedCollectionID))
         }
     }
 
     /// Save an option once its pack is on. While a question is open it waits for the answer,
     /// and when the pack stays off the editor goes back to what is saved.
-    func finish(_ save: @escaping @MainActor () async -> Void) async {
+    func finish(_ save: @escaping @MainActor () async -> Void, needing rules: UUID?) async {
         if let waiting = installPreview {
             let earlier = waiting.edit
             installPreview?.edit = {
@@ -171,7 +172,9 @@ extension PackDetailView {
                 await save()
             }
         } else if isInstalled {
-            await saveEdit(save)
+            await RuleCollectionsManager.$collectionThatMustBeOn.withValue(rules) { await saveEdit(save) }
+            // Switched off elsewhere while this waited: nothing was saved, so show what is.
+            if let rules, liveCollection(for: rules)?.isEnabled != true { editorReloads += 1 }
         } else {
             editorReloads += 1
         }

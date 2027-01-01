@@ -12,16 +12,14 @@ extension KanataTCPClient {
     /// We parse HelloOk from the first response and fall back to reading
     /// additional lines only if needed.
     func hello() async throws -> TcpHelloOk {
-        // FIX #3: Wrap operation with error recovery to clean up bad connections
-        try await withErrorRecovery {
-            if let cachedHello { return cachedHello }
+        if let cachedHello { return cachedHello }
 
-            let requestId = generateRequestId()
-            let requestData = try JSONEncoder().encode(["Hello": ["request_id": requestId]])
-            let start = CFAbsoluteTimeGetCurrent()
+        let requestId = generateRequestId()
+        let requestData = try JSONEncoder().encode(["Hello": ["request_id": requestId]])
+        let start = CFAbsoluteTimeGetCurrent()
 
-            // Read first response (may already contain HelloOk)
-            let firstLine = try await send(requestData)
+        return try await send(requestData) { connection, firstLine in
+            // The first response may already contain HelloOk
             let firstLineStr = String(data: firstLine, encoding: .utf8) ?? ""
             AppLogger.shared.log("🌐 [TCP] Hello response: \(firstLineStr)")
 
@@ -44,7 +42,6 @@ extension KanataTCPClient {
             }
 
             // Fallback: read additional lines until we find HelloOk or time out.
-            let connection = try await ensureConnectionCore()
             let deadline = CFAbsoluteTimeGetCurrent() + 5.0
             var attempts = 0
             var lastLine = firstLine
@@ -101,11 +98,9 @@ extension KanataTCPClient {
     /// The bundled Kanata bridge does not implement Status.
     func getStatus() async throws -> TcpStatusInfo {
         try await enforceMinimumCapabilities(required: ["status"])
-        // FIX #3: Wrap operation with error recovery to clean up bad connections
-        return try await withErrorRecovery {
-            let requestId = generateRequestId()
-            let requestData = try JSONEncoder().encode(["Status": ["request_id": requestId]])
-            let responseData = try await send(requestData)
+        let requestId = generateRequestId()
+        let requestData = try JSONEncoder().encode(["Status": ["request_id": requestId]])
+        return try await send(requestData) { _, responseData in
             if let status = try extractMessage(
                 named: "StatusInfo", into: TcpStatusInfo.self, from: responseData
             ) {
@@ -117,9 +112,8 @@ extension KanataTCPClient {
 
     /// Request the current active layer name from Kanata
     func requestCurrentLayerName() async throws -> String {
-        try await withErrorRecovery {
-            let requestData = try JSONEncoder().encode(["RequestCurrentLayerName": [:] as [String: String]])
-            let responseData = try await send(requestData)
+        let requestData = try JSONEncoder().encode(["RequestCurrentLayerName": [:] as [String: String]])
+        return try await send(requestData) { _, responseData in
             if let response = try extractMessage(
                 named: "CurrentLayerName", into: TcpCurrentLayerName.self, from: responseData
             ) {
@@ -131,10 +125,9 @@ extension KanataTCPClient {
 
     /// Request available layer names from Kanata
     func requestLayerNames() async throws -> [String] {
-        try await withErrorRecovery {
-            let requestId = generateRequestId()
-            let requestData = try JSONEncoder().encode(["RequestLayerNames": ["request_id": requestId]])
-            let responseData = try await send(requestData)
+        let requestId = generateRequestId()
+        let requestData = try JSONEncoder().encode(["RequestLayerNames": ["request_id": requestId]])
+        return try await send(requestData) { _, responseData in
             if let response = try extractMessage(
                 named: "LayerNames", into: TcpLayerNames.self, from: responseData
             ) {
@@ -150,10 +143,9 @@ extension KanataTCPClient {
     /// `defvirtualkeys` or `deffakekeys`. Unlike static file parsing, this returns
     /// keys from dynamically included configs that the file parser can't see.
     func requestFakeKeyNames() async throws -> [String] {
-        try await withErrorRecovery {
-            let requestId = generateRequestId()
-            let requestData = try JSONEncoder().encode(["RequestFakeKeyNames": ["request_id": requestId]])
-            let responseData = try await send(requestData)
+        let requestId = generateRequestId()
+        let requestData = try JSONEncoder().encode(["RequestFakeKeyNames": ["request_id": requestId]])
+        return try await send(requestData) { _, responseData in
             if let response = try extractMessage(
                 named: "FakeKeyNames", into: TcpFakeKeyNames.self, from: responseData
             ) {
@@ -167,11 +159,9 @@ extension KanataTCPClient {
     ///
     /// Requires server capability: `hrm-stats`.
     func requestHrmStats() async throws -> TcpHrmStats {
-        try await withErrorRecovery {
-            let requestId = generateRequestId()
-            let requestData = try JSONEncoder().encode(["RequestHrmStats": ["request_id": requestId]])
-            let responseData = try await send(requestData)
-
+        let requestId = generateRequestId()
+        let requestData = try JSONEncoder().encode(["RequestHrmStats": ["request_id": requestId]])
+        return try await send(requestData) { _, responseData in
             if let json = try? JSONSerialization.jsonObject(with: responseData) as? [String: Any],
                let status = json["status"] as? String,
                status.lowercased() == "error"
@@ -196,11 +186,9 @@ extension KanataTCPClient {
     ///
     /// Requires server capability: `hrm-stats`.
     func resetHrmStats() async throws {
-        try await withErrorRecovery {
-            let requestId = generateRequestId()
-            let requestData = try JSONEncoder().encode(["ResetHrmStats": ["request_id": requestId]])
-            let responseData = try await send(requestData)
-
+        let requestId = generateRequestId()
+        let requestData = try JSONEncoder().encode(["ResetHrmStats": ["request_id": requestId]])
+        return try await send(requestData) { _, responseData in
             if let response = try? JSONDecoder().decode(TcpServerResponse.self, from: responseData) {
                 if response.isOk {
                     try verifyRequestCorrelation(expectedRequestId: requestId, responseData: responseData)
@@ -241,7 +229,7 @@ extension KanataTCPClient {
         do {
             // Use RequestCurrentLayerName as a simple ping
             let pingData = try JSONEncoder().encode(["RequestCurrentLayerName": [:] as [String: String]])
-            let responseData = try await send(pingData)
+            let responseData = try await send(pingData) { _, response in response }
 
             if let responseString = String(data: responseData, encoding: .utf8) {
                 AppLogger.shared.debug("✅ [TCP] Server is responding: \(responseString.prefix(100))")
@@ -251,11 +239,6 @@ extension KanataTCPClient {
             return false
         } catch {
             AppLogger.shared.warnUnlessQuietTest("❌ [TCP] Server check failed: \(error)")
-            // FIX #3: Close connection on error so next call gets fresh connection
-            if shouldRetry(error) {
-                AppLogger.shared.debug("🌐 [TCP] Closing connection after server check failure")
-                closeConnection()
-            }
             return false
         }
     }
@@ -282,97 +265,111 @@ extension KanataTCPClient {
 
             AppLogger.shared.log("⏱️ [TCP] t=\(Int(Date().timeIntervalSince(startTime) * 1000))ms: Sending reload request")
 
-            // Read first line (status response) with timeout
-            let firstLine = try await withThrowingTaskGroup(of: Data.self) { group in
-                group.addTask {
-                    try await self.send(requestData)
-                }
+            // The result comes on a later line, so this keeps its turn until it has read it.
+            return try await send(requestData, within: Double(timeoutMs) / 1000 + 1) { connection, firstLine in
+                let firstLineStr = String(data: firstLine, encoding: .utf8) ?? ""
+                let connectionStateAfterFirstRead = stateString(connection.state)
+                AppLogger.shared.log("⏱️ [TCP] t=\(Int(Date().timeIntervalSince(startTime) * 1000))ms: First line received, connection state=\(connectionStateAfterFirstRead)")
+                AppLogger.shared.log("🔄 [TCP] Reload status (request_id=\(requestId)): \(firstLineStr)")
 
-                group.addTask {
-                    try await Task.sleep(for: .milliseconds(timeoutMs + 1000))
-                    await self.closeConnection()
-                    throw KeyPathError.communication(.timeout)
-                }
-
-                let result = try await group.next()!
-                group.cancelAll()
-                return result
-            }
-            let firstLineStr = String(data: firstLine, encoding: .utf8) ?? ""
-            let connectionStateAfterFirstRead = stateString(connection?.state)
-            AppLogger.shared.log("⏱️ [TCP] t=\(Int(Date().timeIntervalSince(startTime) * 1000))ms: First line received, connection state=\(connectionStateAfterFirstRead)")
-            AppLogger.shared.log("🔄 [TCP] Reload status (request_id=\(requestId)): \(firstLineStr)")
-
-            // Check if first line indicates error
-            if let json = try? JSONSerialization.jsonObject(with: firstLine) as? [String: Any],
-               let status = json["status"] as? String,
-               status.lowercased() == "error"
-            {
-                let errorMsg = json["msg"] as? String ?? "Reload failed"
-                AppLogger.shared.log("❌ [TCP] Reload failed: \(errorMsg)")
-                return .failure(error: errorMsg, response: firstLineStr)
-            }
-
-            // Kanata uses a two-line protocol for reload:
-            //   Line 1: {"status":"Ok"}\n
-            //   Line 2: {"ReloadResult":{...}}\n
-            //
-            // Some callers (wizard / comm checks) intentionally close the connection after this
-            // method returns. If we don't read the second line, Kanata may attempt to write the
-            // ReloadResult to a closed socket, producing "Broken pipe" spam in its stderr log.
-            let connection = try await ensureConnectionCore()
-            let deadline = CFAbsoluteTimeGetCurrent() + (Double(timeoutMs) / 1000.0) + 1.0
-            var commandResponses = 0
-            var broadcastCount = 0
-            var broadcastBytes = 0
-            var skippedBroadcasts = 0
-            let maxBroadcastCount = 512
-            let maxBroadcastBytes = 1_048_576
-
-            AppLogger.shared.debug(
-                "⏱️ [TCP] t=\(Int(Date().timeIntervalSince(startTime) * 1000))ms: Waiting for ReloadResult (request_id=\(requestId))"
-            )
-
-            while CFAbsoluteTimeGetCurrent() < deadline, commandResponses < 25 {
-                let remaining = max(0.1, deadline - CFAbsoluteTimeGetCurrent())
-                let nextLine = try await readUntilNewline(on: connection, timeout: remaining)
-
-                // CurrentLayerName is normally a command response, but it can
-                // also arrive unsolicited while this reload is waiting. It is
-                // never the completion for a Reload request.
-                let isUnsolicitedLayerBroadcast =
-                    (try? JSONSerialization.jsonObject(with: nextLine) as? [String: Any])?["CurrentLayerName"] != nil
-                if !isCommandResponse(nextLine) || isUnsolicitedLayerBroadcast {
-                    broadcastCount += 1
-                    broadcastBytes += nextLine.count
-                    guard broadcastCount <= maxBroadcastCount, broadcastBytes <= maxBroadcastBytes else {
-                        closeConnection()
-                        return .failure(error: "Reload response stream exceeded broadcast limit", response: firstLineStr)
-                    }
-                    // Broadcast messages can race the command responses. Log a few samples for debugging.
-                    if skippedBroadcasts < 3,
-                       let s = String(data: nextLine, encoding: .utf8)
-                    {
-                        skippedBroadcasts += 1
-                        AppLogger.shared.debug(
-                            "🔄 [TCP] Skipping broadcast while waiting for ReloadResult (request_id=\(requestId)): \(s.prefix(120))"
-                        )
-                    }
-                    continue
-                }
-                commandResponses += 1
-
-                if let json = try? JSONSerialization.jsonObject(with: nextLine) as? [String: Any],
+                // Check if first line indicates error
+                if let json = try? JSONSerialization.jsonObject(with: firstLine) as? [String: Any],
                    let status = json["status"] as? String,
                    status.lowercased() == "error"
                 {
                     let errorMsg = json["msg"] as? String ?? "Reload failed"
-                    AppLogger.shared.log("❌ [TCP] Reload failed (follow-up): \(errorMsg)")
+                    AppLogger.shared.log("❌ [TCP] Reload failed: \(errorMsg)")
                     return .failure(error: errorMsg, response: firstLineStr)
                 }
 
+                // Kanata uses a two-line protocol for reload:
+                //   Line 1: {"status":"Ok"}\n
+                //   Line 2: {"ReloadResult":{...}}\n
+                //
+                // Some callers (wizard / comm checks) intentionally close the connection after this
+                // method returns. If we don't read the second line, Kanata may attempt to write the
+                // ReloadResult to a closed socket, producing "Broken pipe" spam in its stderr log.
+                let deadline = CFAbsoluteTimeGetCurrent() + (Double(timeoutMs) / 1000.0) + 1.0
+                var commandResponses = 0
+                var broadcastCount = 0
+                var broadcastBytes = 0
+                var skippedBroadcasts = 0
+                let maxBroadcastCount = 512
+                let maxBroadcastBytes = 1_048_576
+
+                AppLogger.shared.debug(
+                    "⏱️ [TCP] t=\(Int(Date().timeIntervalSince(startTime) * 1000))ms: Waiting for ReloadResult (request_id=\(requestId))"
+                )
+
+                while CFAbsoluteTimeGetCurrent() < deadline, commandResponses < 25 {
+                    let remaining = max(0.1, deadline - CFAbsoluteTimeGetCurrent())
+                    let nextLine = try await readUntilNewline(on: connection, timeout: remaining)
+
+                    // CurrentLayerName is normally a command response, but it can
+                    // also arrive unsolicited while this reload is waiting. It is
+                    // never the completion for a Reload request.
+                    let isUnsolicitedLayerBroadcast =
+                        (try? JSONSerialization.jsonObject(with: nextLine) as? [String: Any])?["CurrentLayerName"] != nil
+                    if !isCommandResponse(nextLine) || isUnsolicitedLayerBroadcast {
+                        broadcastCount += 1
+                        broadcastBytes += nextLine.count
+                        guard broadcastCount <= maxBroadcastCount, broadcastBytes <= maxBroadcastBytes else {
+                            close(connection)
+                            return .failure(error: "Reload response stream exceeded broadcast limit", response: firstLineStr)
+                        }
+                        // Broadcast messages can race the command responses. Log a few samples for debugging.
+                        if skippedBroadcasts < 3,
+                           let s = String(data: nextLine, encoding: .utf8)
+                        {
+                            skippedBroadcasts += 1
+                            AppLogger.shared.debug(
+                                "🔄 [TCP] Skipping broadcast while waiting for ReloadResult (request_id=\(requestId)): \(s.prefix(120))"
+                            )
+                        }
+                        continue
+                    }
+                    commandResponses += 1
+
+                    if let json = try? JSONSerialization.jsonObject(with: nextLine) as? [String: Any],
+                       let status = json["status"] as? String,
+                       status.lowercased() == "error"
+                    {
+                        let errorMsg = json["msg"] as? String ?? "Reload failed"
+                        AppLogger.shared.log("❌ [TCP] Reload failed (follow-up): \(errorMsg)")
+                        return .failure(error: errorMsg, response: firstLineStr)
+                    }
+
+                    if let reload = try extractMessage(
+                        named: "ReloadResult", into: ReloadResult.self, from: nextLine
+                    ) {
+                        if reload.isSuccess {
+                            let dur = reload.duration_ms ?? 0
+                            let ep = reload.epoch ?? 0
+                            let totalTime = Int(Date().timeIntervalSince(startTime) * 1000)
+                            AppLogger.shared.log("✅ [TCP] Reload(wait) ok (request_id=\(requestId)) duration=\(dur)ms epoch=\(ep)")
+                            AppLogger.shared.log("⏱️ [TCP] t=\(totalTime)ms: Reload completed successfully")
+                            return .success(response: firstLineStr)
+                        } else {
+                            let totalTime = Int(Date().timeIntervalSince(startTime) * 1000)
+                            if reload.isTimeout, let timeoutMs = reload.timeout_ms {
+                                AppLogger.shared.log("⚠️ [TCP] Reload(wait) timeout (request_id=\(requestId)) before \(timeoutMs) ms")
+                            } else if reload.ok == false {
+                                AppLogger.shared.log("❌ [TCP] Reload(wait) failed (request_id=\(requestId)) ok=false")
+                            } else {
+                                AppLogger.shared.log("❌ [TCP] Reload(wait) failed (request_id=\(requestId))")
+                            }
+                            AppLogger.shared.log("⏱️ [TCP] t=\(totalTime)ms: Reload timed out")
+                            return .failure(error: "timeout", response: firstLineStr)
+                        }
+                    }
+                }
+
+                AppLogger.shared.warn(
+                    "⚠️ [TCP] Did not receive ReloadResult (request_id=\(requestId)) before response deadline or command-response limit"
+                )
+
                 if let reload = try extractMessage(
-                    named: "ReloadResult", into: ReloadResult.self, from: nextLine
+                    named: "ReloadResult", into: ReloadResult.self, from: firstLine
                 ) {
                     if reload.isSuccess {
                         let dur = reload.duration_ms ?? 0
@@ -394,48 +391,15 @@ extension KanataTCPClient {
                         return .failure(error: "timeout", response: firstLineStr)
                     }
                 }
+
+                close(connection)
+                return .failure(error: "Reload completion was not confirmed", response: firstLineStr)
             }
-
-            AppLogger.shared.warn(
-                "⚠️ [TCP] Did not receive ReloadResult (request_id=\(requestId)) before response deadline or command-response limit"
-            )
-
-            if let reload = try extractMessage(
-                named: "ReloadResult", into: ReloadResult.self, from: firstLine
-            ) {
-                if reload.isSuccess {
-                    let dur = reload.duration_ms ?? 0
-                    let ep = reload.epoch ?? 0
-                    let totalTime = Int(Date().timeIntervalSince(startTime) * 1000)
-                    AppLogger.shared.log("✅ [TCP] Reload(wait) ok (request_id=\(requestId)) duration=\(dur)ms epoch=\(ep)")
-                    AppLogger.shared.log("⏱️ [TCP] t=\(totalTime)ms: Reload completed successfully")
-                    return .success(response: firstLineStr)
-                } else {
-                    let totalTime = Int(Date().timeIntervalSince(startTime) * 1000)
-                    if reload.isTimeout, let timeoutMs = reload.timeout_ms {
-                        AppLogger.shared.log("⚠️ [TCP] Reload(wait) timeout (request_id=\(requestId)) before \(timeoutMs) ms")
-                    } else if reload.ok == false {
-                        AppLogger.shared.log("❌ [TCP] Reload(wait) failed (request_id=\(requestId)) ok=false")
-                    } else {
-                        AppLogger.shared.log("❌ [TCP] Reload(wait) failed (request_id=\(requestId))")
-                    }
-                    AppLogger.shared.log("⏱️ [TCP] t=\(totalTime)ms: Reload timed out")
-                    return .failure(error: "timeout", response: firstLineStr)
-                }
-            }
-
-            closeConnection()
-            return .failure(error: "Reload completion was not confirmed", response: firstLineStr)
         } catch {
             let totalTime = Int(Date().timeIntervalSince(startTime) * 1000)
             let connectionState = stateString(connection?.state)
             AppLogger.shared.log("❌ [TCP] Reload error (request_id=\(requestId)) at t=\(totalTime)ms: \(error)")
             AppLogger.shared.log("❌ [TCP] Connection state at error: \(connectionState)")
-            // FIX #3: Close connection on error so next call gets fresh connection
-            if shouldRetry(error) {
-                AppLogger.shared.debug("🌐 [TCP] Closing connection after reload error")
-                closeConnection()
-            }
             return .networkError(error.localizedDescription)
         }
     }
@@ -475,9 +439,6 @@ extension KanataTCPClient {
             return .success
         } catch {
             AppLogger.shared.error("❌ [TCP] ActOnFakeKey error: \(error)")
-            if shouldRetry(error) {
-                closeConnection()
-            }
             return .networkError(error.localizedDescription)
         }
     }
@@ -497,13 +458,13 @@ extension KanataTCPClient {
         var message = try JSONSerialization.data(withJSONObject: command)
         message.append(0x0A)
         try message.append(JSONSerialization.data(withJSONObject: [question: [String: String]()]))
-        let response = try await sendCore(message)
-        let json = try JSONSerialization.jsonObject(with: response) as? [String: Any]
-        guard let names = (json?[answer] as? [String: Any])?["names"] as? [String] else {
-            closeConnection()
-            throw KeyPathError.communication(.invalidResponse)
+        return try await send(message, retrying: false) { _, response in
+            let json = try JSONSerialization.jsonObject(with: response) as? [String: Any]
+            guard let names = (json?[answer] as? [String: Any])?["names"] as? [String] else {
+                throw KeyPathError.communication(.invalidResponse)
+            }
+            return names
         }
-        return names
     }
 
     // MARK: - Change Layer
@@ -529,9 +490,6 @@ extension KanataTCPClient {
             return .success
         } catch {
             AppLogger.shared.error("❌ [TCP] ChangeLayer error: \(error)")
-            if shouldRetry(error) {
-                closeConnection()
-            }
             return .networkError(error.localizedDescription)
         }
     }

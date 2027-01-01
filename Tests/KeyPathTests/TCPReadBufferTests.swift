@@ -14,14 +14,14 @@ final class TCPReadBufferTests: XCTestCase {
         await client.installConnectionForTest(previous, buffered: Data())
         await client.installConnectionForTest(replacement, buffered: pending)
 
-        await client.closeTimedOutConnection(previous)
+        await client.close(previous)
 
         let retained = await client.connection
         let retainedBuffer = await client.readBuffer
         XCTAssertTrue(retained === replacement)
         XCTAssertEqual(retainedBuffer, pending)
 
-        await client.closeTimedOutConnection(replacement)
+        await client.close(replacement)
 
         let closed = await client.connection
         let clearedBuffer = await client.readBuffer

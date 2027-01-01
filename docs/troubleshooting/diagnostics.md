@@ -29,11 +29,10 @@ This document describes the diagnostic instrumentation added to investigate brok
 
 ### 2. Connection Close Tracking
 
-**Location:** `KanataTCPClient.closeConnection()`
+**Location:** `KanataTCPClient.close(_:)`
 
 **What it logs:**
-- `🔌 closeConnection() called (current state=...)` - When/why close is called
-- Stack trace (first 5 frames) - What triggered the close
+- `🔌 [TCP] Closing connection (state=...)` - When a connection is closed
 
 ### 3. Reload Timing Markers
 
@@ -43,7 +42,6 @@ This document describes the diagnostic instrumentation added to investigate brok
 - `⏱️ t=0ms: Starting reload` - Reload begins
 - `⏱️ t=Xms: Sending reload request` - Request sent
 - `⏱️ t=Xms: First line received, connection state=...` - First line read complete
-- `⏱️ t=Xms: About to get connection for second line read` - Before ensureConnectionCore()
 - `⏱️ t=Xms: Starting second line read, connection state=...` - Second read begins
 - `⏱️ t=Xms: Second line received, connection state=...` - Second line read complete
 - `⏱️ t=Xms: Reload completed successfully` - Full success
@@ -87,12 +85,11 @@ Just use KeyPath normally. Make config changes and save them (triggers reload).
 #### Pattern B: Connection Closed Between Reads
 ```
 ⏱️ t=5ms: First line received, connection state=ready
-🔌 closeConnection() called (current state=ready)
-  stack trace...
+🔌 [TCP] Closing connection (state=ready)
 ⏱️ t=10ms: About to get connection for second line read
 🔌 Creating new connection
 ```
-**Question:** Why was connection closed? Check stack trace.
+**Question:** Why was the connection closed? One request holds it from its first line to its last, so only that request or a cancel can close it.
 
 #### Pattern C: Connection State Transition
 ```
@@ -141,7 +138,7 @@ The correlation script shows:
 1. **Connection reuse:** Do we see "Reusing existing connection" before second read?
 2. **State consistency:** Is connection state `.ready` for both reads?
 3. **Timing gaps:** How long between first line received and second line started?
-4. **Unexpected closes:** Are there `closeConnection()` calls we don't expect?
+4. **Unexpected closes:** Are there "Closing connection" lines we don't expect?
 
 ### Alternative Explanations
 

@@ -11,6 +11,22 @@ Versioning once public release tags are established.
 
 - **Going to another app ends a key change you started.** The next letter you typed there
   became the new rule, and the app never got it.
+- **`keypath-cli remap h "volume up"` works.** The command accepted it, and then no rule
+  worked at all. Rules already saved this way work again.
+- **Commands keep your keyboard layout.** They wrote their files for a US keyboard, whichever
+  one you had chosen.
+- **Plugging in a keyboard keeps your letter layout.** Only the keyboard that is drawn changes.
+- **A keyboard you import from a file is selected**, and clicking one that is only a possible
+  match opens the search.
+- **A saved change is no longer reported as unconfirmed** because something else asked the
+  engine a question at the same moment.
+- **The change you make last wins.** Removing an app's rule also removes one still being saved,
+  and a pack you turn off stays off.
+
+### Changed
+
+- **Keys have the same label everywhere**: in the Mapper, rules, history and shortcut guides.
+- **Combo is offered only for keys that can have one.**
 
 ## [1.8.0]
 
