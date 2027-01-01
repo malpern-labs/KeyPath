@@ -33,7 +33,7 @@ struct CollectionDisable: AsyncParsableCommand, Sendable {
         do {
             guard let name = try await operation.packs.setCollection(
                 nameOrId: nameOrId, enabled: false, resolving: resolution.resolution(globals.onConflict, context: ctx)
-            ) else {
+            )?.name else {
                 let candidates = await facade.loadRuleCollections().map(\.name)
                 let suggestions = FuzzyMatch.suggestions(for: nameOrId, from: candidates)
                 let error = CLIError.notFound("Collection", query: nameOrId, listCommand: "keypath-cli collection list", suggestions: suggestions)

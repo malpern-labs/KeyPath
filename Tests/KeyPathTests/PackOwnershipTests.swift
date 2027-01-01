@@ -170,7 +170,7 @@ final class PackOwnershipTests: XCTestCase {
     /// What `collection enable` and `collection disable` call.
     private func setCollection(enabled: Bool, in directory: URL) async throws -> String? {
         try await CLIConfigurationOperation.run(configDirectory: directory.path) {
-            try await $0.packs.setCollection(nameOrId: "Chord Groups", enabled: enabled)
+            try await $0.packs.setCollection(nameOrId: "Chord Groups", enabled: enabled)?.name
         }
     }
 
@@ -202,6 +202,24 @@ final class PackOwnershipTests: XCTestCase {
         } catch is PackManagedCollectionError {
             // expected
         }
+    }
+
+    /// `--on-conflict replace` says yes to every clash, so the command names what it turned off.
+    func testEnableCommandNamesEverythingItTurnsOff() async throws {
+        let other = try CLIStoreFixture()
+        defer { try? other.remove() }
+        try await other.collections.saveCollections([RuleCollection(
+            name: "Two keys", summary: "", category: .custom,
+            mappings: [KeyMapping(input: "q", action: .keystroke(key: "right")), KeyMapping(input: "w", action: .keystroke(key: "left"))],
+            isEnabled: false
+        )])
+        try await other.rules.saveRules(["q", "w"].map { CustomRule(title: "Rule \($0)", input: $0, action: .keystroke(key: "esc")) })
+
+        let change = try await CLIConfigurationOperation.run(configDirectory: other.directory.path) {
+            try await $0.packs.setCollection(nameOrId: "Two keys", enabled: true, resolving: .replaceClashes)
+        }
+
+        XCTAssertEqual(change, CLICollectionSwitch(name: "Two keys", turnedOff: ["Rule q", "Rule w"]))
     }
 
     func testPackOwnershipDoesNotLeakIntoAnotherFacade() async throws {
