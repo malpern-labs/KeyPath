@@ -353,7 +353,9 @@ final class RuleCollectionsManagerAPITests: XCTestCase {
             second = Task { @MainActor in
                 _ = await manager.switchLayer(to: "two") { _ in
                     started.fulfill()
-                    for await _ in answers { break }
+                    for await _ in answers {
+                        break
+                    }
                     return .error("no such layer")
                 }
             }
