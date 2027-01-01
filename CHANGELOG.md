@@ -13,29 +13,32 @@ Pick a key. KeyPath asks what you want it to do, and tells you what it does now.
 
 ### Start from the key
 
-Click a key on the on-screen keyboard. If it has no job yet, choose one: another key,
+Right-click a key on the on-screen keyboard and choose **Remap**. If it has no job yet, choose one: another key,
 a shortcut, an app, or something different when held. If it has one, you see it in a
-sentence, such as "When tapped Z, when held Left Option". Click a part to change it, or
-turn it off. Everything else is under **More choices**.
+sentence, such as "When tapped Z, when held Left Option". Click an underlined
+part to change it, or turn it off. Everything else is under **More choices**.
 
 ### Keep the rest
 
 Change one key of Home Row Mods and the other keys stay as they are. Before, the whole
 pack turned off. This works for packs that can leave a key out.
 
-### Nothing turned off behind your back
+### KeyPath asks before a pack replaces your rules
 
-When something you turn on clashes with your other rules, KeyPath asks about each one.
-Keep any of them and nothing changes. The switches in Rules now ask too.
+When a pack you turn on clashes with your other rules, KeyPath asks first. Keep any of
+them and nothing changes. The switches in Rules now ask too. If a change in the Mapper
+turns something off, KeyPath tells you.
 
-### Undo puts everything back
+### Undo brings back what a pack replaced
 
-Undo on a pack's page brings back what the pack replaced, such as your Colemak layout.
+Turn on a pack, and for a few seconds its page offers Undo. That now also brings back
+what the pack replaced, such as your Colemak layout.
 In the Mapper, Undo takes back the change its message is about.
 
 ### Off means off
 
-Turn KeyPath off and every screen says so, with a button to turn it back on. It no
+Turn KeyPath off and the menu bar, the on-screen keyboard and Settings all say so. You
+can turn it back on from each. It no
 longer looks like a fault, and looking at its status in Settings no longer turns it on.
 
 ### Debug Logging, if you want it
@@ -50,8 +53,8 @@ It replaces Verbose Logging, which no longer did anything.
 
 - **A key with a rule for one app keeps its normal rule everywhere else.** This was the
   known issue in 1.7.
-- **"Only in this app" works for every kind of action**, including websites, folders,
-  scripts and layers. Some of these changed the key in every app.
+- **A website, folder, script or layer set for one app stays in that app.** Some of
+  these changed the key in every app.
 - **A new key replaces what the key did before.** An old website, folder or script could
   be saved again.
 - **Recording the Delete key gives you Delete**, not Forward Delete.
@@ -87,13 +90,20 @@ It replaces Verbose Logging, which no longer did anything.
 
 ### Command line: check your scripts
 
-- **`rule` commands act on one layer.** Add `--layer` to name it. `rule remove`
+- **`rule` commands act on one layer.** Add `--layer` to name it (`rule ensure`
+  doesn't take it). Without it, they use Base, or else the first layer with a rule for
+  the key. They stop with exit code 5 if the layer has none. `rule remove`
   used to delete the key's rules on every layer.
 - **A layer that something still uses stays.** `layer delete`, `layer rename` and
   `collection delete` stop and name what uses it, with exit code 3. The code is 4
   when the collection belongs to a pack.
 - **`collection delete` checks the result first**, as `layer delete` does. It can
   stop because of a problem elsewhere in your configuration.
+- **`layer delete` also deletes the layer's own rules**, and `layer rename` moves them.
+  Both used to leave them behind. Both refuse layers that KeyPath or its packs supply,
+  and `layer rename` refuses a name already in use.
+- **`debug-logging` replaces `verbose-logging`** in `settings`. The command line can turn
+  it off, but only a person can turn it on.
 - **Layer names** can hold letters, numbers, `-` and `_`. `layer create` and
   `rule add --layer` used to save other names, which KeyPath then couldn't apply.
 - **`collection duplicate`** refuses Neovim Terminal, Sequences and Chord Groups.

@@ -203,7 +203,7 @@ You don't need a pack to change one key. Start from the key itself:
 
 KeyPath saves your choice straight away and offers **Undo**.
 
-If the key already has a job, you see it in a sentence instead, such as "When tapped **Z**, when held **Left Option**". Click a bold part to change it, or choose **Turn off**. When the key belongs to a pack such as Home Row Mods, the rest of the pack stays on. If the pack can't leave a key out, the button names the whole pack, such as **Turn off Vim**.
+If the key already has a job, you see it in a sentence instead, such as "When tapped **Z**, when held **Left Option**". Click an underlined part to change it, or choose **Turn off**. When the key belongs to a pack such as Home Row Mods, the rest of the pack stays on. If the pack can't leave a key out, the button names the whole pack, such as **Turn off Vim Navigation**.
 
 **More choices** has everything else: websites, folders, scripts, layers, Double Tap, Triple Tap and rules for one app.
 
@@ -223,7 +223,7 @@ Under **More choices**, open the output menu to browse common keys or search for
 
 Changed your mind? Nothing is permanent:
 
-- **Right after a change** — click **Undo** in the message. On a pack's page, it also brings back what the pack replaced, such as your keyboard layout
+- **Right after a change** — click **Undo** in the message before it goes away. On a pack's page, it also brings back what the pack replaced, such as your keyboard layout
 - **Settings → Rules** — turn off the pack's switch
 - **Overlay** — right-click the key and choose **Reset to Default** (shown for remaps you made on the current layer)
 - **CLI** — `keypath-cli unmap caps`

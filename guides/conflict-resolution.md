@@ -62,7 +62,9 @@ Some packs are intentionally different ways to solve the same problem. When
 installing one would conflict with an installed pack, KeyPath uses the same
 **Keep** or **Switch** choice and names both packs before changing anything.
 
-When a conflict is found while saving an edited rule, KeyPath shows the rules
+In the Mapper, your new choice wins, and KeyPath names anything it turned off.
+
+When a conflict is found while saving a rule elsewhere, KeyPath shows the rules
 involved and lets you choose which one to disable:
 
 ```
