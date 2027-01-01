@@ -701,8 +701,9 @@ final class RuleCollectionsManagerTests: XCTestCase {
 
         XCTAssertNil(warningReceived, "Identical activators should not trigger a conflict warning")
         let updated = manager.ruleCollections
-        XCTAssertNotNil(updated.first(where: { $0.id == first.id })?.momentaryActivator)
-        XCTAssertNil(updated.first(where: { $0.id == second.id })?.momentaryActivator)
+        for collection in [first, second] {
+            XCTAssertEqual(updated.first { $0.id == collection.id }?.momentaryActivator, collection.momentaryActivator, collection.name)
+        }
     }
 
     // KindaVim ⇄ Vim Navigation conflict-resolution tests were removed when

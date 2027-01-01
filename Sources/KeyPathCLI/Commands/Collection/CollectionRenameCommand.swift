@@ -1,8 +1,9 @@
 import ArgumentParser
 import Foundation
+import KeyPathCLISupport
 import KeyPathRulesCore
 
-struct CollectionRename: AsyncParsableCommand {
+struct CollectionRename: AsyncParsableCommand, Sendable {
     static let configuration = CommandConfiguration(
         commandName: "rename",
         abstract: "Rename a rule collection"
@@ -17,8 +18,12 @@ struct CollectionRename: AsyncParsableCommand {
     var newName: String
 
     mutating func run() async throws {
+        let command = self
+        try await CLIConfigurationOperation.edit { try await command.run(facade: $0.collections) }
+    }
+
+    func run(facade: CollectionsFacade) async throws {
         let ctx = globals.outputContext
-        let facade = CollectionsFacade()
 
         do {
             guard let oldName = try await facade.renameCollection(nameOrId: nameOrId, newName: newName) else {

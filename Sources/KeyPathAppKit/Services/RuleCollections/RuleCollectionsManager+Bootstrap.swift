@@ -31,7 +31,7 @@ extension RuleCollectionsManager {
             let loadResult = await storedCollectionsTask
             let storedCustomRules = await storedCustomRulesTask
 
-            ruleCollections = RuleCollectionDeduplicator.dedupe(loadResult.collections)
+            ruleCollections = loadResult.collections
             customRules = storedCustomRules
             AppLogger.shared.log("📊 [RuleCollectionsManager] bootstrap: loaded \(customRules.count) custom rules from store")
 
@@ -43,21 +43,8 @@ extension RuleCollectionsManager {
 
             await restorePackCollections(lost: loadResult.notSaved)
 
-            // Restore keymap collection if a non-identity layout was active
-            if activeKeymapId != LogicalKeymap.qwertyUSId, activeKeymapId != LogicalKeymap.systemId {
-                if let keymapCollection = KeymapMappingGenerator.generateCollection(
-                    for: activeKeymapId,
-                    includePunctuation: keymapIncludesPunctuation
-                ) {
-                    // Remove any stale keymap collection first
-                    ruleCollections.removeAll { $0.id == RuleCollectionIdentifier.keymapLayout }
-                    // Insert at beginning so custom rules take priority
-                    ruleCollections.insert(keymapCollection, at: 0)
-                    AppLogger.shared.log("⌨️ [RuleCollections] Restored keymap collection for \(activeKeymapId)")
-                }
-            }
+            bringBackChosenLayout(rebuilding: true)
 
-            dedupeRuleCollectionsInPlace()
             refreshLayerIndicatorState()
 
             let leaderSnapshot = snapshotLeaderPreference()
@@ -65,13 +52,14 @@ extension RuleCollectionsManager {
             let didReconcileLeader = reconcileLeaderKeyFromCollection()
 
             if didReconcileLeader {
-                await commitRuleMutation(
+                _ = await commitRuleMutationResult(
                     snapshot: ruleSnapshot,
                     failureContext: "leader key",
                     leaderPreferenceBefore: leaderSnapshot,
+                    resolvesMappingConflicts: false,
                     mutationPermit: permit
                 )
-            } else if await regenerateConfigFromCollections(mutationPermit: permit) {
+            } else if await persistRules(asksAboutClashes: false, mutationPermit: permit).didPersist {
                 await forgetPacksTurnedOff()
             }
         }

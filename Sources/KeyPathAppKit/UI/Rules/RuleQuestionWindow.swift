@@ -85,7 +85,7 @@ final class RuleQuestionWindow {
 
     /// A newer failure replaces the one on screen.
     static func showFailure(_ message: String, whileLoading: Bool) {
-        let title = whileLoading ? String(localized: "KeyPath couldn’t load your rules") : String(localized: "Your change wasn’t saved")
+        let title = whileLoading ? String(localized: "KeyPath couldn’t apply your saved rules") : String(localized: "Your change wasn’t saved")
         failure?.cancel()
         failure = Task {
             _ = await ask(title: title) { answer in

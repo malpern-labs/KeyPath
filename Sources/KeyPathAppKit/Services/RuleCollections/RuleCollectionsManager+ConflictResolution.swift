@@ -10,11 +10,11 @@ extension RuleCollectionsManager {
     /// real collections, prompt the user to disable one and retry the save (#460).
     /// - Returns: the retry result, or nil when the failure wasn't a resolvable
     ///   mapping conflict or the user cancelled (caller falls back to its error path).
-    func tryResolveMappingConflict(_ error: Error, skipReload: Bool, depth: Int, mutationPermit: ConfigurationOperationGate.Permit? = nil) async -> RulePersistenceResult? {
+    func tryResolveMappingConflict(_ error: Error, skipReload: Bool, mutationPermit: ConfigurationOperationGate.Permit? = nil) async -> RulePersistenceResult? {
         await withRuleMutation(using: mutationPermit, failure: nil) { [self] permit in
             let snapshot = ruleCollections
-            guard await resolveMappingConflictInMemory(error, depth: depth, mutationPermit: permit) else { return nil }
-            let saved = await persistRules(skipReload: skipReload, conflictResolutionDepth: depth + 1, mutationPermit: permit)
+            guard await resolveMappingConflictInMemory(error, mutationPermit: permit) else { return nil }
+            let saved = await persistRules(skipReload: skipReload, mutationPermit: permit)
             if !saved.didPersist {
                 ruleCollections = snapshot
                 refreshLayerIndicatorState()
@@ -25,12 +25,11 @@ extension RuleCollectionsManager {
 
     /// Resolve the same existing conflict choice without choosing a persistence
     /// owner. The caller retains the original snapshot until its save settles.
-    func resolveMappingConflictInMemory(_ error: Error, depth: Int, mutationPermit: ConfigurationOperationGate.Permit) async -> Bool {
+    func resolveMappingConflictInMemory(_ error: Error, mutationPermit: ConfigurationOperationGate.Permit) async -> Bool {
         await withRuleMutation(using: mutationPermit, failure: false) { [self] _ in
-            // Bound retries: each resolution disables one collection (strictly shrinking
-            // the enabled set), so this terminates, but the guard prevents pathological loops.
-            guard depth < 5,
-                  let keyPathError = error as? KeyPathError,
+            // Each answer turns off one more rule, so asking ends by itself. A limit would
+            // throw every answer away, and leave many clashes impossible to settle.
+            guard let keyPathError = error as? KeyPathError,
                   case let .configuration(configError) = keyPathError,
                   case .mappingConflicts = configError,
                   let callback = onMappingConflictResolution
@@ -45,10 +44,10 @@ extension RuleCollectionsManager {
             guard let context = Self.mappingConflictContext(for: state) else { return false }
 
             guard let chosenID = await callback(context) else { return false } // cancelled → explanation
-            if let index = ruleCollections.firstIndex(where: { $0.id == chosenID }) {
+            if let index = ruleCollections.firstIndex(where: { $0.id == chosenID && $0.isEnabled }) {
                 AppLogger.shared.log("🔧 [RuleCollections] Resolving mapping conflict by disabling '\(ruleCollections[index].name)' (#460)")
                 ruleCollections[index].isEnabled = false
-            } else if let index = customRules.firstIndex(where: { $0.id == chosenID }) {
+            } else if let index = customRules.firstIndex(where: { $0.id == chosenID && $0.isEnabled }) {
                 AppLogger.shared.log("🔧 [RuleCollections] Resolving mapping conflict by disabling rule '\(customRules[index].displayTitle)'")
                 customRules[index].isEnabled = false
             } else {
@@ -108,6 +107,13 @@ extension RuleCollectionsManager {
     /// Capture current collections/rules so an operation can be rolled back atomically.
     func snapshotRuleState() -> RuleStateSnapshot {
         RuleStateSnapshot(collections: ruleCollections, customRules: customRules)
+    }
+
+    /// Put memory back after a save that the files did not keep.
+    func restore(_ snapshot: RuleStateSnapshot) {
+        ruleCollections = snapshot.collections
+        customRules = snapshot.customRules
+        refreshLayerIndicatorState()
     }
 
     /// Restore state snapshot and attempt to re-apply previous config.

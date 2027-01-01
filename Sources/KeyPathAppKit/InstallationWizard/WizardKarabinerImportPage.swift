@@ -78,7 +78,7 @@ struct WizardKarabinerImportPage: View {
             if let error = errorMessage {
                 Text(error)
                     .font(.caption)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(importComplete ? Color.secondary : .red)
                     .padding(.horizontal, 32)
             }
 
@@ -367,16 +367,14 @@ struct WizardKarabinerImportPage: View {
 
         // Launcher mappings only if the person kept them in the review list.
         let launchers = launchersToImport(result.launcherMappings)
-        if !launchers.isEmpty {
-            let manager = kanataManager.underlyingManager.ruleCollectionsManager
-            if await !(manager.editLauncherConfiguration { $0.mappings.append(contentsOf: launchers) }) {
-                errors.append(String(localized: "Launcher mappings were not imported."))
-            }
-        }
+        let imported = await kanataManager.underlyingManager.ruleCollectionsManager.importLaunchers(launchers)
+        if !imported.saved { errors.append(String(localized: "Launcher mappings were not imported.")) }
 
         if !errors.isEmpty {
-            errorMessage = String(localized: "Some items failed to import: \(errors.joined(separator: "; "))")
+            let failures = String(localized: "Some items failed to import: \(errors.joined(separator: "; "))")
+            errorMessage = [failures, imported.notice].compactMap(\.self).joined(separator: "\n\n")
         } else {
+            errorMessage = imported.notice
             withAnimation {
                 importComplete = true
             }

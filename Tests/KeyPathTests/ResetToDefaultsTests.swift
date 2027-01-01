@@ -229,6 +229,20 @@ final class ResetToDefaultsTests: KeyPathTestCase {
         try await assertReset("after another launch")
     }
 
+    /// The settings that packs replaced belong to the setup that Reset replaces.
+    func testResetSetsAsideWhatPacksReplaced() async throws {
+        let id = PackRegistry.vallackSystem.id
+        try PackCollectionSnapshot.save(PackCollectionSnapshot(packID: id, entries: []), configDirectory: directory)
+        let legacy = Data(#"{"homeRowModsEnabled":true,"homeRowLayerTogglesEnabled":false}"#.utf8)
+        try legacy.write(to: file("vallack-system-snapshot.json"))
+        try await manager.resetToDefaults()
+        try await assertReset("old pack settings")
+        XCTAssertNil(try PackCollectionSnapshot.loadForMutation(for: id, configDirectory: directory))
+        XCTAssertNil(try PackCollectionSnapshot.loadLegacyVallackForMutation(configDirectory: directory))
+        XCTAssertEqual(try setAsideCopies(of: "vallack-system-snapshot.json"), [legacy])
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: directory.path).contains { $0.hasPrefix("pack-snapshots.set-aside-") })
+    }
+
     func testResetWaitsForAnEditInProgress() async throws {
         let manager = try XCTUnwrap(manager)
         var reset: Task<Void, Error>?

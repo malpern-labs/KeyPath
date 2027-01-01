@@ -1,8 +1,9 @@
 import ArgumentParser
 import Foundation
+import KeyPathCLISupport
 import KeyPathRulesCore
 
-struct CollectionReorder: AsyncParsableCommand {
+struct CollectionReorder: AsyncParsableCommand, Sendable {
     static let configuration = CommandConfiguration(
         commandName: "reorder",
         abstract: "Move a collection to a new position in the list"
@@ -17,8 +18,12 @@ struct CollectionReorder: AsyncParsableCommand {
     var position: Int
 
     mutating func run() async throws {
+        let command = self
+        try await CLIConfigurationOperation.edit { try await command.run(facade: $0.collections) }
+    }
+
+    func run(facade: CollectionsFacade) async throws {
         let ctx = globals.outputContext
-        let facade = CollectionsFacade()
 
         do {
             let moved = try await facade.reorderCollection(nameOrId: nameOrId, position: position)

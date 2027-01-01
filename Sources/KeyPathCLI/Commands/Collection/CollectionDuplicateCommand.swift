@@ -1,8 +1,9 @@
 import ArgumentParser
 import Foundation
+import KeyPathCLISupport
 import KeyPathRulesCore
 
-struct CollectionDuplicate: AsyncParsableCommand {
+struct CollectionDuplicate: AsyncParsableCommand, Sendable {
     static let configuration = CommandConfiguration(
         commandName: "duplicate",
         abstract: "Duplicate a rule collection"
@@ -17,8 +18,12 @@ struct CollectionDuplicate: AsyncParsableCommand {
     var name: String?
 
     mutating func run() async throws {
+        let command = self
+        try await CLIConfigurationOperation.edit { try await command.run(facade: $0.collections) }
+    }
+
+    func run(facade: CollectionsFacade) async throws {
         let ctx = globals.outputContext
-        let facade = CollectionsFacade()
 
         do {
             guard let collection = try await facade.duplicateCollection(nameOrId: nameOrId, newName: name) else {

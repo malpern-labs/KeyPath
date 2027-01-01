@@ -1,8 +1,9 @@
 import ArgumentParser
 import Foundation
+import KeyPathCLISupport
 import KeyPathRulesCore
 
-struct CollectionCreate: AsyncParsableCommand, PreviewsChanges {
+struct CollectionCreate: AsyncParsableCommand, PreviewsChanges, Sendable {
     static let configuration = CommandConfiguration(
         commandName: "create",
         abstract: "Create a new rule collection"
@@ -21,7 +22,6 @@ struct CollectionCreate: AsyncParsableCommand, PreviewsChanges {
 
     mutating func run() async throws {
         let ctx = globals.outputContext
-        let facade = CollectionsFacade()
 
         if globals.dryRun {
             let preview = ["name": name, "category": category ?? "custom", "summary": summary ?? ""]
@@ -31,7 +31,10 @@ struct CollectionCreate: AsyncParsableCommand, PreviewsChanges {
             return
         }
 
-        let collection = try await facade.createCollection(name: name, category: category, summary: summary)
+        let command = self
+        let collection = try await CLIConfigurationOperation.edit {
+            try await $0.collections.createCollection(name: command.name, category: command.category, summary: command.summary)
+        }
         CLIOutput.write(collection, context: ctx) {
             "Created collection: \(collection.name) (id: \(collection.id))"
         }

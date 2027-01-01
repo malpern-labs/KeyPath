@@ -212,4 +212,17 @@ final class RuleStoreWriteLintTests: XCTestCase {
         XCTAssertTrue(references("// store.saveRules([])\nlet label = \"store.saveCollections\"\nstore.saveRulesLater()").isEmpty)
         XCTAssertEqual(references(#"let label = "saved \(try store.saveRules([]))""#).map(\.method), ["saveRules"])
     }
+
+    /// It deletes rules, so only the config generator may use it. Saving the result lost them for good.
+    func testOnlyTheGeneratorRemovesDuplicateRules() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let sources = root.appendingPathComponent("Sources")
+        let files = try XCTUnwrap(FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil))
+        var users: Set<String> = []
+        for case let file as URL in files where file.pathExtension == "swift" {
+            if try String(contentsOf: file, encoding: .utf8).contains("RuleCollectionDeduplicator") { users.insert(file.lastPathComponent) }
+        }
+        XCTAssertEqual(users, ["RuleCollectionDeduplicator.swift", "ConfigurationService.swift", "KanataConfigurationGenerator.swift"])
+    }
 }

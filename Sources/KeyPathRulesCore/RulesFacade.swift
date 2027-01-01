@@ -190,6 +190,7 @@ public struct RulesFacade: Sendable {
         let directory = await store.persistenceURL.deletingLastPathComponent()
         let gate = admission?.gate ?? ConfigurationOperationGate(configurationDirectory: directory)
         return try await gate.withOperation(using: admission?.permit) { _ in
+            try RecoverableRuleWrite.requireNothingInterrupted(in: directory)
             let (saved, original) = try await store.snapshotForEditing()
             var rules = saved
             let result = try await plan(&rules)

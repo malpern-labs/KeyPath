@@ -52,6 +52,7 @@ public struct CollectionsFacade: Sendable {
         let directory = await store.persistenceURL.deletingLastPathComponent()
         let gate = admission?.gate ?? ConfigurationOperationGate(configurationDirectory: directory)
         return try await gate.withOperation(using: admission?.permit) { _ in
+            try RecoverableRuleWrite.requireNothingInterrupted(in: directory)
             var (collections, original) = try await store.snapshotForEditing()
             switch try await plan(&collections) {
             case let .leave(result):

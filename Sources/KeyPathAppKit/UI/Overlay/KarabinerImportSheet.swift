@@ -618,16 +618,14 @@ struct KarabinerImportSheet: View {
 
         // Import selected launcher mappings into the launcher collection
         let selectedLaunchers = result.launcherMappings.filter { selectedLauncherIds.contains($0.id) }
-        if !selectedLaunchers.isEmpty {
-            let manager = kanataManager.underlyingManager.ruleCollectionsManager
-            if await !(manager.editLauncherConfiguration { $0.mappings.append(contentsOf: selectedLaunchers) }) {
-                errors.append(String(localized: "Launcher mappings were not imported."))
-            }
-        }
+        let imported = await kanataManager.underlyingManager.ruleCollectionsManager.importLaunchers(selectedLaunchers)
+        if !imported.saved { errors.append(String(localized: "Launcher mappings were not imported.")) }
 
         if !errors.isEmpty {
-            errorMessage = String(localized: "Some items failed to import: \(errors.joined(separator: "; "))")
+            let failures = String(localized: "Some items failed to import: \(errors.joined(separator: "; "))")
+            errorMessage = [failures, imported.notice].compactMap(\.self).joined(separator: "\n\n")
         } else {
+            if let notice = imported.notice { kanataManager.underlyingManager.onWarning?(notice) }
             dismiss()
         }
     }

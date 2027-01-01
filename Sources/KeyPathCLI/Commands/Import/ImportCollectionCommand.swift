@@ -1,5 +1,6 @@
 import ArgumentParser
 import Foundation
+import KeyPathCLISupport
 import KeyPathRulesCore
 
 struct ImportCollection: AsyncParsableCommand, PreviewsChanges {
@@ -15,7 +16,6 @@ struct ImportCollection: AsyncParsableCommand, PreviewsChanges {
 
     mutating func run() async throws {
         let ctx = globals.outputContext
-        let facade = CollectionsFacade()
 
         let url = URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
         let data: Data
@@ -57,7 +57,9 @@ struct ImportCollection: AsyncParsableCommand, PreviewsChanges {
         }
 
         do {
-            let result = try await facade.importCollection(exported, onConflict: conflictStrategy)
+            let result = try await CLIConfigurationOperation.edit {
+                try await $0.collections.importCollection(exported, onConflict: conflictStrategy)
+            }
             CLIOutput.write(result, context: ctx) {
                 "Imported collection: \(result.name) (\(result.mappingCount) mappings)"
             }

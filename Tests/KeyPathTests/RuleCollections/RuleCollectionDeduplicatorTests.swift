@@ -722,7 +722,9 @@ final class RuleCollectionDeduplicatorTests: XCTestCase {
         XCTAssertEqual(deduped[1].mappings.first?.action.outputString, "left")
     }
 
-    func testKeepsFirstMomentaryActivator() {
+    /// The result is saved. Dropping the second one left its layer out of reach once
+    /// the first collection was turned off.
+    func testCollectionsThatShareALayerKeyBothKeepIt() {
         let first = RuleCollection(
             name: "Vim Nav",
             summary: "Nav layer",
@@ -745,8 +747,45 @@ final class RuleCollectionDeduplicatorTests: XCTestCase {
 
         let deduped = RuleCollectionDeduplicator.dedupe([first, second])
 
-        XCTAssertNotNil(deduped[0].momentaryActivator)
-        XCTAssertNil(deduped[1].momentaryActivator)
+        XCTAssertEqual(deduped, [first, second])
+        let config = KanataConfiguration.generateFromCollections(deduped)
+        XCTAssertEqual(config.components(separatedBy: "  layer_nav_spc (tap-hold").count, 2, config)
+    }
+
+    /// The same key may open a layer from two others. Both must work.
+    func testAKeyThatOpensALayerFromTwoOthersIsWrittenForEach() {
+        let sources: [RuleCollectionLayer] = [.navigation, .custom("work")]
+        let collections = sources.map { source in
+            RuleCollection(
+                name: "From \(source.kanataName)", summary: "", category: .custom,
+                mappings: [KeyMapping(input: source == .navigation ? "h" : "j", action: .keystroke(key: "left"))],
+                targetLayer: .custom("window"),
+                momentaryActivator: MomentaryActivator(input: "w", targetLayer: .custom("window"), sourceLayer: source)
+            )
+        } + sources.map {
+            RuleCollection(name: $0.kanataName, summary: "", category: .custom,
+                           mappings: [KeyMapping(input: "x", action: .keystroke(key: "y"))], targetLayer: $0)
+        }
+        let config = KanataConfiguration.generateFromCollections(RuleCollectionDeduplicator.dedupe(collections))
+        for source in sources {
+            let layer = config.components(separatedBy: "(deflayer \(source.kanataName)").last?.components(separatedBy: "(deflayer").first ?? ""
+            XCTAssertTrue(layer.contains("@layer_window_w"), "\(source.kanataName): \(layer)")
+        }
+    }
+
+    func testHyperOpensASharedLayerOnce() {
+        let shared = ["h", "j"].map {
+            RuleCollection(
+                name: $0, summary: "", category: .custom, mappings: [KeyMapping(input: $0, action: .keystroke(key: "a"))],
+                targetLayer: .custom("launcher"),
+                momentaryActivator: MomentaryActivator(input: "hyper", targetLayer: .custom("launcher"))
+            )
+        }
+        let hyper = RuleCollection(name: "Hyper", summary: "", category: .custom, mappings: [
+            KeyMapping(input: "caps", action: .hyper, behavior: .dualRole(DualRoleBehavior(tapAction: .keystroke(key: "esc"), holdAction: .hyper)))
+        ])
+        let config = KanataConfiguration.generateFromCollections([hyper] + shared)
+        XCTAssertEqual(config.components(separatedBy: "(layer-while-held launcher)").count, 2, config)
     }
 
     func testRemovesDuplicateMappingsWithinCollection() {

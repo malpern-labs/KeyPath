@@ -89,10 +89,19 @@ struct SecureInputNoticePolicyTests {
         let agent = SecureInputApp(bundleID: "com.apple.SecurityAgent", name: "SecurityAgent")
         #expect(!SecureInputMessage.explanation(for: agent).contains("SecurityAgent"))
         #expect(SecureInputMessage.explanation(for: agent) == SecureInputMessage.explanation(for: nil))
-        #expect(SecureInputMessage.explanation(for: terminal).contains("Secure Keyboard Entry"))
+        #expect(SecureInputMessage.explanation(for: terminal).contains("turn off Secure Keyboard Entry"))
         let vault = SecureInputApp(bundleID: "com.example.vault", name: "Vault")
         #expect(SecureInputMessage.explanation(for: vault).contains("Vault"))
         #expect(!SecureInputMessage.explanation(for: vault).contains("Secure Keyboard Entry"))
+    }
+
+    @Test func messageOffersANamedAppOnlyAsAPossibility() {
+        for app in [terminal, SecureInputApp(bundleID: "com.example.vault", name: "Vault")] {
+            let text = SecureInputMessage.explanation(for: app)
+            #expect(text.hasPrefix("An app is protecting what you type"))
+            #expect(text.contains("may be \(app.name ?? "")"))
+            #expect(text.contains("in the background"))
+        }
     }
 
     @Test func qwertyAndSystemAreNotAlternativeLayouts() {
