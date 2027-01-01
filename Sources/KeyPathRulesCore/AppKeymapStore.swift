@@ -8,7 +8,8 @@ package extension Notification.Name {
     static let appKeymapsDidChange = Notification.Name("appKeymapsDidChange")
 }
 
-/// Persists app-specific keymaps to disk.
+/// Reads app-specific keymaps. Saving them goes through `ConfigurationService.stageAppKeymapChange`,
+/// which writes the generated files with them.
 ///
 /// File location: `~/.config/keypath/AppKeymaps.json`
 ///
@@ -58,16 +59,18 @@ package actor AppKeymapStore {
         return try decoder.decode([AppKeymap].self, from: data)
     }
 
-    package func encodedKeymaps(_ keymaps: [AppKeymap]) throws -> Data {
+    /// The step every save needs. `ConfigurationService.stageAppKeymapChange` is the only caller, and
+    /// being internal keeps the app and the command line from starting a second way to save.
+    func encodedKeymaps(_ keymaps: [AppKeymap]) throws -> Data {
         try encoder.encode(keymaps)
     }
 
-    package func publishCommittedKeymaps(_ keymaps: [AppKeymap]) {
+    func publishCommittedKeymaps(_ keymaps: [AppKeymap]) {
         cachedKeymaps = keymaps
         postChangeNotification()
     }
 
-    // MARK: - CRUD Operations
+    // MARK: - Reading
 
     /// Load all app keymaps from disk
     package func loadKeymaps() -> [AppKeymap] {
@@ -99,28 +102,6 @@ package actor AppKeymapStore {
             cachedKeymaps = []
             return []
         }
-    }
-
-    /// Save all app keymaps to disk
-    package func saveKeymaps(_ keymaps: [AppKeymap]) throws {
-        AppLogger.shared.log("💾 [AppKeymapStore] saveKeymaps: \(keymaps.count) keymaps to \(fileURL.path)")
-
-        let directory = fileURL.deletingLastPathComponent()
-        try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
-
-        let data = try encoder.encode(keymaps)
-        try data.write(to: fileURL, options: .atomic)
-        cachedKeymaps = keymaps
-
-        AppLogger.shared.log("💾 [AppKeymapStore] Saved \(data.count) bytes")
-    }
-
-    /// Add or update an app keymap
-    package func upsertKeymap(_ keymap: AppKeymap) throws {
-        var keymaps = loadKeymaps()
-        Self.upsert(keymap, in: &keymaps)
-        try saveKeymaps(keymaps)
-        postChangeNotification()
     }
 
     /// Karabiner supplies a subset of an app's shortcuts, never a replacement keymap.
@@ -194,19 +175,6 @@ package actor AppKeymapStore {
             }
             keymaps.append(finalKeymap)
             AppLogger.shared.log("➕ [AppKeymapStore] Added keymap for \(finalKeymap.mapping.displayName)")
-        }
-    }
-
-    /// Remove an app keymap by bundle identifier
-    package func removeKeymap(bundleIdentifier: String) throws {
-        var keymaps = loadKeymaps()
-        let countBefore = keymaps.count
-        keymaps.removeAll { $0.mapping.bundleIdentifier == bundleIdentifier }
-
-        if keymaps.count < countBefore {
-            try saveKeymaps(keymaps)
-            AppLogger.shared.log("🗑️ [AppKeymapStore] Removed keymap for \(bundleIdentifier)")
-            postChangeNotification()
         }
     }
 

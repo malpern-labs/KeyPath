@@ -49,7 +49,23 @@ final class RuleStoreWriteLintTests: XCTestCase {
             preferenceDefaults: UserDefaults = RecoverableRuleWrite.PreferenceDefaults.canonical
         ) async throws
         """
+        let appRules = """
+        package func stageAppKeymapChange(
+            store: AppKeymapStore,
+            preferenceDefaults: UserDefaults = RecoverableRuleWrite.PreferenceDefaults.canonical,
+            mutationPermit: ConfigurationOperationGate.Permit,
+            mutate: @MainActor @Sendable (inout [AppKeymap]) throws -> Void
+        ) async throws -> AppKeymapWrite
+        """
+        let packRecord = """
+        package func commitPackRecord(
+            _ change: InstalledPackTracker.RecordChange, mutationPermit: ConfigurationOperationGate.Permit
+        ) async throws
+        """
         return [
+            "Sources/KeyPathRulesCore/InstalledPackTracker.swift": [
+                recorded("InstalledPackTracker", "func saveRecordChange(_ change: RecordChange) async throws", "prepareUpdate")
+            ],
             "Sources/KeyPathRulesCore/CustomRulesStore.swift": [
                 recorded("CustomRulesStore", "func commit(_ edit: RulesFacade.CheckedEdit) throws", "encodedRules"),
                 recorded("CustomRulesStore", "package func rulesInPersistenceFormat(_ rules: [CustomRule]) throws -> [CustomRule]", "encodedRules")
@@ -62,7 +78,11 @@ final class RuleStoreWriteLintTests: XCTestCase {
                 recorded("ConfigurationService", stage, "encodedRules"),
                 recorded("ConfigurationService", reset, "encodedCollections"),
                 recorded("ConfigurationService", reset, "encodedCollections"),
-                recorded("ConfigurationService", reset, "encodedRules")
+                recorded("ConfigurationService", reset, "encodedRules"),
+                recorded("ConfigurationService", reset, "prepareReset"),
+                recorded("ConfigurationService", stage, "prepareUpdate"),
+                recorded("ConfigurationService", appRules, "encodedKeymaps"),
+                recorded("ConfigurationService", packRecord, "saveRecordChange")
             ]
         ]
     }
@@ -90,7 +110,9 @@ final class RuleStoreWriteLintTests: XCTestCase {
                     function: functions.reversed().joined(separator: "."), method: method, direct: direct)
     }
 
-    private func references(_ source: String, to methods: Set<String> = ["saveRules", "saveCollections", "encodedRules", "encodedCollections"]) -> [Site] {
+    private func references(_ source: String, to methods: Set<String> = ["saveRules", "saveCollections", "encodedRules", "encodedCollections",
+                                                                         "encodedKeymaps", "prepareUpdate", "prepareReset", "saveRecordChange"]) -> [Site]
+    {
         guard methods.contains(where: source.contains) else { return [] }
         let tree = Parser.parse(source: source)
         XCTAssertFalse(tree.hasError, "Cannot audit store references in invalid Swift")

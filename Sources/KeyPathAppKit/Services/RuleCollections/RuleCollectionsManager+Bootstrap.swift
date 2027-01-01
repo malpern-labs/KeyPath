@@ -60,7 +60,7 @@ extension RuleCollectionsManager {
                     mutationPermit: permit
                 )
             } else if await persistRules(asksAboutClashes: false, mutationPermit: permit).didPersist {
-                await forgetPacksTurnedOff()
+                await forgetPacksTurnedOff(mutationPermit: permit)
             }
         }
     }
@@ -110,10 +110,12 @@ extension RuleCollectionsManager {
 
     /// Once the rules are saved, drop the records of packs whose rules are off. One that
     /// can't be dropped only waits for the next launch: lists already call that pack off.
-    private func forgetPacksTurnedOff() async {
+    private func forgetPacksTurnedOff(mutationPermit: ConfigurationOperationGate.Permit) async {
         for record in await recordingPacksTurnedOff(in: nil).turnedOff {
             do {
-                try await installedPackTracker.remove(packID: record.packID)
+                try await configurationService.commitPackRecord(
+                    .init(tracker: installedPackTracker, removing: record.packID), mutationPermit: mutationPermit
+                )
                 AppLogger.shared.log("🔧 [Bootstrap] Recorded \(record.packID) as off, like its rules")
             } catch {
                 AppLogger.shared.warn("⚠️ [Bootstrap] Could not record \(record.packID) as off: \(error.localizedDescription)")
