@@ -126,6 +126,9 @@ final class LayerKeyMapperTests: XCTestCase {
             guard !name.hasPrefix("unknown-"), !name.hasPrefix("intl") else { continue }
             let simulated = await mapper.kanataKeyToDisplayLabel(name)
             XCTAssertEqual(simulated, KeyDisplayFormatter.formatSequence(name), name)
+            // The Mapper formats some labels again.
+            XCTAssertEqual(KeyDisplayFormatter.format(simulated), simulated, name)
+            XCTAssertEqual(KeyDisplayFormatter.formatSequence(simulated), simulated, name)
             // The converter gives Hangul the name of a different key.
             guard name != "hangeul" else { continue }
             let converted = await mapper.kanataKeyToDisplayLabel(KanataKeyConverter.convertToKanataKey(name))

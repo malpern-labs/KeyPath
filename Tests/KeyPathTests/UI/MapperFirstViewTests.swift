@@ -310,7 +310,7 @@ final class MapperFirstViewTests: KeyPathTestCase {
                 try await settle { vm.change == nil }
                 XCTAssertNil(vm.change, name)
                 late?(KeySequence(keys: [press("b", 11)], captureMode: .sequence))
-                try await Task.sleep(for: .milliseconds(100))
+                await drain(vm)
                 XCTAssertTrue(manager.customRules.isEmpty, name)
             }
         }
@@ -323,7 +323,7 @@ final class MapperFirstViewTests: KeyPathTestCase {
             let (vm, capture) = mapper(3, "f")
             ask(.shortcut, "f", vm)
             type(press("lmet", 55), capture)
-            try await Task.sleep(for: .milliseconds(100))
+            await drain(vm)
             XCTAssertNotNil(vm.change, "still waiting for the key")
             XCTAssertTrue(manager.customRules.isEmpty)
             type(press("c", 8, .command), capture)
@@ -339,7 +339,7 @@ final class MapperFirstViewTests: KeyPathTestCase {
                 let (vm, capture) = mapper(3, "f")
                 ask(choice, "f", vm)
                 type(press("rsft", 60), capture)
-                try await Task.sleep(for: .milliseconds(50))
+                await drain(vm)
                 capture.onModifierReleased?(60)
                 try await settle { !manager.customRules.isEmpty }
                 XCTAssertEqual(actions("f")?.last, .keystroke(key: "rsft"), vm.statusMessage ?? "")
@@ -394,19 +394,25 @@ final class MapperFirstViewTests: KeyPathTestCase {
         }
     }
 
-    /// Back waits for `autosave`. This covers the save, not Back's wait, which is in the view.
-    func testTheSaveOfAStoppedRecordingCanBeWaitedFor() async throws {
+    /// What Back does, and what it must leave on screen.
+    func testLeavingMoreChoicesSavesWhatWasRecordedAndKeepsTheResult() async throws {
         try await withBridge {
-            try await start(with: [mods])
-            let (vm, capture) = mapper(0, "a")
-            vm.showPack(answer("a"))
-            vm.toggleOutputRecording()
-            type(press("b", 11), capture)
-            try await settle { vm.outputSequence?.keys.first?.baseKey == "b" }
-            vm.stopRecording()
-            await vm.autosave?.value
-            XCTAssertEqual(actions("a")?.first, .keystroke(key: "b"), vm.statusMessage ?? "")
-            XCTAssertEqual(actions("a")?.count, 2, "the pack's hold stays")
+            for succeeds in [true, false] {
+                try await start(with: [mods])
+                let (vm, capture) = mapper(0, "a")
+                vm.showPack(answer("a"))
+                vm.toggleOutputRecording()
+                type(press("b", 11), capture)
+                try await settle { vm.outputSequence?.keys.first?.baseKey == "b" }
+                accepts = succeeds
+                defer { accepts = true }
+                await vm.finishRecordings()
+                XCTAssertFalse(vm.isRecordingAnything)
+                XCTAssertNotNil(vm.statusMessage, "the result of the save stays")
+                XCTAssertEqual(vm.statusIsError, !succeeds, vm.statusMessage ?? "")
+                XCTAssertEqual(actions("a")?.first, .keystroke(key: succeeds ? "b" : "a"), vm.statusMessage ?? "")
+                XCTAssertEqual(actions("a")?.count, 2, "the pack's hold stays")
+            }
         }
     }
 
@@ -530,8 +536,19 @@ final class MapperFirstViewTests: KeyPathTestCase {
     }
 
     private func settle(until done: () -> Bool) async throws {
-        for _ in 0 ..< 200 where !done() {
-            try await Task.sleep(for: .milliseconds(10))
+        let end = ContinuousClock.now + .seconds(5)
+        while !done(), end > .now {
+            await Task.yield()
+        }
+    }
+
+    /// Let everything already started finish, to see that nothing was saved.
+    private func drain(_ vm: MapperViewModel) async {
+        for _ in 0 ..< 100 {
+            await Task.yield()
+        }
+        while vm.isSaving {
+            await Task.yield()
         }
     }
 

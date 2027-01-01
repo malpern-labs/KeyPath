@@ -587,6 +587,23 @@ extension MapperViewModel {
         return capture
     }
 
+    var isRecordingAnything: Bool {
+        isRecordingInput || isRecordingOutput || isRecordingShiftedOutput || isRecordingMacro
+            || advancedBehavior.isAnyRecording || change != nil
+    }
+
+    /// End recording and wait until what was recorded is saved, and any recording begun meanwhile.
+    /// What the save said stays on screen: ending a recording clears it, so that is done only when there is one.
+    func finishRecordings() async {
+        let keyCode = inputKeyCode
+        await autosave?.value
+        while isRecordingAnything, inputKeyCode == keyCode {
+            stopRecording()
+            stopAllRecording()
+            await autosave?.value
+        }
+    }
+
     func stopKeyCapture() {
         stopRecording()
         if advancedBehavior.isAnyRecording { stopAllRecording() }

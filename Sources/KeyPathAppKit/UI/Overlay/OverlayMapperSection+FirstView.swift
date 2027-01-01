@@ -216,15 +216,10 @@ extension OverlayMapperSection {
 
     /// The first view is about the key everywhere, so a choice of app or keyboard ends here.
     func leaveMoreChoices() {
-        cancelAllRecording()
-        // A recording that was just answered is still being saved, from what the editor holds.
-        let save = viewModel.autosave
         let keyCode = viewModel.inputKeyCode
         Task {
-            await save?.value
+            await viewModel.finishRecordings()
             guard viewModel.inputKeyCode == keyCode, mapperStep == .moreChoices else { return }
-            // Something else may have started recording during the save.
-            cancelAllRecording()
             showWhatIsSaved()
             go(to: .start)
         }

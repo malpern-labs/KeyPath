@@ -134,8 +134,8 @@ struct KeyDisplayFormatterFormatTests {
 
     @Test("Unknown multi-char key uppercases")
     func unknownMultiCharKeyUppercases() {
-        #expect(KeyDisplayFormatter.format("pgup") == "Pg Up")
-        #expect(KeyDisplayFormatter.format("pgdn") == "Pg Dn")
+        #expect(KeyDisplayFormatter.format("pgup") == "PgUp")
+        #expect(KeyDisplayFormatter.format("pgdn") == "PgDn")
         #expect(KeyDisplayFormatter.format("home") == "Home")
     }
 
