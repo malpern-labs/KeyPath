@@ -11,7 +11,7 @@ It proves nothing about a physical keyboard, unplugging one, or sleep.
 Usage: virtual-typing-check.py --app dist/KeyPath.app --lease cbx_0123456789ab
 The lease must be a disposable desktop lease you own (`vm-lab keypath create
 --desktop --standard-desktop-base`) with KeyPath installed and allowed. Its
-rules are replaced.
+rules are erased.
 """
 import argparse
 import base64
@@ -55,10 +55,11 @@ MOST_STEPS, MOST_WAIT = 62, 9300
 # The same rules as qa-installed-app.py: J types z; D is d, or Shift when held;
 # K is k, y twice, or x three times.
 SETUP = r'''
-for k in j d k f16; do $C rule remove $k >/dev/null 2>&1; done
-$C rule add j z --apply >/dev/null || exit 1
-$C rule add d --tap d --hold lsft --tap-timeout 200 --apply >/dev/null || exit 1
-$C rule add k --action '{"keystroke":{"key":"k"}}' --behavior '{"tapOrTapDance":{"tapDance":{"_0":{"windowMs":200,"steps":[{"label":"Single tap","action":{"keystroke":{"key":"k"}}},{"label":"Double tap","action":{"keystroke":{"key":"y"}}},{"label":"Triple tap","action":{"keystroke":{"key":"x"}}}]}}}}' --apply >/dev/null || exit 1
+pkill -x KeyPath; sleep 3; rm -rf ~/.config/keypath; open -a /Applications/KeyPath.app
+for i in $(seq 1 30); do sleep 1; $C service status | grep -q '"state" : "running"' && break; done
+$C rule add j z --apply || exit 1
+$C rule add d --tap d --hold lsft --tap-timeout 200 --apply || exit 1
+$C rule add k --action '{"keystroke":{"key":"k"}}' --behavior '{"tapOrTapDance":{"tapDance":{"_0":{"windowMs":200,"steps":[{"label":"Single tap","action":{"keystroke":{"key":"k"}}},{"label":"Double tap","action":{"keystroke":{"key":"y"}}},{"label":"Triple tap","action":{"keystroke":{"key":"x"}}}]}}}}' --apply || exit 1
 echo rules loaded
 '''
 
@@ -324,7 +325,7 @@ def main():
     step('The key recorder is in place', lambda: require(subprocess.run(
         ['bash', str(RIG / 'capture-key-sequence.sh'), arguments.lease, 'd38,w40,u38'], stdin=subprocess.DEVNULL,
         capture_output=True, timeout=120).returncode == 0, 'capture-key-sequence.sh failed'))
-    step('The test rules are loaded', lambda: require('rules loaded' in mac.run(SETUP), 'not loaded') or None)
+    step('The test rules are loaded', lambda: require('rules loaded' in mac.run(SETUP, 90), 'not loaded') or None)
     total = step('Fast typing', check_letters, mac, rnd, 25)
     total += step('Typing while rules are saved', check_saving, mac, rnd, 10)
     total += step('Tap, Hold and multi-tap with pauses', check_timed, mac, rnd, 12)
