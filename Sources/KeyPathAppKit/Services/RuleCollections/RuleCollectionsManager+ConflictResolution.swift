@@ -129,6 +129,42 @@ extension RuleCollectionsManager {
         }
     }
 
+    enum ConflictOutcome {
+        case settled, unanswered, keptExisting
+    }
+
+    /// Settle everything that conflicts with a rule or pack about to be turned on, in memory.
+    /// Each conflict is asked about, or the new one wins. The caller saves. Nothing stays
+    /// turned off unless they are all settled.
+    func settleConflicts(of new: RuleConflictInfo.Source, ignoring ids: Set<UUID> = [], newWins: Bool = false) async -> ConflictOutcome {
+        let before = snapshotRuleState()
+        while let conflict = conflictInfo(for: new, ignoring: ids) {
+            if !newWins {
+                let context = RuleConflictContext(newRule: new, existingRule: conflict.source, conflictingKeys: conflict.keys)
+                let choice = await onConflictResolution?(context)
+                guard choice == .keepNew else {
+                    ruleCollections = before.collections
+                    customRules = before.customRules
+                    return choice == nil ? .unanswered : .keptExisting
+                }
+            }
+            AppLogger.shared.log("🔄 [RuleCollections] \(conflict.displayName) gives way on \(conflict.keys)")
+            let previous = snapshotRuleState()
+            await disableConflicting(conflict.source, regenerate: false)
+            // The Leader key and chord groups are not rules to turn off. Saving explains those.
+            if snapshotRuleState() == previous { break }
+        }
+        return .settled
+    }
+
+    private func conflictInfo(for new: RuleConflictInfo.Source, ignoring ids: Set<UUID>) -> RuleConflictInfo? {
+        switch new {
+        case let .collection(collection): conflictInfo(for: collection, ignoringCollectionIDs: ids)
+        case let .customRule(rule): conflictInfo(for: rule)
+        case .named: nil
+        }
+    }
+
     /// Disable a conflicting rule source (collection or custom rule)
     ///
     /// When `regenerate` is false, this only updates in-memory state so callers can

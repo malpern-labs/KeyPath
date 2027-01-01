@@ -310,38 +310,15 @@ extension RuleCollectionsManager {
                     }
                     prerequisiteProviderIDs = confirmedProviderIDs
 
-                    if let conflict = conflictInfo(
-                        for: candidate,
-                        ignoringCollectionIDs: additionalCollectionIDsToDisable
-                    ) {
-                        if autoResolveConflicts {
-                            AppLogger.shared.log(
-                                "🔄 [RuleCollections] Auto-resolving conflict: \(candidate.name) wins over \(conflict.displayName) on \(conflict.keys)"
-                            )
-                            await disableConflicting(conflict.source, regenerate: false)
-                        } else {
-                            let context = RuleConflictContext(
-                                newRule: .collection(candidate),
-                                existingRule: conflict.source,
-                                conflictingKeys: conflict.keys
-                            )
-
-                            AppLogger.shared.log(
-                                "⚠️ [RuleCollections] Conflict enabling \(candidate.name) vs \(conflict.displayName) on \(conflict.keys)"
-                            )
-
-                            guard let choice = await onConflictResolution?(context) else {
-                                return .failure(KeyPathError
-                                    .configuration(.validationFailed(errors: [String(localized: "The mapping conflict was not resolved; \(candidate.name) was left unchanged.")])))
-                            }
-
-                            switch choice {
-                            case .keepNew:
-                                await disableConflicting(conflict.source, regenerate: false)
-                            case .keepExisting:
-                                return .failure(KeyPathError.configuration(.validationFailed(errors: [String(localized: "The existing mapping was kept; \(candidate.name) was not enabled.")])))
-                            }
-                        }
+                    switch await settleConflicts(of: .collection(candidate), ignoring: additionalCollectionIDsToDisable, newWins: autoResolveConflicts) {
+                    case .settled:
+                        break
+                    case .unanswered:
+                        return .failure(KeyPathError
+                            .configuration(.validationFailed(errors: [String(localized: "The mapping conflict was not resolved; \(candidate.name) was left unchanged.")])))
+                    case .keptExisting:
+                        return .failure(KeyPathError
+                            .configuration(.validationFailed(errors: [String(localized: "The existing mapping was kept; \(candidate.name) was not enabled.")])))
                     }
                 }
 
@@ -422,32 +399,7 @@ extension RuleCollectionsManager {
         await withRuleMutation(using: mutationPermit, failure: false) { [self] permit in
             guard let snapshot = await recoverAndSnapshotRuleState(mutationPermit: permit) else { return false }
 
-            if collection.isEnabled, let conflict = conflictInfo(for: collection) {
-                // Show conflict resolution dialog
-                let context = RuleConflictContext(
-                    newRule: .collection(collection),
-                    existingRule: conflict.source,
-                    conflictingKeys: conflict.keys
-                )
-
-                AppLogger.shared.log(
-                    "⚠️ [RuleCollections] Conflict adding \(collection.name) vs \(conflict.displayName) on \(conflict.keys)"
-                )
-
-                guard let choice = await onConflictResolution?(context) else {
-                    // User cancelled - don't add
-                    return false
-                }
-
-                switch choice {
-                case .keepNew:
-                    // Disable the conflicting rule, then proceed with adding this one
-                    await disableConflicting(conflict.source, regenerate: false)
-                case .keepExisting:
-                    // User chose to keep the existing rule - don't add the new one
-                    return false
-                }
-            }
+            if collection.isEnabled, await settleConflicts(of: .collection(collection)) != .settled { return false }
 
             if let index = ruleCollections.firstIndex(where: { $0.id == collection.id }) {
                 ruleCollections[index].isEnabled = true
@@ -1033,37 +985,7 @@ extension RuleCollectionsManager {
                                   mutationPermit: ConfigurationOperationGate.Permit) async -> Bool
     {
         await withRuleMutation(using: mutationPermit, failure: false) { [self] _ in
-            if rule.isEnabled,
-               let conflict = conflictInfo(for: rule)
-            {
-                if autoResolveConflicts {
-                    AppLogger.shared.log(
-                        "🔄 [CustomRules] Auto-resolving conflict: \(rule.displayTitle) wins over \(conflict.displayName) on \(conflict.keys)"
-                    )
-                    await disableConflicting(conflict.source, regenerate: false)
-                } else {
-                    let context = RuleConflictContext(
-                        newRule: .customRule(rule),
-                        existingRule: conflict.source,
-                        conflictingKeys: conflict.keys
-                    )
-
-                    AppLogger.shared.log(
-                        "⚠️ [CustomRules] Conflict saving \(rule.displayTitle) vs \(conflict.displayName) on \(conflict.keys)"
-                    )
-
-                    guard let choice = await onConflictResolution?(context) else {
-                        return false
-                    }
-
-                    switch choice {
-                    case .keepNew:
-                        await disableConflicting(conflict.source, regenerate: false)
-                    case .keepExisting:
-                        return false
-                    }
-                }
-            }
+            if rule.isEnabled, await settleConflicts(of: .customRule(rule), newWins: autoResolveConflicts) != .settled { return false }
 
             let existingIndex = customRules.firstIndex(where: { $0.id == rule.id })
 
@@ -1094,15 +1016,7 @@ extension RuleCollectionsManager {
                     }
                 }
 
-                if isEnabled, let conflict = conflictInfo(for: existing) {
-                    let context = RuleConflictContext(
-                        newRule: .customRule(existing),
-                        existingRule: conflict.source,
-                        conflictingKeys: conflict.keys
-                    )
-                    guard await onConflictResolution?(context) == .keepNew else { return nil }
-                    await disableConflicting(conflict.source, regenerate: false)
-                }
+                if isEnabled, await settleConflicts(of: .customRule(existing)) != .settled { return nil }
 
                 if let index = customRules.firstIndex(where: { $0.id == id }) {
                     customRules[index].isEnabled = isEnabled
