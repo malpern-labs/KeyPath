@@ -7,79 +7,104 @@ Versioning once public release tags are established.
 
 ## [Unreleased]
 
-### Added
+## [1.8.0]
 
-- **Debug Logging**, in Settings → Advanced → Logs & Diagnostics → Details….
-  It adds detailed messages and the keys you press to KeyPath's log on your Mac,
-  and is off until you turn it on. It replaces Verbose Logging, which no longer
-  did anything.
+Pick a key. KeyPath asks what you want it to do, and tells you what it does now.
 
-### Changed
+### Start from the key
 
-- **The Mapper starts from the key.** Choose a key and it asks what you want the key
-  to do, or says what it does now, such as "When tapped A, when held Left Shift". Click
-  a part to change it, or turn it off. Everything else is under More choices.
-- **Changing one key of a pack leaves the rest of the pack on**, for packs that can
-  leave a key out, such as Home Row Mods. Before, the whole pack turned off. Changing
-  only what the key does when tapped keeps what it does when held, and its timing.
+Right-click a key on the on-screen keyboard and choose **Remap**. If it has no job yet,
+choose one: another key, a shortcut, an app, or something different when held. If it has
+one, you see it in a sentence, such as "When tapped Z, when held Left Option". Click an
+underlined part to change it, or turn it off. Everything else is under **More choices**.
+
+### Keep the rest
+
+Change one key of Home Row Mods and the other keys stay as they are. Before, the whole
+pack turned off. This works for packs that can leave a key out.
+
+### KeyPath asks before a pack replaces your rules
+
+When a pack you turn on clashes with your other rules, KeyPath asks first. Keep any of
+them and nothing changes. The switches in Rules now ask too. If a change in the Mapper
+turns something off, KeyPath tells you.
+
+### Undo brings back what a pack replaced
+
+Turn on a pack, and for a few seconds its page offers Undo. That now also brings back
+what the pack replaced, such as your Colemak layout. In the Mapper, Undo takes back the
+change its message is about.
+
+### Off means off
+
+Turn KeyPath off and the menu bar, the on-screen keyboard and Settings all say so. You
+can turn it back on from each. It no longer looks like a fault, and looking at its status
+in Settings no longer turns it on.
+
+### Debug Logging, if you want it
+
+Find it in **Settings → Advanced → Logs & Diagnostics → Details…**. It adds detailed
+messages and the keys you press to a log on your Mac, and is off until you turn it on.
+It replaces Verbose Logging, which no longer did anything.
 
 ### Fixed
 
-- **Turning on a pack that conflicts with several rules asks about each one.** It asked
-  only about the first, then could leave the pack off. If you keep any of them, nothing
-  changes.
-- **Logs no longer name keys you pressed** unless Debug Logging is on. A report
-  about a stuck key named the keys that were held, and recording a shortcut wrote
-  its keys to the log even if you didn't save it.
-- **A new key replaces what the key did before.** In the Mapper, recording a key for
-  one that opened a website, folder or script could save the old action again.
-- **Recording the Delete key gives you Delete.** The Mapper saved Forward Delete
-  instead.
-- **Undo in the Mapper undoes the change its message is about**, once, even if you have
-  changed something else since.
-- **A layer that has only your own rules shows up everywhere.** It was missing
-  from the on-screen keyboard's layer menu, the home row layer choices and the
-  names that Tab completes in Terminal. The on-screen keyboard's preview in
-  Settings now counts your own rules too.
-- **A rule you turned off stays off.** An old record of its pack could turn it
-  back on the next time KeyPath opened.
-- **Turning a pack on again keeps the settings it gives back.** If something else
-  had turned off the rules of Quick Launcher or Home Row Navigation System, turning
-  the pack on again replaced its copy of your earlier settings.
-- **A pack is on when its rules are.** If you turned them on in Rules, `pack list`
-  and the on-screen keyboard could treat the pack as off until you opened its page.
-- **Adding a pack checks it against the packs that are on.** One you turned on in
-  Rules could be missed, such as Vim Navigation when you add KindaVim from its
-  page. One whose rules are off no longer gets in the way.
-- **Switches in Rules ask before turning on a pack that clashes with another.** The
-  pack's page opens with your choices. Before, both packs could end up on. KindaVim's
-  page also opens if its app isn't installed.
-- **Searching Rules finds KindaVim by name.** Finding only Keystroke History no longer
-  says "No matching rules" as well.
-- **A pack that another pack turned off shows as off on its page**, such as Home Row
-  Arrows while Home Row Navigation System is on. Choosing a layout there no longer
-  turns it back on.
-- **The top of the on-screen keyboard is readable in light mode**, including "KeyPath is
-  Off", the layer name and the buttons. They were white, and vanished over a white window.
+**Your keys**
 
-- **KeyPath no longer treats being turned off as a problem**, wherever you did it:
-  Settings, the menu, the emergency keys, Siri or the command line. The menu bar and
-  the on-screen keyboard now say "KeyPath is Off" and can turn it back on. Opening the
-  remapping status in Settings no longer turns it on by itself, and opening KeyPath
-  while it is off shows the keyboard instead of setup. If KeyPath starts again
-  and later stops by itself, that now shows as a problem.
-- **Editing a key works after KeyPath starts.** If the on-screen keyboard's drawer was
-  open while KeyPath was off or starting, edits were refused until you reopened it.
+- **A key with a rule for one app keeps its normal rule everywhere else.** This was the
+  known issue in 1.7.
+- **A website, folder, script or layer set for one app stays in that app.** Some of
+  these changed the key in every app.
+- **A new key replaces what the key did before.** An old website, folder or script could
+  be saved again.
+- **Two quick changes to the same key keep the newer one.** The older one could win.
+- **Recording the Delete key gives you Delete**, not Forward Delete.
+
+**Your saved rules**
+
+- **KeyPath no longer deletes a rule from your saved files to settle a clash.** The next
+  time you make a change, it asks which one to keep.
+- **A rule you turned off stays off.** An old record of its pack could turn it back on.
+- **Restoring a backup restores your keyboard layout too**, and the layout shown is the
+  one in use.
+- **Turning a pack on again keeps the settings it gives back** when you turn it off.
+- **Deleting a layer asks first**, and says what still uses it.
+
+**The on-screen keyboard**
+
+- **Colemak, Dvorak and other layouts show their letters.** Moved keys said "KEY MA…".
+- **The top of the keyboard is readable in light mode.**
+- **Layers that have only your own rules appear in the layer menu.**
+
+**Packs**
+
+- **Searching Rules finds KindaVim by name.**
+- **A pack that another pack turned off shows as off on its page.**
+
+**Privacy and power**
+
+- **Logs no longer name the keys you pressed** unless Debug Logging is on. A report about a
+  stuck key named the keys that were held, and recording a shortcut logged its keys.
+- **KeyPath uses less processor time while you aren't typing.**
+- **When an app pauses remapping, KeyPath names it only as a possibility.** macOS can name
+  the app in front when one in the background is responsible.
 
 ### Command line: check your scripts
 
-- **`rule` commands act on one layer.** Add `--layer` to name it. `rule remove`
+- **`rule` commands act on one layer.** Add `--layer` to name it (`rule ensure`
+  doesn't take it). Without it, they use Base, or else the first layer with a rule for
+  the key. They stop with exit code 5 if the layer has none. `rule remove`
   used to delete the key's rules on every layer.
 - **A layer that something still uses stays.** `layer delete`, `layer rename` and
   `collection delete` stop and name what uses it, with exit code 3. The code is 4
   when the collection belongs to a pack.
 - **`collection delete` checks the result first**, as `layer delete` does. It can
   stop because of a problem elsewhere in your configuration.
+- **`layer delete` also deletes the layer's own rules**, and `layer rename` moves them.
+  Both used to leave them behind. Both refuse layers that KeyPath or its packs supply,
+  and `layer rename` refuses a name already in use.
+- **`debug-logging` replaces `verbose-logging`** in `settings`. The command line can turn
+  it off, but only a person can turn it on.
 - **Layer names** can hold letters, numbers, `-` and `_`. `layer create` and
   `rule add --layer` used to save other names, which KeyPath then couldn't apply.
 - **`collection duplicate`** refuses Neovim Terminal, Sequences and Chord Groups.
@@ -90,6 +115,8 @@ Versioning once public release tags are established.
   another pack manages.
 - **A command stops with exit code 4** if your rules changed while it was running.
   Run it again.
+- **`collection enable --on-conflict replace`** turns off every rule that clashes, not
+  only the first, and lists them under `turnedOff` in its JSON output.
 
 ## [1.7.1]
 

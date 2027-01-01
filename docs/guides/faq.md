@@ -82,7 +82,7 @@ command-line tool.
 
 ### Keys aren't remapping
 
-1. **Check the menu bar.** "Paused by macOS" means an app is protecting what you type; see above.
+1. **Check the menu bar.** "KeyPath is Off" means it was turned off; you can turn it back on there. "Paused by macOS" means an app is protecting what you type; see above.
 2. **Open Settings → Status.** It says whether remapping is running and offers **Fix it** when something is wrong.
 3. **Check the permission.** KeyPath must be on in Device Control and Data Access (Accessibility before macOS 27). Then quit and reopen KeyPath.
 4. **Read the log:** `tail -f ~/Library/Logs/KeyPath/keypath-debug.log`
