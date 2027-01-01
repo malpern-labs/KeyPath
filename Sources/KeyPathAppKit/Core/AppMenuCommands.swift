@@ -144,7 +144,7 @@ struct AppMenuCommands: Commands {
                 let response = alert.runModal()
                 if response == .alertFirstButtonReturn {
                     Task { @MainActor in
-                        let stopped = await appDelegate.viewModel?.stopKanata(reason: "Menu stop") ?? false
+                        let stopped = await appDelegate.viewModel?.turnOff(reason: "Menu stop") ?? false
                         if stopped {
                             AppLogger.shared.log("🛑 [Menu] Runtime stopped by user")
                         } else {

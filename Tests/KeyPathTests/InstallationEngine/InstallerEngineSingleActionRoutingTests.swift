@@ -44,6 +44,7 @@ private final class SessionStartStub: RuntimeCoordinating {
     let startSucceeds: Bool
     var starts = 0
     var lastError: String?
+    var isTurnedOff = false
 
     init(startSucceeds: Bool) {
         self.startSucceeds = startSucceeds
@@ -55,6 +56,10 @@ private final class SessionStartStub: RuntimeCoordinating {
     }
 
     func stopKanata(reason _: String) async -> Bool {
+        true
+    }
+
+    func turnOff(reason _: String) async -> Bool {
         true
     }
 

@@ -111,6 +111,7 @@ struct OverlayDragHeader: View {
     /// Secure Input stops the runtime on purpose, so "Ready", an issue count
     /// or a lost connection would all be wrong while this is set.
     let isPausedByMacOS: Bool
+    let isTurnedOff: Bool
     /// Whether the drawer button should be visually highlighted (hotkey feedback)
     let drawerButtonHighlighted: Bool
     /// Whether the current layout has its own drawer buttons (Touch ID, Layer, etc.)
@@ -119,6 +120,7 @@ struct OverlayDragHeader: View {
     let onToggleInspector: () -> Void
     /// Callback when health indicator is tapped (to launch wizard)
     let onHealthTap: () -> Void
+    let onTurnOn: () -> Void
     let connectedKeyboards: [AutoDetectKeyboardController.ConnectedKeyboard]
     let activeKeyboardID: String?
     let onKeyboardSelected: (String) -> Void
@@ -176,6 +178,8 @@ struct OverlayDragHeader: View {
         isKanataConnected: Bool,
         healthIndicatorState: HealthIndicatorState,
         isPausedByMacOS: Bool = false,
+        isTurnedOff: Bool = false,
+        onTurnOn: @escaping () -> Void = {},
         drawerButtonHighlighted: Bool,
         layoutHasDrawerButtons: Bool,
         onClose: @escaping () -> Void,
@@ -204,6 +208,8 @@ struct OverlayDragHeader: View {
         _hasSeenKanataConnection = State(initialValue: isKanataConnected)
         self.healthIndicatorState = healthIndicatorState
         self.isPausedByMacOS = isPausedByMacOS
+        self.isTurnedOff = isTurnedOff
+        self.onTurnOn = onTurnOn
         self.drawerButtonHighlighted = drawerButtonHighlighted
         self.layoutHasDrawerButtons = layoutHasDrawerButtons
         self.onClose = onClose
@@ -473,7 +479,9 @@ struct OverlayDragHeader: View {
 
     private func statusSlot(indicatorCornerRadius: CGFloat, buttonSize: CGFloat) -> some View {
         ZStack(alignment: .leading) {
-            if isPausedByMacOS {
+            if isTurnedOff {
+                turnedOffPill(indicatorCornerRadius: indicatorCornerRadius)
+            } else if isPausedByMacOS {
                 pausedByMacOSPill(indicatorCornerRadius: indicatorCornerRadius)
             } else if healthIndicatorState != .dismissed {
                 SystemHealthIndicatorView(
@@ -543,6 +551,27 @@ struct OverlayDragHeader: View {
         .help("macOS is protecting what you type")
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("overlay-paused-by-macos")
+    }
+
+    private func turnedOffPill(indicatorCornerRadius: CGFloat) -> some View {
+        Button(action: onTurnOn) {
+            HStack(spacing: 4) {
+                Image(systemName: "power")
+                Text("KeyPath is Off")
+            }
+            .font(.caption2.weight(.medium))
+            .foregroundStyle(headerIconColor)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(
+                RoundedRectangle(cornerRadius: indicatorCornerRadius)
+                    .fill(Color.white.opacity(isDark ? 0.1 : 0.15))
+            )
+        }
+        .buttonStyle(.plain)
+        .help("Turn On KeyPath")
+        .accessibilityHint("Turn On KeyPath")
+        .accessibilityIdentifier("overlay-turned-off")
     }
 
     private func inputModePill(indicator: String, indicatorCornerRadius: CGFloat) -> some View {

@@ -390,8 +390,13 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
         isVisible = false
     }
 
+    /// Off or paused on purpose is not a setup problem, and the header says which.
+    static func canShowKeyboard(isRunning: Bool, isTurnedOff: Bool, isPausedByMacOS: Bool) -> Bool {
+        isRunning || isTurnedOff || isPausedByMacOS
+    }
+
     /// Toggle overlay visibility
-    /// If trying to show and system status is not healthy, launches the wizard instead
+    /// If trying to show and remapping has stopped by itself, launches the wizard instead
     /// - Parameter viaKeyboardShortcut: Set to true when toggled via the shortcut to track learning
     func toggle(viaKeyboardShortcut: Bool = false) {
         if isVisible {
@@ -420,7 +425,11 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
             // Showing requires system to be healthy
             Task { @MainActor in
                 let health = await ServiceHealthChecker.shared.checkKanataServiceHealth()
-                if health.isRunning {
+                if Self.canShowKeyboard(
+                    isRunning: health.isRunning,
+                    isTurnedOff: kanataViewModel?.isTurnedOff == true,
+                    isPausedByMacOS: kanataViewModel?.isPausedByMacOS == true
+                ) {
                     isVisible = true
                 } else {
                     // System not ready - launch wizard instead

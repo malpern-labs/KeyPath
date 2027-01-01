@@ -32,6 +32,14 @@ final class OverlayDismissalTests: XCTestCase {
         XCTAssertFalse(controller.uiState.isInspectorAnimating)
     }
 
+    func testTheShortcutShowsTheKeyboardWhenKeyPathIsOffOnPurpose() {
+        typealias Overlay = LiveKeyboardOverlayController
+        XCTAssertTrue(Overlay.canShowKeyboard(isRunning: true, isTurnedOff: false, isPausedByMacOS: false))
+        XCTAssertTrue(Overlay.canShowKeyboard(isRunning: false, isTurnedOff: true, isPausedByMacOS: false))
+        XCTAssertTrue(Overlay.canShowKeyboard(isRunning: false, isTurnedOff: false, isPausedByMacOS: true))
+        XCTAssertFalse(Overlay.canShowKeyboard(isRunning: false, isTurnedOff: false, isPausedByMacOS: false))
+    }
+
     func testOpeningAnOpenInspectorDoesNotWidenTheWindowAgain() throws {
         let preferences = try IsolatedPreferenceDefaults()
         let controller = LiveKeyboardOverlayController(defaults: preferences.defaults)

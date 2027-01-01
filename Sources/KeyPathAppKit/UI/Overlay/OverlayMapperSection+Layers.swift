@@ -318,6 +318,30 @@ extension OverlayMapperSection {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(.vertical, 40)
+        } else if let kanataViewModel, kanataViewModel.isTurnedOff {
+            VStack(spacing: 10) {
+                Text("KeyPath is Off")
+                    .font(.subheadline.weight(.semibold))
+                Button("Turn On KeyPath") {
+                    Task { _ = await kanataViewModel.startKanata(reason: "Mapper turn on") }
+                }
+                .controlSize(.small)
+                .accessibilityIdentifier("overlay-mapper-turn-on")
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.vertical, 40)
+        } else if kanataViewModel?.isPausedByMacOS == true {
+            VStack(spacing: 10) {
+                Text("Paused by macOS")
+                    .font(.subheadline.weight(.semibold))
+                Text("macOS is protecting what you type")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.vertical, 40)
+            .accessibilityIdentifier("overlay-mapper-paused-by-macos")
         } else {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 8) {

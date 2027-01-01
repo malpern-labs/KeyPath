@@ -218,4 +218,10 @@ enum MapperDrawerSelectionRequest {
         defer { pending = nil }
         return pending
     }
+
+    /// The selection to show now, or nil when it has to wait until the editor is ready.
+    static func receive(_ selection: [AnyHashable: Any], isReady: Bool) -> [AnyHashable: Any]? {
+        pending = isReady ? nil : selection as? [String: Any]
+        return isReady ? selection : nil
+    }
 }

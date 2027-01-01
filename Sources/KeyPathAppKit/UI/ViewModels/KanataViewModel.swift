@@ -45,6 +45,15 @@ class KanataViewModel {
         manager.serviceLifecycleCoordinator.secureInputPause != nil
     }
 
+    /// The person turned remapping off, so a stopped runtime is not a fault.
+    var isTurnedOff: Bool {
+        manager.serviceLifecycleCoordinator.isTurnedOff
+    }
+
+    var isStarting: Bool {
+        manager.serviceLifecycleCoordinator.isStartingKanata
+    }
+
     /// Emergency stop state
     var emergencyStopActivated: Bool = false
 
@@ -449,6 +458,11 @@ class KanataViewModel {
 
     func stopKanata(reason: String = "User action") async -> Bool {
         await manager.stopKanata(reason: reason)
+    }
+
+    /// Stop because the person asked.
+    func turnOff(reason: String) async -> Bool {
+        await manager.turnOff(reason: reason)
     }
 
     /// Switch to a different layer via Kanata TCP command.

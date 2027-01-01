@@ -126,6 +126,8 @@ public struct WizardKanataServicePage: View {
             switch serviceStatus {
             case .stopped where !attemptedAutomaticStart && !isPerformingAction:
                 attemptedAutomaticStart = true
+                // Someone who turned remapping off gets the button, not a surprise start.
+                guard kanataManager?.isTurnedOff != true else { return }
                 startService()
             case .running:
                 _ = await WizardSleep.ms(1000)
@@ -274,7 +276,8 @@ public struct WizardKanataServicePage: View {
         case .running:
             String(localized: "KeyPath Runtime, powered by Kanata Engine, is running and ready to process keyboard events.")
         case .stopped:
-            String(localized: "Preparing your keyboard shortcuts…")
+            kanataManager?.isTurnedOff == true
+                ? String(localized: "KeyPath is Off") : String(localized: "Preparing your keyboard shortcuts…")
         case let .failed(error):
             error
         case .starting:
@@ -344,7 +347,7 @@ public struct WizardKanataServicePage: View {
         actionStatus = .inProgress(message: String(localized: "Stopping KeyPath runtime…"))
 
         Task { @MainActor in
-            let succeeded = await kanataManager.stopKanata(reason: "Wizard service stop button")
+            let succeeded = await kanataManager.turnOff(reason: "Wizard service stop button")
             await completeServiceAction(
                 succeeded: succeeded,
                 target: .stopped,

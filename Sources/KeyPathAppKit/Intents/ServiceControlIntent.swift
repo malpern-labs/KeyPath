@@ -37,7 +37,7 @@ struct ServiceControlIntent: AppIntent {
         case .start:
             await manager.startKanata(reason: "Siri / App Intent")
         case .stop:
-            await manager.stopKanata(reason: "Siri / App Intent")
+            await manager.turnOff(reason: "Siri / App Intent")
         case .restart:
             await manager.restartKanata(reason: "Siri / App Intent")
         }

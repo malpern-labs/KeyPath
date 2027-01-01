@@ -436,8 +436,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     /// A runtime waiting for Secure Input, held keys or wake readiness resumes by
     /// itself. Setup is complete; treating it as incomplete stranded the launch
     /// splash once the wizard was correctly suppressed during that wait.
-    static func initialSetupComplete(runtimeReady: Bool, runtimeRecoveryPending: Bool) -> Bool {
-        runtimeReady || runtimeRecoveryPending
+    /// Nor is setup incomplete when the person turned KeyPath off or macOS paused it.
+    static func initialSetupComplete(runtimeReady: Bool, runtimeRecoveryPending: Bool, stoppedOnPurpose: Bool) -> Bool {
+        runtimeReady || runtimeRecoveryPending || stoppedOnPurpose
     }
 
     private func hasCompletedInitialWizard() async -> Bool {
@@ -452,7 +453,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
         let health = await ServiceHealthChecker.shared.checkKanataServiceHealth()
         let recovering = await kanataManager?.serviceLifecycleCoordinator.isInTransientRuntimeStartupWindow() == true
-        let completed = Self.initialSetupComplete(runtimeReady: health.isReady, runtimeRecoveryPending: recovering)
+        let coordinator = kanataManager?.serviceLifecycleCoordinator
+        let completed = Self.initialSetupComplete(
+            runtimeReady: health.isReady,
+            runtimeRecoveryPending: recovering,
+            stoppedOnPurpose: coordinator?.isTurnedOff == true || coordinator?.secureInputPause != nil
+        )
         // Runtime readiness does not release the overlay while the tour owns focus.
         LiveKeyboardOverlayController.shared.setOnboardingCompleted(
             completed && !FirstSuccessOnboardingWindowController.isPresented
@@ -983,7 +989,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         capture.startEmergencyMonitoring {
             Task { @MainActor in
-                let stopped = await self.viewModel?.stopKanata(reason: "Emergency stop hotkey") ?? false
+                let stopped = await self.viewModel?.turnOff(reason: "Emergency stop hotkey") ?? false
                 if stopped {
                     AppLogger.shared.log("🛑 [EmergencyStop] Kanata service stopped via facade")
                 } else {
