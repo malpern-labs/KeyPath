@@ -41,9 +41,7 @@ extension RuleCollectionsManager {
 
             ensureDefaultCollectionsIfNeeded()
 
-            // Re-enable collections that installed packs expect to be active.
-            // Handles drift when RuleCollections.json is reset independently of installed-packs.json.
-            await reconcilePackCollectionState()
+            await restorePackCollections(lost: loadResult.notSaved)
 
             // Restore keymap collection if a non-identity layout was active
             if activeKeymapId != LogicalKeymap.qwertyUSId, activeKeymapId != LogicalKeymap.systemId {
@@ -73,6 +71,11 @@ extension RuleCollectionsManager {
                     leaderPreferenceBefore: leaderSnapshot,
                     mutationPermit: permit
                 )
+            } else if await !recordingPacksTurnedOff(in: nil).turnedOff.isEmpty,
+                      // Saving also records that those packs are off.
+                      await commitRuleMutationResult(snapshot: ruleSnapshot, automatic: true, mutationPermit: permit).success
+            {
+                AppLogger.shared.log("🔧 [Bootstrap] Recorded packs whose rules are off as off")
             } else {
                 await regenerateConfigFromCollections(mutationPermit: permit)
             }
@@ -81,9 +84,10 @@ extension RuleCollectionsManager {
 
     // MARK: - Pack Reconciliation
 
-    /// Cross-reference installed packs against loaded collections and re-enable
-    /// any collection that an installed pack expects to be active.
-    private func reconcilePackCollectionState() async {
+    /// Turn on an installed pack's collections that the rules file had lost. A collection
+    /// that the file says is off stays off: the saved rules decide, never the pack's record.
+    private func restorePackCollections(lost: Set<UUID>) async {
+        guard !lost.isEmpty else { return }
         let installedRecords = await installedPackTracker.allInstalled()
         guard !installedRecords.isEmpty else { return }
         let packs = installedRecords.compactMap { PackRegistry.pack(id: $0.packID) }
@@ -92,7 +96,7 @@ extension RuleCollectionsManager {
         var fixedCount = 0
 
         for pack in packs {
-            for collectionID in pack.managedCollectionIDs where !disabledCollections.contains(collectionID) {
+            for collectionID in pack.managedCollectionIDs where lost.contains(collectionID) && !disabledCollections.contains(collectionID) {
                 guard let index = ruleCollections.firstIndex(where: { $0.id == collectionID }) else {
                     continue
                 }

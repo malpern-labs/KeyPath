@@ -13,6 +13,8 @@ Versioning once public release tags are established.
   from the on-screen keyboard's layer menu, the home row layer choices and the
   names that Tab completes in Terminal. The on-screen keyboard's preview in
   Settings now counts your own rules too.
+- **A rule you turned off stays off.** An old record of its pack could turn it
+  back on the next time KeyPath opened.
 
 ### Command line: check your scripts
 
