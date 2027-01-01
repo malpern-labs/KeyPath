@@ -59,6 +59,15 @@ final class PackInstallPreviewTests: KeyPathTestCase {
              bindings: inputs.map { PackBindingTemplate(input: $0, output: "f14", title: $0) })
     }
 
+    func testAPageWithAnOpenQuestionIsNeverReplaced() {
+        typealias Page = PackDetailWindowController
+        XCTAssertTrue(Page.keepsCurrentPage(isSamePack: true, turningOn: true, isAsking: true))
+        XCTAssertTrue(Page.keepsCurrentPage(isSamePack: false, turningOn: true, isAsking: true))
+        XCTAssertTrue(Page.keepsCurrentPage(isSamePack: true, turningOn: false, isAsking: false))
+        XCTAssertFalse(Page.keepsCurrentPage(isSamePack: true, turningOn: true, isAsking: false))
+        XCTAssertFalse(Page.keepsCurrentPage(isSamePack: false, turningOn: false, isAsking: false))
+    }
+
     func testCleanPackNeedsNoConfirmation() async {
         let preview = await PackInstaller.testInstaller().admissionPreview(for: bindingPack(inputs: ["f13"]), manager: manager,
                                                                            installedPackTracker: tracker, profile: allowAll)
@@ -491,6 +500,35 @@ final class PackInstallPreviewTests: KeyPathTestCase {
             try await PackInstaller.testInstaller().install(PackRegistry.kindaVim, manager: manager, installedPackTracker: tracker, admission: .unchecked)
             XCTFail("Both packs want the same keys")
         } catch PackInstaller.InstallError.mutuallyExclusive {}
+    }
+
+    /// A switch in Rules has no room for the question, so nothing may change until the page asks it.
+    func testASwitchLeavesAClashingPackOffForItsPage() async throws {
+        try await saveVimNavigation(on: true)
+        let result = try await PackInstaller.testInstaller().turnOnFromSwitch(PackRegistry.kindaVim, manager: manager,
+                                                                              installedPackTracker: tracker)
+        guard case let .needsPage(reason) = result else { return XCTFail("\(result)") }
+        XCTAssertFalse(reason.isEmpty)
+        let on = await tracker.packsOn()
+        XCTAssertEqual(on, ["com.keypath.pack.vim-navigation"])
+    }
+
+    func testASwitchLeavesPackRulesOffWhenASystemPackOwnsThem() async throws {
+        var nav = try XCTUnwrap(RuleCollectionCatalog().defaultCollections().first { $0.id == PackRegistry.vallackSystem.associatedCollectionID })
+        nav.isEnabled = true
+        try await manager.ruleCollectionStore.saveCollections([nav])
+        manager.ruleCollections = [nav]
+        try await tracker.upsert(InstalledPackRecord(packID: PackRegistry.vallackSystem.id, version: "1", installedAt: Date()))
+        let result = try await PackInstaller.testInstaller().turnOnFromSwitch(PackRegistry.homeRowArrows, manager: manager,
+                                                                              installedPackTracker: tracker)
+        guard case .needsPage = result else { return XCTFail("\(result)") }
+        XCTAssertEqual(manager.ruleCollections.filter(\.isEnabled).map(\.id), [nav.id])
+    }
+
+    func testASwitchTurnsOnAPackThatFits() async throws {
+        let result = try await PackInstaller.testInstaller().turnOnFromSwitch(PackRegistry.homeRowArrows, manager: manager,
+                                                                              installedPackTracker: tracker)
+        XCTAssertEqual(result, .done)
     }
 
     /// A record left behind by rules that are off must not block another pack.

@@ -477,12 +477,7 @@ struct RulesTabView: View {
             loadAppKeymaps()
             onAppearTask?.cancel()
             onAppearTask = Task {
-                isKindaVimInstalled = await InstalledPackTracker.shared.isInstalled(
-                    packID: PackRegistry.kindaVim.id
-                )
-                isKeystrokeHistoryInstalled = await InstalledPackTracker.shared.isInstalled(
-                    packID: PackRegistry.keystrokeHistory.id
-                )
+                await refreshVisualPacks()
                 guard !Task.isCancelled else { return }
                 await refreshCollectionOwnership()
             }
@@ -495,7 +490,10 @@ struct RulesTabView: View {
             loadAppKeymaps()
         }
         .onReceive(NotificationCenter.default.publisher(for: .installedPacksChanged)) { _ in
-            Task { await refreshCollectionOwnership() }
+            Task {
+                await refreshVisualPacks()
+                await refreshCollectionOwnership()
+            }
         }
         .sheet(item: $homeRowModsEditState) { editState in
             HomeRowModsModalView(

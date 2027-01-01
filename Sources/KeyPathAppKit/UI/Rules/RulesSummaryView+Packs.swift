@@ -25,9 +25,15 @@ extension RulesTabView {
                     kindaVimMutationID = requestID
                     Task {
                         do {
-                            try await PackInstaller.shared.setVisualPackEnabled(
-                                pack, enabled: newValue, manager: kanataManager.underlyingManager.ruleCollectionsManager
-                            )
+                            let manager = kanataManager.underlyingManager.ruleCollectionsManager
+                            if newValue {
+                                guard case .needsPage = try await PackInstaller.shared.turnOnFromSwitch(pack, manager: manager),
+                                      kindaVimMutationID == requestID else { return }
+                                isKindaVimInstalled = false
+                                PackDetailWindowController.shared.showWindow(pack: pack, kanataManager: kanataManager, turningOn: true)
+                            } else {
+                                try await PackInstaller.shared.setVisualPackEnabled(pack, enabled: false, manager: manager)
+                            }
                         } catch {
                             guard kindaVimMutationID == requestID else { return }
                             AppLogger.shared.log("⚠️ [Rules] KindaVim toggle failed: \(error.localizedDescription)")

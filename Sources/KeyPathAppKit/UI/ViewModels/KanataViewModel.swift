@@ -66,6 +66,11 @@ class KanataViewModel {
     /// own copy of a choice reloads when this changes.
     private(set) var refusedEdits = 0
 
+    /// A control that moved at once goes back when its change is refused before it starts.
+    func resetRefusedControls() {
+        refusedEdits += 1
+    }
+
     var pendingRuleSetup: RuleSetupSession? {
         manager.pendingRuleSetup
     }

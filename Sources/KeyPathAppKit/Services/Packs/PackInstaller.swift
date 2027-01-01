@@ -129,6 +129,27 @@ public final class PackInstaller {
         }
     }
 
+    enum SwitchResult: Equatable {
+        case done
+        /// Another pack or rule is in the way. The pack's page asks what to do about it.
+        case needsPage(reason: String)
+    }
+
+    /// Turn a pack on from a plain switch, which has no room for a question.
+    func turnOnFromSwitch(_ pack: Pack, manager: RuleCollectionsManager,
+                          installedPackTracker: InstalledPackTracker = .shared) async throws -> SwitchResult
+    {
+        do {
+            _ = try await install(pack, manager: manager, installedPackTracker: installedPackTracker, admission: .checked)
+            return .done
+        } catch let error as InstallError {
+            switch error {
+            case .needsReview, .mutuallyExclusive: return .needsPage(reason: error.localizedDescription)
+            case .noRuleCollectionsManager, .saveFailed, .dependencyMissing: throw error
+            }
+        }
+    }
+
     /// Repair the existing enabled-collection/missing-record case using persisted
     /// sources under admission. Never turn a failed write into an installed result.
     func reconcileInstallRecord(
