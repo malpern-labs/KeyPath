@@ -27,6 +27,9 @@ Versioning once public release tags are established.
   back on the next time KeyPath opened.
 - **A pack is on when its rules are.** If you turned them on in Rules, `pack list`
   and the on-screen keyboard could treat the pack as off until you opened its page.
+- **Adding a pack checks it against the packs that are on.** One you turned on in
+  Rules could be missed, such as Vim Navigation when you add KindaVim from its
+  page. One whose rules are off no longer gets in the way.
 
 ### Command line: check your scripts
 
