@@ -270,13 +270,32 @@ final class AutoDetectKeyboardControllerTests: KeyPathAsyncTestCase {
         controller.selectLayout("macbook-iso")
         let corne = HIDDeviceMonitor.HIDKeyboardEvent(vendorID: 0xCB10, productID: 0x1256, productName: "Corne", isConnected: true)
         await controller.handleConnectedKeyboardForTesting(corne, showFeedback: false)
-        controller.selectLayout("corne")
-        XCTAssertEqual(shown, "corne")
+        controller.selectLayout("sofle")
+        XCTAssertEqual(shown, "sofle")
+        let store = DeviceLayoutBindingStore.testStore(at: tempDirectory.appendingPathComponent("DeviceLayoutBindings.json"))
+        while await store.binding(vendorID: 0xCB10, productID: 0x1256)?.layoutId != "sofle" {
+            await Task.yield()
+        }
 
         controller.handleDisconnectedKeyboardForTesting(corne)
         XCTAssertEqual(shown, "macbook-iso")
         await controller.handleConnectedKeyboardForTesting(corne, showFeedback: false)
-        XCTAssertEqual(shown, "corne", "remembered for the Corne alone")
+        XCTAssertEqual(shown, "sofle", "remembered for the Corne alone")
+
+        controller.forgetKeyboard(corne.id)
+        XCTAssertEqual(shown, "macbook-iso", "forgotten, so it no longer has a picture")
+    }
+
+    func testChoosingAPossibleMatchAsksWhichKeyboardItIs() async {
+        configureController(index: KeyboardDetectionIndex(exactEntries: [], vendorFallbackEntries: [
+            .init(matchKey: "29EA", matchType: .vendorOnly, source: .qmk, confidence: .low, displayName: "Kinesis Advantage 360",
+                  manufacturer: "Kinesis", qmkPath: "kinesis/advantage360", builtInLayoutId: "kinesis-360")
+        ]))
+        let event = HIDDeviceMonitor.HIDKeyboardEvent(vendorID: 0x29EA, productID: 0x1001, productName: "mWave", isConnected: true)
+        await controller.handleConnectedKeyboardForTesting(event)
+        controller.selectKeyboard(event.id)
+        XCTAssertTrue(controller.isKeyboardSearchPresented)
+        XCTAssertNotEqual(shown, "kinesis-360")
     }
 
     func testTheBuiltInKeyboardIsChosenOnceAndNeverOverAChoice() {
@@ -299,5 +318,19 @@ final class AutoDetectKeyboardControllerTests: KeyPathAsyncTestCase {
         let binding = await store.binding(vendorID: 0x29EA, productID: 0x1001)
         XCTAssertEqual(binding?.layoutId, "kinesis-360")
         XCTAssertFalse(FileManager.default.fileExists(atPath: old.path))
+    }
+
+    /// 1.8.0 showed the last one chosen, whichever file it was in.
+    func testTheLastKeyboardChosenIn180IsKept() async throws {
+        let old = tempDirectory.appendingPathComponent("KeyboardDisplayContexts.json")
+        let bindings = tempDirectory.appendingPathComponent("DeviceLayoutBindings.json")
+        for (shownAt, expected) in [("2026-12-02", "sofle"), ("2026-11-30", "corne")] {
+            try Data(#"[{"vendorProductKey":"CB10:1256","layoutId":"corne","keyboardName":"Corne","acceptedAt":"2026-12-01T00:00:00Z"}]"#.utf8).write(to: bindings)
+            try Data("""
+            [{"vendorProductKey":"CB10:1256","layoutId":"sofle","keymapId":"colemak","includePunctuationStore":"{}","keyboardName":"Corne","updatedAt":"\(shownAt)T00:00:00Z"}]
+            """.utf8).write(to: old)
+            let binding = await DeviceLayoutBindingStore.testStore(at: bindings).binding(vendorID: 0xCB10, productID: 0x1256)
+            XCTAssertEqual(binding?.layoutId, expected)
+        }
     }
 }

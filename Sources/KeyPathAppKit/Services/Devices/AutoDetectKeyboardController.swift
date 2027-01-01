@@ -345,7 +345,8 @@ final class AutoDetectKeyboardController {
 
         showActiveKeyboard()
 
-        if keyboard.layoutId != nil {
+        // A possible match has a layout too, but only a person can say it is the right one.
+        if keyboard.canActivateOverlay {
             return
         } else if keyboard.status == .importRequired,
                   let result = recognitionResultsByKeyboardID[keyboardID]
@@ -461,6 +462,7 @@ final class AutoDetectKeyboardController {
                 confidence: nil
             )
         }
+        showActiveKeyboard()
     }
 
     var activeKeyboard: ConnectedKeyboard? {

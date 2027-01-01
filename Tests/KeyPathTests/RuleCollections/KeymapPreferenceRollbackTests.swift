@@ -157,14 +157,23 @@ final class KeymapPreferenceRollbackTests: KeyPathTestCase {
 
     func testTheLayoutInUseInAnOlderVersionIsKeptAndItsCopyRemoved() async throws {
         try await withManager(blockWrites: false) { manager, preferences in
-            KeymapPreferences.save(LogicalKeymap.colemak.id, includePunctuation: false, to: preferences)
+            preferences.set(LogicalKeymap.colemak.id, forKey: "overlayKeymapId")
             preferences.set(LogicalKeymap.dvorak.id, forKey: "activeKeymapId")
             preferences.set(true, forKey: "keymapIncludesPunctuation")
             manager.restoreKeymapState()
             XCTAssertEqual(manager.activeKeymapId, LogicalKeymap.dvorak.id)
             XCTAssertTrue(manager.keymapIncludesPunctuation)
             XCTAssertEqual(KeymapPreferences.savedLayout(in: preferences), LogicalKeymap.dvorak.id)
-            XCTAssertNil(preferences.object(forKey: "activeKeymapId"))
+            XCTAssertNil(preferences.object(forKey: "overlayKeymapId"))
+        }
+    }
+
+    /// 1.8.0 could be closed after the picker had changed and before the keys had.
+    func testAPickersCopyAloneIsNotTheLayoutInUse() async throws {
+        try await withManager(blockWrites: false) { manager, preferences in
+            preferences.set(LogicalKeymap.colemak.id, forKey: "overlayKeymapId")
+            manager.restoreKeymapState()
+            XCTAssertEqual(manager.activeKeymapId, LogicalKeymap.defaultId)
         }
     }
 

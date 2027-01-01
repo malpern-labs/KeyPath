@@ -142,7 +142,7 @@ extension RuleCollectionsManager {
 
     /// Read the saved layout at launch.
     func restoreKeymapState() {
-        KeymapPreferences.bringForwardLayoutInUse(in: keymapPreferences)
+        KeymapPreferences.dropPickersCopy(in: keymapPreferences)
         activeKeymapId = KeymapPreferences.savedLayout(in: keymapPreferences)
         keymapIncludesPunctuation = KeymapPreferences.includePunctuation(for: activeKeymapId, userDefaults: keymapPreferences)
         AppLogger.shared.log("📂 [RuleCollections] Restored keymap state: \(activeKeymapId) (punctuation: \(keymapIncludesPunctuation))")

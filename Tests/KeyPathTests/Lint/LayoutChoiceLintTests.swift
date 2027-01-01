@@ -8,7 +8,12 @@ final class LayoutChoiceLintTests: XCTestCase {
         let owners: [(what: String, pattern: String, files: Set<String>)] = [
             ("the letter layout", #"KeymapPreferences\.save\("#, ["RuleCollectionsManager+Keymap.swift"]),
             ("its saved names", #""(overlayKeymapId|overlayKeymapIncludePunctuation|activeKeymapId|keymapIncludesPunctuation)""#, ["LogicalKeymap.swift"]),
-            ("the keyboard shown", #"(\.set\(|setValue\(|removeObject\()[^\n]*layoutIdKey"#, ["AutoDetectKeyboardController.swift"]),
+            // The first writes it. The others read it; a file that names the key could write it in a way no pattern sees.
+            ("the keyboard shown", #"LayoutPreferences\.layoutIdKey"#, [
+                "AutoDetectKeyboardController.swift", "LogicalKeymap.swift", "AppSettings.swift", "ContextHUDController+ShowForLayer.swift",
+                "LiveKeyboardOverlayController.swift", "ConfigurationService.swift"
+            ]),
+            ("the keyboard shown without one connected", #"baselineLayoutId"#, ["AutoDetectKeyboardController.swift"]),
             ("a view's copy of it", #"AppStorage\((LayoutPreferences|KeymapPreferences)"#, ["LogicalKeymap.swift"]),
             ("the keyboard a file is written for", #"UserDefaults\.standard[^\n]*layoutIdKey"#, ["ContextHUDController+ShowForLayer.swift"]),
             ("its saved name", #""overlayLayoutId""#, ["PhysicalLayoutTypes.swift"])

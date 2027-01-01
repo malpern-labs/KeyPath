@@ -206,6 +206,8 @@ actor QMKImportService {
     ///   - layoutJSON: Raw JSON data used to create the layout
     ///   - layoutVariant: Selected layout variant name
     ///   - keyboardPath: QMK keyboard path for re-fetching keymap
+    /// - Returns: The ID it is found by, which a file's own ID is not.
+    @discardableResult
     func saveCustomLayout(
         layout: PhysicalLayout,
         name: String,
@@ -215,7 +217,7 @@ actor QMKImportService {
         defaultKeymap: [String]? = nil,
         keyboardPath: String? = nil,
         replacingQMKImport: Bool = false
-    ) {
+    ) -> String {
         var store = CustomLayoutStore.load(from: userDefaults)
         if replacingQMKImport { store.layouts.removeAll(where: \.isQMKCatalogImport) }
 
@@ -247,6 +249,7 @@ actor QMKImportService {
         store.save(to: userDefaults)
 
         invalidateLayoutCache()
+        return "custom-\(layoutId)"
     }
 
     /// Check if a stored layout has a keyboard path (needed for keymap re-fetch).

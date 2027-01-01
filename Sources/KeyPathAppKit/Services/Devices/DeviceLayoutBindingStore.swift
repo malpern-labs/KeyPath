@@ -72,16 +72,21 @@ actor DeviceLayoutBindingStore {
 
     // MARK: - Persistence
 
-    /// 1.8.0 also kept the last keyboard shown for each device, in a file of its own.
+    /// 1.8.0 also kept the last keyboard shown for each device, in a file of its own, and
+    /// showed that one. So it wins, unless the layout here was accepted later.
     private func bringForwardShownKeyboards() {
-        struct Shown: Decodable { let vendorProductKey, layoutId, keyboardName: String }
+        struct Shown: Decodable {
+            let vendorProductKey, layoutId, keyboardName: String
+            let updatedAt: Date
+        }
         let old = fileURL.deletingLastPathComponent().appendingPathComponent("KeyboardDisplayContexts.json")
         guard let data = try? Data(contentsOf: old) else { return }
         var bindings = readBindings()
-        let known = Set(bindings.map(\.vendorProductKey))
-        for shown in (try? decoder.decode([Shown].self, from: data)) ?? [] where !known.contains(shown.vendorProductKey) {
+        for shown in (try? decoder.decode([Shown].self, from: data)) ?? [] {
+            if let accepted = bindings.first(where: { $0.vendorProductKey == shown.vendorProductKey })?.acceptedAt, accepted > shown.updatedAt { continue }
+            bindings.removeAll { $0.vendorProductKey == shown.vendorProductKey }
             bindings.append(Binding(
-                vendorProductKey: shown.vendorProductKey, layoutId: shown.layoutId, keyboardName: shown.keyboardName, acceptedAt: Date()
+                vendorProductKey: shown.vendorProductKey, layoutId: shown.layoutId, keyboardName: shown.keyboardName, acceptedAt: shown.updatedAt
             ))
         }
         do {
