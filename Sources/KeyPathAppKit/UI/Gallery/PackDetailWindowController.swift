@@ -20,7 +20,8 @@ final class PackDetailWindowController: NSObject {
             return
         }
         if let existingWindow = window, existingWindow.isVisible {
-            if currentPackID == pack.id, !turningOn {
+            // A question already on screen must not lose the page beneath it.
+            if currentPackID == pack.id, !turningOn || existingWindow.attachedSheet != nil {
                 existingWindow.makeKeyAndOrderFront(nil)
                 return
             }

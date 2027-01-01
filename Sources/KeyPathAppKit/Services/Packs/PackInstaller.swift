@@ -46,10 +46,6 @@ public final class PackInstaller {
         /// The UI shows the preview and calls `install` again with `.confirmed`.
         case needsReview(PackInstallPreview)
 
-        var isMissingApp: Bool {
-            if case .dependencyMissing = self { true } else { false }
-        }
-
         public var errorDescription: String? {
             switch self {
             case .noRuleCollectionsManager:

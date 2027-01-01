@@ -16,6 +16,7 @@ extension RulesTabView {
         let review = isOn ? kanataManager.underlyingManager.reviewAdmission(forEnabling: collection) : .clear
         if let refusal = review.refusal {
             settingsToastManager.showError(refusal)
+            kanataManager.resetRefusedControls()
             return
         }
 
@@ -25,6 +26,7 @@ extension RulesTabView {
                 String(localized: "Part of \(owner.packName) — turn off the pack to change this")
             )
             pendingToggles.removeValue(forKey: collection.id)
+            kanataManager.resetRefusedControls()
             return
         }
 
@@ -123,19 +125,22 @@ extension RulesTabView {
             return true
         } catch is CancellationError {
             return false
-        } catch let error as PackInstaller.InstallError where error.isMissingApp {
-            settingsToastManager.showError(error.localizedDescription)
-            return false
         } catch {
             AppLogger.shared.log("⚠️ [Rules] Pack toggle failed for '\(pack.name)': \(error.localizedDescription)")
             if let collectionID = pack.associatedCollectionID {
                 await kanataManager.toggleRuleCollection(collectionID, enabled: isOn)
-                return true
+                return kanataManager.ruleCollections.first { $0.id == collectionID }?.isEnabled == isOn
             } else {
                 settingsToastManager.showError(error.localizedDescription)
                 return false
             }
         }
+    }
+
+    /// These packs have no rules of their own, and their page can change them too.
+    func refreshVisualPacks() async {
+        isKindaVimInstalled = await InstalledPackTracker.shared.isInstalled(packID: PackRegistry.kindaVim.id)
+        isKeystrokeHistoryInstalled = await InstalledPackTracker.shared.isInstalled(packID: PackRegistry.keystrokeHistory.id)
     }
 
     func refreshCollectionOwnership() async {

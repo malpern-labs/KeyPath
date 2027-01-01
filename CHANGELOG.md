@@ -31,7 +31,8 @@ Versioning once public release tags are established.
   Rules could be missed, such as Vim Navigation when you add KindaVim from its
   page. One whose rules are off no longer gets in the way.
 - **Switches in Rules ask before turning on a pack that clashes with another.** The
-  pack's page opens with your choices. Before, both packs could end up on.
+  pack's page opens with your choices. Before, both packs could end up on. KindaVim's
+  page also opens if its app isn't installed.
 
 ### Command line: check your scripts
 

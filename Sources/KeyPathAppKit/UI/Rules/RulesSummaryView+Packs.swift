@@ -34,10 +34,6 @@ extension RulesTabView {
                             } else {
                                 try await PackInstaller.shared.setVisualPackEnabled(pack, enabled: false, manager: manager)
                             }
-                        } catch let error as PackInstaller.InstallError where error.isMissingApp {
-                            guard kindaVimMutationID == requestID else { return }
-                            isKindaVimInstalled = false
-                            settingsToastManager.showError(error.localizedDescription)
                         } catch {
                             guard kindaVimMutationID == requestID else { return }
                             AppLogger.shared.log("⚠️ [Rules] KindaVim toggle failed: \(error.localizedDescription)")
