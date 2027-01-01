@@ -264,6 +264,37 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
         try await assertLayout(LogicalKeymap.defaultId, "after restoring a backup from before any layout")
     }
 
+    /// The second pick matches the layout in use until the first one has saved.
+    func testPickingALayoutAndBackDuringASaveKeepsTheLastPick() async throws {
+        manager.onRulesChanged = { Self.reload(.applied) }
+        let manager = try XCTUnwrap(manager)
+        func choose(_ id: String) -> Task<Void, Never> {
+            layoutPreferences.set(id, forKey: KeymapPreferences.keymapIdKey)
+            return Task { @MainActor in _ = await manager.setActiveKeymap(id, includePunctuation: false, onlyIfChanged: true) }
+        }
+        var picks: [Task<Void, Never>] = []
+        await manager.withRuleMutation(failure: ()) { @MainActor _ in
+            for id in ["dvorak", LogicalKeymap.defaultId] {
+                picks.append(choose(id))
+                for _ in 0 ..< 20 {
+                    await Task.yield()
+                }
+            }
+        }
+        for pick in picks {
+            await pick.value
+        }
+        try await assertLayout(LogicalKeymap.defaultId, "after picking Dvorak and then QWERTY")
+    }
+
+    func testLaunchCorrectsAPickerThatDisagrees() async throws {
+        manager.onRulesChanged = { Self.reload(.applied) }
+        await pick("dvorak")
+        layoutPreferences.set(LogicalKeymap.defaultId, forKey: KeymapPreferences.keymapIdKey)
+        await manager.bootstrap()
+        try await assertLayout("dvorak", "after launch")
+    }
+
     /// `settings set letter-layout` changes the picker only after the save.
     func testALayoutSetFromTheCommandLineAndTurnedOffLeavesNoOtherShown() async throws {
         manager.onRulesChanged = { Self.reload(.applied) }

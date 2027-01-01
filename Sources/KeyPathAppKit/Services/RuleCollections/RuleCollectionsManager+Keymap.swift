@@ -14,10 +14,13 @@ extension RuleCollectionsManager {
     /// - Parameters:
     ///   - keymapId: The layout ID (e.g., "colemak-dh", "dvorak", or "qwerty-us" for none)
     ///   - includePunctuation: Whether to remap punctuation keys (relevant for Dvorak)
+    ///   - onlyIfChanged: Do nothing when this layout is already in use. Decided once any
+    ///     save in progress has finished, because that save can change the answer.
     /// - Returns: Array of conflicting custom rules, if any
     @discardableResult
-    func setActiveKeymap(_ keymapId: String, includePunctuation: Bool) async -> [RuleConflictInfo] {
+    func setActiveKeymap(_ keymapId: String, includePunctuation: Bool, onlyIfChanged: Bool = false) async -> [RuleConflictInfo] {
         await withRuleMutation(failure: []) { [self] permit in
+            if onlyIfChanged, activeKeymapId == keymapId, keymapIncludesPunctuation == includePunctuation { return [] }
             AppLogger.shared.log("⌨️ [RuleCollections] Setting active keymap to '\(keymapId)' (punctuation: \(includePunctuation))")
 
             let shownBefore = shownKeymapId
@@ -69,7 +72,7 @@ extension RuleCollectionsManager {
             if await commitRuleMutation(snapshot: snapshot, failureContext: "keyboard layout", keymapBefore: keymapBefore, mutationPermit: permit) {
                 persistKeymapState()
                 // A command changes the picker only afterwards, and settling a clash can turn the new layout off.
-                if activeKeymapId != keymapId, shownBefore != keymapId {
+                if activeKeymapId != keymapId, shownBefore != keymapId, shownKeymapId == shownBefore {
                     showKeymap(activeKeymapId, includePunctuation: keymapIncludesPunctuation)
                 }
             }
@@ -137,6 +140,9 @@ extension RuleCollectionsManager {
     /// it, so an update to KeyPath's layouts takes effect.
     func bringBackChosenLayout(rebuilding: Bool = false) {
         followSavedLayout()
+        // Nothing is being picked at launch, so a picker that disagrees is left over, for
+        // example from quitting during a save.
+        if rebuilding, shownKeymapId != activeKeymapId { showKeymap(activeKeymapId, includePunctuation: keymapIncludesPunctuation) }
         guard rebuilding || !ruleCollections.contains(where: { $0.id == RuleCollectionIdentifier.keymapLayout }),
               let layout = KeymapMappingGenerator.generateCollection(for: activeKeymapId, includePunctuation: keymapIncludesPunctuation)
         else { return }
