@@ -1,0 +1,52 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src file: data:; style-src file: 'unsafe-inline'; font-src file:; base-uri 'none'; form-action 'none'"><title>Tips for Existing Kanata Users</title><link rel="stylesheet" href="../assets/help-theme.css"></head><body><p><img class="help-img" src="../assets/header-kanata-users.jpg" alt="Guide illustration" /></p>
+<p>You can keep editing a Kanata configuration in your text editor. Before switching, make a backup and check whether your rules work in KeyPath. The setup wizard can link to your original file and modify it.</p>
+<h2 id="what-changes-when-you-switch">What changes when you switch</h2>
+<p>KeyPath.app starts its own Kanata worker under your account. It uses a private local socket for communication. You don’t need a TCP port, a root service or a keyboard driver. Avoid running standalone Kanata and KeyPath on the same keyboard at the same time.</p>
+<p>Keep KeyPath open for remapping. <strong>Settings → General → Startup → Launch at login</strong> starts it after you sign in. Use the original keys at login, on the lock screen and when entering passwords. Remapping pauses while Secure Input is active.</p>
+<h2 id="link-your-configuration">Link your configuration</h2>
+<ol type="1">
+<li>Back up the main file and any files it includes. To keep the original untouched, work with a separate copy.</li>
+<li>Open KeyPath from Applications. You can reopen Setup with <strong>File → Set Up KeyPath…</strong>. Setup looks for a running Kanata process and common configuration files such as <code>~/.config/kanata/kanata.kbd</code>.</li>
+<li>Check the file path before choosing <strong>Use This Config</strong>. Use <strong>Choose Different</strong> to select another file, or <strong>Choose Config File</strong> if Setup found none.</li>
+<li>Follow Setup’s instructions to stop any other Kanata instance. Choose <strong>Open System Settings</strong> when prompted and turn on <strong>KeyPath</strong> in the <a href="help://installation-wizard">privacy pane shown by Setup</a>.</li>
+</ol>
+<p>KeyPath links <code>~/.config/keypath/keypath.kbd</code> to the selected file. If the file lacks the following line, KeyPath backs it up and adds the line at the top of the <strong>selected file</strong>.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>(include keypath-apps.kbd)</span></code></pre></div>
+<p>KeyPath generates <code>~/.config/keypath/keypath-apps.kbd</code> for app-specific rules. Keep your own edits in the main file or your own includes. Changes to this generated file can be replaced.</p>
+<h2 id="check-compatibility">Check compatibility</h2>
+<ul>
+<li><strong>Device filters.</strong> KeyPath’s session worker rejects <code>macos-dev-names-include</code> and <code>macos-dev-names-exclude</code>. If a rule must be limited to one device, keep using your existing setup until you have a suitable replacement. Removing a filter could apply a rule to another keyboard.</li>
+<li><strong>Commands.</strong> The bundled engine does not run raw Kanata <code>(cmd ...)</code> actions. KeyPath handles <a href="help://action-uri">action messages</a> such as <code>push-msg</code> in the app. <a href="help://script-execution">Script execution</a> is off by default.</li>
+<li><strong>Visual editing.</strong> Handwritten rules may have no equivalent in the editor. If KeyPath cannot reproduce your configuration, it refuses to overwrite it when saving global rules. Keep editing the file directly or make a backup before converting it.</li>
+<li><strong>Keyboard layouts.</strong> Kanata key names describe physical positions. <strong>Keymap → System</strong> follows your Mac’s input source. <strong>QWERTY</strong> shows fixed U.S. labels. Both remove KeyPath’s layout remaps. Other keymaps generate base-layer mappings, so use the <strong>U.S.</strong> input source in macOS to avoid applying a layout twice.</li>
+</ul>
+<h2 id="test-your-configuration">Test your configuration</h2>
+<p>Check your configuration with the bundled <a href="help://cli">command-line tool</a>.</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">/Applications/KeyPath.app/Contents/MacOS/keypath-cli</span> config check</span></code></pre></div>
+<p>If validation fails, review the reported error and make sure relative includes still resolve. If remapping won’t start, check <strong>Settings → Status</strong> and use <strong>File → Set Up KeyPath…</strong>. Review <code>~/Library/Logs/KeyPath/keypath-debug.log</code> locally if needed. Logs can contain key names.</p>
+<p>Once KeyPath reports <strong>Ready</strong>, try a mapping in a blank TextEdit document. Test a tap, a hold and any custom layers you depend on. If you return to standalone Kanata, quit KeyPath first and restore your backup so your original configuration can run independently.</p>
+<hr />
+<h2 id="next-steps">Next Steps</h2>
+<ul>
+<li><strong><a href="help://home-row-mods">Shortcuts Without Reaching</a></strong> — KeyPath's opposite-hand activation, fast typing protection, and per-finger timing make HRM more reliable</li>
+<li><strong><a href="help://use-cases">What You Can Build</a></strong> — Concrete examples: Hyper key launcher, window tiling, Vim everywhere</li>
+<li><strong><a href="help://action-uri">Launching Apps</a></strong> — Launch apps, open URLs, and tile windows from your Kanata config</li>
+<li><strong><a href="help://window-management">Window Management</a></strong> — App-specific keymaps that switch automatically</li>
+<li><strong><a href="help://tap-hold">One Key, Multiple Actions</a></strong> — All four tap-hold variants explained</li>
+<li><strong><a href="help://alternative-layouts">Alternative Layouts</a></strong> — Colemak, Dvorak, and other keymaps</li>
+<li><strong><a href="help://keyboard-layouts">Keyboard Layouts</a></strong> — Physical keyboard support</li>
+</ul>
+<h2 id="architecture-details">Architecture details</h2>
+<ul>
+<li><a href="https://github.com/malpern-labs/KeyPath/blob/master/docs/adr/adr-046-session-engine-control-channel.md">How the app talks to the worker</a></li>
+<li><a href="https://github.com/malpern-labs/KeyPath/blob/master/docs/adr/adr-027-app-specific-keymaps.md">App-specific keymaps</a></li>
+</ul>
+<h2 id="getting-help">Getting Help</h2>
+<ul>
+<li><strong><a href="https://github.com/malpern-labs/KeyPath/issues">GitHub Issues</a></strong> — Report bugs or ask questions</li>
+<li><strong><a href="help://privacy">Privacy &amp; Permissions</a></strong> — What KeyPath accesses and why</li>
+<li><strong><a href="https://github.com/jtroo/kanata/blob/main/docs/config.adoc">Kanata documentation</a></strong> — Full Kanata config reference ↗</li>
+<li><strong><a href="https://github.com/jtroo/kanata">Kanata GitHub</a></strong> — Kanata source code and discussions ↗</li>
+<li><strong><a href="https://malpern.github.io/KeyPath/docs">Back to Docs</a></strong></li>
+</ul>
+</body></html>

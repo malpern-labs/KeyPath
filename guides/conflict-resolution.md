@@ -55,11 +55,16 @@ Screenshot — choosing between two rules:
 The rule KeyPath turns off is not deleted. You can turn it on again later, at
 which point KeyPath will ask you to choose again if the conflict still exists.
 
+If a rule clashes with several others, KeyPath asks about each one. If you keep
+any of them, nothing changes.
+
 Some packs are intentionally different ways to solve the same problem. When
 installing one would conflict with an installed pack, KeyPath uses the same
 **Keep** or **Switch** choice and names both packs before changing anything.
 
-When a conflict is found while saving an edited rule, KeyPath shows the rules
+In the Mapper, your new choice wins, and KeyPath names anything it turned off.
+
+When a conflict is found while saving a rule elsewhere, KeyPath shows the rules
 involved and lets you choose which one to disable:
 
 ```

@@ -1,0 +1,158 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src file: data:; style-src file: 'unsafe-inline'; font-src file:; base-uri 'none'; form-action 'none'"><title>Window Management</title><link rel="stylesheet" href="../assets/help-theme.css"></head><body><p><img class="help-img" src="../assets/header-window-management.jpg" alt="Guide illustration" /></p>
+<h1 id="window-management">Window Management</h1>
+<p>Tile two windows side by side, move a window to another display or undo the last move from your keyboard.</p>
+<hr />
+<h2 id="try-window-snapping">Try Window Snapping</h2>
+<ol type="1">
+<li>Open <strong>Settings → Rules</strong> and turn on <strong>Window Snapping</strong>.</li>
+<li>Check <strong>Activation</strong> in the pack settings. Enable <a href="help://vim-navigation">Vim Navigation</a> for <strong>Leader Key</strong> mode or <a href="help://quick-launcher">Quick Launcher</a> for <strong>Quick Launcher</strong> mode.</li>
+<li>Open a resizable TextEdit window. Follow the activation hint to enter the window layer. For example, with Space as your Leader key in hold mode, hold Space and press W.</li>
+<li>With the <strong>Standard</strong> shortcuts, press L to move the window to the left half of the screen. Release any held keys.</li>
+</ol>
+<h3 id="permission-to-move-windows">Permission to move windows</h3>
+<p>Window Snapping uses the same macOS permission you granted in <a href="help://installation-wizard">Setup</a>. If KeyPath reports missing access, choose <strong>File → Set Up KeyPath…</strong> and follow the instructions. Choose <strong>Open System Settings</strong> if offered and turn on <strong>KeyPath</strong> in the pane that opens. If macOS shows a separate <strong>Accessibility</strong> list, leave it unchanged.</p>
+<h2 id="standard-shortcuts">Standard shortcuts</h2>
+<p>The <strong>Vim</strong> convention uses different keys. Check the shortcuts shown in the pack settings if you change conventions.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>L</td>
+<td>Left half</td>
+</tr>
+<tr>
+<td>R</td>
+<td>Right half</td>
+</tr>
+<tr>
+<td>M</td>
+<td>Maximize</td>
+</tr>
+<tr>
+<td>C</td>
+<td>Center at the current size</td>
+</tr>
+<tr>
+<td>U</td>
+<td>Top-left corner</td>
+</tr>
+<tr>
+<td>I</td>
+<td>Top-right corner</td>
+</tr>
+<tr>
+<td>J</td>
+<td>Bottom-left corner</td>
+</tr>
+<tr>
+<td>K</td>
+<td>Bottom-right corner</td>
+</tr>
+<tr>
+<td>[</td>
+<td>Previous display</td>
+</tr>
+<tr>
+<td>]</td>
+<td>Next display</td>
+</tr>
+<tr>
+<td>,</td>
+<td>Previous Space</td>
+</tr>
+<tr>
+<td>.</td>
+<td>Next Space</td>
+</tr>
+<tr>
+<td>Z</td>
+<td>Undo the last move</td>
+</tr>
+</tbody>
+</table>
+<p>Some windows have a fixed size. Moving between displays requires a second display. Moving between Spaces depends on macOS support.</p>
+<hr />
+<h2 id="using-window-actions-from-scripts-and-tools">Using window actions from scripts and tools</h2>
+<p>You can trigger window positions from Terminal, Shortcuts, or any tool that can open URLs:</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">open</span> <span class="st">&quot;keypath://window/left&quot;</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">open</span> <span class="st">&quot;keypath://window/right&quot;</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="ex">open</span> <span class="st">&quot;keypath://window/maximize&quot;</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="ex">open</span> <span class="st">&quot;keypath://window/center&quot;</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="ex">open</span> <span class="st">&quot;keypath://window/top-left&quot;</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="ex">open</span> <span class="st">&quot;keypath://window/next-display&quot;</span></span></code></pre></div>
+<p>KeyPath asks for confirmation each time another app opens a window action link. This prompt is separate from the macOS permission in Setup. See the <a href="help://action-uri-reference">Action URI Reference</a> for the full list.</p>
+<hr />
+<h2 id="app-specific-keymaps">App-Specific Keymaps</h2>
+<p>Beyond window management, KeyPath can detect which app is in the foreground and switch your key mappings automatically. Different apps get different shortcuts — no manual toggling.</p>
+<h3 id="creating-app-specific-rules">Creating app-specific rules</h3>
+<ol type="1">
+<li>Open the <strong>Custom Rules</strong> tab in the inspector panel</li>
+<li>Click <strong>New Rule</strong> (+ button)</li>
+<li>Select an application from the app picker</li>
+<li>Add key mappings for that app</li>
+<li>Click <strong>Save</strong></li>
+</ol>
+<pre><code>  ┌─────────────────────────────────────────────────────┐
+  │  Custom Rules                                       │
+  │                                                     │
+  │  ┌────────────────────────────────────────────────┐ │
+  │  │  EVERYWHERE (global rules)                     │ │
+  │  │  caps_lock ──→ escape                          │ │
+  │  └────────────────────────────────────────────────┘ │
+  │                                                     │
+  │  ┌────────────────────────────────────────────────┐ │
+  │  │  🧭 SAFARI                                     │ │
+  │  │  h ──→ left    j ──→ down                      │ │
+  │  │  k ──→ up      l ──→ right                     │ │
+  │  └────────────────────────────────────────────────┘ │
+  └─────────────────────────────────────────────────────┘</code></pre>
+<p>When you switch apps, KeyPath tells Kanata to switch layers automatically. Your keyboard adapts instantly.</p>
+<h3 id="example-vim-navigation-in-safari">Example: Vim navigation in Safari</h3>
+<p>A popular setup — use HJKL as arrow keys in Safari for keyboard-driven browsing:</p>
+<ol type="1">
+<li>Click <strong>New Rule</strong> and select <strong>Safari</strong> as the target app</li>
+<li>Add mappings: H → Left, J → Down, K → Up, L → Right</li>
+<li>Click <strong>Save</strong></li>
+</ol>
+<p>Now HJKL works as arrow keys in Safari. Switch to any other app and they go back to normal letters.</p>
+<hr />
+<h2 id="combining-with-other-features">Combining with other features</h2>
+<p><strong>Tile a newly opened window.</strong> Launch Safari with Quick Launcher. If Window Snapping uses Leader Key activation and Standard shortcuts, use Leader → W → R to move the window to the right half.</p>
+<p><strong>Vim Navigation + Window Snapping:</strong> Navigate text with Space → HJKL, then Space → W to tile the window, all without lifting your hands.</p>
+<p><strong>Undo a move.</strong> Enter the window layer and press Z to return the window to its previous position.</p>
+<hr />
+<h2 id="troubleshooting">Troubleshooting</h2>
+<p><strong>Window snapping doesn't work:</strong></p>
+<ul>
+<li>Try a resizable window in TextEdit. If KeyPath reports missing access, <a href="help://installation-wizard">check the permission in Setup</a>.</li>
+<li>Check <strong>Activation</strong> and the shortcut keys in the Window Snapping pack.</li>
+<li>Try <code>open "keypath://window/left"</code> in Terminal and confirm the action. If the Terminal window moves, check how you enter the window layer.</li>
+</ul>
+<p><strong>App-specific rules don't activate:</strong></p>
+<ul>
+<li>Verify the app appears in your rules list</li>
+<li>Check that KeyPath is open and remapping is on</li>
+<li>Try switching away from the app and back</li>
+<li>Check <strong>File → Logs…</strong> for errors</li>
+</ul>
+<hr />
+<h2 id="related-guides">Related guides</h2>
+<ul>
+<li><strong><a href="help://packs">Packs &amp; Layers</a></strong> — Browse the full pack catalog</li>
+<li><strong><a href="help://vim-navigation">Vim Navigation</a></strong> — Enter the window layer with your Leader key</li>
+<li><strong><a href="help://action-uri-reference">Action URI Reference</a></strong> — All <code>keypath://window/</code> action types</li>
+<li><strong><a href="help://quick-launcher">Quick Launcher</a></strong> — Launch apps with one key</li>
+<li><strong><a href="help://script-execution">Running Scripts</a></strong> — Automate complex workflows</li>
+<li><strong><a href="help://layers">Layers</a></strong> — How layers and activation work</li>
+</ul>
+<h2 id="external-resources">External resources</h2>
+<ul>
+<li><strong><a href="https://rectangleapp.com/">Rectangle</a></strong> — Dedicated window manager that pairs well with KeyPath shortcuts ↗</li>
+<li><strong><a href="https://www.raycast.com/extensions/window-management">Raycast Window Management</a></strong> — Raycast's built-in window tiling ↗</li>
+</ul>
+</body></html>
