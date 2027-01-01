@@ -384,7 +384,113 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
                 await vm.autosave?.value
                 XCTAssertTrue(rules.isEmpty, chosen.label)
                 XCTAssertTrue(vm.statusIsError, chosen.label)
+                XCTAssertNotEqual(vm.statusMessage, "Failed to save", "The review gives the reason before anything is written.")
             }
+        }
+    }
+
+    private func safari(_ store: AppKeymapStore, output: String = "esc") -> MapperViewModel {
+        let vm = mapper(output: output)
+        vm.appKeymapStore = store
+        vm.selectedAppCondition = AppConditionInfo(bundleIdentifier: "com.apple.Safari", displayName: "Safari", icon: NSImage())
+        return vm
+    }
+
+    private func appStore() -> AppKeymapStore {
+        AppKeymapStore.testStore(at: directory.appendingPathComponent("AppKeymaps.json"))
+    }
+
+    /// Going back to the plain key in one app used to delete the rule for every app.
+    func testRemovingAnAppsActionKeepsTheRuleForEveryApp() async throws {
+        try await withBridge {
+            for remove in [{ $0.revertToKeystroke() }, { $0.clear() }] as [(MapperViewModel) -> Void] {
+                let everywhere = mapper()
+                await everywhere.save(kanataManager: coordinator)
+                XCTAssertEqual(rules.count, 1, everywhere.statusMessage ?? "")
+                let store = appStore()
+                let vm = safari(store)
+                vm.choose(.url("https://example.com"))
+                await vm.autosave?.value
+                var saved = await store.loadKeymaps()
+                XCTAssertEqual(saved.count, 1, vm.statusMessage ?? "")
+
+                remove(vm)
+                await vm.removal?.value
+                saved = await store.loadKeymaps()
+                XCTAssertTrue(saved.isEmpty)
+                XCTAssertEqual(rules.first?.action, .keystroke(key: "esc"))
+            }
+        }
+    }
+
+    /// An app's action reads back as what was chosen, in the form saved now and before 1.8.
+    func testAnAppsActionReadsBackAsWhatWasChosen() throws {
+        for chosen in try everyAction {
+            let action = try XCTUnwrap(chosen.action)
+            for stored in [action, .rawKanata(action.kanataOutput)] {
+                let vm = mapper()
+                vm.showAppRule(stored, for: AppConditionInfo(bundleIdentifier: "a", displayName: "A", icon: NSImage()))
+                XCTAssertEqual(vm.output.action?.kanataOutput, action.kanataOutput, chosen.label)
+                XCTAssertEqual(vm.outputLabel, chosen.label)
+            }
+        }
+    }
+
+    func testAnAppRuleSaysWhatItCannotHold() async throws {
+        try await withBridge {
+            let store = appStore()
+            let onNav = safari(store)
+            onNav.currentLayer = "nav"
+            let forDesk = safari(store)
+            forDesk.selectedDeviceCondition = DeviceConditionInfo(deviceHash: "0x1", displayName: "Desk", sfSymbolName: "keyboard")
+            for vm in [onNav, forDesk] {
+                vm.choose(.url("https://example.com"))
+                await vm.autosave?.value
+                XCTAssertTrue(vm.statusIsError)
+                await vm.save(kanataManager: coordinator)
+            }
+            let toEmptyLayer = safari(store)
+            toEmptyLayer.choose(.layer("nav"))
+            await toEmptyLayer.autosave?.value
+            XCTAssertEqual(toEmptyLayer.statusMessage, "The Nav layer has no keys yet. Add one first.")
+            var saved = await store.loadKeymaps()
+            XCTAssertTrue(saved.isEmpty)
+
+            _ = await coordinator.saveCustomRule(CustomRule(input: "j", action: .keystroke(key: "down"), targetLayer: .navigation))
+            toEmptyLayer.choose(.layer("nav"))
+            await toEmptyLayer.autosave?.value
+            saved = await store.loadKeymaps()
+            XCTAssertEqual(saved.first?.overrides.first?.action, .activateLayer(name: "nav"), toEmptyLayer.statusMessage ?? "")
+        }
+    }
+
+    func testAWebsitesIconLeavesWithTheWebsite() {
+        let vm = mapper()
+        vm.output.kind = .url("https://example.com", icon: NSImage())
+        XCTAssertNotNil(vm.selectedURLIcon)
+        vm.selectOutputKeystroke("ret")
+        XCTAssertNil(vm.selectedURLIcon)
+    }
+
+    func testEverySystemActionIsRecognisedOnceSaved() {
+        for action in SystemActionInfo.allActions {
+            let saved = ChosenOutput.systemAction(action).action?.kanataOutput
+            XCTAssertEqual(saved.flatMap(SystemActionInfo.find(byOutput:))?.id, action.id)
+        }
+    }
+
+    /// A save that lands after another key is selected must not hand that key this rule to delete.
+    func testASaveThatLandsLateLeavesTheNextKeyAlone() async throws {
+        try await withBridge {
+            let vm = mapper()
+            vm.choose(.url("https://example.com"))
+            while !vm.isSaving { await Task.yield() }
+            vm.setInputFromKeyClick(keyCode: 5, inputLabel: "g", outputLabel: "g")
+            await vm.autosave?.value
+            XCTAssertEqual(rules.map(\.input), ["f"])
+            vm.clear()
+            await vm.removal?.value
+            XCTAssertEqual(rules.map(\.input), ["f"])
         }
     }
 

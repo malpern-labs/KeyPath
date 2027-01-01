@@ -9991,6 +9991,16 @@
         }
       }
     },
+    "Choose one app or one keyboard, not both." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリかキーボードのどちらか一方を選んでください。"
+          }
+        }
+      }
+    },
     "Choose one letter for the shortcut." : {
       "comment" : "Validation shown when an onboarding launcher app is selected without a shortcut letter.",
       "localizations" : {
@@ -33622,6 +33632,16 @@
         }
       }
     },
+    "Rules for one app work on the Base layer only." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "特定のアプリ用のルールは、ベースレイヤーでのみ使えます。"
+          }
+        }
+      }
+    },
     "Rules imported successfully!" : {
       "localizations" : {
         "ja" : {
@@ -39104,6 +39124,16 @@
     },
     "the %@ layer" : {
 
+    },
+    "The %@ layer has no keys yet. Add one first." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@レイヤーにはまだキーがありません。先にキーを追加してください。"
+          }
+        }
+      }
     },
     "The %@ preference changed outside this operation. Recovery was stopped to preserve it." : {
       "localizations" : {

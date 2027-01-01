@@ -10,7 +10,7 @@ struct ChosenOutput {
         case keys(KeySequence?)
         case app(AppLaunchInfo)
         case systemAction(SystemActionInfo)
-        case url(String)
+        case url(String, icon: NSImage? = nil)
         case folder(path: String, name: String?)
         case script(path: String, name: String?)
         case layer(String)
@@ -18,7 +18,6 @@ struct ChosenOutput {
 
     var label: String
     var kind: Kind
-    var favicon: NSImage?
 
     init(label: String, _ kind: Kind = .keys(nil)) {
         self.label = label
@@ -57,10 +56,22 @@ struct ChosenOutput {
         case .keys: nil
         case let .app(app): KanataBehaviorRenderer.parseActionString(app.kanataOutput)
         case let .systemAction(action): KanataBehaviorRenderer.parseActionString(action.kanataOutput)
-        case let .url(url): .openURL(url)
+        case let .url(url, _): .openURL(url)
         case let .folder(path, name): .openFolder(path: path, name: name)
         case let .script(path, name): .runScript(path: path, name: name)
         case let .layer(name): .activateLayer(name: name)
+        }
+    }
+
+    /// How a rule list describes this action.
+    func note(layer: String) -> String {
+        switch kind {
+        case .app: "Launch \(label) [\(layer) layer]"
+        case let .url(url, _): "Open \(url) [\(layer) layer]"
+        case .folder: "Open \(label) [\(layer) layer]"
+        case .script: "Run \(label) [\(layer) layer]"
+        case let .layer(name): "Switch to \(name) layer"
+        case .systemAction, .keys: "\(label) [\(layer) layer]"
         }
     }
 }
@@ -86,7 +97,7 @@ extension MapperViewModel {
     }
 
     var selectedURL: String? {
-        if case let .url(url) = output.kind { url } else { nil }
+        if case let .url(url, _) = output.kind { url } else { nil }
     }
 
     var selectedFolder: (path: String, name: String?)? {
@@ -95,6 +106,10 @@ extension MapperViewModel {
 
     var selectedScript: (path: String, name: String?)? {
         if case let .script(path, name) = output.kind { (path, name) } else { nil }
+    }
+
+    var selectedURLIcon: NSImage? {
+        if case let .url(_, icon) = output.kind { icon } else { nil }
     }
 
     var selectedLayerOutput: String? {
@@ -121,6 +136,18 @@ extension MapperViewModel {
         return ChosenOutput(label: formatKeyForDisplay(key), .keys(Self.sequence(of: key)))
     }
 
+    /// The saved action of any rule, for one app or for all. Nil for one that types keys.
+    func output(for action: KeyAction) -> ChosenOutput? {
+        switch action {
+        case let .openURL(url): .url(url)
+        case let .openFolder(path, name): .folder(path: path, name: name)
+        case let .runScript(path, name): .script(path: path, name: name)
+        case let .activateLayer(name): .layer(name)
+        case let .launchApp(name, bundleId): appLaunchInfo(for: bundleId ?? name).map(ChosenOutput.app)
+        default: SystemActionInfo.find(byOutput: action.kanataOutput).map(ChosenOutput.systemAction)
+        }
+    }
+
     static func sequence(of key: String, keyCode: Int64 = 0) -> KeySequence {
         KeySequence(keys: [KeyPress(baseKey: key, modifiers: [], keyCode: keyCode)], captureMode: .single)
     }
@@ -141,13 +168,13 @@ extension MapperViewModel {
         let input = convertSequenceToKanataFormat(inputSequence)
         if let selectedAppCondition {
             return await saveScopedOutput(
-                input: input, output: action.kanataOutput, condition: selectedAppCondition, kanataManager: kanataManager
+                input: input, action: action, condition: selectedAppCondition, kanataManager: kanataManager
             )
         }
         let layer = layerFromString(currentLayer)
         var rule = kanataManager.makeCustomRule(input: input, output: action.kanataOutput, layer: layer)
         rule.action = action
-        rule.notes = "\(output.label) [\(currentLayer) layer]"
+        rule.notes = output.note(layer: currentLayer)
         rule.targetLayer = layer
         rule.shiftedOutput = nil
         keepAddedBehavior(in: &rule, kanataManager: kanataManager)
@@ -155,12 +182,15 @@ extension MapperViewModel {
 
         let review = kanataManager.reviewAdmission(forProposed: rule)
         if let refusal = review.refusal { return refuse(refusal) }
+        let editedKey = inputKeyCode
+        let editedLayer = currentLayer
         let (saved, turnedOff) = await commit(rule, from: inputSequence, kanataManager: kanataManager)
         guard saved else {
             AppLogger.shared.error("❌ [MapperViewModel] The chosen action could not be saved")
             return refuse(String(localized: "Failed to save"))
         }
-        lastSavedRuleID = rule.id
+        // Another key may have been selected while this one was saving.
+        if inputKeyCode == editedKey, currentLayer == editedLayer { lastSavedRuleID = rule.id }
         if turnedOff.isEmpty, let note = review.notes.first {
             showSaved(String(localized: "✓ Saved. \(note)"), offering: nil, duration: .seconds(6))
         } else {

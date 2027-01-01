@@ -203,7 +203,7 @@ struct OverlayMapperSection: View {
                                                 maxWidth: keycapWidth,
                                                 appInfo: selectedTapOutputMode == .default ? viewModel.selectedApp : nil,
                                                 systemActionInfo: selectedTapOutputMode == .default ? viewModel.selectedSystemAction : nil,
-                                                urlFavicon: selectedTapOutputMode == .default ? viewModel.output.favicon : nil,
+                                                urlFavicon: selectedTapOutputMode == .default ? viewModel.selectedURLIcon : nil,
                                                 folderInfo: selectedTapOutputMode == .default ? viewModel.selectedFolder : nil,
                                                 scriptInfo: selectedTapOutputMode == .default ? viewModel.selectedScript : nil,
                                                 fadeAmount: fadeAmount,

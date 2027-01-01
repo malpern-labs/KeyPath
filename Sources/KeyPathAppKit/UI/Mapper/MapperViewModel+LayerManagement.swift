@@ -148,7 +148,7 @@ extension MapperViewModel {
         Task {
             let favicon = await FaviconFetcher.shared.fetchFavicon(for: trimmed)
             // Another output may have been chosen meanwhile.
-            if selectedURL == trimmed { output.favicon = favicon }
+            if selectedURL == trimmed { output.kind = .url(trimmed, icon: favicon) }
         }
     }
 

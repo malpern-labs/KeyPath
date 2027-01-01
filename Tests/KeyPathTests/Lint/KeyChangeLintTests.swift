@@ -20,16 +20,22 @@ final class KeyChangeLintTests: XCTestCase {
     /// Each kind of action once had its own field and its own save, and five of the six saves
     /// ignored the app the change was for. An action is one `ChosenOutput`, saved in one place.
     func testAnActionIsOneValueWithOneSave() throws {
-        let patterns = [
-            #"\bvar selected(App|SystemAction|URL|Folder|Script|LayerOutput)\b.*="#,
-            #"func save(App|System|URL|Folder|Script|Layer)\w*(Mapping|Switch)\w*\("#
-        ]
-        let allowed = "func saveAppSpecificMapping("
+        let field = #"\bvar selected(App|SystemAction|URL|Folder|Script|LayerOutput)\b"#
+        let save = #"\b(saveCustomRule|saveRemap|commit|saveAppSpecificMapping)\("#
+        XCTAssertNotNil("    var selectedURL: String? {".range(of: field, options: .regularExpression))
+        XCTAssertNotNil("await manager.saveCustomRule(rule)".range(of: save, options: .regularExpression))
+
+        let saves = ["ChosenOutput.swift", "KeyChange.swift", "MapperViewModel+RuleManagement.swift", "MapperViewModel+AppKeymapIntegration.swift"]
         for folder in ["Mapper", "Overlay"] {
-            for file in try LintScanner.swiftFiles(under: LintScanner.path("Sources/KeyPathAppKit/UI/\(folder)")) {
-                let lines = try LintScanner.matchingLines(in: file, patterns: patterns).filter { !$0.contains(allowed) }
-                XCTAssertEqual(lines, [], "\(file.lastPathComponent): add a ChosenOutput.Kind; saveChosenAction saves it.")
-            }
+            let root = LintScanner.path("Sources/KeyPathAppKit/UI/\(folder)")
+            XCTAssertEqual(
+                try LintScanner.matchingLines(under: root, patterns: [field], allowFileNames: ["ChosenOutput.swift"]), [],
+                "Add a ChosenOutput.Kind instead of a field."
+            )
+            XCTAssertEqual(
+                try LintScanner.matchingLines(under: root, patterns: [save], allowFileNames: Set(saves)), [],
+                "saveChosenAction saves every kind of action."
+            )
         }
     }
 

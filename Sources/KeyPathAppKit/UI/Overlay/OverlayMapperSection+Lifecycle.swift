@@ -325,7 +325,8 @@ extension OverlayMapperSection {
         } else if !isClick || keyCode != viewModel.inputKeyCode {
             go(to: .start)
         }
-        viewModel.setLayer(userInfo["layer"] as? String ?? editingLayer)
+        // A rule for one app is always on Base.
+        viewModel.setLayer(isAppRule ? "base" : userInfo["layer"] as? String ?? editingLayer)
         let appId = userInfo["appIdentifier"] as? String
         let systemId = userInfo["systemActionIdentifier"] as? String
         let urlId = userInfo["urlIdentifier"] as? String
@@ -355,10 +356,9 @@ extension OverlayMapperSection {
         if let bundleId = userInfo["appBundleId"] as? String,
            let displayName = userInfo["appDisplayName"] as? String
         {
-            viewModel.selectedAppCondition = AppConditionInfo(
-                bundleIdentifier: bundleId,
-                displayName: displayName,
-                icon: appIcon(bundleIdentifier: bundleId)
+            viewModel.showAppRule(
+                KanataBehaviorRenderer.parseActionString(outputKey),
+                for: AppConditionInfo(bundleIdentifier: bundleId, displayName: displayName, icon: appIcon(bundleIdentifier: bundleId))
             )
         }
     }
@@ -369,6 +369,7 @@ extension OverlayMapperSection {
               let displayName = notification.userInfo?["displayName"] as? String
         else { return }
 
+        viewModel.setLayer("base")
         viewModel.selectedAppCondition = AppConditionInfo(
             bundleIdentifier: bundleId,
             displayName: displayName,

@@ -142,7 +142,7 @@ extension MapperViewModel {
             AppLogger.shared.pressedKey("📖 [MapperViewModel] No existing behavior for input '\(inputKey)'")
             return
         }
-        if existingRule.isEnabled { showFolderOrScript(of: existingRule) }
+        if existingRule.isEnabled, let chosen = output(for: existingRule.behavior?.tapAction ?? existingRule.action) { output = chosen }
         applyShiftedOutputPreset(existingRule.shiftedOutput)
         if hasShiftedOutputConfigured {
             isShiftedOutputDefault = false
@@ -163,13 +163,13 @@ extension MapperViewModel {
         load(behavior, for: inputKey)
     }
 
-    /// The on-screen keyboard has no name for these, so they come from the rule.
-    private func showFolderOrScript(of rule: CustomRule) {
-        switch rule.behavior?.tapAction ?? rule.action {
-        case let .openFolder(path, name): output = .folder(path: path, name: name)
-        case let .runScript(path, name): output = .script(path: path, name: name)
-        default: return
-        }
+    /// Show the rule an app has for this key.
+    func showAppRule(_ action: KeyAction, for condition: AppConditionInfo) {
+        selectedAppCondition = condition
+        // Rules saved before 1.8 hold the action as text.
+        let action = if case let .rawKanata(text) = action { KanataBehaviorRenderer.parseActionString(text) } else { action }
+        output = output(for: action)
+            ?? ChosenOutput(label: KeyDisplayFormatter.format(action.displayName), .keys(Self.sequence(of: action.outputString)))
     }
 
     /// Show a saved behavior in the editor.
@@ -231,7 +231,7 @@ extension MapperViewModel {
             return
         }
         let inputKey = OverlayKeyboardView.keyCodeToKanataName(keyCode)
-        appsWithCurrentKeyMapping = await AppKeymapStore.shared.getAppsWithMapping(forInputKey: inputKey)
+        appsWithCurrentKeyMapping = await appKeymapStore.getAppsWithMapping(forInputKey: inputKey)
     }
 
     /// Apply preset values from overlay click.

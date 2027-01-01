@@ -7,10 +7,14 @@ import KeyPathRulesCore
 /// Extension to integrate MapperViewModel with the per-app keymap system
 extension MapperViewModel {
     /// Finish a Mapper save without widening the selected app scope.
-    func saveScopedOutput(input: String, output: String, condition: AppConditionInfo, kanataManager: RuntimeCoordinator) async {
+    func saveScopedOutput(input: String, action: KeyAction, condition: AppConditionInfo, kanataManager: RuntimeCoordinator) async {
+        if let reason = reasonAppRuleCannotHold(action, kanataManager: kanataManager) {
+            isSaving = false
+            return refuse(reason)
+        }
         let success = await saveAppSpecificMapping(
             inputKey: input,
-            outputAction: output,
+            action: action,
             appCondition: condition,
             kanataManager: kanataManager
         )
@@ -22,16 +26,31 @@ extension MapperViewModel {
         isSaving = false
     }
 
+    /// A rule for one app is for the Base layer and every keyboard. Say so rather than save something wider.
+    private func reasonAppRuleCannotHold(_ action: KeyAction, kanataManager: RuntimeCoordinator) -> String? {
+        if layerFromString(currentLayer) != .base {
+            return String(localized: "Rules for one app work on the Base layer only.")
+        }
+        if selectedDeviceCondition != nil {
+            return String(localized: "Choose one app or one keyboard, not both.")
+        }
+        guard case let .activateLayer(name) = action else { return nil }
+        let layer = layerFromString(name), rules = kanataManager.rulesManager
+        let hasKeys = layer == .base
+            || rules.ruleCollections.contains { $0.isEnabled && $0.targetLayer == layer }
+            || rules.customRules.contains { $0.isEnabled && $0.targetLayer == layer }
+        return hasKeys ? nil : String(localized: "The \(name.capitalized) layer has no keys yet. Add one first.")
+    }
+
     /// Save a mapping that only applies when a specific app is active.
     /// - Returns: `true` if successful, `false` if failed. On failure, `statusMessage` is set with details.
     func saveAppSpecificMapping(
         inputKey: String,
-        outputAction: String,
+        action: KeyAction,
         appCondition: AppConditionInfo,
         kanataManager: RuntimeCoordinator
     ) async -> Bool {
-        let action: KeyAction = outputAction.contains("(") ? .rawKanata(outputAction) : .keystroke(key: outputAction)
-        AppLogger.shared.pressedKey("🎯 [MapperViewModel] Saving app-specific mapping: \(inputKey) → \(outputAction) [only in \(appCondition.displayName)]")
+        AppLogger.shared.pressedKey("🎯 [MapperViewModel] Saving app-specific mapping: \(inputKey) → \(action.kanataOutput) [only in \(appCondition.displayName)]")
 
         do {
             try await kanataManager.mutateAppKeymaps(store: appKeymapStore) { keymaps in
@@ -69,6 +88,7 @@ extension MapperViewModel {
                 if keymaps[index].overrides.isEmpty { keymaps.remove(at: index) }
             }
 
+            await updateAppsWithMapping()
             AppLogger.shared.log("✅ [MapperViewModel] Removed app-specific mapping")
         } catch {
             AppLogger.shared.error("❌ [MapperViewModel] Failed to remove app-specific mapping: \(error)")

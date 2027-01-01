@@ -65,19 +65,12 @@ extension OverlayMapperSection {
         let icon = AppIconResolver.icon(forBundleIdentifier: bundleId)
             ?? NSImage(systemSymbolName: "app.fill", accessibilityDescription: displayName)!
 
-        // Create AppConditionInfo and set on view model
-        viewModel.selectedAppCondition = AppConditionInfo(
-            bundleIdentifier: bundleId,
-            displayName: displayName,
-            icon: icon
-        )
-
-        // Find the override for this input key and update output display
-        if let keyCode = viewModel.inputKeyCode {
-            let inputKey = OverlayKeyboardView.keyCodeToKanataName(keyCode)
-            if let override = appKeymap.overrides.first(where: { $0.isForKey(inputKey) }) {
-                viewModel.outputLabel = KeyDisplayFormatter.format(override.action.displayName)
-            }
+        let condition = AppConditionInfo(bundleIdentifier: bundleId, displayName: displayName, icon: icon)
+        let inputKey = viewModel.inputKeyCode.map(OverlayKeyboardView.keyCodeToKanataName)
+        if let override = appKeymap.overrides.first(where: { inputKey.map($0.isForKey) ?? false }) {
+            viewModel.showAppRule(override.action, for: condition)
+        } else {
+            viewModel.selectedAppCondition = condition
         }
     }
 
