@@ -133,7 +133,7 @@ final class RecentKeypressesService {
                 now.timeIntervalSince(recent.timestamp) < deduplicationWindow
         }) {
             let millisDiff = Int(now.timeIntervalSince(duplicate.timestamp) * 1000)
-            AppLogger.shared.debug("🚫 [Keypresses] Skipping duplicate: \(key) \(action) within \(millisDiff)ms")
+            AppLogger.shared.pressedKey("🚫 [Keypresses] Skipping duplicate: \(key) \(action) within \(millisDiff)ms")
             return
         }
 
@@ -215,7 +215,7 @@ final class RecentKeypressesService {
                     diagnosis = "Irregular intervals with releases → unclear cause, may be hardware"
                 }
 
-                AppLogger.shared.debug(
+                AppLogger.shared.pressedKey(
                     """
                     ⚠️ [DUPLICATE DETECTION] Key '\(key)' pressed \(consecutiveKeyCount)x in \(totalMs)ms
                        Layer: \(layer)

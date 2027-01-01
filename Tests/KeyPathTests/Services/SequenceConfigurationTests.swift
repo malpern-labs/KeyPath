@@ -447,7 +447,7 @@ final class SequenceConfigurationTests: KeyPathTestCase {
         do {
             _ = try await service.generateConfiguration(
                 ruleCollections: [nav, editor()], customRules: [],
-                appSpecificKeys: ["Right Option"], preferenceDefaults: defaults
+                appSpecificKeys: ["Right Option": ["vk_app"]], preferenceDefaults: defaults
             )
             XCTFail("Accepted an app-specific mapping on Leader")
         } catch is KeyPathError {}

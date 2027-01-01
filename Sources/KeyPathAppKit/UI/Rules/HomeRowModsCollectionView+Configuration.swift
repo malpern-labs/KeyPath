@@ -280,7 +280,7 @@ extension HomeRowModsCollectionView {
 
                 Button("Create") {
                     Task {
-                        let raw = newLayerName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                        let raw = LayerEdit.name(from: newLayerName.trimmingCharacters(in: .whitespacesAndNewlines))
                         guard !raw.isEmpty else { return }
                         await onEnsureLayersExist([raw])
                         locallyCreatedLayers.insert(raw)

@@ -22,6 +22,11 @@ struct OverlayMapperSection: View {
 
     @Environment(\.services) var services
     @State var viewModel = MapperViewModel()
+    @State var isConnected = false
+    @State var mapperStep: MapperStep = .start
+    @State var isTurningOff = false
+    /// The page the output picker opens at, used once.
+    @State var outputPickerStartPage: MapperViewModel.OutputPickerPage = .root
     @State var isSystemActionPickerOpen = false
     @State var isAppConditionPickerOpen = false
     @State var showTapCountPicker = false
@@ -59,7 +64,7 @@ struct OverlayMapperSection: View {
     /// Animation state for input keycap bounce when switching behavior slots
     @State var inputKeycapBounce = false
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
 
     var body: some View {
         bodyView
@@ -71,9 +76,7 @@ struct OverlayMapperSection: View {
     private var hasAnyModifiedMapping: Bool {
         // Tap slot modified
         let tapModified = viewModel.inputLabel.lowercased() != viewModel.outputLabel.lowercased() ||
-            viewModel.selectedApp != nil ||
-            viewModel.selectedSystemAction != nil ||
-            viewModel.selectedURL != nil ||
+            viewModel.output.action != nil ||
             viewModel.hasShiftedOutputConfigured ||
             viewModel.selectedAppCondition != nil
 
@@ -90,9 +93,7 @@ struct OverlayMapperSection: View {
         let hasKeyRemapping = viewModel.inputLabel.lowercased() != viewModel.outputLabel.lowercased()
 
         // Check if there's an action assigned (app, system action, URL)
-        let hasAction = viewModel.selectedApp != nil ||
-            viewModel.selectedSystemAction != nil ||
-            viewModel.selectedURL != nil
+        let hasAction = viewModel.output.action != nil
 
         return hasKeyRemapping || hasAction || hasMultiTapConfigured
     }
@@ -114,7 +115,16 @@ struct OverlayMapperSection: View {
         }
     }
 
+    @ViewBuilder
     var mapperContent: some View {
+        if mapperStep == .moreChoices {
+            moreChoicesContent.transition(.opacity)
+        } else {
+            firstView.transition(.opacity)
+        }
+    }
+
+    private var moreChoicesContent: some View {
         SlideOverContainer(
             isPresented: $showMultiTapSlideOver,
             panelTitle: String(localized: "Multi-tap Actions"),
@@ -128,8 +138,18 @@ struct OverlayMapperSection: View {
             ScrollViewReader { reader in
                 ScrollView {
                     VStack(spacing: 0) {
-                        Spacer(minLength: 20)
-                            .id(Self.topID)
+                        Button { leaveMoreChoices() } label: {
+                            Label(String(localized: "Back"), systemImage: "chevron.left")
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(.secondary)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 12)
+                        .padding(.top, 8)
+                        .accessibilityIdentifier("overlay-mapper-more-back")
+                        .id(Self.topID)
 
                         // Custom keycap layout with labels on top
                         GeometryReader { proxy in
@@ -183,7 +203,7 @@ struct OverlayMapperSection: View {
                                                 maxWidth: keycapWidth,
                                                 appInfo: selectedTapOutputMode == .default ? viewModel.selectedApp : nil,
                                                 systemActionInfo: selectedTapOutputMode == .default ? viewModel.selectedSystemAction : nil,
-                                                urlFavicon: selectedTapOutputMode == .default ? viewModel.selectedURLFavicon : nil,
+                                                urlFavicon: selectedTapOutputMode == .default ? viewModel.selectedURLIcon : nil,
                                                 folderInfo: selectedTapOutputMode == .default ? viewModel.selectedFolder : nil,
                                                 scriptInfo: selectedTapOutputMode == .default ? viewModel.selectedScript : nil,
                                                 fadeAmount: fadeAmount,
@@ -256,7 +276,7 @@ struct OverlayMapperSection: View {
                             isError: viewModel.statusIsError,
                             practice: viewModel.isPracticing ? viewModel.tryIt : nil,
                             onTryIt: viewModel.isPracticing ? nil : viewModel.tryIt.map { tryIt in { viewModel.startPractice(tryIt) } },
-                            onUndo: viewModel.statusWaitsForAnswer && viewModel.statusOffersUndo ? viewModel.undoLastRemap : nil,
+                            onUndo: viewModel.statusUndo == nil ? nil : { viewModel.undoFromStatus() },
                             onDismiss: viewModel.statusWaitsForAnswer ? { viewModel.dismissStatus() } : nil
                         )
                         .id(Self.statusID)

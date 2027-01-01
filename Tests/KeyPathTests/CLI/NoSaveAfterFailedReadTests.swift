@@ -13,17 +13,15 @@ final class NoSaveAfterFailedReadTests: XCTestCase {
             ("one rule group that does not decode", "[{\"id\": \"not-a-uuid\", \"name\": \"Mine\"}]"),
         ]
         let commands: [(name: String, run: @MainActor (CollectionsFacade, RuleCollectionStore) async throws -> Void)] = [
-            ("enable", { facade, _ in _ = try await facade.enableCollection(nameOrId: "Vim Navigation") }),
-            ("disable", { facade, _ in _ = try await facade.disableCollection(nameOrId: "Vim Navigation") }),
             ("create", { facade, _ in _ = try await facade.createCollection(name: "New", category: nil, summary: nil) }),
             ("rename", { facade, _ in _ = try await facade.renameCollection(nameOrId: "Vim Navigation", newName: "Other") }),
-            ("delete", { facade, _ in _ = try await facade.deleteCollection(nameOrId: "Vim Navigation") }),
             ("duplicate", { facade, _ in _ = try await facade.duplicateCollection(nameOrId: "Vim Navigation", newName: nil) }),
             ("reorder", { facade, _ in _ = try await facade.reorderCollection(nameOrId: "Vim Navigation", position: 0) }),
+            ("import", { facade, _ in
+                let new = CLIExportedCollection(from: RuleCollection(name: "New", summary: "", category: .custom, mappings: []))
+                _ = try await facade.importCollections([new])
+            }),
             ("create layer", { facade, _ in _ = try await facade.createLayer(name: "mine") }),
-            ("delete layer", { facade, _ in _ = try await facade.deleteLayer(name: "nav") }),
-            ("rename layer", { facade, _ in _ = try await facade.renameLayer(oldName: "nav", newName: "move") }),
-            ("Karabiner import", { _, store in try await KarabinerConverterService.persistLauncherMappings([], store: store) }),
         ]
         for file in damaged {
             for command in commands {

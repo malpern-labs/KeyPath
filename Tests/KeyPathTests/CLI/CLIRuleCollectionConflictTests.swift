@@ -80,6 +80,41 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
         try await withRules(in: directory, leader: .default) { try await command.run(facade: $0, config: $1) }
     }
 
+    /// `--layer` reaches the saved file through each command, not only its parser.
+    func testLayerOptionReachesEachCommand() async throws {
+        let fixture = try makeFacade(collections: [])
+        defer { try? FileManager.default.removeItem(at: fixture.directory) }
+        try await fixture.store.saveRules([
+            CustomRule(title: "Base", input: "f13", action: .keystroke(key: "a")),
+            CustomRule(title: "Nav", input: "f13", action: .keystroke(key: "b"), targetLayer: .navigation)
+        ])
+        func saved() async throws -> [String] {
+            try await fixture.store.loadForMutation().map { "\($0.title) \($0.isEnabled ? "on" : "off")" }
+        }
+        let args = ["f13", "--layer", "nav"]
+        try await runDisable(args, in: fixture.directory)
+        let disabled = try await saved()
+        XCTAssertEqual(disabled, ["Base on", "Nav off"])
+        try await runEnable(args, in: fixture.directory)
+        let enabled = try await saved()
+        XCTAssertEqual(enabled, ["Base on", "Nav on"])
+        try await runRemove(args + ["--dry-run"], in: fixture.directory)
+        let previewed = try await saved()
+        XCTAssertEqual(previewed, ["Base on", "Nav on"])
+        try await runRemove(args, in: fixture.directory)
+        let removed = try await saved()
+        XCTAssertEqual(removed, ["Base on"])
+        let missing = [(runDisable, args), (runEnable, args), (runRemove, args), (runRemove, args + ["--dry-run"])]
+        for (run, args) in missing {
+            do {
+                try await run(args, fixture.directory)
+                XCTFail("used the Base rule instead: \(args)")
+            } catch let code as ExitCode { XCTAssertEqual(code, CLIExitCode.notFound.exitCode) }
+        }
+        let after = try await saved()
+        XCTAssertEqual(after, ["Base on"])
+    }
+
     private func withRules(
         in directory: URL, leader: LeaderKeyPreference,
         _ body: @escaping @Sendable (RulesFacade, ConfigFacade) async throws -> Void
@@ -242,7 +277,7 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
         try await fixture.rules.saveRules([CustomRule(input: "f13", action: .keystroke(key: "a"))])
         let file = await fixture.rules.persistenceURL
         let before = try Data(contentsOf: file)
-        // The second row replaces the first, but the first is still written before it.
+        // Every row must be valid by itself, even one that a later row replaces.
         let batch = fixture.directory.appendingPathComponent("rows.json")
         try Data(#"[{"input":"caps_lock","output":"a","hold":"lsft","timeout":200},{"input":"caps_lock","output":"z","timeout":200}]"#.utf8)
             .write(to: batch)
@@ -422,18 +457,31 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
         XCTAssertEqual(saved.map(\.isEnabled), [true])
     }
 
+    /// Keys pressed together have no order, so this is one rule under either spelling.
+    func testEnsureReplacesAChordSavedInTheOtherOrder() async throws {
+        let fixture = try CLIStoreFixture()
+        defer { try? fixture.remove() }
+        try await fixture.collections.saveCollections([])
+        try await fixture.rules.saveRules([CustomRule(input: "d s", action: .keystroke(key: "c"))])
+        try await runEnsure(["s d", "b"], in: fixture.directory)
+        let saved = await fixture.rules.loadRules()
+        XCTAssertEqual(saved.map(\.input), ["s d"])
+        XCTAssertEqual(saved.map(\.action.outputString), ["b"])
+    }
+
+    /// A chord works on every layer, so these two rules claim the same slot.
     func testARepeatedRuleIDDoesNotHideAConflict() async throws {
         let fixture = try CLIStoreFixture()
         defer { try? fixture.remove() }
         try await fixture.collections.saveCollections([])
         let id = UUID()
         try await fixture.rules.saveRules([
-            CustomRule(id: id, input: "a", action: .keystroke(key: "b"), isEnabled: false),
-            CustomRule(id: id, input: "a", action: .keystroke(key: "c"))
+            CustomRule(id: id, input: "s d", action: .keystroke(key: "b"), isEnabled: false),
+            CustomRule(id: id, input: "d s", action: .keystroke(key: "c"), targetLayer: .navigation)
         ])
         let file = await fixture.rules.persistenceURL
         let before = try Data(contentsOf: file)
-        for run in [{ try await self.runEnsure(["a", "b"], in: fixture.directory) }, { try await self.runEnable(["a"], in: fixture.directory) }] {
+        for run in [{ try await self.runEnsure(["s d", "b"], in: fixture.directory) }, { try await self.runEnable(["s d"], in: fixture.directory) }] {
             do {
                 try await run()
                 XCTFail("Turned on a second rule for the same key")
@@ -442,7 +490,22 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
         }
     }
 
-    /// One key can have a rule on each layer, and edits use the first one saved.
+    func testEnsureLeavesOneRuleWhenAKeyHasOneOnAndOneOff() async throws {
+        let on = CustomRule(input: "a", action: .keystroke(key: "c"))
+        let off = CustomRule(input: "a", action: .keystroke(key: "b"), isEnabled: false)
+        for rules in [[off, on], [on, off]] {
+            let fixture = try CLIStoreFixture()
+            defer { try? fixture.remove() }
+            try await fixture.collections.saveCollections([])
+            try await fixture.rules.saveRules(rules)
+            try await runEnsure(["a", "b"], in: fixture.directory)
+            let saved = await fixture.rules.loadRules()
+            XCTAssertEqual(saved.map(\.action), [.keystroke(key: "b")])
+            XCTAssertEqual(saved.map(\.isEnabled), [true])
+        }
+    }
+
+    /// One key can have a rule on each layer. Ensure changes the one on Base.
     /// A batch must check the same rule that it then changes.
     func testABatchChecksTheRuleItWillChange() async throws {
         let fixture = try CLIStoreFixture()
@@ -456,13 +519,32 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
         try Data(#"[{"input":"a","output":"b","timeout":200},{"input":"a","output":"c","timeout":200}]"#.utf8).write(to: batch)
         let rows = ["b", "c"].map { EnsureSpec(input: "a", output: $0).rule }
         try await withRules(in: fixture.directory, leader: .default) { rules, _ in
-            let found = try await rules.requireGeneratable(inOrder: rows)
-            XCTAssertEqual(found.map { $0?.action }, [.keystroke(key: "b"), .keystroke(key: "b")])
+            let outcomes = try await rules.ensureRules(rows, dryRun: true)
+            XCTAssertEqual(outcomes, [.unchanged, .updated])
         }
         try await runEnsure(["--from-file", batch.path], in: fixture.directory)
         let saved = await fixture.rules.loadRules()
-        XCTAssertEqual(saved.map(\.action), [.keystroke(key: "c")])
-        XCTAssertEqual(saved.map(\.isEnabled), [true])
+        XCTAssertEqual(saved.map(\.action), [.keystroke(key: "c"), .keystroke(key: "c")])
+        XCTAssertEqual(saved.map(\.targetLayer), [.navigation, .base])
+        XCTAssertEqual(saved.map(\.isEnabled), [false, true])
+    }
+
+    func testCommandsChangeOneLayerAtATime() async throws {
+        let fixture = try CLIStoreFixture()
+        defer { try? fixture.remove() }
+        try await fixture.collections.saveCollections([])
+        let rules = [CustomRule(input: "f13", action: .keystroke(key: "a")),
+                     CustomRule(input: "f13", action: .keystroke(key: "b"), targetLayer: .navigation)]
+        try await fixture.rules.saveRules(rules)
+        try await runEnsure(["f13", "c"], in: fixture.directory)
+        var saved = await fixture.rules.loadRules()
+        XCTAssertEqual(Set(saved.map { "\($0.targetLayer.kanataName) \($0.action.outputString)" }), ["nav b", "base c"])
+        try await runRemove(["f13"], in: fixture.directory)
+        saved = await fixture.rules.loadRules()
+        XCTAssertEqual(saved.map(\.targetLayer), [.navigation])
+        try await runRemove(["f13"], in: fixture.directory)
+        saved = await fixture.rules.loadRules()
+        XCTAssertEqual(saved, [])
     }
 
     func testEnsureComparesTheTapActionThatIsGenerated() async throws {
@@ -664,8 +746,8 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
         try await fixture.collections.saveCollections([])
         let rows = ["b", "c", "c"].map { EnsureSpec(input: "a", output: $0).rule }
         try await withRules(in: fixture.directory, leader: .default) { rules, _ in
-            let found = try await rules.requireGeneratable(inOrder: rows)
-            XCTAssertEqual(found.map { $0?.action }, [nil, .keystroke(key: "b"), .keystroke(key: "c")])
+            let outcomes = try await rules.ensureRules(rows, dryRun: true)
+            XCTAssertEqual(outcomes, [.created, .updated, .unchanged])
         }
     }
 

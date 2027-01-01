@@ -849,6 +849,16 @@
         }
       }
     },
+    "%@ belongs to the %@ pack. Turn that pack off first." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%1$@」はパック「%2$@」に含まれています。先にそのパックをオフにしてください。"
+          }
+        }
+      }
+    },
     "%@ both configure the \"%@\" key with different behaviors." : {
       "localizations" : {
         "en" : {
@@ -928,6 +938,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ - %2$@ (%3$lld)"
+          }
+        }
+      }
+    },
+    "%@ can't be deleted" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」は削除できません"
+          }
+        }
+      }
+    },
+    "%@ can't be deleted yet" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」はまだ削除できません"
           }
         }
       }
@@ -1102,6 +1132,16 @@
         }
       }
     },
+    "%@ has no rule of its own for this key." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このキーには%@専用のルールがありません。"
+          }
+        }
+      }
+    },
     "%@ help" : {
       "localizations" : {
         "ja" : {
@@ -1203,6 +1243,9 @@
           }
         }
       }
+    },
+    "%@ is off" : {
+
     },
     "%@ is part of the %@ pack. To change it independently, turn off the pack first." : {
       "localizations" : {
@@ -4009,6 +4052,16 @@
         }
       }
     },
+    "✓ Removed from %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "✓ %@から削除しました"
+          }
+        }
+      }
+    },
     "✓ Reverted to keystroke" : {
       "localizations" : {
         "ja" : {
@@ -5824,6 +5877,16 @@
         }
       }
     },
+    "Adds the keys you press to the KeyPath log on this Mac." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "押したキーを、このMac上のKeyPathログに記録します。"
+          }
+        }
+      }
+    },
     "Adjust independently" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -6573,6 +6636,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ウインドウスナップを有効にすると、必要なセットアップが確認されます。"
+          }
+        }
+      }
+    },
+    "Anyone you send the log to can read what you typed. Turning this off keeps what is already in it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ログを受け取った人は、入力した内容を読むことができます。オフにしても、すでに記録された内容は残ります。"
           }
         }
       }
@@ -9108,6 +9181,9 @@
     "Change linked layer" : {
 
     },
+    "Change this" : {
+
+    },
     "Change..." : {
       "localizations" : {
         "ja" : {
@@ -9931,6 +10007,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "覚えやすいアプリと文字を1つずつ選択してください。KeyPathが実際のショートカットをここに保存します。"
+          }
+        }
+      }
+    },
+    "Choose one app or one keyboard, not both." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリかキーボードのどちらか一方を選んでください。"
           }
         }
       }
@@ -12240,6 +12326,9 @@
         }
       }
     },
+    "Could not turn it off. Nothing was changed." : {
+
+    },
     "Could not undo the assignment change. Your current rules were kept." : {
 
     },
@@ -13104,6 +13193,16 @@
         }
       }
     },
+    "Debug Logging" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバッグログ"
+          }
+        }
+      }
+    },
     "Decide tap vs hold purely by release order — no timeout latency. If you release the key before any other key, it's a tap. Ideal for spacebar-as-modifier." : {
       "localizations" : {
         "ja" : {
@@ -13556,6 +13655,16 @@
         }
       }
     },
+    "Delete the %@ layer?" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "レイヤー「%@」を削除しますか？"
+          }
+        }
+      }
+    },
     "Delete Word" : {
       "comment" : "System action or shortcut name",
       "localizations" : {
@@ -13660,11 +13769,22 @@
       }
     },
     "Detailed Kanata trace logs for debugging" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "デバッグ用の詳細なKanataトレースログ"
+          }
+        }
+      }
+    },
+    "Detailed messages for finding a fault. Takes effect at once. KeyPath never uploads the log." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不具合を調べるための詳細なメッセージです。すぐに反映されます。KeyPathがログをアップロードすることはありません。"
           }
         }
       }
@@ -16213,6 +16333,7 @@
       }
     },
     "Failed to save app-specific rule" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -17176,6 +17297,9 @@
     "Found a better fit" : {
 
     },
+    "From %@" : {
+
+    },
     "From config" : {
       "localizations" : {
         "ja" : {
@@ -17395,6 +17519,7 @@
       }
     },
     "Generates large log files. Use for debugging only." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -20690,6 +20815,56 @@
         }
       }
     },
+    "It's part of KeyPath's %@ rules. Turn those off instead." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KeyPathの「%@」ルールの一部です。代わりにそのルールをオフにしてください。"
+          }
+        }
+      }
+    },
+    "It's still used by %@. Change that first." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだ%@で使用されています。先にそちらを変更してください。"
+          }
+        }
+      }
+    },
+    "It's still used by %@. Change those first." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだ%@で使用されています。先にそれらを変更してください。"
+          }
+        }
+      }
+    },
+    "Its %lld rules will be deleted too. This can't be undone." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このレイヤーの%lld件のルールも削除されます。この操作は取り消せません。"
+          }
+        }
+      }
+    },
+    "Its 1 rule will be deleted too. This can't be undone." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このレイヤーの1件のルールも削除されます。この操作は取り消せません。"
+          }
+        }
+      }
+    },
     "Its affected keys or actions may do nothing." : {
       "localizations" : {
         "ja" : {
@@ -20995,6 +21170,7 @@
       }
     },
     "Kanata needs to restart for the new logging setting to take effect. Would you like to restart now?" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -23444,12 +23620,12 @@
         }
       }
     },
-    "Launcher mappings: %@" : {
+    "Launcher mappings were not imported." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ランチャーのマッピング: %@"
+            "value" : "ランチャーのマッピングは読み込まれませんでした。"
           }
         }
       }
@@ -23990,6 +24166,9 @@
         }
       }
     },
+    "Left Command" : {
+
+    },
     "Left Command → Right Command" : {
       "localizations" : {
         "ja" : {
@@ -24069,6 +24248,9 @@
         }
       }
     },
+    "Left Option" : {
+
+    },
     "Left Option → Right Option" : {
       "localizations" : {
         "ja" : {
@@ -24080,6 +24262,9 @@
       }
     },
     "Left out of the menu" : {
+
+    },
+    "Left Shift" : {
 
     },
     "left/down/up/right" : {
@@ -25237,6 +25422,7 @@
       }
     },
     "May impact performance" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -25613,6 +25799,9 @@
           }
         }
       }
+    },
+    "More choices" : {
+
     },
     "More shortcuts" : {
       "localizations" : {
@@ -27770,6 +27959,16 @@
         }
       }
     },
+    "On the %@ layer" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@レイヤー"
+          }
+        }
+      }
+    },
     "On-Screen Hints" : {
       "localizations" : {
         "ja" : {
@@ -28052,6 +28251,9 @@
           }
         }
       }
+    },
+    "Open an app" : {
+
     },
     "Open Application…" : {
 
@@ -28752,6 +28954,9 @@
       }
     },
     "Or add a shortcut or group below." : {
+
+    },
+    "Or click it on the keyboard" : {
 
     },
     "orange" : {
@@ -30075,6 +30280,9 @@
         }
       }
     },
+    "Press a shortcut" : {
+
+    },
     "Press a Shortcut" : {
       "localizations" : {
         "ja" : {
@@ -30235,6 +30443,9 @@
     "Press the illustrated switch" : {
 
     },
+    "Press the key you want" : {
+
+    },
     "Press the same key twice within %lld ms. Hold the second press to repeat the letter instead of starting a shortcut." : {
       "localizations" : {
         "ja" : {
@@ -30254,6 +30465,9 @@
           }
         }
       }
+    },
+    "Press the shortcut you want" : {
+
     },
     "Press these 3 keys simultaneously:" : {
       "localizations" : {
@@ -30293,6 +30507,9 @@
           }
         }
       }
+    },
+    "Press what you want when it's held" : {
+
     },
     "pressed" : {
       "comment" : "Keycap accessibility state",
@@ -31721,6 +31938,7 @@
       }
     },
     "Remap undone" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -33134,6 +33352,9 @@
         }
       }
     },
+    "Right Command" : {
+
+    },
     "Right Command → Left Command" : {
       "localizations" : {
         "ja" : {
@@ -33143,6 +33364,9 @@
           }
         }
       }
+    },
+    "Right Control" : {
+
     },
     "Right Half" : {
       "localizations" : {
@@ -33223,6 +33447,9 @@
         }
       }
     },
+    "Right Option" : {
+
+    },
     "Right Option → Left Option" : {
       "localizations" : {
         "ja" : {
@@ -33232,6 +33459,9 @@
           }
         }
       }
+    },
+    "Right Shift" : {
+
     },
     "Room for navigation keys and a separate number pad." : {
 
@@ -35222,6 +35452,7 @@
       }
     },
     "Service Restart Required" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -35395,6 +35626,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "設定がリンクされたフォルダ (%@) 内にあります。何も削除されていません。アンインストールする前に、KeyPathの設定をローカルフォルダに移動してください。"
+          }
+        }
+      }
+    },
+    "settings the %@ pack will put back" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パック「%@」が元に戻す設定"
           }
         }
       }
@@ -36526,6 +36767,9 @@
       }
     },
     "Something changed" : {
+
+    },
+    "Something different when held" : {
 
     },
     "Something else uses these shortcuts too" : {
@@ -38898,12 +39142,45 @@
         }
       }
     },
+    "the %@ layer" : {
+
+    },
+    "The %@ layer has no keys yet. Add one first." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@レイヤーにはまだキーがありません。先にキーを追加してください。"
+          }
+        }
+      }
+    },
     "The %@ preference changed outside this operation. Recovery was stopped to preserve it." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "この操作の外部で%@の環境設定が変更されました。設定を保護するため、復元を中止しました。"
+          }
+        }
+      }
+    },
+    "the %@ rules" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」ルール"
+          }
+        }
+      }
+    },
+    "the %@ rules (turned off)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」ルール（オフ）"
           }
         }
       }
@@ -38925,6 +39202,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ここに保存したキーよりも、ANTHROPIC_API_KEY環境変数が常に優先されます。"
+          }
+        }
+      }
+    },
+    "the app rules for %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@のアプリルール"
           }
         }
       }
@@ -39451,6 +39738,36 @@
         }
       }
     },
+    "the rule for %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@のルール"
+          }
+        }
+      }
+    },
+    "the rule for %@ (turned off)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@のルール（オフ）"
+          }
+        }
+      }
+    },
+    "The rule for %@ belongs to the %@ pack. Turn that pack off first." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@のルールはパック「%2$@」に含まれています。先にそのパックをオフにしてください。"
+          }
+        }
+      }
+    },
     "The Rules sidebar is also where you can discover, change, or disable every remap." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -39760,6 +40077,16 @@
         }
       }
     },
+    "This can't be undone." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この操作は取り消せません。"
+          }
+        }
+      }
+    },
     "This change needs attention first" : {
       "localizations" : {
         "ja" : {
@@ -39865,6 +40192,22 @@
     },
     "This isn’t the copy in Applications. Quit it and open that one." : {
 
+    },
+    "This key changed while you were looking. Check it and try again." : {
+
+    },
+    "This key does something special. See More choices." : {
+
+    },
+    "This key is on the %@ layer. Rules for one app work on Base only." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このキーは%@レイヤーにあります。特定のアプリ用のルールは、ベースレイヤーでのみ使えます。"
+          }
+        }
+      }
     },
     "This keyboard could not be verified for Caps Lock setup. Profiles without Caps Lock rules can still run." : {
       "localizations" : {
@@ -40027,6 +40370,16 @@
     "This turns off Backup Caps Lock so the shortcut has one action." : {
 
     },
+    "This turns off every rule except macOS Function Keys and removes your custom rules.\nYour keyboard layout and app-specific rules stay the same.\nA safety backup will be stored in ~/.config/keypath/.backups." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOSのファンクションキー以外のルールをすべてオフにし、カスタムルールを削除します。\nキーボードレイアウトとアプリ固有のルールは変わりません。\n安全のためのバックアップが~/.config/keypath/.backupsに保存されます。"
+          }
+        }
+      }
+    },
     "This update includes various bug fixes and performance improvements." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -40084,16 +40437,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "すべてのカスタムルール（グローバルとアプリ固有の両方）を削除します。この操作は取り消せません。"
-          }
-        }
-      }
-    },
-    "This will reset your configuration to macOS Function Keys only (all custom rules removed).\nA safety backup will be stored in ~/.config/keypath/.backups." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "構成をmacOSのファンクションキーのみにリセットします（カスタムルールはすべて削除されます）。\n安全のためのバックアップが~/.config/keypath/.backupsに保存されます。"
           }
         }
       }
@@ -41125,6 +41468,9 @@
     "Tune Typing…" : {
 
     },
+    "Turn off" : {
+
+    },
     "Turn off %@" : {
       "localizations" : {
         "ja" : {
@@ -41205,6 +41551,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ルールを管理するにはKanataをオンにしてください。"
+          }
+        }
+      }
+    },
+    "Turn On KeyPath" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KeyPathをオンにする"
           }
         }
       }
@@ -41443,6 +41799,9 @@
         }
       }
     },
+    "Type another key" : {
+
+    },
     "Type iPhone" : {
       "localizations" : {
         "ja" : {
@@ -41637,6 +41996,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最後の移動を取り消す"
+          }
+        }
+      }
+    },
+    "Undone" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取り消しました"
           }
         }
       }
@@ -42746,6 +43115,7 @@
       }
     },
     "Verbose Logging" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -43359,6 +43729,9 @@
         }
       }
     },
+    "What do you want this key to do?" : {
+
+    },
     "What gets in your way?" : {
 
     },
@@ -43371,6 +43744,9 @@
           }
         }
       }
+    },
+    "What this key does depends on the keyboard. See More choices." : {
+
     },
     "What this shortcut does (optional)" : {
       "localizations" : {
@@ -43477,6 +43853,24 @@
           }
         }
       }
+    },
+    "when held" : {
+
+    },
+    "When held" : {
+
+    },
+    "when tapped" : {
+
+    },
+    "When tapped" : {
+
+    },
+    "when tapped %lld times" : {
+
+    },
+    "when tapped twice" : {
+
     },
     "When you are ready, a clean prefix plus one memorable letter can launch any app." : {
       "localizations" : {
@@ -43715,6 +44109,9 @@
         }
       }
     },
+    "with Control" : {
+
+    },
     "With Control → %@" : {
 
     },
@@ -43738,6 +44135,9 @@
           }
         }
       }
+    },
+    "with Shift" : {
+
     },
     "With Shift → %@" : {
 

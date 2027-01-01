@@ -28,6 +28,14 @@ final class AddedBehaviorRemovalTests: XCTestCase {
         XCTAssertEqual(holdRule(tap: "f").removing(.hold), .delete)
     }
 
+    func testRemovingHoldKeepsKeysTypedInTheirOwnOrder() {
+        var rule = holdRule(tap: "k j")
+        rule.input = "j k"
+        var expected = rule
+        expected.behavior = nil
+        XCTAssertEqual(rule.removing(.hold), .update(expected))
+    }
+
     /// Without a rule, a key on another layer falls through to its Base mapping.
     func testRemovingTheLastBehaviorOnAnotherLayerKeepsWhatTapTypes() throws {
         let base = CustomRule(input: "f", action: .keystroke(key: "x"))

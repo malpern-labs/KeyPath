@@ -86,19 +86,15 @@ extension OverlayMapperSection {
     }
 
     private var defaultActionSummary: String {
-        if let selectedApp = viewModel.selectedApp {
-            return String(localized: "Launches \(selectedApp.name)")
+        switch viewModel.output.kind {
+        case let .app(app): String(localized: "Launches \(app.name)")
+        case let .systemAction(action): action.name
+        case .url: String(localized: "Opens URL")
+        case .folder: String(localized: "Opens the folder \(viewModel.outputLabel)")
+        case .script: String(localized: "Runs \(viewModel.outputLabel)")
+        case .layer: String(localized: "Goes to a layer")
+        case .keys: String(localized: "Types \(viewModel.outputLabel)")
         }
-        if let selectedSystemAction = viewModel.selectedSystemAction {
-            return selectedSystemAction.name
-        }
-        if viewModel.selectedURL != nil {
-            return String(localized: "Opens URL")
-        }
-        if viewModel.selectedLayerOutput != nil {
-            return String(localized: "Goes to a layer")
-        }
-        return String(localized: "Types \(viewModel.outputLabel)")
     }
 
     private var shiftVariantSummary: String {
@@ -123,8 +119,8 @@ extension OverlayMapperSection {
 
         if viewModel.isIdentityKeystrokeMapping {
             viewModel.revertToKeystroke()
-        } else if let manager = kanataViewModel?.underlyingManager {
-            Task { await viewModel.save(kanataManager: manager) }
+        } else {
+            viewModel.saveNow()
         }
     }
 

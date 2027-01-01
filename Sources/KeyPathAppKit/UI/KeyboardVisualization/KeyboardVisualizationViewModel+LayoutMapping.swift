@@ -33,6 +33,18 @@ extension KeyboardVisualizationViewModel {
         clearLayerPreview()
         editingLayerName = layerName
         displayLayer(layerName ?? liveLayerName)
+        redrawIfSwitchChanged()
+    }
+
+    /// The editor shows how a layer's rules work, whichever way the live layer was reached.
+    private var drawsAsSwitched: Bool {
+        isOnSwitchedLayer && editingLayerName == nil
+    }
+
+    /// The same layer looks different after a switch, so its name alone doesn't say when to redraw.
+    func redrawIfSwitchChanged() {
+        guard drawsAsSwitched != drawnAsSwitched, currentLayerName.lowercased() != "base" else { return }
+        rebuildLayerMapping()
     }
 
     func showLayerPreview(_ layerName: String) {
@@ -128,11 +140,8 @@ extension KeyboardVisualizationViewModel {
 
     /// Build launcher mappings from rule collections (shared by load and prewarm).
     private static func buildLauncherMappings(store: RuleCollectionStore = .shared) async -> [String: LauncherMapping] {
-        let collections = await store.loadCollections()
-
-        guard let launcherCollection = collections.first(where: { $0.id == RuleCollectionIdentifier.launcher }),
-              let config = launcherCollection.configuration.launcherGridConfig
-        else {
+        let saved = await SavedRules.load(collections: store)
+        guard let config = saved.launcher else {
             AppLogger.shared.debug("🚀 [KeyboardViz] No launcher config found")
             return [:]
         }
@@ -151,7 +160,7 @@ extension KeyboardVisualizationViewModel {
         )
 
         // Inject synthetic "Windows" entry when Window Snapping uses Quick Launcher mode
-        if let wsCollection = collections.first(where: { $0.id == RuleCollectionIdentifier.windowSnapping }),
+        if let wsCollection = saved.collections.first(where: { $0.id == RuleCollectionIdentifier.windowSnapping }),
            wsCollection.isEnabled,
            wsCollection.windowSnappingActivationMode == .quickLauncher
         {
@@ -198,6 +207,8 @@ extension KeyboardVisualizationViewModel {
     func rebuildLayerMappingForLayer(_ targetLayerName: String) {
         // Cancel any in-flight mapping task
         layerMapTask?.cancel()
+        let switched = drawsAsSwitched
+        drawnAsSwitched = switched
 
         // Skip in test environment
         if TestEnvironment.isRunningTests {
@@ -212,7 +223,8 @@ extension KeyboardVisualizationViewModel {
         // Use prebuilt mapping immediately if available (from startup prebuild).
         // This prevents the overlay from flashing empty during the async rebuild.
         let cacheKey = targetLayerName.lowercased()
-        if let cached = prebuiltLayerMappings[cacheKey] {
+        // The prebuilt maps are for layers a key opens. They are wrong after a switch.
+        if !switched || cacheKey == "base", let cached = prebuiltLayerMappings[cacheKey] {
             layerKeyMap = cached
             remapOutputMap = LayerMappingBuilder.buildRemapOutputMap(from: cached)
             isLoadingLayerMap = false
@@ -240,8 +252,8 @@ extension KeyboardVisualizationViewModel {
 
                 // Load rule collections for collection ownership tracking
                 // Only use enabled collections to match config generation behavior
-                let allCollections = await RuleCollectionStore.shared.loadCollections()
-                let ruleCollections = allCollections.filter(\.isEnabled)
+                let saved = await SavedRules.load()
+                let ruleCollections = saved.enabledCollections
                 let frontmostBundleIdentifier =
                     currentAppBundleId
                         ?? AppContextService.shared.currentBundleIdentifier
@@ -253,7 +265,7 @@ extension KeyboardVisualizationViewModel {
                     ? ruleCollections
                     : ruleCollections.filter { $0.id != RuleCollectionIdentifier.neovimTerminal }
 
-                AppLogger.shared.debug("🗺️ [KeyboardViz] Total collections: \(allCollections.count), Enabled: \(ruleCollections.count)")
+                AppLogger.shared.debug("🗺️ [KeyboardViz] Total collections: \(saved.collections.count), Enabled: \(ruleCollections.count)")
                 AppLogger.shared.debug("🗺️ [KeyboardViz] Enabled collection IDs: \(ruleCollections.map { $0.id.uuidString.prefix(8) }.joined(separator: ", "))")
                 if !isApprovedNeovimTerminal {
                     AppLogger.shared.debug(
@@ -282,32 +294,21 @@ extension KeyboardVisualizationViewModel {
                     }
                 }
 
-                let customRules = await CustomRulesStore.shared.loadRules()
+                let customRules = saved.customRules
                 AppLogger.shared.info("🗺️ [KeyboardViz] Augmenting '\(targetLayerName)' with \(customRules.count) custom rules and \(scopedRuleCollections.count) collections")
-                mapping = LayerMappingBuilder.augmentWithPushMsgActions(
-                    mapping: mapping,
-                    customRules: customRules,
-                    ruleCollections: scopedRuleCollections,
-                    currentLayerName: targetLayerName
-                )
-
-                mapping = LayerMappingBuilder.enrichWithActionLegends(
-                    mapping: mapping,
-                    customRules: customRules,
-                    ruleCollections: scopedRuleCollections,
-                    currentLayerName: targetLayerName
-                )
-
-                mapping = LayerMappingBuilder.applyWindowManagerMenu(
-                    WindowManagerMenuService.shared.menu, to: mapping,
-                    ruleCollections: scopedRuleCollections, currentLayerName: targetLayerName
-                )
-
-                // App-specific overrides replace the entire binding, including its trigger legends.
-                mapping = await applyAppSpecificOverrides(to: mapping)
-                mapping = LayerMappingBuilder.enrichWithCustomShiftLabels(
-                    mapping: mapping,
-                    customRules: customRules
+                let base: [UInt16: LayerKeyInfo]? = if LayerMappingBuilder.reachesBase(
+                    from: targetLayerName, configPath: configPath, customRules: customRules, ruleCollections: scopedRuleCollections,
+                    switched: switched
+                ) {
+                    try await layerKeyMapper.getMapping(
+                        for: "base", configPath: configPath, layout: layout, collections: scopedRuleCollections,
+                        cacheKeySuffix: "neovim-scope-\(isApprovedNeovimTerminal ? "approved" : "fallback")"
+                    ).mapping
+                } else { nil }
+                mapping = await LayerMappingBuilder.overlayMapping(
+                    from: mapping, base: base, customRules: customRules, ruleCollections: scopedRuleCollections,
+                    layer: targetLayerName, menu: WindowManagerMenuService.shared.menu,
+                    appOverrides: currentAppOverrides()
                 )
 
                 // Update mapping (layer name was already set eagerly in updateLayer;
@@ -386,16 +387,9 @@ extension KeyboardVisualizationViewModel {
         // Only the newest build is ever shown, so stop paying for the older one.
         prebuildTask?.cancel()
         prebuildTask = Task {
-            let allCollections = await RuleCollectionStore.shared.loadCollections()
-            let enabledCollections = allCollections.filter(\.isEnabled)
-
-            var layerNames = Set<String>(["base"])
-            for collection in enabledCollections {
-                layerNames.insert(collection.targetLayer.kanataName.lowercased())
-                if let activator = collection.momentaryActivator {
-                    layerNames.insert(activator.targetLayer.kanataName.lowercased())
-                }
-            }
+            let saved = await SavedRules.load()
+            let enabledCollections = saved.enabledCollections
+            let layerNames = saved.layersInUse
 
             let configPath = WizardSystemPaths.userConfigPath
             AppLogger.shared.info("🗺️ [KeyboardViz] Starting background prebuild for \(layerNames.count) layers")
@@ -409,21 +403,20 @@ extension KeyboardVisualizationViewModel {
             guard !Task.isCancelled else { return }
 
             // Copy prebuilt mappings to a synchronous cache for instant layer switching.
-            // Augment each mapping with push-msg actions (app launches, system actions, etc.)
-            // so the cache includes the same data the async rebuild produces.
-            let customRules = await CustomRulesStore.shared.loadRules()
+            // Finish each one the way the async rebuild does, so the first view matches it.
+            let customRules = saved.customRules
             var localCache: [String: [UInt16: LayerKeyInfo]] = [:]
+            let base = await layerKeyMapper.getCachedMapping(for: "base")
             for layer in layerNames {
-                if var mapping = await layerKeyMapper.getCachedMapping(for: layer) {
-                    mapping = LayerMappingBuilder.augmentWithPushMsgActions(
-                        mapping: mapping,
-                        customRules: customRules,
-                        ruleCollections: enabledCollections,
-                        currentLayerName: layer
+                if let mapping = await layerKeyMapper.getCachedMapping(for: layer) {
+                    let reachesBase = LayerMappingBuilder.reachesBase(
+                        from: layer, configPath: configPath, customRules: customRules, ruleCollections: enabledCollections
                     )
-                    localCache[layer] = LayerMappingBuilder.applyWindowManagerMenu(
-                        WindowManagerMenuService.shared.menu, to: mapping,
-                        ruleCollections: enabledCollections, currentLayerName: layer
+                    // The app in front can change before this is shown, so leave its rules out.
+                    localCache[layer] = LayerMappingBuilder.overlayMapping(
+                        from: mapping, base: reachesBase ? base : nil,
+                        customRules: customRules, ruleCollections: enabledCollections,
+                        layer: layer, menu: WindowManagerMenuService.shared.menu
                     )
                 }
             }

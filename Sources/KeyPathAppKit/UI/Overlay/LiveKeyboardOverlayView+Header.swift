@@ -87,6 +87,18 @@ extension EnvironmentValues {
     @Entry var overlayLayerShortcutsEnabled = false
 }
 
+/// Labels and icons in the keyboard's header. Its glass is light in light mode,
+/// so they are dark there: white ones vanished over a white window.
+enum OverlayHeaderInk {
+    static func label(isDark: Bool) -> Color {
+        isDark ? Color.white.opacity(0.7) : Color.black.opacity(0.7)
+    }
+
+    static func pill(isDark: Bool) -> Color {
+        isDark ? Color.white.opacity(0.1) : Color.black.opacity(0.08)
+    }
+}
+
 struct OverlayDragHeader: View {
     @Environment(\.services) private var services
     let isDark: Bool
@@ -111,6 +123,7 @@ struct OverlayDragHeader: View {
     /// Secure Input stops the runtime on purpose, so "Ready", an issue count
     /// or a lost connection would all be wrong while this is set.
     let isPausedByMacOS: Bool
+    let isTurnedOff: Bool
     /// Whether the drawer button should be visually highlighted (hotkey feedback)
     let drawerButtonHighlighted: Bool
     /// Whether the current layout has its own drawer buttons (Touch ID, Layer, etc.)
@@ -119,6 +132,7 @@ struct OverlayDragHeader: View {
     let onToggleInspector: () -> Void
     /// Callback when health indicator is tapped (to launch wizard)
     let onHealthTap: () -> Void
+    let onTurnOn: () -> Void
     let connectedKeyboards: [AutoDetectKeyboardController.ConnectedKeyboard]
     let activeKeyboardID: String?
     let onKeyboardSelected: (String) -> Void
@@ -176,6 +190,8 @@ struct OverlayDragHeader: View {
         isKanataConnected: Bool,
         healthIndicatorState: HealthIndicatorState,
         isPausedByMacOS: Bool = false,
+        isTurnedOff: Bool = false,
+        onTurnOn: @escaping () -> Void = {},
         drawerButtonHighlighted: Bool,
         layoutHasDrawerButtons: Bool,
         onClose: @escaping () -> Void,
@@ -204,6 +220,8 @@ struct OverlayDragHeader: View {
         _hasSeenKanataConnection = State(initialValue: isKanataConnected)
         self.healthIndicatorState = healthIndicatorState
         self.isPausedByMacOS = isPausedByMacOS
+        self.isTurnedOff = isTurnedOff
+        self.onTurnOn = onTurnOn
         self.drawerButtonHighlighted = drawerButtonHighlighted
         self.layoutHasDrawerButtons = layoutHasDrawerButtons
         self.onClose = onClose
@@ -217,12 +235,11 @@ struct OverlayDragHeader: View {
         self.onDeleteLayer = onDeleteLayer
     }
 
-    /// System layers that cannot be deleted
-    private static let systemLayers: Set<String> = ["base", "nav", "navigation", "launcher"]
+    // System layers that cannot be deleted
 
     /// Check if a layer is a system layer (cannot be deleted)
     func isSystemLayer(_ layer: String) -> Bool {
-        Self.systemLayers.contains(layer.lowercased())
+        LayerEdit.isBuiltIn(layer)
     }
 
     // MARK: - Layer Pill Timing Constants
@@ -403,19 +420,7 @@ struct OverlayDragHeader: View {
 
     private func refreshAvailableLayers() {
         Task {
-            let collections = await services.ruleCollectionStore.loadCollections()
-            var layers = Set<String>(["base", "nav"])
-
-            // Add layers from enabled rule collections
-            for collection in collections where collection.isEnabled {
-                // Add the collection's target layer
-                layers.insert(collection.targetLayer.kanataName)
-
-                // Also add layer from momentary activator if present
-                if let activator = collection.momentaryActivator {
-                    layers.insert(activator.targetLayer.kanataName)
-                }
-            }
+            var layers = await services.savedRules().layersInUse
 
             // A Leader shortcut's temporary path is never a selectable layer.
             if !SequenceDefinition.isPathLayer(currentLayerName) {
@@ -443,7 +448,7 @@ struct OverlayDragHeader: View {
     }
 
     private var headerIconColor: Color {
-        Color.white.opacity(isDark ? 0.7 : 0.6)
+        OverlayHeaderInk.label(isDark: isDark)
     }
 
     private var tcpStatusPresentation: OverlayTCPStatusPresentation {
@@ -486,7 +491,9 @@ struct OverlayDragHeader: View {
 
     private func statusSlot(indicatorCornerRadius: CGFloat, buttonSize: CGFloat) -> some View {
         ZStack(alignment: .leading) {
-            if isPausedByMacOS {
+            if isTurnedOff {
+                turnedOffPill(indicatorCornerRadius: indicatorCornerRadius)
+            } else if isPausedByMacOS {
                 pausedByMacOSPill(indicatorCornerRadius: indicatorCornerRadius)
             } else if healthIndicatorState != .dismissed {
                 SystemHealthIndicatorView(
@@ -551,11 +558,32 @@ struct OverlayDragHeader: View {
         .padding(.vertical, 3)
         .background(
             RoundedRectangle(cornerRadius: indicatorCornerRadius)
-                .fill(Color.white.opacity(isDark ? 0.1 : 0.15))
+                .fill(OverlayHeaderInk.pill(isDark: isDark))
         )
         .help("macOS is protecting what you type")
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("overlay-paused-by-macos")
+    }
+
+    private func turnedOffPill(indicatorCornerRadius: CGFloat) -> some View {
+        Button(action: onTurnOn) {
+            HStack(spacing: 4) {
+                Image(systemName: "power")
+                Text("KeyPath is Off")
+            }
+            .font(.caption2.weight(.medium))
+            .foregroundStyle(headerIconColor)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(
+                RoundedRectangle(cornerRadius: indicatorCornerRadius)
+                    .fill(OverlayHeaderInk.pill(isDark: isDark))
+            )
+        }
+        .buttonStyle(.plain)
+        .help("Turn On KeyPath")
+        .accessibilityHint("Turn On KeyPath")
+        .accessibilityIdentifier("overlay-turned-off")
     }
 
     private func inputModePill(indicator: String, indicatorCornerRadius: CGFloat) -> some View {
@@ -573,7 +601,7 @@ struct OverlayDragHeader: View {
             .padding(.vertical, 3)
             .background(
                 RoundedRectangle(cornerRadius: indicatorCornerRadius)
-                    .fill(Color.white.opacity(isDark ? 0.1 : 0.15))
+                    .fill(OverlayHeaderInk.pill(isDark: isDark))
             )
             .help("Japanese Input Mode: \(modeName)")
             .accessibilityIdentifier("overlay-input-mode-indicator")
@@ -782,7 +810,7 @@ struct SystemHealthIndicatorView: View {
     let onTap: () -> Void
 
     private var headerIconColor: Color {
-        Color.white.opacity(isDark ? 0.7 : 0.6)
+        OverlayHeaderInk.label(isDark: isDark)
     }
 
     var body: some View {
@@ -826,7 +854,7 @@ struct SystemHealthIndicatorView: View {
                             .foregroundColor(.orange)
                         Text(issueCount == 1 ? "1 Issue" : "\(issueCount) Issues")
                             .font(.caption2.weight(.semibold))
-                            .foregroundColor(.orange)
+                            .foregroundStyle(headerIconColor)
                     }
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)

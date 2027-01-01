@@ -33,12 +33,9 @@ final class LauncherStore {
     /// Load mappings from the shared RuleCollectionStore (same source as keyboard view)
     func loadFromRuleCollections() {
         Task { @MainActor in
-            let collections = await ruleCollectionStore.loadCollections()
-
-            // Find the launcher collection and extract its mappings
-            guard let launcherCollection = collections.first(where: { $0.id == RuleCollectionIdentifier.launcher }),
-                  let config = launcherCollection.configuration.launcherGridConfig
-            else {
+            guard let config = await SavedRules.load(
+                collections: ruleCollectionStore, customRules: manager?.customRulesStore ?? .shared
+            ).launcher else {
                 AppLogger.shared.debug("🚀 [LauncherStore] No launcher config found, using defaults")
                 mappings = Self.defaultMappings
                 return

@@ -13,16 +13,26 @@ import SwiftUI
 class MapperViewModel {
     var onRemapApplied: ((UInt16, String, RuleCollectionsManager.RemapUndo) -> Void)?
     var inputLabel: String = "A"
-    var outputLabel: String = "A"
+    /// What the tap does.
+    var output = ChosenOutput(label: "A", .keys(MapperViewModel.defaultAKeySequence))
     var shiftedOutputLabel: String?
     /// Whether the current shifted output is the system default (not a custom override)
     var isShiftedOutputDefault = false
     var isRecordingInput = false
     var isRecordingOutput = false
     var isRecordingShiftedOutput = false
-    var isSaving = false
+    /// Saves running now. One that ends does not hide another that is still running.
+    private var savesRunning = 0
+    @ObservationIgnored private var waitingForSaves: [CheckedContinuation<Void, Never>] = []
+    var isSaving: Bool {
+        savesRunning > 0
+    }
+
+    /// The change being made in the first view, if one is.
+    var change: KeyChange?
     var statusMessage: String? {
         didSet {
+            if statusMessage != oldValue { statusUndo = nil }
             // Any newer message ends the one that was waiting, and its practice.
             guard statusMessage != lastingStatus else { return }
             lastingStatus = nil
@@ -35,8 +45,11 @@ class MapperViewModel {
     private var statusDismissTask: Task<Void, Never>?
     /// The message that stays until it is answered, if one was shown.
     private var lastingStatus: String?
-    /// Undoes the newest change. Set by the overlay, which owns the undo history.
-    @ObservationIgnored var undoLastRemap: (() -> Void)?
+    /// The save of a recording that has ended, which reads the editor while it runs.
+    @ObservationIgnored var autosave: Task<Void, Never>?
+    /// Undoes the change just saved, until the message about it takes it. Set by the
+    /// overlay, which owns the undo history.
+    @ObservationIgnored var undoLastRemap: PendingUndo?
     /// Whether the message on screen waits for Undo or Dismiss. Any newer
     /// message replaces it, so Undo never belongs to an older change.
     var statusWaitsForAnswer: Bool {
@@ -47,36 +60,17 @@ class MapperViewModel {
     private(set) var tryIt: MapperTryIt?
     /// Whether the practice key is showing, rather than only offered.
     private(set) var isPracticing = false
-    /// Whether the waiting message is about the newest change, so Undo belongs beside it.
-    private(set) var statusOffersUndo = false
+    /// Undoes the change the message is about, and no other.
+    private(set) var statusUndo: PendingUndo?
 
     var currentLayer: String = "base"
     var availableLayers: [String] = ["base", "nav"]
-    /// Selected app for launch action (nil = normal key output)
-    var selectedApp: AppLaunchInfo?
-    /// Selected system action (nil = normal key output)
-    var selectedSystemAction: SystemActionInfo?
-    /// Selected URL for web URL mapping (nil = normal key output)
-    var selectedURL: String? {
-        didSet {
-            if selectedURL != oldValue {
-                selectedURLFavicon = nil
-            }
-        }
-    }
-
-    /// Favicon for the selected URL
-    var selectedURLFavicon: NSImage?
     /// Whether the URL input dialog is visible
     var showingURLDialog = false
     /// A picked script waiting for the user to allow scripts at all.
     var scriptAwaitingPermission: PickedScript?
     /// Text input for URL dialog
     var urlInputText = ""
-    /// Selected folder path for folder-open mapping (nil = normal key output)
-    var selectedFolder: (path: String, name: String?)?
-    /// Selected script path for script-run mapping (nil = normal key output)
-    var selectedScript: (path: String, name: String?)?
 
     // MARK: - Output-Type Picker (Overlay) Navigation State
 
@@ -105,8 +99,6 @@ class MapperViewModel {
     /// The row the output picker edits, fixed when it opens. A URL, folder or
     /// script is chosen after the picker has closed, so this outlives it.
     var outputPickerTarget: MapperBehaviorRows.Kind = .tap
-    /// Selected layer name for "Go to Layer" output (nil = not a layer output).
-    var selectedLayerOutput: String?
     /// Filter text for the Launch App sub-page's known-apps list. Lives here
     /// (not `@State` on the view) because the picker popover is hoisted; a
     /// `TextField` bound to view `@State` from that detached layer wouldn't
@@ -266,9 +258,11 @@ class MapperViewModel {
         captureMode: .single
     )
     @ObservationIgnored var inputSequence: KeySequence? = MapperViewModel.defaultAKeySequence
-    @ObservationIgnored var outputSequence: KeySequence? = MapperViewModel.defaultAKeySequence
     @ObservationIgnored var shiftedOutputSequence: KeySequence?
     @ObservationIgnored var keyboardCapture: KeyboardCapture?
+    @ObservationIgnored var appRuleLoad: Task<Void, Never>?
+    @ObservationIgnored var removal: Task<Void, Never>?
+    @ObservationIgnored var appKeymapStore = AppKeymapStore.shared
     @ObservationIgnored var simpleKeyCaptureMonitor: Any?
     @ObservationIgnored var simpleKeyCaptureToken: UUID?
     @ObservationIgnored var multiTapFinalizeTimer: Timer?
@@ -285,23 +279,17 @@ class MapperViewModel {
     @ObservationIgnored var finalizeTimer: Timer?
     /// ID of the last saved custom rule (for clearing/deleting)
     @ObservationIgnored var lastSavedRuleID: UUID?
-    /// Original key context from overlay click (for reset after clear)
-    @ObservationIgnored var originalInputKey: String?
-    @ObservationIgnored var originalOutputKey: String?
-    @ObservationIgnored var originalShiftedOutputKey: String?
-    @ObservationIgnored var originalAppIdentifier: String?
-    @ObservationIgnored var originalSystemActionIdentifier: String?
-    @ObservationIgnored var originalURL: String?
-    /// Original layer from overlay click
-    @ObservationIgnored var originalLayer: String?
+    /// How many times each key was saved, by its place. Tells a removal that a newer choice came after it.
+    @ObservationIgnored private var saveCounts: [SavePlace: Int] = [:]
 
+    /// The key shown before another was being recorded, put back if none is.
+    @ObservationIgnored var savedInput: (label: String, sequence: KeySequence?, keyCode: UInt16?)?
     /// State saved before starting output recording (for restore on cancel)
-    @ObservationIgnored var savedOutputLabel: String?
-    @ObservationIgnored var savedOutputSequence: KeySequence?
+    @ObservationIgnored var savedOutput: ChosenOutput?
+    /// What a pack's key does, while one part of it is being changed.
+    @ObservationIgnored var packAnswer: KeyAnswer?
     @ObservationIgnored var savedShiftedOutputLabel: String?
     @ObservationIgnored var savedShiftedOutputSequence: KeySequence?
-    @ObservationIgnored var savedSelectedApp: AppLaunchInfo?
-    @ObservationIgnored var savedSelectedSystemAction: SystemActionInfo?
     @ObservationIgnored var savedMacroBehavior: MacroBehavior?
 
     /// Delay before finalizing a sequence capture (allows for multi-key sequences)
@@ -316,16 +304,28 @@ class MapperViewModel {
         statusIsError = false
         self.tryIt = tryIt
         isPracticing = false
-        statusOffersUndo = true
+        statusUndo = takeUndo()
     }
 
     /// Show the practice key in place of the message. Undo stays when the practice
     /// is for the change just saved.
     func startPractice(_ practice: MapperTryIt) {
-        let isNewest = statusWaitsForAnswer && tryIt == practice && statusOffersUndo
+        let undo = statusWaitsForAnswer && tryIt == practice ? statusUndo : nil
+        undoLastRemap = undo
         showLastingStatus(practice.instruction, tryIt: practice)
         isPracticing = true
-        statusOffersUndo = isNewest
+    }
+
+    private func takeUndo() -> PendingUndo? {
+        defer { undoLastRemap = nil }
+        return undoLastRemap
+    }
+
+    /// The message goes at once, so a second click has nothing to undo.
+    func undoFromStatus() {
+        let undo = statusUndo
+        dismissStatus()
+        undo?.perform()
     }
 
     func dismissStatus() {
@@ -334,10 +334,12 @@ class MapperViewModel {
     }
 
     /// Show a success status message that auto-dismisses after a delay
-    func showTransientStatus(_ message: String, duration: Duration = .seconds(2)) {
+    func showTransientStatus(_ message: String, duration: Duration = .seconds(2), offersUndo: Bool = false) {
         dismissStatus()
         statusMessage = message
         statusIsError = false
+        let undo = takeUndo()
+        statusUndo = offersUndo ? undo : nil
         statusDismissTask = Task { @MainActor in
             try? await Task.sleep(for: duration)
             // A refusal shown meanwhile keeps its own time on screen.
@@ -348,10 +350,53 @@ class MapperViewModel {
         }
     }
 
+    /// Every save of a rule is between these two, whoever starts it.
+    func beginSaving() {
+        savesRunning += 1
+    }
+
+    func endSaving() {
+        savesRunning -= 1
+        guard !isSaving else { return }
+        let waiting = waitingForSaves
+        waitingForSaves = []
+        waiting.forEach { $0.resume() }
+    }
+
+    struct SavePlace: Hashable {
+        /// The key by its one name, however it was spelled.
+        private let key: String
+        let layer: RuleCollectionLayer
+        private let app: String?
+
+        init(input: String, layer: RuleCollectionLayer, app: String? = nil) {
+            key = KanataKeyConverter.identity(of: input)
+            self.layer = layer
+            self.app = app
+        }
+    }
+
+    func countSave(at place: SavePlace) {
+        saveCounts[place, default: 0] += 1
+    }
+
+    /// A removal waits for a save still running, which would put the rule back.
+    /// False when the same key was given something new while it waited.
+    func canRemove(at place: SavePlace) async -> Bool {
+        let count = saveCounts[place]
+        await savesToFinish()
+        return saveCounts[place] == count
+    }
+
+    func savesToFinish() async {
+        while isSaving {
+            await withCheckedContinuation { waitingForSaves.append($0) }
+        }
+    }
+
     func clearShiftedOutput() {
         shiftedOutputLabel = nil
         shiftedOutputSequence = nil
-        originalShiftedOutputKey = nil
         isRecordingShiftedOutput = false
         isShiftedOutputDefault = false
     }
@@ -472,5 +517,25 @@ class MapperViewModel {
                 self?.isRecordingComboOutput = false
             }
         }
+    }
+}
+
+/// One saved change that can be undone once, from its message or the Edit menu.
+@MainActor
+final class PendingUndo {
+    private var action: (() -> Void)?
+    /// Takes it off the undo history.
+    var willPerform: ((PendingUndo) -> Void)?
+
+    init(_ action: @escaping () -> Void) {
+        self.action = action
+    }
+
+    func perform() {
+        let action = action
+        self.action = nil
+        guard let action else { return }
+        willPerform?(self)
+        action()
     }
 }

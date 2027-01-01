@@ -516,7 +516,11 @@ final class AppKeymapSaveTests: KeyPathTestCase {
         try await rules.saveRules(initialRules)
         try await store.saveKeymaps([AppKeymap(bundleIdentifier: "test.app", displayName: "Test App", overrides: [AppKeyOverride(inputKey: "a", action: .keystroke(key: "b"))])])
         let service = ConfigurationService.sessionTestService(configDirectory: directory.path, ruleCollectionStore: collections, customRulesStore: rules)
-        let generated = try await service.generateConfiguration(ruleCollections: collections.loadCollections(), customRules: initialRules, appSpecificKeys: ["a"])
+        let generated = try await service.generateConfiguration(
+            ruleCollections: collections.loadCollections(),
+            customRules: initialRules,
+            appSpecificKeys: ConfigurationService.appSpecificKeys(in: store.loadForMutation())
+        )
         try generated.content.write(to: directory.appendingPathComponent("keypath.kbd"), atomically: true, encoding: .utf8)
         let include = try await AppConfigGenerator.generate(from: store.loadForMutation())
         try include.write(to: directory.appendingPathComponent("keypath-apps.kbd"), atomically: true, encoding: .utf8)

@@ -4,90 +4,69 @@ import KeyPathCore
 public struct CollectionsFacade: Sendable {
     private let store: RuleCollectionStore
     private let admission: (gate: ConfigurationOperationGate, permit: ConfigurationOperationGate.Permit)?
-    private let installedPackTracker: InstalledPackTracker
 
     public init() {
         store = .shared
-        installedPackTracker = .shared
         admission = nil
     }
 
     package init(
         configDirectory: URL,
         gate: ConfigurationOperationGate,
-        permit: ConfigurationOperationGate.Permit,
-        installedPackTracker: InstalledPackTracker
+        permit: ConfigurationOperationGate.Permit
     ) {
         store = RuleCollectionStore(fileURL: configDirectory.appendingPathComponent("RuleCollections.json"))
         admission = (gate, permit)
-        self.installedPackTracker = installedPackTracker
     }
 
-    package init(store: RuleCollectionStore, installedPackTracker: InstalledPackTracker = .shared) {
+    package init(store: RuleCollectionStore) {
         self.store = store
-        self.installedPackTracker = installedPackTracker
         admission = nil
     }
 
-    private func withMutation<Result: Sendable>(
-        _ body: @Sendable () async throws -> Result
+    /// A checked change to the saved collections. Only `edit` below can make one, and
+    /// the store's `commit` accepts nothing else, so commands cannot save another way.
+    struct CheckedEdit: Sendable {
+        let collections: [RuleCollection]
+        /// The file the change was made from, or nil if there was none.
+        let original: Data?
+
+        fileprivate init(collections: [RuleCollection], original: Data?) {
+            self.collections = collections
+            self.original = original
+        }
+    }
+
+    /// Whether a command changed anything. Comparing the collections would not tell:
+    /// loading adds missing defaults, which are saved only with a real change.
+    private enum EditOutcome<Result: Sendable>: Sendable {
+        case save(Result)
+        case leave(Result)
+    }
+
+    /// Every method here that changes collections or layers goes through this: one permit,
+    /// one read, one save. Turning a collection on or off, or deleting it, is in `PacksFacade`, which also knows packs and layers. If `plan` throws, nothing is saved.
+    private func edit<Result: Sendable>(
+        _ plan: @Sendable (inout [RuleCollection]) async throws -> EditOutcome<Result>
     ) async throws -> Result {
-        if let admission {
-            return try await admission.gate.withOperation(using: admission.permit) { _ in
-                try await body()
+        let directory = await store.persistenceURL.deletingLastPathComponent()
+        let gate = admission?.gate ?? ConfigurationOperationGate(configurationDirectory: directory)
+        return try await gate.withOperation(using: admission?.permit) { _ in
+            var (collections, original) = try await store.snapshotForEditing()
+            switch try await plan(&collections) {
+            case let .leave(result):
+                return result
+            case let .save(result):
+                try await store.commit(CheckedEdit(collections: collections, original: original))
+                return result
             }
         }
-        let directory = await store.persistenceURL.deletingLastPathComponent()
-        let gate = ConfigurationOperationGate(configurationDirectory: directory)
-        return try await gate.withOperation { _ in try await body() }
     }
 
     // MARK: - Collection CRUD
 
     public func loadRuleCollections() async -> [CLIRuleCollection] {
         await store.listCollections()
-    }
-
-    public func enableCollection(nameOrId: String) async throws -> String? {
-        try await withMutation {
-            var collections = try await store.loadCollectionsForEditing()
-            guard let index = try resolveCollectionIndex(nameOrId: nameOrId, in: collections) else {
-                return nil
-            }
-            let tracker = installedPackTracker
-            try await tracker.validateForMutation()
-            if let owner = await tracker.packManagingCollection(collections[index].id) {
-                throw PackManagedCollectionError(
-                    collectionName: collections[index].name,
-                    packName: owner.packName,
-                    packID: owner.packID
-                )
-            }
-            collections[index].isEnabled = true
-            try await store.saveCollections(collections)
-            return collections[index].name
-        }
-    }
-
-    public func disableCollection(nameOrId: String) async throws -> String? {
-        try await withMutation {
-            var collections = try await store.loadCollectionsForEditing()
-            guard let index = try resolveCollectionIndex(nameOrId: nameOrId, in: collections) else {
-                return nil
-            }
-            let tracker = installedPackTracker
-            try await tracker.validateForMutation()
-            if let owner = await tracker.packManagingCollection(collections[index].id) {
-                throw PackManagedCollectionError(
-                    collectionName: collections[index].name,
-                    packName: owner.packName,
-                    packID: owner.packID
-                )
-            }
-            collections[index].isEnabled = false
-            try await store.saveCollections(collections)
-            return collections[index].name
-        }
     }
 
     public func showCollection(nameOrId: String) async throws -> CLIRuleCollection? {
@@ -99,8 +78,7 @@ public struct CollectionsFacade: Sendable {
     }
 
     public func createCollection(name: String, category: String?, summary: String?) async throws -> CLIRuleCollection {
-        try await withMutation {
-            var collections = try await store.loadCollectionsForEditing()
+        try await edit { collections in
             let cat: RuleCollectionCategory = if let category {
                 RuleCollectionCategory(rawValue: category) ?? .custom
             } else {
@@ -113,67 +91,62 @@ public struct CollectionsFacade: Sendable {
                 mappings: []
             )
             collections.append(collection)
-            try await store.saveCollections(collections)
-            return CLIRuleCollection(from: collection)
+            return .save(CLIRuleCollection(from: collection))
         }
     }
 
     public func renameCollection(nameOrId: String, newName: String) async throws -> String? {
-        try await withMutation {
-            var collections = try await store.loadCollectionsForEditing()
+        try await edit { collections in
             guard let index = try resolveCollectionIndex(nameOrId: nameOrId, in: collections) else {
-                return nil
+                return .leave(nil)
             }
             let oldName = collections[index].name
             collections[index].name = newName
-            try await store.saveCollections(collections)
-            return oldName
-        }
-    }
-
-    public func deleteCollection(nameOrId: String) async throws -> Bool {
-        try await withMutation {
-            var collections = try await store.loadCollectionsForEditing()
-            guard let index = try resolveCollectionIndex(nameOrId: nameOrId, in: collections) else {
-                return false
-            }
-            collections.remove(at: index)
-            try await store.saveCollections(collections)
-            return true
+            return .save(oldName)
         }
     }
 
     public func duplicateCollection(nameOrId: String, newName: String?) async throws -> CLIRuleCollection? {
-        try await withMutation {
-            var collections = try await store.loadCollectionsForEditing()
+        try await edit { collections in
             guard let index = try resolveCollectionIndex(nameOrId: nameOrId, in: collections) else {
-                return nil
+                return .leave(nil)
             }
-            var duplicate = collections[index]
-            duplicate = RuleCollection(
-                name: newName ?? "\(duplicate.name) (Copy)",
-                summary: duplicate.summary,
-                category: duplicate.category,
-                mappings: duplicate.mappings,
-                isEnabled: false
+            let original = collections[index]
+            // KeyPath finds these by ID, so a copy would not behave like the original.
+            guard ![RuleCollectionIdentifier.neovimTerminal, RuleCollectionIdentifier.sequences, RuleCollectionIdentifier.chordGroups]
+                .contains(original.id)
+            else { throw CollectionNotCopyableError(name: original.name) }
+            // Everything except its identity and its owner, or the copy lands on Base.
+            let duplicate = RuleCollection(
+                name: newName ?? "\(original.name) (Copy)",
+                summary: original.summary,
+                category: original.category,
+                mappings: original.mappings,
+                isEnabled: false,
+                icon: original.icon,
+                tags: original.tags,
+                targetLayer: original.targetLayer,
+                momentaryActivator: original.momentaryActivator,
+                activationHint: original.activationHint,
+                configuration: original.configuration,
+                windowKeyConvention: original.windowKeyConvention,
+                windowSnappingActivationMode: original.windowSnappingActivationMode,
+                functionKeyMode: original.functionKeyMode
             )
             collections.insert(duplicate, at: index + 1)
-            try await store.saveCollections(collections)
-            return CLIRuleCollection(from: duplicate)
+            return .save(CLIRuleCollection(from: duplicate))
         }
     }
 
     public func reorderCollection(nameOrId: String, position: Int) async throws -> Bool {
-        try await withMutation {
-            var collections = try await store.loadCollectionsForEditing()
+        try await edit { collections in
             guard let index = try resolveCollectionIndex(nameOrId: nameOrId, in: collections) else {
-                return false
+                return .leave(false)
             }
             let collection = collections.remove(at: index)
             let targetIndex = min(max(0, position), collections.count)
             collections.insert(collection, at: targetIndex)
-            try await store.saveCollections(collections)
-            return true
+            return .save(true)
         }
     }
 
@@ -193,29 +166,39 @@ public struct CollectionsFacade: Sendable {
     }
 
     public func importCollection(_ exported: CLIExportedCollection, onConflict: CLIConflictStrategy = .fail) async throws -> CLIRuleCollection {
-        try await withMutation {
-            var collections = try await store.loadCollectionsForEditing()
-            let existingIndex = collections.firstIndex(where: { $0.name == exported.name })
+        try await importCollections([exported], onConflict: onConflict)[0]
+    }
 
-            if let existingIndex {
-                switch onConflict {
-                case .fail:
-                    throw AmbiguousCollectionMatch(
-                        query: exported.name,
-                        matches: [.init(name: collections[existingIndex].name, id: collections[existingIndex].id.uuidString)],
-                        hint: "Use --on-conflict=replace to overwrite or --on-conflict=skip to no-op"
-                    )
-                case .skip:
-                    return CLIRuleCollection(from: collections[existingIndex])
-                case .replace, .merge:
-                    collections.remove(at: existingIndex)
+    /// Imports every collection in one save. If one is refused, none are imported.
+    public func importCollections(
+        _ batch: [CLIExportedCollection], onConflict: CLIConflictStrategy = .fail
+    ) async throws -> [CLIRuleCollection] {
+        guard !batch.isEmpty else { return [] }
+        return try await edit { collections in
+            var results: [CLIRuleCollection] = []
+            var changed = false
+            for exported in batch {
+                if let existingIndex = collections.firstIndex(where: { $0.name == exported.name }) {
+                    switch onConflict {
+                    case .fail:
+                        throw AmbiguousCollectionMatch(
+                            query: exported.name,
+                            matches: [.init(name: collections[existingIndex].name, id: collections[existingIndex].id.uuidString)],
+                            hint: "Use --on-conflict=replace to overwrite or --on-conflict=skip to no-op"
+                        )
+                    case .skip:
+                        results.append(CLIRuleCollection(from: collections[existingIndex]))
+                        continue
+                    case .replace, .merge:
+                        collections.remove(at: existingIndex)
+                    }
                 }
+                let collection = exported.toRuleCollection()
+                collections.append(collection)
+                results.append(CLIRuleCollection(from: collection))
+                changed = true
             }
-
-            let collection = exported.toRuleCollection()
-            collections.append(collection)
-            try await store.saveCollections(collections)
-            return CLIRuleCollection(from: collection)
+            return changed ? .save(results) : .leave(results)
         }
     }
 
@@ -306,20 +289,16 @@ public struct CollectionsFacade: Sendable {
 
     // MARK: - Layer CRUD
 
+    /// Every layer with a collection or a rule, on or off.
     public func listDefinedLayers() async -> [String] {
-        let collections = await store.loadCollections()
-        var layers = Set<String>()
-        layers.insert("base")
-        for collection in collections {
-            layers.insert(collection.targetLayer.kanataName)
-        }
-        return layers.sorted()
+        let directory = await store.persistenceURL.deletingLastPathComponent()
+        let rules = CustomRulesStore(fileURL: directory.appendingPathComponent("CustomRules.json"))
+        return await SavedRules.load(collections: store, customRules: rules).allLayers.sorted()
     }
 
     public func createLayer(name: String) async throws -> CLIRuleCollection {
-        try await withMutation {
-            var collections = try await store.loadCollectionsForEditing()
-            let layer = Self.parseLayer(name)
+        try await edit { collections in
+            let layer = try Self.parseLayer(LayerEdit.checkedName(name))
             let collection = RuleCollection(
                 name: "\(name) Layer",
                 summary: "Rules for the \(name) layer",
@@ -328,42 +307,7 @@ public struct CollectionsFacade: Sendable {
                 targetLayer: layer
             )
             collections.append(collection)
-            try await store.saveCollections(collections)
-            return CLIRuleCollection(from: collection)
-        }
-    }
-
-    public func deleteLayer(name: String) async throws -> Int {
-        try await withMutation {
-            var collections = try await store.loadCollectionsForEditing()
-            let targetName = Self.parseLayer(name).kanataName
-            let before = collections.count
-            collections.removeAll { $0.targetLayer.kanataName == targetName }
-            let removed = before - collections.count
-            if removed > 0 {
-                try await store.saveCollections(collections)
-            }
-            return removed
-        }
-    }
-
-    public func renameLayer(oldName: String, newName: String) async throws -> Int {
-        try await withMutation {
-
-            var collections = try await store.loadCollectionsForEditing()
-            let oldLayerName = Self.parseLayer(oldName).kanataName
-            let newLayer = Self.parseLayer(newName)
-            var updated = 0
-            for i in collections.indices {
-                if collections[i].targetLayer.kanataName == oldLayerName {
-                    collections[i].targetLayer = newLayer
-                    updated += 1
-                }
-            }
-            if updated > 0 {
-                try await store.saveCollections(collections)
-            }
-            return updated
+            return .save(CLIRuleCollection(from: collection))
         }
     }
 
@@ -374,11 +318,14 @@ public struct CollectionsFacade: Sendable {
     }
 
     package static func parseLayer(_ name: String) -> RuleCollectionLayer {
-        switch name.lowercased() {
-        case "base": .base
-        case "nav", "navigation": .navigation
-        default: .custom(name)
-        }
+        RulesFacade.parseLayer(name)
+    }
+}
+
+public struct CollectionNotCopyableError: LocalizedError, Sendable {
+    public let name: String
+    public var errorDescription: String? {
+        "'\(name)' can't be duplicated: KeyPath supports only one of it."
     }
 }
 

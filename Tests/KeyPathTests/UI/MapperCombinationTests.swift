@@ -193,7 +193,10 @@ final class MapperCombinationTests: KeyPathTestCase {
                 var undo: RuleCollectionsManager.RemapUndo?
 
                 let vm = mapper(fixture, showing: "f")
-                vm.onRemapApplied = { _, _, applied in undo = applied }
+                vm.onRemapApplied = { [weak vm] _, _, applied in
+                    undo = applied
+                    vm?.undoLastRemap = PendingUndo {}
+                }
                 vm.setAddedAction(action, for: behavior)
                 await vm.save(kanataManager: fixture.coordinator)
                 var actual = try await typing(fixture)
@@ -219,15 +222,15 @@ final class MapperCombinationTests: KeyPathTestCase {
                 let configBeforePractice = fixture.config
                 vm.startPractice(tryIt)
                 refresh()
-                XCTAssertTrue(vm.isPracticing && vm.statusOffersUndo, "\(place): practice keeps Undo in reach")
+                XCTAssertTrue(vm.isPracticing && vm.statusUndo != nil, "\(place): practice keeps Undo in reach")
                 XCTAssertEqual(fixture.config, configBeforePractice, place)
-                vm.showTransientStatus("Remap undone")
+                vm.showTransientStatus("Undone")
                 XCTAssertFalse(vm.statusWaitsForAnswer, "\(place): a newer message must not offer to undo")
                 XCTAssertNil(vm.tryIt, "\(place): a newer message ends practice")
 
                 // On request, practice has no change to undo, and saving again does not offer it.
                 vm.startPractice(tryIt)
-                XCTAssertTrue(vm.isPracticing && !vm.statusOffersUndo, place)
+                XCTAssertTrue(vm.isPracticing && vm.statusUndo == nil, place)
                 await vm.save(kanataManager: fixture.coordinator)
                 XCTAssertNil(vm.tryIt, "\(place): nothing new was added")
                 vm.startPractice(tryIt)

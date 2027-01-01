@@ -329,6 +329,8 @@ Pack detail's missing-record repair uses PackInstaller.reconcileInstallRecord.
 It reads persisted collection state after admission, refuses incomplete reads,
 and propagates persistence failure instead of reporting installed unconditionally.
 It preserves the existing backfill policy; it does not decide new pack ownership.
+CLI uninstall and configure use it too, so they can act on a pack whose rules were
+turned on without it. Lists only read `InstalledPackTracker.packsOn`.
 
 ## Mapper rule-state recovery
 

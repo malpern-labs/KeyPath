@@ -11,7 +11,7 @@ package struct KanataGenerationInputs: Sendable {
     let deviceGenerationInput: DeviceGenerationInput
     let chordGroups: [ChordGroupConfig]
     let sequences: HandwrittenSequences
-    let appSpecificKeys: Set<String>
+    let appSpecificKeys: AppSpecificKeys
     let navigationKeyCodes: [UInt16]
 
     package init(
@@ -21,7 +21,7 @@ package struct KanataGenerationInputs: Sendable {
         deviceGenerationInput: DeviceGenerationInput = DeviceGenerationInput(selections: [], connectedDevices: []),
         chordGroups: [ChordGroupConfig] = [],
         sequences: HandwrittenSequences = .empty,
-        appSpecificKeys: Set<String> = [],
+        appSpecificKeys: AppSpecificKeys = [:],
         navigationKeyCodes: [UInt16]
     ) {
         self.leaderKeyPreference = leaderKeyPreference
@@ -125,11 +125,14 @@ public struct KanataConfiguration: Sendable {
         // App-only keys must enter defsrc too. An alias in the include that no
         // layer references is inert and absent from Kanata's parsed action tree,
         // so validating that tree would otherwise miss unsupported app outputs.
-        let existingSources = Set(rawBlocks.flatMap { $0.entries.map { $0.sourceKey.lowercased() } })
+        let existingSources = Set(rawBlocks.flatMap { $0.entries.map { KanataKeyConverter.identity(of: $0.sourceKey) } })
         let customPaths = sequencesConfig?.destinations.filter { !$0.bindings.isEmpty && $0.isValid } ?? []
         let extraInputs = customPaths.isEmpty ? Set<String>() : Set(customPaths.flatMap(\.bindings.keys))
-            .subtracting(existingSources.union(inputs.appSpecificKeys).map(SequenceDefinition.normalizedToken))
-        let appOnlyEntries = inputs.appSpecificKeys.union(extraInputs).subtracting(existingSources).sorted().map { key in
+            .subtracting(existingSources.union(inputs.appSpecificKeys.keys.map(KanataKeyConverter.identity)))
+        // Each key once, even when two apps save it under different names.
+        var addedSources = existingSources
+        let appOnlyKeys = inputs.appSpecificKeys.keys.sorted().filter { addedSources.insert(KanataKeyConverter.identity(of: $0)).inserted }
+        let appOnlyEntries = Set(appOnlyKeys).union(extraInputs.subtracting(existingSources)).sorted().map { key in
             LayerEntry(sourceKey: key, baseOutput: key, layerOutputs: [:])
         }
         let appOnlyBlocks = appOnlyEntries.isEmpty ? [] : [CollectionBlock(
@@ -187,14 +190,15 @@ public struct KanataConfiguration: Sendable {
         let appSpecificKeys = inputs.appSpecificKeys
 
         func baseOutput(for entry: LayerEntry) -> String {
-            // If this key has app-specific overrides, use the alias instead of the plain key
-            // This enables the switch expression in keypath-apps.kbd to intercept the key
-            let keyName = entry.sourceKey.lowercased()
-            if appSpecificKeys.contains(keyName) {
-                return appSpecificAliasName(for: keyName)
-            }
-            return entry.baseOutput
+            appRuleOutput(for: entry.sourceKey, normalOutput: entry.baseOutput, appSpecificKeys: appSpecificKeys)?.output
+                ?? entry.baseOutput
         }
+        // After the other aliases, because the normal output can be one of them.
+        let appChoices = blocks.flatMap(\.entries).compactMap {
+            appRuleOutput(for: $0.sourceKey, normalOutput: $0.baseOutput, appSpecificKeys: appSpecificKeys)?.definition
+        }
+        let appChoiceBlock = appChoices.isEmpty ? "" :
+            ";; An app's own rule while it is in front, otherwise the normal rule\n(defalias\n\(appChoices.joined(separator: "\n"))\n)"
         let baseLayerBlock = renderLayerBlock(name: RuleCollectionLayer.base.kanataName, blocks: blocks, valueProvider: baseOutput)
         let hasCapsInput = blocks.contains { $0.entries.contains { $0.sourceKey == "caps" } }
         // Read the fully resolved alias, including variants and device routing.
@@ -270,6 +274,7 @@ public struct KanataConfiguration: Sendable {
             defhandsBlock,
             sourceBlock,
             aliasBlock, // Must come before layers that reference aliases (e.g., @kp-ac-spc)
+            appChoiceBlock,
             baseLayerBlock,
             additionalLayerBlocks,
             pathBlocks,

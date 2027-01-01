@@ -65,63 +65,37 @@ struct LayerIndicatorToggle: View {
     }
 }
 
-// MARK: - Verbose Logging Toggle
+// MARK: - Debug Logging Toggle
 
-struct VerboseLoggingToggle: View {
-    @Environment(KanataViewModel.self) var kanataManager
+struct DebugLoggingToggle: View {
     @Environment(\.services) private var services
-    @State private var verboseLogging = PreferencesService.shared.verboseKanataLogging
-    @State private var showingRestartAlert = false
 
     var body: some View {
+        @Bindable var preferences = services.preferences
         VStack(alignment: .leading, spacing: 8) {
             SettingsToggleRow(
-                title: String(localized: "Verbose Logging"), subtitle: String(localized: "May impact performance"),
-                help: String(localized: "Detailed Kanata trace logs for debugging"),
-                isOn: $verboseLogging, identifier: "settings-verbose-logging-toggle"
+                title: String(localized: "Debug Logging"),
+                subtitle: String(localized: "Adds the keys you press to the KeyPath log on this Mac."),
+                help: String(localized: "Detailed messages for finding a fault. Takes effect at once. KeyPath never uploads the log."),
+                isOn: $preferences.debugLogging, identifier: "settings-debug-logging-toggle"
             )
-            .onChange(of: verboseLogging) { _, newValue in
-                services.preferences.verboseKanataLogging = newValue
-                showingRestartAlert = true
-            }
 
-            if verboseLogging {
+            if preferences.debugLogging {
                 HStack(spacing: 8) {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .foregroundColor(.orange)
                         .font(.caption)
+                        .accessibilityHidden(true)
 
-                    Text(
-                        "Generates large log files. Use for debugging only."
-                    )
-                    .font(.caption)
-                    .foregroundColor(.secondary)
+                    Text("Anyone you send the log to can read what you typed. Turning this off keeps what is already in it.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
                 }
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color.orange.opacity(0.1))
                 .clipShape(.rect(cornerRadius: 8))
             }
-        }
-        .alert("Service Restart Required", isPresented: $showingRestartAlert) {
-            Button("Later", role: .cancel) {}
-            Button("Restart Now") {
-                Task {
-                    await restartKeyPathRuntime()
-                }
-            }
-        } message: {
-            Text(
-                "Kanata needs to restart for the new logging setting to take effect. Would you like to restart now?"
-            )
-        }
-    }
-
-    private func restartKeyPathRuntime() async {
-        AppLogger.shared.log("\u{1F504} [VerboseLogging] Restarting KeyPath Runtime with new logging flags")
-        let success = await kanataManager.restartKanata(reason: "Verbose logging toggle")
-        if !success {
-            AppLogger.shared.error("\u{274C} [VerboseLogging] KeyPath Runtime restart failed after verbose toggle")
         }
     }
 }

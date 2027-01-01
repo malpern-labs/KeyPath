@@ -21,12 +21,14 @@ import SwiftUI
 struct PackDetailView: View {
     let pack: Pack
     let showBackToRules: Bool
+    let turningOn: Bool
     @Environment(\.dismiss) var dismiss
     @Environment(KanataViewModel.self) var kanataManager
 
-    init(pack: Pack, showBackToRules: Bool = false) {
+    init(pack: Pack, showBackToRules: Bool = false, turningOn: Bool = false) {
         self.pack = pack
         self.showBackToRules = showBackToRules
+        self.turningOn = turningOn
     }
 
     @State var isInstalled = false
@@ -114,6 +116,7 @@ struct PackDetailView: View {
         .task {
             await refreshInstallState()
             loadDefaultQuickSettings()
+            if turningOn, !isInstalled, !Task.isCancelled { await install() }
         }
         .onDisappear {
             refreshTask?.cancel()
@@ -319,7 +322,7 @@ struct PackDetailView: View {
                 Toggle(
                     "",
                     isOn: Binding(
-                        get: { isInstalled },
+                        get: { showsAsOn },
                         set: { handleToggle(to: $0) }
                     )
                 )
@@ -421,6 +424,16 @@ struct PackDetailView: View {
                     .symbolRenderingMode(.hierarchical)
             }
         }
+    }
+
+    /// A pack that runs this one decides whether its rules are on: Home Row
+    /// Navigation System turns Home Row Arrows off while it is in charge.
+    var showsAsOn: Bool {
+        Self.showsAsOn(isInstalled: isInstalled, isManaged: managingPackID != nil, rulesAreOn: liveAssociatedCollection?.isEnabled)
+    }
+
+    static func showsAsOn(isInstalled: Bool, isManaged: Bool, rulesAreOn: Bool?) -> Bool {
+        isManaged ? rulesAreOn ?? isInstalled : isInstalled
     }
 
     var displayName: String {

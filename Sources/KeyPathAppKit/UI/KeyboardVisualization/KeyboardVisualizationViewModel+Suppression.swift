@@ -49,7 +49,7 @@ extension KeyboardVisualizationViewModel {
         let shouldSuppress = tapHoldSuppressed || remapSuppressed || recentTapSuppressed
 
         if FeatureFlags.keyboardSuppressionDebugEnabled, shouldSuppress {
-            AppLogger.shared.debug(
+            AppLogger.shared.pressedKey(
                 """
                 🧯 [KeyboardViz] Suppressed keyCode=\(keyCode) source=\(source) \
                 tapHold=\(tapHoldSuppressed) remap=\(remapSuppressed) \

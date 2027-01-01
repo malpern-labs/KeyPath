@@ -31,7 +31,7 @@ struct CollectionEnable: AsyncParsableCommand, Sendable {
         let facade = operation.collections
 
         do {
-            guard let name = try await operation.packs.setCollection(
+            guard let change = try await operation.packs.setCollection(
                 nameOrId: nameOrId, enabled: true, resolving: resolution.resolution(globals.onConflict, context: ctx)
             ) else {
                 let candidates = await facade.loadRuleCollections().map(\.name)
@@ -40,8 +40,12 @@ struct CollectionEnable: AsyncParsableCommand, Sendable {
                 CLIOutput.writeError(error, context: ctx)
                 throw error.code.exitCode
             }
-            CLIOutput.write(["enabled": name], context: ctx) {
-                "Enabled '\(name)'"
+            struct Output: Encodable {
+                let enabled: String
+                let turnedOff: [String]
+            }
+            CLIOutput.write(Output(enabled: change.name, turnedOff: change.turnedOff), context: ctx) {
+                (["Enabled '\(change.name)'"] + change.turnedOff.map { "Turned off '\($0)'" }).joined(separator: "\n")
             }
         } catch {
             throw packFailure(error, context: ctx)

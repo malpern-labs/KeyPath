@@ -168,6 +168,8 @@ struct RuleAdd: AsyncParsableCommand, PreviewsChanges, Sendable {
             )
             CLIOutput.writeError(error, context: ctx)
             throw CLIExitCode.conflict.exitCode
+        } catch let refusal as LayerEdit.Refusal {
+            throw packFailure(refusal, context: ctx)
         } catch let collisionErr as CLICollectionConflictError {
             let error = CLIError.conflict(
                 collisionErr.description,

@@ -45,6 +45,15 @@ class KanataViewModel {
         manager.serviceLifecycleCoordinator.secureInputPause != nil
     }
 
+    /// The person turned remapping off, so a stopped runtime is not a fault.
+    var isTurnedOff: Bool {
+        manager.serviceLifecycleCoordinator.isTurnedOff
+    }
+
+    var isStarting: Bool {
+        manager.serviceLifecycleCoordinator.isStartingKanata
+    }
+
     /// Emergency stop state
     var emergencyStopActivated: Bool = false
 
@@ -56,6 +65,11 @@ class KanataViewModel {
     /// Counts edits that left the saved rules as they were. An editor that keeps its
     /// own copy of a choice reloads when this changes.
     private(set) var refusedEdits = 0
+
+    /// A control that moved at once goes back when its change is refused before it starts.
+    func resetRefusedControls() {
+        refusedEdits += 1
+    }
 
     var pendingRuleSetup: RuleSetupSession? {
         manager.pendingRuleSetup
@@ -449,6 +463,11 @@ class KanataViewModel {
 
     func stopKanata(reason: String = "User action") async -> Bool {
         await manager.stopKanata(reason: reason)
+    }
+
+    /// Stop because the person asked.
+    func turnOff(reason: String) async -> Bool {
+        await manager.turnOff(reason: reason)
     }
 
     /// Switch to a different layer via Kanata TCP command.

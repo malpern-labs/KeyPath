@@ -14,6 +14,8 @@ package actor RuleCollectionStore {
     private let catalog: RuleCollectionCatalog
 
     package struct LoadResult: Sendable {
+        /// Collections the file had no readable entry for, so nobody chose whether they are on.
+        package var notSaved: Set<UUID> = []
         package var collections: [RuleCollection]
         package var failedCollectionNames: [String]
         package var wasFullReset: Bool
@@ -116,16 +118,49 @@ package actor RuleCollectionStore {
     /// that answer replaces the person's rules. This refuses instead, and
     /// leaves the file as it is.
     package func loadCollectionsForEditing() throws -> [RuleCollection] {
-        guard fileManager.fileExists(atPath: fileURL.path) else { return catalog.defaultCollections() }
+        try snapshotForEditing().collections
+    }
+
+    /// The collections that are on, and those the file itself says are off. A built-in
+    /// default says nothing about one the file lacks. Only reads; a damaged file gives none.
+    package func collectionsWithASavedState() -> [RuleCollection] {
+        guard let (collections, data) = try? snapshotForEditing() else { return [] }
+        let saved = data.flatMap { try? decodeEveryCollection(from: HeldRules.split($0, hiding: catalog.hidden).shown) } ?? []
+        let savedIDs = Set(saved.map(\.id))
+        return collections.filter { $0.isEnabled || savedIDs.contains($0.id) }
+    }
+
+    private func currentData() throws -> Data? {
+        guard fileManager.fileExists(atPath: fileURL.path) else { return nil }
+        do { return try Data(contentsOf: fileURL) }
+        catch { throw RuleSourceUnreadableError(fileURL: fileURL, reason: error.localizedDescription) }
+    }
+
+    /// The collections to edit, and the exact file they came from.
+    func snapshotForEditing() throws -> (collections: [RuleCollection], data: Data?) {
+        guard let data = try currentData() else { return (catalog.defaultCollections(), nil) }
         do {
-            let data = try HeldRules.split(Data(contentsOf: fileURL), hiding: catalog.hidden).shown
-            return try decodeAllCollections(from: data)
+            return try (decodeAllCollections(from: HeldRules.split(data, hiding: catalog.hidden).shown), data)
         } catch {
             throw RuleSourceUnreadableError(fileURL: fileURL, reason: error.localizedDescription)
         }
     }
 
+    /// Saves a change only if the file is still the one it was made from.
+    func commit(_ edit: CollectionsFacade.CheckedEdit) throws {
+        guard try currentData() == edit.original else { throw RulesChangedDuringEditError() }
+        try fileManager.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try encodedCollections(edit.collections).write(to: fileURL, options: .atomic)
+    }
+
     package func loadCollectionsDetailed() -> LoadResult {
+        var saved: Set<UUID> = []
+        var result = loadCollections(readingIDsInto: &saved)
+        result.notSaved = Set(result.collections.map(\.id)).subtracting(saved)
+        return result
+    }
+
+    private func loadCollections(readingIDsInto saved: inout Set<UUID>) -> LoadResult {
         guard fileManager.fileExists(atPath: fileURL.path) else {
             return LoadResult(collections: catalog.defaultCollections(), failedCollectionNames: [], wasFullReset: false)
         }
@@ -141,28 +176,30 @@ package actor RuleCollectionStore {
         }
 
         // Fast path: try atomic decode of all collections
-        if let result = try? decodeAllCollections(from: data) {
+        if let decoded = try? decodeEveryCollection(from: data) {
+            saved = Set(decoded.map(\.id))
+            let result = upgradeAndMergeDefaults(decoded)
             return LoadResult(collections: result, failedCollectionNames: [], wasFullReset: false)
         }
 
         // Slow path: per-collection resilient decode
         AppLogger.shared.log("⚠️ [RuleCollectionStore] Atomic decode failed, trying per-collection recovery...")
         let backupPath = backupBeforeFallback()
-        var result = decodeCollectionsResiliently(from: data)
+        var result = decodeCollectionsResiliently(from: data, saved: &saved)
         result.backupPath = backupPath
         return result
     }
 
     private func decodeAllCollections(from data: Data) throws -> [RuleCollection] {
-        let collections: [RuleCollection] = if let versioned = try? decoder.decode(VersionedCollections.self, from: data) {
-            versioned.collections
-        } else {
-            try decoder.decode([RuleCollection].self, from: data)
-        }
-        return upgradeAndMergeDefaults(collections)
+        try upgradeAndMergeDefaults(decodeEveryCollection(from: data))
     }
 
-    private func decodeCollectionsResiliently(from data: Data) -> LoadResult {
+    private func decodeEveryCollection(from data: Data) throws -> [RuleCollection] {
+        if let versioned = try? decoder.decode(VersionedCollections.self, from: data) { return versioned.collections }
+        return try decoder.decode([RuleCollection].self, from: data)
+    }
+
+    private func decodeCollectionsResiliently(from data: Data, saved: inout Set<UUID>) -> LoadResult {
         var recovered: [RuleCollection] = []
         var failedNames: [String] = []
 
@@ -202,6 +239,7 @@ package actor RuleCollectionStore {
             }
         }
 
+        saved = Set(recovered.map(\.id))
         let upgraded = upgradeAndMergeDefaults(recovered)
         return LoadResult(collections: upgraded, failedCollectionNames: failedNames, wasFullReset: false)
     }
@@ -279,12 +317,6 @@ package actor RuleCollectionStore {
             AppLogger.shared.log("⚠️ [RuleCollectionStore] Failed to backup: \(error)")
             return nil
         }
-    }
-
-    package func saveCollections(_ collections: [RuleCollection]) throws {
-        let directory = fileURL.deletingLastPathComponent()
-        try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
-        try encodedCollections(collections).write(to: fileURL, options: .atomic)
     }
 
     /// A saved rule that this build leaves out stays in the file, for a build that has it.

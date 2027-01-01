@@ -30,6 +30,7 @@ final class StuckKeyRecoveryService {
     /// Minimum cooldown between surfaced incidents to avoid notification loops.
     private static let incidentCooldownSeconds: TimeInterval = 30
 
+    private let logger: AppLogger
     private var lastIncidentAt: Date?
     private var isCapturingIncident = false
 
@@ -45,6 +46,10 @@ final class StuckKeyRecoveryService {
     /// so a quiet Kanata says nothing and holding a key is just ordinary autorepeat.
     /// Unset means "assume running", which keeps the old behaviour.
     var runtimeIsRemapping: (@MainActor () -> Bool)?
+
+    init(logger: AppLogger = .shared) {
+        self.logger = logger
+    }
 
     /// Evaluate an AutorepeatMismatch correlation and surface an incident if the key is truly stuck.
     ///
@@ -76,8 +81,9 @@ final class StuckKeyRecoveryService {
         isCapturingIncident = true
 
         AppLogger.shared.errorUnlessQuietTest(
-            "🚨 [StuckKeyRecovery] Stuck key detected: \(correlation.key) repeating with kanata unresponsive for \(msSinceKanata)ms — capturing diagnostics for user repair"
+            "🚨 [StuckKeyRecovery] Stuck key detected: repeating with kanata unresponsive for \(msSinceKanata)ms — capturing diagnostics for user repair"
         )
+        logger.pressedKey("🚨 [StuckKeyRecovery] Stuck key: \(correlation.key)")
 
         Task { @MainActor [weak self] in
             guard let self else { return }
@@ -121,7 +127,8 @@ final class StuckKeyRecoveryService {
             correlation: correlation,
             tracker: tracker,
             lastIncidentDescription: lastIncidentDescription,
-            worker: sessionReportProvider?()
+            worker: sessionReportProvider?(),
+            namesKeys: logger.recordsPressedKeys
         )
 
         await Task.detached(priority: .utility) {
@@ -148,7 +155,9 @@ final class StuckKeyRecoveryService {
         var lines: [String] = []
         lines.append("=== Stuck Key Incident ===")
         lines.append("timestamp: \(timestamp)")
-        lines.append("stuck_key: \(snapshot.correlation.key) (keycode \(snapshot.correlation.keyCode))")
+        // A report names the keys that were down only while the user lets KeyPath log them.
+        lines.append("stuck_key: " + (snapshot.namesKeys
+                ? "\(snapshot.correlation.key) (keycode \(snapshot.correlation.keyCode))" : "not recorded (Debug Logging is off)"))
         lines.append("ms_since_any_kanata_event: \(snapshot.correlation.msSinceAnyKanataEvent ?? -1)")
         lines.append("same_key_gap_ms: \(snapshot.correlation.sameKeyGapMs.map(String.init) ?? "nil")")
         lines.append("previous_kanata_action: \(snapshot.correlation.previousKanataAction?.rawValue ?? "none")")
@@ -162,14 +171,14 @@ final class StuckKeyRecoveryService {
             lines.append("(none tracked)")
         } else {
             for held in snapshot.tracker.heldKeys {
-                lines.append("  \(held.key): held for \(held.heldDurationMs)ms")
+                lines.append("  \(snapshot.namesKeys ? held.key : "a key"): held for \(held.heldDurationMs)ms")
             }
         }
         lines.append("ms_since_last_key_event: \(snapshot.tracker.msSinceLastEvent.map(String.init) ?? "nil")")
         lines.append("session_id: \(snapshot.tracker.sessionID.map(String.init) ?? "none")")
         lines.append("")
 
-        lines.append(contentsOf: runtimeEvidenceLines(snapshot.worker))
+        lines.append(contentsOf: runtimeEvidenceLines(snapshot.worker, namesKeys: snapshot.namesKeys))
 
         // CPU starvation is the leading trigger for the VHID disconnects
         // behind stuck keys (MAL-57); record load so incidents can confirm or
@@ -195,7 +204,7 @@ final class StuckKeyRecoveryService {
     /// The session worker's last report attached to a snapshot, if it ever wrote one.
     typealias WorkerEvidence = (report: SessionRuntimeReport, current: Bool)?
 
-    nonisolated static func runtimeEvidenceLines(_ worker: WorkerEvidence) -> [String] {
+    nonisolated static func runtimeEvidenceLines(_ worker: WorkerEvidence, namesKeys: Bool) -> [String] {
         var lines: [String] = []
         lines.append("=== Session Worker ===")
         guard let worker else {
@@ -215,7 +224,9 @@ final class StuckKeyRecoveryService {
         lines.append("tap_active: \(report.tapActive)")
         lines.append("accessibility: \(report.accessibility) input_access: \(report.effectiveInputAccess)")
         lines.append("input_count: \(report.inputCount) output_count: \(report.outputCount)")
-        lines.append("held_output_usages: \(report.heldOutputUsages.isEmpty ? "none" : report.heldOutputUsages.map(String.init).joined(separator: ","))")
+        let held = report.heldOutputUsages
+        lines.append("held_output_usages: " + (held.isEmpty ? "none"
+                : namesKeys ? held.map(String.init).joined(separator: ",") : "\(held.count) held"))
         lines.append("managed_caps: \(report.managedCapsGeneration == nil ? "no" : "yes")")
         lines.append("")
         return lines
@@ -293,6 +304,7 @@ private struct DiagnosticSnapshotData: Sendable {
     let tracker: InvestigationReloadSnapshot
     let lastIncidentDescription: String
     let worker: StuckKeyRecoveryService.WorkerEvidence
+    let namesKeys: Bool
 }
 
 extension Notification.Name {

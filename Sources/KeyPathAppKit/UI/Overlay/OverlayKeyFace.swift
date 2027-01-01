@@ -202,7 +202,8 @@ struct OverlayKeyFace: Equatable {
 
         let isVisuallyUnmapped: Bool = {
             guard let info else { return true }
-            if info.isTransparent { return true }
+            // Not used on this layer, although the key still does something.
+            if info.isTransparent || info.isFromBase { return true }
             if info.isLayerSwitch { return false }
             if opensSomething { return false }
             if isNavIdentityMapping { return false }
@@ -224,7 +225,7 @@ struct OverlayKeyFace: Equatable {
             guard let info else { return false }
             // Bottom row modifiers look the same on every layer.
             if key.layoutRole == .narrowModifier { return false }
-            if info.isTransparent { return false }
+            if info.isTransparent || info.isFromBase { return false }
             if info.isLayerSwitch || opensSomething { return true }
             if let outputKey = info.outputKey {
                 return outputKey.lowercased() != inputKeyName

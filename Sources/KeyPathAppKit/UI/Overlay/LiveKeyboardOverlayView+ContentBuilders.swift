@@ -38,6 +38,8 @@ extension LiveKeyboardOverlayView {
                 isKanataConnected: viewModel.isKanataConnected,
                 healthIndicatorState: uiState.healthIndicatorState,
                 isPausedByMacOS: kanataViewModel?.isPausedByMacOS == true,
+                isTurnedOff: kanataViewModel?.isTurnedOff == true,
+                onTurnOn: { Task { _ = await kanataViewModel?.startKanata(reason: "Overlay turn on") } },
                 drawerButtonHighlighted: uiState.drawerButtonHighlighted,
                 layoutHasDrawerButtons: activeLayout.hasDrawerButtons,
                 onClose: { onClose?() },
@@ -68,13 +70,7 @@ extension LiveKeyboardOverlayView {
                 },
                 onDeleteLayer: { layerName in
                     Task {
-                        if viewModel.editingLayerName?.lowercased() == layerName.lowercased() {
-                            viewModel.selectEditingLayer("base")
-                        }
-                        if kanataViewModel?.currentLayerName.lowercased() == layerName.lowercased() {
-                            _ = await kanataViewModel?.changeLayer("base")
-                        }
-                        await kanataViewModel?.underlyingManager.rulesManager.removeLayer(layerName)
+                        layerDeletion = await kanataViewModel?.underlyingManager.rulesManager.layerDeletionPrompt(layerName)
                     }
                 }
             )

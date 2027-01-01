@@ -24,24 +24,21 @@ final class MapperConflictAndSaveTests: XCTestCase {
     @MainActor
     func testCanSave_NilOutputButHasApp_IsTrue() {
         let vm = MapperViewModel()
-        vm.outputSequence = nil
-        vm.selectedApp = AppLaunchInfo(name: "Safari", bundleIdentifier: "com.apple.Safari", icon: NSImage())
+        vm.output = .app(AppLaunchInfo(name: "Safari", bundleIdentifier: "com.apple.Safari", icon: NSImage()))
         XCTAssertTrue(vm.canSave)
     }
 
     @MainActor
     func testCanSave_NilOutputButHasSystemAction_IsTrue() {
         let vm = MapperViewModel()
-        vm.outputSequence = nil
-        vm.selectedSystemAction = SystemActionInfo(id: "spotlight", name: "Spotlight", sfSymbol: "magnifyingglass")
+        vm.output = .systemAction(SystemActionInfo(id: "spotlight", name: "Spotlight", sfSymbol: "magnifyingglass"))
         XCTAssertTrue(vm.canSave)
     }
 
     @MainActor
     func testCanSave_NilOutputButHasURL_IsTrue() {
         let vm = MapperViewModel()
-        vm.outputSequence = nil
-        vm.selectedURL = "https://github.com"
+        vm.output = .url("https://github.com")
         XCTAssertTrue(vm.canSave)
     }
 
@@ -74,14 +71,14 @@ final class MapperConflictAndSaveTests: XCTestCase {
     @MainActor
     func testIsIdentityMapping_WithApp_IsFalse() {
         let vm = MapperViewModel()
-        vm.selectedApp = AppLaunchInfo(name: "Safari", bundleIdentifier: "com.apple.Safari", icon: NSImage())
+        vm.output = .app(AppLaunchInfo(name: "Safari", bundleIdentifier: "com.apple.Safari", icon: NSImage()))
         XCTAssertFalse(vm.isIdentityKeystrokeMapping)
     }
 
     @MainActor
     func testIsIdentityMapping_WithSystemAction_IsFalse() {
         let vm = MapperViewModel()
-        vm.selectedSystemAction = SystemActionInfo(id: "spotlight", name: "Spotlight", sfSymbol: "magnifyingglass")
+        vm.output = .systemAction(SystemActionInfo(id: "spotlight", name: "Spotlight", sfSymbol: "magnifyingglass"))
         XCTAssertFalse(vm.isIdentityKeystrokeMapping)
     }
 
@@ -105,7 +102,7 @@ final class MapperConflictAndSaveTests: XCTestCase {
     @MainActor
     func testShiftedOutputBlocked_WithAppAction() {
         let vm = MapperViewModel()
-        vm.selectedApp = AppLaunchInfo(name: "Safari", bundleIdentifier: "com.apple.Safari", icon: NSImage())
+        vm.output = .app(AppLaunchInfo(name: "Safari", bundleIdentifier: "com.apple.Safari", icon: NSImage()))
         XCTAssertNotNil(vm.shiftedOutputBlockingReason)
         XCTAssertFalse(vm.canUseShiftedOutput)
     }
@@ -113,7 +110,7 @@ final class MapperConflictAndSaveTests: XCTestCase {
     @MainActor
     func testShiftedOutputBlocked_WithSystemAction() {
         let vm = MapperViewModel()
-        vm.selectedSystemAction = SystemActionInfo(id: "spotlight", name: "Spotlight", sfSymbol: "magnifyingglass")
+        vm.output = .systemAction(SystemActionInfo(id: "spotlight", name: "Spotlight", sfSymbol: "magnifyingglass"))
         XCTAssertNotNil(vm.shiftedOutputBlockingReason)
         XCTAssertFalse(vm.canUseShiftedOutput)
     }
@@ -121,7 +118,7 @@ final class MapperConflictAndSaveTests: XCTestCase {
     @MainActor
     func testShiftedOutputBlocked_WithURL() {
         let vm = MapperViewModel()
-        vm.selectedURL = "https://example.com"
+        vm.output = .url("https://example.com")
         XCTAssertNotNil(vm.shiftedOutputBlockingReason)
         XCTAssertFalse(vm.canUseShiftedOutput)
     }
@@ -257,7 +254,7 @@ final class MapperConflictAndSaveTests: XCTestCase {
     @MainActor
     func testSetInputFromKeyClick_ClearsAppWhenNil() {
         let vm = MapperViewModel()
-        vm.selectedApp = AppLaunchInfo(name: "Safari", bundleIdentifier: "com.apple.Safari", icon: NSImage())
+        vm.output = .app(AppLaunchInfo(name: "Safari", bundleIdentifier: "com.apple.Safari", icon: NSImage()))
         vm.setInputFromKeyClick(
             keyCode: 0,
             inputLabel: "A",

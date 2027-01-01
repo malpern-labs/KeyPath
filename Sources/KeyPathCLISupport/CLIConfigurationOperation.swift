@@ -22,8 +22,7 @@ public struct CLIConfigurationOperation: Sendable {
         CollectionsFacade(
             configDirectory: URL(fileURLWithPath: directory),
             gate: service.operationGate,
-            permit: permit,
-            installedPackTracker: installedPackTracker
+            permit: permit
         )
     }
 

@@ -84,7 +84,7 @@ extension LiveKeyboardOverlayController {
         Foundation.NotificationCenter.default.post(
             name: Foundation.Notification.Name.mapperDrawerKeySelected,
             object: nil,
-            userInfo: userInfo
+            userInfo: userInfo.merging([MapperDrawerSelectionRequest.isClick: true]) { $1 }
         )
     }
 
@@ -127,15 +127,27 @@ extension LiveKeyboardOverlayController {
     /// Only rules the user made, for this input, on this layer. Pack rules and
     /// other layers are excluded: Reset removes exactly what the key shows here.
     static func resettableRule(input: String, layer: String, in rules: [CustomRule]) -> CustomRule? {
-        rules.first {
-            $0.packSource == nil && $0.isForKey(input)
-                && $0.targetLayer.kanataName == layer.lowercased()
-        }
+        RuleBook(rules.filter { $0.packSource == nil }).rule(for: input, layer: RuleCollectionLayer(kanataName: layer))
     }
 
+    /// The name the on-screen keyboard uses for each key, by its Kanata name.
+    private static let overlayNames: [String: Set<String>] = {
+        var names: [String: Set<String>] = [:]
+        for code in UInt16(0) ... 127 {
+            let name = OverlayKeyboardView.keyCodeToKanataName(code).lowercased()
+            guard KanataKeyCodeMap.keyCode(for: name) == code else { continue }
+            names[KanataKeyConverter.identity(of: name), default: []].insert(name)
+        }
+        return names
+    }()
+
+    /// A rule can be saved under another name for its key, such as ret for enter.
     static func resettableInputs(in rules: [CustomRule], layer: String) -> Set<String> {
-        Set(rules.filter { $0.packSource == nil && $0.targetLayer.kanataName == layer.lowercased() }
-            .map { $0.input.lowercased() })
+        // Keys pressed together are not one key to reset, and converting them logs a warning.
+        Set(rules.filter {
+            $0.packSource == nil && $0.targetLayer.kanataName == layer.lowercased() && KanataKeyConverter.chordKeys(in: $0.input) == nil
+        }
+        .flatMap { overlayNames[KanataKeyConverter.identity(of: $0.input)] ?? [$0.input.lowercased()] })
     }
 
     func mapperSelection(key: PhysicalKey, layerInfo: LayerKeyInfo?) -> [String: Any] {
@@ -200,10 +212,28 @@ extension LiveKeyboardOverlayController {
 /// the mapper appears, or cleared when a visible mapper handles the selection.
 @MainActor
 enum MapperDrawerSelectionRequest {
+    /// Set when a key on the on-screen keyboard was clicked. Only that can answer "Press the key you want".
+    static let isClick = "isClick"
+
     static var pending: [String: Any]?
+
+    /// The selection for editing a saved rule. An input that is not one key has no key code.
+    static func editing(input: String, output: String, shiftedOutput: String? = nil, layer: RuleCollectionLayer? = nil) -> [String: Any] {
+        var selection: [String: Any] = ["inputKey": input, "outputKey": output]
+        selection["keyCode"] = KanataKeyCodeMap.keyCode(for: input)
+        selection["shiftedOutputKey"] = shiftedOutput
+        selection["layer"] = layer?.kanataName
+        return selection
+    }
 
     static func take() -> [String: Any]? {
         defer { pending = nil }
         return pending
+    }
+
+    /// The selection to show now, or nil when it has to wait until the editor is ready.
+    static func receive(_ selection: [AnyHashable: Any], isReady: Bool) -> [AnyHashable: Any]? {
+        pending = isReady ? nil : selection as? [String: Any]
+        return isReady ? selection : nil
     }
 }

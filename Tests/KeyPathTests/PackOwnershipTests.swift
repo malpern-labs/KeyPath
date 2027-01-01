@@ -1,4 +1,5 @@
 @testable import KeyPathAppKit
+@testable import KeyPathCLISupport
 import KeyPathRulesCore
 @preconcurrency import XCTest
 
@@ -164,38 +165,61 @@ final class PackOwnershipTests: XCTestCase {
         XCTAssertNil(after)
     }
 
-    // MARK: - CLI facade blocks managed collections
+    // MARK: - The commands refuse a collection that a pack manages
 
-    func testCollectionsFacadeBlocksEnableOnManagedCollection() async throws {
+    /// What `collection enable` and `collection disable` call.
+    private func setCollection(enabled: Bool, in directory: URL) async throws -> String? {
+        try await CLIConfigurationOperation.run(configDirectory: directory.path) {
+            try await $0.packs.setCollection(nameOrId: "Chord Groups", enabled: enabled)?.name
+        }
+    }
+
+    func testEnableCommandRefusesACollectionThatAPackManages() async throws {
         let record = InstalledPackRecord(
             packID: "com.keypath.pack.chord-groups",
             version: "1.0.0"
         )
         try await tracker.upsert(record)
 
-        let facade = CollectionsFacade(store: fixture.collections, installedPackTracker: tracker)
         do {
-            _ = try await facade.enableCollection(nameOrId: "Chord Groups")
+            _ = try await setCollection(enabled: true, in: fixture.directory)
             XCTFail("Should throw PackManagedCollectionError")
         } catch is PackManagedCollectionError {
             // expected
         }
     }
 
-    func testCollectionsFacadeBlocksDisableOnManagedCollection() async throws {
+    func testDisableCommandRefusesACollectionThatAPackManages() async throws {
         let record = InstalledPackRecord(
             packID: "com.keypath.pack.chord-groups",
             version: "1.0.0"
         )
         try await tracker.upsert(record)
 
-        let facade = CollectionsFacade(store: fixture.collections, installedPackTracker: tracker)
         do {
-            _ = try await facade.disableCollection(nameOrId: "Chord Groups")
+            _ = try await setCollection(enabled: false, in: fixture.directory)
             XCTFail("Should throw PackManagedCollectionError")
         } catch is PackManagedCollectionError {
             // expected
         }
+    }
+
+    /// `--on-conflict replace` says yes to every clash, so the command names what it turned off.
+    func testEnableCommandNamesEverythingItTurnsOff() async throws {
+        let other = try CLIStoreFixture()
+        defer { try? other.remove() }
+        try await other.collections.saveCollections([RuleCollection(
+            name: "Two keys", summary: "", category: .custom,
+            mappings: [KeyMapping(input: "q", action: .keystroke(key: "right")), KeyMapping(input: "w", action: .keystroke(key: "left"))],
+            isEnabled: false
+        )])
+        try await other.rules.saveRules(["q", "w"].map { CustomRule(title: "Rule \($0)", input: $0, action: .keystroke(key: "esc")) })
+
+        let change = try await CLIConfigurationOperation.run(configDirectory: other.directory.path) {
+            try await $0.packs.setCollection(nameOrId: "Two keys", enabled: true, resolving: .replaceClashes)
+        }
+
+        XCTAssertEqual(change, CLICollectionSwitch(name: "Two keys", turnedOff: ["Rule q", "Rule w"]))
     }
 
     func testPackOwnershipDoesNotLeakIntoAnotherFacade() async throws {
@@ -204,8 +228,7 @@ final class PackOwnershipTests: XCTestCase {
         let otherTracker = InstalledPackTracker(fileURL: other.directory.appendingPathComponent("installed-packs.json"))
         try await tracker.upsert(InstalledPackRecord(packID: "com.keypath.pack.chord-groups", version: "1.0.0"))
 
-        let otherFacade = CollectionsFacade(store: other.collections, installedPackTracker: otherTracker)
-        let enabled = try await otherFacade.enableCollection(nameOrId: "Chord Groups")
+        let enabled = try await setCollection(enabled: true, in: other.directory)
         XCTAssertNotNil(enabled)
         let otherPacks = await otherTracker.allInstalled()
         XCTAssertTrue(otherPacks.isEmpty)

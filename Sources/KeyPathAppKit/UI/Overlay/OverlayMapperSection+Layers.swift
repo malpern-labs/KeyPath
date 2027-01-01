@@ -96,20 +96,8 @@ extension OverlayMapperSection {
             return
         }
         if applyToAddedRow(KeyAction.activateLayer(name: layer).kanataOutput) { return }
-        viewModel.selectedLayerOutput = layer
-        viewModel.selectedApp = nil
-        viewModel.selectedSystemAction = nil
-        viewModel.selectedURL = nil
-        viewModel.clearShiftedOutput()
-        viewModel.outputLabel = "→ \(layer.capitalized)"
         isSystemActionPickerOpen = false
-
-        // Save the layer switch mapping
-        if let manager = kanataViewModel?.underlyingManager, viewModel.inputKeyCode != nil {
-            Task {
-                await saveLayerSwitchMapping(layer: layer, kanataManager: manager)
-            }
-        }
+        viewModel.choose(.layer(layer))
     }
 
     var currentHoldLegend: KeycapActionLegend? {
@@ -186,9 +174,10 @@ extension OverlayMapperSection {
               RuleCollectionLayer(kanataName: viewModel.currentLayer) == assignment.rule.targetLayer
         else { return }
 
-        viewModel.isSaving = true
+        viewModel.beginSaving()
+        viewModel.undoLastRemap = nil
         Task {
-            defer { viewModel.isSaving = false }
+            defer { viewModel.endSaving() }
             let result = await manager.rulesManager.saveHoldLayerRemap(assignment)
             manager.refreshRuleMappings()
             if let undo = result.undo {
@@ -208,30 +197,6 @@ extension OverlayMapperSection {
                 viewModel.statusMessage = String(localized: "Could not save Hold. Your current assignment was kept.")
                 viewModel.statusIsError = true
             }
-        }
-    }
-
-    /// Save a mapping that switches to a layer
-    func saveLayerSwitchMapping(layer: String, kanataManager: RuntimeCoordinator) async {
-        guard let inputSeq = viewModel.inputKeyCode else { return }
-
-        let inputKey = OverlayKeyboardView.keyCodeToKanataName(inputSeq)
-        let outputKanata = "(layer-switch \(layer))"
-
-        let source = RuleCollectionLayer(kanataName: viewModel.currentLayer)
-        var customRule = kanataManager.makeCustomRule(input: inputKey, output: outputKanata, layer: source)
-        customRule.notes = "Switch to \(layer) layer"
-        customRule.shiftedOutput = nil
-        viewModel.keepAddedBehavior(in: &customRule, kanataManager: kanataManager)
-
-        let success = await kanataManager.saveCustomRule(customRule, skipReload: false)
-        if success {
-            viewModel.statusMessage = String(localized: "✓ Saved")
-            SoundPlayer.shared.playSuccessSound()
-            AppLogger.shared.log("✅ [OverlayMapper] Saved layer switch: \(inputKey) → layer:\(layer)")
-        } else {
-            viewModel.statusMessage = String(localized: "Failed to save")
-            viewModel.statusIsError = true
         }
     }
 
@@ -290,13 +255,16 @@ extension OverlayMapperSection {
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
         panel.message = String(localized: "Choose an app to launch when this key is pressed")
+        // The list may close behind this window, which would end the change.
+        let change = viewModel.change
 
         if panel.runModal() == .OK, let url = panel.url {
             let displayName = url.deletingPathExtension().lastPathComponent
             let icon = NSWorkspace.shared.icon(forFile: url.path)
             icon.size = NSSize(width: 32, height: 32)
             let bundleId = Bundle(url: url)?.bundleIdentifier ?? url.lastPathComponent
-            selectKnownOutputApp(AppLaunchInfo(name: displayName, bundleIdentifier: bundleId, icon: icon))
+            let app = AppLaunchInfo(name: displayName, bundleIdentifier: bundleId, icon: icon)
+            if let change { finish(change, doing: app.kanataOutput) } else { selectKnownOutputApp(app) }
         }
     }
 
@@ -318,6 +286,30 @@ extension OverlayMapperSection {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(.vertical, 40)
+        } else if let kanataViewModel, kanataViewModel.isTurnedOff {
+            VStack(spacing: 10) {
+                Text("KeyPath is Off")
+                    .font(.subheadline.weight(.semibold))
+                Button("Turn On KeyPath") {
+                    Task { _ = await kanataViewModel.startKanata(reason: "Mapper turn on") }
+                }
+                .controlSize(.small)
+                .accessibilityIdentifier("overlay-mapper-turn-on")
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.vertical, 40)
+        } else if kanataViewModel?.isPausedByMacOS == true {
+            VStack(spacing: 10) {
+                Text("Paused by macOS")
+                    .font(.subheadline.weight(.semibold))
+                Text("macOS is protecting what you type")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.vertical, 40)
+            .accessibilityIdentifier("overlay-mapper-paused-by-macos")
         } else {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 8) {

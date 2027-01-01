@@ -174,7 +174,8 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
         preferencesTabOpener: @escaping (Notification.Name, [AnyHashable: Any]?) -> Void = { name, userInfo in
             openPreferencesTab(name, userInfo: userInfo)
         },
-        ruleQuestions: RuleQuestions? = nil
+        ruleQuestions: RuleQuestions? = nil,
+        appContextService: AppContextService = .shared
     ) {
         self.preferencesTabOpener = preferencesTabOpener
         AppLogger.shared.log("🏗️ [RuntimeCoordinator] init() called")
@@ -321,10 +322,13 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
         // Wire up ConfigReloadCoordinator callbacks
         configReloadCoordinator.onReloadSuccess = { [weak self] in
             self?.clearDiagnostics()
+            // Every reload passes here, so nothing that reloads has to remember it. The engine's own
+            // news, below, also covers a reload that finished after its reply timed out.
+            Task { await appContextService.engineDidReload() }
         }
         configReloadCoordinator.configurationOperationGate = configurationService.operationGate
         configReloadCoordinator.onDeferredReloadSuccess = {
-            await AppContextService.shared.reloadMappings(afterRuntimeReload: true)
+            await appContextService.reloadMappings()
         }
 
         // Recording pause uses the same session owner; no process-wide termination.
@@ -345,6 +349,9 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
                 return ReloadResult(success: false, response: nil, errorMessage: "Runtime coordinator unavailable", disposition: .failed)
             }
             return await applyPersistedRuleChanges()
+        }
+        ruleCollectionsManager.onEngineReloaded = {
+            Task { await appContextService.engineDidReload() }
         }
         ruleCollectionsManager.onLayerChanged = { [weak self] layerName in
             self?.currentLayerName = layerName
@@ -472,7 +479,7 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
             return false
         }
 
-        let result = await client.changeLayer(layerName)
+        let result = await ruleCollectionsManager.switchLayer(to: layerName) { await client.changeLayer($0) }
         await client.cancelInflightAndCloseConnection()
 
         switch result {
@@ -646,52 +653,10 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
     }
 
     func resetToDefaultConfig() async throws {
-        // IMPORTANT: Reset should ALWAYS work - it's a recovery mechanism for broken configs
-        // Intentionally bypass validation here: force-write a known-good default config (enforced by tests)
-        AppLogger.shared.log(
-            "🔄 [Reset] Forcing reset to default config (no validation - recovery mode)"
-        )
-
-        // Create a safety backup of the current config (if valid) before resetting
-        let backupCreated = configBackupManager.createPreEditBackup(generationPreferences: RuleBackupPreferences(defaults: ruleCollectionsManager.preferencesService.persistenceDefaults))
-        if backupCreated {
-            AppLogger.shared.log("💾 [Reset] Safety backup created before default reset")
-        } else {
-            AppLogger.shared.log("⚠️ [Reset] No safety backup created (missing/invalid existing config)")
-        }
-
-        // Get ALL collections from catalog, then disable everything except macOS Function Keys
-        // This ensures the UI shows all collections with correct enabled/disabled state after reset
-        let catalog = RuleCollectionCatalog()
-        let allCollections = catalog.defaultCollections().map { collection -> RuleCollection in
-            var modified = collection
-            // Only enable macOS Function Keys - everything else is OFF
-            modified.isEnabled = (collection.id == RuleCollectionIdentifier.macFunctionKeys)
-            return modified
-        }
-
-        // Generate config from only enabled collections (just macOS Function Keys)
-        let enabledCollections = allCollections.filter(\.isEnabled)
-        let defaultConfig = KanataConfiguration.generateFromCollections(enabledCollections)
-        let configURL = URL(fileURLWithPath: configPath)
-
-        // Ensure config directory exists
-        let configDir = URL(fileURLWithPath: configDirectory)
-        try Foundation.FileManager().createDirectory(at: configDir, withIntermediateDirectories: true)
-
-        // Write the default config (unconditionally)
-        try defaultConfig.write(to: configURL, atomically: true, encoding: .utf8)
-
-        AppLogger.shared.log("💾 [Config] Reset to default configuration (macOS Function Keys only)")
-
-        // Update the stores with ALL collections (so UI shows correct enabled/disabled state)
-        try await RuleCollectionStore.shared.saveCollections(allCollections)
-        try await CustomRulesStore.shared.saveRules([]) // Clear custom rules
-
-        // Re-bootstrap the manager to pick up the changes
-        await ruleCollectionsManager.bootstrap()
-
-        AppLogger.shared.log("🔄 [Reset] Updated stores and manager properties to match default state")
+        // Reset must always work: it is the way out of a broken configuration, so it skips validation.
+        AppLogger.shared.log("🔄 [Reset] Forcing reset to default config (no validation - recovery mode)")
+        try await ruleCollectionsManager.resetToDefaults()
+        AppLogger.shared.log("🔄 [Reset] Saved the defaults and reloaded the rules")
 
         // Skip TCP/service operations in test environment to avoid timeouts
         guard !TestEnvironment.isRunningTests else {
@@ -897,6 +862,16 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
         await serviceLifecycleCoordinator.stopKanata(reason: reason)
     }
 
+    public var isTurnedOff: Bool {
+        serviceLifecycleCoordinator.isTurnedOff
+    }
+
+    /// Stop because the person asked. Use `stopKanata` to pause, update or quit.
+    @discardableResult
+    public func turnOff(reason: String) async -> Bool {
+        await serviceLifecycleCoordinator.turnOff(reason: reason)
+    }
+
     @discardableResult
     public func restartKanata(reason: String = "Manual restart") async -> Bool {
         await serviceLifecycleCoordinator.restartKanata(reason: reason)
@@ -1003,7 +978,7 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
         _ mutate: @escaping @MainActor @Sendable (inout [AppKeymap]) throws -> Void
     ) async throws {
         let result = await saveCoordinator.saveAppKeymaps(store: store, mutate: mutate, runtimeDidApply: {
-            await AppContextService.shared.reloadMappings(afterRuntimeReload: true)
+            await AppContextService.shared.reloadMappings()
         }) { [weak self] in
             guard let self else {
                 return ReloadResult(success: false, response: nil, errorMessage: "Coordinator deallocated", disposition: .failed)
@@ -1036,7 +1011,7 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
             return .failure(KeyPathError.configuration(.loadFailed(reason: String(localized: "This editor is not connected to the requested configuration file."))))
         }
         let result = await saveCoordinator.editConfiguration(transform: transform, runtimeDidApply: {
-            await AppContextService.shared.reloadMappings(afterRuntimeReload: true)
+            await AppContextService.shared.reloadMappings()
         }) { [weak self] in
             guard let self else { return ReloadResult(success: false, response: nil, errorMessage: "Coordinator unavailable", disposition: .failed) }
             return await triggerConfigReload()
@@ -1054,7 +1029,7 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
 
         let result = await saveCoordinator.saveGeneratedConfig(
             content: configContent,
-            runtimeDidApply: { await AppContextService.shared.reloadMappings(afterRuntimeReload: true) },
+            runtimeDidApply: { await AppContextService.shared.reloadMappings() },
             reloadHandler: { [weak self] in
                 guard let self else {
                     return ReloadResult(success: false, response: nil, errorMessage: "Coordinator deallocated", disposition: .failed)

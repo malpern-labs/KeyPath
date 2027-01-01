@@ -131,68 +131,12 @@ extension KeyboardVisualizationViewModel {
         rebuildLayerMapping()
     }
 
-    /// Apply app-specific overrides to the layer key map.
-    /// Returns a new map with overrides applied for the current app.
-    func applyAppSpecificOverrides(to baseMap: [UInt16: LayerKeyInfo]) async -> [UInt16: LayerKeyInfo] {
-        guard let bundleId = currentAppBundleId else { return baseMap }
-
-        // Load app keymaps
-        let keymaps = await AppKeymapStore.shared.loadKeymaps()
-
-        // Find the keymap for the current app
-        guard let appKeymap = keymaps.first(where: {
-            $0.mapping.bundleIdentifier == bundleId && $0.mapping.isEnabled
-        }) else {
-            return baseMap
-        }
-
-        // Apply overrides
-        var modifiedMap = baseMap
-        for override in appKeymap.overrides {
-            // Find the keyCode for this input key
-            guard let keyCode = Self.kanataNameToKeyCode(override.inputKey) else {
-                // From the app keymap, not a key press.
-                AppLogger.shared.debug("⚠️ [KeyboardViz] Unknown key for override: \(override.inputKey)")
-                continue
-            }
-
-            // Create a new LayerKeyInfo with the override output
-            let outputStr = override.action.outputString
-            let displayLabel = formatOutputForDisplay(outputStr)
-            let newInfo = LayerKeyInfo.mapped(
-                displayLabel: displayLabel,
-                outputKey: outputStr,
-                outputKeyCode: Self.kanataNameToKeyCode(outputStr)
-            )
-
-            modifiedMap[keyCode] = newInfo
-            // From the app keymap, not a key press.
-            AppLogger.shared.info("🔄 [KeyboardViz] Applied app override: \(override.inputKey) → \(outputStr) (keyCode \(keyCode))")
-        }
-
-        return modifiedMap
-    }
-
-    /// Format an output action for display on the keycap
-    func formatOutputForDisplay(_ output: String) -> String {
-        // Simple case: single key name
-        let trimmed = output.trimmingCharacters(in: .whitespaces)
-
-        // If it's a single letter, uppercase it
-        if trimmed.count == 1 {
-            return trimmed.uppercased()
-        }
-
-        // For complex actions, show abbreviated form
-        if trimmed.hasPrefix("(") {
-            // Extract action type for common macros
-            if trimmed.contains("macro") { return "⌘M" }
-            if trimmed.contains("tap-hold") { return "⇥" }
-            return "..."
-        }
-
-        // For known key names, uppercase them
-        return trimmed.uppercased()
+    /// The rules for the app in front, or none.
+    func currentAppOverrides() async -> [AppKeyOverride] {
+        guard let currentAppBundleId else { return [] }
+        return await AppKeymapStore.shared.loadKeymaps().first {
+            $0.mapping.bundleIdentifier == currentAppBundleId && $0.mapping.isEnabled
+        }?.overrides ?? []
     }
 
     /// Handle one-shot modifier activation
@@ -204,13 +148,13 @@ extension KeyboardVisualizationViewModel {
         for mod in mods {
             activeOneShotModifiers.insert(mod)
         }
-        AppLogger.shared.debug("⚡ [KeyboardViz] One-shot activated: \(modifiers) → active: \(activeOneShotModifiers)")
+        AppLogger.shared.pressedKey("⚡ [KeyboardViz] One-shot activated: \(modifiers) → active: \(activeOneShotModifiers)")
     }
 
     /// Clear one-shot modifiers (called after next key press)
     func clearOneShotModifiers() {
         guard !activeOneShotModifiers.isEmpty else { return }
-        AppLogger.shared.debug("⚡ [KeyboardViz] Clearing one-shot modifiers: \(activeOneShotModifiers)")
+        AppLogger.shared.pressedKey("⚡ [KeyboardViz] Clearing one-shot modifiers: \(activeOneShotModifiers)")
         activeOneShotModifiers.removeAll()
     }
 
@@ -228,8 +172,7 @@ extension KeyboardVisualizationViewModel {
                 return
             }
 
-            // From the config's icon message, not a key press.
-            AppLogger.shared.info("🎨 [KeyboardViz] Associating icon '\(iconName)' with key \(keyCode)")
+            AppLogger.shared.pressedKey("🎨 [KeyboardViz] Associating icon '\(iconName)' with key \(keyCode)")
 
             // Cancel any existing clear task for this key
             iconClearTasks[keyCode]?.cancel()
@@ -242,8 +185,7 @@ extension KeyboardVisualizationViewModel {
                 try? await Task.sleep(for: .seconds(2))
                 self?.customIcons.removeValue(forKey: keyCode)
                 self?.iconClearTasks.removeValue(forKey: keyCode)
-                // An icon timer, not a key press.
-                AppLogger.shared.debug("🎨 [KeyboardViz] Cleared icon for key \(keyCode)")
+                AppLogger.shared.pressedKey("🎨 [KeyboardViz] Cleared icon for key \(keyCode)")
             }
 
             return
@@ -377,7 +319,7 @@ extension KeyboardVisualizationViewModel {
 
                 AppLogger.shared.pressedKey("👆 [KeyboardViz] Tap activated: \(key) -> \(action)")
             } else {
-                AppLogger.shared.debug("👆 [KeyboardViz] Unknown output key name: \(action)")
+                AppLogger.shared.pressedKey("👆 [KeyboardViz] Unknown output key name: \(action)")
             }
         } else {
             AppLogger.shared.pressedKey("👆 [KeyboardViz] Tap activated with empty action: \(key)")

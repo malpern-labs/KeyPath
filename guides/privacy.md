@@ -19,7 +19,7 @@ KeyPath needs deep access to your Mac to do its job. We know that's a lot to ask
 - **No transmitted telemetry.** KeyPath does not upload analytics, usage metrics, or crash reports. Optional Activity Insights keeps keyboard usage statistics locally.
 - **App updates.** Once a day KeyPath asks GitHub whether a new version exists, and by default installs it when you quit. The request carries no keyboard data or system profile. Turn either off in **Settings → General → Updates**.
 - **Offline Help.** Guides, styles and images are included in the app. Opening a guide can quietly check GitHub Pages for compatible Help content updates; no keyboard data or logs are sent.
-- **Local keyboard data.** Rule and macro recording captures keys you choose to record, and the recent-keypress view keeps a limited history in memory. Diagnostic logs can include key names, including in release builds. KeyPath does not upload this keyboard data or these logs.
+- **Local keyboard data.** Rule and macro recording captures keys you choose to record, and the recent-keypress view keeps a limited history in memory. Diagnostic logs can name keys from your rules, and the layers and actions your keys trigger. They include the keys you press only while you have **Debug Logging** on, in **Settings → Advanced → Logs & Diagnostics → Details…**; it is off until you turn it on. KeyPath does not upload this keyboard data or these logs.
 - **Open source.** Every claim on this page is verifiable in [the source code](https://github.com/malpern-labs/KeyPath).
 - **Everything stays on your Mac.** Configuration and logs are local files you own and control.
 
@@ -45,7 +45,7 @@ To understand the permissions, it helps to see how keystrokes flow through the s
                     appear in local logs.
 ```
 
-The remapping engine sits between your keyboard and your apps, transforming keys according to your rules. Recording and recent-keypress views also use key events locally, and diagnostic logs can contain key names. Review logs before sharing them.
+The remapping engine sits between your keyboard and your apps, transforming keys according to your rules. Recording and recent-keypress views also use key events locally, and diagnostic logs can contain key names. With Debug Logging on, they can show what you typed. Review logs before sharing them.
 
 ---
 
@@ -196,7 +196,7 @@ Keyboard usage analytics are available in **Activity Insights**, a built-in plug
 | Telemetry | No uploads; optional local Insights | None | None |
 | Open source | Yes (MIT) | Yes (Public Domain) | Yes (GPL) |
 | Network access | Help content refresh; daily update check (can be turned off) | Optional updates | None |
-| Keystroke logging | Key names can appear in local diagnostics | No | No |
+| Keystroke logging | Only if you turn on Debug Logging; stays on your Mac | No | No |
 
 ---
 

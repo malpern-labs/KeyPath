@@ -32,7 +32,7 @@ extension OverlayMapperSection {
     func appMappingIcon(for appKeymap: AppKeymap, inputKey: String) -> some View {
         let bundleId = appKeymap.mapping.bundleIdentifier
         let displayName = appKeymap.mapping.displayName
-        let mapping = appKeymap.overrides.first { $0.inputKey.lowercased() == inputKey.lowercased() }
+        let mapping = appKeymap.overrides.first { $0.isForKey(inputKey) }
         let output = mapping?.action.displayName ?? "?"
         let tooltip = "\(displayName): \(inputKey) → \(output)"
 
@@ -65,20 +65,7 @@ extension OverlayMapperSection {
         let icon = AppIconResolver.icon(forBundleIdentifier: bundleId)
             ?? NSImage(systemSymbolName: "app.fill", accessibilityDescription: displayName)!
 
-        // Create AppConditionInfo and set on view model
-        viewModel.selectedAppCondition = AppConditionInfo(
-            bundleIdentifier: bundleId,
-            displayName: displayName,
-            icon: icon
-        )
-
-        // Find the override for this input key and update output display
-        if let keyCode = viewModel.inputKeyCode {
-            let inputKey = OverlayKeyboardView.keyCodeToKanataName(keyCode)
-            if let override = appKeymap.overrides.first(where: { $0.inputKey.lowercased() == inputKey.lowercased() }) {
-                viewModel.outputLabel = KeyDisplayFormatter.format(override.action.displayName)
-            }
-        }
+        viewModel.limit(to: AppConditionInfo(bundleIdentifier: bundleId, displayName: displayName, icon: icon))
     }
 
     var behaviorSectionHeader: some View {
@@ -201,8 +188,7 @@ extension OverlayMapperSection {
     var everywhereOption: some View {
         let isSelected = viewModel.selectedAppCondition == nil && viewModel.selectedDeviceCondition == nil
         return Button {
-            viewModel.selectedAppCondition = nil
-            viewModel.selectedDeviceCondition = nil
+            viewModel.limit(to: nil)
             isAppConditionPickerOpen = false
         } label: {
             HStack(spacing: 10) {
@@ -281,11 +267,10 @@ extension OverlayMapperSection {
 
     /// Clear all behavior slots for the current key (tap, hold, combo)
     func clearAllBehaviorsForCurrentKey() {
-        // Clear tap (remove any app/system/URL mapping)
+        // Hold and the rest go with the rule for every app. An app's rule has none of its own.
+        let isForEveryApp = viewModel.selectedAppCondition == nil
         viewModel.revertToKeystroke()
-
-        // Clear all advanced behaviors (hold, multi-tap, timing, etc.)
-        viewModel.advancedBehavior.reset()
+        if isForEveryApp { viewModel.advancedBehavior.reset() }
 
         // Update UI state
         updateConfiguredBehaviorSlots()
@@ -340,7 +325,7 @@ extension OverlayMapperSection {
             let icon = NSWorkspace.shared.icon(forFile: url.path)
             let bundleId = Bundle(url: url)?.bundleIdentifier ?? url.lastPathComponent
             DispatchQueue.main.async {
-                vm.selectedAppCondition = AppConditionInfo(bundleIdentifier: bundleId, displayName: displayName, icon: icon)
+                vm.limit(to: AppConditionInfo(bundleIdentifier: bundleId, displayName: displayName, icon: icon))
             }
         }
     }
@@ -414,9 +399,7 @@ extension OverlayMapperSection {
         var slots: Set<BehaviorSlot> = []
 
         // Check tap slot
-        let tapHasAction = viewModel.selectedApp != nil ||
-            viewModel.selectedSystemAction != nil ||
-            viewModel.selectedURL != nil ||
+        let tapHasAction = viewModel.output.action != nil ||
             viewModel.outputLabel.lowercased() != viewModel.inputLabel.lowercased() ||
             hasMultiTapConfigured
         if tapHasAction {
@@ -548,7 +531,7 @@ extension OverlayMapperSection {
 
     var allKeyboardsOption: some View {
         Button {
-            viewModel.selectedDeviceCondition = nil
+            viewModel.limit(toKeyboard: nil)
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: "globe")
@@ -576,11 +559,11 @@ extension OverlayMapperSection {
     func deviceOption(for device: ConnectedDevice) -> some View {
         let isSelected = viewModel.selectedDeviceCondition?.deviceHash == device.hash
         return Button {
-            viewModel.selectedDeviceCondition = DeviceConditionInfo(
+            viewModel.limit(toKeyboard: DeviceConditionInfo(
                 deviceHash: device.hash,
                 displayName: device.displayName,
                 sfSymbolName: device.sfSymbolName
-            )
+            ))
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: device.sfSymbolName)

@@ -149,6 +149,18 @@ public actor InstalledPackTracker {
                                         records: updated, writeFile: writeFile)
     }
 
+    /// Reset turns every rule off, so no pack that owns rules stays installed: the
+    /// next launch would turn its rules back on. Visual packs own no rules and stay,
+    /// as do packs only another build knows: this one cannot tell what they own.
+    package func prepareReset() throws -> PreparedRecordUpdate {
+        let before = try? Data(contentsOf: fileURL)
+        let previous = (try? decodeRecords(before)) ?? [:]
+        let kept = previous.filter { PackRegistry.pack(id: $0.key)?.visualOnly ?? true }
+        return try PreparedRecordUpdate(tracker: self, fileURL: fileURL, before: before,
+                                        contents: encodedRecords(kept), previousRecords: previous,
+                                        records: kept, writeFile: writeFile)
+    }
+
     package func publishCommittedUpdate(_ update: PreparedRecordUpdate) async {
         lastReadableRecords = update.records
         await postChangeNotification()
@@ -170,6 +182,31 @@ public actor InstalledPackTracker {
     public func isInstalled(packID: String) async -> Bool {
         let records = readSnapshot()
         return records[packID] != nil
+    }
+
+    /// Every pack that is on. A pack with a record is on unless its own rules are saved as off.
+    /// A pack without one is on when its rules are. Only reads, from the files beside the records.
+    package func packsOn() async -> Set<String> {
+        let store = RuleCollectionStore(fileURL: fileURL.deletingLastPathComponent().appendingPathComponent("RuleCollections.json"))
+        let collections = await store.collectionsWithASavedState()
+        let recorded = Set(readSnapshot().keys)
+        let installed = recorded.compactMap(PackRegistry.pack(id:))
+        let off = Set(installed.filter { pack in
+            collections.contains { $0.id == pack.associatedCollectionID && !$0.isEnabled }
+        }.map(\.id))
+        return recorded.subtracting(off).union(PackRegistry.starterKit.filter {
+            Self.isOn($0, byItsRulesIn: collections, installed: installed)
+        }.map(\.id))
+    }
+
+    /// Someone can turn a pack's rules on without the pack, in Rules for example. The pack
+    /// is then on too, unless another pack that is on manages those rules.
+    package static func isOn(_ pack: Pack, byItsRulesIn collections: [RuleCollection], installed: [Pack]) -> Bool {
+        guard let own = pack.associatedCollectionID,
+              PackDependencyChecker.overlappingSystemPacks(for: pack, installed: installed).isEmpty,
+              !installed.contains(where: { $0.id != pack.id && $0.associatedCollectionID != own && $0.managedCollectionIDs.contains(own) })
+        else { return false }
+        return collections.contains { $0.id == own && $0.isEnabled }
     }
 
     /// Return the record for a specific pack, or nil if not installed.

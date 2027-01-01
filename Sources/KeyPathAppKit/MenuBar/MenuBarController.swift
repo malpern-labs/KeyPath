@@ -83,13 +83,13 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         Task { @MainActor [weak self] in
             var lastState: MainAppStateController.ValidationState?
             var lastIssueCount: Int?
-            var lastPaused: Bool?
+            var lastStopReason: [Bool]?
             while let self, !Task.isCancelled {
                 let state = appStateController.validationState
                 let issueCount = appStateController.issues.count
-                let paused = pausedByMacOS
-                if state != lastState || issueCount != lastIssueCount || paused != lastPaused {
-                    lastPaused = paused
+                let stopReason = [turnedOff, pausedByMacOS]
+                if state != lastState || issueCount != lastIssueCount || stopReason != lastStopReason {
+                    lastStopReason = stopReason
                     lastState = state
                     lastIssueCount = issueCount
                     updateStatusIcon()
@@ -146,14 +146,19 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     // MARK: - Dynamic Icon Updates
 
     enum Status: Equatable {
-        case running, pausedByMacOS, needsSetup
+        case running, turnedOff, pausedByMacOS, needsSetup
 
-        /// Secure Input stops the session on purpose, so the health checks also
-        /// report a stopped runtime. That is a wait, not a setup problem.
-        static func resolve(pausedByMacOS: Bool, healthy: Bool) -> Status {
+        /// The person, or Secure Input, stops the session on purpose, so the health checks
+        /// also report a stopped runtime. Neither is a setup problem.
+        static func resolve(turnedOff: Bool, pausedByMacOS: Bool, healthy: Bool) -> Status {
+            if turnedOff { return .turnedOff }
             if pausedByMacOS { return .pausedByMacOS }
             return healthy ? .running : .needsSetup
         }
+    }
+
+    private var turnedOff: Bool {
+        lifecycle?.isTurnedOff == true
     }
 
     private var pausedByMacOS: Bool {
@@ -162,11 +167,17 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     private func updateStatusIcon() {
         guard let button = statusItem.button else { return }
-        let status = Status.resolve(pausedByMacOS: pausedByMacOS, healthy: appStateController?.menuBarSystemHealthy != false)
-        setButtonSymbol(status == .pausedByMacOS ? "pause.circle" : "keyboard")
+        let status = Status.resolve(turnedOff: turnedOff, pausedByMacOS: pausedByMacOS, healthy: appStateController?.menuBarSystemHealthy != false)
+        let symbol = switch status {
+        case .turnedOff: "power.circle"
+        case .pausedByMacOS: "pause.circle"
+        case .running, .needsSetup: "keyboard"
+        }
+        setButtonSymbol(symbol)
         button.alphaValue = status == .needsSetup ? 0.5 : 1.0
         button.toolTip = switch status {
         case .running: String(localized: "KeyPath - Running")
+        case .turnedOff: String(localized: "KeyPath is Off")
         case .pausedByMacOS: String(localized: "KeyPath - Paused by macOS")
         case .needsSetup: String(localized: "KeyPath - Needs Setup")
         }
@@ -199,24 +210,35 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         let isHealthy = appStateController?.menuBarSystemHealthy ?? true
         let issues = appStateController?.issues ?? []
 
-        switch Status.resolve(pausedByMacOS: pausedByMacOS, healthy: isHealthy && issues.isEmpty) {
-        case .running: buildHealthyMenu(paused: false)
-        case .pausedByMacOS: buildHealthyMenu(paused: true)
+        let status = Status.resolve(turnedOff: turnedOff, pausedByMacOS: pausedByMacOS, healthy: isHealthy && issues.isEmpty)
+        switch status {
+        case .running, .turnedOff, .pausedByMacOS: buildHealthyMenu(status)
         case .needsSetup: buildUnhealthyMenu(issues: issues)
         }
     }
 
-    private func buildHealthyMenu(paused: Bool) {
+    private func buildHealthyMenu(_ status: Status) {
+        let title = switch status {
+        case .turnedOff: String(localized: "KeyPath is Off")
+        case .pausedByMacOS: String(localized: "Paused by macOS")
+        case .running, .needsSetup: String(localized: "KeyPath Running")
+        }
         // Status header
         let statusMenuItem = NSMenuItem(
-            title: paused ? String(localized: "Paused by macOS") : String(localized: "KeyPath Running"),
+            title: title,
             action: #selector(handleStatusClick),
             keyEquivalent: ""
         )
         statusMenuItem.target = self
-        statusMenuItem.image = createStatusDot(color: paused ? .systemGray : .systemGreen)
+        statusMenuItem.image = createStatusDot(color: status == .running ? .systemGreen : .systemGray)
         menu.addItem(statusMenuItem)
-        if paused {
+        if status == .turnedOff {
+            let turnOn = NSMenuItem(title: String(localized: "Turn On KeyPath"), action: #selector(handleTurnOn), keyEquivalent: "")
+            turnOn.target = self
+            turnOn.image = NSImage(systemSymbolName: "power", accessibilityDescription: nil)
+            turnOn.setAccessibilityIdentifier("menubar-turn-on")
+            menu.addItem(turnOn)
+        } else if status == .pausedByMacOS {
             let reason = NSMenuItem(title: String(localized: "macOS is protecting what you type"), action: nil, keyEquivalent: "")
             reason.isEnabled = false
             reason.indentationLevel = 1
@@ -490,6 +512,11 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     @objc
     private func handleStatusClick() {
         bringToFrontHandler()
+    }
+
+    @objc
+    private func handleTurnOn() {
+        Task { await lifecycle?.startKanata(reason: "Menu bar turn on") }
     }
 
     @objc

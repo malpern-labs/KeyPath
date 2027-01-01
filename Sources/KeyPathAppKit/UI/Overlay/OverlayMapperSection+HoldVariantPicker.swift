@@ -60,11 +60,7 @@ extension OverlayMapperSection {
                         .font(.caption)
                         .onSubmit {
                             // Auto-save when custom keys are entered
-                            if let manager = kanataViewModel?.underlyingManager, viewModel.inputKeyCode != nil {
-                                Task {
-                                    await viewModel.save(kanataManager: manager)
-                                }
-                            }
+                            if viewModel.inputKeyCode != nil { viewModel.saveNow() }
                         }
                 }
                 .padding(.horizontal, 12)
@@ -87,11 +83,7 @@ extension OverlayMapperSection {
                 viewModel.holdBehavior = variant.toBehaviorType
             }
             // Auto-save when variant changes
-            if let manager = kanataViewModel?.underlyingManager, viewModel.inputKeyCode != nil {
-                Task {
-                    await viewModel.save(kanataManager: manager)
-                }
-            }
+            if viewModel.inputKeyCode != nil { viewModel.saveNow() }
             // Close popover unless switching to Custom (need to show text field)
             if variant != .custom {
                 isHoldVariantPopoverOpen = false

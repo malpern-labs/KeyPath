@@ -44,7 +44,10 @@ final class CLISetupTests: XCTestCase {
         let suite = "AppSettings-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let preferences = PreferencesService(leaderDefaults: defaults, defaults: defaults, notificationCenter: NotificationCenter())
+        let preferences = PreferencesService(
+            leaderDefaults: defaults, defaults: defaults, notificationCenter: NotificationCenter(),
+            logger: AppLogger(enableConsoleLogging: false)
+        )
         var (login, shortcuts, scripts) = (false, true, true)
         @MainActor final class Saves { var work = true }
         let saves = Saves()
@@ -60,8 +63,9 @@ final class CLISetupTests: XCTestCase {
             applyKeymap: { _, _ in saves.work }
         ))
 
+        // Only the person at the Mac can start logging their key presses; anyone can stop it.
         // These act on the real updater or on shared flags, so only their listing is checked.
-        let readOnlyHere: Set = ["check-for-updates", "install-updates", "update-channel", "learning-tips", "scripts"]
+        let readOnlyHere: Set = ["check-for-updates", "install-updates", "update-channel", "learning-tips", "scripts", "debug-logging"]
         for setting in settings.list() {
             let range = setting.choices.first.flatMap { choice -> [String]? in
                 let ends = choice.split(separator: "-").map(String.init)
@@ -83,6 +87,11 @@ final class CLISetupTests: XCTestCase {
         _ = try await settings.set("scripts", to: "off")
         XCTAssertFalse(scripts)
         await refused { _ = try await settings.set("scripts", to: "on") }
+        await refused { _ = try await settings.set("debug-logging", to: "on") }
+        XCTAssertFalse(preferences.debugLogging)
+        preferences.debugLogging = true
+        _ = try await settings.set("debug-logging", to: "off")
+        XCTAssertFalse(preferences.debugLogging)
         await refused { _ = try await settings.set("no-such-setting", to: "on") }
         saves.work = false
         for change in [("leader-hold-delay", "450"), ("leader-keeps-navigation", "while-held"), ("letter-layout", LogicalKeymap.all[0].id)] {
@@ -207,6 +216,11 @@ final class CLISetupTests: XCTestCase {
             try PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": "com.keypath.KeyPath"], format: .xml, options: 0)
                 .write(to: contents.appendingPathComponent("Info.plist"))
             try files.copyItem(at: products.appendingPathComponent("keypath-cli"), to: contents.appendingPathComponent("MacOS/keypath-cli"))
+            // The program looks beside itself. macOS drops DYLD_FRAMEWORK_PATH when a system shell starts it.
+            try files.createSymbolicLink(
+                at: contents.appendingPathComponent("MacOS/Sparkle.framework"),
+                withDestinationURL: products.appendingPathComponent("Sparkle.framework")
+            )
             let engine = try XCTUnwrap(ProcessInfo.processInfo.environment["KEYPATH_SESSION_TEST_BRIDGE_PATH"], "Run through Scripts/run-tests-safe.sh")
             try files.copyItem(atPath: engine, toPath: contents.appendingPathComponent("Library/KeyPath/libkeypath_kanata_host_bridge.dylib").path)
             try files.copyItem(atPath: SimulatorFixture.requirePath(), toPath: contents.appendingPathComponent("Library/KeyPath/kanata-simulator").path)
@@ -261,7 +275,7 @@ final class CLISetupTests: XCTestCase {
             process.arguments = arguments
             // The real user's home, settings and app must stay out of reach.
             process.environment = ["HOME": home.path, "CFFIXED_USER_HOME": home.path, "PATH": "\(root.path)/KeyPath.app/Contents/MacOS:/usr/bin:/bin",
-                                   "TMPDIR": root.path, "DYLD_FRAMEWORK_PATH": products.path]
+                                   "TMPDIR": root.path]
             let pipe = Pipe()
             process.standardOutput = pipe
             process.standardError = pipe

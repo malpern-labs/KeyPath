@@ -42,7 +42,7 @@ extension RuleCollectionsManager {
                     // Feed investigation tracker for duplicate key analysis
                     let transition = await DuplicateKeyInvestigationTracker.shared.record(observation)
                     if DuplicateInvestigationSupport.isEnabled() {
-                        AppLogger.shared.info(DuplicateInvestigationSupport.makeKeyTransitionLog(transition))
+                        AppLogger.shared.pressedKey(DuplicateInvestigationSupport.makeKeyTransitionLog(transition))
                     }
 
                     await MainActor.run {
@@ -88,6 +88,10 @@ extension RuleCollectionsManager {
                     await MainActor.run {
                         NotificationCenter.default.post(KanataCapsWordChange(active: active))
                     }
+                },
+                onEngineReloaded: { [weak self] in
+                    guard let self else { return }
+                    await MainActor.run { self.onEngineReloaded?() }
                 },
                 onSequenceChange: { change in
                     await MainActor.run {

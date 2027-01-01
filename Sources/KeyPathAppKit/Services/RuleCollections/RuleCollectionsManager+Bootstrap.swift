@@ -41,9 +41,7 @@ extension RuleCollectionsManager {
 
             ensureDefaultCollectionsIfNeeded()
 
-            // Re-enable collections that installed packs expect to be active.
-            // Handles drift when RuleCollections.json is reset independently of installed-packs.json.
-            await reconcilePackCollectionState()
+            await restorePackCollections(lost: loadResult.notSaved)
 
             // Restore keymap collection if a non-identity layout was active
             if activeKeymapId != LogicalKeymap.qwertyUSId, activeKeymapId != LogicalKeymap.systemId {
@@ -73,17 +71,18 @@ extension RuleCollectionsManager {
                     leaderPreferenceBefore: leaderSnapshot,
                     mutationPermit: permit
                 )
-            } else {
-                await regenerateConfigFromCollections(mutationPermit: permit)
+            } else if await regenerateConfigFromCollections(mutationPermit: permit) {
+                await forgetPacksTurnedOff()
             }
         }
     }
 
     // MARK: - Pack Reconciliation
 
-    /// Cross-reference installed packs against loaded collections and re-enable
-    /// any collection that an installed pack expects to be active.
-    private func reconcilePackCollectionState() async {
+    /// Turn on an installed pack's collections that the rules file had lost. A collection
+    /// that the file says is off stays off: the saved rules decide, never the pack's record.
+    private func restorePackCollections(lost: Set<UUID>) async {
+        guard !lost.isEmpty else { return }
         let installedRecords = await installedPackTracker.allInstalled()
         guard !installedRecords.isEmpty else { return }
         let packs = installedRecords.compactMap { PackRegistry.pack(id: $0.packID) }
@@ -92,7 +91,7 @@ extension RuleCollectionsManager {
         var fixedCount = 0
 
         for pack in packs {
-            for collectionID in pack.managedCollectionIDs where !disabledCollections.contains(collectionID) {
+            for collectionID in pack.managedCollectionIDs where lost.contains(collectionID) && !disabledCollections.contains(collectionID) {
                 guard let index = ruleCollections.firstIndex(where: { $0.id == collectionID }) else {
                     continue
                 }
@@ -118,6 +117,19 @@ extension RuleCollectionsManager {
 
         if fixedCount > 0 {
             AppLogger.shared.log("🔧 [Bootstrap] Pack reconciliation fixed \(fixedCount) collection(s)")
+        }
+    }
+
+    /// Once the rules are saved, drop the records of packs whose rules are off. One that
+    /// can't be dropped only waits for the next launch: lists already call that pack off.
+    private func forgetPacksTurnedOff() async {
+        for record in await recordingPacksTurnedOff(in: nil).turnedOff {
+            do {
+                try await installedPackTracker.remove(packID: record.packID)
+                AppLogger.shared.log("🔧 [Bootstrap] Recorded \(record.packID) as off, like its rules")
+            } catch {
+                AppLogger.shared.warn("⚠️ [Bootstrap] Could not record \(record.packID) as off: \(error.localizedDescription)")
+            }
         }
     }
 

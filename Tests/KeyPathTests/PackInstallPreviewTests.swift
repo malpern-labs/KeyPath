@@ -59,6 +59,15 @@ final class PackInstallPreviewTests: KeyPathTestCase {
              bindings: inputs.map { PackBindingTemplate(input: $0, output: "f14", title: $0) })
     }
 
+    func testAPageWithAnOpenQuestionIsNeverReplaced() {
+        typealias Page = PackDetailWindowController
+        XCTAssertTrue(Page.keepsCurrentPage(isSamePack: true, turningOn: true, isAsking: true))
+        XCTAssertTrue(Page.keepsCurrentPage(isSamePack: false, turningOn: true, isAsking: true))
+        XCTAssertTrue(Page.keepsCurrentPage(isSamePack: true, turningOn: false, isAsking: false))
+        XCTAssertFalse(Page.keepsCurrentPage(isSamePack: true, turningOn: true, isAsking: false))
+        XCTAssertFalse(Page.keepsCurrentPage(isSamePack: false, turningOn: false, isAsking: false))
+    }
+
     func testCleanPackNeedsNoConfirmation() async {
         let preview = await PackInstaller.testInstaller().admissionPreview(for: bindingPack(inputs: ["f13"]), manager: manager,
                                                                            installedPackTracker: tracker, profile: allowAll)
@@ -384,6 +393,12 @@ final class PackInstallPreviewTests: KeyPathTestCase {
         await manager.bootstrap()
         XCTAssertEqual(manager.ruleCollections.first { $0.id == arrowsID }?.isEnabled, false)
 
+        // Choosing a layout usually turns the rules on. Here another pack keeps them off.
+        manager.onConflictResolution = { _ in XCTFail("There is nothing to ask about"); return .keepNew }
+        await manager.updateCollectionLayerPreset(id: arrowsID, presetId: "vim")
+        manager.onConflictResolution = nil
+        XCTAssertEqual(manager.ruleCollections.first { $0.id == arrowsID }?.isEnabled, false)
+
         try await installer.uninstall(packID: pack.id, manager: manager, installedPackTracker: tracker)
         let arrowsRecord = await tracker.record(for: PackRegistry.homeRowArrows.id)
         XCTAssertNotNil(arrowsRecord)
@@ -470,6 +485,78 @@ final class PackInstallPreviewTests: KeyPathTestCase {
                                                                            fileExists: { _ in true })
         XCTAssertTrue(preview.needsChoice, "\(preview.items)")
         XCTAssertEqual(preview.removeOptions.map(\.packID), [PackRegistry.kindaVim.id])
+    }
+
+    private func saveVimNavigation(on: Bool) async throws {
+        var vim = try XCTUnwrap(RuleCollectionCatalog().defaultCollections().first { $0.id == RuleCollectionIdentifier.vimNavigation })
+        vim.isEnabled = on
+        try await manager.ruleCollectionStore.saveCollections([vim])
+        manager.ruleCollections = [vim]
+    }
+
+    /// Turned on in Rules, a pack has no record. Its rules still own the keys.
+    func testAPackTurnedOnInRulesStillConflicts() async throws {
+        try await saveVimNavigation(on: true)
+        let preview = await PackInstaller.testInstaller().admissionPreview(for: PackRegistry.kindaVim, manager: manager,
+                                                                           installedPackTracker: tracker, profile: allowAll,
+                                                                           fileExists: { _ in true })
+        XCTAssertTrue(preview.needsChoice, "\(preview.items)")
+        XCTAssertEqual(preview.removeOptions.map(\.packID), ["com.keypath.pack.vim-navigation"])
+        do {
+            try await PackInstaller.testInstaller().install(PackRegistry.kindaVim, manager: manager, installedPackTracker: tracker, admission: .unchecked)
+            XCTFail("Both packs want the same keys")
+        } catch PackInstaller.InstallError.mutuallyExclusive {}
+    }
+
+    /// A switch in Rules has no room for the question, so nothing may change until the page asks it.
+    func testASwitchLeavesAClashingPackOffForItsPage() async throws {
+        try await saveVimNavigation(on: true)
+        let result = try await PackInstaller.testInstaller().turnOnFromSwitch(PackRegistry.kindaVim, manager: manager,
+                                                                              installedPackTracker: tracker)
+        guard case let .needsPage(reason) = result else { return XCTFail("\(result)") }
+        XCTAssertFalse(reason.isEmpty)
+        let on = await tracker.packsOn()
+        XCTAssertEqual(on, ["com.keypath.pack.vim-navigation"])
+    }
+
+    func testASwitchLeavesPackRulesOffWhenASystemPackOwnsThem() async throws {
+        var nav = try XCTUnwrap(RuleCollectionCatalog().defaultCollections().first { $0.id == PackRegistry.vallackSystem.associatedCollectionID })
+        nav.isEnabled = true
+        try await manager.ruleCollectionStore.saveCollections([nav])
+        manager.ruleCollections = [nav]
+        try await tracker.upsert(InstalledPackRecord(packID: PackRegistry.vallackSystem.id, version: "1", installedAt: Date()))
+        let result = try await PackInstaller.testInstaller().turnOnFromSwitch(PackRegistry.homeRowArrows, manager: manager,
+                                                                              installedPackTracker: tracker)
+        guard case .needsPage = result else { return XCTFail("\(result)") }
+        XCTAssertEqual(manager.ruleCollections.filter(\.isEnabled).map(\.id), [nav.id])
+    }
+
+    func testASwitchTurnsOnAPackThatFits() async throws {
+        let result = try await PackInstaller.testInstaller().turnOnFromSwitch(PackRegistry.homeRowArrows, manager: manager,
+                                                                              installedPackTracker: tracker)
+        XCTAssertEqual(result, .done)
+    }
+
+    /// A record left behind by rules that are off must not block another pack.
+    func testAPackWhoseRulesAreOffDoesNotConflict() async throws {
+        try await saveVimNavigation(on: false)
+        try await tracker.upsert(InstalledPackRecord(packID: "com.keypath.pack.vim-navigation", version: "1", installedAt: Date()))
+        let preview = await PackInstaller.testInstaller().admissionPreview(for: PackRegistry.kindaVim, manager: manager,
+                                                                           installedPackTracker: tracker, profile: allowAll,
+                                                                           fileExists: { _ in true })
+        XCTAssertFalse(preview.requiresConfirmation, "\(preview.items)")
+    }
+
+    /// A system pack owns other packs' rules until it is removed, even with its own rules off.
+    func testASystemPackWithItsRulesOffStillConflicts() async throws {
+        var nav = try XCTUnwrap(RuleCollectionCatalog().defaultCollections().first { $0.id == PackRegistry.vallackSystem.associatedCollectionID })
+        nav.isEnabled = false
+        try await manager.ruleCollectionStore.saveCollections([nav])
+        manager.ruleCollections = [nav]
+        try await tracker.upsert(InstalledPackRecord(packID: PackRegistry.vallackSystem.id, version: "1", installedAt: Date()))
+        let preview = await PackInstaller.testInstaller().admissionPreview(for: PackRegistry.homeRowArrows, manager: manager,
+                                                                           installedPackTracker: tracker, profile: allowAll)
+        XCTAssertEqual(preview.removeOptions.map(\.packID), [PackRegistry.vallackSystem.id])
     }
 
     func testHomeRowSwitchKeepsIndependentConflict() async throws {

@@ -100,23 +100,28 @@ struct ImportKarabiner: AsyncParsableCommand, PreviewsChanges {
             importResult.appRulesImported = true
         }
 
-        var importedCollections: [CLIRuleCollection] = []
-        for exported in importResult.collections {
-            do {
-                let imported = try await facade.importCollection(exported, onConflict: conflictStrategy)
-                importedCollections.append(imported)
-            } catch is AmbiguousCollectionMatch {
-                let cliError = CLIError.conflict(
-                    "Collection '\(exported.name)' already exists",
-                    hint: "Use --on-conflict=replace to overwrite, or --on-conflict=skip to no-op"
-                )
-                CLIOutput.writeError(cliError, context: ctx)
-                noteSavedAppRules(importResult, context: ctx)
-                throw CLIExitCode.conflict.exitCode
-            } catch {
-                noteSavedAppRules(importResult, context: ctx)
-                throw error
-            }
+        let importedCollections: [CLIRuleCollection]
+        do {
+            importedCollections = try await facade.importCollections(importResult.collections, onConflict: conflictStrategy)
+        } catch let conflict as AmbiguousCollectionMatch {
+            let cliError = CLIError.conflict(
+                "Collection '\(conflict.query)' already exists",
+                hint: "Use --on-conflict=replace to overwrite, or --on-conflict=skip to no-op"
+            )
+            CLIOutput.writeError(cliError, context: ctx)
+            noteSavedAppRules(importResult, context: ctx)
+            throw CLIExitCode.conflict.exitCode
+        } catch is RulesChangedDuringEditError where importResult.appRulesImported {
+            // The usual message says that nothing was saved, but the app rules were.
+            let cliError = CLIError.conflict(
+                "Your collections changed while this command was running. The \(importResult.appRules.count) app rule(s) were saved, but no collections were.",
+                hint: "Run the import again."
+            )
+            CLIOutput.writeError(cliError, context: ctx)
+            throw cliError.code.exitCode
+        } catch {
+            noteSavedAppRules(importResult, context: ctx)
+            throw error
         }
 
         CLIOutput.write(importResult, context: ctx) {

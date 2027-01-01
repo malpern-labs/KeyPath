@@ -19,6 +19,16 @@ final class OverlayKeyRemapContextMenuTests: XCTestCase {
         XCTAssertNil(MapperDrawerSelectionRequest.take(), "A consumed selection must not reselect on the next drawer open")
     }
 
+    func testAKeyChosenBeforeTheEditorIsReadyWaitsForIt() {
+        let choice: [AnyHashable: Any] = ["keyCode": UInt16(40), "inputKey": "k", "outputKey": "k"]
+        XCTAssertNil(MapperDrawerSelectionRequest.receive(choice, isReady: false))
+        XCTAssertEqual(MapperDrawerSelectionRequest.take()?["inputKey"] as? String, "k")
+
+        MapperDrawerSelectionRequest.pending = ["inputKey": "a"]
+        XCTAssertEqual(MapperDrawerSelectionRequest.receive(choice, isReady: true)?["inputKey"] as? String, "k")
+        XCTAssertNil(MapperDrawerSelectionRequest.take(), "An older choice must not replace a newer one")
+    }
+
     func testRightClickSelectionMatchesLeftClickPayload() {
         let controller = LiveKeyboardOverlayController.shared
         let key = PhysicalKey(keyCode: 57, label: "caps", x: 0, y: 0, width: 1, height: 1)

@@ -199,6 +199,7 @@ final class PreferencesService: Sendable {
     private let defaults: UserDefaults
     private let leaderDefaults: UserDefaults
     private let notificationCenter: NotificationCenter
+    private let logger: AppLogger
     var persistenceDefaults: UserDefaults {
         leaderDefaults
     }
@@ -214,14 +215,12 @@ final class PreferencesService: Sendable {
         }
     }
 
-    /// When true, enable comprehensive trace logging in Kanata (--trace flag)
-    /// Logs every key event with timing information for debugging performance issues
-    var verboseKanataLogging: Bool {
+    /// Adds debug messages and the keys the user presses to KeyPath's log. Off until the user turns it on.
+    var debugLogging: Bool {
         didSet {
-            defaults.set(verboseKanataLogging, forKey: Keys.verboseKanataLogging)
-            AppLogger.shared.log("📊 [Preferences] verboseKanataLogging = \(verboseKanataLogging)")
-            // Post notification so RuntimeCoordinator can restart with new flags
-            notificationCenter.post(name: .verboseLoggingChanged, object: nil)
+            defaults.set(debugLogging, forKey: Keys.debugLogging)
+            logger.setDebugLogging(debugLogging)
+            logger.log("📊 [Preferences] Debug logging: \(debugLogging ? "on" : "off")")
         }
     }
 
@@ -475,7 +474,8 @@ final class PreferencesService: Sendable {
 
     private enum Keys {
         static let notificationsEnabled = "KeyPath.Notifications.Enabled"
-        static let verboseKanataLogging = "KeyPath.Diagnostics.VerboseKanataLogging"
+        /// A new name on purpose: the old "VerboseKanataLogging" never agreed to log pressed keys.
+        static let debugLogging = "KeyPath.Diagnostics.DebugLogging"
         static let accessibilityTestMode = "KeyPath.Testing.AccessibilityTestMode"
         static let leaderKeyPreference = PreferencesService.leaderKeyPreferenceKey
         static let contextHUDDisplayMode = "KeyPath.ContextHUD.DisplayMode"
@@ -501,11 +501,6 @@ final class PreferencesService: Sendable {
 
     private enum Defaults {
         static let notificationsEnabled = true
-        #if DEBUG
-            static let verboseKanataLogging = true // Debug builds favor diagnostics
-        #else
-            static let verboseKanataLogging = false // Release builds favor smaller logs
-        #endif
         static let keyLabelStyle = KeyLabelStyle.automatic
         static let overlayOpacity = 1.0
         static let overlayFadesWhenIdle = true
@@ -532,9 +527,12 @@ final class PreferencesService: Sendable {
     init(
         leaderDefaults: UserDefaults = RecoverableRuleWrite.PreferenceDefaults.canonical,
         defaults: UserDefaults = RecoverableRuleWrite.PreferenceDefaults.applicationDefaults,
-        notificationCenter: NotificationCenter = .default
+        notificationCenter: NotificationCenter = .default,
+        logger: AppLogger = .shared
     ) {
+        self.logger = logger
         self.defaults = defaults
+        defaults.removeObject(forKey: "KeyPath.Diagnostics.VerboseKanataLogging")
         self.leaderDefaults = leaderDefaults
         self.notificationCenter = notificationCenter
         // The command-action feature was removed in #879. Clear its retired
@@ -547,9 +545,7 @@ final class PreferencesService: Sendable {
             defaults.object(forKey: Keys.notificationsEnabled) as? Bool
                 ?? Defaults.notificationsEnabled
 
-        verboseKanataLogging =
-            defaults.object(forKey: Keys.verboseKanataLogging) as? Bool
-                ?? Defaults.verboseKanataLogging
+        debugLogging = defaults.bool(forKey: Keys.debugLogging)
 
         // Key label style
         let keyLabelStyleString = defaults.string(forKey: Keys.keyLabelStyle)
@@ -630,9 +626,8 @@ final class PreferencesService: Sendable {
             : migratedNeovimTopics
         defaults.set(Defaults.neovimReferenceTopicsVersion, forKey: Keys.neovimReferenceTopicsVersion)
 
-        AppLogger.shared.log(
-            "🔧 [PreferencesService] Initialized - Verbose logging: \(verboseKanataLogging)"
-        )
+        logger.setDebugLogging(debugLogging)
+        logger.log("🔧 [PreferencesService] Initialized - Debug logging: \(debugLogging)")
     }
 }
 

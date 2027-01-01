@@ -270,7 +270,7 @@ final class ContextHUDController {
 
         // Clear one-shot override on non-modifier key press
         if let overrideLayer = oneShotOverride.clearOnKeyPress(key) {
-            AppLogger.shared.debug("🎯 [ContextHUD] Clearing one-shot override '\(overrideLayer)' on key press: \(key)")
+            AppLogger.shared.pressedKey("🎯 [ContextHUD] Clearing one-shot override '\(overrideLayer)' on key press: \(key)")
         }
 
         if KanataKeyCodeMap.keyCode(for: key) == 53 {
@@ -284,8 +284,7 @@ final class ContextHUDController {
     }
 
     func handleHoldActivated(key: String?, action: String?) {
-        guard let key, let action else { return }
-        guard let keyCode = KeyboardVisualizationViewModel.kanataNameToKeyCode(key) else { return }
+        guard let key, let action, let keyCode = KeyboardVisualizationViewModel.kanataNameToKeyCode(key) else { return }
         let displayLabel = KeyboardVisualizationViewModel.actionToDisplayLabel(action)
         viewModel.activeHoldLabels[keyCode] = displayLabel
         resizeForBadges()
@@ -352,11 +351,8 @@ final class ContextHUDController {
             return cached
         }
         let generation = catalogGeneration
-        let rules = await RuleCollectionStore.shared.loadCollections()
-        let custom = await CustomRulesStore.shared.loadRules()
-        let all = rules + custom.asRuleCollections()
+        let enabled = await SavedRules.load().enabled
         guard !Task.isCancelled, generation == catalogGeneration else { return nil }
-        let enabled = all.filter(\.isEnabled)
         cachedEnabledCollections = enabled
         shortcutCatalog = ShortcutCatalog(collections: enabled, defaults: preferences.persistenceDefaults)
         if let hint = sequenceHints.visible {

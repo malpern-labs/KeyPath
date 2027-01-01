@@ -19,7 +19,37 @@ extension RuleCollectionsManager {
         // Only runtime observations provide heartbeat evidence, including an
         // unchanged layer. Local rule edits and rollback refreshes do not.
         notificationCenter.post(KanataHeartbeat())
+        let reported = rawName.isEmpty ? RuleCollectionLayer.base.kanataName : rawName.lowercased()
+        if reported == awaitedLayer { awaitedLayer = nil }
+        // While a switch is on its way, Base is an older answer and doesn't end it.
+        if reported == RuleCollectionLayer.base.kanataName, awaitedLayer == nil { isOnSwitchedLayer = false }
         setDisplayedLayerName(rawName)
+    }
+
+    /// Every layer change KeyPath asks the engine for goes through here, so the overlay knows of it.
+    func switchLayer(
+        to name: String, send: (String) async -> KanataTCPClient.ChangeLayerResult
+    ) async -> KanataTCPClient.ChangeLayerResult {
+        // An overlapping switch may be refused too, so go back to before the first of them.
+        if layerSwitchesUnderWay == 0 { wasOnSwitchedLayer = isOnSwitchedLayer }
+        layerSwitchesUnderWay += 1
+        defer { layerSwitchesUnderWay -= 1 }
+        layerSwitches += 1
+        let thisSwitch = layerSwitches
+        // The engine can report the new layer before it answers, so this comes first.
+        let layer = name.lowercased()
+        isOnSwitchedLayer = layer != RuleCollectionLayer.base.kanataName
+        awaitedLayer = isOnSwitchedLayer ? layer : nil
+        let result = await send(name)
+        if thisSwitch == layerSwitches { awaitedLayer = nil }
+        // A network error doesn't mean the engine missed it. If it did, its next report of Base ends this.
+        // A later switch has already said where it is going, so leave that alone.
+        if case .error = result {
+            if thisSwitch == layerSwitches { isOnSwitchedLayer = wasOnSwitchedLayer }
+        } else {
+            wasOnSwitchedLayer = layer != RuleCollectionLayer.base.kanataName
+        }
+        return result
     }
 
     private func setDisplayedLayerName(_ rawName: String) {

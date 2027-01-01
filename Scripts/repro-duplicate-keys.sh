@@ -118,6 +118,9 @@ if ! pgrep -iq kanata 2>/dev/null; then
 fi
 
 # 2. Log file must exist (Kanata writes key events here).
+if [ "$(defaults read com.keypath.KeyPath KeyPath.Diagnostics.DebugLogging 2>/dev/null)" != 1 ]; then
+  echo "⚠️  Debug Logging is off, so the log holds no key presses. Turn it on in Settings → Advanced → Logs & Diagnostics → Details…" >&2
+fi
 if [[ ! -f "$LOG_FILE" ]]; then
     preflight_errors+=("Log file not found: $LOG_FILE
    Kanata may not have started yet, or the log path is wrong (override with --log-file).")

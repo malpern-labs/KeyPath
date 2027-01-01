@@ -15,7 +15,7 @@ struct RuleList: AsyncParsableCommand {
 
     mutating func run() async throws {
         let ctx = globals.outputContext
-        let rules = await CustomRulesStore.shared.listRules(enabledOnly: enabledOnly)
+        let rules = await RulesFacade().listRules(enabledOnly: enabledOnly)
 
         CLIOutput.write(rules, context: ctx) {
             if rules.isEmpty {

@@ -115,6 +115,14 @@ public enum KeyDisplayFormatter {
         "↑": "↑",
         "↓": "↓",
 
+        // Navigation keys, as printed on the drawn keyboard
+        "home": "Home",
+        "end": "End",
+        "pageup": "PgUp",
+        "pgup": "PgUp",
+        "pagedown": "PgDn",
+        "pgdn": "PgDn",
+
         // Function/Globe key - keep as "fn" so keycap views can render SF Symbol
         "fn": "fn",
         "function": "fn",

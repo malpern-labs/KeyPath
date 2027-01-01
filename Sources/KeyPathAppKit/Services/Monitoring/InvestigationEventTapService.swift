@@ -69,7 +69,7 @@ final class InvestigationEventTapService {
             let correlation = await DuplicateKeyInvestigationTracker.shared.recordSystemEvent(observed)
             if correlation.suggestsUnmatchedAutorepeat {
                 if DuplicateInvestigationSupport.isEnabled() {
-                    AppLogger.shared.info(DuplicateInvestigationSupport.makeAutorepeatMismatchLog(correlation))
+                    AppLogger.shared.pressedKey(DuplicateInvestigationSupport.makeAutorepeatMismatchLog(correlation))
                 }
                 await StuckKeyRecoveryService.shared.handleAutorepeatMismatch(correlation)
             }

@@ -263,10 +263,11 @@ extension OverlayDragHeader {
         HStack(spacing: 4) {
             Image(systemName: "antenna.radiowaves.left.and.right.slash")
                 .font(.caption2.weight(.medium))
+                .foregroundStyle(Color.orange)
             Text("No TCP")
                 .font(.caption2.weight(.semibold))
+                .foregroundStyle(OverlayHeaderInk.label(isDark: isDark))
         }
-        .foregroundStyle(Color.orange.opacity(0.9))
         .padding(.horizontal, 8)
         .padding(.vertical, 3)
         .background(

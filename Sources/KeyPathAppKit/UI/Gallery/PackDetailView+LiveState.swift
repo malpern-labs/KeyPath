@@ -24,13 +24,12 @@ extension PackDetailView {
         // pack (e.g. Home Row Mods managed by Vallack). If so, lock the
         // toggle and show the "Part of" tag.
         var managedBy: (packID: String, packName: String)?
-        if let collectionID = pack.associatedCollectionID {
-            if let owner = await InstalledPackTracker.shared.packManagingCollection(collectionID),
-               owner.packID != pack.id
-            {
-                managedBy = owner
-                installed = true
-            }
+        if let collectionID = pack.associatedCollectionID,
+           let owner = await InstalledPackTracker.shared.packManagingCollection(collectionID),
+           owner.packID != pack.id
+        {
+            managedBy = owner
+            installed = true
         }
 
         // Pick up whatever tap/hold the installed rule currently has — the
@@ -138,11 +137,11 @@ extension PackDetailView {
         }
 
         // Rule-based pack: read from the tagged CustomRule.
-        guard let input = pack.bindings.first?.input.lowercased() else { return nil }
+        guard let input = pack.bindings.first?.input else { return nil }
         let rules = await kanataManager.underlyingManager
             .ruleCollectionsManager.snapshotCurrentRules()
         guard let rule = rules.first(where: {
-            $0.packSource == pack.id && $0.input.lowercased() == input
+            $0.packSource == pack.id && $0.isForKey(input)
         }) else {
             return nil
         }
@@ -172,11 +171,7 @@ extension PackDetailView {
     /// Mods editor, so hold-to-layer bindings resolve correctly inside
     /// Pack Detail.
     func availableHomeRowLayers() -> [String] {
-        let names = Set(
-            kanataManager.ruleCollections
-                .map(\.targetLayer.kanataName)
-                .filter { $0.lowercased() != "base" }
-        )
-        return Array(names).sorted()
+        SavedRules(collections: kanataManager.ruleCollections, customRules: kanataManager.customRules).allLayers
+            .subtracting([RuleCollectionLayer.base.kanataName]).sorted()
     }
 }

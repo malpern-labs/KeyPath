@@ -282,4 +282,19 @@ final class AppKeymapStoreTests: XCTestCase {
         let loaded = await store.loadKeymaps()
         XCTAssertTrue(loaded.isEmpty)
     }
+
+    /// The on-screen keyboard and the saved file can use different names for one key.
+    func testAnAppRuleIsFoundUnderEitherNameOfItsKey() async throws {
+        let pairs: [(shown: String, saved: String)] = [
+            ("enter", "ret"), ("space", "spc"), ("backspace", "bspc"), ("leftmeta", "lmet"), ("capslock", "caps"),
+            ("semicolon", ";"), ("minus", "min"), ("equal", "="), ("grave", "`"), ("j", "J")
+        ]
+        for (shown, saved) in pairs {
+            let app = AppKeymap(bundleIdentifier: "test.\(shown)", displayName: "Editor",
+                                overrides: [AppKeyOverride(inputKey: saved, action: .keystroke(key: "b"))])
+            try await store.upsertKeymap(app)
+            let found = await store.getAppsWithMapping(forInputKey: shown)
+            XCTAssertEqual(found.map(\.mapping.bundleIdentifier), ["test.\(shown)"], "\(shown) and \(saved)")
+        }
+    }
 }

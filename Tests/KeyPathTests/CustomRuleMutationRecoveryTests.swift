@@ -48,6 +48,16 @@ final class CustomRuleMutationRecoveryTests: KeyPathTestCase {
         try await super.tearDown()
     }
 
+    /// Each of two quick choices for a new key was made before the other was saved, so each has its own ID.
+    func testTwoQuickChoicesForAKeyLeaveOneRule() async {
+        for key in ["a", "b"] {
+            _ = await manager.saveRemap(CustomRule(input: "f18", action: .keystroke(key: key)))
+        }
+        XCTAssertEqual(manager.customRules.filter { $0.input == "f18" }.map(\.action), [.keystroke(key: "b")])
+        _ = await manager.saveCustomRule(CustomRule(input: "f18", action: .keystroke(key: "c")), skipReload: true, autoResolveConflicts: true)
+        XCTAssertEqual(manager.customRules.filter { $0.input == "f18" }.map(\.action), [.keystroke(key: "c")])
+    }
+
     private func files() throws -> [String: Data] {
         try Dictionary(uniqueKeysWithValues: ["keypath.kbd", "RuleCollections.json", "CustomRules.json"].map {
             try ($0, Data(contentsOf: directory.appendingPathComponent($0)))
@@ -244,7 +254,7 @@ final class CustomRuleMutationRecoveryTests: KeyPathTestCase {
         let candidate = CustomRule(input: original.input, action: .keystroke(key: "f18"), createdAt: Date(timeIntervalSince1970: 43.5))
         let saved = await manager.saveRemap(candidate)
         let undo = try XCTUnwrap(saved.undo)
-        XCTAssertEqual(manager.customRules.first { $0.id == original.id }?.isEnabled, false)
+        XCTAssertEqual(manager.customRules.map(\.action), [candidate.action], "The new choice replaces the key's rule.")
 
         let unrelated = CustomRule(input: "f13", action: .keystroke(key: "f14"), createdAt: Date(timeIntervalSince1970: 44))
         let added = await manager.saveCustomRule(unrelated)

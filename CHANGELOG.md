@@ -9,9 +9,156 @@ Versioning once public release tags are established.
 
 ### Added
 
-- **Try It.** Add a Hold, Double Tap or Triple Tap in the Mapper, then practice
-  it on an on-screen key that shows what the real one would do. Nothing is sent,
-  opened or run.
+- **Debug Logging**, in Settings → Advanced → Logs & Diagnostics → Details….
+  It adds detailed messages and the keys you press to KeyPath's log on your Mac,
+  and is off until you turn it on. It replaces Verbose Logging, which no longer
+  did anything.
+
+### Changed
+
+- **The Mapper starts from the key.** Choose a key and it asks what you want the key
+  to do, or says what it does now, such as "When tapped A, when held Left Shift". Click
+  a part to change it, or turn it off. Everything else is under More choices.
+- **Changing one key of a pack leaves the rest of the pack on**, for packs that can
+  leave a key out, such as Home Row Mods. Before, the whole pack turned off. Changing
+  only what the key does when tapped keeps what it does when held, and its timing.
+
+### Fixed
+
+- **Turning on a pack that conflicts with several rules asks about each one.** It asked
+  only about the first, then could leave the pack off. If you keep any of them, nothing
+  changes.
+- **Logs no longer name keys you pressed** unless Debug Logging is on. A report
+  about a stuck key named the keys that were held, and recording a shortcut wrote
+  its keys to the log even if you didn't save it.
+- **A new key replaces what the key did before.** In the Mapper, recording a key for
+  one that opened a website, folder or script could save the old action again.
+- **Recording the Delete key gives you Delete.** The Mapper saved Forward Delete
+  instead.
+- **Undo in the Mapper undoes the change its message is about**, once, even if you have
+  changed something else since.
+- **A layer that has only your own rules shows up everywhere.** It was missing
+  from the on-screen keyboard's layer menu, the home row layer choices and the
+  names that Tab completes in Terminal. The on-screen keyboard's preview in
+  Settings now counts your own rules too.
+- **A rule you turned off stays off.** An old record of its pack could turn it
+  back on the next time KeyPath opened.
+- **Turning a pack on again keeps the settings it gives back.** If something else
+  had turned off the rules of Quick Launcher or Home Row Navigation System, turning
+  the pack on again replaced its copy of your earlier settings.
+- **A pack is on when its rules are.** If you turned them on in Rules, `pack list`
+  and the on-screen keyboard could treat the pack as off until you opened its page.
+- **Adding a pack checks it against the packs that are on.** One you turned on in
+  Rules could be missed, such as Vim Navigation when you add KindaVim from its
+  page. One whose rules are off no longer gets in the way.
+- **Switches in Rules ask before turning on a pack that clashes with another.** The
+  pack's page opens with your choices. Before, both packs could end up on. KindaVim's
+  page also opens if its app isn't installed.
+- **Searching Rules finds KindaVim by name.** Finding only Keystroke History no longer
+  says "No matching rules" as well.
+- **A pack that another pack turned off shows as off on its page**, such as Home Row
+  Arrows while Home Row Navigation System is on. Choosing a layout there no longer
+  turns it back on.
+- **The top of the on-screen keyboard is readable in light mode**, including "KeyPath is
+  Off", the layer name and the buttons. They were white, and vanished over a white window.
+
+- **KeyPath no longer treats being turned off as a problem**, wherever you did it:
+  Settings, the menu, the emergency keys, Siri or the command line. The menu bar and
+  the on-screen keyboard now say "KeyPath is Off" and can turn it back on. Opening the
+  remapping status in Settings no longer turns it on by itself, and opening KeyPath
+  while it is off shows the keyboard instead of setup. If KeyPath starts again
+  and later stops by itself, that now shows as a problem.
+- **Editing a key works after KeyPath starts.** If the on-screen keyboard's drawer was
+  open while KeyPath was off or starting, edits were refused until you reopened it.
+
+### Command line: check your scripts
+
+- **`rule` commands act on one layer.** Add `--layer` to name it. `rule remove`
+  used to delete the key's rules on every layer.
+- **A layer that something still uses stays.** `layer delete`, `layer rename` and
+  `collection delete` stop and name what uses it, with exit code 3. The code is 4
+  when the collection belongs to a pack.
+- **`collection delete` checks the result first**, as `layer delete` does. It can
+  stop because of a problem elsewhere in your configuration.
+- **Layer names** can hold letters, numbers, `-` and `_`. `layer create` and
+  `rule add --layer` used to save other names, which KeyPath then couldn't apply.
+- **`collection duplicate`** refuses Neovim Terminal, Sequences and Chord Groups.
+  KeyPath supports only one of each.
+- **`pack list` counts a pack as installed when its rules are on**, even if you
+  turned them on in Rules. Such a pack has no `installedAt`.
+- **`pack uninstall` and pack settings** refuse, with exit code 4, a pack that
+  another pack manages.
+- **A command stops with exit code 4** if your rules changed while it was running.
+  Run it again.
+
+## [1.7.1]
+
+Three fixes for 1.7.
+
+### Fixed
+
+- **Rules for one app stay in that app.** If you left an app within about ten
+  seconds, its rules could follow you into the next one. The same fault could
+  bring back a layer you had just left.
+- **App rules keep working after a save.** If you switched apps while a rule was
+  saving, the new app's rules could stay off until you left it and came back.
+- **The "Ready" badge goes away.** It could stay on the on-screen keyboard and
+  cover the layer picker.
+
+## [1.7.0]
+
+Give a key a second job, then try it before you trust it with your next sentence.
+
+### Practice in the Mapper
+
+Add a Hold, Double Tap or Triple Tap and choose **Try It**. Press the key to see
+what would happen. You can practice opening an app or running a shortcut without
+actually doing either.
+
+### See what changed
+
+When your new mapping turns off a conflicting rule, the message stays put until
+you respond. Use **Undo** to bring the old rule back. If KeyPath can't save a
+change, it tells you.
+
+### Make the keyboard yours
+
+Find new keycap styles in **Settings → On Screen → Customize → Keycap Style**.
+Keys that a layer doesn't use fade into the background.
+
+### Find your shortcuts
+
+Leader Key now lives in **Settings → Rules**. You can change KeyPath's own
+shortcuts, too. Repair and removal tools are in **Advanced**.
+
+### Backups and remapping
+
+Restoring a command-line backup brings back Leader Key and the shortcut list.
+Remapping resumes sooner after you leave a password field.
+
+### Check a rule before saving
+
+Run `keypath-cli rule ensure f z --dry-run` to see whether F can become Z. If
+Home Row Arrows already uses F, the command explains the conflict and keeps your
+existing rules intact.
+
+### Fixed
+
+- **Letters no longer go missing when your Mac is very busy**, in the slowdowns
+  we could reproduce.
+- **Making several rule changes in a row no longer switches remapping off.**
+- **The on-screen keyboard no longer leaves a key lit** if you were holding it
+  when remapping paused or restarted.
+- **KeyPath uses less power when you aren't typing.**
+
+### Known issue
+
+- If a key has both a normal rule and a rule for one app, the normal rule stops
+  working in your other apps. This also happens in 1.6. A fix is planned for 1.8.
+
+## [1.6.1]
+
+Three fixes for 1.6.
 
 ### Fixed
 
@@ -19,18 +166,8 @@ Versioning once public release tags are established.
   deciding between tap and hold could vanish as the new rules loaded.
 - **A layer key you're holding stays held when rules are saved.** Before, the
   layer let go and the next keys typed plain letters.
-- **Remapping comes back sooner after a password field**, and after any other
-  restart. Most of the wait was KeyPath waiting for work that had finished.
-- **KeyPath uses less power when you aren't typing.**
-- **Restoring a backup from the command line puts Leader Key back too.** Before,
-  Space could go on acting as Leader while KeyPath showed it as off.
-- **The on-screen keyboard no longer leaves a key lit** if you were holding it
-  when remapping paused or restarted.
-
-### Changed
-
-- **"Turned off because it uses the same key" now stays until you answer it**,
-  with an Undo button beside it.
+- **Letting go of two modifiers together no longer leaves one held.**
+- **`keypath-cli remap` no longer crashes**, and the examples in the guides work.
 
 ## [1.6.0]
 

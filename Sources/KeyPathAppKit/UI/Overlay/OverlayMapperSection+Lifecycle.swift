@@ -4,6 +4,41 @@ import KeyPathRulesCore
 import SwiftUI
 
 extension OverlayMapperSection {
+    /// Load the editor and let it save. Waits until nothing stands in its place.
+    private func connect() {
+        guard !shouldShowHealthGate, let kanataViewModel else { return }
+        isConnected = true
+        viewModel.configure(kanataManager: kanataViewModel.underlyingManager)
+        viewModel.setLayer(editingLayer)
+        let remapApplied = onRemapApplied
+        let mapper = viewModel
+        mapper.onRemapApplied = { [weak mapper] keyCode, layer, undo in
+            guard let mapper else { return }
+            remapApplied?(keyCode, layer, undo, mapper)
+        }
+        if let pending = MapperDrawerSelectionRequest.take() {
+            applyDrawerKeySelection(pending)
+            onKeySelected?(viewModel.inputKeyCode)
+            updateConfiguredBehaviorSlots()
+            return
+        }
+        let defaultKeyCode: UInt16 = 0
+        let layerInfo = layerKeyMap[defaultKeyCode]
+        let inputLabel = "a"
+        let outputLabel = layerInfo?.displayLabel ?? "a"
+        viewModel.setInputFromKeyClick(
+            keyCode: defaultKeyCode,
+            inputLabel: inputLabel,
+            outputLabel: outputLabel,
+            appIdentifier: layerInfo?.appLaunchIdentifier,
+            systemActionIdentifier: layerInfo?.systemActionIdentifier,
+            urlIdentifier: layerInfo?.urlIdentifier
+        )
+        viewModel.loadBehaviorFromExistingRule(kanataManager: kanataViewModel.underlyingManager)
+        onKeySelected?(viewModel.inputKeyCode)
+        updateConfiguredBehaviorSlots()
+    }
+
     var bodyView: some View {
         let base = VStack(spacing: 8) {
             if shouldShowHealthGate {
@@ -15,40 +50,22 @@ extension OverlayMapperSection {
 
         let withAppear = base.onAppear {
             refreshInstalledPacks()
-            guard !shouldShowHealthGate, let kanataViewModel else { return }
-            viewModel.configure(kanataManager: kanataViewModel.underlyingManager)
-            viewModel.setLayer(editingLayer)
-            let remapApplied = onRemapApplied
-            let mapper = viewModel
-            mapper.onRemapApplied = { [weak mapper] keyCode, layer, undo in
-                guard let mapper else { return }
-                remapApplied?(keyCode, layer, undo, mapper)
-            }
-            if let pending = MapperDrawerSelectionRequest.take() {
+            connect()
+        }
+        // The drawer may have opened, or a key been chosen, while KeyPath was off or starting.
+        .onChange(of: shouldShowHealthGate) { _, isGated in
+            // There is no way to cancel a capture that is out of sight.
+            guard !isGated else { return viewModel.stopKeyCapture() }
+            if !isConnected {
+                connect()
+            } else if let pending = MapperDrawerSelectionRequest.take() {
                 applyDrawerKeySelection(pending)
-                onKeySelected?(viewModel.inputKeyCode)
-                updateConfiguredBehaviorSlots()
-                return
             }
-            let defaultKeyCode: UInt16 = 0
-            let layerInfo = layerKeyMap[defaultKeyCode]
-            let inputLabel = "a"
-            let outputLabel = layerInfo?.displayLabel ?? "a"
-            viewModel.setInputFromKeyClick(
-                keyCode: defaultKeyCode,
-                inputLabel: inputLabel,
-                outputLabel: outputLabel,
-                appIdentifier: layerInfo?.appLaunchIdentifier,
-                systemActionIdentifier: layerInfo?.systemActionIdentifier,
-                urlIdentifier: layerInfo?.urlIdentifier
-            )
-            viewModel.loadBehaviorFromExistingRule(kanataManager: kanataViewModel.underlyingManager)
-            onKeySelected?(viewModel.inputKeyCode)
-            updateConfiguredBehaviorSlots()
         }
 
         let withPackChanges = withAppear.onReceive(
             NotificationCenter.default.publisher(for: .installedPacksChanged)
+                .merge(with: NotificationCenter.default.publisher(for: .ruleCollectionsChanged))
         ) { _ in
             refreshInstalledPacks()
         }
@@ -57,10 +74,16 @@ extension OverlayMapperSection {
             viewModel.stopKeyCapture()
         }
 
-        let withExit = withDisappear.onExitCommand {
+        // The wizard hides the keyboard without closing it. Its keys are not answers to the Mapper.
+        let withWizard = withDisappear.onReceive(NotificationCenter.default.publisher(for: .wizardOpened)) { _ in
+            if viewModel.isRecordingAnything { viewModel.stopKeyCapture() }
+        }
+
+        let withExit = withWizard.onExitCommand {
             if isAnyRecordingActive {
                 cancelAllRecording()
             }
+            viewModel.cancelChange()
         }
 
         let withInputChange = withExit.onChange(of: viewModel.inputKeyCode) { _, newKeyCode in
@@ -87,6 +110,7 @@ extension OverlayMapperSection {
             NotificationCenter.default.publisher(for: .openMapperAppConditionPicker)
         ) { _ in
             guard !shouldShowHealthGate else { return }
+            go(to: .moreChoices)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
                 isAppConditionPickerOpen = true
             }
@@ -119,7 +143,10 @@ extension OverlayMapperSection {
         }
 
         let withPickerClose = withDraftCancel.onChange(of: isSystemActionPickerOpen) { _, isOpen in
-            guard !isOpen, !isRecordingForCurrentSlot else { return }
+            guard !isOpen else { return }
+            // Closed without choosing an app.
+            if viewModel.change?.ask == .app { viewModel.cancelChange() }
+            guard !isRecordingForCurrentSlot else { return }
             discardEmptyDraft()
         }
 
@@ -219,6 +246,8 @@ extension OverlayMapperSection {
         }
         let selectedKeyInfo: LayerKeyInfo? = viewModel.inputKeyCode.flatMap { layerKeyMap[$0] }
         let withLayerMapRefresh = withHoldLayerConfirmation.onChange(of: selectedKeyInfo) { _, newInfo in
+            // The map is for the layer on screen, every app and every keyboard. What is being edited may be for none of them.
+            guard viewModel.selectedAppCondition == nil, viewModel.selectedDeviceCondition == nil, isShowingLayerOnScreen else { return }
             refreshFromLayerMap(newInfo)
         }
 
@@ -247,7 +276,7 @@ extension OverlayMapperSection {
             let vm = viewModel
             AppConditionPickerSheet(
                 onSelect: { condition in
-                    vm.selectedAppCondition = condition
+                    vm.limit(to: condition)
                 },
                 onBrowse: {
                     pickAppForCondition()
@@ -258,32 +287,46 @@ extension OverlayMapperSection {
 
     private func refreshInstalledPacks() {
         Task {
-            let records = await InstalledPackTracker.shared.allInstalled()
-            installedPackIDs = Set(records.map(\.packID))
+            installedPackIDs = await InstalledPackTracker.shared.packsOn()
         }
     }
 
     private func autosaveCurrentMapping(keepingStoredTap: Bool = false) {
-        guard let manager = kanataViewModel?.underlyingManager else { return }
+        guard let save = viewModel.saveNow(keepingStoredTap: keepingStoredTap) else { return }
         Task {
-            await viewModel.save(kanataManager: manager, keepingStoredTap: keepingStoredTap)
+            await save.value
             updateConfiguredBehaviorSlots()
         }
     }
 
     private func handleDrawerKeySelection(_ notification: Notification) {
-        MapperDrawerSelectionRequest.pending = nil
-        applyDrawerKeySelection(notification.userInfo ?? [:])
+        if let selection = MapperDrawerSelectionRequest.receive(
+            notification.userInfo ?? [:], isReady: !shouldShowHealthGate
+        ) {
+            applyDrawerKeySelection(selection)
+        }
     }
 
     private func applyDrawerKeySelection(_ userInfo: [AnyHashable: Any]) {
         guard !shouldShowHealthGate else { return }
-        guard let keyCode = userInfo["keyCode"] as? UInt16,
-              let inputKey = userInfo["inputKey"] as? String,
+        guard let inputKey = userInfo["inputKey"] as? String,
               let outputKey = userInfo["outputKey"] as? String
         else { return }
 
-        viewModel.setLayer(userInfo["layer"] as? String ?? editingLayer)
+        let isClick = userInfo[MapperDrawerSelectionRequest.isClick] as? Bool == true
+        if isClick, answerWaiting(withClicked: inputKey) { return }
+        viewModel.cancelChange()
+
+        let keyCode = userInfo["keyCode"] as? UInt16
+        let isAppRule = userInfo["appBundleId"] != nil
+        // Clicking the same key again leaves every control where it is.
+        if isAppRule {
+            go(to: .moreChoices)
+        } else if !isClick || keyCode != viewModel.inputKeyCode {
+            go(to: .start)
+        }
+        // A rule for one app is always on Base.
+        viewModel.setLayer(isAppRule ? "base" : userInfo["layer"] as? String ?? editingLayer)
         let appId = userInfo["appIdentifier"] as? String
         let systemId = userInfo["systemActionIdentifier"] as? String
         let urlId = userInfo["urlIdentifier"] as? String
@@ -305,18 +348,14 @@ extension OverlayMapperSection {
         }
         selectedTapOutputMode = shiftedOutputKey == nil ? .default : .shifted
 
-        if let manager = kanataViewModel?.underlyingManager {
+        if !isAppRule, let manager = kanataViewModel?.underlyingManager {
             viewModel.loadBehaviorFromExistingRule(kanataManager: manager)
         }
 
         if let bundleId = userInfo["appBundleId"] as? String,
            let displayName = userInfo["appDisplayName"] as? String
         {
-            viewModel.selectedAppCondition = AppConditionInfo(
-                bundleIdentifier: bundleId,
-                displayName: displayName,
-                icon: appIcon(bundleIdentifier: bundleId)
-            )
+            viewModel.limit(to: AppConditionInfo(bundleIdentifier: bundleId, displayName: displayName, icon: appIcon(bundleIdentifier: bundleId)))
         }
     }
 
@@ -326,12 +365,10 @@ extension OverlayMapperSection {
               let displayName = notification.userInfo?["displayName"] as? String
         else { return }
 
-        viewModel.selectedAppCondition = AppConditionInfo(
-            bundleIdentifier: bundleId,
-            displayName: displayName,
-            icon: appIcon(bundleIdentifier: bundleId)
-        )
+        viewModel.setLayer("base")
         viewModel.resetForNewMapping()
+        viewModel.limit(to: AppConditionInfo(bundleIdentifier: bundleId, displayName: displayName, icon: appIcon(bundleIdentifier: bundleId)))
+        go(to: .moreChoices)
     }
 
     private func appIcon(bundleIdentifier: String) -> NSImage {
@@ -341,6 +378,24 @@ extension OverlayMapperSection {
             return icon
         }
         return NSImage(systemSymbolName: "app.fill", accessibilityDescription: nil) ?? NSImage()
+    }
+
+    private var isShowingLayerOnScreen: Bool {
+        viewModel.currentLayer.lowercased() == editingLayer.lowercased()
+    }
+
+    /// Show what is saved for this key everywhere, and nothing left over from a change.
+    func showWhatIsSaved() {
+        guard let manager = kanataViewModel?.underlyingManager, let key = selectedKeyName else { return }
+        let answer = keyAnswer
+        if answer != nil, isShowingLayerOnScreen, let keyCode = viewModel.inputKeyCode {
+            refreshFromLayerMap(layerKeyMap[keyCode], allowUnmapped: true)
+        } else {
+            let rule = viewModel.storedRule(kanataManager: manager).flatMap { $0.isEnabled ? $0 : nil }
+            viewModel.setInputFromKeyClick(keyCode: viewModel.inputKeyCode, inputLabel: key, outputLabel: rule?.action.outputString ?? key)
+        }
+        viewModel.reloadStoredBehavior(kanataManager: manager)
+        if case .collection = answer?.source { viewModel.showPack(answer) }
     }
 
     private func refreshFromLayerMap(_ newInfo: LayerKeyInfo?, allowUnmapped: Bool = false) {

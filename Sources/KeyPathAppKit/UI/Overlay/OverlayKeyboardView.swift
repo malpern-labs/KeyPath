@@ -212,6 +212,11 @@ struct OverlayKeyboardView: View {
         return labels.sorted()
     }
 
+    /// A key can show its Base rule. Editing it must still say what this layer has.
+    func reportingThisLayer(_ action: ((PhysicalKey, LayerKeyInfo?) -> Void)?) -> ((PhysicalKey, LayerKeyInfo?) -> Void)? {
+        action.map { action in { key, _ in action(key, layerKeyMap[key.keyCode]) } }
+    }
+
     // MARK: - Floating Label Visibility
 
     private var floatingLabelVisibility: FloatingLabelVisibility {
@@ -222,7 +227,7 @@ struct OverlayKeyboardView: View {
         if !isKeymapTransitioning {
             for (label, keyCode) in ltk {
                 let inputKeyName = Self.keyCodeToKanataName(keyCode).lowercased()
-                if let info = layerKeyMap[keyCode],
+                if let info = layerKeyMap[keyCode]?.shown,
                    Self.shouldHideFloatingLabel(
                        for: info, baseLabel: label, inputKeyName: inputKeyName, showsActionLegends: showsActionLegends
                    )
@@ -513,9 +518,9 @@ struct OverlayKeyboardView: View {
             isOneShot: oneShotKeyCodes.contains(key.keyCode),
             isCapsWordActive: capsWordKeyCodes.contains(key.keyCode),
             tapHoldIdleLabel: tapHoldIdleLabels[key.keyCode],
-            onKeyClick: onKeyClick,
-            onKeyDoubleClick: onKeyDoubleClick,
-            onKeyRemap: onKeyRemap,
+            onKeyClick: reportingThisLayer(onKeyClick),
+            onKeyDoubleClick: reportingThisLayer(onKeyDoubleClick),
+            onKeyRemap: reportingThisLayer(onKeyRemap),
             onKeyReset: onKeyReset,
             isResettable: resettableInputs.contains(face.inputKeyName),
             colorway: activeColorway,

@@ -11,45 +11,56 @@ import SwiftUI
 extension RulesTabView {
     // MARK: - KindaVim Visual-Only Pack
 
-    @ViewBuilder
+    var showsKindaVim: Bool {
+        Self.packRow(PackRegistry.kindaVim, matches: trimmedSearchQuery)
+    }
+
+    var showsKeystrokeHistory: Bool {
+        Self.packRow(PackRegistry.keystrokeHistory, aliases: ["debug"], matches: trimmedSearchQuery)
+    }
+
+    /// Rows for packs that have no rule collection to search.
+    nonisolated static func packRow(_ pack: Pack, aliases: [String] = [], matches query: String) -> Bool {
+        query.isEmpty || ([pack.name] + aliases).contains { $0.localizedCaseInsensitiveContains(query) }
+    }
+
     var kindaVimRow: some View {
         let pack = PackRegistry.kindaVim
-        if !isSearching || pack.name.localizedCaseInsensitiveContains(trimmedSearchQuery)
-            || "kindavim".contains(trimmedSearchQuery.lowercased())
-        {
-            ExpandableKindaVimRow(
-                isPackEnabled: isKindaVimInstalled,
-                onToggle: { newValue in
-                    isKindaVimInstalled = newValue
-                    let requestID = UUID()
-                    kindaVimMutationID = requestID
-                    Task {
-                        do {
-                            try await PackInstaller.shared.setVisualPackEnabled(
-                                pack, enabled: newValue, manager: kanataManager.underlyingManager.ruleCollectionsManager
-                            )
-                        } catch {
-                            guard kindaVimMutationID == requestID else { return }
-                            AppLogger.shared.log("⚠️ [Rules] KindaVim toggle failed: \(error.localizedDescription)")
-                            isKindaVimInstalled = !newValue
-                            settingsToastManager.showError(newValue ? String(localized: "Failed to enable KindaVim") : String(localized: "Failed to disable KindaVim"))
+        return ExpandableKindaVimRow(
+            isPackEnabled: isKindaVimInstalled,
+            onToggle: { newValue in
+                isKindaVimInstalled = newValue
+                let requestID = UUID()
+                kindaVimMutationID = requestID
+                Task {
+                    do {
+                        let manager = kanataManager.underlyingManager.ruleCollectionsManager
+                        if newValue {
+                            guard case .needsPage = try await PackInstaller.shared.turnOnFromSwitch(pack, manager: manager),
+                                  kindaVimMutationID == requestID else { return }
+                            isKindaVimInstalled = false
+                            PackDetailWindowController.shared.showWindow(pack: pack, kanataManager: kanataManager, turningOn: true)
+                        } else {
+                            try await PackInstaller.shared.setVisualPackEnabled(pack, enabled: false, manager: manager)
                         }
+                    } catch {
+                        guard kindaVimMutationID == requestID else { return }
+                        AppLogger.shared.log("⚠️ [Rules] KindaVim toggle failed: \(error.localizedDescription)")
+                        isKindaVimInstalled = !newValue
+                        settingsToastManager.showError(newValue ? String(localized: "Failed to enable KindaVim") : String(localized: "Failed to disable KindaVim"))
                     }
-                },
-                onTapRow: {
-                    PackDetailWindowController.shared.showWindow(pack: pack, kanataManager: kanataManager)
                 }
-            )
-        }
+            },
+            onTapRow: {
+                PackDetailWindowController.shared.showWindow(pack: pack, kanataManager: kanataManager)
+            }
+        )
     }
 
     @ViewBuilder
     var keystrokeHistoryRow: some View {
         let pack = PackRegistry.keystrokeHistory
-        if !isSearching || pack.name.localizedCaseInsensitiveContains(trimmedSearchQuery)
-            || "keystroke history".contains(trimmedSearchQuery.lowercased())
-            || "debug".contains(trimmedSearchQuery.lowercased())
-        {
+        if showsKeystrokeHistory {
             ExpandableKeystrokeHistoryRow(
                 isPackEnabled: isKeystrokeHistoryInstalled,
                 onToggle: { newValue in

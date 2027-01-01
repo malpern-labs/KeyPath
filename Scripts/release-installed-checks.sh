@@ -24,6 +24,19 @@ for part in Contents/MacOS/KeyPath Contents/MacOS/keypath-cli; do
     fi
 done
 
+# One exception, for 1.7.0 only: on December 31, 2026 Micah chose to release it without
+# the typing test, because the test keyboard could not be reached. Everything else still runs.
+UNTYPED_VERSION=1.7.0
+if [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$BUILT/Contents/Info.plist" 2>/dev/null)" = "$UNTYPED_VERSION" ]; then
+    echo "⚠️  $UNTYPED_VERSION is released WITHOUT the typing test, as Micah decided. Running the other checks..."
+    if ! "$SCRIPT_DIR/qa-installed-app.py" --app "$INSTALLED" --now; then
+        echo "❌ The installed build failed its check." >&2
+        exit 1
+    fi
+    echo "✅ The installed build passed its other checks. Nobody typed on it."
+    exit 0
+fi
+
 echo "⌨️  Trying the installed build with the test keyboard..."
 rm -f "$LOG"
 "$SCRIPT_DIR/qa-installed-app.py" --app "$INSTALLED" --typing --now 2>&1 | tee "$LOG"

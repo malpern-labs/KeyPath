@@ -148,7 +148,7 @@ struct RulesTabView: View {
     }
 
     private var hasSearchResults: Bool {
-        showsCapsWord || !filteredCollections.isEmpty || !filteredCustomRules.isEmpty || !filteredAppKeymaps.isEmpty
+        showsCapsWord || showsKindaVim || showsKeystrokeHistory || !filteredCollections.isEmpty || !filteredCustomRules.isEmpty || !filteredAppKeymaps.isEmpty
     }
 
     private var showsCapsWord: Bool {
@@ -156,7 +156,7 @@ struct RulesTabView: View {
     }
 
     private var categorizedItems: [CategorizedItem] {
-        CategorizedItem.catalog(filteredCollections, includeCapsWord: showsCapsWord)
+        CategorizedItem.catalog(filteredCollections, includeCapsWord: showsCapsWord, includeKindaVim: showsKindaVim)
     }
 
     private var recommendationCollections: [(collection: RuleCollection, reason: String)] {
@@ -334,13 +334,10 @@ struct RulesTabView: View {
                                 onEditMapping: { id in
                                     // Open overlay with mapper tab and preset values for editing
                                     if let rule = kanataManager.customRules.first(where: { $0.id == id }) {
-                                        var userInfo: [String: Any] = [
-                                            "inputKey": rule.input,
-                                            "outputKey": rule.action.outputString
-                                        ]
-                                        if let shiftedOutput = rule.shiftedOutput {
-                                            userInfo["shiftedOutputKey"] = shiftedOutput
-                                        }
+                                        let userInfo = MapperDrawerSelectionRequest.editing(
+                                            input: rule.input, output: rule.action.outputString,
+                                            shiftedOutput: rule.shiftedOutput, layer: rule.targetLayer
+                                        )
                                         NotificationCenter.default.post(
                                             name: .openOverlayWithMapperPreset,
                                             object: nil,
@@ -419,11 +416,9 @@ struct RulesTabView: View {
                                 }
                                 .padding(.vertical, 4)
 
-                                // Insert KindaVim after Vim Navigation in the Navigation category
-                                if collection.id == RuleCollectionIdentifier.vimNavigation {
-                                    kindaVimRow
-                                        .padding(.vertical, 4)
-                                }
+                            case .kindaVim:
+                                kindaVimRow
+                                    .padding(.vertical, 4)
                             }
                         }
 
@@ -477,12 +472,7 @@ struct RulesTabView: View {
             loadAppKeymaps()
             onAppearTask?.cancel()
             onAppearTask = Task {
-                isKindaVimInstalled = await InstalledPackTracker.shared.isInstalled(
-                    packID: PackRegistry.kindaVim.id
-                )
-                isKeystrokeHistoryInstalled = await InstalledPackTracker.shared.isInstalled(
-                    packID: PackRegistry.keystrokeHistory.id
-                )
+                await refreshVisualPacks()
                 guard !Task.isCancelled else { return }
                 await refreshCollectionOwnership()
             }
@@ -495,7 +485,10 @@ struct RulesTabView: View {
             loadAppKeymaps()
         }
         .onReceive(NotificationCenter.default.publisher(for: .installedPacksChanged)) { _ in
-            Task { await refreshCollectionOwnership() }
+            Task {
+                await refreshVisualPacks()
+                await refreshCollectionOwnership()
+            }
         }
         .sheet(item: $homeRowModsEditState) { editState in
             HomeRowModsModalView(
@@ -609,7 +602,8 @@ struct RulesTabView: View {
         } message: {
             Text(
                 """
-                This will reset your configuration to macOS Function Keys only (all custom rules removed).
+                This turns off every rule except macOS Function Keys and removes your custom rules.
+                Your keyboard layout and app-specific rules stay the same.
                 A safety backup will be stored in ~/.config/keypath/.backups.
                 """
             )

@@ -5,18 +5,12 @@ extension LiveKeyboardOverlayController {
     // MARK: - Layer State
 
     func updateLayerName(_ layerName: String) {
+        viewModel.isOnSwitchedLayer = ruleCollectionsManager?.isOnSwitchedLayer ?? false
         viewModel.updateLayer(layerName)
     }
 
     var currentLayerName: String {
         viewModel.currentLayerName
-    }
-
-    func lookupCurrentMapping(forKeyCode keyCode: UInt16) -> (layer: String, info: LayerKeyInfo)? {
-        guard let info = viewModel.layerKeyMap[keyCode] else {
-            return nil
-        }
-        return (layer: viewModel.currentLayerName, info: info)
     }
 
     func setLoadingLayerMap(_ isLoading: Bool) {
@@ -64,6 +58,17 @@ extension LiveKeyboardOverlayController {
         }
     }
 
+    /// KeyPath can switch to a layer that a key already holds open. The engine reports no change then.
+    func observeSwitchedLayer(of manager: RuleCollectionsManager) {
+        switchedLayerTask?.cancel()
+        switchedLayerTask = Task { [weak self, weak manager] in
+            for await switched in Observations({ manager?.isOnSwitchedLayer ?? false }) {
+                guard let self else { break }
+                viewModel.isOnSwitchedLayer = switched
+            }
+        }
+    }
+
     func setupKeyInputObserver() {
         keyInputObserver = NotificationCenter.default.addObserver(for: KanataObservedKeyInput.self) { [weak self] observation in
             guard observation.action == .press else { return }
@@ -72,7 +77,7 @@ extension LiveKeyboardOverlayController {
             applyLayerRevealEffects(layerReveal.keyPressed(key))
 
             if let overrideLayer = oneShotOverride.clearOnKeyPress(key) {
-                AppLogger.shared.debug(
+                AppLogger.shared.pressedKey(
                     "🧭 [OverlayController] Clearing one-shot layer override '\(overrideLayer)' on key press: \(key)"
                 )
             }

@@ -65,7 +65,8 @@ extension OverlayMapperSection {
             // Always open at the root list; the selected type is shown with a
             // checkmark there, and a predictable entry point avoids surprising
             // the user with a deep page on reopen.
-            viewModel.outputPickerPage = .root
+            viewModel.outputPickerPage = outputPickerStartPage
+            outputPickerStartPage = .root
             viewModel.launchAppSearchText = ""
             loadKnownApps()
         }
@@ -140,7 +141,6 @@ extension OverlayMapperSection {
             toggleRecordingForCurrentSlot()
             return
         }
-        viewModel.selectedLayerOutput = nil
         if viewModel.advancedBehavior.hasAdvancedConfig, let key = viewModel.inputSequence?.keys.first?.baseKey {
             // Reverting deletes the whole rule, and Hold or multi-tap with it.
             viewModel.selectOutputKeystroke(key)
@@ -159,8 +159,6 @@ extension OverlayMapperSection {
                   action.isSupportedInDriverlessSession
             else { return }
             if applyToAddedRow(action.kanataOutput) { return }
-            viewModel.stopRecording(replacingOutput: true)
-            viewModel.selectedLayerOutput = nil
             viewModel.selectSystemAction(action)
         case let .launchApp(name, bundleId):
             guard let app = knownApps.first(where: { $0.name == name && $0.bundleIdentifier == bundleId }) else { return }
@@ -293,8 +291,10 @@ extension OverlayMapperSection {
                 }
             } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: "chevron.left")
-                        .font(.body.weight(.semibold))
+                    if viewModel.change == nil {
+                        Image(systemName: "chevron.left")
+                            .font(.body.weight(.semibold))
+                    }
                     Text(title)
                         .font(.body.weight(.semibold))
                     Spacer()
@@ -306,6 +306,8 @@ extension OverlayMapperSection {
             }
             .buttonStyle(LayerPickerItemButtonStyle())
             .focusable(false)
+            // Open an App asks only which app; the other kinds are in More choices.
+            .disabled(viewModel.change != nil)
             .accessibilityIdentifier("overlay-mapper-output-back")
 
             PopoverListDivider()

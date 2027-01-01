@@ -59,11 +59,12 @@ public struct PacksFacade: Sendable {
 
             let isAlready = await installedPackTracker.isInstalled(packID: pack.id)
             if isAlready {
-                return CLIPackInstallResult(
+                return await CLIPackInstallResult(
                     packID: pack.id,
                     packName: pack.name,
                     action: "already-installed",
-                    warnings: [],
+                    warnings: installedPackTracker.packsOn().contains(pack.id) ? []
+                        : ["Its rules are off. Uninstall it, then install it again to turn them on."],
                     quickSettingValues: [:]
                 )
             }
@@ -75,7 +76,7 @@ public struct PacksFacade: Sendable {
                 for managed in pack.managedDefaults {
                     guard let current = manager.ruleCollections.first(where: { $0.id == managed.collectionID }) else { continue }
                     let original = catalog.first { $0.id == managed.collectionID }?.configuration
-                    if PackInstaller.needsSettingsChoice(managed, current: current, catalogConfiguration: original) {
+                    if PackPlan.needsSettingsChoice(managed, current: current, catalogConfiguration: original) {
                         throw Self.settingsChoice(pack.name, details: [managed.displayName])
                     }
                 }
@@ -84,7 +85,7 @@ public struct PacksFacade: Sendable {
 
             if dryRun {
                 var warnings: [String] = []
-                let installedIDs = await Set(installedPackTracker.allInstalled().map(\.packID))
+                let installedIDs = await installedPackTracker.packsOn()
                 let suggestions = PackDependencyChecker.suggestions(for: pack.id, installedPackIDs: installedIDs)
                 for dep in suggestions {
                     let depName = PackRegistry.pack(id: dep.packID)?.name ?? dep.packID
@@ -130,7 +131,7 @@ public struct PacksFacade: Sendable {
             }
 
             var warnings: [String] = []
-            let installedIDs = await Set(installedPackTracker.allInstalled().map(\.packID))
+            let installedIDs = await installedPackTracker.packsOn()
             let suggestions = PackDependencyChecker.suggestions(for: pack.id, installedPackIDs: installedIDs)
             for dep in suggestions {
                 let depName = PackRegistry.pack(id: dep.packID)?.name ?? dep.packID
@@ -172,8 +173,11 @@ public struct PacksFacade: Sendable {
                 throw CLIPackNotFound(query: nameOrId)
             }
 
-            let isInstalled = await installedPackTracker.isInstalled(packID: pack.id)
-            guard isInstalled else {
+            try await refuseIfManagedByAnother(pack)
+            // A pack whose rules are off can still hold the settings it replaced.
+            let isRecorded = await installedPackTracker.isInstalled(packID: pack.id)
+            let isOn = await installedPackTracker.packsOn().contains(pack.id)
+            guard isRecorded || isOn else {
                 return CLIPackInstallResult(
                     packID: pack.id,
                     packName: pack.name,
@@ -200,6 +204,9 @@ public struct PacksFacade: Sendable {
             }
 
             try await loadPackSources(into: manager)
+            _ = try await installer.reconcileInstallRecord(
+                for: pack, manager: manager, installedPackTracker: installedPackTracker, mutationPermit: permit
+            )
             try await installer.uninstall(packID: pack.id, manager: manager, installedPackTracker: installedPackTracker, mutationPermit: permit)
 
             return CLIPackInstallResult(
@@ -223,7 +230,8 @@ public struct PacksFacade: Sendable {
                 throw CLIPackNotFound(query: nameOrId)
             }
 
-            let isInstalled = await installedPackTracker.isInstalled(packID: pack.id)
+            try await refuseIfManagedByAnother(pack)
+            let isInstalled = await installedPackTracker.packsOn().contains(pack.id)
             guard isInstalled else {
                 return CLIPackInstallResult(
                     packID: pack.id,
@@ -260,6 +268,9 @@ public struct PacksFacade: Sendable {
             }
 
             try await loadPackSources(into: manager)
+            _ = try await PackInstaller.shared.reconcileInstallRecord(
+                for: pack, manager: manager, installedPackTracker: installedPackTracker, mutationPermit: permit
+            )
             try await PackInstaller.shared.updateQuickSettings(
                 packID: pack.id,
                 newValues: settingValues,
@@ -278,6 +289,13 @@ public struct PacksFacade: Sendable {
                 quickSettingValues: updatedSettings
             )
         }
+    }
+
+    /// Another installed pack set these rules up and will put them back, so the change belongs there.
+    private func refuseIfManagedByAnother(_ pack: Pack) async throws {
+        guard let own = pack.associatedCollectionID, let owner = await installedPackTracker.packManagingCollection(own),
+              owner.packID != pack.id else { return }
+        throw PackManagedCollectionError(collectionName: pack.name, packName: owner.packName, packID: owner.packID)
     }
 
     @MainActor
@@ -362,7 +380,7 @@ public struct PacksFacade: Sendable {
     @MainActor
     private func target(_ nameOrId: String, in manager: RuleCollectionsManager) async throws -> Target {
         if let pack = try resolvePack(nameOrId: nameOrId) {
-            return try await Target(id: pack.id, name: pack.name, isOn: installedPackTracker.isInstalled(packID: pack.id),
+            return try await Target(id: pack.id, name: pack.name, isOn: installedPackTracker.packsOn().contains(pack.id),
                                     collection: pack.associatedCollectionID == nil ? nil : collection(for: pack, in: manager))
         }
         guard let index = try RuleCollectionLookup.index(nameOrId: nameOrId, in: manager.ruleCollections) else {
@@ -380,7 +398,7 @@ public struct PacksFacade: Sendable {
 
     /// Turn a collection on or off with the same checks as its switch in the app.
     @MainActor
-    public func setCollection(nameOrId: String, enabled: Bool, resolving: CLIPackResolution = []) async throws -> String? {
+    public func setCollection(nameOrId: String, enabled: Bool, resolving: CLIPackResolution = []) async throws -> CLICollectionSwitch? {
         try await withPackOperation { manager, permit in
             try await loadPackSources(into: manager)
             guard let index = try RuleCollectionLookup.index(nameOrId: nameOrId, in: manager.ruleCollections) else { return nil }
@@ -388,10 +406,114 @@ public struct PacksFacade: Sendable {
             if let owner = await installedPackTracker.packManagingCollection(collection.id) {
                 throw PackManagedCollectionError(collectionName: collection.name, packName: owner.packName, packID: owner.packID)
             }
+            var turnedOff: [String] = []
             if collection.isEnabled != enabled {
-                try await apply(collection, enabled: enabled, resolving: resolving, manager: manager, permit: permit)
+                turnedOff = try await apply(collection, enabled: enabled, resolving: resolving, manager: manager, permit: permit)
             }
-            return collection.name
+            return CLICollectionSwitch(name: collection.name, turnedOff: turnedOff)
+        }
+    }
+
+    /// - Returns: The name of the deleted collection, or nil when there is none.
+    @MainActor
+    public func deleteCollection(nameOrId: String) async throws -> String? {
+        try await withPackOperation { manager, permit in
+            let files = await ruleFiles(manager)
+            try await loadPackSources(into: manager)
+            let before = manager.snapshotRuleState()
+            guard let index = try RuleCollectionLookup.index(nameOrId: nameOrId, in: manager.ruleCollections) else { return nil }
+            let removed = manager.ruleCollections.remove(at: index)
+            do {
+                try await manager.checkCollectionCanBeDeleted(removed, after: manager.ruleCollections)
+            } catch let problem as LayerEdit.Problem {
+                throw Self.refusal(problem, layer: removed.targetLayer.kanataName)
+            }
+            try await save(manager, before: before, files: files, context: removed.name, permit: permit)
+            return removed.name
+        }
+    }
+
+    /// Delete a layer with its collections and custom rules, as the app does.
+    @MainActor
+    public func deleteLayer(_ name: String) async throws -> CLILayerChange {
+        try await changeLayer(name) { manager in
+            try LayerEdit.remove(name, collections: &manager.ruleCollections, rules: &manager.customRules)
+        }
+    }
+
+    @MainActor
+    public func renameLayer(_ name: String, to newName: String) async throws -> CLILayerChange {
+        try await changeLayer(name) { manager in
+            try LayerEdit.rename(name, to: newName, collections: &manager.ruleCollections, rules: &manager.customRules)
+        }
+    }
+
+    @MainActor
+    private func changeLayer(
+        _ name: String, _ change: @escaping @MainActor @Sendable (RuleCollectionsManager) throws -> LayerEdit.Counts
+    ) async throws -> CLILayerChange {
+        try await withPackOperation { manager, permit in
+            let files = await ruleFiles(manager)
+            try await loadPackSources(into: manager)
+            let before = manager.snapshotRuleState()
+            let counts = try change(manager)
+            let result = CLILayerChange(collections: counts.collections, rules: counts.rules)
+            guard !counts.isEmpty, manager.ruleCollections != before.collections || manager.customRules != before.customRules
+            else { return result }
+            do {
+                try await manager.checkLayerCanChange(name, before: (before.collections, before.customRules),
+                                                      after: (manager.ruleCollections, manager.customRules))
+            } catch let problem as LayerEdit.Problem {
+                throw Self.refusal(problem, layer: name)
+            }
+            try await save(manager, before: before, files: files, context: name, permit: permit)
+            return result
+        }
+    }
+
+    private func ruleFiles(_ manager: RuleCollectionsManager) async -> [Data?] {
+        let urls = await [manager.ruleCollectionStore.persistenceURL, manager.customRulesStore.persistenceURL]
+        return urls.map { try? Data(contentsOf: $0) }
+    }
+
+    /// Saves, unless the files are no longer those the change was made from.
+    @MainActor
+    private func save(
+        _ manager: RuleCollectionsManager, before: RuleCollectionsManager.RuleStateSnapshot, files: [Data?],
+        context: String, permit: ConfigurationOperationGate.Permit
+    ) async throws {
+        guard await ruleFiles(manager) == files else { throw RulesChangedDuringEditError() }
+        let saved = await manager.commitRuleMutationResult(
+            snapshot: before, skipReload: true, failureContext: context, mutationPermit: permit
+        )
+        if saved.success { return }
+        if case .changedFile? = saved.error as? RecoverableRuleWrite.Failure { throw RulesChangedDuringEditError() }
+        throw CLIPackSaveFailed(message: saved.error?.localizedDescription)
+    }
+
+    private static func refusal(_ problem: LayerEdit.Problem, layer: String) -> Error {
+        func off(_ isOn: Bool) -> String {
+            isOn ? "" : " (off)"
+        }
+        switch problem {
+        case let .partOfKeyPath(collection):
+            return LayerEdit.Refusal(message: "The layer '\(layer)' belongs to KeyPath's '\(collection)' collection. Use 'keypath-cli collection disable' to turn that off.")
+        case let .collectionInPack(collection, pack, packID):
+            return PackManagedCollectionError(collectionName: collection, packName: pack, packID: packID)
+        case let .ruleInPack(input, pack):
+            return LayerEdit.Refusal(message: "The rule for '\(input)' on '\(layer)' belongs to the pack '\(pack)'. Turn that pack off first.")
+        case let .stillUsed(users):
+            let names = users.map { user in
+                switch user {
+                case let .collection(name, isOn): "the collection '\(name)'\(off(isOn))"
+                case let .rule(input, isOn): "the custom rule for '\(input)'\(off(isOn))"
+                case let .appRules(app): "the app rules for '\(app)'"
+                case .leaderKey: "the Leader key"
+                case let .pack(pack): "settings that the pack '\(pack)' will put back"
+                }
+            }
+            let name = RuleCollectionLayer(kanataName: layer).kanataName
+            return LayerEdit.Refusal(message: "The layer '\(name)' is still used by \(names.joined(separator: ", ")). Change that first.")
         }
     }
 
@@ -418,10 +540,12 @@ public struct PacksFacade: Sendable {
         guard result.success else { throw CLIPackSaveFailed(message: result.error?.localizedDescription) }
     }
 
-    @MainActor
+    /// - Returns: The names of the other collections and rules this turned off.
+    @MainActor @discardableResult
     private func apply(_ proposed: RuleCollection, enabled: Bool, resolving: CLIPackResolution,
-                       manager: RuleCollectionsManager, permit: ConfigurationOperationGate.Permit) async throws
+                       manager: RuleCollectionsManager, permit: ConfigurationOperationGate.Permit) async throws -> [String]
     {
+        let before = manager.snapshotRuleState()
         let questions = Questions(resolving: resolving)
         questions.answer(for: manager)
         var replaced: Set<UUID> = []
@@ -440,8 +564,11 @@ public struct PacksFacade: Sendable {
             id: proposed.id, isEnabled: enabled, bypassOwnershipCheck: true, proposed: proposed,
             additionalCollectionIDsToDisable: replaced, packRecord: record, mutationPermit: permit
         )
-        guard !result.success else { return }
-        throw questions.problem ?? CLIPackSaveFailed(message: result.error?.localizedDescription)
+        guard result.success else { throw questions.problem ?? CLIPackSaveFailed(message: result.error?.localizedDescription) }
+        let collectionsOn = Set(manager.ruleCollections.filter(\.isEnabled).map(\.id))
+        let rulesOn = Set(manager.customRules.filter(\.isEnabled).map(\.id))
+        return before.collections.filter { $0.isEnabled && $0.id != proposed.id && !collectionsOn.contains($0.id) }.map(\.name)
+            + before.customRules.filter { $0.isEnabled && !rulesOn.contains($0.id) }.map(\.displayTitle)
     }
 
     /// Answers the app's questions from the command's flags, and remembers the
@@ -501,7 +628,13 @@ public struct PacksFacade: Sendable {
     ) async throws -> Result {
         let manager = await makePackManager()
         return try await manager.configurationService.operationGate.withOperation(using: self.operation?.permit) { @MainActor permit in
-            try await PackInstaller.shared.recoverAndValidateState(manager: manager, tracker: installedPackTracker, permit: permit)
+            do {
+                try await PackInstaller.shared.recoverAndValidateState(manager: manager, tracker: installedPackTracker, permit: permit)
+            } catch let error as DecodingError {
+                // Reading the rules again says which file is damaged.
+                try await loadPackSources(into: manager)
+                throw error
+            }
             return try await operation(manager, permit)
         }
     }
@@ -573,6 +706,12 @@ public struct PacksFacade: Sendable {
 
 // MARK: - Pack CLI Types
 
+/// A collection that a command turned on or off, and what it turned off to do so.
+public struct CLICollectionSwitch: Equatable, Sendable {
+    public let name: String
+    public let turnedOff: [String]
+}
+
 /// What a command may decide for the person, from its flags. Nothing by default.
 public struct CLIPackResolution: OptionSet, Sendable {
     public let rawValue: Int
@@ -620,6 +759,12 @@ public struct CLIPackOptionsLeft: LocalizedError, Sendable {
     public var errorDescription: String? {
         "\(packName) was not turned on: \(reason) Its new options were saved and could not be undone: \(undoReason)"
     }
+}
+
+/// What belonged to a deleted or renamed layer.
+public struct CLILayerChange: Equatable, Sendable {
+    public let collections: Int
+    public let rules: Int
 }
 
 public struct CLIPackSaveFailed: LocalizedError, Sendable {

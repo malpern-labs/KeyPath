@@ -100,7 +100,7 @@ extension OverlayMapperSection {
 
     /// Button for a known app in the list
     private func knownAppRow(_ app: AppLaunchInfo) -> some View {
-        let isSelected = viewModel.outputPickerTarget == .tap
+        let isSelected = viewModel.change != nil ? false : viewModel.outputPickerTarget == .tap
             ? viewModel.selectedApp?.bundleIdentifier == app.bundleIdentifier
             : pickerAddedAction == app.kanataOutput
         let appIdentifier = (app.bundleIdentifier ?? app.name)

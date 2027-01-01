@@ -80,6 +80,8 @@ struct LiveKeyboardOverlayView: View {
     @State var pendingDeleteRule: (keymap: AppKeymap, override: AppKeyOverride)?
     /// Error message for failed app rule deletion
     @State var appRuleDeleteError: String?
+    /// The question, or the reason to refuse, after someone asks to delete a layer
+    @State var layerDeletion: LayerDeletionPrompt?
 
     // MARK: - Input & Settings State
 
@@ -198,10 +200,8 @@ struct LiveKeyboardOverlayView: View {
         }
         let hasRuntimeIssue = runtimeIssue != nil
 
-        if !hasRuntimeIssue {
-            if let state = MainAppStateController.shared.validationState, state != .checking {
-                runtimeState.hasSeenHealthy = true
-            }
+        if !hasRuntimeIssue, let state = MainAppStateController.shared.validationState, state != .checking {
+            runtimeState.hasSeenHealthy = true
         }
 
         // Grace period: don't show alert within 10s of launch (service may bounce during startup/deploy)
@@ -212,6 +212,7 @@ struct LiveKeyboardOverlayView: View {
            !runtimeState.lastIssuePresent,
            runtimeState.hasSeenHealthy,
            !wizardOpen,
+           kanataViewModel?.isTurnedOff != true,
            timeSinceLaunch > 10
         {
             runtimeState.showingStoppedAlert = true
@@ -235,8 +236,7 @@ struct LiveKeyboardOverlayView: View {
     }
 
     private func refreshInstalledPackIDs() async {
-        let records = await InstalledPackTracker.shared.allInstalled()
-        let ids = Set(records.map(\.packID))
+        let ids = await InstalledPackTracker.shared.packsOn()
         await MainActor.run { installedPackIDs = ids }
         await refreshLayerPreviewConfig(installedPackIDs: ids)
     }
@@ -244,8 +244,9 @@ struct LiveKeyboardOverlayView: View {
     private func refreshLayerPreviewConfig(installedPackIDs ids: Set<String>? = nil) async {
         let packIDs = ids ?? installedPackIDs
         let packConfig = PackZoneResolver.layerPreviewConfig(installedPackIDs: packIDs)
-        let capsConfig = await Self.capsLockLayerPreviewTargets()
-        let momentaryConfig = await Self.momentaryActivatorLayerPreviewTargets()
+        let collections = await SavedRules.load().enabledCollections
+        let capsConfig = Self.capsLockLayerPreviewTargets(collections)
+        let momentaryConfig = Self.momentaryActivatorLayerPreviewTargets(collections)
         let leaderConfig = await Self.leaderKeyPreviewTargets()
 
         await MainActor.run {
@@ -260,12 +261,9 @@ struct LiveKeyboardOverlayView: View {
 
     /// Detect whether Caps Lock holds Hyper and there's a hyper-linked layer to preview.
     /// Returns keyCode 57 (caps) → target layer name, or empty dict.
-    private static func capsLockLayerPreviewTargets() async -> [UInt16: String] {
-        let collections = await RuleCollectionStore.shared.loadCollections()
-
+    private static func capsLockLayerPreviewTargets(_ collections: [RuleCollection]) -> [UInt16: String] {
         let capsHoldsHyper = collections.contains { collection in
-            guard collection.isEnabled, collection.id == RuleCollectionIdentifier.capsLockRemap else { return false }
-            guard let config = collection.configuration.tapHoldPickerConfig else { return false }
+            guard collection.isEnabled, collection.id == RuleCollectionIdentifier.capsLockRemap, let config = collection.configuration.tapHoldPickerConfig else { return false }
             return config.selectedHoldOutput?.lowercased() == "hyper"
         }
         guard capsHoldsHyper else { return [:] }
@@ -283,16 +281,14 @@ struct LiveKeyboardOverlayView: View {
 
     /// Scan all enabled rule collections for momentary activators that map a physical
     /// key to a layer. Returns keyCode → target layer name for each one found.
-    private static func momentaryActivatorLayerPreviewTargets() async -> [UInt16: String] {
-        let collections = await RuleCollectionStore.shared.loadCollections()
+    private static func momentaryActivatorLayerPreviewTargets(_ collections: [RuleCollection]) -> [UInt16: String] {
         var result: [UInt16: String] = [:]
 
         for collection in collections {
             guard collection.isEnabled, let activator = collection.momentaryActivator else { continue }
             let input = activator.input.lowercased()
             // Skip virtual inputs (hyper, meh) — those are handled by capsLockLayerPreviewTargets
-            guard input != "hyper", input != "meh" else { continue }
-            guard let keyCode = KeyboardVisualizationViewModel.kanataNameToKeyCode(input) else { continue }
+            guard input != "hyper", input != "meh", let keyCode = KeyboardVisualizationViewModel.kanataNameToKeyCode(input) else { continue }
             result[keyCode] = activator.targetLayer.kanataName
         }
 
@@ -310,8 +306,7 @@ struct LiveKeyboardOverlayView: View {
         } else {
             .default
         }
-        guard pref.enabled else { return [:] }
-        guard let keyCode = KeyboardVisualizationViewModel.kanataNameToKeyCode(pref.key) else { return [:] }
+        guard pref.enabled, let keyCode = KeyboardVisualizationViewModel.kanataNameToKeyCode(pref.key) else { return [:] }
         return [keyCode: pref.targetLayer.kanataName]
     }
 
@@ -451,29 +446,12 @@ struct LiveKeyboardOverlayView: View {
             onSwitchToMapperTab: { notification in
                 isSettingsShelfActive = false
                 inspectorSection = .mapper
-                if let userInfo = notification.userInfo,
-                   let inputKey = userInfo["inputKey"] as? String,
-                   let outputKey = userInfo["outputKey"] as? String
-                {
-                    var mapperUserInfo: [String: Any] = [
-                        "inputKey": inputKey,
-                        "outputKey": outputKey,
-                        "keyCode": UInt16(0)
-                    ]
-                    if let shiftedOutputKey = userInfo["shiftedOutputKey"] as? String {
-                        mapperUserInfo["shiftedOutputKey"] = shiftedOutputKey
-                    }
-                    if let appBundleId = userInfo["appBundleId"] as? String,
-                       let appDisplayName = userInfo["appDisplayName"] as? String
-                    {
-                        mapperUserInfo["appBundleId"] = appBundleId
-                        mapperUserInfo["appDisplayName"] = appDisplayName
-                    }
+                if let userInfo = notification.userInfo, userInfo["inputKey"] is String, userInfo["outputKey"] is String {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
                         NotificationCenter.default.post(
                             name: .mapperDrawerKeySelected,
                             object: nil,
-                            userInfo: mapperUserInfo
+                            userInfo: userInfo
                         )
                     }
                 }
@@ -508,7 +486,7 @@ struct LiveKeyboardOverlayView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .ruleCollectionsChanged)) { _ in
             Task {
-                await refreshLayerPreviewConfig()
+                await refreshInstalledPackIDs()
             }
         }
         .windowAnchoredPopoverHost()
@@ -545,6 +523,7 @@ struct LiveKeyboardOverlayView: View {
         .modifier(OverlayDialogsModifier(
             pendingDeleteRule: $pendingDeleteRule,
             appRuleDeleteError: $appRuleDeleteError,
+            layerDeletion: $layerDeletion,
             showingRuntimeStoppedAlert: $runtimeState.showingStoppedAlert,
             showingValidationFailureModal: $showingValidationFailureModal,
             validationFailureErrors: $validationFailureErrors,
@@ -552,6 +531,7 @@ struct LiveKeyboardOverlayView: View {
             onDeleteAppRule: { keymap, override in
                 deleteAppRule(keymap: keymap, override: override)
             },
+            onDeleteLayer: { deleteLayer($0) },
             onRestartRuntime: {
                 Task { @MainActor in
                     guard let kanataViewModel else { return }

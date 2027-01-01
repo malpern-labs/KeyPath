@@ -310,38 +310,15 @@ extension RuleCollectionsManager {
                     }
                     prerequisiteProviderIDs = confirmedProviderIDs
 
-                    if let conflict = conflictInfo(
-                        for: candidate,
-                        ignoringCollectionIDs: additionalCollectionIDsToDisable
-                    ) {
-                        if autoResolveConflicts {
-                            AppLogger.shared.log(
-                                "🔄 [RuleCollections] Auto-resolving conflict: \(candidate.name) wins over \(conflict.displayName) on \(conflict.keys)"
-                            )
-                            await disableConflicting(conflict.source, regenerate: false)
-                        } else {
-                            let context = RuleConflictContext(
-                                newRule: .collection(candidate),
-                                existingRule: conflict.source,
-                                conflictingKeys: conflict.keys
-                            )
-
-                            AppLogger.shared.log(
-                                "⚠️ [RuleCollections] Conflict enabling \(candidate.name) vs \(conflict.displayName) on \(conflict.keys)"
-                            )
-
-                            guard let choice = await onConflictResolution?(context) else {
-                                return .failure(KeyPathError
-                                    .configuration(.validationFailed(errors: [String(localized: "The mapping conflict was not resolved; \(candidate.name) was left unchanged.")])))
-                            }
-
-                            switch choice {
-                            case .keepNew:
-                                await disableConflicting(conflict.source, regenerate: false)
-                            case .keepExisting:
-                                return .failure(KeyPathError.configuration(.validationFailed(errors: [String(localized: "The existing mapping was kept; \(candidate.name) was not enabled.")])))
-                            }
-                        }
+                    switch await settleConflicts(of: .collection(candidate), ignoring: additionalCollectionIDsToDisable, newWins: autoResolveConflicts) {
+                    case .settled:
+                        break
+                    case .unanswered:
+                        return .failure(KeyPathError
+                            .configuration(.validationFailed(errors: [String(localized: "The mapping conflict was not resolved; \(candidate.name) was left unchanged.")])))
+                    case .keptExisting:
+                        return .failure(KeyPathError
+                            .configuration(.validationFailed(errors: [String(localized: "The existing mapping was kept; \(candidate.name) was not enabled.")])))
                     }
                 }
 
@@ -422,32 +399,7 @@ extension RuleCollectionsManager {
         await withRuleMutation(using: mutationPermit, failure: false) { [self] permit in
             guard let snapshot = await recoverAndSnapshotRuleState(mutationPermit: permit) else { return false }
 
-            if collection.isEnabled, let conflict = conflictInfo(for: collection) {
-                // Show conflict resolution dialog
-                let context = RuleConflictContext(
-                    newRule: .collection(collection),
-                    existingRule: conflict.source,
-                    conflictingKeys: conflict.keys
-                )
-
-                AppLogger.shared.log(
-                    "⚠️ [RuleCollections] Conflict adding \(collection.name) vs \(conflict.displayName) on \(conflict.keys)"
-                )
-
-                guard let choice = await onConflictResolution?(context) else {
-                    // User cancelled - don't add
-                    return false
-                }
-
-                switch choice {
-                case .keepNew:
-                    // Disable the conflicting rule, then proceed with adding this one
-                    await disableConflicting(conflict.source, regenerate: false)
-                case .keepExisting:
-                    // User chose to keep the existing rule - don't add the new one
-                    return false
-                }
-            }
+            if collection.isEnabled, await settleConflicts(of: .collection(collection)) != .settled { return false }
 
             if let index = ruleCollections.firstIndex(where: { $0.id == collection.id }) {
                 ruleCollections[index].isEnabled = true
@@ -476,44 +428,14 @@ extension RuleCollectionsManager {
         }
     }
 
-    /// Remove all collections and custom rules for a specific layer
-    func removeLayer(_ layerName: String) async {
-        await withRuleMutation(failure: ()) { [self] permit in
-            guard let snapshot = await recoverAndSnapshotRuleState(mutationPermit: permit) else { return }
-            let normalizedName = layerName.lowercased()
-
-            // Remove collections targeting this layer
-            let collectionCount = ruleCollections.count
-            ruleCollections.removeAll { collection in
-                collection.targetLayer.kanataName.lowercased() == normalizedName
-            }
-            let removedCollections = collectionCount - ruleCollections.count
-
-            // Remove custom rules targeting this layer
-            let ruleCount = customRules.count
-            customRules.removeAll { rule in
-                rule.targetLayer.kanataName.lowercased() == normalizedName
-            }
-            let removedRules = ruleCount - customRules.count
-
-            refreshLayerIndicatorState()
-            guard await commitRuleMutation(snapshot: snapshot, mutationPermit: permit) else { return }
-
-            AppLogger.shared.log("🗑️ [RuleCollections] Removed layer '\(layerName)': \(removedCollections) collections, \(removedRules) rules")
-        }
-    }
-
     /// Create a new custom layer with Leader key activator
     @discardableResult
     func createLayer(_ name: String) async -> String? {
         await withRuleMutation(failure: nil) { [self] permit in
-            guard !name.isEmpty else { return nil }
-            guard await recoverAndSnapshotRuleState(mutationPermit: permit) != nil else { return nil }
+            guard !name.isEmpty, await recoverAndSnapshotRuleState(mutationPermit: permit) != nil else { return nil }
 
             // Sanitize the layer name
-            let sanitizedName = name.lowercased()
-                .replacingOccurrences(of: " ", with: "_")
-                .filter { $0.isLetter || $0.isNumber || $0 == "_" }
+            let sanitizedName = LayerEdit.name(from: name)
 
             guard !sanitizedName.isEmpty, case .custom = RuleCollectionLayer(kanataName: sanitizedName)
             else { return nil }
@@ -557,9 +479,9 @@ extension RuleCollectionsManager {
     /// Update a single-key picker collection's selected output and regenerate its mapping
     func updateCollectionOutput(id: UUID, output: String) async {
         await withRuleMutation(failure: ()) { [self] permit in
-            guard let snapshot = await recoverAndSnapshotRuleState(mutationPermit: permit) else { return }
-            guard var candidate = ruleCollections.first(where: { $0.id == id })
-                ?? RuleCollectionCatalog().defaultCollections().first(where: { $0.id == id })
+            guard let snapshot = await recoverAndSnapshotRuleState(mutationPermit: permit),
+                  var candidate = ruleCollections.first(where: { $0.id == id })
+                  ?? RuleCollectionCatalog().defaultCollections().first(where: { $0.id == id })
             else { return }
             let leaderSnapshot = snapshotLeaderPreference()
             let turnsOn = !candidate.isEnabled
@@ -613,6 +535,13 @@ extension RuleCollectionsManager {
             guard await recoverAndSnapshotRuleState(mutationPermit: permit) != nil else { return }
             let rule = ruleCollections.first { $0.id == id } ?? RuleCollectionCatalog().defaultCollections().first { $0.id == id }
             if var configuration = rule?.configuration, rule?.isEnabled == false {
+                // Choosing a layout turns the rules on, unless another pack turned them off.
+                if let owner = await installedPackTracker.packManagingCollection(id),
+                   PackRegistry.pack(id: owner.packID)?.associatedCollectionID != id
+                {
+                    AppLogger.shared.log("🔒 [RuleCollections] Layout not changed: '\(owner.packName)' keeps collection \(id) off")
+                    return
+                }
                 configuration.updateSelectedPreset(presetId)
                 _ = await toggleCollectionResult(
                     id: id, isEnabled: true, bypassOwnershipCheck: true, configurationOverride: configuration, mutationPermit: permit
@@ -675,9 +604,9 @@ extension RuleCollectionsManager {
     @discardableResult
     func updateHomeRowLayerTogglesConfig(id: UUID, config: HomeRowLayerTogglesConfig) async -> Bool {
         await withRuleMutation(failure: false) { [self] permit in
-            guard await recoverAndSnapshotRuleState(mutationPermit: permit) != nil else { return false }
-            guard var candidate = ruleCollections.first(where: { $0.id == id })
-                ?? RuleCollectionCatalog().defaultCollections().first(where: { $0.id == id })
+            guard await recoverAndSnapshotRuleState(mutationPermit: permit) != nil,
+                  var candidate = ruleCollections.first(where: { $0.id == id })
+                  ?? RuleCollectionCatalog().defaultCollections().first(where: { $0.id == id })
             else {
                 return false
             }
@@ -723,9 +652,9 @@ extension RuleCollectionsManager {
     @discardableResult
     func updateLauncherConfig(id: UUID, config: LauncherGridConfig) async -> Bool {
         await withRuleMutation(failure: false) { [self] permit in
-            guard await recoverAndSnapshotRuleState(mutationPermit: permit) != nil else { return false }
-            guard let candidate = ruleCollections.first(where: { $0.id == id })
-                ?? RuleCollectionCatalog().defaultCollections().first(where: { $0.id == id })
+            guard await recoverAndSnapshotRuleState(mutationPermit: permit) != nil,
+                  let candidate = ruleCollections.first(where: { $0.id == id })
+                  ?? RuleCollectionCatalog().defaultCollections().first(where: { $0.id == id })
             else {
                 return false
             }
@@ -771,13 +700,11 @@ extension RuleCollectionsManager {
         mutationPermit: ConfigurationOperationGate.Permit? = nil
     ) async -> Bool {
         await withRuleMutation(using: mutationPermit, failure: false) { [self] permit in
-            guard await recoverAndSnapshotRuleState(mutationPermit: permit) != nil else { return false }
-            guard var candidate = ruleCollections.first(where: { $0.id == id })
-                ?? RuleCollectionCatalog().defaultCollections().first(where: { $0.id == id })
+            guard await recoverAndSnapshotRuleState(mutationPermit: permit) != nil,
+                  var candidate = ruleCollections.first(where: { $0.id == id })
+                  ?? RuleCollectionCatalog().defaultCollections().first(where: { $0.id == id }),
+                  case .launcherGrid = candidate.configuration
             else {
-                return false
-            }
-            guard case .launcherGrid = candidate.configuration else {
                 return false
             }
 
@@ -820,8 +747,7 @@ extension RuleCollectionsManager {
     /// - Returns: name of auto-enabled dependency, or nil
     func updateWindowSnappingActivationMode(id: UUID, mode: WindowSnappingActivationMode) async -> String? {
         await withRuleMutation(failure: nil) { [self] permit in
-            guard await recoverAndSnapshotRuleState(mutationPermit: permit) != nil else { return nil }
-            guard var candidate = ruleCollections.first(where: { $0.id == id }) else {
+            guard await recoverAndSnapshotRuleState(mutationPermit: permit) != nil, var candidate = ruleCollections.first(where: { $0.id == id }) else {
                 return nil
             }
 
@@ -952,12 +878,23 @@ extension RuleCollectionsManager {
     func saveCustomRule(_ rule: CustomRule, skipReload: Bool = false, autoResolveConflicts: Bool = false, mutationPermit: ConfigurationOperationGate.Permit? = nil) async -> Bool {
         await withRuleMutation(using: mutationPermit, failure: false) { [self] permit in
             AppLogger.shared.log("💾 [CustomRules] saveCustomRule called: id=\(rule.id), input='\(rule.input)', action='\(rule.action.displayName)'")
-            guard let snapshot = await recoverAndSnapshotRuleState(mutationPermit: permit) else { return false }
-
-            guard await updateCustomRuleInMemory(rule, autoResolveConflicts: autoResolveConflicts, mutationPermit: permit) else { return false }
+            guard let snapshot = await recoverAndSnapshotRuleState(mutationPermit: permit),
+                  await updateCustomRuleInMemory(autoResolveConflicts ? replacingRuleForSameKey(rule) : rule, autoResolveConflicts: autoResolveConflicts, mutationPermit: permit) else { return false }
 
             return await commitRuleMutation(snapshot: snapshot, skipReload: skipReload, mutationPermit: permit)
         }
+    }
+
+    /// A new choice for a key replaces the key's rule. Which rule that is can only be known here, when it is
+    /// written: two choices made in quick succession each thought they were the key's first.
+    private func replacingRuleForSameKey(_ rule: CustomRule) -> CustomRule {
+        guard !customRules.contains(where: { $0.id == rule.id }),
+              let existing = getCustomRule(forInput: rule.input, layer: rule.targetLayer) else { return rule }
+        return CustomRule(
+            id: existing.id, title: rule.title, input: rule.input, action: rule.action, shiftedOutput: rule.shiftedOutput,
+            isEnabled: rule.isEnabled, notes: rule.notes, createdAt: existing.createdAt, behavior: rule.behavior,
+            targetLayer: rule.targetLayer, deviceOverrides: rule.deviceOverrides, packSource: rule.packSource
+        )
     }
 
     struct RemapUndo: Sendable {
@@ -975,11 +912,12 @@ extension RuleCollectionsManager {
     func saveRemap(_ rule: CustomRule) async -> RemapSaveOutcome {
         await withRuleMutation(failure: RemapSaveOutcome.failed) { [self] permit in
             guard let before = await recoverAndSnapshotRuleState(mutationPermit: permit) else { return .failed }
+            let rule = replacingRuleForSameKey(rule)
             if rule.isRedundantOnBase, customRules.contains(where: { $0.id == rule.id }) {
                 // Set back to itself: a leftover rule could clash with a pack later.
                 customRules.removeAll { $0.id == rule.id }
                 refreshLayerIndicatorState()
-            } else if await !updateCustomRuleInMemory(rule, autoResolveConflicts: true, mutationPermit: permit) {
+            } else if await !updateCustomRuleInMemory(rule, autoResolveConflicts: true, keepsRestOfPack: true, mutationPermit: permit) {
                 return .failed
             }
             let result = await commitRuleMutationResult(snapshot: before, mutationPermit: permit)
@@ -1056,41 +994,12 @@ extension RuleCollectionsManager {
 
     /// Prepare the intended rule state under admission. Persistence belongs to the
     /// caller so the mapper can retain its transaction through runtime recovery.
-    func updateCustomRuleInMemory(_ rule: CustomRule, autoResolveConflicts: Bool = false,
+    /// With `keepsRestOfPack`, a pack that can leave out one key gives up only this one.
+    func updateCustomRuleInMemory(_ rule: CustomRule, autoResolveConflicts: Bool = false, keepsRestOfPack: Bool = false,
                                   mutationPermit: ConfigurationOperationGate.Permit) async -> Bool
     {
         await withRuleMutation(using: mutationPermit, failure: false) { [self] _ in
-            if rule.isEnabled,
-               let conflict = conflictInfo(for: rule)
-            {
-                if autoResolveConflicts {
-                    AppLogger.shared.log(
-                        "🔄 [CustomRules] Auto-resolving conflict: \(rule.displayTitle) wins over \(conflict.displayName) on \(conflict.keys)"
-                    )
-                    await disableConflicting(conflict.source, regenerate: false)
-                } else {
-                    let context = RuleConflictContext(
-                        newRule: .customRule(rule),
-                        existingRule: conflict.source,
-                        conflictingKeys: conflict.keys
-                    )
-
-                    AppLogger.shared.log(
-                        "⚠️ [CustomRules] Conflict saving \(rule.displayTitle) vs \(conflict.displayName) on \(conflict.keys)"
-                    )
-
-                    guard let choice = await onConflictResolution?(context) else {
-                        return false
-                    }
-
-                    switch choice {
-                    case .keepNew:
-                        await disableConflicting(conflict.source, regenerate: false)
-                    case .keepExisting:
-                        return false
-                    }
-                }
-            }
+            if rule.isEnabled, await settleConflicts(of: .customRule(rule), newWins: autoResolveConflicts, keepsRestOfPack: keepsRestOfPack) != .settled { return false }
 
             let existingIndex = customRules.firstIndex(where: { $0.id == rule.id })
 
@@ -1121,15 +1030,7 @@ extension RuleCollectionsManager {
                     }
                 }
 
-                if isEnabled, let conflict = conflictInfo(for: existing) {
-                    let context = RuleConflictContext(
-                        newRule: .customRule(existing),
-                        existingRule: conflict.source,
-                        conflictingKeys: conflict.keys
-                    )
-                    guard await onConflictResolution?(context) == .keepNew else { return nil }
-                    await disableConflicting(conflict.source, regenerate: false)
-                }
+                if isEnabled, await settleConflicts(of: .customRule(existing)) != .settled { return nil }
 
                 if let index = customRules.firstIndex(where: { $0.id == id }) {
                     customRules[index].isEnabled = isEnabled
@@ -1173,9 +1074,7 @@ extension RuleCollectionsManager {
     /// Create or update a custom rule for the given input/output
     func makeCustomRule(input: String, output: String, layer: RuleCollectionLayer? = nil) -> CustomRule {
         let action: KeyAction = output.hasPrefix("(") ? .rawKanata(output) : .keystroke(key: output)
-        if let existing = customRules.first(where: {
-            $0.isForKey(input) && (layer == nil || $0.targetLayer == layer)
-        }) {
+        if let existing = getCustomRule(forInput: input, layer: layer) {
             return CustomRule(
                 id: existing.id,
                 title: existing.title,
@@ -1195,9 +1094,7 @@ extension RuleCollectionsManager {
 
     /// Get existing custom rule for the given input key, if any
     func getCustomRule(forInput input: String, layer: RuleCollectionLayer? = nil) -> CustomRule? {
-        let onLayer = customRules.filter { layer == nil || $0.targetLayer == layer }
-        // The rule saved under the name asked for comes before one saved under the key's other name.
-        return onLayer.first { $0.input.caseInsensitiveCompare(input) == .orderedSame } ?? onLayer.first { $0.isForKey(input) }
+        RuleBook(customRules).rule(for: input, layer: layer)
     }
 }
 
