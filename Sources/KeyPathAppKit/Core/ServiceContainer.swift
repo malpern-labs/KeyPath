@@ -18,6 +18,7 @@ final class ServiceContainer {
     let preferences: PreferencesService
     let appKeymapStore: AppKeymapStore
     let ruleCollectionStore: RuleCollectionStore
+    let customRulesStore: CustomRulesStore
     let iconResolver: IconResolverService
     let faviconFetcher: FaviconFetcher
     let scanForDuplicateApps: @Sendable () async -> [String]
@@ -26,6 +27,7 @@ final class ServiceContainer {
         preferences: PreferencesService = .shared,
         appKeymapStore: AppKeymapStore = .shared,
         ruleCollectionStore: RuleCollectionStore = .shared,
+        customRulesStore: CustomRulesStore = .shared,
         iconResolver: IconResolverService = .shared,
         faviconFetcher: FaviconFetcher = .shared,
         scanForDuplicateApps: @escaping @Sendable () async -> [String] = {
@@ -35,8 +37,13 @@ final class ServiceContainer {
         self.preferences = preferences
         self.appKeymapStore = appKeymapStore
         self.ruleCollectionStore = ruleCollectionStore
+        self.customRulesStore = customRulesStore
         self.iconResolver = iconResolver
         self.faviconFetcher = faviconFetcher
         self.scanForDuplicateApps = scanForDuplicateApps
+    }
+
+    func savedRules() async -> SavedRules {
+        await .load(collections: ruleCollectionStore, customRules: customRulesStore)
     }
 }

@@ -75,7 +75,7 @@ struct PackInstall: AsyncParsableCommand, PreviewsChanges, Sendable {
                 switch result.action {
                 case "already-installed":
                     let options = settings.isEmpty ? "" : "\n  \(globals.dryRun ? "Would set" : "Set") \(settings.joined(separator: ", "))"
-                    return "Pack '\(result.packName)' is already installed.\(options)"
+                    return "Pack '\(result.packName)' is already installed.\(options)" + result.warnings.map { "\n  \($0)" }.joined()
                 case "would-install":
                     var lines = ["Would install '\(result.packName)'"]
                     if !settings.isEmpty {

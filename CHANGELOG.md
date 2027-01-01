@@ -7,6 +7,17 @@ Versioning once public release tags are established.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A layer that has only your own rules shows up everywhere.** It was missing
+  from the on-screen keyboard's layer menu, the home row layer choices and the
+  names that Tab completes in Terminal. The on-screen keyboard's preview in
+  Settings now counts your own rules too.
+- **A rule you turned off stays off.** An old record of its pack could turn it
+  back on the next time KeyPath opened.
+- **A pack is on when its rules are.** If you turned them on in Rules, `pack list`
+  and the on-screen keyboard could treat the pack as off until you opened its page.
+
 ### Command line: check your scripts
 
 - **`rule` commands act on one layer.** Add `--layer` to name it. `rule remove`
@@ -20,6 +31,10 @@ Versioning once public release tags are established.
   `rule add --layer` used to save other names, which KeyPath then couldn't apply.
 - **`collection duplicate`** refuses Neovim Terminal, Sequences and Chord Groups.
   KeyPath supports only one of each.
+- **`pack list` counts a pack as installed when its rules are on**, even if you
+  turned them on in Rules. Such a pack has no `installedAt`.
+- **`pack uninstall` and pack settings** refuse, with exit code 4, a pack that
+  another pack manages.
 - **A command stops with exit code 4** if your rules changed while it was running.
   Run it again.
 

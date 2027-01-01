@@ -289,14 +289,11 @@ public struct CollectionsFacade: Sendable {
 
     // MARK: - Layer CRUD
 
+    /// Every layer with a collection or a rule, on or off.
     public func listDefinedLayers() async -> [String] {
-        let collections = await store.loadCollections()
-        var layers = Set<String>()
-        layers.insert("base")
-        for collection in collections {
-            layers.insert(collection.targetLayer.kanataName)
-        }
-        return layers.sorted()
+        let directory = await store.persistenceURL.deletingLastPathComponent()
+        let rules = CustomRulesStore(fileURL: directory.appendingPathComponent("CustomRules.json"))
+        return await SavedRules.load(collections: store, customRules: rules).allLayers.sorted()
     }
 
     public func createLayer(name: String) async throws -> CLIRuleCollection {

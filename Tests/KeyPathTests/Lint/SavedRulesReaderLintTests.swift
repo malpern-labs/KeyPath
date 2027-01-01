@@ -1,0 +1,18 @@
+import Foundation
+import XCTest
+
+/// Screens and commands read rules through `SavedRules`, or a facade that does. One that loads
+/// a file itself can forget what the others count, such as custom rules or rules that are off.
+final class SavedRulesReaderLintTests: XCTestCase {
+    func testScreensAndCommandsDoNotLoadRuleFilesThemselves() throws {
+        let screens = try LintScanner.matchingLines(
+            under: LintScanner.path("Sources/KeyPathAppKit/UI"), patterns: [
+                #"\.(loadCollections|loadCollectionsDetailed|loadCollectionsForEditing|loadRules|loadForMutation|listCollections|listRules)\("#
+            ]
+        )
+        let commands = try LintScanner.matchingLines(
+            under: LintScanner.path("Sources/KeyPathCLI"), patterns: [#"(RuleCollectionStore|CustomRulesStore)\.shared|\.(loadCollections|loadRules)\(\)"#]
+        )
+        XCTAssertEqual(screens + commands, [], "Use SavedRules.load(), or the facade for a command.")
+    }
+}

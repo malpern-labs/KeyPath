@@ -151,10 +151,7 @@ struct OverlayLaunchersSection: View {
 
     private func editOrCreateMapping(forKey key: String) {
         Task { @MainActor in
-            let collections = await RuleCollectionStore.shared.loadCollections()
-            guard let collection = collections.first(where: { $0.id == RuleCollectionIdentifier.launcher }),
-                  let config = collection.configuration.launcherGridConfig
-            else { return }
+            guard let config = await SavedRules.load().launcher else { return }
             let normalized = LauncherGridConfig.normalizeKey(key)
             if let existing = config.mappings.first(where: { LauncherGridConfig.normalizeKey($0.key) == normalized }) {
                 editingMapping = existing
@@ -305,31 +302,30 @@ private struct LauncherMappingRow: View {
         return baseOpacity * Double(1 - fadeAmount * 0.5)
     }
 
+    @ViewBuilder
     private var launcherIcon: some View {
         // Icon or Checkbox (checkbox replaces icon on hover)
-        Group {
-            if isHovering {
-                // Checkbox toggle on hover (replaces icon)
-                Toggle("", isOn: $isEnabled)
-                    .toggleStyle(.checkbox)
-                    .labelsHidden()
-                    .controlSize(.small)
-                    .frame(width: 16, height: 16)
-                    .accessibilityIdentifier("overlay-launcher-toggle-\(mapping.key)")
-                    .accessibilityLabel("Toggle \(displayName)")
-            } else if let icon {
-                Image(nsImage: icon)
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .frame(width: 16, height: 16)
-                    .clipShape(RoundedRectangle(cornerRadius: 3))
-                    .saturation(Double(1 - fadeAmount)) // Monochromatic when faded
-            } else {
-                Image(systemName: fallbackIcon)
-                    .font(.footnote)
-                    .frame(width: 16, height: 16)
-                    .foregroundStyle(.secondary)
-            }
+        if isHovering {
+            // Checkbox toggle on hover (replaces icon)
+            Toggle("", isOn: $isEnabled)
+                .toggleStyle(.checkbox)
+                .labelsHidden()
+                .controlSize(.small)
+                .frame(width: 16, height: 16)
+                .accessibilityIdentifier("overlay-launcher-toggle-\(mapping.key)")
+                .accessibilityLabel("Toggle \(displayName)")
+        } else if let icon {
+            Image(nsImage: icon)
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .frame(width: 16, height: 16)
+                .clipShape(RoundedRectangle(cornerRadius: 3))
+                .saturation(Double(1 - fadeAmount)) // Monochromatic when faded
+        } else {
+            Image(systemName: fallbackIcon)
+                .font(.footnote)
+                .frame(width: 16, height: 16)
+                .foregroundStyle(.secondary)
         }
     }
 

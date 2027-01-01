@@ -16,6 +16,7 @@ package struct CLIPackCatalog: Sendable {
     package func listPacks() async -> [CLIPack] {
         let allPacks = PackRegistry.starterKit
         let installed = await installedPackTracker.allInstalled()
+        let on = await installedPackTracker.packsOn()
         let installedMap = Dictionary(uniqueKeysWithValues: installed.map { ($0.packID, $0) })
 
         return allPacks.map { pack in
@@ -26,7 +27,7 @@ package struct CLIPackCatalog: Sendable {
                 version: pack.version,
                 category: pack.category,
                 tagline: pack.tagline,
-                isInstalled: record != nil,
+                isInstalled: on.contains(pack.id),
                 installedAt: record?.installedAt
             )
         }
@@ -35,7 +36,7 @@ package struct CLIPackCatalog: Sendable {
     package func showPack(nameOrId: String) async throws -> CLIPackDetail? {
         guard let pack = try Self.resolvePack(nameOrId: nameOrId) else { return nil }
         let record = try await installedPackTracker.detailRecord(for: pack)
-        return CLIPackDetail(from: pack, record: record)
+        return await CLIPackDetail(from: pack, record: record, isOn: installedPackTracker.packsOn().contains(pack.id))
     }
 
     package static func resolvePack(nameOrId: String) throws -> Pack? {
@@ -128,7 +129,7 @@ public struct CLIPackDetail: Codable, Sendable {
     public let dependencies: [CLIPackDep]
     public let quickSettingValues: [String: Int]
 
-    public init(from pack: Pack, record: InstalledPackRecord?) {
+    public init(from pack: Pack, record: InstalledPackRecord?, isOn: Bool? = nil) {
         id = pack.id
         name = pack.name
         version = pack.version
@@ -137,7 +138,7 @@ public struct CLIPackDetail: Codable, Sendable {
         shortDescription = pack.shortDescription
         longDescription = pack.longDescription
         author = pack.author
-        isInstalled = record != nil
+        isInstalled = isOn ?? (record != nil)
         installedAt = record?.installedAt
         visualOnly = pack.visualOnly
         bindings = pack.bindings.map { CLIPackBinding(input: $0.input, output: $0.output, holdOutput: $0.holdOutput) }

@@ -1377,36 +1377,47 @@ final class RuleCollectionsManagerTests: XCTestCase {
 
     // MARK: - Pack Reconciliation Tests
 
+    /// The saved rules decide. A leftover pack record used to turn the rule back on at launch.
     @MainActor
-    func testBootstrapReconcilesPacks_ReEnablesDisabledCollections() async throws {
+    func testLaunchKeepsARuleOffAndRecordsItsPackAsOff() async throws {
         let (manager, tempDir) = try await createTestManager()
         defer { try? FileManager.default.removeItem(at: tempDir) }
+        let packID = PackRegistry.capsLockToEscape.id
+        try await manager.installedPackTracker.upsert(InstalledPackRecord(packID: packID, version: "1.0.0"))
+        try await manager.ruleCollectionStore.saveCollections(RuleCollectionCatalog().defaultCollections().map {
+            var collection = $0
+            collection.isEnabled = false
+            return collection
+        })
+        var reloads = 0
+        manager.onRulesChanged = { reloads += 1; return ReloadResult(success: true, response: nil, errorMessage: nil, disposition: .applied) }
 
-        // Simulate: caps-lock-to-escape pack is installed (it manages capsLockRemap collection)
-        let record = InstalledPackRecord(
-            packID: "com.keypath.pack.caps-lock-to-escape",
-            version: "1.0.0"
-        )
-        try await manager.installedPackTracker.upsert(record)
-
-        // Save all collections with everything disabled (simulates post-reset state)
-        var allDisabled = RuleCollectionCatalog().defaultCollections()
-        for i in allDisabled.indices {
-            allDisabled[i].isEnabled = false
-        }
-        try await manager.ruleCollectionStore.saveCollections(allDisabled)
-
-        // Bootstrap should reconcile: re-enable capsLockRemap because the pack is installed
         await manager.bootstrap()
 
-        let capsCollection = manager.ruleCollections.first {
-            $0.id == RuleCollectionIdentifier.capsLockRemap
-        }
-        XCTAssertNotNil(capsCollection)
-        XCTAssertTrue(
-            capsCollection?.isEnabled == true,
-            "Caps Lock Remap should be re-enabled by reconciliation because its pack is installed"
+        XCTAssertEqual(reloads, 1)
+        let caps = manager.ruleCollections.first { $0.id == RuleCollectionIdentifier.capsLockRemap }
+        XCTAssertEqual(caps?.isEnabled, false)
+        let isInstalled = await manager.installedPackTracker.isInstalled(packID: packID)
+        XCTAssertFalse(isInstalled)
+    }
+
+    /// With no saved choice to follow, the pack's record is the best evidence there is.
+    @MainActor
+    func testLaunchTurnsAPacksRuleOnWhenTheRulesFileLostIt() async throws {
+        let (manager, tempDir) = try await createTestManager()
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+        let packID = PackRegistry.capsLockToEscape.id
+        try await manager.installedPackTracker.upsert(InstalledPackRecord(packID: packID, version: "1.0.0"))
+        try await manager.ruleCollectionStore.saveCollections(
+            RuleCollectionCatalog().defaultCollections().filter { $0.id != RuleCollectionIdentifier.capsLockRemap }
         )
+
+        await manager.bootstrap()
+
+        let caps = manager.ruleCollections.first { $0.id == RuleCollectionIdentifier.capsLockRemap }
+        XCTAssertEqual(caps?.isEnabled, true)
+        let isInstalled = await manager.installedPackTracker.isInstalled(packID: packID)
+        XCTAssertTrue(isInstalled)
     }
 
     @MainActor

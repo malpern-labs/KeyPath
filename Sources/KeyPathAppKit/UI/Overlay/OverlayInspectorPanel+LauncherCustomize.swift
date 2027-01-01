@@ -95,10 +95,7 @@ extension OverlayInspectorPanel {
     /// Re-open the launcher welcome dialog from settings.
     private func showLauncherWelcomeFromSettings() {
         Task {
-            let collections = await services.ruleCollectionStore.loadCollections()
-            if let launcherCollection = collections.first(where: { $0.id == RuleCollectionIdentifier.launcher }),
-               let config = launcherCollection.configuration.launcherGridConfig
-            {
+            if let config = await services.savedRules().launcher {
                 await MainActor.run {
                     var mutableConfig = config
                     LauncherWelcomeWindowController.show(
@@ -138,10 +135,7 @@ extension OverlayInspectorPanel {
     /// Load launcher config from store
     private func loadLauncherConfig() {
         Task {
-            let collections = await services.ruleCollectionStore.loadCollections()
-            if let launcherCollection = collections.first(where: { $0.id == RuleCollectionIdentifier.launcher }),
-               let config = launcherCollection.configuration.launcherGridConfig
-            {
+            if let config = await services.savedRules().launcher {
                 await MainActor.run {
                     launcherActivationMode = config.activationMode
                     launcherHyperTriggerMode = config.hyperTriggerMode

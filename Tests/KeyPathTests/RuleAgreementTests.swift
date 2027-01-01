@@ -412,10 +412,12 @@ final class RuleAgreementTests: KeyPathTestCase {
                 XCTAssertEqual(shown.flatMap { KanataKeyCodeMap.keyCode(for: $0.action.outputString) }, wanted, "command line: \(at)")
             }
         }
-        // The Gallery says a pack is on exactly when its rules are.
+        // The command line and the Gallery say a pack is on exactly when its rules are.
         let tracker = InstalledPackTracker(fileURL: directory(of: manager).appendingPathComponent("installed-packs.json"))
         for collection in setup.collections {
             let pack = try XCTUnwrap(PackRegistry.starterKit.first { $0.associatedCollectionID == collection.id })
+            let listed = await CLIPackCatalog(installedPackTracker: tracker).listPacks().first { $0.id == pack.id }
+            XCTAssertEqual(listed?.isInstalled, collection.isEnabled, "pack list: \(setup.name)")
             let record = try await PackInstaller.shared.reconcileInstallRecord(for: pack, manager: manager, installedPackTracker: tracker)
             XCTAssertEqual(record != nil, collection.isEnabled, "Gallery: \(setup.name)")
         }

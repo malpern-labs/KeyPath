@@ -59,11 +59,12 @@ public struct PacksFacade: Sendable {
 
             let isAlready = await installedPackTracker.isInstalled(packID: pack.id)
             if isAlready {
-                return CLIPackInstallResult(
+                return await CLIPackInstallResult(
                     packID: pack.id,
                     packName: pack.name,
                     action: "already-installed",
-                    warnings: [],
+                    warnings: installedPackTracker.packsOn().contains(pack.id) ? []
+                        : ["Its rules are off. Uninstall it, then install it again to turn them on."],
                     quickSettingValues: [:]
                 )
             }
@@ -84,7 +85,7 @@ public struct PacksFacade: Sendable {
 
             if dryRun {
                 var warnings: [String] = []
-                let installedIDs = await Set(installedPackTracker.allInstalled().map(\.packID))
+                let installedIDs = await installedPackTracker.packsOn()
                 let suggestions = PackDependencyChecker.suggestions(for: pack.id, installedPackIDs: installedIDs)
                 for dep in suggestions {
                     let depName = PackRegistry.pack(id: dep.packID)?.name ?? dep.packID
@@ -130,7 +131,7 @@ public struct PacksFacade: Sendable {
             }
 
             var warnings: [String] = []
-            let installedIDs = await Set(installedPackTracker.allInstalled().map(\.packID))
+            let installedIDs = await installedPackTracker.packsOn()
             let suggestions = PackDependencyChecker.suggestions(for: pack.id, installedPackIDs: installedIDs)
             for dep in suggestions {
                 let depName = PackRegistry.pack(id: dep.packID)?.name ?? dep.packID
@@ -172,8 +173,11 @@ public struct PacksFacade: Sendable {
                 throw CLIPackNotFound(query: nameOrId)
             }
 
-            let isInstalled = await installedPackTracker.isInstalled(packID: pack.id)
-            guard isInstalled else {
+            try await refuseIfManagedByAnother(pack)
+            // A pack whose rules are off can still hold the settings it replaced.
+            let isRecorded = await installedPackTracker.isInstalled(packID: pack.id)
+            let isOn = await installedPackTracker.packsOn().contains(pack.id)
+            guard isRecorded || isOn else {
                 return CLIPackInstallResult(
                     packID: pack.id,
                     packName: pack.name,
@@ -200,6 +204,9 @@ public struct PacksFacade: Sendable {
             }
 
             try await loadPackSources(into: manager)
+            _ = try await installer.reconcileInstallRecord(
+                for: pack, manager: manager, installedPackTracker: installedPackTracker, mutationPermit: permit
+            )
             try await installer.uninstall(packID: pack.id, manager: manager, installedPackTracker: installedPackTracker, mutationPermit: permit)
 
             return CLIPackInstallResult(
@@ -223,7 +230,8 @@ public struct PacksFacade: Sendable {
                 throw CLIPackNotFound(query: nameOrId)
             }
 
-            let isInstalled = await installedPackTracker.isInstalled(packID: pack.id)
+            try await refuseIfManagedByAnother(pack)
+            let isInstalled = await installedPackTracker.packsOn().contains(pack.id)
             guard isInstalled else {
                 return CLIPackInstallResult(
                     packID: pack.id,
@@ -260,6 +268,9 @@ public struct PacksFacade: Sendable {
             }
 
             try await loadPackSources(into: manager)
+            _ = try await PackInstaller.shared.reconcileInstallRecord(
+                for: pack, manager: manager, installedPackTracker: installedPackTracker, mutationPermit: permit
+            )
             try await PackInstaller.shared.updateQuickSettings(
                 packID: pack.id,
                 newValues: settingValues,
@@ -278,6 +289,13 @@ public struct PacksFacade: Sendable {
                 quickSettingValues: updatedSettings
             )
         }
+    }
+
+    /// Another installed pack set these rules up and will put them back, so the change belongs there.
+    private func refuseIfManagedByAnother(_ pack: Pack) async throws {
+        guard let own = pack.associatedCollectionID, let owner = await installedPackTracker.packManagingCollection(own),
+              owner.packID != pack.id else { return }
+        throw PackManagedCollectionError(collectionName: pack.name, packName: owner.packName, packID: owner.packID)
     }
 
     @MainActor
@@ -362,7 +380,7 @@ public struct PacksFacade: Sendable {
     @MainActor
     private func target(_ nameOrId: String, in manager: RuleCollectionsManager) async throws -> Target {
         if let pack = try resolvePack(nameOrId: nameOrId) {
-            return try await Target(id: pack.id, name: pack.name, isOn: installedPackTracker.isInstalled(packID: pack.id),
+            return try await Target(id: pack.id, name: pack.name, isOn: installedPackTracker.packsOn().contains(pack.id),
                                     collection: pack.associatedCollectionID == nil ? nil : collection(for: pack, in: manager))
         }
         guard let index = try RuleCollectionLookup.index(nameOrId: nameOrId, in: manager.ruleCollections) else {

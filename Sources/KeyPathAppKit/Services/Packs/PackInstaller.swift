@@ -133,21 +133,17 @@ public final class PackInstaller {
     /// sources under admission. Never turn a failed write into an installed result.
     func reconcileInstallRecord(
         for pack: Pack, manager: RuleCollectionsManager,
-        installedPackTracker: InstalledPackTracker = .shared
+        installedPackTracker: InstalledPackTracker = .shared,
+        mutationPermit: ConfigurationOperationGate.Permit? = nil
     ) async throws -> InstalledPackRecord? {
-        try await manager.configurationService.operationGate.withOperation { @MainActor permit in
+        try await manager.configurationService.operationGate.withOperation(using: mutationPermit) { @MainActor permit in
             let installed = try await self.recoverAndValidateState(manager: manager, tracker: installedPackTracker, permit: permit)
             if let existing = await installedPackTracker.record(for: pack.id) { return existing }
-            // An enabled collection may belong to another system. Opening
-            // Gallery must never create a second owner by inferring a record.
-            guard let collectionID = pack.associatedCollectionID,
-                  PackDependencyChecker.overlappingSystemPacks(for: pack, installed: installed).isEmpty
-            else { return nil }
             let loaded = await manager.ruleCollectionStore.loadCollectionsDetailed()
             guard !loaded.wasFullReset, loaded.failedCollectionNames.isEmpty else {
                 throw InstallError.saveFailed(String(localized: "Rule collections could not be read completely"))
             }
-            guard loaded.collections.contains(where: { $0.id == collectionID && $0.isEnabled }) else { return nil }
+            guard InstalledPackTracker.isOn(pack, byItsRulesIn: loaded.collections, installed: installed) else { return nil }
             let record = InstalledPackRecord(packID: pack.id, version: pack.version, installedAt: Date(), quickSettingValues: [:])
             try await installedPackTracker.upsert(record)
             return record

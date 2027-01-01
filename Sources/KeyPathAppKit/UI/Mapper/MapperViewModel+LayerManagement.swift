@@ -33,15 +33,7 @@ extension MapperViewModel {
         }
 
         if let rulesManager {
-            // Add layers from enabled rule collections
-            for collection in rulesManager.ruleCollections where collection.isEnabled {
-                layers.insert(collection.targetLayer.kanataName)
-            }
-
-            // Add layers from enabled custom rules
-            for rule in rulesManager.customRules where rule.isEnabled {
-                layers.insert(rule.targetLayer.kanataName)
-            }
+            layers.formUnion(SavedRules(collections: rulesManager.ruleCollections, customRules: rulesManager.customRules).layersInUse)
         }
 
         // Sort with system layers first, then alphabetically

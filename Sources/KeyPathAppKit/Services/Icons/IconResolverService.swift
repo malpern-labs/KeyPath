@@ -139,11 +139,7 @@ final class IconResolverService {
     /// Pre-load app icons and favicons for all launcher mappings
     /// Call this on app startup to ensure icons are cached before user enters launcher mode
     func preloadLauncherIcons() async {
-        let collections = await RuleCollectionStore.shared.loadCollections()
-
-        guard let launcher = collections.first(where: { $0.id == RuleCollectionIdentifier.launcher }),
-              let config = launcher.configuration.launcherGridConfig
-        else {
+        guard let config = await SavedRules.load().launcher else {
             AppLogger.shared.debug("🖼️ [IconResolver] No launcher collection found for preloading")
             return
         }
@@ -169,19 +165,15 @@ final class IconResolverService {
                 let output = mapping.action.kanataOutput.lowercased()
 
                 // Check for app launch: (push-msg "launch:AppName")
-                if output.contains("launch:") {
-                    if let appName = extractAppName(from: mapping.action.kanataOutput) {
-                        _ = resolveAppIcon(for: appName)
-                        appCount += 1
-                    }
+                if output.contains("launch:"), let appName = extractAppName(from: mapping.action.kanataOutput) {
+                    _ = resolveAppIcon(for: appName)
+                    appCount += 1
                 }
 
                 // Check for URL open: (push-msg "open:domain.com")
-                if output.contains("open:") {
-                    if let url = extractUrl(from: mapping.action.kanataOutput) {
-                        _ = await resolveFavicon(for: url)
-                        urlCount += 1
-                    }
+                if output.contains("open:"), let url = extractUrl(from: mapping.action.kanataOutput) {
+                    _ = await resolveFavicon(for: url)
+                    urlCount += 1
                 }
             }
         }

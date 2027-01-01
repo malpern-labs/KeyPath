@@ -140,11 +140,8 @@ extension KeyboardVisualizationViewModel {
 
     /// Build launcher mappings from rule collections (shared by load and prewarm).
     private static func buildLauncherMappings(store: RuleCollectionStore = .shared) async -> [String: LauncherMapping] {
-        let collections = await store.loadCollections()
-
-        guard let launcherCollection = collections.first(where: { $0.id == RuleCollectionIdentifier.launcher }),
-              let config = launcherCollection.configuration.launcherGridConfig
-        else {
+        let saved = await SavedRules.load(collections: store)
+        guard let config = saved.launcher else {
             AppLogger.shared.debug("🚀 [KeyboardViz] No launcher config found")
             return [:]
         }
@@ -163,7 +160,7 @@ extension KeyboardVisualizationViewModel {
         )
 
         // Inject synthetic "Windows" entry when Window Snapping uses Quick Launcher mode
-        if let wsCollection = collections.first(where: { $0.id == RuleCollectionIdentifier.windowSnapping }),
+        if let wsCollection = saved.collections.first(where: { $0.id == RuleCollectionIdentifier.windowSnapping }),
            wsCollection.isEnabled,
            wsCollection.windowSnappingActivationMode == .quickLauncher
         {
@@ -255,8 +252,8 @@ extension KeyboardVisualizationViewModel {
 
                 // Load rule collections for collection ownership tracking
                 // Only use enabled collections to match config generation behavior
-                let allCollections = await RuleCollectionStore.shared.loadCollections()
-                let ruleCollections = allCollections.filter(\.isEnabled)
+                let saved = await SavedRules.load()
+                let ruleCollections = saved.enabledCollections
                 let frontmostBundleIdentifier =
                     currentAppBundleId
                         ?? AppContextService.shared.currentBundleIdentifier
@@ -268,7 +265,7 @@ extension KeyboardVisualizationViewModel {
                     ? ruleCollections
                     : ruleCollections.filter { $0.id != RuleCollectionIdentifier.neovimTerminal }
 
-                AppLogger.shared.debug("🗺️ [KeyboardViz] Total collections: \(allCollections.count), Enabled: \(ruleCollections.count)")
+                AppLogger.shared.debug("🗺️ [KeyboardViz] Total collections: \(saved.collections.count), Enabled: \(ruleCollections.count)")
                 AppLogger.shared.debug("🗺️ [KeyboardViz] Enabled collection IDs: \(ruleCollections.map { $0.id.uuidString.prefix(8) }.joined(separator: ", "))")
                 if !isApprovedNeovimTerminal {
                     AppLogger.shared.debug(
@@ -297,7 +294,7 @@ extension KeyboardVisualizationViewModel {
                     }
                 }
 
-                let customRules = await CustomRulesStore.shared.loadRules()
+                let customRules = saved.customRules
                 AppLogger.shared.info("🗺️ [KeyboardViz] Augmenting '\(targetLayerName)' with \(customRules.count) custom rules and \(scopedRuleCollections.count) collections")
                 let base: [UInt16: LayerKeyInfo]? = if LayerMappingBuilder.reachesBase(
                     from: targetLayerName, configPath: configPath, customRules: customRules, ruleCollections: scopedRuleCollections,
@@ -390,16 +387,9 @@ extension KeyboardVisualizationViewModel {
         // Only the newest build is ever shown, so stop paying for the older one.
         prebuildTask?.cancel()
         prebuildTask = Task {
-            let allCollections = await RuleCollectionStore.shared.loadCollections()
-            let enabledCollections = allCollections.filter(\.isEnabled)
-
-            var layerNames = Set<String>(["base"])
-            for collection in enabledCollections {
-                layerNames.insert(collection.targetLayer.kanataName.lowercased())
-                if let activator = collection.momentaryActivator {
-                    layerNames.insert(activator.targetLayer.kanataName.lowercased())
-                }
-            }
+            let saved = await SavedRules.load()
+            let enabledCollections = saved.enabledCollections
+            let layerNames = saved.layersInUse
 
             let configPath = WizardSystemPaths.userConfigPath
             AppLogger.shared.info("🗺️ [KeyboardViz] Starting background prebuild for \(layerNames.count) layers")
@@ -414,7 +404,7 @@ extension KeyboardVisualizationViewModel {
 
             // Copy prebuilt mappings to a synchronous cache for instant layer switching.
             // Finish each one the way the async rebuild does, so the first view matches it.
-            let customRules = await CustomRulesStore.shared.loadRules()
+            let customRules = saved.customRules
             var localCache: [String: [UInt16: LayerKeyInfo]] = [:]
             let base = await layerKeyMapper.getCachedMapping(for: "base")
             for layer in layerNames {

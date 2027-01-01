@@ -295,7 +295,7 @@ struct OnScreenPreview {
         guard !TestEnvironment.isRunningTests,
               let keys = LiveKeyboardOverlayController.shared.viewModel.prebuiltLayerMappings["nav"]
         else { return nil }
-        let enabled = await RuleCollectionStore.shared.loadCollections().filter(\.isEnabled)
+        let enabled = await SavedRules.load().enabled
         return make(keys: keys, collections: enabled)
     }
 
