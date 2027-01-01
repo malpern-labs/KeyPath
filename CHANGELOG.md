@@ -30,6 +30,8 @@ Versioning once public release tags are established.
 - **Adding a pack checks it against the packs that are on.** One you turned on in
   Rules could be missed, such as Vim Navigation when you add KindaVim from its
   page. One whose rules are off no longer gets in the way.
+- **Switches in Rules ask before turning on a pack that clashes with another.** The
+  pack's page opens with your choices. Before, both packs could end up on.
 
 ### Command line: check your scripts
 

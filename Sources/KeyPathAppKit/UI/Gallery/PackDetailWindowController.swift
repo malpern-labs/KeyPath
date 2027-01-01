@@ -12,19 +12,21 @@ final class PackDetailWindowController: NSObject {
     private(set) var currentPackID: String?
     private(set) var openedFromOverlay = false
 
-    func showWindow(pack: Pack, kanataManager: KanataViewModel, fromOverlay: Bool = false) {
+    /// - Parameter turningOn: The person already asked for the pack, so the page asks its
+    ///   question at once instead of waiting for another click.
+    func showWindow(pack: Pack, kanataManager: KanataViewModel, fromOverlay: Bool = false, turningOn: Bool = false) {
         if pack.associatedCollectionID == RuleCollectionIdentifier.sequences {
             openPreferencesTab(.openSettingsRules, userInfo: [SettingsNavigationUserInfo.ruleCollectionTarget: SequencesEditState.navigationTarget])
             return
         }
         if let existingWindow = window, existingWindow.isVisible {
-            if currentPackID == pack.id {
+            if currentPackID == pack.id, !turningOn {
                 existingWindow.makeKeyAndOrderFront(nil)
                 return
             }
             // Different pack — replace content in the same window
             openedFromOverlay = fromOverlay
-            let content = PackDetailView(pack: pack, showBackToRules: fromOverlay)
+            let content = PackDetailView(pack: pack, showBackToRules: fromOverlay, turningOn: turningOn)
                 .environment(kanataManager)
             existingWindow.contentView = NSHostingView(rootView: content)
             existingWindow.title = pack.name
@@ -33,7 +35,7 @@ final class PackDetailWindowController: NSObject {
             return
         }
 
-        let content = PackDetailView(pack: pack, showBackToRules: fromOverlay)
+        let content = PackDetailView(pack: pack, showBackToRules: fromOverlay, turningOn: turningOn)
             .environment(kanataManager)
 
         let hosting = NSHostingView(rootView: content)

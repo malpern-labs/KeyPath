@@ -21,12 +21,14 @@ import SwiftUI
 struct PackDetailView: View {
     let pack: Pack
     let showBackToRules: Bool
+    let turningOn: Bool
     @Environment(\.dismiss) var dismiss
     @Environment(KanataViewModel.self) var kanataManager
 
-    init(pack: Pack, showBackToRules: Bool = false) {
+    init(pack: Pack, showBackToRules: Bool = false, turningOn: Bool = false) {
         self.pack = pack
         self.showBackToRules = showBackToRules
+        self.turningOn = turningOn
     }
 
     @State var isInstalled = false
@@ -114,6 +116,7 @@ struct PackDetailView: View {
         .task {
             await refreshInstallState()
             loadDefaultQuickSettings()
+            if turningOn, !isInstalled, !Task.isCancelled { await install() }
         }
         .onDisappear {
             refreshTask?.cancel()
