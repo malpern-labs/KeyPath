@@ -110,7 +110,7 @@ extension LiveKeyboardOverlayController {
     }
 
     func observeWindowsInTheWay() {
-        let observe = { (name: Foundation.Notification.Name, action: @escaping @MainActor (LiveKeyboardOverlayController) -> Void) in
+        let observe = { [weak self] (name: Foundation.Notification.Name, action: @escaping @MainActor (LiveKeyboardOverlayController) -> Void) in
             _ = Foundation.NotificationCenter.default.addObserver(
                 forName: name, object: nil, queue: NotificationObserverManager.mainOperationQueue
             ) { [weak self] _ in
