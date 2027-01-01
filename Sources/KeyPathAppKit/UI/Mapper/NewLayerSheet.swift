@@ -1,5 +1,6 @@
 import AppKit
 import KeyPathCore
+import KeyPathRulesCore
 import SwiftUI
 
 // MARK: - New Layer Sheet
@@ -14,9 +15,7 @@ struct NewLayerSheet: View {
     @FocusState private var isNameFocused: Bool
 
     private var isValidName: Bool {
-        let sanitized = layerName.lowercased()
-            .replacingOccurrences(of: " ", with: "_")
-            .filter { $0.isLetter || $0.isNumber || $0 == "_" }
+        let sanitized = LayerEdit.name(from: layerName)
 
         return !sanitized.isEmpty && !existingLayers.contains { $0.lowercased() == sanitized }
     }
@@ -24,9 +23,7 @@ struct NewLayerSheet: View {
     private var validationMessage: String? {
         guard !layerName.isEmpty else { return nil }
 
-        let sanitized = layerName.lowercased()
-            .replacingOccurrences(of: " ", with: "_")
-            .filter { $0.isLetter || $0.isNumber || $0 == "_" }
+        let sanitized = LayerEdit.name(from: layerName)
 
         if sanitized.isEmpty {
             return String(localized: "Name must contain letters or numbers")

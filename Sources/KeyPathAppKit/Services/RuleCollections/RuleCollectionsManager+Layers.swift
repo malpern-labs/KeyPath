@@ -41,6 +41,8 @@ extension RuleCollectionsManager {
         if let owner = await installedPackTracker.packManagingCollection(collection.id) {
             throw LayerEdit.Problem.collectionInPack(collection: collection.name, pack: owner.packName, packID: owner.packID)
         }
+        // KeyPath adds its own collections back, switched off, so their layers don't go away.
+        guard !RuleCollectionCatalog().originalCollections().contains(where: { $0.id == collection.id }) else { return }
         let layer = collection.targetLayer.kanataName
         guard !LayerEdit.isBuiltIn(layer), !after.contains(where: { $0.targetLayer.kanataName == layer }),
               !customRules.contains(where: { $0.targetLayer.kanataName == layer })

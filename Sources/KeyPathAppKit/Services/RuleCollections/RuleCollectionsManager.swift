@@ -139,6 +139,8 @@ final class RuleCollectionsManager {
     /// The layer KeyPath asked for and the engine has not reported yet.
     @ObservationIgnored var awaitedLayer: String?
     @ObservationIgnored var layerSwitches = 0
+    @ObservationIgnored var layerSwitchesUnderWay = 0
+    @ObservationIgnored var wasOnSwitchedLayer = false
 
     /// Active keymap layout ID (e.g., "colemak-dh", "dvorak")
     /// When set to non-QWERTY, generates remapping rules in the config

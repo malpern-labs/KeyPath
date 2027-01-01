@@ -426,6 +426,8 @@ package enum RuleEnsureOutcome: String, Sendable {
 
 /// Another program saved the rules while a command was checking its change.
 public struct RulesChangedDuringEditError: LocalizedError, CustomStringConvertible {
+    package init() {}
+
     public var description: String {
         "Your rules changed while this command was running. Nothing was saved. Run it again."
     }

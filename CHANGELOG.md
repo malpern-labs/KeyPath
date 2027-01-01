@@ -12,8 +12,10 @@ Versioning once public release tags are established.
 - **`rule` commands act on one layer.** Add `--layer` to name it. `rule remove`
   used to delete the key's rules on every layer.
 - **A layer that something still uses stays.** `layer delete`, `layer rename` and
-  `collection delete` stop and name what uses it. They exit with 3 for a refusal
-  and 4 when a pack owns it.
+  `collection delete` stop and name what uses it, with exit code 3. The code is 4
+  when the collection belongs to a pack.
+- **`collection delete` checks the result first**, as `layer delete` does. It can
+  stop because of a problem elsewhere in your configuration.
 - **Layer names** can hold letters, numbers, `-` and `_`. `layer create` and
   `rule add --layer` used to save other names, which KeyPath then couldn't apply.
 - **`collection duplicate`** refuses Neovim Terminal, Sequences and Chord Groups.
