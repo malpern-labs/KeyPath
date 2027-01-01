@@ -5,6 +5,19 @@ import KeyPathRulesCore
 
 // MARK: - Capture Management
 
+/// What the Mapper is recording. One value, so two recordings cannot run at once, and only this
+/// file can change it, so nothing can forget one that is still listening.
+@Observable
+@MainActor
+final class MapperRecording {
+    enum Kind: Equatable {
+        case input, output, shiftedOutput, hold, comboOutput
+        case multiTap(Int)
+    }
+
+    fileprivate(set) var kind: Kind?
+}
+
 extension MapperViewModel {
     /// Record one key or shortcut. Hold, a combo's output and the first view all use this.
     /// A modifier counts once it is let go by itself. Escape cancels; the on-screen keyboard can still choose it.
@@ -49,142 +62,102 @@ extension MapperViewModel {
         keyboardCapture?.stopCapture()
     }
 
-    func startMultiTapSequenceCapture(
-        onUpdate: @escaping (String) -> Void,
-        onFinalize: @escaping (String) -> Void,
-        onCancel: @escaping () -> Void = {},
-        onStop: @escaping () -> Void
-    ) {
-        stopMultiTapSequenceCapture(finalize: false)
-        multiTapUpdateHandler = onUpdate
-        multiTapFinalizeHandler = onFinalize
-        multiTapCancelHandler = onCancel
-        multiTapStopHandler = onStop
-        multiTapPendingSequence = nil
+    /// Every recording begins here. Whatever was being recorded ends first, and is kept.
+    func begin(_ kind: MapperRecording.Kind) {
+        // What was said before is about something else. A refusal from ending the last one stays.
+        statusMessage = nil
+        endRecordings()
+        recording.kind = kind
+    }
 
+    /// Ask for keys, unless ending the last recording just said why it was not saved.
+    private func ask(_ prompt: String) {
+        guard statusMessage == nil else { return }
+        statusMessage = prompt
+        statusIsError = false
+    }
+
+    /// Take away what `ask` said. A refusal stays.
+    private func clearPrompt() {
+        if !statusIsError { statusMessage = nil }
+    }
+
+    /// Whether this was still being recorded. An answer that comes after the recording ended is not one.
+    func finish(_ kind: MapperRecording.Kind) -> Bool {
+        guard recording.kind == kind else { return false }
+        recording.kind = nil
+        endOneKeyRecording()
+        return true
+    }
+
+    func startMultiTapCapture(for count: Int) {
+        begin(.multiTap(count))
+        multiTapBefore = (multiTapAction(for: count) ?? "", macroBehavior)
+        macroBehavior = nil
         recorder().startSequenceCapture(mode: .sequence) { [weak self] sequence in
-            guard let self else { return }
-            let viewModel = self
-
-            Task { @MainActor [weak viewModel] in
+            Task { @MainActor [weak self] in
                 // A key delivered after the capture ended belongs to nothing.
-                guard let viewModel, viewModel.multiTapUpdateHandler != nil else { return }
+                guard let self, recording.kind == .multiTap(count) else { return }
                 // Escape cancels, as it does for Hold. The output picker can still assign it.
-                if let key = sequence.keys.last, key.keyCode == 53, key.modifiers.isEmpty {
-                    viewModel.stopMultiTapSequenceCapture(finalize: false)
-                    return
-                }
-                viewModel.multiTapPendingSequence = sequence
-                let action = viewModel.convertSequenceToKanataFormat(sequence)
-                viewModel.multiTapUpdateHandler?(action)
-                viewModel.multiTapFinalizeTimer?.invalidate()
-                viewModel.multiTapFinalizeTimer = Timer.scheduledTimer(
-                    withTimeInterval: viewModel.sequenceFinalizeDelay,
-                    repeats: false
-                ) { [weak viewModel] timer in
-                    let timerID = ObjectIdentifier(timer)
-                    // This timer is scheduled on the main actor's run loop.
-                    MainActor.assumeIsolated {
-                        guard let viewModel, viewModel.multiTapFinalizeTimer.map(ObjectIdentifier.init) == timerID else { return }
-                        viewModel.finalizeMultiTapSequence()
-                    }
-                }
+                if let key = sequence.keys.last, key.keyCode == 53, key.modifiers.isEmpty { return cancelRecordings() }
+                multiTapPendingSequence = sequence
+                setMultiTapAction(convertSequenceToKanataFormat(sequence), for: count)
+                endAfterAPause()
             }
         }
     }
 
-    func finalizeMultiTapSequence() {
-        multiTapFinalizeTimer?.invalidate()
-        multiTapFinalizeTimer = nil
-        keyboardCapture?.stopCapture()
-
-        defer {
-            multiTapUpdateHandler = nil
-            multiTapFinalizeHandler = nil
-            multiTapCancelHandler = nil
-            multiTapStopHandler = nil
-            multiTapPendingSequence = nil
+    /// The recording is over once no key has come for a moment.
+    private func endAfterAPause() {
+        finalizeTimer?.invalidate()
+        finalizeTimer = Timer.scheduledTimer(withTimeInterval: sequenceFinalizeDelay, repeats: false) { [weak self] timer in
+            let timerID = ObjectIdentifier(timer)
+            // This timer is scheduled on the main actor's run loop.
+            MainActor.assumeIsolated {
+                guard let self, self.finalizeTimer.map(ObjectIdentifier.init) == timerID else { return }
+                self.endRecordings()
+            }
         }
-
-        // Nothing was typed, so everything stays as it was.
-        guard let sequence = multiTapPendingSequence else {
-            multiTapCancelHandler?()
-            multiTapStopHandler?()
-            return
-        }
-
-        let action = convertSequenceToKanataFormat(sequence)
-        multiTapFinalizeHandler?(action)
-        multiTapStopHandler?()
-    }
-
-    private func stopMultiTapSequenceCapture(finalize: Bool) {
-        if finalize {
-            finalizeMultiTapSequence()
-            return
-        }
-
-        multiTapFinalizeTimer?.invalidate()
-        multiTapFinalizeTimer = nil
-        keyboardCapture?.stopCapture()
-        multiTapCancelHandler?()
-        multiTapStopHandler?()
-        multiTapUpdateHandler = nil
-        multiTapFinalizeHandler = nil
-        multiTapCancelHandler = nil
-        multiTapStopHandler = nil
-        multiTapPendingSequence = nil
     }
 
     func startInputRecording() {
+        begin(.input)
         savedInput = (inputLabel, inputSequence, inputKeyCode)
-        isRecordingInput = true
         inputSequence = nil
         inputKeyCode = nil
         inputLabel = "..."
-        statusMessage = String(localized: "Press keys (sequence supported)")
-        statusIsError = false
+        ask(String(localized: "Press keys (sequence supported)"))
         startCapture(target: .input)
     }
 
     func startOutputRecording() {
+        begin(.output)
         // Put back if nothing is captured. What is captured replaces all of it.
         savedOutput = output
         output = ChosenOutput(label: "...")
 
-        isRecordingOutput = true
-        statusMessage = String(localized: "Press keys (sequence supported)")
-        statusIsError = false
+        ask(String(localized: "Press keys (sequence supported)"))
         startCapture(target: .output)
     }
 
     func startShiftedOutputRecording() {
         guard canUseShiftedOutput else {
-            statusMessage = shiftedOutputBlockingReason
-            statusIsError = true
+            endRecordings()
+            if let reason = shiftedOutputBlockingReason { refuse(reason) }
             return
         }
 
+        begin(.shiftedOutput)
         savedShiftedOutputLabel = shiftedOutputLabel
         savedShiftedOutputSequence = shiftedOutputSequence
 
-        isRecordingShiftedOutput = true
         shiftedOutputLabel = "..."
         shiftedOutputSequence = nil
-        statusMessage = String(localized: "Press keys for Shift output")
-        statusIsError = false
+        ask(String(localized: "Press keys for Shift output"))
         startCapture(target: .shiftedOutput)
     }
 
-    private func isRecording(_ target: CaptureTarget) -> Bool {
-        switch target {
-        case .input: isRecordingInput
-        case .output: isRecordingOutput
-        case .shiftedOutput: isRecordingShiftedOutput
-        }
-    }
-
-    func startCapture(target: CaptureTarget) {
+    func startCapture(target: MapperRecording.Kind) {
         // Use sequence mode for multi-key support
         recorder().startSequenceCapture(mode: .sequence) { [weak self] sequence in
             guard let self else { return }
@@ -192,7 +165,7 @@ extension MapperViewModel {
 
             Task { @MainActor [weak viewModel] in
                 // A key delivered after the capture ended belongs to nothing.
-                guard let viewModel, viewModel.isRecording(target) else { return }
+                guard let viewModel, viewModel.recording.kind == target else { return }
                 // Update the captured sequence (streaming updates)
                 if target == .input {
                     viewModel.inputSequence = sequence
@@ -204,19 +177,7 @@ extension MapperViewModel {
                     viewModel.applyCapturedOutput(sequence)
                 }
 
-                // Reset finalize timer - wait for more keys
-                viewModel.finalizeTimer?.invalidate()
-                viewModel.finalizeTimer = Timer.scheduledTimer(
-                    withTimeInterval: viewModel.sequenceFinalizeDelay,
-                    repeats: false
-                ) { [weak viewModel] timer in
-                    let timerID = ObjectIdentifier(timer)
-                    // This timer is scheduled on the main actor's run loop.
-                    MainActor.assumeIsolated {
-                        guard let viewModel, viewModel.finalizeTimer.map(ObjectIdentifier.init) == timerID else { return }
-                        viewModel.finalizeCapture()
-                    }
-                }
+                viewModel.endAfterAPause()
             }
         }
     }
@@ -245,25 +206,6 @@ extension MapperViewModel {
             keys: [KeyPress(baseKey: key, modifiers: [], keyCode: 0)],
             captureMode: .single
         ))
-        autosaveCapturedMapping()
-    }
-
-    func finalizeCapture() {
-        finalizeTimer?.invalidate()
-        finalizeTimer = nil
-
-        // Stop recording but keep the captured sequence
-        keyboardCapture?.stopCapture()
-        let wasRecordingInput = isRecordingInput
-        isRecordingInput = false
-        isRecordingOutput = false
-        isRecordingShiftedOutput = false
-        statusMessage = nil
-        if wasRecordingInput { return showRecordedInput() }
-
-        AppLogger.shared.log("🎯 [MapperViewModel] finalizeCapture: canSave=\(canSave) selectedApp=\(selectedApp?.name ?? "nil") hasInput=\(inputSequence != nil)")
-        AppLogger.shared.pressedKey("🎯 [MapperViewModel] finalizeCapture: inputSeq=\(inputSequence?.displayString ?? "nil")")
-
         autosaveCapturedMapping()
     }
 
@@ -316,71 +258,93 @@ extension MapperViewModel {
     /// so it ends, and is saved there, before any of them changes. Every recording ends by one rule:
     /// what was already typed is kept, and with nothing typed everything stays as it was.
     /// Name what is about to be replaced by another choice, and only that is dropped.
-    func endRecordings(replacing: Set<Recorded> = []) {
-        guard isRecordingAnything else { return }
+    /// Returns why what was typed could not be saved, if it could not. Whoever goes on to show
+    /// another key or layer says it again there.
+    @discardableResult
+    func endRecordings(replacing: Set<Recorded> = []) -> String? {
         cancelChange()
-        endKeyRecording(keepingOutput: !replacing.contains(.output))
-        endAddedBehaviorRecording(keeping: !replacing.contains(.addedBehavior))
+        endOneKeyRecording()
+        guard let kind = recording.kind else { return nil }
+        let before = statusIsError ? statusMessage : nil
+        end(kind, keeping: !replacing.contains(Recorded(kind)))
+        return statusIsError && statusMessage != before ? statusMessage : nil
     }
 
     /// Throw away what was typed. Only Escape and Cancel do that.
     func cancelRecordings() {
-        guard isRecordingAnything else { return }
         cancelChange()
-        endKeyRecording(keepingInput: false, keepingOutput: false)
-        endAddedBehaviorRecording(keeping: false)
-    }
-
-    enum Recorded { case output, addedBehavior }
-
-    /// Hold, a combo's output and the multi-taps.
-    private func endAddedBehaviorRecording(keeping: Bool) {
         endOneKeyRecording()
-        stopMultiTapSequenceCapture(finalize: keeping)
-        advancedBehavior.clearRecordingFlags()
+        guard let kind = recording.kind else { return }
+        end(kind, keeping: false)
     }
 
-    /// The input, the output and the Shift output.
-    private func endKeyRecording(keepingInput: Bool = true, keepingOutput: Bool) {
-        guard isRecordingInput || isRecordingOutput || isRecordingShiftedOutput else { return }
+    enum Recorded {
+        case input, output, addedBehavior
+
+        init(_ kind: MapperRecording.Kind) {
+            switch kind {
+            case .input: self = .input
+            case .output, .shiftedOutput: self = .output
+            case .hold, .comboOutput, .multiTap: self = .addedBehavior
+            }
+        }
+    }
+
+    private func end(_ kind: MapperRecording.Kind, keeping: Bool) {
+        // First, so nothing that saves or shows something on the way finds it still recording.
+        recording.kind = nil
         finalizeTimer?.invalidate()
         finalizeTimer = nil
+        endOneKeyRecording()
         keyboardCapture?.stopCapture()
-
-        let wasRecordingInput = isRecordingInput
-        let wasRecordingOutput = isRecordingOutput
-        let wasRecordingShiftedOutput = isRecordingShiftedOutput
-        isRecordingInput = false
-        isRecordingOutput = false
-        isRecordingShiftedOutput = false
-
-        // Recording clears these first, so one present now was typed in this recording.
-        let typedInput = keepingInput && inputSequence != nil
-        let typedOutput = keepingOutput && (outputSequence != nil || selectedSystemAction != nil)
-        let typedShiftedOutput = keepingOutput && shiftedOutputSequence != nil
-
-        if wasRecordingInput, !typedInput, let savedInput {
-            (inputLabel, inputSequence, inputKeyCode) = savedInput
+        switch kind {
+        case .hold, .comboOutput: break
+        case let .multiTap(count): endMultiTap(count, keeping: keeping)
+        case .input:
+            // Recording clears these first, so one present now was typed in this recording.
+            if !keeping || inputSequence == nil, let savedInput {
+                (inputLabel, inputSequence, inputKeyCode) = savedInput
+            }
+            clearPrompt()
+            showRecordedInput()
+        case .output:
+            let typed = keeping && (outputSequence != nil || selectedSystemAction != nil)
+            if !typed {
+                if let savedOutput { output = savedOutput } else { outputLabel = "A" }
+            }
+            savedOutput = nil
+            clearPrompt()
+            if typed { autosaveCapturedMapping() }
+        case .shiftedOutput:
+            let typed = keeping && shiftedOutputSequence != nil
+            if !typed {
+                shiftedOutputLabel = savedShiftedOutputLabel
+                shiftedOutputSequence = savedShiftedOutputSequence
+            }
+            savedShiftedOutputLabel = nil
+            savedShiftedOutputSequence = nil
+            clearPrompt()
+            if typed { autosaveCapturedMapping() }
         }
-        if wasRecordingOutput, !typedOutput {
-            if let savedOutput { output = savedOutput } else { outputLabel = "A" }
-        }
-        if wasRecordingShiftedOutput, !typedShiftedOutput {
-            shiftedOutputLabel = savedShiftedOutputLabel
-            shiftedOutputSequence = savedShiftedOutputSequence
-        }
-        savedOutput = nil
-        savedShiftedOutputLabel = nil
-        savedShiftedOutputSequence = nil
+    }
 
-        statusMessage = nil
-        if wasRecordingInput { showRecordedInput() }
-        if (wasRecordingOutput && typedOutput) || (wasRecordingShiftedOutput && typedShiftedOutput) { autosaveCapturedMapping() }
+    private func endMultiTap(_ count: Int, keeping: Bool) {
+        let typed = multiTapPendingSequence
+        multiTapPendingSequence = nil
+        guard let before = multiTapBefore else { return }
+        multiTapBefore = nil
+        if keeping, let typed {
+            setMultiTapAction(convertSequenceToKanataFormat(typed), for: count)
+            saveAddedBehavior()
+        } else {
+            setMultiTapAction(before.action, for: count)
+            macroBehavior = before.macro
+        }
     }
 
     /// The one capture every recording uses. If it cannot start, whatever was recording ends and says why.
     /// If the person goes to another app, it ends as it does when they choose another key.
-    func recorder() -> KeyboardCapture {
+    private func recorder() -> KeyboardCapture {
         let capture = keyboardCapture ?? KeyboardCapture()
         keyboardCapture = capture
         // A capture that is still running ignores a new one, so the new recording would wait for ever.
@@ -396,9 +360,12 @@ extension MapperViewModel {
     }
 
     var isRecordingAnything: Bool {
-        isRecordingInput || isRecordingOutput || isRecordingShiftedOutput
-            || advancedBehavior.isAnyRecording || change != nil
-            || oneKeyRecording != nil || multiTapStopHandler != nil
+        recording.kind != nil || change != nil
+    }
+
+    /// Hold, a combo's output or a multi-tap.
+    var isRecordingAddedBehavior: Bool {
+        recording.kind.map { Recorded($0) == .addedBehavior } ?? false
     }
 
     /// End recording and wait until what was recorded is saved, and any recording begun meanwhile.
@@ -418,6 +385,7 @@ extension MapperViewModel {
 
     func stopKeyCapture() {
         endRecordings()
+        keyboardCapture?.stopCapture()
         keyboardCapture = nil
     }
 }

@@ -6,6 +6,10 @@ import KeyPathRulesCore
 // MARK: - Rule Management (Save / Clear / Reset / App Pick)
 
 extension MapperViewModel {
+    nonisolated static var holdOrMultiTapRefusal: String {
+        String(localized: "A key can have a Hold action or multi-tap actions, not both. Clear one to save.")
+    }
+
     /// Why this combination of Hold and multi-tap actions cannot be saved, or nil.
     nonisolated static func multiTapRefusal(
         holdAction: String,
@@ -14,7 +18,7 @@ extension MapperViewModel {
     ) -> String? {
         let hasLaterTap = laterTapActions.contains { !$0.isEmpty }
         if !holdAction.isEmpty, !doubleTapAction.isEmpty || hasLaterTap {
-            return String(localized: "A key can have a Hold action or multi-tap actions, not both. Clear one to save.")
+            return holdOrMultiTapRefusal
         }
         // Every tap count below the highest one set needs an action.
         var gapAllowed = true
@@ -253,6 +257,7 @@ extension MapperViewModel {
     }
 
     func reset() {
+        endRecordings()
         inputLabel = "A"
         outputLabel = "A"
         clearShiftedOutput()

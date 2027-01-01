@@ -221,29 +221,29 @@ extension OverlayMapperSection {
 
     /// After the saved rule changed under the editor, stop editing a row that is gone.
     func leaveUnavailableDraft() {
-        guard !isAnyRecordingActive else { return }
+        guard viewModel.recording.kind == nil else { return }
         selectBehavior(behaviorRows.selected)
+    }
+
+    /// A person chose this row.
+    func chooseBehavior(_ kind: MapperBehaviorRows.Kind) {
+        if kind != selectedBehaviorKind { viewModel.dismissStatus() }
+        selectBehavior(kind)
     }
 
     func selectBehavior(_ kind: MapperBehaviorRows.Kind) {
         guard kind != selectedBehaviorKind else { return }
-        viewModel.endRecordings()
         switch kind {
-        case .tap:
-            selectedBehaviorSlot = .tap
-            selectedTapCount = 1
-        case .hold:
-            selectedBehaviorSlot = .hold
-        case let .multiTap(count):
-            selectedBehaviorSlot = .tap
-            selectedTapCount = count
+        case .tap: select(.tap)
+        case .hold: select(.hold)
+        case let .multiTap(count): select(.tap, taps: count)
         }
     }
 
     /// Add a row and put the output keycap straight into recording for it.
     func addBehavior(_ kind: MapperBehaviorRows.Kind) {
         behaviorBeforeDraft = selectedBehaviorKind
-        selectBehavior(kind)
+        chooseBehavior(kind)
         if !isRecordingForCurrentSlot {
             toggleRecordingForCurrentSlot()
         }
@@ -314,7 +314,7 @@ extension OverlayMapperSection {
         let isSelected = row.kind == selectedBehaviorKind
         return HStack(spacing: 8) {
             Button {
-                selectBehavior(row.kind)
+                chooseBehavior(row.kind)
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: row.kind.icon)

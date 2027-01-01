@@ -85,15 +85,14 @@ extension OverlayMapperSection {
 
         let withInputChange = withExit.onChange(of: viewModel.inputKeyCode) { _, newKeyCode in
             onKeySelected?(newKeyCode)
-            selectedBehaviorSlot = .tap
+            selectTapOfNewKey()
             selectedTapOutputMode = .default
-            selectedTapCount = 1
             updateConfiguredBehaviorSlots()
         }
 
         let withLayerChange = withInputChange.onChange(of: editingLayer) { _, layer in
-            viewModel.stopKeyCapture()
             viewModel.setLayer(layer)
+            viewModel.stopKeyCapture()
             refreshFromLayerMap(viewModel.inputKeyCode.flatMap { layerKeyMap[$0] }, allowUnmapped: true)
         }
 
@@ -119,7 +118,7 @@ extension OverlayMapperSection {
             handleSetAppCondition(notification)
         }
 
-        // Output and shifted-output capture are saved by finalizeCapture().
+        // Output and shifted-output capture are saved when their recording ends.
         // Saving again when their recording flag changes races the same rule creation.
         // Hold and multi-tap are saved by saveAddedBehavior(), as soon as their recording is done.
         let withBehaviorAutoSave = withSetAppCondition.onChange(of: viewModel.committedBehaviorCaptures) { _, _ in
@@ -176,14 +175,13 @@ extension OverlayMapperSection {
                     selectedTapOutputMode = .default
                 }
                 if selectedBehaviorSlot == .shift {
-                    selectedBehaviorSlot = .tap
+                    select(.tap)
                 }
             }
         }
 
         let withSlotChange = withShiftAvailability.onChange(of: selectedBehaviorSlot) { _, newSlot in
             selectedTapOutputMode = newSlot == .shift ? .shifted : .default
-            if newSlot != .tap { selectedTapCount = 1 }
             playBehaviorAnimation(for: newSlot)
         }
 
@@ -240,6 +238,8 @@ extension OverlayMapperSection {
         let withLayerMapRefresh = withHoldLayerConfirmation.onChange(of: selectedKeyInfo) { _, newInfo in
             // The map is for the layer on screen, every app and every keyboard. What is being edited may be for none of them.
             guard viewModel.selectedAppCondition == nil, viewModel.selectedDeviceCondition == nil, isShowingLayerOnScreen else { return }
+            // A save landing must not end the recording begun after it. Ending that one shows what is saved.
+            guard viewModel.recording.kind == nil || viewModel.isRecordingAddedBehavior else { return }
             refreshFromLayerMap(newInfo)
         }
 
@@ -303,14 +303,19 @@ extension OverlayMapperSection {
 
         let keyCode = userInfo["keyCode"] as? UInt16
         let isAppRule = userInfo["appBundleId"] != nil
+        // A rule for one app is always on Base.
+        let layer = isAppRule ? "base" : userInfo["layer"] as? String ?? editingLayer
+        // What is half typed belongs to the key, app and layer on screen now. Why it could not be saved is said last.
+        let refusal = isAppRule || keyCode != viewModel.inputKeyCode || layer != viewModel.currentLayer
+            ? viewModel.endRecordings() : nil
+        defer { if let refusal { viewModel.refuse(refusal) } }
         // Clicking the same key again leaves every control where it is.
         if isAppRule {
             go(to: .moreChoices)
         } else if !isClick || keyCode != viewModel.inputKeyCode {
             go(to: .start)
         }
-        // A rule for one app is always on Base.
-        viewModel.setLayer(isAppRule ? "base" : userInfo["layer"] as? String ?? editingLayer)
+        viewModel.setLayer(layer)
         let appId = userInfo["appIdentifier"] as? String
         let systemId = userInfo["systemActionIdentifier"] as? String
         let urlId = userInfo["urlIdentifier"] as? String

@@ -134,7 +134,7 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
         try await withBridge {
             let vm = mapper()
             vm.doubleTapAction = "tab"
-            vm.tapDanceSteps = [(label: "Triple Tap", action: "ret", isRecording: false)]
+            vm.tapDanceSteps = [(label: "Triple Tap", action: "ret")]
             await vm.save(kanataManager: coordinator)
             let before = config
 
@@ -196,14 +196,14 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
         let capture = StubCapture()
         vm.keyboardCapture = capture
         vm.doubleTapAction = "ret"
-        vm.toggleDoubleTapRecording()
-        vm.multiTapUpdateHandler?("tab")
+        vm.toggleMultiTapRecording(for: 2)
+        await tab(capture)
         XCTAssertEqual(vm.doubleTapAction, "tab")
 
         vm.cancelRecordings()
 
         XCTAssertEqual(vm.doubleTapAction, "ret")
-        XCTAssertFalse(vm.isRecordingDoubleTap)
+        XCTAssertFalse(vm.isRecordingMultiTap(for: 2))
         XCTAssertEqual(vm.committedBehaviorCaptures, 0)
 
         // A key already on its way arrives after the cancel.
@@ -219,7 +219,7 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
         for (commits, count) in [2, 3].enumerated() {
             vm.toggleMultiTapRecording(for: count)
             vm.multiTapPendingSequence = sequence
-            vm.finalizeMultiTapSequence()
+            vm.endRecordings()
             XCTAssertEqual(vm.multiTapAction(for: count), "tab")
             XCTAssertEqual(vm.committedBehaviorCaptures, commits + 1)
         }
@@ -251,7 +251,7 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
     func testTripleTapDoesNotFollowToTheNextKey() {
         let vm = mapper()
         vm.doubleTapAction = "tab"
-        vm.tapDanceSteps = [(label: "Triple Tap", action: "ret", isRecording: false)]
+        vm.tapDanceSteps = [(label: "Triple Tap", action: "ret")]
         vm.setInputFromKeyClick(keyCode: 38, inputLabel: "j", outputLabel: "j")
         XCTAssertTrue(vm.tapDanceSteps.isEmpty)
         XCTAssertNil(vm.multiTapAction(for: 2))
@@ -506,7 +506,7 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
             for (key, leave) in zip(["tab", "ret", "spc", "del", "up"], leave) {
                 vm.setLayer("base")
                 vm.setInputFromKeyClick(keyCode: 3, inputLabel: "f", outputLabel: "f")
-                vm.isRecordingOutput = true
+                vm.begin(.output)
                 vm.outputSequence = MapperViewModel.sequence(of: key)
                 leave(vm)
                 await vm.autosave?.value
@@ -531,12 +531,12 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
             await vm.autosave?.value
             let before = rules
 
-            for finish in [{ $0.finalizeCapture() }, { $0.endRecordings() }] as [(MapperViewModel) -> Void] {
+            for finish in [{ $0.endRecordings() }] as [(MapperViewModel) -> Void] {
                 for condition in [app, nil] {
                     vm.setInputFromKeyClick(keyCode: 5, inputLabel: "g", outputLabel: "g")
                     vm.limit(to: condition)
                     await vm.appRuleLoad?.value
-                    vm.isRecordingInput = true
+                    vm.begin(.input)
                     vm.inputKeyCode = nil
                     vm.inputSequence = MapperViewModel.sequence(of: "f", keyCode: 3)
                     finish(vm)
@@ -569,7 +569,7 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
             vm.choose(.url("https://example.com"))
             await vm.autosave?.value
             vm.clear()
-            vm.isRecordingOutput = true
+            vm.begin(.output)
             await vm.removal?.value
             XCTAssertTrue(vm.isRecordingOutput)
         }
@@ -579,10 +579,10 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
         try await withBridge {
             let vm = mapper()
             vm.limit(toKeyboard: DeviceConditionInfo(deviceHash: "0x1", displayName: "Desk", sfSymbolName: "keyboard"))
-            vm.isRecordingInput = true
+            vm.begin(.input)
             vm.inputKeyCode = nil
             vm.inputSequence = MapperViewModel.sequence(of: "j", keyCode: 38)
-            vm.finalizeCapture()
+            vm.endRecordings()
             XCTAssertEqual(vm.inputKeyCode, 38)
             vm.selectOutputKeystroke("esc")
             await vm.autosave?.value
@@ -595,7 +595,7 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
     func testCancellingARecordedKeyPutsTheOldOneBack() {
         let vm = mapper()
         vm.savedInput = (vm.inputLabel, vm.inputSequence, vm.inputKeyCode)
-        vm.isRecordingInput = true
+        vm.begin(.input)
         (vm.inputLabel, vm.inputSequence, vm.inputKeyCode) = ("...", nil, nil)
         XCTAssertNil(vm.currentInputKanataString())
         vm.endRecordings()
@@ -800,14 +800,14 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
         vm.keyboardCapture = capture
         vm.doubleTapAction = "tab"
         vm.toggleMultiTapRecording(for: 2)
-        XCTAssertTrue(vm.isRecordingDoubleTap)
+        XCTAssertTrue(vm.isRecordingMultiTap(for: 2))
 
         capture.deliver?(KeySequence(keys: [KeyPress(baseKey: "escape", modifiers: [], keyCode: 53)], captureMode: .single))
-        for _ in 0 ..< 100 where vm.isRecordingDoubleTap {
+        for _ in 0 ..< 100 where vm.isRecordingMultiTap(for: 2) {
             await Task.yield()
         }
 
-        XCTAssertFalse(vm.isRecordingDoubleTap)
+        XCTAssertFalse(vm.isRecordingMultiTap(for: 2))
         XCTAssertEqual(vm.doubleTapAction, "tab")
         XCTAssertEqual(vm.committedBehaviorCaptures, 0)
     }

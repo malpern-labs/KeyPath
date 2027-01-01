@@ -11,15 +11,13 @@ extension MapperViewModel {
 
     /// Record a Hold action. Escape leaves the current one alone.
     func startHoldCapture() {
-        endRecordings()
-        isRecordingHold = true
+        begin(.hold)
         recordOneKey(onCancel: { $0.cancelRecordings() }, onKey: { $0.completeHoldCapture($1) })
     }
 
     func completeHoldCapture(_ keyName: String) {
-        guard isRecordingHold else { return }
+        guard finish(.hold) else { return }
         holdAction = keyName
-        isRecordingHold = false
         saveAddedBehavior()
     }
 
@@ -78,9 +76,12 @@ extension MapperViewModel {
     /// Returns false when nothing changed; the status line then says why.
     @discardableResult
     func removeBehavior(_ behavior: AddedBehavior, kanataManager: RuntimeCoordinator) async -> Bool {
-        guard !isSaving else { return false }
         let keyCode = inputKeyCode
         let layer = currentLayer
+        // What was being recorded for this key may be saving. A second press finds nothing left to remove.
+        let waited = isSaving
+        await savesToFinish()
+        guard inputKeyCode == keyCode, currentLayer == layer else { return false }
         let targetLayer = layerFromString(layer)
         let stored = storedRule(kanataManager: kanataManager)
 
@@ -90,6 +91,7 @@ extension MapperViewModel {
         case .notPresent:
             // Either an action that never saved, or one that no rule of ours holds.
             guard hasEditorAction(for: behavior) else {
+                if waited { return false }
                 refuse(String(localized: "This action comes from a pack. Change it in the pack's settings."))
                 return false
             }
@@ -137,7 +139,7 @@ extension MapperViewModel {
 
     /// Show the behaviors that are saved now, after something other than the editor changed them.
     func reloadStoredBehavior(kanataManager: RuntimeCoordinator) {
-        guard !advancedBehavior.isAnyRecording else { return }
+        guard !isRecordingAddedBehavior else { return }
         EditorBehavior().apply(to: advancedBehavior)
         advancedBehavior.macroBehavior = nil
         advancedBehavior.comboKeys = []
@@ -206,7 +208,7 @@ extension MapperViewModel {
         var holdBehavior = HoldBehaviorType.basic
         var customTapKeysText = ""
         var doubleTapAction = ""
-        var laterTaps: [(label: String, action: String, isRecording: Bool)] = []
+        var laterTaps: [(label: String, action: String)] = []
         var tapTimeout = 200
         var holdTimeout = 200
 

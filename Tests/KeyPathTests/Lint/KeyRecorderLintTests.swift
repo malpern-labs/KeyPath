@@ -37,20 +37,28 @@ final class KeyRecorderLintTests: XCTestCase {
         XCTAssertEqual(made.count, 2, "recorder() in the Mapper, and the emergency stop in App.swift.\n\(made.joined(separator: "\n"))")
     }
 
+    /// Dropping what was typed is for a choice that replaces it. Views have one: removing the row being recorded.
+    func testViewsKeepWhatWasTyped() throws {
+        let lines = try LintScanner.matchingLines(under: LintScanner.path("Sources/KeyPathAppKit/UI/Overlay"), patterns: [
+            #"endRecordings\(replacing"#, #"\.keyboardCapture = "#, #"viewModel\.finish\(\."#
+        ])
+        XCTAssertEqual(lines.count, 1, lines.joined(separator: "\n"))
+    }
+
     /// A recording ends by `endRecordings()`, which keeps what was typed, or `cancelRecordings()`, which does not.
     /// When each screen chose which parts to stop, a key already typed was lost or a recording was left running.
     func testRecordingsEndInOnePlace() throws {
         let allowed: [String: (Int, String)] = [
-            "MapperViewModel+CaptureManagement.swift": (11, "the one place, and the recorders it gives out"),
+            "MapperViewModel+CaptureManagement.swift": (12, "the one place, and the recorders it gives out"),
             "KeyChange.swift": (1, "its own question, when it is answered or cancelled"),
             "MapperViewModel.swift": (1, "Escape while recording a combo"),
             "MapperViewModel+BehaviorRows.swift": (1, "Escape while recording a Hold"),
             "OverlayMapperSection+Lifecycle.swift": (1, "Escape")
         ]
-        let ends = #"\.stopCapture\(|\bendOneKeyRecording\(|\bcancelRecordings\(|\bclearRecordingFlags\("#
+        let ends = #"\.stopCapture\(|\bendOneKeyRecording\(|\bcancelRecordings\("#
         let lines = try ["Mapper", "Overlay"].flatMap {
             try LintScanner.matchingLines(under: LintScanner.path("Sources/KeyPathAppKit/UI/\($0)"), patterns: [ends])
-        }.filter { !$0.contains("func ") && !$0.contains("AdvancedBehaviorManager.swift") }
+        }.filter { !$0.contains("func ") }
         let found = Dictionary(grouping: lines) { line in
             String(line.prefix { $0 != ":" }.split(separator: "/").last ?? "")
         }

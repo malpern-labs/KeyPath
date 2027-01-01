@@ -161,8 +161,8 @@ struct AdvancedBehaviorContent: View {
 
                 MiniActionKeycap(
                     label: viewModel.doubleTapAction.isEmpty ? "" : KeyDisplayFormatter.format(viewModel.doubleTapAction),
-                    isRecording: viewModel.isRecordingDoubleTap,
-                    onTap: { viewModel.toggleDoubleTapRecording() }
+                    isRecording: viewModel.isRecordingMultiTap(for: 2),
+                    onTap: { viewModel.toggleMultiTapRecording(for: 2) }
                 )
 
                 if !viewModel.doubleTapAction.isEmpty {
@@ -192,8 +192,8 @@ struct AdvancedBehaviorContent: View {
 
                     MiniActionKeycap(
                         label: step.action.isEmpty ? "" : KeyDisplayFormatter.format(step.action),
-                        isRecording: step.isRecording,
-                        onTap: { viewModel.toggleTapDanceRecording(at: index) }
+                        isRecording: viewModel.isRecordingMultiTap(for: index + 3),
+                        onTap: { viewModel.toggleMultiTapRecording(for: index + 3) }
                     )
 
                     if !step.action.isEmpty {
