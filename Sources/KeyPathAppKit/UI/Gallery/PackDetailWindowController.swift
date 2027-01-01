@@ -12,6 +12,11 @@ final class PackDetailWindowController: NSObject {
     private(set) var currentPackID: String?
     private(set) var openedFromOverlay = false
 
+    /// A question already on screen must not lose the page beneath it, whichever pack is asked for.
+    static func keepsCurrentPage(isSamePack: Bool, turningOn: Bool, isAsking: Bool) -> Bool {
+        isAsking || (isSamePack && !turningOn)
+    }
+
     /// - Parameter turningOn: The person already asked for the pack, so the page asks its
     ///   question at once instead of waiting for another click.
     func showWindow(pack: Pack, kanataManager: KanataViewModel, fromOverlay: Bool = false, turningOn: Bool = false) {
@@ -20,8 +25,11 @@ final class PackDetailWindowController: NSObject {
             return
         }
         if let existingWindow = window, existingWindow.isVisible {
-            // A question already on screen must not lose the page beneath it.
-            if currentPackID == pack.id, !turningOn || existingWindow.attachedSheet != nil {
+            if Self.keepsCurrentPage(
+                isSamePack: currentPackID == pack.id,
+                turningOn: turningOn,
+                isAsking: existingWindow.attachedSheet != nil
+            ) {
                 existingWindow.makeKeyAndOrderFront(nil)
                 return
             }

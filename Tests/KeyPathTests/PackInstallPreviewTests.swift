@@ -59,6 +59,15 @@ final class PackInstallPreviewTests: KeyPathTestCase {
              bindings: inputs.map { PackBindingTemplate(input: $0, output: "f14", title: $0) })
     }
 
+    func testAPageWithAnOpenQuestionIsNeverReplaced() {
+        typealias Page = PackDetailWindowController
+        XCTAssertTrue(Page.keepsCurrentPage(isSamePack: true, turningOn: true, isAsking: true))
+        XCTAssertTrue(Page.keepsCurrentPage(isSamePack: false, turningOn: true, isAsking: true))
+        XCTAssertTrue(Page.keepsCurrentPage(isSamePack: true, turningOn: false, isAsking: false))
+        XCTAssertFalse(Page.keepsCurrentPage(isSamePack: true, turningOn: true, isAsking: false))
+        XCTAssertFalse(Page.keepsCurrentPage(isSamePack: false, turningOn: false, isAsking: false))
+    }
+
     func testCleanPackNeedsNoConfirmation() async {
         let preview = await PackInstaller.testInstaller().admissionPreview(for: bindingPack(inputs: ["f13"]), manager: manager,
                                                                            installedPackTracker: tracker, profile: allowAll)
