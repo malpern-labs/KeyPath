@@ -20,8 +20,8 @@ extension PackDetailView {
                 .padding(.bottom, 12)
                 .padding(.horizontal, horizontalPadding)
         }
-        .opacity(isInstalled || !dimWhenNotInstalled ? 1.0 : 0.55)
-        .animation(.easeInOut(duration: 0.2), value: isInstalled)
+        .opacity(showsAsOn || !dimWhenNotInstalled ? 1.0 : 0.55)
+        .animation(.easeInOut(duration: 0.2), value: showsAsOn)
     }
 
     @ViewBuilder
