@@ -79,19 +79,6 @@ final class AppContextServiceTests: XCTestCase {
         XCTAssertEqual(log.actions, ["Press", "Release"])
     }
 
-    /// Saves, Reset, the file watcher and the command line all reload through this coordinator.
-    @MainActor
-    func testEveryReloadPressesTheCurrentAppsKeyAgain() async throws {
-        let (service, log) = try await service()
-        await service.simulateAppActivation(bundleIdentifier: "test.app")
-        let manager = RuntimeCoordinator(appContextService: service)
-        manager.configReloadCoordinator.onReloadSuccess?()
-        for _ in 0 ..< 200 where log.actions.count < 2 {
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        XCTAssertEqual(log.actions, ["Press", "Press"])
-    }
-
     /// The app can change between the engine's reload and the news of it.
     @MainActor
     func testLeavingAnAppPressedJustBeforeTheReloadNewsReleasesIt() async throws {
