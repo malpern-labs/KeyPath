@@ -92,9 +92,7 @@ final class SharedConfigurationAdmissionTests: KeyPathTestCase {
             for task in asked {
                 _ = await task.result
             }
-            let even = order.filter { $0 % 2 == 0 }
-            XCTAssertEqual(even, Array(stride(from: 0, to: 40, by: 2)))
-            XCTAssertEqual(order, order.sorted())
+            XCTAssertEqual(order, Array(stride(from: 0, to: 40, by: 2)))
             try await service.operationGate.withOperation { _ in }
         }
     }
