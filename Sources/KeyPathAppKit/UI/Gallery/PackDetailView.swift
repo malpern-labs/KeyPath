@@ -322,7 +322,7 @@ struct PackDetailView: View {
                 Toggle(
                     "",
                     isOn: Binding(
-                        get: { isInstalled },
+                        get: { showsAsOn },
                         set: { handleToggle(to: $0) }
                     )
                 )
@@ -424,6 +424,16 @@ struct PackDetailView: View {
                     .symbolRenderingMode(.hierarchical)
             }
         }
+    }
+
+    /// A pack that runs this one decides whether its rules are on: Home Row
+    /// Navigation System turns Home Row Arrows off while it is in charge.
+    var showsAsOn: Bool {
+        Self.showsAsOn(isInstalled: isInstalled, isManaged: managingPackID != nil, rulesAreOn: liveAssociatedCollection?.isEnabled)
+    }
+
+    static func showsAsOn(isInstalled: Bool, isManaged: Bool, rulesAreOn: Bool?) -> Bool {
+        isManaged ? rulesAreOn ?? isInstalled : isInstalled
     }
 
     var displayName: String {

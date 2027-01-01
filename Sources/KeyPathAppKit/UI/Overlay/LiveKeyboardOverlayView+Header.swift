@@ -87,6 +87,18 @@ extension EnvironmentValues {
     @Entry var overlayLayerShortcutsEnabled = false
 }
 
+/// Labels and icons in the keyboard's header. Its glass is light in light mode,
+/// so they are dark there: white ones vanished over a white window.
+enum OverlayHeaderInk {
+    static func label(isDark: Bool) -> Color {
+        isDark ? Color.white.opacity(0.7) : Color.black.opacity(0.7)
+    }
+
+    static func pill(isDark: Bool) -> Color {
+        isDark ? Color.white.opacity(0.1) : Color.black.opacity(0.08)
+    }
+}
+
 struct OverlayDragHeader: View {
     @Environment(\.services) private var services
     let isDark: Bool
@@ -436,7 +448,7 @@ struct OverlayDragHeader: View {
     }
 
     private var headerIconColor: Color {
-        Color.white.opacity(isDark ? 0.7 : 0.6)
+        OverlayHeaderInk.label(isDark: isDark)
     }
 
     private var tcpStatusPresentation: OverlayTCPStatusPresentation {
@@ -546,7 +558,7 @@ struct OverlayDragHeader: View {
         .padding(.vertical, 3)
         .background(
             RoundedRectangle(cornerRadius: indicatorCornerRadius)
-                .fill(Color.white.opacity(isDark ? 0.1 : 0.15))
+                .fill(OverlayHeaderInk.pill(isDark: isDark))
         )
         .help("macOS is protecting what you type")
         .accessibilityElement(children: .combine)
@@ -565,7 +577,7 @@ struct OverlayDragHeader: View {
             .padding(.vertical, 3)
             .background(
                 RoundedRectangle(cornerRadius: indicatorCornerRadius)
-                    .fill(Color.white.opacity(isDark ? 0.1 : 0.15))
+                    .fill(OverlayHeaderInk.pill(isDark: isDark))
             )
         }
         .buttonStyle(.plain)
@@ -589,7 +601,7 @@ struct OverlayDragHeader: View {
             .padding(.vertical, 3)
             .background(
                 RoundedRectangle(cornerRadius: indicatorCornerRadius)
-                    .fill(Color.white.opacity(isDark ? 0.1 : 0.15))
+                    .fill(OverlayHeaderInk.pill(isDark: isDark))
             )
             .help("Japanese Input Mode: \(modeName)")
             .accessibilityIdentifier("overlay-input-mode-indicator")
@@ -798,7 +810,7 @@ struct SystemHealthIndicatorView: View {
     let onTap: () -> Void
 
     private var headerIconColor: Color {
-        Color.white.opacity(isDark ? 0.7 : 0.6)
+        OverlayHeaderInk.label(isDark: isDark)
     }
 
     var body: some View {
@@ -842,7 +854,7 @@ struct SystemHealthIndicatorView: View {
                             .foregroundColor(.orange)
                         Text(issueCount == 1 ? "1 Issue" : "\(issueCount) Issues")
                             .font(.caption2.weight(.semibold))
-                            .foregroundColor(.orange)
+                            .foregroundStyle(headerIconColor)
                     }
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)

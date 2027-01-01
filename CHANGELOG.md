@@ -33,6 +33,13 @@ Versioning once public release tags are established.
 - **Switches in Rules ask before turning on a pack that clashes with another.** The
   pack's page opens with your choices. Before, both packs could end up on. KindaVim's
   page also opens if its app isn't installed.
+- **Searching Rules finds KindaVim by name.** Finding only Keystroke History no longer
+  says "No matching rules" as well.
+- **A pack that another pack turned off shows as off on its page**, such as Home Row
+  Arrows while Home Row Navigation System is on. Choosing a layout there no longer
+  turns it back on.
+- **The top of the on-screen keyboard is readable in light mode**, including "KeyPath is
+  Off", the layer name and the buttons. They were white, and vanished over a white window.
 
 - **KeyPath no longer treats being turned off as a problem**, wherever you did it:
   Settings, the menu, the emergency keys, Siri or the command line. The menu bar and

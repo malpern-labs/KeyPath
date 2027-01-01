@@ -583,6 +583,13 @@ extension RuleCollectionsManager {
             guard await recoverAndSnapshotRuleState(mutationPermit: permit) != nil else { return }
             let rule = ruleCollections.first { $0.id == id } ?? RuleCollectionCatalog().defaultCollections().first { $0.id == id }
             if var configuration = rule?.configuration, rule?.isEnabled == false {
+                // Choosing a layout turns the rules on, unless another pack turned them off.
+                if let owner = await installedPackTracker.packManagingCollection(id),
+                   PackRegistry.pack(id: owner.packID)?.associatedCollectionID != id
+                {
+                    AppLogger.shared.log("🔒 [RuleCollections] Layout not changed: '\(owner.packName)' keeps collection \(id) off")
+                    return
+                }
                 configuration.updateSelectedPreset(presetId)
                 _ = await toggleCollectionResult(
                     id: id, isEnabled: true, bypassOwnershipCheck: true, configurationOverride: configuration, mutationPermit: permit

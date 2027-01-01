@@ -148,7 +148,7 @@ struct RulesTabView: View {
     }
 
     private var hasSearchResults: Bool {
-        showsCapsWord || !filteredCollections.isEmpty || !filteredCustomRules.isEmpty || !filteredAppKeymaps.isEmpty
+        showsCapsWord || showsKindaVim || showsKeystrokeHistory || !filteredCollections.isEmpty || !filteredCustomRules.isEmpty || !filteredAppKeymaps.isEmpty
     }
 
     private var showsCapsWord: Bool {
@@ -156,7 +156,7 @@ struct RulesTabView: View {
     }
 
     private var categorizedItems: [CategorizedItem] {
-        CategorizedItem.catalog(filteredCollections, includeCapsWord: showsCapsWord)
+        CategorizedItem.catalog(filteredCollections, includeCapsWord: showsCapsWord, includeKindaVim: showsKindaVim)
     }
 
     private var recommendationCollections: [(collection: RuleCollection, reason: String)] {
@@ -419,11 +419,9 @@ struct RulesTabView: View {
                                 }
                                 .padding(.vertical, 4)
 
-                                // Insert KindaVim after Vim Navigation in the Navigation category
-                                if collection.id == RuleCollectionIdentifier.vimNavigation {
-                                    kindaVimRow
-                                        .padding(.vertical, 4)
-                                }
+                            case .kindaVim:
+                                kindaVimRow
+                                    .padding(.vertical, 4)
                             }
                         }
 
