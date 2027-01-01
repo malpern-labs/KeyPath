@@ -30,13 +30,117 @@ final class AppContextServiceTests: XCTestCase {
         var actions: [String] = []
         let service = AppContextService(appKeymapStore: store) { name, action in
             actions.append("\(action.rawValue) \(name)")
+            return true
         }
         await service.reloadMappings()
         await service.simulateAppActivation(bundleIdentifier: "test.app")
         await service.reloadMappings()
         XCTAssertEqual(actions, ["Press \(keymap.mapping.virtualKeyName)"])
-        await service.reloadMappings(afterRuntimeReload: true)
+        await service.engineDidReload()
         XCTAssertEqual(actions, ["Press \(keymap.mapping.virtualKeyName)", "Press \(keymap.mapping.virtualKeyName)"])
+    }
+
+    /// Leaving an app while its key is still being pressed must take its rules away again.
+    @MainActor
+    func testLeavingAnAppBeforeItsKeyIsPressedReleasesIt() async throws {
+        let keymap = AppKeymap(bundleIdentifier: "test.app", displayName: "Test App", overrides: [])
+        try await store.saveKeymaps([keymap])
+        var actions: [String] = []
+        var duringFirst: (@MainActor () async -> Void)?
+        let service = AppContextService(appKeymapStore: store) { _, action in
+            actions.append(action.rawValue)
+            let next = duringFirst
+            duringFirst = nil
+            await next?()
+            return true
+        }
+        await service.reloadMappings()
+        duringFirst = { await service.simulateAppActivation(bundleIdentifier: "other.app") }
+        await service.simulateAppActivation(bundleIdentifier: "test.app")
+        XCTAssertEqual(actions, ["Press", "Release"])
+        XCTAssertNil(service.currentVirtualKey)
+
+        actions = []
+        duringFirst = { await service.engineDidReload() }
+        await service.simulateAppActivation(bundleIdentifier: "test.app")
+        XCTAssertEqual(actions, ["Press", "Press"], "the reload let go of the first press")
+        XCTAssertEqual(service.currentVirtualKey, keymap.mapping.virtualKeyName)
+    }
+
+    /// The press may reach the engine after its reload, so leaving the app must still release it.
+    @MainActor
+    func testLeavingAnAppWhoseKeyMetAReloadReleasesIt() async throws {
+        let (service, log) = try await service()
+        log.during = {
+            await service.engineDidReload()
+            await service.simulateAppActivation(bundleIdentifier: "other.app")
+        }
+        await service.simulateAppActivation(bundleIdentifier: "test.app")
+        XCTAssertEqual(log.actions, ["Press", "Release"])
+    }
+
+    /// The app can change between the engine's reload and the news of it.
+    @MainActor
+    func testLeavingAnAppPressedJustBeforeTheReloadNewsReleasesIt() async throws {
+        let (service, log) = try await service()
+        await service.simulateAppActivation(bundleIdentifier: "test.app")
+        service.simulateLeaving(for: "other.app")
+        await service.engineDidReload()
+        XCTAssertEqual(log.actions, ["Press", "Release"])
+    }
+
+    @MainActor
+    func testAFailedPressOrReleaseIsTriedAgain() async throws {
+        let (service, log) = try await service()
+        log.failures = 1
+        await service.simulateAppActivation(bundleIdentifier: "test.app")
+        XCTAssertEqual(log.actions, ["Press", "Press"])
+        XCTAssertNotNil(service.currentVirtualKey)
+
+        log.actions = []
+        log.failures = 2
+        await service.simulateAppActivation(bundleIdentifier: "other.app")
+        XCTAssertEqual(log.actions, ["Release", "Release"], "it must not try for ever")
+        await service.simulateAppActivation(bundleIdentifier: "third.app")
+        XCTAssertEqual(log.actions, ["Release", "Release", "Release"], "the next app switch tries again")
+    }
+
+    /// A change that was waiting for the old engine must not stand in for one on the new engine.
+    @MainActor
+    func testANewEngineGetsItsOwnPress() async throws {
+        let (service, log) = try await service()
+        log.during = {
+            service.simulateNewSession()
+            await service.simulateAppActivation(bundleIdentifier: "test.app")
+        }
+        await service.simulateAppActivation(bundleIdentifier: "test.app")
+        XCTAssertEqual(log.actions, ["Press", "Press"])
+        XCTAssertNotNil(service.currentVirtualKey)
+    }
+
+    @MainActor
+    private final class ActionLog {
+        var actions: [String] = []
+        var failures = 0
+        /// Runs once, while the next action is under way.
+        var during: (@MainActor () async -> Void)?
+    }
+
+    /// A service with one app that has rules, `test.app`.
+    @MainActor
+    private func service() async throws -> (AppContextService, ActionLog) {
+        try await store.saveKeymaps([AppKeymap(bundleIdentifier: "test.app", displayName: "Test App", overrides: [])])
+        let log = ActionLog()
+        let service = AppContextService(appKeymapStore: store) { _, action in
+            log.actions.append(action.rawValue)
+            let next = log.during
+            log.during = nil
+            await next?()
+            log.failures -= 1
+            return log.failures < 0
+        }
+        await service.reloadMappings()
+        return (service, log)
     }
 
     // MARK: - Bundle to VK Lookup Tests

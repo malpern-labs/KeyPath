@@ -663,6 +663,119 @@ final class TCPClientRobustnessTests: XCTestCase {
         )
     }
 
+    // MARK: - Commands the engine doesn't answer
+
+    func testALayerSwitchIsSentOnceAndConfirmed() async throws {
+        let engine = try QuietEngine()
+        defer { engine.stop() }
+        let client = KanataTCPClient(port: engine.port, timeout: 1)
+
+        guard case .success = await client.changeLayer("nav") else { return XCTFail("the engine has this layer") }
+        guard case .error = await client.changeLayer("nope") else { return XCTFail("the engine has no such layer") }
+        XCTAssertEqual(engine.received.filter { $0.contains("ChangeLayer") }.count, 1)
+    }
+
+    func testAVirtualKeyIsPressedOnceAndConfirmed() async throws {
+        let engine = try QuietEngine()
+        defer { engine.stop() }
+        let client = KanataTCPClient(port: engine.port, timeout: 1)
+
+        guard case .success = await client.actOnFakeKey(name: "vk_mail", action: .press) else { return XCTFail("the engine has this key") }
+        guard case .error = await client.actOnFakeKey(name: "vk_nope", action: .press) else { return XCTFail("the engine has no such key") }
+        XCTAssertEqual(engine.received.filter { $0.contains("ActOnFakeKey") }.count, 1)
+    }
+
+    /// A reload can take the key away between the check and the command.
+    func testAVirtualKeyThatJustWentAwayIsReported() async throws {
+        let engine = try QuietEngine(losesKeyAfterFirstAnswer: true)
+        defer { engine.stop() }
+        let client = KanataTCPClient(port: engine.port, timeout: 1)
+
+        guard case .error = await client.actOnFakeKey(name: "vk_mail", action: .press) else { return XCTFail("the key is gone") }
+        XCTAssertEqual(engine.received.filter { $0.contains("ActOnFakeKey") }.count, 1)
+    }
+
+    /// An engine that goes quiet halfway still must not get the command twice.
+    func testACommandIsNotRepeatedWhenTheEngineIsSilent() async throws {
+        let engine = try QuietEngine(answers: 1)
+        defer { engine.stop() }
+        let client = KanataTCPClient(port: engine.port, timeout: 1)
+
+        guard case .networkError = await client.changeLayer("nav") else { return XCTFail("nothing answered") }
+        XCTAssertEqual(engine.received.filter { $0.contains("ChangeLayer") }.count, 1)
+    }
+
+    /// Answers as the engine's `tcp_server.rs` does: the layer on connecting, nothing for a layer
+    /// switch or a virtual key it has, an `Error` for one it hasn't, and the names when asked.
+    private final class QuietEngine: @unchecked Sendable {
+        private let lock = NSLock()
+        private var lines: [String] = []
+        private var answersLeft = 0
+        private var keys = ["vk_mail"]
+        private let losesKey: Bool
+        private var listener: NWListener?
+        private let connections = AcceptedConnections()
+        private(set) var port = 0
+
+        var received: [String] {
+            lock.withLock { lines }
+        }
+
+        init(answers: Int = .max, losesKeyAfterFirstAnswer: Bool = false) throws {
+            losesKey = losesKeyAfterFirstAnswer
+            answersLeft = answers
+            let listener = try NWListener(using: .tcp, on: .any)
+            let ready = DispatchSemaphore(value: 0)
+            listener.stateUpdateHandler = { if case .ready = $0 { ready.signal() } }
+            listener.newConnectionHandler = { [weak self] connection in
+                self?.connections.append(connection)
+                connection.start(queue: .global())
+                connection.send(content: Data("{\"LayerChange\":{\"new\":\"base\"}}\n".utf8), completion: .contentProcessed { _ in })
+                self?.read(connection)
+            }
+            listener.start(queue: .global())
+            guard ready.wait(timeout: .now() + 2) == .success, let port = listener.port else {
+                throw KeyPathError.communication(.connectionFailed(reason: "no port for the test engine"))
+            }
+            self.listener = listener
+            self.port = Int(port.rawValue)
+        }
+
+        func stop() {
+            listener?.cancel()
+            connections.cancelAll()
+        }
+
+        private func read(_ connection: NWConnection) {
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, done, error in
+                guard let self, let data, error == nil else { return }
+                let new = String(decoding: data, as: UTF8.self).split(separator: "\n").map(String.init)
+                lock.withLock { self.lines += new }
+                for line in new {
+                    var reply: String?
+                    if line.contains("RequestLayerNames") { reply = #"{"LayerNames":{"names":["base","nav"]}}"# }
+                    if line.contains("RequestFakeKeyNames") {
+                        let names = lock.withLock { self.keys.map { "\"\($0)\"" }.joined(separator: ",") }
+                        reply = "{\"FakeKeyNames\":{\"names\":[\(names)]}}"
+                        if losesKey { lock.withLock { self.keys = [] } }
+                    }
+                    if line.contains("ActOnFakeKey"), lock.withLock({ self.keys.isEmpty }) {
+                        reply = #"{"Error":{"msg":"unknown virtual/fake key: vk_mail"}}"#
+                    }
+                    if let reply, mayAnswer() { connection.send(content: Data((reply + "\n").utf8), completion: .contentProcessed { _ in }) }
+                }
+                if !done { read(connection) }
+            }
+        }
+
+        private func mayAnswer() -> Bool {
+            lock.withLock {
+                answersLeft -= 1
+                return answersLeft >= 0
+            }
+        }
+    }
+
     // MARK: - EngineReloadSingleFlight Tests
 
     func testSingleFlight_CoalescesConcurrentRequests() async {

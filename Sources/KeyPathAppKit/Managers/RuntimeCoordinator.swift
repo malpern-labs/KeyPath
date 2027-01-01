@@ -174,7 +174,8 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
         preferencesTabOpener: @escaping (Notification.Name, [AnyHashable: Any]?) -> Void = { name, userInfo in
             openPreferencesTab(name, userInfo: userInfo)
         },
-        ruleQuestions: RuleQuestions? = nil
+        ruleQuestions: RuleQuestions? = nil,
+        appContextService: AppContextService = .shared
     ) {
         self.preferencesTabOpener = preferencesTabOpener
         AppLogger.shared.log("🏗️ [RuntimeCoordinator] init() called")
@@ -321,10 +322,12 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
         // Wire up ConfigReloadCoordinator callbacks
         configReloadCoordinator.onReloadSuccess = { [weak self] in
             self?.clearDiagnostics()
+            // Every reload passes here, so nothing that reloads has to remember it.
+            Task { await appContextService.engineDidReload() }
         }
         configReloadCoordinator.configurationOperationGate = configurationService.operationGate
         configReloadCoordinator.onDeferredReloadSuccess = {
-            await AppContextService.shared.reloadMappings(afterRuntimeReload: true)
+            await AppContextService.shared.reloadMappings()
         }
 
         // Recording pause uses the same session owner; no process-wide termination.
@@ -1003,7 +1006,7 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
         _ mutate: @escaping @MainActor @Sendable (inout [AppKeymap]) throws -> Void
     ) async throws {
         let result = await saveCoordinator.saveAppKeymaps(store: store, mutate: mutate, runtimeDidApply: {
-            await AppContextService.shared.reloadMappings(afterRuntimeReload: true)
+            await AppContextService.shared.reloadMappings()
         }) { [weak self] in
             guard let self else {
                 return ReloadResult(success: false, response: nil, errorMessage: "Coordinator deallocated", disposition: .failed)
@@ -1036,7 +1039,7 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
             return .failure(KeyPathError.configuration(.loadFailed(reason: String(localized: "This editor is not connected to the requested configuration file."))))
         }
         let result = await saveCoordinator.editConfiguration(transform: transform, runtimeDidApply: {
-            await AppContextService.shared.reloadMappings(afterRuntimeReload: true)
+            await AppContextService.shared.reloadMappings()
         }) { [weak self] in
             guard let self else { return ReloadResult(success: false, response: nil, errorMessage: "Coordinator unavailable", disposition: .failed) }
             return await triggerConfigReload()
@@ -1054,7 +1057,7 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
 
         let result = await saveCoordinator.saveGeneratedConfig(
             content: configContent,
-            runtimeDidApply: { await AppContextService.shared.reloadMappings(afterRuntimeReload: true) },
+            runtimeDidApply: { await AppContextService.shared.reloadMappings() },
             reloadHandler: { [weak self] in
                 guard let self else {
                     return ReloadResult(success: false, response: nil, errorMessage: "Coordinator deallocated", disposition: .failed)

@@ -4,6 +4,48 @@ import KeyPathWizardCore
 import XCTest
 
 final class OverlayHealthIndicatorObserverTests: KeyPathTestCase {
+    /// "Ready" covers the layer picker, so a repeated check must not leave it there.
+    @MainActor
+    func testReadyStillGoesAwayWhenHealthIsCheckedAgainWhileItShows() async {
+        var dismissals = 0
+        let observer = OverlayHealthIndicatorObserver(
+            onStateChange: { _ in },
+            onDismiss: { dismissals += 1 },
+            sleep: { _ in await Task.yield() }
+        )
+        let controller = MainAppStateController()
+        controller.validationState = .success
+
+        observer.refreshForTesting(controller: controller)
+        observer.refreshForTesting(controller: controller)
+        for _ in 0 ..< 100 where dismissals == 0 {
+            await Task.yield()
+        }
+
+        XCTAssertEqual(dismissals, 1)
+    }
+
+    /// A check can start and not finish, such as while the Mac wakes up.
+    @MainActor
+    func testReadyStillGoesAwayWhenACheckStartsWhileItShows() async {
+        var dismissals = 0
+        let observer = OverlayHealthIndicatorObserver(
+            onStateChange: { _ in },
+            onDismiss: { dismissals += 1 },
+            sleep: { _ in await Task.yield() }
+        )
+        let controller = MainAppStateController()
+        controller.validationState = .success
+        observer.refreshForTesting(controller: controller)
+        controller.validationState = .checking
+        observer.refreshForTesting(controller: controller)
+        for _ in 0 ..< 100 where dismissals == 0 {
+            await Task.yield()
+        }
+
+        XCTAssertEqual(dismissals, 1)
+    }
+
     @MainActor
     func testHealthyStateTriggersDismiss() async {
         var states: [HealthIndicatorState] = []
