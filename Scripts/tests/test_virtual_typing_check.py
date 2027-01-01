@@ -45,7 +45,7 @@ class VirtualTypingCheckTests(unittest.TestCase):
         for _ in range(300):
             letters = check.burst(rnd)
             self.assertEqual(len(letters), 31)
-            self.assertFalse(re.search("[dk]", letters))
+            self.assertFalse(re.search("[dk]|jz|zj", letters))
             self.assert_allowed(check.rolled(letters))
             steps, expected = check.timed(rnd)
             self.assertTrue(expected)

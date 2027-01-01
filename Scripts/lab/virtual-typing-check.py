@@ -85,11 +85,13 @@ def rolled(letters):
 
 
 def burst(rnd, count=31):
-    """Random letters without D and K, whose Hold and multi-tap depend on time."""
+    """Random letters without D and K, whose Hold and multi-tap depend on time.
+    J and Z both type z, and a z that is already down can't be typed again, so
+    they never overlap."""
     letters = []
     while len(letters) < count:
         letter = rnd.choice([key for key in KEYS if key not in 'dk'])
-        if letter not in letters[-2:]:
+        if letter not in letters[-2:] and {letter, *letters[-1:]} != {'j', 'z'}:
             letters.append(letter)
     return ''.join(letters)
 
