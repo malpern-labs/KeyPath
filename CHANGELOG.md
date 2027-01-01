@@ -26,6 +26,8 @@ Fixes for 1.8, and one menu item that never worked is gone.
   engine a question at the same moment.
 - **The change you make last wins.** Removing an app's rule also removes one still being saved,
   and a pack you turn off stays off.
+- **The on-screen keyboard no longer covers the update window.** It hides while you use that
+  window and comes back after.
 
 ### Changed
 

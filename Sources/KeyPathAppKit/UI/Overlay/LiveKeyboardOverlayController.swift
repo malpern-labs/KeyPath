@@ -182,7 +182,7 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
         setupKeyInputObserver()
         setupOpenOverlayWithMapperObserver()
         setupAccessibilityTestModeObserver()
-        setupWizardVisibilityObserver()
+        observeWindowsInTheWay()
     }
 
     /// Check if build changed and clear stale caches
@@ -209,7 +209,9 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
         }
     }
 
-    var overlayHiddenByWizard = false
+    /// The keyboard floats above every window, so it hides while one of these is in use.
+    enum WindowInTheWay { case setup, update }
+    var hiddenForWindows: Set<WindowInTheWay> = []
 
     private static let oneShotTimeoutDuration: Duration = .seconds(5)
 
