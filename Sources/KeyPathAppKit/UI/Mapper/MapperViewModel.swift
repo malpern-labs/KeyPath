@@ -28,6 +28,7 @@ class MapperViewModel {
             lastingStatus = nil
             tryIt = nil
             isPracticing = false
+            statusOffersUndo = false
         }
     }
 
@@ -47,7 +48,7 @@ class MapperViewModel {
     private(set) var tryIt: MapperTryIt?
     /// Whether the practice key is showing, rather than only offered.
     private(set) var isPracticing = false
-    /// Whether the waiting message is about the newest change, so Undo belongs beside it.
+    /// Whether the message is about the newest change, so Undo belongs beside it.
     private(set) var statusOffersUndo = false
 
     var currentLayer: String = "base"
@@ -298,8 +299,11 @@ class MapperViewModel {
     /// State saved before starting output recording (for restore on cancel)
     @ObservationIgnored var savedOutputLabel: String?
     @ObservationIgnored var savedOutputSequence: KeySequence?
-    /// The tap and hold of a pack's key whose tap or hold is being changed.
-    @ObservationIgnored var packDualRole: DualRoleBehavior?
+    /// What a pack's key does, while one part of it is being changed.
+    @ObservationIgnored var packAnswer: KeyAnswer?
+    @ObservationIgnored var singleKeyCapture = SingleKeyCapture()
+    /// The change began in the first view, which says it saved long enough to offer Undo.
+    @ObservationIgnored var isQuickChange = false
     @ObservationIgnored var savedShiftedOutputLabel: String?
     @ObservationIgnored var savedShiftedOutputSequence: KeySequence?
     @ObservationIgnored var savedSelectedApp: AppLaunchInfo?
@@ -336,10 +340,11 @@ class MapperViewModel {
     }
 
     /// Show a success status message that auto-dismisses after a delay
-    func showTransientStatus(_ message: String, duration: Duration = .seconds(2)) {
+    func showTransientStatus(_ message: String, duration: Duration = .seconds(2), offersUndo: Bool = false) {
         dismissStatus()
         statusMessage = message
         statusIsError = false
+        statusOffersUndo = offersUndo
         statusDismissTask = Task { @MainActor in
             try? await Task.sleep(for: duration)
             // A refusal shown meanwhile keeps its own time on screen.

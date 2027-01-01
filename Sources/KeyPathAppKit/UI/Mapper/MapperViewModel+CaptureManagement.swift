@@ -287,7 +287,7 @@ extension MapperViewModel {
         selectedApp = nil
         statusMessage = single ? nil : String(localized: "Press keys (sequence supported)")
         statusIsError = false
-        startCapture(target: .output, single: single)
+        if single { startSingleCapture() } else { startCapture(target: .output) }
     }
 
     func startShiftedOutputRecording() {
@@ -308,7 +308,43 @@ extension MapperViewModel {
         startCapture(target: .shiftedOutput)
     }
 
-    func startCapture(target: CaptureTarget, single: Bool = false) {
+    /// Take the first key or shortcut and save it. Escape cancels; the on-screen keyboard can still choose it.
+    private func startSingleCapture() {
+        let capture = keyboardCapture ?? KeyboardCapture()
+        keyboardCapture = capture
+        singleKeyCapture = SingleKeyCapture()
+        // A key delivered after the capture ended belongs to nothing.
+        let take: @MainActor (MapperViewModel, KeyPress) -> Void = { viewModel, key in
+            viewModel.applyCapturedOutput(KeySequence(keys: [key], captureMode: .single))
+            viewModel.finalizeCapture()
+        }
+        capture.onModifierReleased = { [weak self] keyCode in
+            Task { @MainActor [weak self] in
+                guard let self, isRecordingOutput, let key = singleKeyCapture.released(keyCode) else { return }
+                take(self, key)
+            }
+        }
+        capture.startSequenceCapture(mode: .sequence) { [weak self] sequence in
+            Task { @MainActor [weak self] in
+                guard let self, isRecordingOutput, let key = sequence.keys.last else { return }
+                switch singleKeyCapture.pressed(key) {
+                case .wait: break
+                case .cancel: stopRecording()
+                case let .take(key): take(self, key)
+                }
+            }
+        }
+    }
+
+    private func isRecording(_ target: CaptureTarget) -> Bool {
+        switch target {
+        case .input: isRecordingInput
+        case .output: isRecordingOutput
+        case .shiftedOutput: isRecordingShiftedOutput
+        }
+    }
+
+    func startCapture(target: CaptureTarget) {
         // Create keyboard capture if needed
         if keyboardCapture == nil {
             keyboardCapture = KeyboardCapture()
@@ -326,7 +362,8 @@ extension MapperViewModel {
             let viewModel = self
 
             Task { @MainActor [weak viewModel] in
-                guard let viewModel else { return }
+                // A key delivered after the capture ended belongs to nothing.
+                guard let viewModel, viewModel.isRecording(target) else { return }
                 // Update the captured sequence (streaming updates)
                 if target == .input {
                     viewModel.inputSequence = sequence
@@ -348,11 +385,6 @@ extension MapperViewModel {
                     viewModel.shiftedOutputLabel = sequence.displayString
                 } else {
                     viewModel.applyCapturedOutput(sequence)
-                }
-                if single {
-                    // A cancel can arrive before this does.
-                    if viewModel.isRecordingOutput { viewModel.finalizeCapture() }
-                    return
                 }
 
                 // Reset finalize timer - wait for more keys
@@ -470,7 +502,8 @@ extension MapperViewModel {
            let action = SystemActionInfo.find(byOutput: KeyMappingFormatter.toKanataFormat(sequence)),
            action.isSupportedInDriverlessSession
         {
-            selectSystemAction(action)
+            // Whoever captured it saves it.
+            showSystemAction(action)
             return
         }
         outputSequence = sequence
@@ -557,7 +590,7 @@ extension MapperViewModel {
         let wasRecordingMacro = isRecordingMacro
         // Recording clears the sequence first, so one present now was captured
         // in this session; ending early (before the 0.8s finalize) must keep it.
-        let capturedOutput = (wasRecordingOutput && outputSequence != nil)
+        let capturedOutput = (wasRecordingOutput && (outputSequence != nil || selectedSystemAction != nil))
             || (wasRecordingShiftedOutput && shiftedOutputSequence != nil)
         isRecordingInput = false
         isRecordingOutput = false
@@ -571,7 +604,7 @@ extension MapperViewModel {
         }
 
         // For output: restore saved state if nothing was captured during this recording session
-        if wasRecordingOutput, outputSequence == nil {
+        if wasRecordingOutput, !capturedOutput {
             // Restore previous output state
             if let savedLabel = savedOutputLabel {
                 outputLabel = savedLabel

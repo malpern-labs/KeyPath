@@ -20,7 +20,8 @@ extension OverlayMapperSection {
     }
 
     private var selectedKeyName: String? {
-        viewModel.inputKeyCode.map { OverlayKeyboardView.keyCodeToKanataName($0) }.flatMap { $0.isEmpty ? nil : $0 }
+        let name = viewModel.inputKeyCode.map { OverlayKeyboardView.keyCodeToKanataName($0) } ?? viewModel.currentInputKanataString()
+        return name.flatMap { $0.isEmpty ? nil : $0 }
     }
 
     /// What the selected key does now, and where that came from.
@@ -31,7 +32,7 @@ extension OverlayMapperSection {
     }
 
     var firstView: some View {
-        GeometryReader { proxy in
+        VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     switch mapperStep {
@@ -39,20 +40,22 @@ extension OverlayMapperSection {
                     default:
                         if let answer = keyAnswer { answerView(answer) } else { questionView }
                     }
-                    MapperStatusLine(
-                        message: viewModel.statusMessage,
-                        isError: viewModel.statusIsError,
-                        practice: viewModel.isPracticing ? viewModel.tryIt : nil,
-                        onTryIt: viewModel.isPracticing ? nil : viewModel.tryIt.map { tryIt in { viewModel.startPractice(tryIt) } },
-                        onUndo: viewModel.statusWaitsForAnswer && viewModel.statusOffersUndo ? viewModel.undoLastRemap : nil,
-                        onDismiss: viewModel.statusWaitsForAnswer ? { viewModel.dismissStatus() } : nil
-                    )
-                    .padding(.top, 10)
                 }
                 .padding(.horizontal, 12)
-                .padding(.vertical, 16)
-                .frame(maxWidth: .infinity, minHeight: proxy.size.height, alignment: .topLeading)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
             }
+            .scrollBounceBehavior(.basedOnSize)
+            // Below the choices rather than among them, so a message is never out of sight.
+            MapperStatusLine(
+                message: viewModel.statusMessage,
+                isError: viewModel.statusIsError,
+                practice: viewModel.isPracticing ? viewModel.tryIt : nil,
+                onTryIt: viewModel.isPracticing ? nil : viewModel.tryIt.map { tryIt in { viewModel.startPractice(tryIt) } },
+                onUndo: viewModel.statusOffersUndo ? viewModel.undoLastRemap : nil,
+                onDismiss: viewModel.statusWaitsForAnswer ? { viewModel.dismissStatus() } : nil
+            )
+            .padding(.bottom, 8)
         }
         .saturation(Double(1 - fadeAmount))
         .opacity(Double(1 - fadeAmount * 0.5))
@@ -71,7 +74,7 @@ extension OverlayMapperSection {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
             }
-            .padding(.bottom, 12)
+            .padding(.bottom, 8)
             MapperChoiceRow(title: String(localized: "Type another key"), icon: "keyboard", identifier: "type-key") { wait(for: .key) }
             MapperChoiceRow(title: String(localized: "Press a shortcut"), icon: "command", identifier: "shortcut") { wait(for: .shortcut) }
             MapperChoiceRow(title: String(localized: "Open an app"), icon: "square.grid.2x2", identifier: "open-app") { chooseApp() }
@@ -83,7 +86,7 @@ extension OverlayMapperSection {
     }
 
     private var moreChoicesRow: some View {
-        MapperChoiceRow(title: String(localized: "More choices"), icon: "ellipsis", identifier: "more", isQuiet: true) { go(to: .moreChoices) }
+        MapperChoiceRow(title: String(localized: "More choices"), icon: "ellipsis", identifier: "more", isQuiet: true) { openMoreChoices() }
     }
 
     private var keycapLabel: String {
@@ -132,8 +135,10 @@ extension OverlayMapperSection {
     private func answerView(_ answer: KeyAnswer) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             MapperSmallKeycap(label: keycapLabel).padding(.bottom, 12)
-            if answer.parts.isEmpty {
-                Text("This key does something special. See More choices.")
+            if answer.parts.isEmpty || answer.dependsOnKeyboard {
+                Text(answer.dependsOnKeyboard
+                    ? "What this key does depends on the keyboard. See More choices."
+                    : "This key does something special. See More choices.")
                     .font(.system(size: 14))
                     .fixedSize(horizontal: false, vertical: true)
             } else {
@@ -141,9 +146,9 @@ extension OverlayMapperSection {
                     ForEach(Array(answer.parts.enumerated()), id: \.element.trigger) { index, part in
                         Text(KeyAnswerSentence.lead(part.trigger, isFirst: index == 0))
                         Button { change(part.trigger) } label: {
-                            Text(KeyAnswerSentence.action(part.action)).foregroundStyle(Color.accentColor).fontWeight(.medium)
+                            let action = Text(KeyAnswerSentence.action(part.action)).foregroundStyle(Color.accentColor).fontWeight(.medium)
                                 .underline(true, color: Color.accentColor.opacity(0.4))
-                                + Text(index < answer.parts.count - 1 ? "," : "")
+                            Text(verbatim: "\(action)\(index < answer.parts.count - 1 ? "," : "")")
                         }
                         .buttonStyle(.plain)
                         .help(String(localized: "Change this"))
@@ -198,6 +203,19 @@ extension OverlayMapperSection {
         withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.15)) { mapperStep = step }
     }
 
+    /// Every control, showing what is saved rather than a change that was not finished.
+    private func openMoreChoices() {
+        if let manager = kanataViewModel?.underlyingManager { viewModel.reloadStoredBehavior(kanataManager: manager) }
+        go(to: .moreChoices)
+    }
+
+    /// The first view is about the key everywhere, so a choice of app or keyboard ends here.
+    func leaveMoreChoices() {
+        viewModel.selectedAppCondition = nil
+        viewModel.selectedDeviceCondition = nil
+        go(to: .start)
+    }
+
     private func prepareChange() -> Bool {
         guard let manager = kanataViewModel?.underlyingManager else { return false }
         viewModel.dismissStatus()
@@ -230,10 +248,10 @@ extension OverlayMapperSection {
         case .tap: wait(for: .key)
         case .hold: wait(for: .hold)
         case let .repeatedTap(count):
-            go(to: .moreChoices)
+            openMoreChoices()
             selectBehavior(.multiTap(count))
         case .withShift:
-            go(to: .moreChoices)
+            openMoreChoices()
             selectedBehaviorSlot = .shift
         }
     }
@@ -253,7 +271,8 @@ extension OverlayMapperSection {
 
     private func turnOff(_ answer: KeyAnswer) {
         guard !isTurningOff, let manager = kanataViewModel?.underlyingManager,
-              let key = selectedKeyName, let keyCode = viewModel.inputKeyCode else { return }
+              let key = selectedKeyName else { return }
+        let keyCode = viewModel.inputKeyCode
         let layer = mapperLayer
         let name = if case let .collection(id) = answer.reach { packName(for: id) } else { nil as String? }
         let done = name.map { String(localized: "\($0) is off") } ?? String(localized: "Turned off")
@@ -263,13 +282,13 @@ extension OverlayMapperSection {
             defer { isTurningOff = false }
             let outcome = await manager.rulesManager.turnOffKey(key, layer: layer, expecting: answer)
             manager.refreshRuleMappings()
-            let isStillSelected = viewModel.inputKeyCode == keyCode
+            let isStillSelected = selectedKeyName == key && mapperLayer == layer
             if isStillSelected { viewModel.reloadStoredBehavior(kanataManager: manager) }
             switch outcome {
-            case let .turnedOff(undo?):
-                onRemapApplied?(keyCode, layer.kanataName, undo, viewModel)
+            case let .turnedOff(undo?) where keyCode != nil:
+                if let keyCode { onRemapApplied?(keyCode, layer.kanataName, undo, viewModel) }
                 if isStillSelected { viewModel.showLastingStatus(done) }
-            case .turnedOff(nil):
+            case .turnedOff:
                 if isStillSelected { viewModel.showTransientStatus(done) }
             case .changed:
                 viewModel.statusMessage = String(localized: "This key changed while you were looking. Check it and try again.")
@@ -308,7 +327,7 @@ private struct MapperChoiceRow: View {
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, 6)
-                .padding(.vertical, 9)
+                .padding(.vertical, 6)
                 .background(Color.primary.opacity(isHovering ? 0.06 : 0))
                 .contentShape(Rectangle())
             }

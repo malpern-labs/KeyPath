@@ -287,6 +287,220 @@ final class MapperFirstViewTests: KeyPathTestCase {
         }
     }
 
+    private func press(_ name: String, _ code: Int64, _ modifiers: ModifierSet = []) -> KeyPress {
+        KeyPress(baseKey: name, modifiers: modifiers, keyCode: code)
+    }
+
+    private func settle(until done: () -> Bool) async throws {
+        for _ in 0 ..< 200 where !done() {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
+    /// The modifier of a shortcut arrives on its own first, as the real capture sends it.
+    func testAShortcutIsSavedWholeNotAsItsModifier() async throws {
+        try await withBridge {
+            try await start(with: [])
+            let (vm, capture) = mapper(3, "f")
+            vm.startOutputRecording(single: true)
+            capture.deliver?(KeySequence(keys: [press("lmet", 55)], captureMode: .sequence))
+            try await Task.sleep(for: .milliseconds(100))
+            XCTAssertTrue(vm.isRecordingOutput, "still waiting for the key")
+            XCTAssertTrue(manager.customRules.isEmpty)
+            capture.deliver?(KeySequence(keys: [press("c", 8, .command)], captureMode: .sequence))
+            try await settle { !manager.customRules.isEmpty }
+            XCTAssertEqual(answer("f")?.parts.first?.action, .keystroke(key: "M-c"), vm.statusMessage ?? "")
+        }
+    }
+
+    func testAModifierPressedAndLetGoIsSaved() async throws {
+        try await withBridge {
+            try await start(with: [])
+            let (vm, capture) = mapper(3, "f")
+            vm.startOutputRecording(single: true)
+            capture.deliver?(KeySequence(keys: [press("rsft", 60)], captureMode: .sequence))
+            capture.onModifierReleased?(60)
+            try await settle { !manager.customRules.isEmpty }
+            XCTAssertEqual(answer("f")?.parts.first?.action, .keystroke(key: "rsft"), vm.statusMessage ?? "")
+        }
+    }
+
+    func testTwoModifiersLetGoAreNotAnAnswer() {
+        var capture = SingleKeyCapture()
+        XCTAssertEqual(capture.pressed(press("lsft", 56)), .wait)
+        XCTAssertEqual(capture.pressed(press("lmet", 55)), .wait)
+        XCTAssertNil(capture.released(55))
+        XCTAssertNil(capture.released(56))
+        let shortcut = press("esc", 53, .shift)
+        XCTAssertEqual(capture.pressed(shortcut), .take(shortcut))
+    }
+
+    func testEscapeCancels() async throws {
+        try await withBridge {
+            try await start(with: [])
+            let (vm, capture) = mapper(3, "f")
+            vm.startOutputRecording(single: true)
+            capture.deliver?(KeySequence(keys: [press("esc", 53)], captureMode: .sequence))
+            try await settle { !vm.isRecordingOutput }
+            try await Task.sleep(for: .milliseconds(100))
+            XCTAssertFalse(vm.isRecordingOutput)
+            XCTAssertTrue(manager.customRules.isEmpty)
+            XCTAssertEqual(vm.outputLabel.lowercased(), "f")
+        }
+    }
+
+    func testALatePressDoesNotChangeWhatIsShown() async throws {
+        try await withBridge {
+            try await start(with: [])
+            for single in [true, false] {
+                let (vm, capture) = mapper(3, "f")
+                vm.startOutputRecording(single: single)
+                let late = capture.deliver
+                vm.stopRecording()
+                late?(KeySequence(keys: [press("b", 11)], captureMode: .single))
+                try await Task.sleep(for: .milliseconds(100))
+                XCTAssertEqual(vm.outputLabel.lowercased(), "f", "single: \(single)")
+            }
+            XCTAssertTrue(manager.customRules.isEmpty)
+        }
+    }
+
+    func testASecondChangeKeepsWhatTheEditorCannotShow() async throws {
+        try await withBridge {
+            try await start(with: [mods])
+            guard case let .dualRole(pack) = answer("a")?.behavior else { return XCTFail("A should have tap and hold") }
+            XCTAssertTrue(pack.useOppositeHand || pack.useOppositeHandRelease || pack.useReleaseOrder, "the pack has something to lose")
+            for key in ["b", "c"] {
+                let (vm, _) = mapper(0, "a")
+                vm.startChange(from: answer("a"), kanataManager: coordinator)
+                vm.applyCapturedOutput(KeySequence(keys: [press(key, 0)], captureMode: .single))
+                await vm.save(kanataManager: coordinator)
+                guard case let .dualRole(saved) = answer("a")?.behavior else { return XCTFail(vm.statusMessage ?? "") }
+                var expected = pack
+                expected.tapAction = .keystroke(key: key)
+                XCTAssertEqual(saved, expected, key)
+            }
+        }
+    }
+
+    func testAnotherHoldStyleReplacesTheSavedOne() {
+        let saved = DualRoleBehavior(tapAction: .keystroke(key: "a"), holdAction: .keystroke(key: "lsft"), useOppositeHand: true)
+        var edited = DualRoleBehavior(tapAction: .keystroke(key: "a"), holdAction: .keystroke(key: "lsft"), tapTimeout: 250)
+        XCTAssertTrue(edited.keepingWhatIsNotShown(of: saved).useOppositeHand)
+        XCTAssertEqual(edited.keepingWhatIsNotShown(of: saved).tapTimeout, 250)
+        edited.quickTap = true
+        XCTAssertEqual(edited.keepingWhatIsNotShown(of: saved), edited)
+    }
+
+    func testAMediaKeyOnAPackKeyKeepsItsHoldAndTheRestOfThePack() async throws {
+        try await withBridge {
+            try await start(with: [mods])
+            guard case let .dualRole(pack) = answer("a")?.behavior else { return XCTFail("A should have tap and hold") }
+            let action = try XCTUnwrap(SystemActionInfo.allActions.first { $0.isSupportedInDriverlessSession })
+            let (vm, _) = mapper(0, "a")
+            var undos = 0
+            vm.onRemapApplied = { _, _, _ in undos += 1 }
+            vm.startChange(from: answer("a"), kanataManager: coordinator)
+            vm.showSystemAction(action)
+            await vm.saveSystemActionMapping(kanataManager: coordinator)
+            guard case let .dualRole(saved) = answer("a")?.behavior else { return XCTFail(vm.statusMessage ?? "") }
+            XCTAssertEqual(saved.tapAction.kanataOutput, action.kanataOutput)
+            XCTAssertEqual(saved.holdAction, pack.holdAction)
+            XCTAssertEqual(saved.useOppositeHand, pack.useOppositeHand)
+            XCTAssertEqual(manager.ruleCollections.first?.isEnabled, true)
+            XCTAssertNotNil(answer("s"))
+            XCTAssertEqual(undos, 1)
+        }
+    }
+
+    /// The editor shows an app's or a pack's tap by name, which is not what the key sends.
+    func testChangingAHoldKeepsATapTheEditorCannotShow() async throws {
+        try await withBridge {
+            try await start(with: [RuleCollectionIdentifier.capsLockRemap])
+            let shown = try XCTUnwrap(answer("caps"))
+            guard case let .dualRole(pack) = shown.behavior else { throw XCTSkip("Caps Lock has no hold in this pack") }
+            let (vm, _) = mapper(57, "caps")
+            vm.outputLabel = "Something else"
+            vm.outputSequence = KeySequence(keys: [press("x", 7)], captureMode: .single)
+            vm.startChange(from: shown, kanataManager: coordinator)
+            vm.setAddedAction("lctl", for: .hold)
+            await vm.save(kanataManager: coordinator, keepingStoredTap: true)
+            guard case let .dualRole(saved) = answer("caps")?.behavior else { return XCTFail(vm.statusMessage ?? "") }
+            XCTAssertEqual(saved.tapAction, pack.tapAction)
+            XCTAssertEqual(saved.holdAction, .keystroke(key: "lctl"))
+        }
+    }
+
+    func testASaveFromTheFirstViewOffersUndo() async throws {
+        try await withBridge {
+            try await start(with: [])
+            let (vm, _) = mapper(3, "f")
+            for quick in [true, false] {
+                if quick { vm.startChange(from: nil, kanataManager: coordinator) } else { vm.reloadStoredBehavior(kanataManager: coordinator) }
+                vm.applyCapturedOutput(KeySequence(keys: [press(quick ? "b" : "c", 0)], captureMode: .single))
+                await vm.save(kanataManager: coordinator)
+                XCTAssertEqual(vm.statusOffersUndo, quick, vm.statusMessage ?? "")
+            }
+            vm.statusMessage = "Something else"
+            XCTAssertFalse(vm.statusOffersUndo, "Undo belongs to the message it came with")
+        }
+    }
+
+    func testAnUnfinishedChangeIsForgotten() async throws {
+        try await start(with: [mods])
+        let (vm, _) = mapper(0, "a")
+        vm.startChange(from: answer("a"), kanataManager: coordinator)
+        XCTAssertNotNil(vm.packAnswer)
+        vm.reloadStoredBehavior(kanataManager: coordinator)
+        XCTAssertNil(vm.packAnswer)
+        XCTAssertTrue(vm.holdAction.isEmpty)
+        vm.startChange(from: answer("a"), kanataManager: coordinator)
+        vm.setLayer("nav")
+        XCTAssertNil(vm.packAnswer)
+    }
+
+    func testAChangeIsForTheKeyEverywhere() async throws {
+        try await start(with: [])
+        let (vm, _) = mapper(0, "a")
+        vm.selectedAppCondition = AppConditionInfo(bundleIdentifier: "com.example.app", displayName: "Example", icon: NSImage())
+        vm.startChange(from: nil, kanataManager: coordinator)
+        XCTAssertNil(vm.selectedAppCondition)
+    }
+
+    // MARK: - Editing a saved rule
+
+    func testEditingARuleSelectsItsOwnKeyAndLayer() {
+        let one = MapperDrawerSelectionRequest.editing(input: "f", output: "b", layer: .navigation)
+        XCTAssertEqual(one["keyCode"] as? UInt16, 3)
+        XCTAssertEqual(one["layer"] as? String, RuleCollectionLayer.navigation.kanataName)
+        XCTAssertEqual(MapperDrawerSelectionRequest.editing(input: "enter", output: "b")["keyCode"] as? UInt16, 36)
+        XCTAssertNil(MapperDrawerSelectionRequest.editing(input: "lctl+c", output: "b")["keyCode"], "not one key, and never A")
+        XCTAssertNil(one[MapperDrawerSelectionRequest.isClick])
+    }
+
+    func testAnInputThatIsNotOneKeyNeverReadsTheRuleForA() async throws {
+        let onA = CustomRule(input: "a", action: .keystroke(key: "a"), behavior: .dualRole(
+            DualRoleBehavior(tapAction: .keystroke(key: "a"), holdAction: .keystroke(key: "lctl"))
+        ))
+        try await start(with: [], rules: [onA])
+        let vm = MapperViewModel()
+        vm.setInputFromKeyClick(keyCode: nil, inputLabel: "lctl+c", outputLabel: "b")
+        vm.loadBehaviorFromExistingRule(kanataManager: coordinator)
+        XCTAssertNil(vm.inputKeyCode)
+        XCTAssertTrue(vm.holdAction.isEmpty)
+        XCTAssertNil(vm.storedRule(kanataManager: coordinator))
+    }
+
+    func testARuleForOneKeyboardSaysSo() async throws {
+        let rule = CustomRule(input: "a", action: .keystroke(key: "a"),
+                              deviceOverrides: [DeviceKeyOverride(deviceHash: "1", output: .keystroke(key: "b"))])
+        try await start(with: [], rules: [rule])
+        let shown = try XCTUnwrap(answer("a"))
+        XCTAssertTrue(shown.dependsOnKeyboard)
+        XCTAssertNil(shown.behavior)
+        XCTAssertEqual(shown.reach, .rule(rule.id))
+    }
+
     // MARK: - Wording
 
     func testTheSentence() async throws {

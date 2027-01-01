@@ -40,6 +40,8 @@ package struct KeyAnswer: Equatable, Sendable {
     package let behavior: MappingBehavior?
     package let source: Source
     package let reach: Reach
+    /// The rule does something else on some keyboards. The parts are for the others.
+    package var dependsOnKeyboard = false
 
     package static func parts(tap: KeyAction, behavior: MappingBehavior?) -> [Part] {
         switch behavior {
@@ -62,12 +64,14 @@ package extension SavedRules {
     /// A person's own rule comes first, as it does in the generated configuration.
     func answer(for input: String, layer: RuleCollectionLayer) -> KeyAnswer? {
         if let rule = RuleBook(customRules.filter(\.isEnabled)).rule(for: input, layer: layer) {
-            let behavior = rule.deviceOverrides?.isEmpty == false ? nil : rule.behavior
+            let dependsOnKeyboard = rule.deviceOverrides?.isEmpty == false
+            let behavior = dependsOnKeyboard ? nil : rule.behavior
             var parts = KeyAnswer.parts(tap: rule.action, behavior: behavior)
             if let shifted = rule.shiftedOutput, !shifted.isEmpty {
                 parts.append(KeyAnswer.Part(trigger: .withShift, action: .keystroke(key: shifted)))
             }
-            return KeyAnswer(parts: parts, behavior: behavior, source: .rule(rule.id), reach: .rule(rule.id))
+            return KeyAnswer(parts: parts, behavior: behavior, source: .rule(rule.id), reach: .rule(rule.id),
+                             dependsOnKeyboard: dependsOnKeyboard)
         }
         let on = ConfigurationService.globalCollections(enabledCollections)
         // Base puts the keys that open a layer before every other assignment.

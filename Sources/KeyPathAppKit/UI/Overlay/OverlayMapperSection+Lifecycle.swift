@@ -82,7 +82,6 @@ extension OverlayMapperSection {
 
         let withInputChange = withExit.onChange(of: viewModel.inputKeyCode) { _, newKeyCode in
             onKeySelected?(newKeyCode)
-            go(to: .start)
             selectedBehaviorSlot = .tap
             selectedTapOutputMode = .default
             selectedTapCount = 1
@@ -304,13 +303,22 @@ extension OverlayMapperSection {
 
     private func applyDrawerKeySelection(_ userInfo: [AnyHashable: Any]) {
         guard !shouldShowHealthGate else { return }
-        guard let keyCode = userInfo["keyCode"] as? UInt16,
-              let inputKey = userInfo["inputKey"] as? String,
+        guard let inputKey = userInfo["inputKey"] as? String,
               let outputKey = userInfo["outputKey"] as? String
         else { return }
 
-        if answerWaiting(withClicked: inputKey) { return }
+        let isClick = userInfo[MapperDrawerSelectionRequest.isClick] as? Bool == true
+        if isClick, answerWaiting(withClicked: inputKey) { return }
+        if case .waiting = mapperStep { cancelAllRecording() }
 
+        let keyCode = userInfo["keyCode"] as? UInt16
+        let isAppRule = userInfo["appBundleId"] != nil
+        // Clicking the same key again leaves every control where it is.
+        if isAppRule {
+            go(to: .moreChoices)
+        } else if !isClick || keyCode != viewModel.inputKeyCode {
+            go(to: .start)
+        }
         viewModel.setLayer(userInfo["layer"] as? String ?? editingLayer)
         let appId = userInfo["appIdentifier"] as? String
         let systemId = userInfo["systemActionIdentifier"] as? String
@@ -345,8 +353,6 @@ extension OverlayMapperSection {
                 displayName: displayName,
                 icon: appIcon(bundleIdentifier: bundleId)
             )
-            // Selecting another key goes back to the first view, so open this after it.
-            Task { go(to: .moreChoices) }
         }
     }
 
@@ -362,7 +368,7 @@ extension OverlayMapperSection {
             icon: appIcon(bundleIdentifier: bundleId)
         )
         viewModel.resetForNewMapping()
-        Task { go(to: .moreChoices) }
+        go(to: .moreChoices)
     }
 
     private func appIcon(bundleIdentifier: String) -> NSImage {

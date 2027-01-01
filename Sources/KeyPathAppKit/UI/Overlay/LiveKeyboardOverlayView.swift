@@ -446,29 +446,12 @@ struct LiveKeyboardOverlayView: View {
             onSwitchToMapperTab: { notification in
                 isSettingsShelfActive = false
                 inspectorSection = .mapper
-                if let userInfo = notification.userInfo,
-                   let inputKey = userInfo["inputKey"] as? String,
-                   let outputKey = userInfo["outputKey"] as? String
-                {
-                    var mapperUserInfo: [String: Any] = [
-                        "inputKey": inputKey,
-                        "outputKey": outputKey,
-                        "keyCode": UInt16(0)
-                    ]
-                    if let shiftedOutputKey = userInfo["shiftedOutputKey"] as? String {
-                        mapperUserInfo["shiftedOutputKey"] = shiftedOutputKey
-                    }
-                    if let appBundleId = userInfo["appBundleId"] as? String,
-                       let appDisplayName = userInfo["appDisplayName"] as? String
-                    {
-                        mapperUserInfo["appBundleId"] = appBundleId
-                        mapperUserInfo["appDisplayName"] = appDisplayName
-                    }
+                if let userInfo = notification.userInfo, userInfo["inputKey"] is String, userInfo["outputKey"] is String {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
                         NotificationCenter.default.post(
                             name: .mapperDrawerKeySelected,
                             object: nil,
-                            userInfo: mapperUserInfo
+                            userInfo: userInfo
                         )
                     }
                 }

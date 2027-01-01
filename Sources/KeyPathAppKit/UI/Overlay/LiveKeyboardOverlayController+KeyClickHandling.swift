@@ -84,7 +84,7 @@ extension LiveKeyboardOverlayController {
         Foundation.NotificationCenter.default.post(
             name: Foundation.Notification.Name.mapperDrawerKeySelected,
             object: nil,
-            userInfo: userInfo
+            userInfo: userInfo.merging([MapperDrawerSelectionRequest.isClick: true]) { $1 }
         )
     }
 
@@ -212,7 +212,19 @@ extension LiveKeyboardOverlayController {
 /// the mapper appears, or cleared when a visible mapper handles the selection.
 @MainActor
 enum MapperDrawerSelectionRequest {
+    /// Set when a key on the on-screen keyboard was clicked. Only that can answer "Press the key you want".
+    static let isClick = "isClick"
+
     static var pending: [String: Any]?
+
+    /// The selection for editing a saved rule. An input that is not one key has no key code.
+    static func editing(input: String, output: String, shiftedOutput: String? = nil, layer: RuleCollectionLayer? = nil) -> [String: Any] {
+        var selection: [String: Any] = ["inputKey": input, "outputKey": output]
+        selection["keyCode"] = KanataKeyCodeMap.keyCode(for: input)
+        selection["shiftedOutputKey"] = shiftedOutput
+        selection["layer"] = layer?.kanataName
+        return selection
+    }
 
     static func take() -> [String: Any]? {
         defer { pending = nil }

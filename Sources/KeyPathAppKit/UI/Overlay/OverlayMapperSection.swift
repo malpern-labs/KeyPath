@@ -142,7 +142,7 @@ struct OverlayMapperSection: View {
             ScrollViewReader { reader in
                 ScrollView {
                     VStack(spacing: 0) {
-                        Button { go(to: .start) } label: {
+                        Button { leaveMoreChoices() } label: {
                             Label(String(localized: "Back"), systemImage: "chevron.left")
                                 .font(.system(size: 11, weight: .medium))
                                 .foregroundStyle(.secondary)

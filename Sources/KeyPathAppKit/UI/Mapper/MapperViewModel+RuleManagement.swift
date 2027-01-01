@@ -165,12 +165,8 @@ extension MapperViewModel {
                 quickTap: holdBehavior == .quickTap,
                 customTapKeys: holdBehavior == .customKeys ? customTapKeysText.split(separator: " ").map(String.init) : []
             )
-            // A pack's key keeps the pack's timing and same-hand protection.
-            if var pack = packDualRole {
-                pack.tapAction = dualRole.tapAction
-                pack.holdAction = dualRole.holdAction
-                dualRole = pack
-            }
+            // What the editor does not show, such as same-hand protection, stays as it was.
+            if let saved = savedDualRole(kanataManager: kanataManager) { dualRole = dualRole.keepingWhatIsNotShown(of: saved) }
             customRule.behavior = .dualRole(dualRole)
             AppLogger.shared.pressedKey("💾 [MapperViewModel] Adding dualRole behavior: tap='\(outputKanata)', hold='\(holdAction)'")
         } else if !doubleTapAction.isEmpty || tapDanceSteps.contains(where: { !$0.action.isEmpty }) {
@@ -218,43 +214,23 @@ extension MapperViewModel {
         let ruleBefore = storedRule(kanataManager: kanataManager)
         let editedKey = inputKeyCode
         let editedLayer = currentLayer
-        let packsBefore = kanataManager.rulesManager.ruleCollections.filter(\.isEnabled)
-        let customRuleSaved: Bool
-        if let onRemapApplied, let inputKeyCode, inputSeq.keys.count == 1, !advancedBehavior.hasValidCombo {
-            let layer = targetLayer.kanataName
-            let result = await kanataManager.rulesManager.saveRemap(customRule)
-            kanataManager.refreshRuleMappings()
-            customRuleSaved = result.saved
-            if result.saved { SoundManager.shared.playGlassSound() }
-            if let undo = result.undo {
-                onRemapApplied(inputKeyCode, layer, undo)
-            }
-        } else {
-            customRuleSaved = await kanataManager.saveCustomRule(customRule, skipReload: false, autoResolveConflicts: true)
-        }
+        let (customRuleSaved, turnedOff, canUndo) = await commit(customRule, from: inputSeq, kanataManager: kanataManager)
         AppLogger.shared.log("💾 [MapperViewModel] saveCustomRule returned: \(customRuleSaved)")
 
         if customRuleSaved {
             // A key set back to itself on Base leaves no rule.
             lastSavedRuleID = kanataManager.rulesManager.customRules.contains { $0.id == customRule.id } ? customRule.id : nil
-            // Saving over a pack's key turns the pack off, so say which one.
-            let packsOn = Set(kanataManager.rulesManager.ruleCollections.filter(\.isEnabled).map(\.id))
-            let turnedOff = packsBefore.filter { !packsOn.contains($0.id) }.map(\.name)
             // Another key may have been selected while this one was saving.
             let isStillSelected = inputKeyCode == editedKey && currentLayer == editedLayer
             let tryIt = editedKey.flatMap {
                 isStillSelected ? MapperTryIt.added(by: customRule, to: ruleBefore, keyCode: $0, keyLabel: inputLabel) : nil
             }
             if !turnedOff.isEmpty {
-                let names = turnedOff.formatted(.list(type: .and))
-                showSaved(
-                    String(localized: "✓ Saved. Turned off because it uses the same key: \(names)"),
-                    offering: tryIt, needsAnswer: true
-                )
+                showSaved(Self.savedMessage(turningOff: turnedOff), offering: tryIt, needsAnswer: true)
             } else if let note = review.notes.first {
-                showSaved(String(localized: "✓ Saved. \(note)"), offering: tryIt, duration: .seconds(6))
+                showSaved(String(localized: "✓ Saved. \(note)"), offering: tryIt, duration: .seconds(6), canUndo: canUndo)
             } else {
-                showSaved(String(localized: "✓ Saved"), offering: tryIt)
+                showSaved(String(localized: "✓ Saved"), offering: tryIt, canUndo: canUndo)
             }
             AppLogger.shared.pressedKey("✅ [MapperViewModel] Saved mapping: \(inputSeq.displayString) → \(outputKanata) [layer: \(currentLayer)] (ruleID: \(customRule.id))")
         } else {
@@ -265,6 +241,49 @@ extension MapperViewModel {
         }
 
         isSaving = false
+    }
+
+    /// Save a rule with its Undo. A pack that can leave out one key keeps the rest;
+    /// one that cannot is turned off, and is named in the result.
+    func commit(
+        _ rule: CustomRule, from input: KeySequence, kanataManager: RuntimeCoordinator
+    ) async -> (saved: Bool, turnedOff: [String], canUndo: Bool) {
+        let changing = packAnswer
+        let packsBefore = kanataManager.rulesManager.ruleCollections.filter(\.isEnabled)
+        let saved: Bool
+        var canUndo = false
+        if let onRemapApplied, let inputKeyCode, input.keys.count == 1, !advancedBehavior.hasValidCombo {
+            let result = await kanataManager.rulesManager.saveRemap(rule)
+            kanataManager.refreshRuleMappings()
+            saved = result.saved
+            if saved { SoundManager.shared.playGlassSound() }
+            if let undo = result.undo {
+                onRemapApplied(inputKeyCode, rule.targetLayer.kanataName, undo)
+                canUndo = true
+            }
+        } else {
+            saved = await kanataManager.saveCustomRule(rule, skipReload: false, autoResolveConflicts: true)
+        }
+        // Another key's change may have begun while this one was saving.
+        if saved, packAnswer == changing { packAnswer = nil }
+        let packsOn = Set(kanataManager.rulesManager.ruleCollections.filter(\.isEnabled).map(\.id))
+        return (saved, saved ? packsBefore.filter { !packsOn.contains($0.id) }.map(\.name) : [], canUndo)
+    }
+
+    private static func savedMessage(turningOff names: [String]) -> String {
+        let names = names.formatted(.list(type: .and))
+        return String(localized: "✓ Saved. Turned off because it uses the same key: \(names)")
+    }
+
+    func showSaved(turningOff names: [String], canUndo: Bool) {
+        statusIsError = false
+        if names.isEmpty, canUndo, isQuickChange {
+            showSaved(String(localized: "✓ Saved"), offering: nil, canUndo: true)
+        } else if names.isEmpty {
+            statusMessage = String(localized: "✓ Saved")
+        } else {
+            showSaved(Self.savedMessage(turningOff: names), offering: nil, needsAnswer: true)
+        }
     }
 
     func reset() {

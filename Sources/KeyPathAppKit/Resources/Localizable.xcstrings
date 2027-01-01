@@ -248,9 +248,6 @@
         }
       }
     },
-    "," : {
-
-    },
     ", · tap / < · hold" : {
       "localizations" : {
         "ja" : {
@@ -43675,6 +43672,9 @@
           }
         }
       }
+    },
+    "What this key does depends on the keyboard. See More choices." : {
+
     },
     "What this shortcut does (optional)" : {
       "localizations" : {

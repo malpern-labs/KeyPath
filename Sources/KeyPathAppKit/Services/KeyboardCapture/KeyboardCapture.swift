@@ -38,6 +38,8 @@ public class KeyboardCapture {
     @ObservationIgnored var lastCaptureAt: Date?
     @ObservationIgnored let dedupWindow: TimeInterval = 0.04 // 40ms
     @ObservationIgnored var pressedModifierKeyCodes: Set<Int64> = []
+    /// A modifier was let go during this capture. Cleared when the capture stops.
+    @ObservationIgnored var onModifierReleased: ((Int64) -> Void)?
 
     // Emergency stop sequence detection
     @ObservationIgnored var emergencyObserver: ObservingEventTap?
@@ -186,6 +188,7 @@ public class KeyboardCapture {
         isContinuous = false
         captureCallback = nil
         sequenceCallback = nil
+        onModifierReleased = nil
         capturedKeys = []
         lastKeyTime = nil
 
@@ -351,6 +354,8 @@ public class KeyboardCapture {
         // flagsChanged fires for both press and release; only capture presses
         if pressedModifierKeyCodes.contains(keyCode) {
             pressedModifierKeyCodes.remove(keyCode)
+            // Delivered the way presses are, so it cannot overtake one.
+            Task { @MainActor [weak self] in self?.onModifierReleased?(keyCode) }
             return
         }
         pressedModifierKeyCodes.insert(keyCode)
