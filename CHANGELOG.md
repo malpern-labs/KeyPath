@@ -15,8 +15,6 @@ Versioning once public release tags are established.
   worked at all. Rules already saved this way work again.
 - **Commands keep your keyboard layout.** They wrote their files for a US keyboard, whichever
   one you had chosen.
-- **The Simple Key Mappings for F13, F14 and F15 work**: Play/Pause, Volume Down and Volume
-  Up. They used key names the engine does not know.
 - **Plugging in a keyboard keeps your letter layout.** Only the keyboard that is drawn changes.
 - **A keyboard you import from a file is selected**, and clicking one that is only a possible
   match opens the search.
