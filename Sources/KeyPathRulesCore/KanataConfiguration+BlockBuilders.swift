@@ -705,44 +705,17 @@ extension KanataConfiguration {
         skipping extraSkips: Set<String> = [],
         keyCodes: [UInt16]
     ) -> [String] {
-        // Skip modifier/utility keys and any explicitly provided skips (e.g., activator key)
-        let defaultSkips: Set = [
-            "leftmeta", "rightmeta", "leftctrl", "rightctrl",
-            "leftalt", "rightalt", "leftshift", "rightshift",
-            "capslock", "fn"
-        ]
-        let skip = defaultSkips.union(extraSkips)
-
         let keys = keyCodes.compactMap { keyCode -> String? in
-            let name = KanataKeyCodeMap.overlayName(for: keyCode).lowercased()
-            // Skip unknown keycodes
-            guard !name.hasPrefix("unknown-") else { return nil }
-            // Early skip via the raw kanata name (covers defaults like "leftmeta").
-            guard !skip.contains(name) else { return nil }
-            let converted = KanataKeyConverter.convertToKanataKey(name)
-            let kanata = normalizeInternationalKey(converted)
-            // Second skip pass against the *converted* kanata name so callers
-            // that pass activator keys in kanata form (e.g. ";" rather than
-            // "semicolon") correctly exclude them. Without this, nested-layer
-            // activators from source layers like nav get silently replaced by
-            // an "XX blocker" entry, breaking their runtime activation.
-            guard !skip.contains(kanata) else { return nil }
+            // The modifiers, Caps Lock and Fn keep working.
+            guard let key = KeyNames.key(code: keyCode), !key.isModifier, !["caps", "fn"].contains(key.kanata) else { return nil }
+            let kanata = key.kanata
+            // An activator may be named in either form.
+            guard !key.spellings.contains(where: extraSkips.contains) else { return nil }
             guard !mappedKeys.contains(kanata) else { return nil }
             return kanata
         }
 
         return Array(Set(keys)).sorted()
-    }
-
-    static func normalizeInternationalKey(_ key: String) -> String {
-        switch key {
-        case "hangeul", "hangul", "lang1":
-            "kana"
-        case "hanja", "lang2":
-            "eisu"
-        default:
-            key
-        }
     }
 
     static func aliasSafeName(layer: RuleCollectionLayer, key: String) -> String {

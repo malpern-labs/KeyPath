@@ -61,28 +61,9 @@ public enum PackRegistry {
         }
     }
 
-    /// Collapse the handful of long-form / short-form aliases used by
-    /// different layers (overlay keymap, Kanata config, pack manifests)
-    /// into a single canonical token.
+    /// One name for a key, whichever of its names a layer, a pack or the drawn keyboard uses.
     private static func normalizeKanataKey(_ key: String) -> String {
-        let lower = key.lowercased()
-        switch lower {
-        case "capslock": return "caps"
-        case "space": return "spc"
-        case "backspace": return "bspc"
-        case "escape": return "esc"
-        case "equal": return "eql"
-        case "semicolon": return "scln"
-        case "leftmeta": return "lmet"
-        case "rightmeta": return "rmet"
-        case "leftshift": return "lsft"
-        case "rightshift": return "rsft"
-        case "leftalt": return "lalt"
-        case "rightalt": return "ralt"
-        case "leftctrl": return "lctl"
-        case "rightctrl": return "rctl"
-        default: return lower
-        }
+        KeyNames.key(key)?.kanata ?? key.lowercased()
     }
 
     // MARK: - Pack 0: Home Row Arrows

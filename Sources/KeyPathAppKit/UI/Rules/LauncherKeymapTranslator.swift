@@ -18,7 +18,7 @@ struct LauncherKeymapTranslator {
         for keyCode in Self.launcherKeyCodes {
             let canonicalKey = OverlayKeyboardView.keyCodeToKanataName(keyCode).lowercased()
             let display = keymap.label(for: keyCode, includeExtraKeys: includePunctuation)
-                ?? Self.canonicalFallbackLabel[canonicalKey]
+                ?? KeyDisplayFormatter.smallKeycap(canonicalKey)
                 ?? canonicalKey
             displayByCanonical[canonicalKey] = display
             let displayKey = display.lowercased()
@@ -63,24 +63,5 @@ private extension LauncherKeymapTranslator {
         36, 48, 49, 51,
         // Modifier keys (manually assignable)
         60
-    ]
-
-    static let canonicalFallbackLabel: [String: String] = [
-        "semicolon": ";",
-        "apostrophe": "'",
-        "comma": ",",
-        "dot": ".",
-        "slash": "/",
-        "minus": "-",
-        "equal": "=",
-        "grave": "`",
-        "leftbrace": "[",
-        "rightbrace": "]",
-        "backslash": "\\",
-        "enter": "↩",
-        "tab": "⇥",
-        "space": "␣",
-        "backspace": "⌫",
-        "rightshift": "⇧R"
     ]
 }

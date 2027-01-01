@@ -156,7 +156,7 @@ package enum ShortcutClashFinder {
             guard let entry = hotkeys[id] as? [String: Any], (entry["enabled"] as? NSNumber)?.boolValue == true,
                   let value = entry["value"] as? [String: Any],
                   let parameters = value["parameters"] as? [NSNumber], parameters.count >= 3,
-                  let key = keyNames[parameters[1].intValue]
+                  let key = UInt16(exactly: parameters[1].intValue).flatMap({ KeyNames.key(code: $0)?.event })
             else { return nil }
             let flags = parameters[2].intValue
             var modifiers: WindowManagerShortcut.Modifiers = []
@@ -183,17 +183,6 @@ package enum ShortcutClashFinder {
         119: "Switch to Desktop 2", 120: "Switch to Desktop 3", 121: "Switch to Desktop 4", 160: "Show Launchpad",
         162: "Show Notification Center", 163: "Show Notification Center", 175: "Turn Do Not Disturb on or off",
         184: "Screenshot and recording options", 222: "Turn Stage Manager on or off",
-    ]
-
-    /// macOS virtual key codes, as the keys a window manager menu can use.
-    private static let keyNames: [Int: String] = [
-        0: "a", 1: "s", 2: "d", 3: "f", 4: "h", 5: "g", 6: "z", 7: "x", 8: "c", 9: "v", 11: "b", 12: "q", 13: "w", 14: "e",
-        15: "r", 16: "y", 17: "t", 18: "1", 19: "2", 20: "3", 21: "4", 22: "6", 23: "5", 24: "equal", 25: "9", 26: "7",
-        27: "minus", 28: "8", 29: "0", 30: "rightbrace", 31: "o", 32: "u", 33: "leftbrace", 34: "i", 35: "p", 36: "enter",
-        37: "l", 38: "j", 39: "apostrophe", 40: "k", 41: "semicolon", 42: "backslash", 43: "comma", 44: "slash", 45: "n",
-        46: "m", 47: "dot", 48: "tab", 49: "space", 50: "grave", 51: "backspace", 96: "f5", 97: "f6", 98: "f7", 99: "f3",
-        100: "f8", 101: "f9", 103: "f11", 109: "f10", 111: "f12", 115: "home", 116: "pageup", 117: "del", 118: "f4",
-        119: "end", 120: "f2", 121: "pagedown", 122: "f1", 123: "left", 124: "right", 125: "down", 126: "up",
     ]
 }
 

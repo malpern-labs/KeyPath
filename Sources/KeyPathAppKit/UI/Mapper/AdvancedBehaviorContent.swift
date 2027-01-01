@@ -121,7 +121,7 @@ struct AdvancedBehaviorContent: View {
                         .frame(width: 70, alignment: .trailing)
 
                     MiniActionKeycap(
-                        label: viewModel.holdAction.isEmpty ? "" : formatKeyForDisplay(viewModel.holdAction),
+                        label: viewModel.holdAction.isEmpty ? "" : KeyDisplayFormatter.format(viewModel.holdAction),
                         isRecording: viewModel.isRecordingHold,
                         onTap: { viewModel.toggleHoldRecording() }
                     )
@@ -160,7 +160,7 @@ struct AdvancedBehaviorContent: View {
                     .frame(width: 70, alignment: .trailing)
 
                 MiniActionKeycap(
-                    label: viewModel.doubleTapAction.isEmpty ? "" : formatKeyForDisplay(viewModel.doubleTapAction),
+                    label: viewModel.doubleTapAction.isEmpty ? "" : KeyDisplayFormatter.format(viewModel.doubleTapAction),
                     isRecording: viewModel.isRecordingDoubleTap,
                     onTap: { viewModel.toggleDoubleTapRecording() }
                 )
@@ -191,7 +191,7 @@ struct AdvancedBehaviorContent: View {
                         .frame(width: 70, alignment: .trailing)
 
                     MiniActionKeycap(
-                        label: step.action.isEmpty ? "" : formatKeyForDisplay(step.action),
+                        label: step.action.isEmpty ? "" : KeyDisplayFormatter.format(step.action),
                         isRecording: step.isRecording,
                         onTap: { viewModel.toggleTapDanceRecording(at: index) }
                     )
@@ -363,7 +363,7 @@ struct AdvancedBehaviorContent: View {
                             .frame(width: 70, alignment: .trailing)
 
                         MiniActionKeycap(
-                            label: viewModel.comboOutput.isEmpty ? "" : formatKeyForDisplay(viewModel.comboOutput),
+                            label: viewModel.comboOutput.isEmpty ? "" : KeyDisplayFormatter.format(viewModel.comboOutput),
                             isRecording: viewModel.isRecordingComboOutput,
                             onTap: { viewModel.toggleComboOutputRecording() }
                         )
@@ -466,22 +466,5 @@ struct AdvancedBehaviorContent: View {
             for: timingVariant,
             isEditingTapDance: isEditingTapDance
         )
-    }
-
-    private func formatKeyForDisplay(_ key: String) -> String {
-        let displayMap: [String: String] = [
-            "lctl": "⌃", "rctl": "⌃", "leftctrl": "⌃", "rightctrl": "⌃",
-            "lalt": "⌥", "ralt": "⌥", "leftalt": "⌥", "rightalt": "⌥",
-            "lsft": "⇧", "rsft": "⇧", "leftshift": "⇧", "rightshift": "⇧",
-            "lmet": "⌘", "rmet": "⌘", "leftmeta": "⌘", "rightmeta": "⌘",
-            "caps": "⇪", "capslock": "⇪",
-            "spc": "⎵", "space": "⎵",
-            "ret": "↩", "enter": "↩",
-            "tab": "⇥",
-            "bspc": "⌫", "backspace": "⌫",
-            "esc": "⎋", "escape": "⎋",
-            "left": "←", "right": "→", "up": "↑", "down": "↓"
-        ]
-        return displayMap[key.lowercased()] ?? key.uppercased()
     }
 }

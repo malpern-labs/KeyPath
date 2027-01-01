@@ -346,17 +346,8 @@ extension KeyboardVisualizationViewModel {
         }
 
         // Single modifiers
-        if normalized == "lctl" || normalized == "rctl" || normalized == "ctrl" {
-            return "⌃"
-        }
-        if normalized == "lmet" || normalized == "rmet" || normalized == "cmd" {
-            return "⌘"
-        }
-        if normalized == "lalt" || normalized == "ralt" || normalized == "alt" || normalized == "opt" {
-            return "⌥"
-        }
-        if normalized == "lsft" || normalized == "rsft" || normalized == "shift" {
-            return "⇧"
+        if KeyNames.key(normalized)?.isModifier == true, let symbol = KeyDisplayFormatter.symbol(for: normalized) {
+            return symbol
         }
 
         // Layer switches
@@ -388,7 +379,7 @@ extension KeyboardVisualizationViewModel {
         if action == "press", !activeOneShotModifiers.isEmpty {
             // Don't clear if this is the one-shot key itself being pressed
             // (one-shot activates on press, we want to clear on the NEXT key)
-            let isOneShotKey = Self.oneShotModifierKeyCodes.values.contains(keyCode)
+            let isOneShotKey = (KeyNames.key(code: keyCode)?.isModifier == true)
             if !isOneShotKey {
                 clearOneShotModifiers()
             }

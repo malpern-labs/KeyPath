@@ -56,7 +56,7 @@ struct RuleBehaviorSummaryView: View {
                 .font(.caption)
             Text(label)
                 .font(.caption)
-            KeyCapChip(text: Self.formatKeyForBehavior(key))
+            KeyCapChip(text: KeyDisplayFormatter.shortNameWithSymbol(key))
         }
     }
 
@@ -84,49 +84,5 @@ struct RuleBehaviorSummaryView: View {
             items.append((icon: "hand.tap", label: label, key: step.actionString))
         }
         return items
-    }
-
-    static func formatKeyForBehavior(_ key: String) -> String {
-        let keySymbols: [String: String] = [
-            "spc": "␣ Space",
-            "space": "␣ Space",
-            "caps": "⇪ Caps",
-            "caps-word": "⇪ Caps Word",
-            "tab": "⇥ Tab",
-            "ret": "↩ Return",
-            "bspc": "⌫ Delete",
-            "del": "⌦ Fwd Del",
-            "esc": "⎋ Escape",
-            "lmet": "⌘ Cmd",
-            "rmet": "⌘ Cmd",
-            "lalt": "⌥ Opt",
-            "ralt": "⌥ Opt",
-            "lctl": "⌃ Ctrl",
-            "rctl": "⌃ Ctrl",
-            "lsft": "⇧ Shift",
-            "rsft": "⇧ Shift",
-            "hyper": "✦ Hyper",
-            "meh": "◇ Meh"
-        ]
-        if let symbol = keySymbols[key.lowercased()] {
-            return symbol
-        }
-
-        var result = key
-        var prefix = ""
-        if result.hasPrefix("M-") {
-            prefix = "⌘"
-            result = String(result.dropFirst(2))
-        } else if result.hasPrefix("C-") {
-            prefix = "⌃"
-            result = String(result.dropFirst(2))
-        } else if result.hasPrefix("A-") {
-            prefix = "⌥"
-            result = String(result.dropFirst(2))
-        } else if result.hasPrefix("S-") {
-            prefix = "⇧"
-            result = String(result.dropFirst(2))
-        }
-        return prefix + result
     }
 }

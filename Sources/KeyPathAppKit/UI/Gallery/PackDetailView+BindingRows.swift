@@ -284,11 +284,11 @@ extension PackDetailView {
     /// Rules tab as that evolves.
     func bindingRow(_ template: PackBindingTemplate) -> some View {
         HStack(alignment: .center, spacing: 10) {
-            KeyCapChip(text: RuleBehaviorSummaryView.formatKeyForBehavior(template.input))
+            KeyCapChip(text: KeyDisplayFormatter.shortNameWithSymbol(template.input))
             Image(systemName: "arrow.right")
                 .font(.caption)
                 .foregroundStyle(.secondary)
-            KeyCapChip(text: RuleBehaviorSummaryView.formatKeyForBehavior(template.output))
+            KeyCapChip(text: KeyDisplayFormatter.shortNameWithSymbol(template.output))
 
             if let hold = template.holdOutput, !hold.isEmpty {
                 Text("·")

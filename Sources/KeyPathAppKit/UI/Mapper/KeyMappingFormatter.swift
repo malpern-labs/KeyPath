@@ -11,45 +11,14 @@ import KeyPathRulesCore
 public enum KeyMappingFormatter {
     // MARK: - Key Sequence Formatting
 
-    /// Map of key names to Kanata short forms
-    private static let keyNameMap: [String: String] = [
-        "space": "spc",
-        "return": "ret",
-        "enter": "ret",
-        "escape": "esc",
-        "backspace": "bspc",
-        "delete": "del",
-        "forwarddelete": "del",
-        "kpenter": "kprt",
-        "clear": "nlck", // A Mac keypad's Clear sends Num Lock's code. Kanata's "clr" is another key.
-        // Media keys as `KeyboardCapture.mediaKeyCodeToString` names them, to
-        // the Kanata names the session can post (phase 6). Fast-forward,
-        // rewind and keyboard backlight have no Kanata name and stay as is.
-        "volumeup": "volu",
-        "volumedown": "vold",
-        "mute": "mute",
-        "brightnessup": "brup",
-        "brightnessdown": "brdn",
-        "playpause": "pp",
-        "next": "next",
-        "previous": "prev",
-        "eject": "eject"
-    ]
-
     /// Convert KeySequence to kanata format string
     ///
     /// - Parameter sequence: The key sequence to convert
     /// - Returns: Kanata-compatible string representation
     public static func toKanataFormat(_ sequence: KeySequence) -> String {
         let keyStrings = sequence.keys.map { keyPress -> String in
-            var result = keyPress.baseKey.lowercased()
-
-            // Capture calls Backspace "delete", as the keycap does. Kanata's "delete" is Forward Delete.
-            if result == "delete", keyPress.keyCode == 51 {
-                result = "bspc"
-            } else if let mapped = keyNameMap[result] {
-                result = mapped
-            }
+            let name = keyPress.baseKey.lowercased()
+            var result = KeyNames.key(name)?.kanata ?? name
 
             // Add modifiers (order: C-A-S-M- prefix)
             if keyPress.modifiers.contains(.control) { result = "C-" + result }

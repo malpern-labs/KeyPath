@@ -28,20 +28,6 @@ struct AutoShiftCollectionView: View {
 
     // MARK: - Constants
 
-    private static let keyCodeToKanataKey: [UInt16: String] = [
-        50: "grv", // `
-        27: "min", // -
-        24: "eql", // =
-        33: "lbrc", // [
-        30: "rbrc", // ]
-        42: "bsls", // \
-        41: "scln", // ;
-        39: "apos", // '
-        43: "comm", // ,
-        47: "dot", // .
-        44: "slsh", // /
-    ]
-
     /// Top row: keys that appear on the number/bracket row of a keyboard
     private static let topRowKeys = ["grv", "min", "eql", "lbrc", "rbrc", "bsls"]
     /// Bottom row: keys that appear on the punctuation row
@@ -392,7 +378,7 @@ struct AutoShiftCollectionView: View {
     private func installEventMonitor() {
         #if os(macOS)
             eventMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-                if let kanataKey = Self.keyCodeToKanataKey[event.keyCode] {
+                if let kanataKey = (Self.topRowKeys + Self.bottomRowKeys).first(where: { KeyNames.key($0)?.code == event.keyCode }) {
                     flashKey(kanataKey)
                 }
                 return event

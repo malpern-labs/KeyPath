@@ -94,7 +94,7 @@ final class KanataBehaviorRendererChordTests: XCTestCase {
 
     func testParseActionString_ModifiedKey() {
         let action = KanataBehaviorRenderer.parseActionString("S--")
-        XCTAssertEqual(action, .keystroke(key: "S--"))
+        XCTAssertEqual(action, .keystroke(key: "S-min"))
     }
 
     // MARK: - Render + parse round-trip for all dual-role variants

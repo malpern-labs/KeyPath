@@ -1,4 +1,5 @@
 import Foundation
+import KeyPathRulesCore
 
 // MARK: - Segment Types
 
@@ -90,66 +91,21 @@ struct AppChangedSegment: Identifiable {
 // MARK: - Grouper
 
 enum TimelineGrouper {
-    static let nonPrintableDisplayNames: [String: String] = [
-        "bspc": "⌫",
-        "backspace": "⌫",
-        "del": "⌦",
-        "delete": "⌦",
-        "esc": "⎋",
-        "escape": "⎋",
-        "ret": "↩",
-        "enter": "↩",
-        "return": "↩",
-        "left": "←",
-        "right": "→",
-        "up": "↑",
-        "down": "↓",
-        "home": "⇱",
-        "end": "⇲",
-        "pgup": "⇞",
-        "pgdn": "⇟",
-        "caps": "⇪",
-        "f1": "F1", "f2": "F2", "f3": "F3", "f4": "F4",
-        "f5": "F5", "f6": "F6", "f7": "F7", "f8": "F8",
-        "f9": "F9", "f10": "F10", "f11": "F11", "f12": "F12",
-    ]
+    /// A key that types nothing, as the history shows it.
+    static func symbol(for key: String) -> String {
+        guard let known = KeyNames.key(key) else { return key }
+        return known.menuSymbol ?? known.kanata.uppercased()
+    }
 
-    private static let printableKeys: [String: String] = {
-        var map: [String: String] = [:]
-        for c in "abcdefghijklmnopqrstuvwxyz" {
-            map[String(c)] = String(c)
+    /// What a key adds to a run of text.
+    static func character(for key: String) -> String? {
+        guard let known = KeyNames.key(key) else { return nil }
+        return switch known.kanata {
+        case "spc": " "
+        case "tab": "⇥"
+        default: known.character
         }
-        for i in 0 ... 9 {
-            map["\(i)"] = "\(i)"
-        }
-        map["spc"] = " "
-        map["space"] = " "
-        map["min"] = "-"
-        map["minus"] = "-"
-        map["eql"] = "="
-        map["equal"] = "="
-        map["lbrc"] = "["
-        map["rbrc"] = "]"
-        map["bksl"] = "\\"
-        map["scln"] = ";"
-        map["apos"] = "'"
-        map["apostrophe"] = "'"
-        map["grv"] = "`"
-        map["grave"] = "`"
-        map["comm"] = ","
-        map["dot"] = "."
-        map["slsh"] = "/"
-        map["slash"] = "/"
-        map["tab"] = "⇥"
-        return map
-    }()
-
-    private static let modifierKeys: Set<String> = [
-        "lsft", "rsft", "lctl", "rctl", "lalt", "ralt", "lmet", "rmet",
-        "leftshift", "rightshift", "leftctrl", "rightctrl",
-        "leftalt", "rightalt", "leftmeta", "rightmeta",
-        "lshift", "rshift",
-    ]
+    }
 
     private static func removeTrailingKeyInput(_ key: String, from textRun: inout [TextRunCharacter]) {
         if let lastIdx = textRun.indices.last,
@@ -198,11 +154,11 @@ enum TimelineGrouper {
             case let .keyInput(payload):
                 guard payload.action == .press else { continue }
 
-                if modifierKeys.contains(payload.key.lowercased()) {
+                if KeyNames.key(payload.key)?.isModifier == true {
                     continue
                 }
 
-                if let displayChar = printableKeys[payload.key.lowercased()] {
+                if let displayChar = character(for: payload.key) {
                     currentTextRun.append(TextRunCharacter(
                         id: event.id,
                         displayChar: displayChar,
@@ -225,7 +181,7 @@ enum TimelineGrouper {
 
             case let .tapActivated(payload):
                 let tapOutput = payload.outputAction.isEmpty ? payload.key : payload.outputAction
-                if let displayChar = printableKeys[tapOutput.lowercased()] {
+                if let displayChar = character(for: tapOutput) {
                     removeTrailingKeyInput(payload.key, from: &currentTextRun)
                     currentTextRun.append(TextRunCharacter(
                         id: event.id,

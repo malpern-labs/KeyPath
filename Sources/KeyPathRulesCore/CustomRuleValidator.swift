@@ -4,140 +4,18 @@ import Foundation
 public enum CustomRuleValidator {
     // MARK: - Valid Key Sets
 
-    /// All valid Kanata key names (lowercase, canonical form)
-    public static let validKanataKeys: Set<String> = {
-        var keys = Set<String>()
+    /// Every key that can be offered, by the name to type for it.
+    public static let validKanataKeys = Set(KeyNames.all.map(\.typed))
 
-        // Letters a-z
-        for char in "abcdefghijklmnopqrstuvwxyz" {
-            keys.insert(String(char))
+    /// What "pause" means to a person: no Mac keyboard has the PC's Pause key.
+    private static let typedMeanings = ["pause": "pp"]
+
+    /// Other names a person can type, and the key each means.
+    public static let keyAliases: [String: String] = Dictionary(
+        uniqueKeysWithValues: KeyNames.all.flatMap { key in
+            Set(key.spellings).filter { $0 != key.typed }.map { ($0, key.typed) }
         }
-
-        // Numbers 0-9
-        for char in "0123456789" {
-            keys.insert(String(char))
-        }
-
-        // Function keys
-        for i in 1 ... 20 {
-            keys.insert("f\(i)")
-        }
-
-        // Special keys
-        keys.formUnion([
-            // Modifiers
-            "caps", "lsft", "rsft", "lctl", "rctl", "lalt", "ralt", "lmet", "rmet",
-            // Navigation
-            "left", "right", "up", "down", "home", "end", "pgup", "pgdn",
-            // Editing
-            "spc", "ret", "tab", "esc", "bspc", "del", "ins",
-            // Punctuation
-            "grv", "min", "eql", "lbrc", "rbrc", "bsls", "scln", "quot", "comm", "dot", "slsh",
-            "lpar", "rpar",
-            // Media/System (macOS)
-            "brdn", "brup", "prev", "pp", "next", "mute", "vold", "volu",
-            // Special
-            "f18", "f19", "f20",
-            // Numpad
-            "kp0", "kp1", "kp2", "kp3", "kp4", "kp5", "kp6", "kp7", "kp8", "kp9",
-            "kprt", "kppl", "kpmn", "kpas", "kpsl", "kpdot"
-        ])
-
-        return keys
-    }()
-
-    /// User-friendly aliases that map to canonical Kanata keys
-    public static let keyAliases: [String: String] = [
-        // Caps Lock
-        "capslock": "caps",
-        "caps lock": "caps",
-        "capslk": "caps",
-
-        // Space
-        "space": "spc",
-        "spacebar": "spc",
-
-        // Enter/Return
-        "enter": "ret",
-        "return": "ret",
-
-        // Escape
-        "escape": "esc",
-
-        // Backspace
-        "backspace": "bspc",
-
-        // Delete
-        "delete": "del",
-
-        // Modifiers
-        "cmd": "lmet",
-        "command": "lmet",
-        "lcmd": "lmet",
-        "rcmd": "rmet",
-        "leftcmd": "lmet",
-        "rightcmd": "rmet",
-        "left command": "lmet",
-        "right command": "rmet",
-        "ctrl": "lctl",
-        "control": "lctl",
-        "lctrl": "lctl",
-        "rctrl": "rctl",
-        "left control": "lctl",
-        "right control": "rctl",
-        "shift": "lsft",
-        "lshift": "lsft",
-        "rshift": "rsft",
-        "left shift": "lsft",
-        "right shift": "rsft",
-        "alt": "lalt",
-        "option": "lalt",
-        "opt": "lalt",
-        "left option": "lalt",
-        "right option": "ralt",
-
-        // Navigation
-        "pageup": "pgup",
-        "page up": "pgup",
-        "pagedown": "pgdn",
-        "page down": "pgdn",
-        "insert": "ins",
-
-        // Punctuation
-        "grave": "grv",
-        "backtick": "grv",
-        "minus": "min",
-        "hyphen": "min",
-        "equals": "eql",
-        "equal": "eql",
-        "leftbracket": "lbrc",
-        "rightbracket": "rbrc",
-        "backslash": "bsls",
-        "semicolon": "scln",
-        "quote": "quot",
-        "apostrophe": "quot",
-        "comma": "comm",
-        "period": "dot",
-        "slash": "slsh",
-        "forwardslash": "slsh",
-
-        // Parentheses
-        "(": "lpar",
-        ")": "rpar",
-
-        // Media
-        "play": "pp",
-        "pause": "pp",
-        "playpause": "pp",
-        "play/pause": "pp",
-        "previous": "prev",
-        "next track": "next",
-        "prev track": "prev",
-        "volume up": "volu",
-        "volume down": "vold",
-        "brightness up": "brup",
-        "brightness down": "brdn"
-    ]
+    ).merging(typedMeanings) { _, meaning in meaning }
 
     /// Keys commonly used as autocomplete suggestions (sorted by frequency of use)
     public static let commonKeys: [String] = [

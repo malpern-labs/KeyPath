@@ -67,7 +67,7 @@ final class PackSummaryProviderTests: XCTestCase {
             collection: collection,
             holdOverride: "meh"
         ))
-        XCTAssertEqual(summary, "Tap: ✦ Hyper  ·  Hold: ◇ Meh")
+        XCTAssertEqual(summary, "Tap: ✦ Hyper  ·  Hold: ◆ Meh")
     }
 
     // MARK: - Single-key picker
@@ -131,10 +131,10 @@ final class PackSummaryProviderTests: XCTestCase {
     // MARK: - Formatter
 
     func testFormatKeyCoversCommonTokens() {
-        XCTAssertEqual(PackSummaryProvider.formatKey("hyper"), "✦ Hyper")
-        XCTAssertEqual(PackSummaryProvider.formatKey("HYPER"), "✦ Hyper") // case-insensitive
-        XCTAssertEqual(PackSummaryProvider.formatKey("caps"), "⇪ Caps")
-        XCTAssertEqual(PackSummaryProvider.formatKey("esc"), "⎋ Escape")
-        XCTAssertEqual(PackSummaryProvider.formatKey("someCustomThing"), "someCustomThing")
+        XCTAssertEqual(KeyDisplayFormatter.shortNameWithSymbol("hyper"), "✦ Hyper")
+        XCTAssertEqual(KeyDisplayFormatter.shortNameWithSymbol("HYPER"), "✦ Hyper") // case-insensitive
+        XCTAssertEqual(KeyDisplayFormatter.shortNameWithSymbol("caps"), "⇪ Caps")
+        XCTAssertEqual(KeyDisplayFormatter.shortNameWithSymbol("esc"), "⎋ Escape")
+        XCTAssertEqual(KeyDisplayFormatter.shortNameWithSymbol("someCustomThing"), "someCustomThing")
     }
 }

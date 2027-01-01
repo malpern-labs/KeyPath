@@ -188,100 +188,8 @@ final class SimulatorViewModel {
     // MARK: - Key Code Mapping
 
     /// Maps CGEvent key codes to Kanata key names.
-    /// Based on PhysicalLayout.macBookUS key definitions.
     nonisolated static func keyCodeToKanataName(_ keyCode: UInt16) -> String {
-        switch keyCode {
-        // Row 3: Home row (ASDF...)
-        case 0: "a"
-        case 1: "s"
-        case 2: "d"
-        case 3: "f"
-        case 4: "h"
-        case 5: "g"
-        // Row 4: Bottom row (ZXCV...)
-        case 6: "z"
-        case 7: "x"
-        case 8: "c"
-        case 9: "v"
-        case 11: "b"
-        // Row 2: Top row (QWERTY...)
-        case 12: "q"
-        case 13: "w"
-        case 14: "e"
-        case 15: "r"
-        case 16: "y"
-        case 17: "t"
-        // Row 1: Number row
-        case 18: "1"
-        case 19: "2"
-        case 20: "3"
-        case 21: "4"
-        case 22: "6"
-        case 23: "5"
-        case 24: "="
-        case 25: "9"
-        case 26: "7"
-        case 27: "-"
-        case 28: "8"
-        case 29: "0"
-        // More top row keys
-        case 30: "]"
-        case 31: "o"
-        case 32: "u"
-        case 33: "["
-        case 34: "i"
-        case 35: "p"
-        // Home row continued
-        case 36: "ret"
-        case 37: "l"
-        case 38: "j"
-        case 39: "'"
-        case 40: "k"
-        case 41: ";"
-        case 42: "\\"
-        // Bottom row continued
-        case 43: ","
-        case 44: "/"
-        case 45: "n"
-        case 46: "m"
-        case 47: "."
-        // Special keys
-        case 48: "tab"
-        case 49: "spc"
-        case 50: "grv" // Backtick/grave
-        case 51: "bspc" // Backspace/Delete
-        case 53: "esc"
-        // Modifiers
-        case 54: "rmet" // Right Command
-        case 55: "lmet" // Left Command
-        case 56: "lsft" // Left Shift
-        case 57: "caps"
-        case 58: "lalt" // Left Option
-        case 59: "lctl" // Left Control
-        case 60: "rsft" // Right Shift
-        case 61: "ralt" // Right Option
-        case 63: "fn"
-        // Function keys
-        case 96: "f5"
-        case 97: "f6"
-        case 98: "f7"
-        case 99: "f3"
-        case 100: "f8"
-        case 101: "f9"
-        case 103: "f11"
-        case 109: "f10"
-        case 111: "f12"
-        case 118: "f4"
-        case 120: "f2"
-        case 122: "f1"
-        // Arrow keys
-        case 123: "left"
-        case 124: "rght"
-        case 125: "down"
-        case 126: "up"
-        default:
-            "unknown-\(keyCode)"
-        }
+        KeyNames.key(code: keyCode)?.kanata ?? "unknown-\(keyCode)"
     }
 
     /// Get a display label for a Kanata key name
@@ -299,7 +207,7 @@ final class SimulatorViewModel {
         case "lmet", "rmet": String(localized: "Cmd", comment: "Key name: Command, abbreviated")
         case "grv": "`"
         case "left": "←"
-        case "rght": "→"
+        case "right": "→"
         case "up": "↑"
         case "down": "↓"
         default: key.uppercased()
@@ -310,29 +218,7 @@ final class SimulatorViewModel {
     nonisolated static func physicalKeyFromCharacter(_ character: Character) -> PhysicalKey? {
         let char = character.lowercased()
 
-        // Character to key code mapping
-        let keyCodeMap: [String: UInt16] = [
-            // Letters
-            "a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5,
-            "z": 6, "x": 7, "c": 8, "v": 9, "b": 11,
-            "q": 12, "w": 13, "e": 14, "r": 15, "y": 16, "t": 17,
-            "o": 31, "u": 32, "i": 34, "p": 35,
-            "l": 37, "j": 38, "k": 40,
-            "n": 45, "m": 46,
-
-            // Numbers
-            "1": 18, "2": 19, "3": 20, "4": 21, "5": 23, "6": 22,
-            "7": 26, "8": 28, "9": 25, "0": 29,
-
-            // Punctuation
-            "-": 27, "=": 24, "[": 33, "]": 30, "\\": 42,
-            ";": 41, "'": 39, "`": 50, ",": 43, ".": 47, "/": 44,
-
-            // Space
-            " ": 49
-        ]
-
-        guard let keyCode = keyCodeMap[char] else { return nil }
+        guard let keyCode = char == " " ? KeyNames.key("spc")?.code : KeyNames.key(char)?.code else { return nil }
 
         return PhysicalKey(
             keyCode: keyCode,

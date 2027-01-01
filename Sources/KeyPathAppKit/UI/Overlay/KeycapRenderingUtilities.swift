@@ -56,23 +56,12 @@ enum KeycapSymbols {
     }
 
     static func isModifierOrSpecialKey(_ label: String) -> Bool {
-        let lower = label.lowercased()
-        let modifierKeys: Set = [
-            "shift", "lshift", "rshift", "leftshift", "rightshift",
-            "control", "ctrl", "lctrl", "rctrl", "leftcontrol", "rightcontrol",
-            "option", "opt", "alt", "lalt", "ralt", "leftoption", "rightoption",
-            "command", "cmd", "meta", "lmet", "rmet", "leftcommand", "rightcommand",
-            "hyper", "meh",
-            "capslock", "caps",
-            "return", "enter", "ret",
-            "escape", "esc",
-            "tab",
-            "space", "spc",
-            "backspace", "bspc",
-            "delete", "del",
-            "fn", "function"
-        ]
-        return modifierKeys.contains(lower)
+        if let key = KeyNames.key(label) {
+            return key.isModifier || ["caps", "ret", "esc", "tab", "spc", "bspc", "del", "fn"].contains(key.kanata)
+        }
+        // A label that names no one key.
+        return ["hyper", "meh", "leftcontrol", "rightcontrol", "leftoption", "rightoption", "leftcommand", "rightcommand"]
+            .contains(label.lowercased())
     }
 
     static func windowActionSymbol(from label: String, layerName: String) -> String? {
