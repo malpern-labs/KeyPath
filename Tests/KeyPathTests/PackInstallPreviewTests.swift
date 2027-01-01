@@ -393,6 +393,12 @@ final class PackInstallPreviewTests: KeyPathTestCase {
         await manager.bootstrap()
         XCTAssertEqual(manager.ruleCollections.first { $0.id == arrowsID }?.isEnabled, false)
 
+        // Choosing a layout usually turns the rules on. Here another pack keeps them off.
+        manager.onConflictResolution = { _ in XCTFail("There is nothing to ask about"); return .keepNew }
+        await manager.updateCollectionLayerPreset(id: arrowsID, presetId: "vim")
+        manager.onConflictResolution = nil
+        XCTAssertEqual(manager.ruleCollections.first { $0.id == arrowsID }?.isEnabled, false)
+
         try await installer.uninstall(packID: pack.id, manager: manager, installedPackTracker: tracker)
         let arrowsRecord = await tracker.record(for: PackRegistry.homeRowArrows.id)
         XCTAssertNotNil(arrowsRecord)

@@ -36,7 +36,8 @@ Versioning once public release tags are established.
 - **Searching Rules finds KindaVim by name.** Finding only Keystroke History no longer
   says "No matching rules" as well.
 - **A pack that another pack turned off shows as off on its page**, such as Home Row
-  Arrows while Home Row Navigation System is on.
+  Arrows while Home Row Navigation System is on. Choosing a layout there no longer
+  turns it back on.
 - **The top of the on-screen keyboard is readable in light mode**, including "KeyPath is
   Off", the layer name and the buttons. They were white, and vanished over a white window.
 

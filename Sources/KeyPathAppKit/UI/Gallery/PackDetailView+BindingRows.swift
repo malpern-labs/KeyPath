@@ -20,6 +20,8 @@ extension PackDetailView {
                 .padding(.bottom, 12)
                 .padding(.horizontal, horizontalPadding)
         }
+        // Editing turns rules on, which the pack in charge has ruled out.
+        .disabled(managingPackID != nil && !showsAsOn)
         .opacity(showsAsOn || !dimWhenNotInstalled ? 1.0 : 0.55)
         .animation(.easeInOut(duration: 0.2), value: showsAsOn)
     }

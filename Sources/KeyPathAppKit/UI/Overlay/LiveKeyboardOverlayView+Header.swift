@@ -854,7 +854,7 @@ struct SystemHealthIndicatorView: View {
                             .foregroundColor(.orange)
                         Text(issueCount == 1 ? "1 Issue" : "\(issueCount) Issues")
                             .font(.caption2.weight(.semibold))
-                            .foregroundColor(.orange)
+                            .foregroundStyle(headerIconColor)
                     }
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
