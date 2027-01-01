@@ -127,15 +127,27 @@ extension LiveKeyboardOverlayController {
     /// Only rules the user made, for this input, on this layer. Pack rules and
     /// other layers are excluded: Reset removes exactly what the key shows here.
     static func resettableRule(input: String, layer: String, in rules: [CustomRule]) -> CustomRule? {
-        rules.first {
-            $0.packSource == nil && $0.isForKey(input)
-                && $0.targetLayer.kanataName == layer.lowercased()
-        }
+        RuleBook(rules.filter { $0.packSource == nil }).rule(for: input, layer: RuleCollectionLayer(kanataName: layer))
     }
 
+    /// The name the on-screen keyboard uses for each key, by its Kanata name.
+    private static let overlayNames: [String: Set<String>] = {
+        var names: [String: Set<String>] = [:]
+        for code in UInt16(0) ... 127 {
+            let name = OverlayKeyboardView.keyCodeToKanataName(code).lowercased()
+            guard KanataKeyCodeMap.keyCode(for: name) == code else { continue }
+            names[KanataKeyConverter.identity(of: name), default: []].insert(name)
+        }
+        return names
+    }()
+
+    /// A rule can be saved under another name for its key, such as ret for enter.
     static func resettableInputs(in rules: [CustomRule], layer: String) -> Set<String> {
-        Set(rules.filter { $0.packSource == nil && $0.targetLayer.kanataName == layer.lowercased() }
-            .map { $0.input.lowercased() })
+        // Keys pressed together are not one key to reset, and converting them logs a warning.
+        Set(rules.filter {
+            $0.packSource == nil && $0.targetLayer.kanataName == layer.lowercased() && KanataKeyConverter.chordKeys(in: $0.input) == nil
+        }
+        .flatMap { overlayNames[KanataKeyConverter.identity(of: $0.input)] ?? [$0.input.lowercased()] })
     }
 
     func mapperSelection(key: PhysicalKey, layerInfo: LayerKeyInfo?) -> [String: Any] {

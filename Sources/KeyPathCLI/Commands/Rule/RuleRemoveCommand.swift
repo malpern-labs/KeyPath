@@ -14,6 +14,9 @@ struct RuleRemove: AsyncParsableCommand, PreviewsChanges, Sendable {
     @Argument(help: "Input key to remove mapping for")
     var input: String
 
+    @Option(help: ruleLayerHelp)
+    var layer: String?
+
     @Flag(help: "Regenerate config and reload Kanata after saving")
     var apply: Bool = false
 
@@ -30,28 +33,23 @@ struct RuleRemove: AsyncParsableCommand, PreviewsChanges, Sendable {
         try await config.recoverInterruptedWrite(dryRun: globals.dryRun)
 
         if globals.dryRun {
-            let rule = await facade.showRule(input: input)
-            if let rule {
-                CLIOutput.write(["wouldRemove": input, "exists": "true"], context: ctx) {
-                    "Would remove rule: \(rule.input) → \(rule.action.displayName)"
+            if let rule = await facade.showRule(input: input, layer: layer) {
+                CLIOutput.write(["wouldRemove": input, "exists": "true", "layer": rule.targetLayer], context: ctx) {
+                    "Would remove rule: \(rule.input) → \(rule.action.displayName) (layer: \(rule.targetLayer))"
                 }
             } else {
-                let error = CLIError.notFound("Rule", query: input, listCommand: "keypath-cli rule list")
-                CLIOutput.writeError(error, context: ctx)
-                throw error.code.exitCode
+                throw await reportingMissingRule(input, layer: layer, otherLayers: facade.layers(withRuleFor: input), context: ctx)
             }
             return
         }
 
-        let removed = try await facade.removeRemap(input: input)
-        if !removed {
-            let error = CLIError.notFound("Rule", query: input, listCommand: "keypath-cli rule list")
-            CLIOutput.writeError(error, context: ctx)
-            throw error.code.exitCode
+        guard let removed = try await facade.removeRemap(input: input, layer: layer) else {
+            throw await reportingMissingRule(input, layer: layer, otherLayers: facade.layers(withRuleFor: input), context: ctx)
         }
 
-        CLIOutput.write(["removed": input], context: ctx) {
-            "Removed mapping for '\(input)'"
+        // Other layers can still have a rule for this key, so say which one went.
+        CLIOutput.write(["removed": input, "layer": removed.layer], context: ctx) {
+            "Removed mapping for '\(input)' (layer: \(removed.layer))"
         }
 
         try await applyConfigurationOrHint(apply: apply, context: ctx, facade: config)

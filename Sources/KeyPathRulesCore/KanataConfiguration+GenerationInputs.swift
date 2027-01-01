@@ -9,7 +9,7 @@ package extension KanataGenerationInputs {
         deviceGenerationInput: DeviceGenerationInput = DeviceGenerationInput(selections: [], connectedDevices: []),
         chordGroups: [ChordGroupConfig] = [],
         sequences: HandwrittenSequences = .empty,
-        appSpecificKeys: Set<String> = [],
+        appSpecificKeys: AppSpecificKeys = [:],
         physicalLayout: PhysicalLayout = .macBookUS
     ) {
         self.init(
@@ -44,7 +44,7 @@ extension KanataConfiguration {
         deviceGenerationInput: DeviceGenerationInput? = nil,
         chordGroups: [ChordGroupConfig] = [],
         sequences: HandwrittenSequences = .empty,
-        appSpecificKeys: Set<String> = []
+        appSpecificKeys: AppSpecificKeys = [:]
     ) -> String {
         generateFromCollections(
             collections,

@@ -116,13 +116,30 @@ package actor RuleCollectionStore {
     /// that answer replaces the person's rules. This refuses instead, and
     /// leaves the file as it is.
     package func loadCollectionsForEditing() throws -> [RuleCollection] {
-        guard fileManager.fileExists(atPath: fileURL.path) else { return catalog.defaultCollections() }
+        try snapshotForEditing().collections
+    }
+
+    private func currentData() throws -> Data? {
+        guard fileManager.fileExists(atPath: fileURL.path) else { return nil }
+        do { return try Data(contentsOf: fileURL) }
+        catch { throw RuleSourceUnreadableError(fileURL: fileURL, reason: error.localizedDescription) }
+    }
+
+    /// The collections to edit, and the exact file they came from.
+    func snapshotForEditing() throws -> (collections: [RuleCollection], data: Data?) {
+        guard let data = try currentData() else { return (catalog.defaultCollections(), nil) }
         do {
-            let data = try HeldRules.split(Data(contentsOf: fileURL), hiding: catalog.hidden).shown
-            return try decodeAllCollections(from: data)
+            return try (decodeAllCollections(from: HeldRules.split(data, hiding: catalog.hidden).shown), data)
         } catch {
             throw RuleSourceUnreadableError(fileURL: fileURL, reason: error.localizedDescription)
         }
+    }
+
+    /// Saves a change only if the file is still the one it was made from.
+    func commit(_ edit: CollectionsFacade.CheckedEdit) throws {
+        guard try currentData() == edit.original else { throw RulesChangedDuringEditError() }
+        try fileManager.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try encodedCollections(edit.collections).write(to: fileURL, options: .atomic)
     }
 
     package func loadCollectionsDetailed() -> LoadResult {
@@ -279,12 +296,6 @@ package actor RuleCollectionStore {
             AppLogger.shared.log("⚠️ [RuleCollectionStore] Failed to backup: \(error)")
             return nil
         }
-    }
-
-    package func saveCollections(_ collections: [RuleCollection]) throws {
-        let directory = fileURL.deletingLastPathComponent()
-        try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
-        try encodedCollections(collections).write(to: fileURL, options: .atomic)
     }
 
     /// A saved rule that this build leaves out stays in the file, for a build that has it.

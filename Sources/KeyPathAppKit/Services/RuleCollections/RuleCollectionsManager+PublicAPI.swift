@@ -476,33 +476,6 @@ extension RuleCollectionsManager {
         }
     }
 
-    /// Remove all collections and custom rules for a specific layer
-    func removeLayer(_ layerName: String) async {
-        await withRuleMutation(failure: ()) { [self] permit in
-            guard let snapshot = await recoverAndSnapshotRuleState(mutationPermit: permit) else { return }
-            let normalizedName = layerName.lowercased()
-
-            // Remove collections targeting this layer
-            let collectionCount = ruleCollections.count
-            ruleCollections.removeAll { collection in
-                collection.targetLayer.kanataName.lowercased() == normalizedName
-            }
-            let removedCollections = collectionCount - ruleCollections.count
-
-            // Remove custom rules targeting this layer
-            let ruleCount = customRules.count
-            customRules.removeAll { rule in
-                rule.targetLayer.kanataName.lowercased() == normalizedName
-            }
-            let removedRules = ruleCount - customRules.count
-
-            refreshLayerIndicatorState()
-            guard await commitRuleMutation(snapshot: snapshot, mutationPermit: permit) else { return }
-
-            AppLogger.shared.log("🗑️ [RuleCollections] Removed layer '\(layerName)': \(removedCollections) collections, \(removedRules) rules")
-        }
-    }
-
     /// Create a new custom layer with Leader key activator
     @discardableResult
     func createLayer(_ name: String) async -> String? {
@@ -1173,9 +1146,7 @@ extension RuleCollectionsManager {
     /// Create or update a custom rule for the given input/output
     func makeCustomRule(input: String, output: String, layer: RuleCollectionLayer? = nil) -> CustomRule {
         let action: KeyAction = output.hasPrefix("(") ? .rawKanata(output) : .keystroke(key: output)
-        if let existing = customRules.first(where: {
-            $0.isForKey(input) && (layer == nil || $0.targetLayer == layer)
-        }) {
+        if let existing = getCustomRule(forInput: input, layer: layer) {
             return CustomRule(
                 id: existing.id,
                 title: existing.title,
@@ -1195,9 +1166,7 @@ extension RuleCollectionsManager {
 
     /// Get existing custom rule for the given input key, if any
     func getCustomRule(forInput input: String, layer: RuleCollectionLayer? = nil) -> CustomRule? {
-        let onLayer = customRules.filter { layer == nil || $0.targetLayer == layer }
-        // The rule saved under the name asked for comes before one saved under the key's other name.
-        return onLayer.first { $0.input.caseInsensitiveCompare(input) == .orderedSame } ?? onLayer.first { $0.isForKey(input) }
+        RuleBook(customRules).rule(for: input, layer: layer)
     }
 }
 

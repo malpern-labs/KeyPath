@@ -34,12 +34,12 @@ and effects alone need no ownership paperwork.
 ## Where to start looking
 
 This table identifies the seams in the current system. The linked
-contracts describe the details. RuleBook is a destination in the
-[1.8 plan](../planning/1.8.md), not a second service to add alongside them.
+contracts describe the details. RuleBook starts as the lookup for custom rules.
+The [1.8 plan](../planning/1.8.md) extends it. Do not add a second service beside it.
 
 | Question | Follow this path today | What a new caller must preserve |
 |---|---|---|
-| Which record is editable and what else claims this key? | Selection is split between the app, CLI and store. [AdmissionEngine](../../Sources/KeyPathRulesCore/AdmissionEngine.swift) evaluates competing claims. | Keep the editable record separate from the list of active owners. Reuse canonical key and layer identity. A chord is unordered. A sequence is ordered. |
+| Which record is editable and what else claims this key? | For a custom rule, [RuleBook](../../Sources/KeyPathRulesCore/RuleBook.swift) selects the editable record for the Mapper, Reset and the CLI rule commands. Copy, paste and swap in the overlay, collections and packs still select their own. [AdmissionEngine](../../Sources/KeyPathRulesCore/AdmissionEngine.swift) evaluates competing claims. | Keep the editable record separate from the list of active owners. Reuse canonical key and layer identity. A chord is unordered. A sequence is ordered. |
 | Can this change be saved? | Follow the [app save and CLI paths](configuration-save-pipeline.md) under the directory operation permit. [ConfigurationService](../../Sources/KeyPathRulesCore/ConfigurationService.swift) generates configuration and coordinates recoverable writes. | Check the actual proposal against the loaded revision. A lock serializes cooperating writers. It cannot decide which edit is valid. |
 | Is a pack installed, active or displaced? | [PackInstaller](../../Sources/KeyPathAppKit/Services/Packs/PackInstaller.swift) and the [pack transaction](configuration-save-pipeline.md#pack-metadata-ownership) handle record changes. | A tracker record alone cannot prove a binding is active. Views must not repair the record or infer success from cached data. |
 | Did a saved change reach the keyboard? | Follow the [reload result](configuration-save-pipeline.md#save-result-boundary) through the app or CLI. | Distinguish saved, applied, pending, rejected and failed. Readiness checks cannot turn a missing acknowledgement into success. |
@@ -64,9 +64,10 @@ boundary can reject stale or unsafe work. It must not invent a fallback action.
 - Demonstrate a failure with a second writer, a move that keeps the total
   unchanged, and a stale allowance. Prove the clean checkout passes again.
 
-The test uses SwiftSyntax to find references to `saveRules` and
-`saveCollections` in `Sources`, including unqualified references in a
-store extension. Capturing a method as a value cannot replace a direct
+The test uses SwiftSyntax to find references to `encodedRules` and
+`encodedCollections`, the step that turns rules into file contents, and to
+the retired `saveRules` and `saveCollections` names in `Sources`, including
+unqualified references in a store extension. Capturing a method as a value cannot replace a direct
 call. The check reads syntax. It cannot infer the receiver's type, follow
 control flow within a method or detect a renamed API, raw file write or
 copied predicate. Use the caller comparison for those. Prefer a compiler
@@ -79,6 +80,20 @@ removing it leaves the same bypass impossible.
 write private to the transaction. Try to bypass it from a second caller.
 If the compiler still permits that bypass, extend the test to catch it in
 the same PR. Count the old calls and test the new boundary separately.
+
+The rule, collection and layer commands work this way, except turning a collection on or off and
+deleting or renaming a layer, which save through the app's RuleCollectionsManager. Each of the others runs through `edit` in
+[RulesFacade](../../Sources/KeyPathRulesCore/RulesFacade.swift) or
+[CollectionsFacade](../../Sources/KeyPathRulesCore/CollectionsFacade.swift), and only that file can make the
+`CheckedEdit` that the store's `commit` accepts. A caller in another file does not compile, and a test
+allows one `commit` in each. Each command still chooses what to check inside `edit`. `commit`
+refuses if the file changed after it was read. The unchecked `saveRules` and `saveCollections` are gone.
+
+Reset saves through `resetRuleState` in ConfigurationService: the configuration, both rule files and the pack
+records change in one recoverable write. It is the way out of a broken setup, so it alone skips validation,
+and it renames a file, lock or interrupted save it cannot use instead of stopping. What it replaces is kept: in the
+usual backup, or beside the original with `.set-aside-` in its name when damage makes a backup impossible. The Karabiner launcher import
+uses the same edit as the launcher drawer.
 
 ## How to retire the split
 

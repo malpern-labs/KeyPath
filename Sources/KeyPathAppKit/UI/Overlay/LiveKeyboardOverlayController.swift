@@ -164,6 +164,7 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
     var layerReveal = OverlayLayerRevealPolicy(configuration: .disabled)
     var layerDisplayTask: Task<Void, Never>?
     var windowManagerMenuTask: Task<Void, Never>?
+    var switchedLayerTask: Task<Void, Never>?
     var layerRevealWorkItem: DispatchWorkItem?
     var layerConcealWorkItem: DispatchWorkItem?
 
@@ -363,6 +364,7 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
     func configure(kanataViewModel: KanataViewModel, ruleCollectionsManager: RuleCollectionsManager? = nil) {
         self.kanataViewModel = kanataViewModel
         self.ruleCollectionsManager = ruleCollectionsManager
+        if let ruleCollectionsManager { observeSwitchedLayer(of: ruleCollectionsManager) }
         refreshOverlayContent()
     }
 

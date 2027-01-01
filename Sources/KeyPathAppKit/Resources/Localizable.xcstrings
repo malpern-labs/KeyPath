@@ -602,6 +602,36 @@
         }
       }
     },
+    "%@ belongs to the %@ pack. Turn that pack off first." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%1$@」はパック「%2$@」に含まれています。先にそのパックをオフにしてください。"
+          }
+        }
+      }
+    },
+    "%@ can't be deleted" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」は削除できません"
+          }
+        }
+      }
+    },
+    "%@ can't be deleted yet" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」はまだ削除できません"
+          }
+        }
+      }
+    },
     "%@ — %@" : {
       "localizations" : {
         "en" : {
@@ -13345,6 +13375,16 @@
         }
       }
     },
+    "Delete the %@ layer?" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "レイヤー「%@」を削除しますか？"
+          }
+        }
+      }
+    },
     "Delete → Backspace" : {
       "localizations" : {
         "ja" : {
@@ -20690,6 +20730,56 @@
         }
       }
     },
+    "It's part of KeyPath's %@ rules. Turn those off instead." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KeyPathの「%@」ルールの一部です。代わりにそのルールをオフにしてください。"
+          }
+        }
+      }
+    },
+    "It's still used by %@. Change that first." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだ%@で使用されています。先にそちらを変更してください。"
+          }
+        }
+      }
+    },
+    "It's still used by %@. Change those first." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだ%@で使用されています。先にそれらを変更してください。"
+          }
+        }
+      }
+    },
+    "Its %lld rules will be deleted too. This can't be undone." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このレイヤーの%lld件のルールも削除されます。この操作は取り消せません。"
+          }
+        }
+      }
+    },
+    "Its 1 rule will be deleted too. This can't be undone." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このレイヤーの1件のルールも削除されます。この操作は取り消せません。"
+          }
+        }
+      }
+    },
     "Its affected keys or actions may do nothing." : {
       "localizations" : {
         "ja" : {
@@ -23444,12 +23534,12 @@
         }
       }
     },
-    "Launcher mappings: %@" : {
+    "Launcher mappings were not imported." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ランチャーのマッピング: %@"
+            "value" : "ランチャーのマッピングは読み込まれませんでした。"
           }
         }
       }
@@ -35399,6 +35489,16 @@
         }
       }
     },
+    "settings the %@ pack will put back" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パック「%@」が元に戻す設定"
+          }
+        }
+      }
+    },
     "Settings..." : {
       "localizations" : {
         "ja" : {
@@ -38908,6 +39008,26 @@
         }
       }
     },
+    "the %@ rules" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」ルール"
+          }
+        }
+      }
+    },
+    "the %@ rules (turned off)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」ルール（オフ）"
+          }
+        }
+      }
+    },
     "The %@ timed out" : {
       "localizations" : {
         "ja" : {
@@ -38925,6 +39045,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ここに保存したキーよりも、ANTHROPIC_API_KEY環境変数が常に優先されます。"
+          }
+        }
+      }
+    },
+    "the app rules for %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@のアプリルール"
           }
         }
       }
@@ -39451,6 +39581,36 @@
         }
       }
     },
+    "the rule for %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@のルール"
+          }
+        }
+      }
+    },
+    "the rule for %@ (turned off)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@のルール（オフ）"
+          }
+        }
+      }
+    },
+    "The rule for %@ belongs to the %@ pack. Turn that pack off first." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@のルールはパック「%2$@」に含まれています。先にそのパックをオフにしてください。"
+          }
+        }
+      }
+    },
     "The Rules sidebar is also where you can discover, change, or disable every remap." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -39760,6 +39920,16 @@
         }
       }
     },
+    "This can't be undone." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この操作は取り消せません。"
+          }
+        }
+      }
+    },
     "This change needs attention first" : {
       "localizations" : {
         "ja" : {
@@ -40027,6 +40197,16 @@
     "This turns off Backup Caps Lock so the shortcut has one action." : {
 
     },
+    "This turns off every rule except macOS Function Keys and removes your custom rules.\nYour keyboard layout and app-specific rules stay the same.\nA safety backup will be stored in ~/.config/keypath/.backups." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOSのファンクションキー以外のルールをすべてオフにし、カスタムルールを削除します。\nキーボードレイアウトとアプリ固有のルールは変わりません。\n安全のためのバックアップが~/.config/keypath/.backupsに保存されます。"
+          }
+        }
+      }
+    },
     "This update includes various bug fixes and performance improvements." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -40084,16 +40264,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "すべてのカスタムルール（グローバルとアプリ固有の両方）を削除します。この操作は取り消せません。"
-          }
-        }
-      }
-    },
-    "This will reset your configuration to macOS Function Keys only (all custom rules removed).\nA safety backup will be stored in ~/.config/keypath/.backups." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "構成をmacOSのファンクションキーのみにリセットします（カスタムルールはすべて削除されます）。\n安全のためのバックアップが~/.config/keypath/.backupsに保存されます。"
           }
         }
       }

@@ -90,9 +90,9 @@ keypath-cli service reload            # Hot-reload config without restart
 keypath-cli layer list                # List all layers
 keypath-cli layer current             # Show the active layer
 keypath-cli layer switch nav          # Switch to a layer
-keypath-cli layer create window       # Create a new layer
-keypath-cli layer rename nav arrow    # Rename a layer
-keypath-cli layer delete window       # Delete a layer and its rules
+keypath-cli layer create work         # Create a new layer
+keypath-cli layer rename work office  # Rename a layer you made
+keypath-cli layer delete office       # Delete a layer you made, and its rules
 ```
 
 ### Key remapping
@@ -116,6 +116,14 @@ In 1.7, `rule ensure` returns exit code 4 if an enabled collection already
 uses the requested key, including a layer activation key. Both `--dry-run`
 and a real write check all rows in `--from-file` for collection conflicts
 before saving any of them.
+
+A key can have a rule on each layer. In 1.8, a rule command changes one layer at
+a time. `rule add` uses the layer you name, or Base. The other commands use Base
+when the key has a rule there, and otherwise the first layer that has one.
+`rule ensure` keeps that rule if it already matches, turning it on if needed.
+If it doesn't match, `rule ensure` saves a new rule on Base. `rule remove`
+removes the key's rules on that layer and prints which layer it was, so running
+it again can remove the key's rule on another layer.
 
 `keypath-cli remap` is a shorter way to write `rule add`. It stops with an error in KeyPath 1.6.0 and earlier, so use `rule add` there.
 

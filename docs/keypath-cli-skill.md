@@ -79,6 +79,7 @@ keypath-cli rule remove <input> --apply # Remove and reload
 keypath-cli rule enable <input> --apply # Enable a disabled rule
 keypath-cli rule disable <input>        # Disable without removing
 keypath-cli rule show <input> --json    # Show rule details
+keypath-cli rule disable <input> --layer nav  # Act on one layer's rule (also show, enable, remove)
 keypath-cli rule ensure <input> <output> [--hold <hold>] --apply  # Idempotent: create or no-op
 keypath-cli rule ensure --from-file rules.json --apply  # Batch: ensure multiple rules atomically
 ```
@@ -87,6 +88,17 @@ In 1.7, `rule ensure` returns exit code 4 if an enabled collection already
 uses the requested key, including a layer activation key. Both `--dry-run`
 and a real write check all rows in `--from-file` for collection conflicts
 before saving any of them.
+
+A key can have a rule on each layer. In 1.8, a rule command changes one layer at
+a time. `rule add` uses the layer you name with `--layer`, or Base. `rule show`,
+`enable`, `disable` and `remove` also take `--layer`, and exit with code 5 if the
+key has no rule on that layer. Without it, they and `rule ensure` use Base when
+the key has a rule there, and otherwise the first layer that has one.
+`rule ensure` keeps that rule if it already matches, turning it on if needed.
+If it doesn't match, `rule ensure` saves a new rule on Base. `rule remove`
+removes the key's rules on that layer and prints which layer it was. Running it
+again without `--layer` can remove the key's rule on another layer, so name the
+layer when a command might be repeated.
 
 ### Batch Ensure (Preferred for Agents)
 Create a JSON file with an array of rule specs, then apply all at once:
@@ -151,7 +163,8 @@ Settings need KeyPath.app running (exit 6 if it isn't). `scripts` can be turned 
 keypath-cli layer list --json           # List defined layers
 keypath-cli layer create <name>         # Create a new layer
 keypath-cli layer switch <name>         # Switch active layer
-keypath-cli layer delete <name>
+keypath-cli layer rename <name> <new>   # Only layers you made. Refused while something else uses it
+keypath-cli layer delete <name>         # Same limits. Also deletes the layer's custom rules
 ```
 
 ### Config Management
@@ -208,7 +221,7 @@ Exit codes:
 | 0 | Success |
 | 2 | Usage error (bad arguments) |
 | 3 | Validation error |
-| 4 | Conflict |
+| 4 | Conflict. If the message says your rules changed while the command was running, run it again. The message says what was saved |
 | 5 | Not found |
 | 6 | Service unreachable |
 | 7 | Permission blocked |

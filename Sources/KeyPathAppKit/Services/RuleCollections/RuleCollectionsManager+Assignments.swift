@@ -166,10 +166,10 @@ extension RuleCollectionsManager {
         switch conflict?.source {
         case let .collection(collection):
             conflictingActivator = collection.momentaryActivator.flatMap {
-                $0.sourceLayer == source && KanataKeyConverter.convertToKanataKey($0.input) == input ? $0 : nil
+                $0.sourceLayer == source && KanataKeyConverter.isSameKey($0.input, input) ? $0 : nil
             }
             conflictingMapping = KanataConfiguration.effectiveMappings(for: collection).first {
-                collection.targetLayer == source && KanataKeyConverter.convertToKanataKey($0.input) == input
+                collection.targetLayer == source && KanataKeyConverter.isSameKey($0.input, input)
             }
         case let .customRule(custom):
             conflictingMapping = custom.asKeyMapping()

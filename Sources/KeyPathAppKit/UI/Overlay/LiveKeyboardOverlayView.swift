@@ -80,6 +80,8 @@ struct LiveKeyboardOverlayView: View {
     @State var pendingDeleteRule: (keymap: AppKeymap, override: AppKeyOverride)?
     /// Error message for failed app rule deletion
     @State var appRuleDeleteError: String?
+    /// The question, or the reason to refuse, after someone asks to delete a layer
+    @State var layerDeletion: LayerDeletionPrompt?
 
     // MARK: - Input & Settings State
 
@@ -545,6 +547,7 @@ struct LiveKeyboardOverlayView: View {
         .modifier(OverlayDialogsModifier(
             pendingDeleteRule: $pendingDeleteRule,
             appRuleDeleteError: $appRuleDeleteError,
+            layerDeletion: $layerDeletion,
             showingRuntimeStoppedAlert: $runtimeState.showingStoppedAlert,
             showingValidationFailureModal: $showingValidationFailureModal,
             validationFailureErrors: $validationFailureErrors,
@@ -552,6 +555,7 @@ struct LiveKeyboardOverlayView: View {
             onDeleteAppRule: { keymap, override in
                 deleteAppRule(keymap: keymap, override: override)
             },
+            onDeleteLayer: { deleteLayer($0) },
             onRestartRuntime: {
                 Task { @MainActor in
                     guard let kanataViewModel else { return }

@@ -75,4 +75,18 @@ final class KarabinerAppKeymapImportTests: XCTestCase {
         XCTAssertEqual(added.overrides, incoming.overrides)
         XCTAssertNotEqual(added.mapping.virtualKeyName, existing.mapping.virtualKeyName)
     }
+
+    func testAnImportedRuleMeetsASavedRuleUnderTheKeysOtherName() throws {
+        let bundle = UUID().uuidString
+        func app(_ key: String, _ output: String) -> AppKeymap {
+            AppKeymap(bundleIdentifier: bundle, displayName: "Editor",
+                      overrides: [AppKeyOverride(inputKey: key, action: .keystroke(key: output))])
+        }
+        let saved = app("enter", "tab")
+        var current = [saved]
+        try AppKeymapStore.importKarabinerKeymaps([app("ret", "tab")], into: &current)
+        XCTAssertEqual(current, [saved], "The same rule again adds nothing")
+        XCTAssertThrowsError(try AppKeymapStore.importKarabinerKeymaps([app("ret", "esc")], into: &current))
+        XCTAssertEqual(current, [saved])
+    }
 }

@@ -1,7 +1,7 @@
 import ArgumentParser
 import Foundation
 
-struct UnmapShortcut: AsyncParsableCommand {
+struct UnmapShortcut: AsyncParsableCommand, PreviewsChanges {
     static let configuration = CommandConfiguration(
         commandName: "unmap",
         abstract: "Remove a key mapping and apply (shortcut for 'rule remove --apply')",

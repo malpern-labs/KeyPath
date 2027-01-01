@@ -51,7 +51,7 @@ struct HeldRulesTests {
 
         changed[0].isEnabled.toggle()
         for _ in 1 ... 2 {
-            try await store.saveCollections(changed)
+            try await store.encodedCollections(changed).write(to: store.persistenceURL)
         }
         let after = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
         let kept = try #require(after["collections"] as? [[String: Any]])

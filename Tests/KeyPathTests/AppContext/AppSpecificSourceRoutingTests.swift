@@ -9,7 +9,7 @@ final class AppSpecificSourceRoutingTests: XCTestCase {
     func testAppOnlyInputsAreCapturedAndRoutedOnceAcrossPhysicalLayouts() throws {
         for layout in [PhysicalLayout.macBookUS, .macBookJIS, .macBookISO] {
             let content = KanataConfiguration.generateFromCollections(
-                [], inputs: KanataGenerationInputs(appSpecificKeys: ["a", "c"], physicalLayout: layout)
+                [], inputs: KanataGenerationInputs(appSpecificKeys: ["a": ["vk_a"], "c": ["vk_c"]], physicalLayout: layout)
             )
             let source = try blockTokens("defsrc", in: content)
             let base = try blockTokens("deflayer base", in: content)
@@ -28,7 +28,7 @@ final class AppSpecificSourceRoutingTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: directory) }
         let path = directory.appendingPathComponent("candidate.kbd")
         let main = KanataConfiguration.generateFromCollections(
-            [], inputs: KanataGenerationInputs(appSpecificKeys: ["c"])
+            [], inputs: KanataGenerationInputs(appSpecificKeys: ["c": ["vk_c"]])
         )
         let usages = Array(SessionKeyMap.keyCodeToUsage.values.filter { $0 != 57 })
         for (output, expectedValid) in [

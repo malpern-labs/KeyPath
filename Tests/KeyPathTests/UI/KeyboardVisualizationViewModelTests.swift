@@ -22,6 +22,22 @@ final class KeyboardVisualizationViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.currentLayerName, "base")
     }
 
+    /// The editor draws a layer by its rules. Closing it must bring back the switched look.
+    func testTheEditorAndASwitchedLayerAreDrawnDifferently() {
+        let viewModel = KeyboardVisualizationViewModel()
+        viewModel.isOnSwitchedLayer = true
+        viewModel.updateLayer("Nav")
+        XCTAssertTrue(viewModel.drawnAsSwitched)
+
+        viewModel.selectEditingLayer("nav")
+        XCTAssertFalse(viewModel.drawnAsSwitched)
+        viewModel.selectEditingLayer(nil)
+        XCTAssertTrue(viewModel.drawnAsSwitched)
+
+        viewModel.isOnSwitchedLayer = false
+        XCTAssertFalse(viewModel.drawnAsSwitched, "a key holds the layer now")
+    }
+
     func testReleasingPreviewActivatorKeepsConfirmedOneShotLayer() {
         let viewModel = KeyboardVisualizationViewModel()
         viewModel.layerPreviewActivators = [49] // Space

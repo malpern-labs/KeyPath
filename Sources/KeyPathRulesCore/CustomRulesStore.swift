@@ -56,15 +56,35 @@ package actor CustomRulesStore {
         return (enabledOnly ? rules.filter(\.isEnabled) : rules).map(CLIRuleDetail.init(from:))
     }
 
-    package func showRule(input: String) -> CLIRuleDetail? {
-        loadRules().first(where: { $0.isForKey(input) }).map(CLIRuleDetail.init(from:))
+    package func showRule(input: String, layer: String? = nil) -> CLIRuleDetail? {
+        RuleBook(loadRules()).rule(for: input, layer: layer.map(RulesFacade.parseLayer)).map(CLIRuleDetail.init(from:))
+    }
+
+    package func layers(withRuleFor input: String) -> [String] {
+        RuleBook(loadRules()).layers(for: input)
     }
 
     package func loadForMutation() throws -> [CustomRule] {
-        let data: Data
-        do { data = try Data(contentsOf: fileURL) }
-        catch let error as NSError where error.domain == NSCocoaErrorDomain && error.code == NSFileReadNoSuchFileError { return [] }
-        return try decoder.decode([CustomRule].self, from: data)
+        try snapshotForEditing().rules
+    }
+
+    private func currentData() throws -> Data? {
+        do { return try Data(contentsOf: fileURL) }
+        catch let error as NSError where error.domain == NSCocoaErrorDomain && error.code == NSFileReadNoSuchFileError { return nil }
+    }
+
+    /// The saved rules, and the exact file they came from.
+    func snapshotForEditing() throws -> (rules: [CustomRule], data: Data?) {
+        let data = try currentData()
+        return try (data.map { try decoder.decode([CustomRule].self, from: $0) } ?? [], data)
+    }
+
+    /// Saves a change only if the file is still the one it was checked against.
+    func commit(_ edit: RulesFacade.CheckedEdit) throws {
+        guard try currentData() == edit.original else { throw RulesChangedDuringEditError() }
+        AppLogger.shared.log("💾 [CustomRulesStore] Saving \(edit.rules.count) rules to \(fileURL.path)")
+        try fileManager.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try encodedRules(edit.rules).write(to: fileURL, options: .atomic)
     }
 
     package func encodedRules(_ rules: [CustomRule]) throws -> Data {
@@ -78,18 +98,6 @@ package actor CustomRulesStore {
 
     package var persistenceURL: URL {
         fileURL
-    }
-
-    package func saveRules(_ rules: [CustomRule]) throws {
-        AppLogger.shared.log("💾 [CustomRulesStore] saveRules: \(rules.count) rules to \(fileURL.path)")
-        for rule in rules {
-            AppLogger.shared.log("💾 [CustomRulesStore]   - '\(rule.input)' → '\(rule.action.displayName)' (enabled: \(rule.isEnabled))")
-        }
-        let directory = fileURL.deletingLastPathComponent()
-        try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
-        let data = try encodedRules(rules)
-        try data.write(to: fileURL, options: .atomic)
-        AppLogger.shared.log("💾 [CustomRulesStore] Saved \(data.count) bytes")
     }
 }
 

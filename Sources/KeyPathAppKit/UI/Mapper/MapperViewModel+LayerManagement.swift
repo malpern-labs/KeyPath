@@ -5,8 +5,7 @@ import KeyPathRulesCore
 extension MapperViewModel {
     // MARK: - Layer Management
 
-    /// System layers that cannot be deleted
-    private static let systemLayers: Set<String> = ["base", "nav", "navigation"]
+    // System layers that cannot be deleted
 
     /// Get list of available layers (system + custom).
     /// Uses cached layer names refreshed from Kanata + rule collections.
@@ -47,8 +46,8 @@ extension MapperViewModel {
 
         // Sort with system layers first, then alphabetically
         return layers.sorted { lhs, rhs in
-            let lhsSystem = Self.systemLayers.contains(lhs.lowercased())
-            let rhsSystem = Self.systemLayers.contains(rhs.lowercased())
+            let lhsSystem = LayerEdit.isBuiltIn(lhs)
+            let rhsSystem = LayerEdit.isBuiltIn(rhs)
             if lhsSystem != rhsSystem { return lhsSystem }
             return lhs < rhs
         }
@@ -56,7 +55,7 @@ extension MapperViewModel {
 
     /// Check if a layer is a system layer (cannot be deleted)
     func isSystemLayer(_ layer: String) -> Bool {
-        Self.systemLayers.contains(layer.lowercased())
+        LayerEdit.isBuiltIn(layer)
     }
 
     /// Create a new layer with persistence and Leader key activator
@@ -110,28 +109,6 @@ extension MapperViewModel {
                 AppLogger.shared.log("📚 [MapperViewModel] Created new layer: \(sanitizedName) (Leader → \(activatorKey.uppercased()))")
                 await refreshAvailableLayers()
                 if currentLayer == previousLayer { setLayer(sanitizedName) }
-            }
-        }
-    }
-
-    /// Delete a layer and all associated rules (only non-system layers)
-    func deleteLayer(_ layer: String) {
-        guard !isSystemLayer(layer) else {
-            AppLogger.shared.warn("⚠️ [MapperViewModel] Cannot delete system layer: \(layer)")
-            return
-        }
-
-        // If we're on this layer, switch to base first
-        if currentLayer.lowercased() == layer.lowercased() {
-            setLayer("base")
-        }
-
-        // Remove all collections and rules for this layer
-        if let rulesManager {
-            Task {
-                await rulesManager.removeLayer(layer)
-                AppLogger.shared.log("🗑️ [MapperViewModel] Deleted layer: \(layer)")
-                await refreshAvailableLayers()
             }
         }
     }

@@ -609,7 +609,8 @@ struct RulesTabView: View {
         } message: {
             Text(
                 """
-                This will reset your configuration to macOS Function Keys only (all custom rules removed).
+                This turns off every rule except macOS Function Keys and removes your custom rules.
+                Your keyboard layout and app-specific rules stay the same.
                 A safety backup will be stored in ~/.config/keypath/.backups.
                 """
             )

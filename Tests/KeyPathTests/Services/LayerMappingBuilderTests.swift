@@ -414,10 +414,34 @@ struct LayerMappingBuilderTests {
 
         #expect(result[0]?.displayLabel == "⇧")
         #expect(result[1]?.displayLabel == "⌃")
-        // Semicolon verifies the dual-registration path for config aliases like ";" vs overlay names.
+        // Semicolon is saved as ";" but the overlay calls it "semicolon".
         #expect(result[41]?.displayLabel == "⇧")
         #expect(result[0]?.collectionId == RuleCollectionIdentifier.homeRowMods)
         #expect(result[0]?.isTransparent == false)
+    }
+
+    @Test("Base Shift labels reach another layer only where a key falls through")
+    func baseShiftLabelsOnAnotherLayer() {
+        func rule(_ input: String, _ action: KeyAction, _ layer: RuleCollectionLayer = .base) -> CustomRule {
+            CustomRule(input: input, action: action, shiftedOutput: "x", targetLayer: layer)
+        }
+        func key(_ output: String?) -> LayerKeyInfo {
+            LayerKeyInfo(displayLabel: "", outputKey: output, outputKeyCode: nil, isTransparent: true, isLayerSwitch: false)
+        }
+        let window = RuleCollection(
+            name: "Window", summary: "", category: .custom, mappings: [], targetLayer: .custom("window"),
+            momentaryActivator: MomentaryActivator(input: "w", targetLayer: .custom("window"), sourceLayer: .navigation)
+        )
+        let result = LayerMappingBuilder.enrichWithCustomShiftLabels(
+            // j falls through, k is blocked, w opens a layer, and h has its own rule that types no key.
+            mapping: [38: key("j"), 40: key(nil), 13: key("w"), 4: key(nil)],
+            customRules: [
+                rule("j", .keystroke(key: "b")), rule("k", .keystroke(key: "b")), rule("w", .keystroke(key: "b")),
+                rule("h", .openURL("example.com"), .navigation)
+            ],
+            ruleCollections: [window], currentLayerName: "nav"
+        )
+        #expect(result.filter { $0.value.customShiftLabel != nil }.keys.sorted() == [4, 38])
     }
 
     @Test("home row mods augmentation ignores non-base layer")

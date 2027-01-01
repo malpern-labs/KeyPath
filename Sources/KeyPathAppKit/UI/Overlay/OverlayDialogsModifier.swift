@@ -2,15 +2,17 @@ import KeyPathCore
 import KeyPathRulesCore
 import SwiftUI
 
-/// Consolidates the 5 dialog/sheet/alert presentations from LiveKeyboardOverlayView's body.
+/// Consolidates the dialog/sheet/alert presentations from LiveKeyboardOverlayView's body.
 struct OverlayDialogsModifier: ViewModifier {
     @Binding var pendingDeleteRule: (keymap: AppKeymap, override: AppKeyOverride)?
     @Binding var appRuleDeleteError: String?
+    @Binding var layerDeletion: LayerDeletionPrompt?
     @Binding var showingRuntimeStoppedAlert: Bool
     @Binding var showingValidationFailureModal: Bool
     @Binding var validationFailureErrors: [String]
     @Binding var showResetAllRulesConfirmation: Bool
     let onDeleteAppRule: (AppKeymap, AppKeyOverride) -> Void
+    let onDeleteLayer: (String) -> Void
     let onRestartRuntime: () -> Void
     let onCopyValidationErrors: () -> Void
     let onOpenConfig: () -> Void
@@ -64,6 +66,27 @@ struct OverlayDialogsModifier: ViewModifier {
                         Text(error)
                     }
                 }
+            )
+            // Asks before deleting a layer, or says what still uses it
+            .alert(
+                layerDeletion?.title ?? "",
+                isPresented: Binding(
+                    get: { layerDeletion != nil },
+                    set: { if !$0 { layerDeletion = nil } }
+                ),
+                presenting: layerDeletion,
+                actions: { prompt in
+                    if prompt.canDelete {
+                        Button("Delete", role: .destructive) { onDeleteLayer(prompt.layer) }
+                            .accessibilityIdentifier("overlay-delete-layer-confirm-button")
+                        Button("Cancel", role: .cancel) {}
+                            .accessibilityIdentifier("overlay-delete-layer-cancel-button")
+                    } else {
+                        Button("OK", role: .cancel) {}
+                            .accessibilityIdentifier("overlay-delete-layer-refused-button")
+                    }
+                },
+                message: { Text($0.message) }
             )
             // Alert when the runtime stops unexpectedly
             .alert(

@@ -110,7 +110,7 @@ enum RuntimeControlHandler {
                 guard let name = request.argument, !name.isEmpty else {
                     return response(ok: false, operation: .changeLayer, status: status, lastError: "No layer name given")
                 }
-                switch await client.changeLayer(name) {
+                switch await manager.ruleCollectionsManager.switchLayer(to: name, send: { await client.changeLayer($0) }) {
                 case .success: break
                 case let .error(message), let .networkError(message):
                     return response(ok: false, operation: .changeLayer, status: status, lastError: message)

@@ -35,6 +35,25 @@ struct LayerKeyInfo: Equatable, Sendable {
     var actionLegends: [KeycapActionLegend] = []
     /// A window manager's shortcuts on this key: the plain one first, then with Shift or Control.
     var windowManagerLegends: [WindowManagerLegend] = []
+    /// What the key does on Base, when it has nothing on this layer and so does that instead.
+    /// Zero or one entry. Only the keycap shows it: the key still has no rule on this layer.
+    var baseRule: [LayerKeyInfo] = []
+    /// Whether this is a Base rule drawn on another layer's keycap.
+    private(set) var isFromBase = false
+
+    /// What the keycap shows.
+    var shown: LayerKeyInfo {
+        guard var base = baseRule.first else { return self }
+        base.isFromBase = true
+        return base
+    }
+
+    /// Whether both have the same result, whoever owns the rule.
+    func doesTheSame(as other: LayerKeyInfo) -> Bool {
+        displayLabel == other.displayLabel && outputKey == other.outputKey && isLayerSwitch == other.isLayerSwitch
+            && appLaunchIdentifier == other.appLaunchIdentifier && urlIdentifier == other.urlIdentifier
+            && systemActionIdentifier == other.systemActionIdentifier
+    }
 
     init(
         displayLabel: String,

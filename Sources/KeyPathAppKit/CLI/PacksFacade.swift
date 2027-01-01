@@ -395,6 +395,72 @@ public struct PacksFacade: Sendable {
         }
     }
 
+    /// Delete a layer with its collections and custom rules, as the app does.
+    @MainActor
+    public func deleteLayer(_ name: String) async throws -> CLILayerChange {
+        try await changeLayer(name) { manager in
+            try LayerEdit.remove(name, collections: &manager.ruleCollections, rules: &manager.customRules)
+        }
+    }
+
+    @MainActor
+    public func renameLayer(_ name: String, to newName: String) async throws -> CLILayerChange {
+        try await changeLayer(name) { manager in
+            try LayerEdit.rename(name, to: newName, collections: &manager.ruleCollections, rules: &manager.customRules)
+        }
+    }
+
+    @MainActor
+    private func changeLayer(
+        _ name: String, _ change: @escaping @MainActor @Sendable (RuleCollectionsManager) throws -> LayerEdit.Counts
+    ) async throws -> CLILayerChange {
+        try await withPackOperation { manager, permit in
+            try await loadPackSources(into: manager)
+            let before = manager.snapshotRuleState()
+            let counts = try change(manager)
+            let result = CLILayerChange(collections: counts.collections, rules: counts.rules)
+            guard !counts.isEmpty, manager.ruleCollections != before.collections || manager.customRules != before.customRules
+            else { return result }
+            do {
+                try await manager.checkLayerCanChange(name, before: (before.collections, before.customRules),
+                                                      after: (manager.ruleCollections, manager.customRules))
+            } catch let problem as LayerEdit.Problem {
+                throw Self.refusal(problem, layer: name)
+            }
+            let saved = await manager.commitRuleMutationResult(
+                snapshot: before, skipReload: true, failureContext: name, mutationPermit: permit
+            )
+            guard saved.success else { throw CLIPackSaveFailed(message: saved.error?.localizedDescription) }
+            return result
+        }
+    }
+
+    private static func refusal(_ problem: LayerEdit.Problem, layer: String) -> Error {
+        func off(_ isOn: Bool) -> String {
+            isOn ? "" : " (off)"
+        }
+        switch problem {
+        case let .partOfKeyPath(collection):
+            return LayerEdit.Refusal(message: "The layer '\(layer)' belongs to KeyPath's '\(collection)' collection. Use 'keypath-cli collection disable' to turn that off.")
+        case let .collectionInPack(collection, pack, packID):
+            return PackManagedCollectionError(collectionName: collection, packName: pack, packID: packID)
+        case let .ruleInPack(input, pack):
+            return LayerEdit.Refusal(message: "The rule for '\(input)' on '\(layer)' belongs to the pack '\(pack)'. Turn that pack off first.")
+        case let .stillUsed(users):
+            let names = users.map { user in
+                switch user {
+                case let .collection(name, isOn): "the collection '\(name)'\(off(isOn))"
+                case let .rule(input, isOn): "the custom rule for '\(input)'\(off(isOn))"
+                case let .appRules(app): "the app rules for '\(app)'"
+                case .leaderKey: "the Leader key"
+                case let .pack(pack): "settings that the pack '\(pack)' will put back"
+                }
+            }
+            let name = RuleCollectionLayer(kanataName: layer).kanataName
+            return LayerEdit.Refusal(message: "The layer '\(name)' is still used by \(names.joined(separator: ", ")). Change that first.")
+        }
+    }
+
     @MainActor
     private func collection(for pack: Pack, in manager: RuleCollectionsManager) throws -> RuleCollection {
         guard let id = pack.associatedCollectionID,
@@ -501,7 +567,13 @@ public struct PacksFacade: Sendable {
     ) async throws -> Result {
         let manager = await makePackManager()
         return try await manager.configurationService.operationGate.withOperation(using: self.operation?.permit) { @MainActor permit in
-            try await PackInstaller.shared.recoverAndValidateState(manager: manager, tracker: installedPackTracker, permit: permit)
+            do {
+                try await PackInstaller.shared.recoverAndValidateState(manager: manager, tracker: installedPackTracker, permit: permit)
+            } catch let error as DecodingError {
+                // Reading the rules again says which file is damaged.
+                try await loadPackSources(into: manager)
+                throw error
+            }
             return try await operation(manager, permit)
         }
     }
@@ -620,6 +692,12 @@ public struct CLIPackOptionsLeft: LocalizedError, Sendable {
     public var errorDescription: String? {
         "\(packName) was not turned on: \(reason) Its new options were saved and could not be undone: \(undoReason)"
     }
+}
+
+/// What belonged to a deleted or renamed layer.
+public struct CLILayerChange: Equatable, Sendable {
+    public let collections: Int
+    public let rules: Int
 }
 
 public struct CLIPackSaveFailed: LocalizedError, Sendable {

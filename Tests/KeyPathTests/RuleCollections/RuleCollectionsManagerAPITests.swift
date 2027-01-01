@@ -290,4 +290,57 @@ final class RuleCollectionsManagerAPITests: XCTestCase {
         manager.updateActiveLayerName("nav")
         XCTAssertFalse(called)
     }
+
+    // MARK: - switchLayer
+
+    func testSwitchLayer_IsRememberedUntilTheEngineIsBackOnBase() async throws {
+        let manager = try makeManager()
+        manager.updateActiveLayerName("nav")
+        XCTAssertFalse(manager.isOnSwitchedLayer, "a key opened this layer")
+
+        var knownWhenSent = false
+        _ = await manager.switchLayer(to: "nav") { _ in
+            knownWhenSent = manager.isOnSwitchedLayer
+            return .success
+        }
+        XCTAssertTrue(knownWhenSent, "the engine can report the layer before it answers")
+        manager.updateActiveLayerName("win")
+        manager.updateActiveLayerName("nav")
+        XCTAssertTrue(manager.isOnSwitchedLayer, "a layer held on top doesn't end the switch")
+        manager.updateActiveLayerName("base")
+        XCTAssertFalse(manager.isOnSwitchedLayer)
+    }
+
+    func testSwitchLayer_AnOlderReportOfBaseDoesNotEndIt() async throws {
+        let manager = try makeManager()
+        // The engine often sends no answer, so a switch that worked can end in a network error.
+        _ = await manager.switchLayer(to: "Nav") { _ in
+            manager.updateActiveLayerName("base")
+            XCTAssertTrue(manager.isOnSwitchedLayer, "this report was older than the switch")
+            manager.updateActiveLayerName("nav")
+            return .networkError("no answer")
+        }
+        XCTAssertTrue(manager.isOnSwitchedLayer)
+        manager.updateActiveLayerName("base")
+        XCTAssertFalse(manager.isOnSwitchedLayer)
+    }
+
+    func testSwitchLayer_LeavingBeforeTheAnswerEndsIt() async throws {
+        let manager = try makeManager()
+        _ = await manager.switchLayer(to: "nav") { _ in
+            manager.updateActiveLayerName("nav")
+            manager.updateActiveLayerName("base")
+            return .networkError("no answer")
+        }
+        XCTAssertFalse(manager.isOnSwitchedLayer)
+    }
+
+    func testSwitchLayer_RefusedOrToBaseIsNotASwitch() async throws {
+        let manager = try makeManager()
+        _ = await manager.switchLayer(to: "nope") { _ in .error("no such layer") }
+        XCTAssertFalse(manager.isOnSwitchedLayer)
+        _ = await manager.switchLayer(to: "nav") { _ in .success }
+        _ = await manager.switchLayer(to: "Base") { _ in .success }
+        XCTAssertFalse(manager.isOnSwitchedLayer)
+    }
 }

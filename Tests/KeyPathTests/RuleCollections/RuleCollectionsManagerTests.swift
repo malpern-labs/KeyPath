@@ -1171,7 +1171,7 @@ final class RuleCollectionsManagerTests: XCTestCase {
     func testRemoveLayer_deletesCollectionsAndRules() async throws {
         let (manager, _) = try await createTestManager()
 
-        // Create collections and rules on custom "window" layer
+        // Create collections and rules on custom "work" layer
         let windowCollection = RuleCollection(
             id: UUID(),
             name: "Window Nav",
@@ -1179,7 +1179,7 @@ final class RuleCollectionsManagerTests: XCTestCase {
             category: .custom,
             mappings: [KeyMapping(input: "h", action: .keystroke(key: "left"))],
             isEnabled: true,
-            targetLayer: .custom("window")
+            targetLayer: .custom("work")
         )
 
         let vimCollection = RuleCollection(
@@ -1205,8 +1205,8 @@ final class RuleCollectionsManagerTests: XCTestCase {
         await manager.replaceCollections([windowCollection, vimCollection, baseCollection])
 
         // Create custom rules on window layer
-        let windowRule1 = CustomRule(input: "a", action: .keystroke(key: "b"), isEnabled: true, targetLayer: .custom("window"))
-        let windowRule2 = CustomRule(input: "c", action: .keystroke(key: "d"), isEnabled: true, targetLayer: .custom("window"))
+        let windowRule1 = CustomRule(input: "a", action: .keystroke(key: "b"), isEnabled: true, targetLayer: .custom("work"))
+        let windowRule2 = CustomRule(input: "c", action: .keystroke(key: "d"), isEnabled: true, targetLayer: .custom("work"))
         let vimRule = CustomRule(input: "e", action: .keystroke(key: "f"), isEnabled: true, targetLayer: .custom("vim"))
 
         await manager.saveCustomRule(windowRule1)
@@ -1218,17 +1218,17 @@ final class RuleCollectionsManagerTests: XCTestCase {
         XCTAssertEqual(manager.customRules.count, 3)
 
         // Remove window layer
-        await manager.removeLayer("window")
+        await manager.removeLayer("work")
 
         // Verify collections targeting window layer are removed
         XCTAssertEqual(manager.ruleCollections.count, 2)
-        XCTAssertFalse(manager.ruleCollections.contains { $0.targetLayer.kanataName == "window" })
+        XCTAssertFalse(manager.ruleCollections.contains { $0.targetLayer.kanataName == "work" })
         XCTAssertTrue(manager.ruleCollections.contains { $0.name == "Vim Nav" })
         XCTAssertTrue(manager.ruleCollections.contains { $0.name == "Base Nav" })
 
         // Verify custom rules targeting window layer are removed
         XCTAssertEqual(manager.customRules.count, 1)
-        XCTAssertFalse(manager.customRules.contains { $0.targetLayer.kanataName == "window" })
+        XCTAssertFalse(manager.customRules.contains { $0.targetLayer.kanataName == "work" })
         XCTAssertTrue(manager.customRules.contains { $0.input == "e" && $0.action.outputString == "f" })
     }
 
@@ -1255,6 +1255,21 @@ final class RuleCollectionsManagerTests: XCTestCase {
     }
 
     @MainActor
+    func testRemoveLayerLeavesBuiltInLayersAlone() async throws {
+        let (manager, _) = try await createTestManager()
+        await manager.replaceCollections([
+            RuleCollection(name: "Base", summary: "", category: .custom, mappings: [KeyMapping(input: "h", action: .keystroke(key: "left"))]),
+            RuleCollection(name: "Nav", summary: "", category: .custom, mappings: [], targetLayer: .navigation)
+        ])
+        let before = manager.ruleCollections
+        for name in ["base", "Nav", "launcher"] {
+            await manager.removeLayer(name)
+        }
+        XCTAssertEqual(manager.ruleCollections, before)
+        XCTAssertEqual(before.count, 2)
+    }
+
+    @MainActor
     func testRemoveLayer_caseInsensitive() async throws {
         let (manager, _) = try await createTestManager()
 
@@ -1266,14 +1281,14 @@ final class RuleCollectionsManagerTests: XCTestCase {
             category: .custom,
             mappings: [KeyMapping(input: "h", action: .keystroke(key: "left"))],
             isEnabled: true,
-            targetLayer: .custom("window")
+            targetLayer: .custom("work")
         )
 
         await manager.replaceCollections([collection])
         XCTAssertEqual(manager.ruleCollections.count, 1)
 
         // Remove with different case
-        await manager.removeLayer("WINDOW")
+        await manager.removeLayer("WORK")
 
         XCTAssertEqual(manager.ruleCollections.count, 0, "Layer removal should be case-insensitive")
     }
@@ -1290,7 +1305,7 @@ final class RuleCollectionsManagerTests: XCTestCase {
             category: .custom,
             mappings: [KeyMapping(input: "h", action: .keystroke(key: "left"))],
             isEnabled: true,
-            targetLayer: .custom("window")
+            targetLayer: .custom("work")
         )
 
         let collection2 = RuleCollection(
@@ -1306,11 +1321,58 @@ final class RuleCollectionsManagerTests: XCTestCase {
         await manager.replaceCollections([collection1, collection2])
 
         // Remove window layer
-        await manager.removeLayer("window")
+        await manager.removeLayer("work")
 
         // Vim layer should remain
         XCTAssertEqual(manager.ruleCollections.count, 1)
         XCTAssertTrue(manager.ruleCollections.contains { $0.name == "Vim" })
+    }
+
+    @MainActor
+    func testDeletingALayerSaysWhatWillGoOrWhatStillUsesIt() async throws {
+        let (manager, _) = try await createTestManager()
+        let onWork = ["a", "c", "d"].map { CustomRule(input: $0, action: .keystroke(key: "b"), targetLayer: .custom("work")) }
+        let collection = RuleCollection(name: "Work", summary: "", category: .custom,
+                                        mappings: [KeyMapping(input: "h", action: .keystroke(key: "left"))], targetLayer: .custom("work"))
+        await manager.replaceCollections([collection])
+        for rule in onWork {
+            await manager.saveCustomRule(rule)
+        }
+        let question = await manager.layerDeletionPrompt("work")
+        XCTAssertEqual(question, LayerDeletionPrompt(
+            layer: "work", title: "Delete the Work layer?",
+            message: "Its 4 rules will be deleted too. This can't be undone.", canDelete: true
+        ))
+
+        await manager.saveCustomRule(CustomRule(input: "g", action: .activateLayer(name: "work")))
+        let refusal = await manager.layerDeletionPrompt("work")
+        XCTAssertEqual(refusal, LayerDeletionPrompt(
+            layer: "work", title: "Work can't be deleted yet",
+            message: "It's still used by the rule for G. Change that first.", canDelete: false
+        ))
+        // Someone can answer Delete after the rules changed.
+        let before = (manager.ruleCollections.map(\.id), manager.customRules.map(\.id))
+        let late = await manager.removeLayer("work")
+        XCTAssertEqual(late, refusal)
+        XCTAssertEqual(manager.ruleCollections.map(\.id), before.0)
+        XCTAssertEqual(manager.customRules.map(\.id), before.1)
+
+        await manager.saveCustomRule(CustomRule(input: "k", action: .activateLayer(name: "work"), isEnabled: false))
+        let two = await manager.layerDeletionPrompt("work")
+        XCTAssertEqual(two.message, "It's still used by the rule for G and the rule for K (turned off). Change those first.")
+
+        for rule in manager.customRules where ["g", "k"].contains(rule.input) {
+            await manager.removeCustomRule(id: rule.id)
+        }
+        let opener = RuleCollection(name: "Openers", summary: "", category: .custom,
+                                    mappings: [KeyMapping(input: "p", action: .activateLayer(name: "work"))])
+        await manager.addCollection(opener)
+        let plural = await manager.layerDeletionPrompt("work")
+        XCTAssertEqual(plural.message, "It's still used by the Openers rules. Change those first.")
+
+        let window = await manager.layerDeletionPrompt("window")
+        XCTAssertEqual(window.title, "Window can't be deleted")
+        XCTAssertFalse(window.canDelete)
     }
 
     // MARK: - Pack Reconciliation Tests

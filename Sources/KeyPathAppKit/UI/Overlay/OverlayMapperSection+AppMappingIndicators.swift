@@ -32,7 +32,7 @@ extension OverlayMapperSection {
     func appMappingIcon(for appKeymap: AppKeymap, inputKey: String) -> some View {
         let bundleId = appKeymap.mapping.bundleIdentifier
         let displayName = appKeymap.mapping.displayName
-        let mapping = appKeymap.overrides.first { $0.inputKey.lowercased() == inputKey.lowercased() }
+        let mapping = appKeymap.overrides.first { $0.isForKey(inputKey) }
         let output = mapping?.action.displayName ?? "?"
         let tooltip = "\(displayName): \(inputKey) → \(output)"
 
@@ -75,7 +75,7 @@ extension OverlayMapperSection {
         // Find the override for this input key and update output display
         if let keyCode = viewModel.inputKeyCode {
             let inputKey = OverlayKeyboardView.keyCodeToKanataName(keyCode)
-            if let override = appKeymap.overrides.first(where: { $0.inputKey.lowercased() == inputKey.lowercased() }) {
+            if let override = appKeymap.overrides.first(where: { $0.isForKey(inputKey) }) {
                 viewModel.outputLabel = KeyDisplayFormatter.format(override.action.displayName)
             }
         }

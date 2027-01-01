@@ -3,7 +3,136 @@ import KeyPathCore
 import KeyPathRulesCore
 
 enum LayerMappingBuilder {
+    /// What the overlay shows for each key: the simulator's result, then what only the
+    /// saved rules know. Every overlay view goes through here, so they cannot differ.
+    /// - Parameter base: The simulator's result for Base, or nil when this layer cannot reach it.
+    static func overlayMapping(
+        from simulated: [UInt16: LayerKeyInfo],
+        base: [UInt16: LayerKeyInfo]? = nil,
+        customRules: [CustomRule],
+        ruleCollections: [RuleCollection],
+        layer: String,
+        menu: WindowManagerMenu? = nil,
+        appOverrides: [AppKeyOverride] = []
+    ) -> [UInt16: LayerKeyInfo] {
+        var mapping = augmentWithPushMsgActions(
+            mapping: simulated, customRules: customRules, ruleCollections: ruleCollections, currentLayerName: layer
+        )
+        mapping = enrichWithActionLegends(
+            mapping: mapping, customRules: customRules, ruleCollections: ruleCollections, currentLayerName: layer
+        )
+        mapping = applyWindowManagerMenu(menu, to: mapping, ruleCollections: ruleCollections, currentLayerName: layer)
+        let isBase = layer.lowercased() == "base"
+        mapping = enrichWithCustomShiftLabels(
+            mapping: mapping, customRules: customRules, ruleCollections: ruleCollections, currentLayerName: layer,
+            reachesBase: base != nil
+        )
+        // App rules replace the entire Base binding, including its Shift label and trigger legends.
+        if isBase { return applyAppOverrides(appOverrides, to: mapping) }
+        guard let base else { return mapping }
+        let shownOnBase = overlayMapping(
+            from: base, customRules: customRules, ruleCollections: ruleCollections, layer: "base",
+            menu: menu, appOverrides: appOverrides
+        )
+        let appKeys = Set(appOverrides.compactMap { KanataKeyCodeMap.keyCode(for: $0.inputKey) })
+        let used = keysUsed(on: layer, customRules: customRules, ruleCollections: ruleCollections)
+        for (keyCode, info) in simulated {
+            let name = KanataKeyCodeMap.overlayName(for: keyCode)
+            guard !used.contains(KanataKeyConverter.identity(of: name)),
+                  let onBase = base[keyCode], let rule = shownOnBase[keyCode], !rule.isTransparent, !rule.isLayerSwitch
+            else { continue }
+            // The layer either lets the key through or, in a setup with a Caps Lock rule, repeats the Base rule.
+            let repeatsBase = !info.isTransparent && !info.displayLabel.isEmpty && info.doesTheSame(as: onBase)
+            guard repeatsBase || (info.isTransparent && info.outputKey != nil) else { continue }
+            // A key that types itself on Base, such as one with Home Row Mods, already looks right.
+            if appKeys.contains(keyCode) || !onBase.isTransparent {
+                var unused = LayerKeyInfo(
+                    displayLabel: name, outputKey: name, outputKeyCode: keyCode, isTransparent: true, isLayerSwitch: false
+                )
+                unused.customShiftLabel = mapping[keyCode]?.customShiftLabel
+                unused.baseRule = [rule]
+                mapping[keyCode] = unused
+            }
+        }
+        return mapping
+    }
+
+    /// Whether an unused key on this layer does what it does on Base. It does while the layer is
+    /// held or used once from Base. After a rule switches to the layer, the key types itself.
+    /// When another layer opens it, that layer's own rules come first.
+    /// With a Caps Lock rule, every layer spells out the Base rules, so none of that matters.
+    /// - Parameter switched: KeyPath itself switched to the layer, which no rule shows.
+    static func reachesBase(
+        from layer: String, configPath: String, customRules: [CustomRule], ruleCollections: [RuleCollection],
+        switched: Bool = false
+    ) -> Bool {
+        let layer = layer.lowercased()
+        // A customized Leader path has its own copy of a layer, which the saved rules don't describe.
+        guard layer != "base", !SequenceDefinition.isPathLayer(layer),
+              let main = try? String(contentsOfFile: configPath, encoding: .utf8)
+        else { return false }
+        if inputs(inConfig: main).contains("caps") { return true }
+        if switched { return false }
+        let appRules = URL(fileURLWithPath: configPath).deletingLastPathComponent().appendingPathComponent("keypath-apps.kbd")
+        let config = main + ((try? String(contentsOf: appRules, encoding: .utf8)) ?? "")
+        guard !config.lowercased().contains("(layer-switch \(layer))") else { return false }
+        let enabled = (customRules.asRuleCollections() + ruleCollections).filter(\.isEnabled)
+        let openedByActivator = enabled.compactMap(\.momentaryActivator).contains {
+            $0.targetLayer.kanataName == layer && $0.sourceLayer != .base
+        }
+        let openedByRule = enabled.filter { $0.targetLayer != .base }.contains {
+            KanataConfiguration.effectiveMappings(for: $0).contains {
+                let action = KanataBehaviorRenderer.render($0).lowercased()
+                return action.contains("(layer-while-held \(layer))") || action.contains("(layer-toggle \(layer))")
+            }
+        }
+        return !openedByActivator && !openedByRule
+    }
+
+    /// The keys listed in the config's `defsrc`.
+    private static func inputs(inConfig text: String) -> Set<Substring> {
+        guard let start = text.firstRange(of: "\n(defsrc") else { return [] }
+        var keys = Set<Substring>()
+        for line in text[start.upperBound...].split(separator: "\n") {
+            let code = line.firstRange(of: ";;").map { line[..<$0.lowerBound] } ?? line
+            keys.formUnion(code.split { $0.isWhitespace || $0 == ")" })
+            if code.contains(")") { break }
+        }
+        return keys
+    }
+
+    /// The keys with a rule or an activator on this layer.
+    private static func keysUsed(on layer: String, customRules: [CustomRule], ruleCollections: [RuleCollection]) -> Set<String> {
+        let enabled = (customRules.asRuleCollections() + ruleCollections).filter(\.isEnabled)
+        return Set((
+            enabled.filter { $0.targetLayer.kanataName == layer.lowercased() }
+                .flatMap { KanataConfiguration.effectiveMappings(for: $0) }.map(\.input)
+                + enabled.compactMap(\.momentaryActivator).filter { $0.sourceLayer.kanataName == layer.lowercased() }.map(\.input)
+        ).map(KanataKeyConverter.identity(of:)))
+    }
+
     // MARK: - Pipeline Steps
+
+    static func applyAppOverrides(_ overrides: [AppKeyOverride], to mapping: [UInt16: LayerKeyInfo]) -> [UInt16: LayerKeyInfo] {
+        var result = mapping
+        for override in overrides {
+            guard let keyCode = KanataKeyCodeMap.keyCode(for: override.inputKey) else { continue }
+            let output = override.action.outputString
+            result[keyCode] = .mapped(
+                displayLabel: appOverrideLabel(output), outputKey: output,
+                outputKeyCode: KanataKeyCodeMap.keyCode(for: output)
+            )
+        }
+        return result
+    }
+
+    private static func appOverrideLabel(_ output: String) -> String {
+        let trimmed = output.trimmingCharacters(in: .whitespaces)
+        guard trimmed.hasPrefix("(") else { return trimmed.uppercased() }
+        if trimmed.contains("macro") { return "⌘M" }
+        if trimmed.contains("tap-hold") { return "⇥" }
+        return "..."
+    }
 
     static func augmentWithPushMsgActions(
         mapping: [UInt16: LayerKeyInfo],
@@ -24,7 +153,7 @@ enum LayerMappingBuilder {
             }
 
             for keyMapping in collection.mappings {
-                let input = keyMapping.input.lowercased()
+                let input = KanataKeyConverter.identity(of: keyMapping.input)
                 if let info = extractPushMsgInfo(from: keyMapping.action.kanataOutput, description: keyMapping.description) {
                     actionByInput[input] = info
                 } else {
@@ -63,7 +192,7 @@ enum LayerMappingBuilder {
                     guard let modifier = config.modifierAssignments[key],
                           let displayLabel = KeyDisplayFormatter.tapHoldLabel(for: modifier)
                     else { continue }
-                    let input = KanataKeyConverter.convertToKanataKey(key).lowercased()
+                    let input = KanataKeyConverter.identity(of: key)
                     let info = LayerKeyInfo.mapped(
                         displayLabel: displayLabel,
                         outputKey: modifier,
@@ -71,13 +200,6 @@ enum LayerMappingBuilder {
                         collectionId: collection.id
                     )
                     actionByInput[input] = info
-                    // Overlay key names are not always the same canonical strings used in
-                    // saved HRM config (for example ";" vs "semicolon"). Register both
-                    // forms so physical keycode lookup still resolves the modifier label.
-                    if let keyCode = KanataKeyCodeMap.keyCode(for: key) {
-                        let overlayInput = KanataKeyCodeMap.overlayName(for: keyCode).lowercased()
-                        actionByInput[overlayInput] = info
-                    }
                 }
             } else if case let .homeRowMods(config) = collection.configuration,
                       config.holdMode == .layers
@@ -86,7 +208,7 @@ enum LayerMappingBuilder {
                     guard let layerName = config.layerAssignments[key]?.trimmingCharacters(in: .whitespacesAndNewlines),
                           !layerName.isEmpty
                     else { continue }
-                    let input = KanataKeyConverter.convertToKanataKey(key).lowercased()
+                    let input = KanataKeyConverter.identity(of: key)
                     let info = LayerKeyInfo.mapped(
                         displayLabel: LayerInfo.displayName(for: layerName),
                         outputKey: layerName,
@@ -94,13 +216,6 @@ enum LayerMappingBuilder {
                         collectionId: collection.id
                     )
                     actionByInput[input] = info
-                    // Overlay key names are not always the same canonical strings used in
-                    // saved HRM config (for example ";" vs "semicolon"). Register both
-                    // forms so physical keycode lookup still resolves the layer label.
-                    if let keyCode = KanataKeyCodeMap.keyCode(for: key) {
-                        let overlayInput = KanataKeyCodeMap.overlayName(for: keyCode).lowercased()
-                        actionByInput[overlayInput] = info
-                    }
                 }
             }
         }
@@ -113,7 +228,7 @@ enum LayerMappingBuilder {
                 continue
             }
 
-            let input = rule.input.lowercased()
+            let input = KanataKeyConverter.identity(of: rule.input)
             if let info = extractPushMsgInfo(from: rule.action.kanataOutput, description: rule.notes) {
                 actionByInput[input] = info
             } else {
@@ -138,8 +253,7 @@ enum LayerMappingBuilder {
         AppLogger.shared.info("🗺️ [LayerMappingBuilder] Found \(actionByInput.count) actions (push-msg + simple remaps)")
 
         for (keyCode, originalInfo) in mapping {
-            let keyName = KanataKeyCodeMap.overlayName(for: keyCode).lowercased()
-            if let info = actionByInput[keyName] {
+            if let info = actionByInput[KanataKeyConverter.identity(of: KanataKeyCodeMap.overlayName(for: keyCode))] {
                 let resolvedInfo = mergeAugmentation(info, with: originalInfo)
                 augmented[keyCode] = resolvedInfo
             }
@@ -255,19 +369,32 @@ enum LayerMappingBuilder {
 
     static func enrichWithCustomShiftLabels(
         mapping: [UInt16: LayerKeyInfo],
-        customRules: [CustomRule]
+        customRules: [CustomRule],
+        ruleCollections: [RuleCollection],
+        currentLayerName: String,
+        reachesBase: Bool = true
     ) -> [UInt16: LayerKeyInfo] {
+        // A key with nothing on this layer does what it does on Base.
+        let layer = currentLayerName.lowercased()
+        let usedHere = keysUsed(on: layer, customRules: customRules, ruleCollections: ruleCollections)
         var shiftOverrides: [String: String] = [:]
+        var fromBase: [String: String] = [:]
         for rule in customRules where rule.isEnabled {
             guard let shiftedOutput = rule.shiftedOutput, !shiftedOutput.isEmpty else { continue }
-            shiftOverrides[rule.input.lowercased()] = KeyDisplayFormatter.format(shiftedOutput)
+            let key = KanataKeyConverter.identity(of: rule.input)
+            if rule.targetLayer.kanataName == layer {
+                shiftOverrides[key] = KeyDisplayFormatter.format(shiftedOutput)
+            } else if reachesBase, rule.targetLayer == .base, !usedHere.contains(key) {
+                fromBase[key] = KeyDisplayFormatter.format(shiftedOutput)
+            }
         }
-        guard !shiftOverrides.isEmpty else { return mapping }
+        guard !shiftOverrides.isEmpty || !fromBase.isEmpty else { return mapping }
 
         var result = mapping
         for (keyCode, info) in mapping {
-            let kanataName = KanataKeyCodeMap.overlayName(for: keyCode)
-            if let customShift = shiftOverrides[kanataName.lowercased()] {
+            let key = KanataKeyConverter.identity(of: KanataKeyCodeMap.overlayName(for: keyCode))
+            // A key that types nothing here is blocked, so it does not reach Base.
+            if let customShift = shiftOverrides[key] ?? (info.outputKey == nil ? nil : fromBase[key]) {
                 var updated = info
                 updated.customShiftLabel = customShift
                 result[keyCode] = updated

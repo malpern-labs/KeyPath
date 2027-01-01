@@ -15,7 +15,7 @@ package enum RuleCollectionNeedsExtractor {
     package static func needs(for mappings: [KeyMapping]) -> Set<RuleEnvironmentNeed> {
         var needs: Set<RuleEnvironmentNeed> = []
         for mapping in mappings {
-            if mapping.input.lowercased() == "caps" { needs.insert(.capsLockInput) }
+            if KanataKeyConverter.isSameKey(mapping.input, "caps") { needs.insert(.capsLockInput) }
             if mapping.deviceOverrides?.isEmpty == false { needs.insert(.deviceTargeting) }
             for key in emittedKeys(mapping) {
                 needs.insert(.emits(key: key))

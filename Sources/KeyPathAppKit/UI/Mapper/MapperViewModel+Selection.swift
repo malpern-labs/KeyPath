@@ -228,7 +228,7 @@ extension MapperViewModel {
             AppLogger.shared.log("📖 [MapperViewModel] Loaded macro behavior for '\(inputKey)'")
 
         case let .chord(chord):
-            advancedBehavior.comboKeys = chord.keys.filter { $0.lowercased() != inputKey.lowercased() }
+            advancedBehavior.comboKeys = chord.keys.filter { !KanataKeyConverter.isSameKey($0, inputKey) }
             advancedBehavior.comboOutput = chord.outputString
             advancedBehavior.comboTimeout = chord.timeout
 

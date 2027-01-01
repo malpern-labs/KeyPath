@@ -129,6 +129,10 @@ final class AppConfigGeneratorTests: XCTestCase {
         )
 
         XCTAssertEqual(AppConfigGenerator.detectDuplicateKeys(in: [keymap]).first?.keys, ["j"])
+        let twoNames = AppKeymap(bundleIdentifier: "test.app", displayName: "Test", overrides: [
+            AppKeyOverride(inputKey: "enter", action: .keystroke(key: "a")), AppKeyOverride(inputKey: "ret", action: .keystroke(key: "b"))
+        ])
+        XCTAssertEqual(AppConfigGenerator.detectDuplicateKeys(in: [twoNames]).first?.keys, ["ret"])
     }
 
     func testDetectDuplicateKeys_SameKeyAcrossDuplicateAppEntries_Detected() {

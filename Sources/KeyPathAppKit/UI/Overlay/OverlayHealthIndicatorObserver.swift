@@ -114,6 +114,9 @@ final class OverlayHealthIndicatorObserver {
     ) {
         AppLogger.shared.log("🔔 [HealthObserver] handle() called - state=\(String(describing: state)), issues=\(issues.count), currentState=\(currentState)")
 
+        // A check that starts while "Ready" shows leaves it, and the timer that takes it away, alone.
+        if currentState == .healthy, state == nil || state == .checking { return }
+
         dismissTask?.cancel()
         dismissTask = nil
 
@@ -122,13 +125,7 @@ final class OverlayHealthIndicatorObserver {
 
         switch state {
         case nil, .checking:
-            if currentState == .dismissed {
-                return
-            } else if currentState == .healthy {
-                // Don't flash "checking" during periodic revalidation —
-                // stay on healthy until the result comes back
-                return
-            } else {
+            if currentState != .dismissed {
                 setState(.checking)
             }
         case .success:
@@ -148,7 +145,11 @@ final class OverlayHealthIndicatorObserver {
     }
 
     private func presentHealthyTransitionIfNeeded() {
-        guard lastSemanticHealth != true else { return }
+        guard lastSemanticHealth != true else {
+            // The repeated check cancelled the timer that takes "Ready" away.
+            if currentState == .healthy { scheduleDismiss() }
+            return
+        }
         lastSemanticHealth = true
         setState(.healthy)
         scheduleDismiss()

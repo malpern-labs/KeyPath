@@ -14,6 +14,9 @@ struct RuleDisable: AsyncParsableCommand, Sendable {
     @Argument(help: "Input key of the rule to disable")
     var input: String
 
+    @Option(help: ruleLayerHelp)
+    var layer: String?
+
     @Flag(help: "Regenerate config and reload Kanata after saving")
     var apply: Bool = false
 
@@ -28,14 +31,12 @@ struct RuleDisable: AsyncParsableCommand, Sendable {
         let ctx = globals.outputContext
 
         try await config.recoverInterruptedWrite()
-        guard let title = try await facade.disableRule(input: input) else {
-            let error = CLIError.notFound("Rule", query: input, listCommand: "keypath-cli rule list")
-            CLIOutput.writeError(error, context: ctx)
-            throw error.code.exitCode
+        guard let change = try await facade.disableRule(input: input, layer: layer) else {
+            throw await reportingMissingRule(input, layer: layer, otherLayers: facade.layers(withRuleFor: input), context: ctx)
         }
 
-        CLIOutput.write(["disabled": input, "title": title], context: ctx) {
-            "Disabled '\(title)' (\(input))"
+        CLIOutput.write(["disabled": input, "title": change.title, "layer": change.layer], context: ctx) {
+            "Disabled '\(change.title)' (\(input), layer: \(change.layer))"
         }
 
         try await applyConfigurationOrHint(apply: apply, context: ctx, facade: config)

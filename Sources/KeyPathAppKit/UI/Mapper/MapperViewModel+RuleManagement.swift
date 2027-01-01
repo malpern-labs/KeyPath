@@ -33,11 +33,10 @@ extension MapperViewModel {
     /// makes the key do something else.
     func identityRefusal(input: String, kanataManager: RuntimeCoordinator) -> String? {
         let layer = layerFromString(currentLayer)
-        let key = KanataKeyConverter.convertToKanataKey(input)
         // Saving over a pack's key turns the whole pack off, so don't do it for this.
         let packUsesKey = kanataManager.rulesManager.ruleCollections.contains { pack in
             pack.isEnabled && pack.targetLayer == layer && KanataConfiguration.effectiveMappings(for: pack)
-                .contains { KanataKeyConverter.convertToKanataKey($0.input) == key }
+                .contains { KanataKeyConverter.isSameKey($0.input, input) }
         }
         if packUsesKey {
             return String(localized: "This action comes from a pack. Change it in the pack's settings.")

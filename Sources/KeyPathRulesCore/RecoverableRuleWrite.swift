@@ -516,6 +516,32 @@ package enum RecoverableRuleWrite {
         try defaults.set(preferenceValue(data), forKey: role.key)
     }
 
+    package static func lockURL(_ directory: URL) -> URL {
+        directory.appendingPathComponent(".keypath-rule-write.lock")
+    }
+
+    /// Reset only: a journal that recovery refuses would block every later save.
+    /// Rename it, so its copies of the earlier files are kept.
+    package static func setAsideJournals(directory: URL) throws {
+        try withLock(directory: directory) {
+            for scope in [Scope.rules, .appKeymaps, .packRules, .rawConfig, .deviceRules] {
+                let url = journalURL(directory, scope: scope)
+                if FileManager.default.fileExists(atPath: url.path) { try setAside(url) }
+            }
+        }
+    }
+
+    package static func setAsideURL(for url: URL) -> URL {
+        url.appendingPathExtension("set-aside-\(UUID().uuidString)")
+    }
+
+    /// Rename a file that cannot be used, keeping its contents beside it.
+    package static func setAside(_ url: URL) throws {
+        let kept = setAsideURL(for: url)
+        try FileManager.default.moveItem(at: url, to: kept)
+        AppLogger.shared.log("📦 [RecoverableRuleWrite] Set aside \(url.lastPathComponent) as \(kept.lastPathComponent)")
+    }
+
     package static func journalURL(_ directory: URL, scope: Scope = .rules) -> URL {
         let name = switch scope {
         case .rules: ".keypath-rule-write.json"
@@ -535,7 +561,7 @@ package enum RecoverableRuleWrite {
             journalURL(directory, scope: .packRules),
             journalURL(directory, scope: .rawConfig),
             journalURL(directory, scope: .deviceRules),
-            directory.appendingPathComponent(".keypath-rule-write.lock")
+            lockURL(directory)
         ]
         .map(\.standardizedFileURL))
         guard Set(files.keys) == scope.roles,
@@ -558,7 +584,7 @@ package enum RecoverableRuleWrite {
 
     private static func withLock<T>(directory: URL, operation: () throws -> T) throws -> T {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let lockURL = directory.appendingPathComponent(".keypath-rule-write.lock")
+        let lockURL = lockURL(directory)
         let descriptor = open(lockURL.path, O_CREAT | O_RDWR | O_CLOEXEC, S_IRUSR | S_IWUSR)
         guard descriptor >= 0 else { throw DurableRuleFile.SystemFailure("open lock", errno) }
         defer { close(descriptor) }

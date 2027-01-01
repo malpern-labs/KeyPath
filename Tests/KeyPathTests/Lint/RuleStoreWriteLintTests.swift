@@ -3,7 +3,7 @@ import SwiftParser
 import SwiftSyntax
 @preconcurrency import XCTest
 
-/// Retire these references with their callers. See docs/architecture/decision-ownership.md.
+/// Rules reach their files only through the owners listed here. See docs/architecture/decision-ownership.md.
 /// Only the test target uses the parser. It recognizes references, not receiver types.
 final class RuleStoreWriteLintTests: XCTestCase {
     private struct Site: Hashable {
@@ -21,44 +21,48 @@ final class RuleStoreWriteLintTests: XCTestCase {
         Site(owner: owner, function: tokens(Parser.parse(source: declaration)), method: method)
     }
 
-    private var legacy: [String: [Site]] {
-        let add = recorded("RulesFacade", """
-        public func addRule(input: String, action: KeyAction, behavior: MappingBehavior? = nil,
-            shiftedOutput: String? = nil, title: String? = nil, notes: String? = nil,
-            targetLayer: String? = nil, deviceOverrides: [DeviceKeyOverride]? = nil,
-            onConflict: CLIConflictStrategy = .fail, dryRun: Bool = false) async throws -> RuleAddResult
-        """, "saveRules")
-        let reset = "func resetToDefaultConfig() async throws"
+    /// Turning rules into file contents is the step every save needs. Only the two
+    /// checked commits, the staged rule save and Reset may do it.
+    private var owners: [String: [Site]] {
+        let stage = """
+        package func stageRuleState(
+            ruleCollections: [RuleCollection], customRules: [CustomRule],
+            collectionStore: RuleCollectionStore, customStore: CustomRulesStore,
+            mutationPermit: ConfigurationOperationGate.Permit,
+            packRecord: InstalledPackTracker.RecordChange? = nil,
+            preferenceDefaults: UserDefaults? = RecoverableRuleWrite.PreferenceDefaults.canonical,
+            preferenceChanges: [RecoverableRuleWrite.PreferenceChange] = [],
+            leaderKeyPreference: LeaderKeyPreference? = nil,
+            shortcutListGenerationInput: ShortcutListGenerationInput? = nil,
+            deviceSelections: [DeviceSelection]? = nil,
+            restoringBackupContent: String? = nil,
+            restoringManagedBackup: Bool = false,
+            keepsBackup: Bool = true
+        ) async throws -> RuleWrite
+        """
+        let reset = """
+        package func resetRuleState(
+            to ruleCollections: [RuleCollection],
+            collectionStore: RuleCollectionStore, customStore: CustomRulesStore,
+            installedPackTracker: InstalledPackTracker,
+            mutationPermit: ConfigurationOperationGate.Permit,
+            preferenceDefaults: UserDefaults = RecoverableRuleWrite.PreferenceDefaults.canonical
+        ) async throws
+        """
         return [
-            "Sources/KeyPathRulesCore/RulesFacade.swift": [
-                "public func addSimpleRemap(input: String, output: String) async throws -> Bool",
-                "public func addTapHoldRemap(input: String, tap: String, hold: String, timeout: Int = 200) async throws -> Bool",
-                "public func removeRemap(input: String) async throws -> Bool",
-                "public func enableRule(input: String) async throws -> String?",
-                "public func disableRule(input: String) async throws -> String?"
-            ].map { recorded("RulesFacade", $0, "saveRules") } + [add, add],
-            "Sources/KeyPathRulesCore/CollectionsFacade.swift": [
-                "public func enableCollection(nameOrId: String) async throws -> String?",
-                "public func disableCollection(nameOrId: String) async throws -> String?",
-                "public func createCollection(name: String, category: String?, summary: String?) async throws -> CLIRuleCollection",
-                "public func renameCollection(nameOrId: String, newName: String) async throws -> String?",
-                "public func deleteCollection(nameOrId: String) async throws -> Bool",
-                "public func duplicateCollection(nameOrId: String, newName: String?) async throws -> CLIRuleCollection?",
-                "public func reorderCollection(nameOrId: String, position: Int) async throws -> Bool",
-                "public func importCollection(_ exported: CLIExportedCollection, onConflict: CLIConflictStrategy = .fail) async throws -> CLIRuleCollection",
-                "public func createLayer(name: String) async throws -> CLIRuleCollection",
-                "public func deleteLayer(name: String) async throws -> Int",
-                "public func renameLayer(oldName: String, newName: String) async throws -> Int"
-            ].map { recorded("CollectionsFacade", $0, "saveCollections") },
-            "Sources/KeyPathAppKit/Managers/RuntimeCoordinator.swift": [
-                recorded("RuntimeCoordinator", reset, "saveRules"),
-                recorded("RuntimeCoordinator", reset, "saveCollections")
+            "Sources/KeyPathRulesCore/CustomRulesStore.swift": [
+                recorded("CustomRulesStore", "func commit(_ edit: RulesFacade.CheckedEdit) throws", "encodedRules"),
+                recorded("CustomRulesStore", "package func rulesInPersistenceFormat(_ rules: [CustomRule]) throws -> [CustomRule]", "encodedRules")
             ],
-            "Sources/KeyPathAppKit/Services/Karabiner/KarabinerConverterService+LauncherPersistence.swift": [
-                recorded("KarabinerConverterService", """
-                static func persistLauncherMappings(_ newMappings: [LauncherMapping],
-                    store: RuleCollectionStore = .shared) async throws
-                """, "saveCollections")
+            "Sources/KeyPathRulesCore/RuleCollectionStore.swift": [
+                recorded("RuleCollectionStore", "func commit(_ edit: CollectionsFacade.CheckedEdit) throws", "encodedCollections")
+            ],
+            "Sources/KeyPathRulesCore/ConfigurationService.swift": [
+                recorded("ConfigurationService", stage, "encodedCollections"),
+                recorded("ConfigurationService", stage, "encodedRules"),
+                recorded("ConfigurationService", reset, "encodedCollections"),
+                recorded("ConfigurationService", reset, "encodedCollections"),
+                recorded("ConfigurationService", reset, "encodedRules")
             ]
         ]
     }
@@ -86,12 +90,12 @@ final class RuleStoreWriteLintTests: XCTestCase {
                     function: functions.reversed().joined(separator: "."), method: method, direct: direct)
     }
 
-    private func references(_ source: String) -> [Site] {
-        guard source.contains("saveRules") || source.contains("saveCollections") else { return [] }
+    private func references(_ source: String, to methods: Set<String> = ["saveRules", "saveCollections", "encodedRules", "encodedCollections"]) -> [Site] {
+        guard methods.contains(where: source.contains) else { return [] }
         let tree = Parser.parse(source: source)
         XCTAssertFalse(tree.hasError, "Cannot audit store references in invalid Swift")
         return tree.tokens(viewMode: .sourceAccurate).compactMap { token in
-            guard let method = token.identifier?.name, method == "saveRules" || method == "saveCollections",
+            guard let method = token.identifier?.name, methods.contains(method),
                   let reference = token.parent?.as(DeclReferenceExprSyntax.self) else { return nil }
             return site(for: reference, method: method)
         }
@@ -107,8 +111,8 @@ final class RuleStoreWriteLintTests: XCTestCase {
         }
     }
 
-    func testOnlyRecordedFunctionsWriteDirectlyToRuleStores() throws {
-        var outstanding = legacy
+    func testOnlyTheRuleOwnersPrepareAWrite() throws {
+        var outstanding = owners
         var issues: [String] = []
         for file in try LintScanner.swiftFiles(under: LintScanner.path("Sources")) {
             let path = LintScanner.relativePath(file)
@@ -124,6 +128,22 @@ final class RuleStoreWriteLintTests: XCTestCase {
         See docs/architecture/decision-ownership.md
         \(issues.sorted().joined(separator: "\n"))
         """)
+    }
+
+    /// Other files cannot make a `CheckedEdit`, so they cannot call `commit`. Inside
+    /// the owner's own file the compiler allows it, so allow only the call in `edit`.
+    func testOnlyTheSharedEditCommits() throws {
+        for owner in ["RulesFacade", "CollectionsFacade"] {
+            let source = try String(contentsOf: LintScanner.path("Sources/KeyPathRulesCore/\(owner).swift"), encoding: .utf8)
+            XCTAssertEqual(commitsOutsideEdit(source), [], owner)
+            XCTAssertEqual(references(source, to: ["commit"]).count, 1, owner)
+        }
+        let bypass = "struct RulesFacade { func quick() async throws { try await store.commit(.init(rules: [], original: nil)) } }"
+        XCTAssertEqual(commitsOutsideEdit(bypass).count, 1)
+    }
+
+    private func commitsOutsideEdit(_ source: String) -> [String] {
+        references(source, to: ["commit"]).filter { !$0.direct || !$0.function.hasPrefix("private func edit <") }.map(\.function)
     }
 
     func testDetectsASecondWriterAndAnEqualCountMoveWithinTheSameFile() {

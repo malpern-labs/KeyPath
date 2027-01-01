@@ -44,7 +44,7 @@ extension MapperViewModel {
                     displayName: appCondition.displayName,
                     overrides: []
                 )
-                keymap.overrides.removeAll { $0.inputKey.lowercased() == inputKey.lowercased() }
+                keymap.overrides.removeAll { $0.isForKey(inputKey) }
                 keymap.overrides.append(AppKeyOverride(inputKey: inputKey.lowercased(), action: action, description: "Created via Mapper"))
                 AppKeymapStore.upsert(keymap, in: &keymaps)
             }
@@ -68,7 +68,7 @@ extension MapperViewModel {
             guard let kanataManager else { throw AppConfigError.validationUnavailable }
             try await kanataManager.mutateAppKeymaps { keymaps in
                 guard let index = keymaps.firstIndex(where: { $0.mapping.bundleIdentifier == appCondition.bundleIdentifier }) else { return }
-                keymaps[index].overrides.removeAll { $0.inputKey.lowercased() == inputKey.lowercased() }
+                keymaps[index].overrides.removeAll { $0.isForKey(inputKey) }
                 if keymaps[index].overrides.isEmpty { keymaps.remove(at: index) }
             }
 

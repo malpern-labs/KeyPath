@@ -134,12 +134,12 @@ package actor AppKeymapStore {
             var target = index.map { staged[$0] } ?? AppKeymap(id: imported.id, mapping: imported.mapping)
             let originalCount = target.overrides.count
             var actions = Dictionary(
-                target.overrides.map { ($0.inputKey.lowercased(), $0.action) },
+                target.overrides.map { (KanataKeyConverter.identity(of: $0.inputKey), $0.action) },
                 uniquingKeysWith: { first, _ in first }
             )
             for shortcut in imported.overrides {
                 // Match AppConfigGenerator's input identity, even for a disabled app.
-                let key = shortcut.inputKey.lowercased()
+                let key = KanataKeyConverter.identity(of: shortcut.inputKey)
                 if let existing = actions[key] {
                     guard existing == shortcut.action else {
                         throw AppConfigError.duplicateKeys(duplicates: [
@@ -241,9 +241,8 @@ package actor AppKeymapStore {
 
     /// Get all apps that have a mapping for a specific input key
     package func getAppsWithMapping(forInputKey inputKey: String) -> [AppKeymap] {
-        let lowercased = inputKey.lowercased()
-        return loadKeymaps().filter { keymap in
-            keymap.overrides.contains { $0.inputKey.lowercased() == lowercased }
+        loadKeymaps().filter { keymap in
+            keymap.overrides.contains { $0.isForKey(inputKey) }
         }
     }
 

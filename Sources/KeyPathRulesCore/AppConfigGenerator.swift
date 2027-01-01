@@ -79,6 +79,9 @@ public enum KanataKeyword {
 /// - `defvirtualkeys` block with app virtual keys (e.g., `vk_safari`)
 /// - `defalias` block with switch expressions for app-specific overrides
 ///
+/// Each alias falls back to the plain key. The main config uses it only while its app is in
+/// front when the key also has a normal rule (`KanataConfiguration.appRuleOutput`).
+///
 /// See ADR-027 for the full architecture.
 ///
 /// ## Example Output
@@ -129,7 +132,7 @@ public enum AppConfigGenerator {
     ///
     /// `generateAliasBlock` flattens overrides across all enabled keymaps and keys
     /// switch cases by `virtualKeyName`, so detection groups the same way: by
-    /// virtual key, over all enabled keymaps, with keys compared lowercased.
+    /// virtual key, over all enabled keymaps, and treats a key's names as one key.
     ///
     /// - Returns: One entry per app (virtual key) that has duplicates, with the
     ///   duplicated keys sorted, in first-seen order of `keymaps`.
@@ -145,7 +148,7 @@ public enum AppConfigGenerator {
                 appName[vkName] = keymap.mapping.displayName
             }
             for override in keymap.overrides {
-                counts[vkName, default: [:]][override.inputKey.lowercased(), default: 0] += 1
+                counts[vkName, default: [:]][KanataKeyConverter.identity(of: override.inputKey), default: 0] += 1
             }
         }
 

@@ -1,6 +1,6 @@
 // NOTE: Kept in KeyPathAppKit (not extracted to KeyPathInstallationWizard) due to direct
 // dependencies on KeyPathAppKit types: KanataViewModel (@Environment), KarabinerConverterService,
-// KarabinerConversionResult, AppKeymapStore, and KarabinerConverterService.persistLauncherMappings.
+// KarabinerConversionResult, and AppKeymapStore.
 
 import KeyPathCore
 import KeyPathInstallationWizard
@@ -368,10 +368,9 @@ struct WizardKarabinerImportPage: View {
         // Launcher mappings only if the person kept them in the review list.
         let launchers = launchersToImport(result.launcherMappings)
         if !launchers.isEmpty {
-            do {
-                try await KarabinerConverterService.persistLauncherMappings(launchers)
-            } catch {
-                errors.append(String(localized: "Launcher mappings: \(error.localizedDescription)"))
+            let manager = kanataManager.underlyingManager.ruleCollectionsManager
+            if await !(manager.editLauncherConfiguration { $0.mappings.append(contentsOf: launchers) }) {
+                errors.append(String(localized: "Launcher mappings were not imported."))
             }
         }
 
