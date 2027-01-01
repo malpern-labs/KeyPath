@@ -190,13 +190,32 @@ keypath-cli rule add ralt del --apply
 
 ---
 
+## Change any key
+
+You don't need a pack to change one key. Start from the key itself:
+
+1. On the on-screen keyboard, right-click the key and choose **Remap**
+2. Choose what you want it to do:
+   - **Type another key**, then press that key or click it on the keyboard
+   - **Press a shortcut**, such as ⌘C
+   - **Open an app**
+   - **Something different when held**, which keeps what the key does when tapped
+
+KeyPath saves your choice straight away and offers **Undo**.
+
+If the key already has a job, you see it in a sentence instead, such as "When tapped **Z**, when held **Left Option**". Click a bold part to change it, or choose **Turn off**. When the key belongs to a pack such as Home Row Mods, the rest of the pack stays on. If the pack can't leave a key out, the button names the whole pack, such as **Turn off Vim**.
+
+**More choices** has everything else: websites, folders, scripts, layers, Double Tap, Triple Tap and rules for one app.
+
+---
+
 ## Seeing your remaps
 
 The keyboard overlay shows you what every key does right now. Remapped keys are highlighted so you can always tell what's been changed.
 
 To see or change what a key does, right-click it and choose **Remap**. The settings drawer opens with that key selected, even if the drawer was closed. With the drawer already open, a plain click selects a key too. If you ever forget what you've changed, the overlay is your map.
 
-Open the output menu to browse common keys or search for actions such as **Left Arrow**, **Copy**, or a known app. Use the arrow keys and Return to pick a search result, or Escape to dismiss the menu. Click the output keycap to record a shortcut or sequence.
+Under **More choices**, open the output menu to browse common keys or search for actions such as **Left Arrow**, **Copy**, or a known app. Use the arrow keys and Return to pick a search result, or Escape to dismiss the menu. Click the output keycap to record a shortcut or sequence.
 
 ---
 
@@ -204,6 +223,7 @@ Open the output menu to browse common keys or search for actions such as **Left 
 
 Changed your mind? Nothing is permanent:
 
+- **Right after a change** — click **Undo** in the message. On a pack's page, it also brings back what the pack replaced, such as your keyboard layout
 - **Settings → Rules** — turn off the pack's switch
 - **Overlay** — right-click the key and choose **Reset to Default** (shown for remaps you made on the current layer)
 - **CLI** — `keypath-cli unmap caps`
