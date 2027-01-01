@@ -38,7 +38,6 @@ final class KeyNameListLintTests: XCTestCase {
         "QMKKeymapParser.swift": (20, "QMK's names"),
         "RuleCollectionConfiguration.swift": (25, "the keys each rule is offered for"),
         "RulesSummaryView+MappingTable.swift": (12, "shortens a whole expression"),
-        "SimpleModsCatalog.swift": (6, "the changes it offers"),
         "SimulatorViewModel.swift": (10, "the words on the simulator's keys"),
         "SpacemanShortcuts.swift": (9, "Spaceman's names"),
         "VallackZoneMap.swift": (24, "where keys sit on the board"),

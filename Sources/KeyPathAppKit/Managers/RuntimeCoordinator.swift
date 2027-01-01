@@ -1004,50 +1004,6 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
         }
     }
 
-    func editConfiguration(at path: String, transform: @escaping @MainActor @Sendable (String) throws -> String) async -> SaveResult {
-        guard URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath()
-            == URL(fileURLWithPath: configurationService.configurationPath).standardizedFileURL.resolvingSymlinksInPath()
-        else {
-            return .failure(KeyPathError.configuration(.loadFailed(reason: String(localized: "This editor is not connected to the requested configuration file."))))
-        }
-        let result = await saveCoordinator.editConfiguration(transform: transform, runtimeDidApply: {
-            await AppContextService.shared.reloadMappings()
-        }) { [weak self] in
-            guard let self else { return ReloadResult(success: false, response: nil, errorMessage: "Coordinator unavailable", disposition: .failed) }
-            return await triggerConfigReload()
-        }
-        saveStatus = saveCoordinator.saveStatus
-        if result.success, let mappings = result.mappings {
-            applyKeyMappings(mappings)
-        }
-        return result
-    }
-
-    /// Save a complete generated configuration (for Claude API generated configs)
-    func saveGeneratedConfiguration(_ configContent: String) async throws {
-        AppLogger.shared.log("💾 [RuntimeCoordinator] Saving generated configuration")
-
-        let result = await saveCoordinator.saveGeneratedConfig(
-            content: configContent,
-            runtimeDidApply: { await AppContextService.shared.reloadMappings() },
-            reloadHandler: { [weak self] in
-                guard let self else {
-                    return ReloadResult(success: false, response: nil, errorMessage: "Coordinator deallocated", disposition: .failed)
-                }
-                return await triggerConfigReload()
-            }
-        )
-
-        // Sync coordinator state to RuntimeCoordinator
-        saveStatus = saveCoordinator.saveStatus
-
-        if result.success, let mappings = result.mappings {
-            applyKeyMappings(mappings)
-        } else if let error = result.error {
-            throw error
-        }
-    }
-
     func saveConfiguration(input: String, output: String) async throws {
         AppLogger.shared.log("💾 [RuntimeCoordinator] Saving configuration mapping")
 

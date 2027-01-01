@@ -289,7 +289,7 @@ strict metadata read under admission before staging source edits. Display-only
 fallback state is never sufficient to authorize these mutations. Each CLI command
 retains one tracker instance for its scope.
 
-## App-specific and Simple Modifications edits
+## App-specific edits
 
 App-specific edits use a three-file staged journal through runtime classification:
 AppKeymaps.json, keypath-apps.kbd and keypath.kbd. Applied/pending commits publish
@@ -303,19 +303,9 @@ Hand-written or divergent content remains untouched with an editing-limit error;
 explicit backed-up conversion is separate future work. Startup include creation
 also preserves existing differing content.
 
-SimpleModsService calls RuntimeCoordinator.editConfiguration, which delegates to
-SaveCoordinator.editConfiguration. Admission precedes file capture and a pure
-SimpleModsWriter transform. Validation checks the proposed content; the captured
-revision is compared again before writing. The editor's loaded revision must also
-match, preventing stale editor state from overwriting an external edit. Debounced
-edits retain a settlement chain even when queued work is cancelled.
-
-Simple Modifications retains the complete SaveResult, including pending reloads,
-and reloads editor state after a failed save. It uses existing raw-file rollback;
-it does not yet provide the app-specific journal or compensating reload. The old
-opt-in smoke test that mutated the user's real file without restoration is replaced
-by temporary-directory save/reload tests. Physical engine acceptance remains a
-separate installed-app QA obligation.
+Simple Key Mappings, which edited keypath.kbd itself, was removed in 1.8.1. Nothing in the app edits the
+generated file now, and GeneratedFileEditLintTests keeps it so. SaveCoordinator's raw saves remain for tests and
+for finishing a save that an older version left interrupted.
 
 ## Pack metadata ownership
 

@@ -135,8 +135,8 @@ Do not expand the legacy list to make a failing check pass.
 ## Examples to keep in review
 
 - [Simple Modifications](../bugs/simple-modifications-save-ownership.md)
-  validated the old file and reported health separately. The renderer now
-  supplies content to the save owner. Test a rejected reload through the editor.
+  kept rules in the generated file, and its tests used a stand-in engine. The
+  real one refused every change. Removed in 1.8.1. Save a rule, and try the real engine.
 - [Pack metadata](../bugs/pack-metadata-write-ownership.md) drifted when a
   view repaired a tracker from stale state. Test a failed record write and a
   concurrent disable through the actual entry point.

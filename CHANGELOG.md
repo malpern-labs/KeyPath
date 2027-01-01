@@ -28,6 +28,12 @@ Versioning once public release tags are established.
 - **Keys have the same label everywhere**: in the Mapper, rules, history and shortcut guides.
 - **Combo is offered only for keys that can have one.**
 
+### Removed
+
+- **Simple Key Mappings is gone from the File menu.** None of its changes could be added.
+  Right-click a key on the on-screen keyboard and choose **Remap**, or use **Create Rule** in
+  the Rules window.
+
 ## [1.8.0]
 
 Pick a key. KeyPath asks what you want it to do, and tells you what it does now.

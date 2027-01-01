@@ -100,11 +100,6 @@ struct AppMenuCommands: Commands {
             )
             .keyboardShortcut("o", modifiers: .command)
 
-            Button("Simple Key Mappings\u{2026}") {
-                appDelegate.showMainWindow()
-                NotificationCenter.default.post(name: .showSimpleMods, object: nil)
-            }
-
             Divider()
 
             Button(

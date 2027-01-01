@@ -47,7 +47,6 @@ MainAppStateController               → ServiceLifecycleCoordinator (direct)
 | MapperViewModel | Rule collection methods | RuleCollectionsCoordinator |
 | KanataConfigGenerator | Rule collections, config service | RuleCollectionsCoordinator + ConfigurationService |
 | SystemValidator | `inspectSystemContext()` (for wizard compat) | InstallerEngine |
-| SimpleModsService | Rule collections | RuleCollectionsCoordinator |
 | KeyboardCapture | Rule collections | RuleCollectionsCoordinator |
 | WizardCommunicationPage | Start/restart kanata | ServiceLifecycleCoordinator |
 
@@ -67,7 +66,7 @@ Sub-coordinators were already `internal` (no access modifier). No changes needed
 Narrowed from `RuntimeCoordinator` to `ServiceLifecycleCoordinator` + `onSystemHealthy` closure.
 
 ### 2b-2e: Remaining consumers — DEFERRED
-MapperViewModel, SimpleModsService, and KanataConfigGenerator use multiple RuntimeCoordinator domains (rules + lifecycle + config). Narrowing them would trade one dependency for 3-4 smaller ones — not simpler. These consumers legitimately need broad access.
+MapperViewModel and KanataConfigGenerator use multiple RuntimeCoordinator domains (rules + lifecycle + config). Narrowing them would trade one dependency for 3-4 smaller ones — not simpler. These consumers legitimately need broad access.
 
 ---
 

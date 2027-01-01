@@ -37,8 +37,6 @@ final class GeneratorKeyNameTests: KeyPathTestCase {
     func testTheEngineKnowsEveryKeyInTheTable() {
         let profile = SessionBridgeTestFixture.profile
         XCTAssertEqual(KeyNames.all.map(\.kanata).filter { profile.knowsKey($0) != true }, [])
-        let presets = SimpleModsCatalog.shared.getAllPresets().flatMap { [$0.fromKey, $0.toKey] }
-        XCTAssertEqual(Set(presets).filter { profile.knowsKey($0) != true }, [])
     }
 
     /// "volume up" was accepted as one key and written as two words, so the engine refused every rule.
