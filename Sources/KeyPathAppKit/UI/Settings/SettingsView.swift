@@ -144,7 +144,7 @@ struct StatusSettingsTabView: View {
                         // Action button when there are problems. Suppressed when the
                         // user has intentionally turned the service off — nothing is
                         // broken, so there's nothing to fix.
-                        if !isSystemHealthy, !isIntentionallyDisabled, !kanataManager.isPausedByMacOS {
+                        if !isSystemHealthy, overallHealthLevel != .checking, !isIntentionallyDisabled, !kanataManager.isPausedByMacOS {
                             Button(action: fixSystemIssues) {
                                 Label("Fix it", systemImage: "wand.and.stars")
                                     .font(.body.weight(.semibold))
@@ -167,11 +167,10 @@ struct StatusSettingsTabView: View {
                                         localServiceRunning = newValue
                                         // Then trigger async operation
                                         Task {
-                                            if newValue {
-                                                await startViaInstallerEngine()
-                                            } else {
-                                                await stopViaInstallerEngine()
-                                            }
+                                            let succeeded = newValue
+                                                ? await startViaInstallerEngine() : await stopViaInstallerEngine()
+                                            // Nothing changed, so show what is really running.
+                                            if !succeeded, localServiceRunning == newValue { localServiceRunning = nil }
                                             await refreshStatus()
                                         }
                                     }
@@ -440,7 +439,7 @@ struct StatusSettingsTabView: View {
         }
     }
 
-    private func startViaInstallerEngine() async {
+    private func startViaInstallerEngine() async -> Bool {
         await MainActor.run {
             settingsToastManager.showInfo(String(localized: "Starting…"))
         }
@@ -456,9 +455,10 @@ struct StatusSettingsTabView: View {
                 settingsToastManager.showError(String(localized: "Start failed: \(reason)"))
             }
         }
+        return started
     }
 
-    private func stopViaInstallerEngine() async {
+    private func stopViaInstallerEngine() async -> Bool {
         let stopped = await kanataManager.turnOff(reason: "Status tab stop button")
         await refreshStatus()
         await MainActor.run {
@@ -469,6 +469,7 @@ struct StatusSettingsTabView: View {
                 settingsToastManager.showError(String(localized: "Stop failed: \(reason)"))
             }
         }
+        return stopped
     }
 
     private var summaryRows: [SettingsSystemStatusRowModel] {

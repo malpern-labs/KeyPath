@@ -33,7 +33,8 @@ enum RuntimeControlHandler {
             let status = await manager.currentRuntimeStatusInternal()
             return response(ok: ok, operation: request.operation, status: status, lastError: manager.lastError,
                             pausedForPassword: manager.serviceLifecycleCoordinator.secureInputPause != nil,
-                            waitingToStart: manager.serviceLifecycleCoordinator.isRecoveringFromSystemWake)
+                            waitingToStart: manager.serviceLifecycleCoordinator.isRecoveringFromSystemWake,
+                            turnedOff: request.operation == .status && manager.isTurnedOff)
         case .doctor:
             return await doctor(operation: .doctor, ok: true, message: nil, manager: manager)
         case .repair:
@@ -144,7 +145,8 @@ enum RuntimeControlHandler {
         let status = await manager.currentRuntimeStatusInternal()
         var result = response(ok: ok, operation: operation, status: status, lastError: manager.lastError,
                               pausedForPassword: manager.serviceLifecycleCoordinator.secureInputPause != nil,
-                              waitingToStart: manager.serviceLifecycleCoordinator.isRecoveringFromSystemWake)
+                              waitingToStart: manager.serviceLifecycleCoordinator.isRecoveringFromSystemWake,
+                              turnedOff: manager.isTurnedOff)
         result.ready = SystemFacade.isOperational(context) && status.isRunning
         result.issues = issues
         result.message = message
@@ -274,7 +276,7 @@ enum RuntimeControlHandler {
 
     static func response(ok: Bool, operation: RuntimeControl.Operation,
                          status: RuntimeStatus, lastError: String?, pausedForPassword: Bool = false,
-                         waitingToStart: Bool = false) -> RuntimeControl.Response
+                         waitingToStart: Bool = false, turnedOff: Bool = false) -> RuntimeControl.Response
     {
         let state: RuntimeControl.State
         var workerPID: Int?
@@ -290,7 +292,9 @@ enum RuntimeControlHandler {
         case .stopped where waiting, .failed where waiting:
             state = .starting
             failure = "Waiting for the keyboard: release any key you are holding. Remapping then starts by itself."
-        case .stopped: state = .stopped
+        case .stopped:
+            state = .stopped
+            if turnedOff { failure = "You turned remapping off. Turn it on with: keypath-cli service start" }
         case let .failed(reason):
             state = .failed
             failure = reason

@@ -318,6 +318,18 @@ extension OverlayMapperSection {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(.vertical, 40)
+        } else if let kanataViewModel, kanataViewModel.isTurnedOff {
+            VStack(spacing: 10) {
+                Text("KeyPath is Off")
+                    .font(.subheadline.weight(.semibold))
+                Button("Turn On KeyPath") {
+                    Task { _ = await kanataViewModel.startKanata(reason: "Mapper turn on") }
+                }
+                .controlSize(.small)
+                .accessibilityIdentifier("overlay-mapper-turn-on")
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.vertical, 40)
         } else {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 8) {

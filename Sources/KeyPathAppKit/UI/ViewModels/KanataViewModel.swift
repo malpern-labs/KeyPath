@@ -50,6 +50,10 @@ class KanataViewModel {
         manager.serviceLifecycleCoordinator.isTurnedOff
     }
 
+    var isStarting: Bool {
+        manager.serviceLifecycleCoordinator.isStartingKanata
+    }
+
     /// Emergency stop state
     var emergencyStopActivated: Bool = false
 

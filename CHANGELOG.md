@@ -31,10 +31,11 @@ Versioning once public release tags are established.
   Rules could be missed, such as Vim Navigation when you add KindaVim from its
   page. One whose rules are off no longer gets in the way.
 
-- **Turning KeyPath off is never shown as a problem**, wherever you did it: Settings,
-  the menu, the emergency keys, Siri or the command line. The menu bar and the
-  on-screen keyboard now say "KeyPath is Off" and can turn it back on. If KeyPath
-  starts again and later stops by itself, that now shows as a problem.
+- **KeyPath no longer treats being turned off as a problem**, wherever you did it:
+  Settings, the menu, the emergency keys, Siri or the command line. The menu bar and
+  the on-screen keyboard now say "KeyPath is Off" and can turn it back on. Opening the
+  remapping status in Settings no longer turns it on by itself. If KeyPath starts again
+  and later stops by itself, that now shows as a problem.
 
 ### Command line: check your scripts
 

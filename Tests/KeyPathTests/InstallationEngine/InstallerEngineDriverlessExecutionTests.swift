@@ -101,6 +101,7 @@ final class InstallerEngineDriverlessExecutionTests: KeyPathTestCase {
 private final class RuntimeStub: RuntimeCoordinating {
     var starts = 0
     var lastError: String?
+    var isTurnedOff = false
     func startKanata(reason _: String) async -> Bool {
         starts += 1; return true
     }

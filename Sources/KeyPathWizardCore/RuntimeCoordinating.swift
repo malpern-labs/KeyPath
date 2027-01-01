@@ -48,5 +48,8 @@ public protocol RuntimeCoordinating: AnyObject, Sendable {
 
     // MARK: - State
 
+    /// The person turned remapping off, so opening a page must not start it.
+    var isTurnedOff: Bool { get }
+
     var lastError: String? { get }
 }

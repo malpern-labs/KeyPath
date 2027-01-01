@@ -126,6 +126,8 @@ public struct WizardKanataServicePage: View {
             switch serviceStatus {
             case .stopped where !attemptedAutomaticStart && !isPerformingAction:
                 attemptedAutomaticStart = true
+                // Someone who turned remapping off gets the button, not a surprise start.
+                guard kanataManager?.isTurnedOff != true else { return }
                 startService()
             case .running:
                 _ = await WizardSleep.ms(1000)
