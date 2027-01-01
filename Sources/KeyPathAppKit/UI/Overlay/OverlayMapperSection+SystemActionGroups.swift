@@ -137,7 +137,7 @@ extension OverlayMapperSection {
         isSystemActionPickerOpen = false
         let kind = viewModel.outputPickerTarget
         if kind != .tap {
-            selectBehavior(kind)
+            chooseBehavior(kind)
             toggleRecordingForCurrentSlot()
             return
         }

@@ -84,8 +84,8 @@ extension OverlayMapperSection {
         let isConfigured = configuredBehaviorSlots.contains(slot)
 
         return Button {
-            guard slot == .tap else { return select(slot) }
-            if selectedBehaviorSlot == .tap { viewModel.endRecordings() } else { select(.tap) }
+            guard slot == .tap else { return choose(slot) }
+            if selectedBehaviorSlot == .tap { viewModel.endRecordings() } else { choose(.tap) }
             isAppConditionPickerOpen = false
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
                 showTapCountPicker = true
@@ -153,7 +153,7 @@ extension OverlayMapperSection {
         let isConfigured = count == 1 || viewModel.multiTapAction(for: count) != nil
 
         return Button {
-            select(.tap, taps: count)
+            choose(.tap, taps: count)
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: "\(count).circle")

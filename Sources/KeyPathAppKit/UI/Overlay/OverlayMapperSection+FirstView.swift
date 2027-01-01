@@ -233,7 +233,7 @@ extension OverlayMapperSection {
 
     private func start(_ ask: KeyChange.Ask) {
         guard let key = selectedKeyName, !isTurningOff else { return }
-        selectBehavior(.tap)
+        chooseBehavior(.tap)
         viewModel.startChange(ask, of: keyAnswer, key: key, layer: mapperLayer)
         guard ask == .app, viewModel.change != nil else { return }
         outputPickerStartPage = .launchApps
@@ -246,10 +246,10 @@ extension OverlayMapperSection {
         case .hold: start(.hold)
         case let .repeatedTap(count):
             openMoreChoices()
-            selectBehavior(.multiTap(count))
+            chooseBehavior(.multiTap(count))
         case .withShift, .withControl:
             openMoreChoices()
-            select(.shift)
+            choose(.shift)
         }
     }
 

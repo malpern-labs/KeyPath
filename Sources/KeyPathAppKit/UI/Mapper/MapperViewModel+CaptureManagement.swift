@@ -70,10 +70,23 @@ extension MapperViewModel {
         recording.kind = kind
     }
 
+    /// Ask for keys, unless ending the last recording just said why it was not saved.
+    private func ask(_ prompt: String) {
+        guard statusMessage == nil else { return }
+        statusMessage = prompt
+        statusIsError = false
+    }
+
+    /// Take away what `ask` said. A refusal stays.
+    private func clearPrompt() {
+        if !statusIsError { statusMessage = nil }
+    }
+
     /// Whether this was still being recorded. An answer that comes after the recording ended is not one.
     func finish(_ kind: MapperRecording.Kind) -> Bool {
         guard recording.kind == kind else { return false }
         recording.kind = nil
+        endOneKeyRecording()
         return true
     }
 
@@ -113,8 +126,7 @@ extension MapperViewModel {
         inputSequence = nil
         inputKeyCode = nil
         inputLabel = "..."
-        statusMessage = String(localized: "Press keys (sequence supported)")
-        statusIsError = false
+        ask(String(localized: "Press keys (sequence supported)"))
         startCapture(target: .input)
     }
 
@@ -124,16 +136,14 @@ extension MapperViewModel {
         savedOutput = output
         output = ChosenOutput(label: "...")
 
-        statusMessage = String(localized: "Press keys (sequence supported)")
-        statusIsError = false
+        ask(String(localized: "Press keys (sequence supported)"))
         startCapture(target: .output)
     }
 
     func startShiftedOutputRecording() {
         guard canUseShiftedOutput else {
             endRecordings()
-            statusMessage = shiftedOutputBlockingReason
-            statusIsError = true
+            if let reason = shiftedOutputBlockingReason { refuse(reason) }
             return
         }
 
@@ -143,8 +153,7 @@ extension MapperViewModel {
 
         shiftedOutputLabel = "..."
         shiftedOutputSequence = nil
-        statusMessage = String(localized: "Press keys for Shift output")
-        statusIsError = false
+        ask(String(localized: "Press keys for Shift output"))
         startCapture(target: .shiftedOutput)
     }
 
@@ -249,15 +258,22 @@ extension MapperViewModel {
     /// so it ends, and is saved there, before any of them changes. Every recording ends by one rule:
     /// what was already typed is kept, and with nothing typed everything stays as it was.
     /// Name what is about to be replaced by another choice, and only that is dropped.
-    func endRecordings(replacing: Set<Recorded> = []) {
+    /// Returns why what was typed could not be saved, if it could not. Whoever goes on to show
+    /// another key or layer says it again there.
+    @discardableResult
+    func endRecordings(replacing: Set<Recorded> = []) -> String? {
         cancelChange()
-        guard let kind = recording.kind else { return }
+        endOneKeyRecording()
+        guard let kind = recording.kind else { return nil }
+        let before = statusIsError ? statusMessage : nil
         end(kind, keeping: !replacing.contains(Recorded(kind)))
+        return statusIsError && statusMessage != before ? statusMessage : nil
     }
 
     /// Throw away what was typed. Only Escape and Cancel do that.
     func cancelRecordings() {
         cancelChange()
+        endOneKeyRecording()
         guard let kind = recording.kind else { return }
         end(kind, keeping: false)
     }
@@ -289,7 +305,7 @@ extension MapperViewModel {
             if !keeping || inputSequence == nil, let savedInput {
                 (inputLabel, inputSequence, inputKeyCode) = savedInput
             }
-            statusMessage = nil
+            clearPrompt()
             showRecordedInput()
         case .output:
             let typed = keeping && (outputSequence != nil || selectedSystemAction != nil)
@@ -297,7 +313,7 @@ extension MapperViewModel {
                 if let savedOutput { output = savedOutput } else { outputLabel = "A" }
             }
             savedOutput = nil
-            statusMessage = nil
+            clearPrompt()
             if typed { autosaveCapturedMapping() }
         case .shiftedOutput:
             let typed = keeping && shiftedOutputSequence != nil
@@ -307,7 +323,7 @@ extension MapperViewModel {
             }
             savedShiftedOutputLabel = nil
             savedShiftedOutputSequence = nil
-            statusMessage = nil
+            clearPrompt()
             if typed { autosaveCapturedMapping() }
         }
     }
@@ -328,7 +344,7 @@ extension MapperViewModel {
 
     /// The one capture every recording uses. If it cannot start, whatever was recording ends and says why.
     /// If the person goes to another app, it ends as it does when they choose another key.
-    func recorder() -> KeyboardCapture {
+    private func recorder() -> KeyboardCapture {
         let capture = keyboardCapture ?? KeyboardCapture()
         keyboardCapture = capture
         // A capture that is still running ignores a new one, so the new recording would wait for ever.

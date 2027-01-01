@@ -225,6 +225,12 @@ extension OverlayMapperSection {
         selectBehavior(behaviorRows.selected)
     }
 
+    /// A person chose this row.
+    func chooseBehavior(_ kind: MapperBehaviorRows.Kind) {
+        if kind != selectedBehaviorKind { viewModel.dismissStatus() }
+        selectBehavior(kind)
+    }
+
     func selectBehavior(_ kind: MapperBehaviorRows.Kind) {
         guard kind != selectedBehaviorKind else { return }
         switch kind {
@@ -237,7 +243,7 @@ extension OverlayMapperSection {
     /// Add a row and put the output keycap straight into recording for it.
     func addBehavior(_ kind: MapperBehaviorRows.Kind) {
         behaviorBeforeDraft = selectedBehaviorKind
-        selectBehavior(kind)
+        chooseBehavior(kind)
         if !isRecordingForCurrentSlot {
             toggleRecordingForCurrentSlot()
         }
@@ -308,7 +314,7 @@ extension OverlayMapperSection {
         let isSelected = row.kind == selectedBehaviorKind
         return HStack(spacing: 8) {
             Button {
-                selectBehavior(row.kind)
+                chooseBehavior(row.kind)
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: row.kind.icon)

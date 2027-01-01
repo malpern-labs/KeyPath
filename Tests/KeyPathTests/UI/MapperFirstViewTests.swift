@@ -452,7 +452,56 @@ final class MapperFirstViewTests: KeyPathTestCase {
         }
     }
 
-    /// Every way of starting, while every other is under way: the first is kept, and the second listens.
+    /// What was typed is saved before the next recording listens, whichever comes next.
+    func testStartingAnotherRecordingKeepsWhatWasTyped() async throws {
+        let next: [(String, (MapperViewModel) -> Void)] = [
+            ("shift", { $0.toggleShiftedOutputRecording() }), ("hold", { $0.startHoldCapture() }),
+            ("double tap", { $0.toggleMultiTapRecording(for: 2) }), ("input", { $0.toggleInputRecording() })
+        ]
+        try await withBridge {
+            for (name, begin) in next {
+                try await start(with: [])
+                let (vm, _) = mapper(3, "f")
+                let capture = KeyboardCapture()
+                vm.keyboardCapture = capture
+                vm.toggleOutputRecording()
+                capture.processKeyPress(press("b", 11))
+                try await settle { vm.outputSequence?.keys.first?.baseKey == "b" }
+                begin(vm)
+                await drain(vm)
+                XCTAssertEqual(actions("f"), [.keystroke(key: "b")], name)
+                vm.cancelRecordings()
+            }
+        }
+    }
+
+    /// The reason a recording was not saved outlives the next recording's prompt, and is given to whoever moves on.
+    func testWhyARecordingWasNotSavedStaysWhenTheNextBegins() async throws {
+        func typed() async throws -> MapperViewModel {
+            let vm = MapperViewModel()
+            vm.setInputFromKeyClick(keyCode: 3, inputLabel: "f", outputLabel: "f")
+            let capture = KeyboardCapture()
+            vm.keyboardCapture = capture
+            vm.toggleOutputRecording()
+            capture.processKeyPress(press("b", 11))
+            try await settle { vm.outputSequence?.keys.first?.baseKey == "b" }
+            return vm
+        }
+        // Nothing to save with, so the save is refused.
+        let next = try await typed()
+        next.toggleShiftedOutputRecording()
+        XCTAssertTrue(next.isRecordingShiftedOutput && next.statusIsError && next.statusMessage != nil)
+        next.cancelRecordings()
+        XCTAssertTrue(next.statusIsError && next.statusMessage != nil)
+
+        let moved = try await typed()
+        let refusal = moved.endRecordings()
+        XCTAssertNotNil(refusal)
+        XCTAssertEqual(refusal, moved.statusMessage)
+        XCTAssertNil(moved.endRecordings(), "said once")
+    }
+
+    /// Every way of starting, while every other is under way: only the second is on, and it listens.
     func testStartingARecordingEndsTheOneBeforeIt() {
         typealias Start = (name: String, start: (MapperViewModel) -> Void, isOn: (MapperViewModel) -> Bool)
         let starts: [Start] = [

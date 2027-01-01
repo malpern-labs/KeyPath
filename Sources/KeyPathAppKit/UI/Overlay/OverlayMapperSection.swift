@@ -328,10 +328,16 @@ struct OverlayMapperSection: View {
         }
     }
 
-    /// The one way to choose which part of the key to edit. What is being recorded belongs to the part it was begun on.
+    /// A person chose another part of the key, so what was said about the last one goes.
+    func choose(_ slot: BehaviorSlot, taps: Int = 1) {
+        if slot != selectedBehaviorSlot || taps != selectedTapCount { viewModel.dismissStatus() }
+        select(slot, taps: taps)
+    }
+
+    /// The one way to change which part of the key is edited. What is being recorded belongs to the part it was begun on.
+    /// The editor also moves by itself, when a row comes or goes, and that leaves what a save just said on screen.
     func select(_ slot: BehaviorSlot, taps: Int = 1) {
         guard slot != selectedBehaviorSlot || taps != selectedTapCount else { return }
-        viewModel.statusMessage = nil
         viewModel.endRecordings()
         selectedBehaviorSlot = slot
         selectedTapCount = taps
@@ -364,11 +370,11 @@ struct OverlayMapperSection: View {
             appConditionPopover
         }
         .confirmationDialog("How many taps?", isPresented: $showTapCountPicker) {
-            Button("Single Tap") { select(.tap, taps: 1) }
+            Button("Single Tap") { choose(.tap, taps: 1) }
                 .accessibilityIdentifier("overlay-mapper-single-tap")
-            Button("Double Tap") { select(.tap, taps: 2) }
+            Button("Double Tap") { choose(.tap, taps: 2) }
                 .accessibilityIdentifier("overlay-mapper-double-tap")
-            Button("Triple Tap") { select(.tap, taps: 3) }
+            Button("Triple Tap") { choose(.tap, taps: 3) }
                 .accessibilityIdentifier("overlay-mapper-triple-tap")
             Button("Cancel", role: .cancel) {}
                 .accessibilityIdentifier("overlay-mapper-tap-count-cancel")
@@ -414,7 +420,8 @@ struct OverlayMapperSection: View {
             VStack(spacing: 0) {
                 // Behavior section
                 behaviorSectionHeader
-                ForEach(BehaviorSlot.allCases) { slot in
+                // No part of this editor chooses a combo's other keys, so it can change a combo but not make one.
+                ForEach(BehaviorSlot.allCases.filter { $0 != .combo || configuredBehaviorSlots.contains(.combo) }) { slot in
                     behaviorSlotOption(for: slot)
                 }
                 PopoverListDivider()

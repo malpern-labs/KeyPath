@@ -400,7 +400,10 @@ class MapperViewModel {
     }
 
     func toggleHoldRecording() {
-        if isRecordingHold { return endRecordings() }
+        if isRecordingHold {
+            endRecordings()
+            return
+        }
         guard !advancedBehavior.checkHoldConflict() else {
             let hasMultiTap = !doubleTapAction.isEmpty || tapDanceSteps.contains { !$0.action.isEmpty }
             return refuseToRecord(hasMultiTap ? Self.holdOrMultiTapRefusal
@@ -411,7 +414,10 @@ class MapperViewModel {
 
     func toggleMultiTapRecording(for count: Int) {
         guard count >= 2 else { return }
-        if isRecordingMultiTap(for: count) { return endRecordings() }
+        if isRecordingMultiTap(for: count) {
+            endRecordings()
+            return
+        }
         guard holdAction.isEmpty else { return refuseToRecord(Self.holdOrMultiTapRefusal) }
         startMultiTapCapture(for: count)
     }
@@ -423,11 +429,15 @@ class MapperViewModel {
     }
 
     func toggleComboOutputRecording() {
-        if isRecordingComboOutput { return endRecordings() }
+        if isRecordingComboOutput {
+            endRecordings()
+            return
+        }
         begin(.comboOutput)
         recordOneKey(onCancel: { $0.cancelRecordings() }, onKey: { mapper, key in
             guard mapper.finish(.comboOutput) else { return }
             mapper.comboOutput = key
+            mapper.saveAddedBehavior()
         })
     }
 }
