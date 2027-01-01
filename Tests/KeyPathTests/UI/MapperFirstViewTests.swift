@@ -296,6 +296,7 @@ final class MapperFirstViewTests: KeyPathTestCase {
                 ("another key", { vm, _ in vm.setInputFromKeyClick(keyCode: 5, inputLabel: "g", outputLabel: "g") }),
                 ("another layer", { vm, _ in vm.setLayer("nav") }),
                 ("closing", { vm, _ in vm.stopKeyCapture() }),
+                ("another app", { _, capture in capture.onLeave?() }),
             ]
             for (name, end) in endings {
                 let (vm, capture) = mapper(3, "f")
@@ -384,6 +385,37 @@ final class MapperFirstViewTests: KeyPathTestCase {
                 XCTAssertFalse(vm.isRecordingOutput || vm.isRecordingMacro || vm.advancedBehavior.isAnyRecording, name)
                 XCTAssertEqual(vm.outputLabel, before, name)
                 await vm.autosave?.value
+                XCTAssertTrue(manager.customRules.isEmpty, name)
+            }
+        }
+    }
+
+    /// The recorder takes keys from every app, so each recording that uses it ends with the visit to KeyPath.
+    func testEveryRecordingEndsWhenAnotherAppIsUsed() async throws {
+        try await withBridge {
+            let recordings: [(String, (MapperViewModel) -> Void)] = [
+                ("first view", { self.ask(.key, "f", $0) }),
+                ("input", { $0.toggleInputRecording() }),
+                ("output", { $0.toggleOutputRecording() }),
+                ("double tap", { $0.toggleMultiTapRecording(for: 2) }),
+                ("macro", { $0.toggleMacroRecording() })
+            ]
+            for (name, record) in recordings {
+                try await start(with: [])
+                let (vm, _) = mapper(3, "f")
+                let capture = KeyboardCapture()
+                vm.keyboardCapture = capture
+                let before = vm.outputLabel
+                record(vm)
+                XCTAssertTrue(capture.isCapturing && vm.isRecordingAnything, name)
+
+                capture.appCameForward(1)
+                XCTAssertFalse(capture.isCapturing, name)
+                XCTAssertFalse(vm.isRecordingAnything, name)
+                XCTAssertEqual(vm.outputLabel, before, name)
+
+                capture.processKeyPress(press("b", 11))
+                await drain(vm)
                 XCTAssertTrue(manager.customRules.isEmpty, name)
             }
         }

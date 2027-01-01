@@ -492,6 +492,7 @@ extension MapperViewModel {
     }
 
     /// The one capture every recording uses. If it cannot start, whatever was recording ends and says why.
+    /// If the person goes to another app, it ends as it does when they choose another key.
     func recorder() -> KeyboardCapture {
         let capture = keyboardCapture ?? KeyboardCapture()
         keyboardCapture = capture
@@ -501,6 +502,7 @@ extension MapperViewModel {
                 self?.refuse(reason)
             }
         }
+        capture.onLeave = { [weak self] in self?.stopKeyCapture() }
         return capture
     }
 
