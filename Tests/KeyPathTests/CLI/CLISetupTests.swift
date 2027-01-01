@@ -216,6 +216,11 @@ final class CLISetupTests: XCTestCase {
             try PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": "com.keypath.KeyPath"], format: .xml, options: 0)
                 .write(to: contents.appendingPathComponent("Info.plist"))
             try files.copyItem(at: products.appendingPathComponent("keypath-cli"), to: contents.appendingPathComponent("MacOS/keypath-cli"))
+            // The program looks beside itself. macOS drops DYLD_FRAMEWORK_PATH when a system shell starts it.
+            try files.createSymbolicLink(
+                at: contents.appendingPathComponent("MacOS/Sparkle.framework"),
+                withDestinationURL: products.appendingPathComponent("Sparkle.framework")
+            )
             let engine = try XCTUnwrap(ProcessInfo.processInfo.environment["KEYPATH_SESSION_TEST_BRIDGE_PATH"], "Run through Scripts/run-tests-safe.sh")
             try files.copyItem(atPath: engine, toPath: contents.appendingPathComponent("Library/KeyPath/libkeypath_kanata_host_bridge.dylib").path)
             try files.copyItem(atPath: SimulatorFixture.requirePath(), toPath: contents.appendingPathComponent("Library/KeyPath/kanata-simulator").path)
@@ -270,7 +275,7 @@ final class CLISetupTests: XCTestCase {
             process.arguments = arguments
             // The real user's home, settings and app must stay out of reach.
             process.environment = ["HOME": home.path, "CFFIXED_USER_HOME": home.path, "PATH": "\(root.path)/KeyPath.app/Contents/MacOS:/usr/bin:/bin",
-                                   "TMPDIR": root.path, "DYLD_FRAMEWORK_PATH": products.path]
+                                   "TMPDIR": root.path]
             let pipe = Pipe()
             process.standardOutput = pipe
             process.standardError = pipe
