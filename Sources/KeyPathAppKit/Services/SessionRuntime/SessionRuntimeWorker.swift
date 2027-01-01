@@ -31,6 +31,7 @@ public final class SessionRuntimeWorker {
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
     private var timer: Timer?
+    private var pace = SessionTickPace()
     private var outputDrain = SessionOutputDrain()
     private let latency = SessionWorkerLatency()
     private var signals: [DispatchSourceSignal] = []
@@ -438,7 +439,7 @@ public final class SessionRuntimeWorker {
         #endif
 
         attribution = KeyboardAttributionMonitor.startIfEnabled()
-        timer = Timer(timeInterval: 0.005, repeats: true) { [weak self] _ in
+        timer = Timer(timeInterval: SessionTickPace.busyInterval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
         RunLoop.main.add(timer!, forMode: .common)
@@ -690,6 +691,8 @@ public final class SessionRuntimeWorker {
         }
         inputCount += 1
         lastEngineInputNanos = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+        // Its output must not wait for the next slow tick.
+        if pace.noteActivity(now: lastEngineInputNanos) { scheduleTick(after: SessionTickPace.busyInterval) }
         return true
     }
 
@@ -742,10 +745,15 @@ public final class SessionRuntimeWorker {
         return true
     }
 
+    private func scheduleTick(after interval: TimeInterval) {
+        timer?.fireDate = Date(timeIntervalSinceNow: interval)
+    }
+
     private func tick() {
         guard !finished else { return }
         latency.begin(.tick)
         defer { latency.end(.tick) }
+        let outputsBefore = outputCount
         guard latency.measure(.idleCheck, { environmentObserver?.checkWhileIdle() == true }) else {
             finish(.failed, reason: "environment-observer-unavailable")
         }
@@ -849,6 +857,11 @@ public final class SessionRuntimeWorker {
             }
         }
         // Yield to the tap. Only an empty read on a later tick can retire replay debt.
+        let now = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+        if outputCount != outputsBefore { _ = pace.noteActivity(now: now) }
+        if let interval = pace.slowInterval(now: now, isQuiet: {
+            !nativeIdentity.expectsReplays && runtime.isEngineIdle
+        }) { scheduleTick(after: interval) }
     }
 
     /// How long an arrival waits to be attributed. Long enough for a keyboard

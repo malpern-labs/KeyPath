@@ -127,7 +127,7 @@ final class SessionRuntimeEnvironmentObserver {
         return true
     }
 
-    /// For the timer, which runs 200 times a second whether or not anyone types.
+    /// For the timer, which runs 200 times a second while keys are in play.
     /// Asking for the console is a round trip to another process, and was most of
     /// the worker's idle CPU. The change notices are still read every time, and
     /// input and output still use `check()`.
