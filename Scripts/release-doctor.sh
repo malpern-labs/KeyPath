@@ -6,6 +6,7 @@ PROJECT_DIR=$(cd "$SCRIPT_DIR/.." >/dev/null && pwd)
 source "$SCRIPT_DIR/lib/xcode.sh"
 source "$SCRIPT_DIR/lib/signing.sh"
 source "$SCRIPT_DIR/lib/sparkle.sh"
+source "$SCRIPT_DIR/lib/worktree.sh"
 export KEYPATH_PROJECT_DIR="$PROJECT_DIR"
 keypath_use_selected_xcode
 
@@ -110,19 +111,6 @@ notarytool() {
     xcrun notarytool "$@"
 }
 
-find_worktree_for_branch() {
-    local branch_name=$1
-    git worktree list --porcelain | awk -v target="refs/heads/${branch_name}" '
-        /^worktree / { path=substr($0, 10) }
-        /^branch / {
-            if ($2 == target) {
-                print path
-                exit
-            }
-        }
-    '
-}
-
 cd "$PROJECT_DIR"
 
 print_section "Release Doctor"
@@ -204,7 +192,7 @@ if [[ -n "$(git status --porcelain --untracked-files=normal)" ]]; then
     warn "Working tree has untracked files"
 fi
 
-master_worktree=$(find_worktree_for_branch master)
+master_worktree=$(kp_worktree_for_branch master)
 if [[ -n "$master_worktree" ]]; then
     if [[ "$master_worktree" != "$PROJECT_DIR" ]]; then
         warn "master is checked out in another worktree: $master_worktree"
@@ -322,7 +310,7 @@ fi
 if [[ "$effective_skip_website" == "1" ]]; then
     pass "Website publish checks skipped (SKIP_WEBSITE=1)"
 else
-    ghpages_dir=$(find_worktree_for_branch gh-pages)
+    ghpages_dir=$(kp_worktree_for_branch gh-pages)
     if [[ -n "$ghpages_dir" && ( -d "$ghpages_dir/.git" || -f "$ghpages_dir/.git" ) ]]; then
         pass "gh-pages worktree found: $ghpages_dir"
         if git -C "$ghpages_dir" diff --quiet && git -C "$ghpages_dir" diff --cached --quiet; then
