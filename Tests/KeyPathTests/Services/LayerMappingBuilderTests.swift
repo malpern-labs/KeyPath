@@ -420,6 +420,19 @@ struct LayerMappingBuilderTests {
         #expect(result[0]?.isTransparent == false)
     }
 
+    @Test("A remapped key shows its new key as the keyboard does, not Kanata's name for it")
+    func remapsShowKeyLabels() {
+        let outputs = [5: "bspc", 11: "spc", 16: "left", 4: "esc", 45: "z"] as [UInt16: String]
+        let result = LayerMappingBuilder.augmentWithPushMsgActions(
+            mapping: outputs.mapValues { _ in .mapped(displayLabel: "", outputKey: "", outputKeyCode: nil) },
+            customRules: outputs.map { CustomRule(input: KanataKeyCodeMap.overlayName(for: $0.key), action: .keystroke(key: $0.value)) },
+            ruleCollections: [],
+            currentLayerName: "base"
+        )
+
+        #expect(result.mapValues { $0.displayLabel } == [5: "⌫", 11: "⎵", 16: "←", 4: "⎋", 45: "Z"])
+    }
+
     @Test("Base Shift labels reach another layer only where a key falls through")
     func baseShiftLabelsOnAnotherLayer() {
         func rule(_ input: String, _ action: KeyAction, _ layer: RuleCollectionLayer = .base) -> CustomRule {

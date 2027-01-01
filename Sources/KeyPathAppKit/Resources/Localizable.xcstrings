@@ -31897,6 +31897,7 @@
       }
     },
     "Remap undone" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -41934,6 +41935,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最後の移動を取り消す"
+          }
+        }
+      }
+    },
+    "Undone" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取り消しました"
           }
         }
       }

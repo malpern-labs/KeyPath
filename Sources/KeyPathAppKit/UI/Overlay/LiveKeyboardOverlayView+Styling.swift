@@ -137,7 +137,7 @@ extension LiveKeyboardOverlayView {
                             runtime.refreshRuleMappings()
                             mapper?.lastSavedRuleID = nil
                             mapper?.reloadStoredBehavior(kanataManager: runtime)
-                            mapper?.showTransientStatus(String(localized: "Remap undone"))
+                            mapper?.showTransientStatus(String(localized: "Undone"))
                         } else {
                             mapper?.statusMessage = String(localized: "Could not undo the remap. Your current rules were kept.")
                             mapper?.statusIsError = true

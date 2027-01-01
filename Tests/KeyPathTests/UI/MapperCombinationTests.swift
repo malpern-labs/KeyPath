@@ -224,7 +224,7 @@ final class MapperCombinationTests: KeyPathTestCase {
                 refresh()
                 XCTAssertTrue(vm.isPracticing && vm.statusUndo != nil, "\(place): practice keeps Undo in reach")
                 XCTAssertEqual(fixture.config, configBeforePractice, place)
-                vm.showTransientStatus("Remap undone")
+                vm.showTransientStatus("Undone")
                 XCTAssertFalse(vm.statusWaitsForAnswer, "\(place): a newer message must not offer to undo")
                 XCTAssertNil(vm.tryIt, "\(place): a newer message ends practice")
 

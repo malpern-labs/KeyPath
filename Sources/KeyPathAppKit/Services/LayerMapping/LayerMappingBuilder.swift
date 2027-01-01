@@ -128,7 +128,7 @@ enum LayerMappingBuilder {
 
     private static func appOverrideLabel(_ output: String) -> String {
         let trimmed = output.trimmingCharacters(in: .whitespaces)
-        guard trimmed.hasPrefix("(") else { return trimmed.uppercased() }
+        guard trimmed.hasPrefix("(") else { return KeyDisplayFormatter.formatSequence(trimmed) }
         if trimmed.contains("macro") { return "⌘M" }
         if trimmed.contains("tap-hold") { return "⇥" }
         return "..."
@@ -174,9 +174,8 @@ enum LayerMappingBuilder {
                             collectionId: collection.id
                         )
                     } else if let outputKeyCode = KanataKeyCodeMap.keyCode(for: outputKey) {
-                        let displayLabel = outputKey.count == 1 ? outputKey.uppercased() : outputKey.capitalized
                         actionByInput[input] = .mapped(
-                            displayLabel: displayLabel,
+                            displayLabel: KeyDisplayFormatter.formatSequence(outputKey),
                             outputKey: outputKey,
                             outputKeyCode: outputKeyCode,
                             collectionId: collection.id
@@ -240,9 +239,8 @@ enum LayerMappingBuilder {
                         description: systemAction.name
                     )
                 } else if let outputKeyCode = KanataKeyCodeMap.keyCode(for: outputKey) {
-                    let displayLabel = outputKey.count == 1 ? outputKey.uppercased() : outputKey.capitalized
                     actionByInput[input] = .mapped(
-                        displayLabel: displayLabel,
+                        displayLabel: KeyDisplayFormatter.formatSequence(outputKey),
                         outputKey: outputKey,
                         outputKeyCode: outputKeyCode
                     )
