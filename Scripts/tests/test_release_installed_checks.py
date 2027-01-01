@@ -10,10 +10,12 @@ from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 TYPED = "✅ Checked with real key presses: 8 steps"
+LEASE = "cbx_0123456789ab"
 
 
 class ReleaseInstalledCheckTests(unittest.TestCase):
-    def run_script(self, lines=(TYPED,), check_exit=0, installed_cli="cli", version=None):
+    def run_script(self, lines=(TYPED,), check_exit=0, installed_cli="cli", version=None,
+                   lease=None, virtual=("", 0)):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             scripts = root / "Scripts"
@@ -33,9 +35,14 @@ class ReleaseInstalledCheckTests(unittest.TestCase):
                 + "".join(f"echo '{line}'\n" for line in lines)
                 + f"exit {check_exit}\n")
             check.chmod(0o755)
+            (scripts / "lab").mkdir()
+            typing = scripts / "lab" / "virtual-typing-check.py"
+            typing.write_text(f"#!/bin/bash\necho \"$*\"\necho '{virtual[0]}'\nexit {virtual[1]}\n")
+            typing.chmod(0o755)
+            environment = {"PATH": "/usr/bin:/bin", **({"KEYPATH_TYPING_LEASE": lease} if lease else {})}
             result = subprocess.run(
                 ["bash", str(scripts / "release-installed-checks.sh"), str(root / "built"), str(root / "installed")],
-                capture_output=True, text=True, timeout=30, env={"PATH": "/usr/bin:/bin"})
+                capture_output=True, text=True, timeout=30, env=environment)
             seen = (root / "seen").read_text().strip() if (root / "seen").exists() else None
             return result, seen, root
 
@@ -60,15 +67,26 @@ class ReleaseInstalledCheckTests(unittest.TestCase):
                 # Another build is never typed on: its result would be taken for this one's.
                 self.assertEqual(seen is None, installed_cli != "cli")
 
-    def test_only_1_7_0_may_go_out_without_typing(self):
+    def test_a_virtual_mac_can_stand_in_for_the_test_keyboard(self):
         other = "✅ Your rules are back and remapping is running (0s)"
-        for version, check_exit, passes in (("1.7.0", 0, True), ("1.7.0", 1, False), ("1.7.1", 0, False), ("1.8.0", 0, False)):
-            with self.subTest(version=version, check_exit=check_exit):
-                result, seen, root = self.run_script((other,), check_exit, version=version)
+        typed = "✅ Checked with virtual key presses: 1100 letters, none lost"
+        for check_exit, virtual, virtual_exit, passes in (
+                (0, typed, 0, True), (1, typed, 0, False), (0, typed, 1, False), (0, "✅ The lease is ready (0s)", 0, False)):
+            with self.subTest(check_exit=check_exit, virtual=virtual, virtual_exit=virtual_exit):
+                result, seen, root = self.run_script((other,), check_exit, lease=LEASE, virtual=(virtual, virtual_exit))
                 self.assertEqual(result.returncode == 0, passes, result.stderr)
-                self.assertEqual("--typing" in seen, version != "1.7.0")
+                self.assertNotIn("--typing", seen)
                 if passes:
-                    self.assertIn("Nobody typed on it", result.stdout)
+                    self.assertIn("No physical keyboard was used", result.stdout)
+                    # It types on the build being released, not on whatever the virtual Mac had.
+                    self.assertIn(f"--app {root}/built --lease {LEASE}", result.stdout)
+
+    def test_no_version_may_go_out_untyped(self):
+        other = "✅ Your rules are back and remapping is running (0s)"
+        for version in ("1.7.0", "1.8.0"):
+            result, seen, _ = self.run_script((other,), 0, version=version)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("--typing", seen)
 
     def test_release_tries_the_build_before_it_publishes_anything(self):
         text = (SCRIPTS / "release.sh").read_text()
