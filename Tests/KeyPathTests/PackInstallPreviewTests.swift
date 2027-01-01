@@ -503,6 +503,18 @@ final class PackInstallPreviewTests: KeyPathTestCase {
         XCTAssertFalse(preview.requiresConfirmation, "\(preview.items)")
     }
 
+    /// A system pack owns other packs' rules until it is removed, even with its own rules off.
+    func testASystemPackWithItsRulesOffStillConflicts() async throws {
+        var nav = try XCTUnwrap(RuleCollectionCatalog().defaultCollections().first { $0.id == PackRegistry.vallackSystem.associatedCollectionID })
+        nav.isEnabled = false
+        try await manager.ruleCollectionStore.saveCollections([nav])
+        manager.ruleCollections = [nav]
+        try await tracker.upsert(InstalledPackRecord(packID: PackRegistry.vallackSystem.id, version: "1", installedAt: Date()))
+        let preview = await PackInstaller.testInstaller().admissionPreview(for: PackRegistry.homeRowArrows, manager: manager,
+                                                                           installedPackTracker: tracker, profile: allowAll)
+        XCTAssertEqual(preview.removeOptions.map(\.packID), [PackRegistry.vallackSystem.id])
+    }
+
     func testHomeRowSwitchKeepsIndependentConflict() async throws {
         let installer = PackInstaller.testInstaller()
         let arrows = PackRegistry.homeRowArrows

@@ -774,6 +774,13 @@ public final class PackInstaller {
     /// KindaVim app requirement in `Pack.requires`; both reach the user through
     /// `admissionPreview`. What remains: the retired KindaVim rule collection,
     /// preserved on disk for upgraders, must not be enabled alongside the pack.
+    /// The packs that are on. A system pack counts while it has a record: it owns other
+    /// packs' rules until it is removed, even with its own rules off.
+    private func packsThatCanClash(_ tracker: InstalledPackTracker) async -> Set<String> {
+        let recorded = await tracker.allInstalled().map(\.packID)
+        return await tracker.packsOn().union(recorded.filter { PackRegistry.pack(id: $0)?.isSystemPack == true })
+    }
+
     private func enforcePreInstallGates(
         for pack: Pack,
         manager: RuleCollectionsManager,
@@ -786,7 +793,7 @@ public final class PackInstaller {
             throw InstallError.mutuallyExclusive(conflicts: [(id: RuleCollectionIdentifier.kindaVim.uuidString, name: String(localized: "Legacy KindaVim rules"))])
         }
         // Unchecked installs keep the old behaviour: conflicts first, then the app.
-        let installed = await installedPackTracker.packsOn()
+        let installed = await packsThatCanClash(installedPackTracker)
         let conflicts = PackDependencyChecker.conflicts(for: pack.id, installedPackIDs: installed.subtracting(ignoringPacks))
         if !conflicts.isEmpty {
             throw InstallError.mutuallyExclusive(conflicts: conflicts.map {
@@ -824,7 +831,7 @@ public final class PackInstaller {
         var collections = projected.filter { !manager.isNeovimAppScopedReference($0) }
         let ownCollectionIDs = Set(pack.managedCollectionIDs)
         let inactivePackIDs = ignoringPacks.union(packsDisabledOnInstall(of: pack)).union(removingPacks)
-        var installed = await installedPackTracker.packsOn().subtracting(inactivePackIDs)
+        var installed = await packsThatCanClash(installedPackTracker).subtracting(inactivePackIDs)
         let removedCollections = removingPacks.compactMap { PackRegistry.pack(id: $0)?.associatedCollectionID }
         var disabling = ignoringCollections.union(removedCollections)
         var replacement: PackInstallPreview.Replacement?
