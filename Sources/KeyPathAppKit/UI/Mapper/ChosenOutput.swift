@@ -123,7 +123,7 @@ extension MapperViewModel {
         clearShiftedOutput()
         AppLogger.shared.pressedKey("🎯 [MapperViewModel] Chose an action: \(chosen.label)")
         guard let kanataManager, inputSequence != nil else { return }
-        autosave = Task { await saveChosenAction(kanataManager: kanataManager) }
+        autosave = Task.immediate { await saveChosenAction(kanataManager: kanataManager) }
     }
 
     /// The saved action of a key as the keyboard describes it.

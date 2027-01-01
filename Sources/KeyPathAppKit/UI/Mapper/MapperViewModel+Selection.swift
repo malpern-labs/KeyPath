@@ -166,22 +166,43 @@ extension MapperViewModel {
     /// The one way to change which app a rule is for. Shows what is saved for that app, or for every
     /// app, and keeps nothing that was on screen for the other.
     func limit(to app: AppConditionInfo?) {
-        showSavedForEveryApp()
-        selectedAppCondition = app
-        guard let app else { return }
-        // An app's rule only replaces the key. Hold and Shift belong to the rule for every app.
-        advancedBehavior.reset()
-        clearShiftedOutput()
-        guard layerFromString(currentLayer) == .base, let key = currentInputKanataString() else { return }
+        // What was being recorded is saved for the app it was recorded for.
+        if isRecordingAnything {
+            stopRecording()
+            if advancedBehavior.isAnyRecording { stopAllRecording() }
+        }
+        show(savedFor: app)
+        let key = currentInputKanataString()
         let shown = outputLabel
         appRuleLoad = Task {
+            if isSaving {
+                await autosave?.value
+                guard isShowing(app, key: key, output: shown) else { return }
+                show(savedFor: app)
+            }
+            guard let app, let key, layerFromString(currentLayer) == .base else { return }
+            let shown = outputLabel
             let apps = await appKeymapStore.getAppsWithMapping(forInputKey: key)
-            guard selectedAppCondition?.bundleIdentifier == app.bundleIdentifier, currentInputKanataString() == key,
-                  outputLabel == shown, !isSaving, !isRecordingOutput,
+            guard isShowing(app, key: key, output: shown),
                   let rule = apps.first(where: { $0.mapping.bundleIdentifier == app.bundleIdentifier })?.overrides.first(where: { $0.isForKey(key) })
             else { return }
             show(rule.action)
         }
+    }
+
+    /// Whether the editor is still where it was, with nothing recorded or chosen since.
+    func isShowing(_ app: AppConditionInfo?, key: String?, output: String) -> Bool {
+        selectedAppCondition?.bundleIdentifier == app?.bundleIdentifier && currentInputKanataString() == key
+            && outputLabel == output && !isSaving && !isRecordingAnything
+    }
+
+    private func show(savedFor app: AppConditionInfo?) {
+        showSavedForEveryApp()
+        selectedAppCondition = app
+        guard app != nil else { return }
+        // An app's rule only replaces the key. Hold and Shift belong to the rule for every app.
+        advancedBehavior.reset()
+        clearShiftedOutput()
     }
 
     /// Show what this key does in every app, by the saved rules and packs.
@@ -191,7 +212,10 @@ extension MapperViewModel {
         let rules = kanataManager.rulesManager
         let answer = SavedRules(collections: rules.ruleCollections, customRules: rules.customRules)
             .answer(for: key, layer: layerFromString(currentLayer))
+        let input = (label: inputLabel, sequence: inputSequence)
         setInputFromKeyClick(keyCode: inputKeyCode, inputLabel: key, outputLabel: key)
+        // A combination stays as it was recorded.
+        if inputKeyCode == nil { (inputLabel, inputSequence) = input }
         if let tap = answer?.parts.first(where: { $0.trigger == .tap })?.action { show(tap) }
         reloadStoredBehavior(kanataManager: kanataManager)
         if case .collection = answer?.source { showPack(answer) }

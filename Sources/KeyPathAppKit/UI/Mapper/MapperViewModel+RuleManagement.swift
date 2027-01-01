@@ -300,9 +300,10 @@ extension MapperViewModel {
             refuse(reason)
             return true
         }
+        let shown = outputLabel
         removal = Task {
             guard let removed = await removeAppSpecificMapping(inputKey: input, appCondition: app),
-                  selectedAppCondition?.bundleIdentifier == app.bundleIdentifier, currentInputKanataString() == input
+                  isShowing(app, key: input, output: shown)
             else { return }
             limit(to: app)
             statusMessage = removed

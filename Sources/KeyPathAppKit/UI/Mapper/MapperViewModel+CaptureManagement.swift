@@ -313,7 +313,9 @@ extension MapperViewModel {
                     viewModel.inputLabel = sequence.displayString
                     // Store first key's keyCode for overlay-style rendering
                     // Guard against negative keyCodes (e.g., -1 for modifier-only keys or unknown keys)
-                    if let firstKey = sequence.keys.first,
+                    // A combination or a sequence is not one key, so it has no key code.
+                    viewModel.inputKeyCode = nil
+                    if sequence.keys.count == 1, let firstKey = sequence.keys.first, firstKey.modifiers.isEmpty,
                        firstKey.keyCode >= 0,
                        firstKey.keyCode <= Int64(UInt16.max)
                     {
@@ -459,10 +461,13 @@ extension MapperViewModel {
 
         // Stop recording but keep the captured sequence
         keyboardCapture?.stopCapture()
+        let wasRecordingInput = isRecordingInput
         isRecordingInput = false
         isRecordingOutput = false
         isRecordingShiftedOutput = false
         statusMessage = nil
+        // Naming a key changes nothing. Show what it does now.
+        if wasRecordingInput { return limit(to: selectedAppCondition) }
 
         AppLogger.shared.log("🎯 [MapperViewModel] finalizeCapture: canSave=\(canSave) selectedApp=\(selectedApp?.name ?? "nil") hasInput=\(inputSequence != nil)")
         AppLogger.shared.pressedKey("🎯 [MapperViewModel] finalizeCapture: inputSeq=\(inputSequence?.displayString ?? "nil")")
@@ -484,7 +489,8 @@ extension MapperViewModel {
             statusIsError = true
             return
         }
-        autosave = Task {
+        // Reads the editor now: the key, app or layer may change before a plain Task would start.
+        autosave = Task.immediate {
             if output.action != nil {
                 await saveChosenAction(kanataManager: manager)
             } else {
@@ -500,6 +506,7 @@ extension MapperViewModel {
         finalizeTimer = nil
         keyboardCapture?.stopCapture()
 
+        let capturedInput = isRecordingInput && inputSequence != nil
         let wasRecordingOutput = isRecordingOutput
         let wasRecordingShiftedOutput = isRecordingShiftedOutput
         let wasRecordingMacro = isRecordingMacro
@@ -547,6 +554,7 @@ extension MapperViewModel {
         }
 
         statusMessage = nil
+        if capturedInput { limit(to: selectedAppCondition) }
         if capturedOutput, !replacingOutput { autosaveCapturedMapping() }
     }
 

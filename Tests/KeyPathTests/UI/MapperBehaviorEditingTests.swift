@@ -487,6 +487,92 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
         }
     }
 
+    /// A recording ended by choosing something else is saved for the key and app it was made for.
+    func testARecordingIsSavedWhereItWasMade() async throws {
+        try await withBridge {
+            let store = appStore()
+            let vm = safari(store)
+            let app = try XCTUnwrap(vm.selectedAppCondition)
+            vm.choose(.url("https://example.com"))
+            await vm.autosave?.value
+
+            let leave: [(MapperViewModel) -> Void] = [
+                { $0.limit(to: app) },
+                { $0.setInputFromKeyClick(keyCode: 5, inputLabel: "g", outputLabel: "g") },
+                { $0.stopKeyCapture(); $0.setLayer("nav") },
+            ]
+            for (key, leave) in zip(["tab", "ret", "spc"], leave) {
+                vm.setLayer("base")
+                vm.setInputFromKeyClick(keyCode: 3, inputLabel: "f", outputLabel: "f")
+                vm.isRecordingOutput = true
+                vm.outputSequence = MapperViewModel.sequence(of: key)
+                leave(vm)
+                await vm.autosave?.value
+                await vm.appRuleLoad?.value
+                XCTAssertEqual(rules.map(\.input), ["f"])
+                XCTAssertEqual(rules.first?.action, .keystroke(key: key))
+                XCTAssertEqual(rules.first?.targetLayer, .base)
+            }
+            let saved = await store.loadKeymaps()
+            XCTAssertEqual(saved.first?.overrides.map(\.action), [.openURL("https://example.com")])
+        }
+    }
+
+    func testRecordingAKeyToChangeShowsWhatIsSavedAndSavesNothing() async throws {
+        try await withBridge {
+            let hold = MappingBehavior.dualRole(DualRoleBehavior(tapAction: .keystroke(key: "esc"), holdAction: .keystroke(key: "lctl")))
+            _ = await coordinator.saveCustomRule(CustomRule(input: "f", action: .keystroke(key: "esc"), behavior: hold))
+            let store = appStore()
+            let vm = safari(store)
+            let app = try XCTUnwrap(vm.selectedAppCondition)
+            vm.choose(.url("https://example.com"))
+            await vm.autosave?.value
+            let before = rules
+
+            for finish in [{ $0.finalizeCapture() }, { $0.stopRecording() }] as [(MapperViewModel) -> Void] {
+                for condition in [app, nil] {
+                    vm.setInputFromKeyClick(keyCode: 5, inputLabel: "g", outputLabel: "g")
+                    vm.limit(to: condition)
+                    await vm.appRuleLoad?.value
+                    vm.isRecordingInput = true
+                    vm.inputSequence = MapperViewModel.sequence(of: "f")
+                    vm.inputKeyCode = 3
+                    finish(vm)
+                    await vm.autosave?.value
+                    await vm.appRuleLoad?.value
+                    XCTAssertEqual(vm.output.action, condition == nil ? nil : .openURL("https://example.com"))
+                    XCTAssertEqual(vm.holdAction, condition == nil ? "lctl" : "")
+                }
+            }
+            XCTAssertEqual(rules, before)
+            let saved = await store.loadKeymaps()
+            XCTAssertEqual(saved.first?.overrides.map(\.action), [.openURL("https://example.com")])
+        }
+    }
+
+    func testARecordedCombinationSurvivesChoosingAnApp() {
+        let vm = mapper()
+        vm.inputSequence = KeySequence(keys: [KeyPress(baseKey: "k", modifiers: .command, keyCode: 40)], captureMode: .single)
+        vm.inputKeyCode = nil
+        let input = vm.currentInputKanataString()
+        vm.limit(to: AppConditionInfo(bundleIdentifier: "com.apple.Safari", displayName: "Safari", icon: NSImage()))
+        XCTAssertEqual(vm.currentInputKanataString(), input)
+        vm.limit(to: nil)
+        XCTAssertEqual(vm.currentInputKanataString(), input)
+    }
+
+    func testARecordingBegunWhileClearingGoesOn() async throws {
+        try await withBridge {
+            let vm = safari(appStore())
+            vm.choose(.url("https://example.com"))
+            await vm.autosave?.value
+            vm.clear()
+            vm.isRecordingOutput = true
+            await vm.removal?.value
+            XCTAssertTrue(vm.isRecordingOutput)
+        }
+    }
+
     func testATypedSequenceForAnAppReadsBackAsTheSameKeys() async throws {
         try await withBridge {
             let vm = safari(appStore())
