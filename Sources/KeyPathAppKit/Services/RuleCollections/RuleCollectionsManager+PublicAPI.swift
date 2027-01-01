@@ -150,8 +150,7 @@ extension RuleCollectionsManager {
         await withRuleMutation(failure: ()) { [self] permit in
             guard let snapshot = await recoverAndSnapshotRuleState(mutationPermit: permit) else { return }
             let leaderSnapshot = snapshotLeaderPreference()
-            ruleCollections = RuleCollectionDeduplicator.dedupe(collections)
-            dedupeRuleCollectionsInPlace()
+            ruleCollections = collections
             refreshLayerIndicatorState()
             let didReconcileLeader = reconcileLeaderKeyFromCollection()
             await commitRuleMutation(snapshot: snapshot, failureContext: "rule collections",
@@ -387,7 +386,6 @@ extension RuleCollectionsManager {
                 }
             }
 
-            dedupeRuleCollectionsInPlace()
             refreshLayerIndicatorState()
             _ = await commitRuleMutation(snapshot: snapshot, mutationPermit: permit)
         }
@@ -410,7 +408,6 @@ extension RuleCollectionsManager {
             } else {
                 ruleCollections.append(collection)
             }
-            dedupeRuleCollectionsInPlace()
             refreshLayerIndicatorState()
             return await commitRuleMutation(snapshot: snapshot, mutationPermit: permit)
         }
@@ -502,7 +499,6 @@ extension RuleCollectionsManager {
             if id == RuleCollectionIdentifier.leaderKey {
                 syncLeaderKeyPreference(key: output, enabled: true)
             }
-            dedupeRuleCollectionsInPlace()
             refreshLayerIndicatorState()
             await commitRuleMutation(snapshot: snapshot, failureContext: candidate.name,
                                      leaderPreferenceBefore: id == RuleCollectionIdentifier.leaderKey ? leaderSnapshot : nil,
@@ -675,15 +671,13 @@ extension RuleCollectionsManager {
     }
 
     /// Add launcher shortcuts from a Karabiner import.
-    /// - Returns: what the person should know went wrong, or nil if every shortcut was added.
-    func importLaunchers(_ shortcuts: [LauncherMapping]) async -> String? {
-        guard !shortcuts.isEmpty else { return nil }
-        guard let leftOut = await changeLauncher({ $0.addImported(shortcuts) }) else {
-            return String(localized: "Launcher mappings were not imported.")
-        }
-        guard !leftOut.isEmpty else { return nil }
+    /// - Returns: whether the import was saved, and which shortcuts it left out.
+    func importLaunchers(_ shortcuts: [LauncherMapping]) async -> (saved: Bool, notice: String?) {
+        guard !shortcuts.isEmpty else { return (true, nil) }
+        guard let leftOut = await changeLauncher({ $0.addImported(shortcuts) }) else { return (false, nil) }
+        guard !leftOut.isEmpty else { return (true, nil) }
         let names = leftOut.map { "\($0.key.uppercased()) (\($0.action.displayName))" }.formatted(.list(type: .and))
-        return String(localized: "These launcher keys are already used, so they were left as they are: \(names)")
+        return (true, String(localized: "These launcher keys are already used, so they were left as they are: \(names)"))
     }
 
     /// - Returns: what `edit` returned, or nil if the change was not saved.
@@ -809,7 +803,6 @@ extension RuleCollectionsManager {
             let leaderPreferenceSnapshot = snapshotLeaderPreference()
 
             syncLeaderKeyPreference(key: newKey, enabled: true)
-            dedupeRuleCollectionsInPlace()
             refreshLayerIndicatorState()
             await commitRuleMutation(snapshot: snapshot, failureContext: String(localized: "Leader Key"),
                                      leaderPreferenceBefore: leaderPreferenceSnapshot, mutationPermit: permit)

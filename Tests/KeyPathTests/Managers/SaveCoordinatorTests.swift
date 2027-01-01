@@ -521,7 +521,7 @@ final class SaveCoordinatorTests: KeyPathTestCase {
         }
         XCTAssertTrue(result.success)
         XCTAssertEqual(choices, 1)
-        XCTAssertEqual(manager.ruleCollections.first?.mappings.count, 1, "Keep the existing pre-save mapping deduplication")
+        XCTAssertEqual(manager.ruleCollections.first?.mappings, first.mappings, "Settling a clash deletes no rules")
         XCTAssertEqual(reloads, 1)
         XCTAssertEqual(manager.ruleCollections.first { $0.id == second.id }?.isEnabled, false)
         let stored = await manager.ruleCollectionStore.loadCollections()

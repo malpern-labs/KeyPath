@@ -31,7 +31,7 @@ extension RuleCollectionsManager {
             let loadResult = await storedCollectionsTask
             let storedCustomRules = await storedCustomRulesTask
 
-            ruleCollections = RuleCollectionDeduplicator.dedupe(loadResult.collections)
+            ruleCollections = loadResult.collections
             customRules = storedCustomRules
             AppLogger.shared.log("📊 [RuleCollectionsManager] bootstrap: loaded \(customRules.count) custom rules from store")
 
@@ -57,7 +57,6 @@ extension RuleCollectionsManager {
                 }
             }
 
-            dedupeRuleCollectionsInPlace()
             refreshLayerIndicatorState()
 
             let leaderSnapshot = snapshotLeaderPreference()

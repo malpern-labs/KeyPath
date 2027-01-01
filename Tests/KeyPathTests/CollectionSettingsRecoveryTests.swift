@@ -74,6 +74,58 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
         XCTAssertTrue(config.contains("layer_work_f16"))
     }
 
+    /// The Neovim reference shares Vim's keys and never reaches the config. Turning it on deleted most of it.
+    func testTurningOnNeovimKeepsEveryRuleOfBothCollections() async throws {
+        let ids = [RuleCollectionIdentifier.vimNavigation, RuleCollectionIdentifier.neovimTerminal]
+        let before = ids.map { id in manager.ruleCollections.first { $0.id == id }?.mappings ?? [] }
+        XCTAssertFalse(Set(before[0].map(\.input)).isDisjoint(with: before[1].map(\.input)))
+        for id in ids {
+            await manager.toggleCollection(id: id, isEnabled: true)
+        }
+        let saved = try await manager.ruleCollectionStore.loadForMutation()
+        for (id, mappings) in zip(ids, before) {
+            let collection = saved.first { $0.id == id }
+            XCTAssertEqual(collection?.isEnabled, true)
+            XCTAssertEqual(collection?.mappings, mappings)
+        }
+    }
+
+    /// The command line can save two collections that want one key. Opening KeyPath deleted
+    /// the second one's rule without a word.
+    func testAClashInTheSavedRulesIsReportedAndNothingIsDeleted() async throws {
+        let clashing = ["a", "b"].map {
+            RuleCollection(name: "Wants f17 \($0)", summary: "", category: .custom,
+                           mappings: [KeyMapping(input: "f17", action: .keystroke(key: $0))])
+        }
+        let stored = manager.ruleCollections + clashing
+        try await manager.ruleCollectionStore.saveCollections(stored)
+        var messages: [String] = []
+        manager.onError = { messages.append($0) }
+        await manager.toggleCollection(id: RuleCollectionIdentifier.vimNavigation, isEnabled: true)
+        let after = try await manager.ruleCollectionStore.loadForMutation()
+        XCTAssertEqual(after.suffix(2).map(\.mappings), clashing.map(\.mappings))
+        // Turning one off settles it, and the other still works.
+        await manager.toggleCollection(id: clashing[0].id, isEnabled: false)
+        let settled = try await manager.ruleCollectionStore.loadForMutation()
+        XCTAssertEqual(settled.suffix(2).map(\.isEnabled), [false, true], "\(messages)")
+        XCTAssertEqual(settled.suffix(2).map(\.mappings), clashing.map(\.mappings))
+    }
+
+    /// Settling a clash must not become a way to overwrite a file someone edited.
+    func testAClashDoesNotLetASaveReplaceAnEditedConfig() async throws {
+        let clashing = ["a", "b"].map {
+            RuleCollection(name: $0, summary: "", category: .custom, mappings: [KeyMapping(input: "f17", action: .keystroke(key: $0))])
+        }
+        try await manager.ruleCollectionStore.saveCollections(manager.ruleCollections + clashing)
+        let config = directory.appendingPathComponent("keypath.kbd")
+        let edited = try String(contentsOf: config, encoding: .utf8).replacingOccurrences(of: "(deflayer base", with: ";; mine\n(deflayer base")
+        try edited.write(to: config, atomically: true, encoding: .utf8)
+        await manager.toggleCollection(id: clashing[0].id, isEnabled: false)
+        XCTAssertEqual(try String(contentsOf: config, encoding: .utf8), edited)
+        let saved = try await manager.ruleCollectionStore.loadForMutation()
+        XCTAssertEqual(saved.suffix(2).map(\.isEnabled), [true, true])
+    }
+
     func testImportedLaunchersLeaveUsedKeysAloneAndSaySo() async {
         let launcher = { [manager] in
             manager?.ruleCollections.first { $0.id == RuleCollectionIdentifier.launcher }?.configuration.launcherGridConfig?.mappings ?? []
@@ -85,14 +137,17 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
         let new = LauncherMapping(key: "q", action: .openURL("new.example"))
         let twin = LauncherMapping(key: "Q", action: .openURL("twin.example"))
 
-        let problem = await manager.importLaunchers([clash, new, twin])
+        let first = await manager.importLaunchers([clash, new, twin])
         XCTAssertEqual(launcher(), [kept, new])
-        XCTAssertTrue(problem?.contains("clash.example") == true && problem?.contains("twin.example") == true, problem ?? "nil")
+        XCTAssertTrue(first.saved)
+        XCTAssertTrue(first.notice?.contains("clash.example") == true && first.notice?.contains("twin.example") == true, first.notice ?? "nil")
 
-        // Importing the same shortcut again is not a problem, and adds nothing.
-        let again = await manager.importLaunchers([new])
-        XCTAssertNil(again)
-        XCTAssertEqual(launcher(), [kept, new])
+        // Importing what is already there adds nothing, and turns it on.
+        let again = await manager.importLaunchers([new, LauncherMapping(key: ";", action: kept.action)])
+        XCTAssertTrue(again.saved)
+        XCTAssertNil(again.notice)
+        XCTAssertEqual(launcher().map(\.id), [kept.id, new.id])
+        XCTAssertEqual(launcher().map(\.isEnabled), [true, true])
     }
 
     private func persistFixture() async throws {

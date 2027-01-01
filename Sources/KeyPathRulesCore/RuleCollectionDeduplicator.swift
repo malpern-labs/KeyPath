@@ -10,9 +10,8 @@ package enum RuleCollectionDeduplicator {
     /// - First collection to claim an input key (per layer) wins
     /// - Custom rules come before preset collections, so they take priority
     ///
-    /// The result is saved, so a key that turns on a layer is never removed here. Two
-    /// collections may share one; each needs its own for when the other is turned off.
-    /// The config generator writes a shared one once.
+    /// Only for generating a config. Never save the result: a rule removed here would
+    /// stay lost after the rule that took its key is turned off.
     package static func dedupe(_ collections: [RuleCollection]) -> [RuleCollection] {
         // Track seen input keys per layer across ALL enabled collections
         var seenInputKeys: Set<InputKey> = []

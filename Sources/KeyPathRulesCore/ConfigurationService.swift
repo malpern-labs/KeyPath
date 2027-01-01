@@ -997,6 +997,9 @@ public final class ConfigurationService {
 
         let persistedCollections = try await collectionStore.loadForMutation()
         let persistedRules = try await customStore.loadForMutation()
+        // Ask this before generating: rules that clash cannot be generated, and refusing
+        // here would also refuse the edit that settles the clash.
+        if isUnchangedSinceManagedWrite(existing) { return }
         let expected = try await generateConfiguration(
             ruleCollections: persistedCollections,
             customRules: persistedRules,

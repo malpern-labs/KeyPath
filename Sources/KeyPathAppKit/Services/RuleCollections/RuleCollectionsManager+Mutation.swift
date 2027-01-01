@@ -260,7 +260,7 @@ extension RuleCollectionsManager {
             // authoritative source and malformed data still fails closed.
             if hasPersistedCollections {
                 let catalog = RuleCollectionCatalog()
-                ruleCollections = RuleCollectionDeduplicator.dedupe(collections).map(catalog.addingAvailablePresets)
+                ruleCollections = collections.map(catalog.addingAvailablePresets)
             }
             if hasPersistedCustomRules {
                 customRules = rules
@@ -290,7 +290,6 @@ extension RuleCollectionsManager {
             if enableExisting || existing == nil { candidate.isEnabled = true }
             if let index = ruleCollections.firstIndex(where: { $0.id == id }) { ruleCollections[index] = candidate }
             else { ruleCollections.append(candidate) }
-            dedupeRuleCollectionsInPlace()
             refreshLayerIndicatorState()
             guard await commitRuleMutation(snapshot: snapshot, failureContext: candidate.name, mutationPermit: permit) else { return false }
             return wasNewlyEnabled

@@ -4,10 +4,6 @@ import KeyPathPermissions
 import KeyPathRulesCore
 
 extension RuleCollectionsManager {
-    func dedupeRuleCollectionsInPlace() {
-        ruleCollections = RuleCollectionDeduplicator.dedupe(ruleCollections)
-    }
-
     func refreshLayerIndicatorState() {
         let hasLayered = ruleCollections.contains { $0.isEnabled && $0.targetLayer != .base }
         if !hasLayered {
@@ -81,8 +77,6 @@ extension RuleCollectionsManager {
     func persistRules(skipReload: Bool = false, conflictResolutionDepth: Int = 0, mutationPermit: ConfigurationOperationGate.Permit? = nil) async -> RulePersistenceResult {
         do {
             return try await withStagedRuleMutation(using: mutationPermit) { @MainActor [self] permit in
-                dedupeRuleCollectionsInPlace()
-
                 AppLogger.shared.log("🔄 [RuleCollections] regenerateConfigFromCollections: \(ruleCollections.count) collections, \(customRules.count) custom rules")
 
                 // INVARIANT: In production, ruleCollections should never be empty (at minimum, macOS Function Keys)

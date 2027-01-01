@@ -263,7 +263,6 @@ final class SaveCoordinator {
                     var staged: ConfigurationService.RuleWrite?
                     var reload: ReloadResult?
                     do {
-                        manager.dedupeRuleCollectionsInPlace()
                         manager.onBeforeSave?()
                         // Each pass: a clash settled below can turn off another pack.
                         // Choosing keyboards changes no rules, and cannot share a write with packs.

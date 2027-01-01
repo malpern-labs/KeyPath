@@ -644,7 +644,7 @@ public struct PacksFacade: Sendable {
     @MainActor
     private func loadPackSources(into manager: RuleCollectionsManager) async throws {
         // A pack change saves both files back, so an unreadable one stops it here.
-        manager.ruleCollections = try await RuleCollectionDeduplicator.dedupe(manager.ruleCollectionStore.loadCollectionsForEditing())
+        manager.ruleCollections = try await manager.ruleCollectionStore.loadCollectionsForEditing()
         do {
             manager.customRules = try await manager.customRulesStore.loadForMutation()
         } catch {
