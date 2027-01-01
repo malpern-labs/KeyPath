@@ -30,15 +30,25 @@ extension RuleCollectionsManager {
     func switchLayer(
         to name: String, send: (String) async -> KanataTCPClient.ChangeLayerResult
     ) async -> KanataTCPClient.ChangeLayerResult {
-        let before = isOnSwitchedLayer
+        // An overlapping switch may be refused too, so go back to before the first of them.
+        if layerSwitchesUnderWay == 0 { wasOnSwitchedLayer = isOnSwitchedLayer }
+        layerSwitchesUnderWay += 1
+        defer { layerSwitchesUnderWay -= 1 }
+        layerSwitches += 1
+        let thisSwitch = layerSwitches
         // The engine can report the new layer before it answers, so this comes first.
         let layer = name.lowercased()
         isOnSwitchedLayer = layer != RuleCollectionLayer.base.kanataName
         awaitedLayer = isOnSwitchedLayer ? layer : nil
         let result = await send(name)
-        if awaitedLayer == layer { awaitedLayer = nil }
+        if thisSwitch == layerSwitches { awaitedLayer = nil }
         // A network error doesn't mean the engine missed it. If it did, its next report of Base ends this.
-        if case .error = result { isOnSwitchedLayer = before }
+        // A later switch has already said where it is going, so leave that alone.
+        if case .error = result {
+            if thisSwitch == layerSwitches { isOnSwitchedLayer = wasOnSwitchedLayer }
+        } else {
+            wasOnSwitchedLayer = layer != RuleCollectionLayer.base.kanataName
+        }
         return result
     }
 

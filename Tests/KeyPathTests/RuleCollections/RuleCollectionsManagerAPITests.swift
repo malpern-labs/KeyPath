@@ -335,6 +335,38 @@ final class RuleCollectionsManagerAPITests: XCTestCase {
         XCTAssertFalse(manager.isOnSwitchedLayer)
     }
 
+    func testSwitchLayer_AnEarlierRefusalDoesNotUndoALaterSwitch() async throws {
+        let manager = try makeManager()
+        _ = await manager.switchLayer(to: "nope") { _ in
+            _ = await manager.switchLayer(to: "nav") { _ in .success }
+            return .error("no such layer")
+        }
+        XCTAssertTrue(manager.isOnSwitchedLayer)
+    }
+
+    func testSwitchLayer_TwoOverlappingRefusalsLeaveItAsItWas() async throws {
+        let manager = try makeManager()
+        var second: Task<Void, Never>?
+        _ = await manager.switchLayer(to: "one") { _ in
+            let started = self.expectation(description: "the second switch is under way")
+            let (answers, answer) = AsyncStream.makeStream(of: Void.self)
+            second = Task { @MainActor in
+                _ = await manager.switchLayer(to: "two") { _ in
+                    started.fulfill()
+                    for await _ in answers {
+                        break
+                    }
+                    return .error("no such layer")
+                }
+            }
+            await self.fulfillment(of: [started], timeout: 5)
+            Task { @MainActor in answer.yield() }
+            return .error("no such layer")
+        }
+        await second?.value
+        XCTAssertFalse(manager.isOnSwitchedLayer)
+    }
+
     func testSwitchLayer_RefusedOrToBaseIsNotASwitch() async throws {
         let manager = try makeManager()
         _ = await manager.switchLayer(to: "nope") { _ in .error("no such layer") }

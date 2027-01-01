@@ -6,6 +6,24 @@ import ArgumentParser
 @testable import KeyPathRulesCore
 @preconcurrency import XCTest
 
+/// Changes another file, differently each time, whenever its store looks for its own.
+private final class EditingFileManager: FileManager, @unchecked Sendable {
+    private let other: URL
+
+    init(editing other: URL) {
+        self.other = other
+        super.init()
+    }
+
+    override func fileExists(atPath path: String) -> Bool {
+        if var data = try? Data(contentsOf: other) {
+            data.append(contentsOf: [UInt8(ascii: "\n")])
+            try? data.write(to: other)
+        }
+        return super.fileExists(atPath: path)
+    }
+}
+
 @MainActor
 final class CLILayerCRUDTests: XCTestCase {
     private var facade: CollectionsFacade!
@@ -51,6 +69,107 @@ final class CLILayerCRUDTests: XCTestCase {
         XCTAssertEqual(created?.category, .layers)
     }
 
+    func testANewLayerNeedsANameTheConfigCanHold() async throws {
+        for name in ["My Layer", "", "a(b", "work;"] {
+            do {
+                _ = try await facade.createLayer(name: name)
+                XCTFail("Created a layer named '\(name)'")
+            } catch is LayerEdit.Refusal {}
+            do {
+                _ = try await RulesFacade(store: fixture.rules).addRule(input: "h", action: .keystroke(key: "left"), targetLayer: name)
+                XCTFail("Added a rule on a layer named '\(name)'")
+            } catch is LayerEdit.Refusal {}
+        }
+        let saved = try await files()
+        XCTAssertEqual(saved, [nil, nil])
+        XCTAssertEqual(LayerEdit.name(from: "My Layer!"), "my_layer")
+        XCTAssertEqual(try LayerEdit.checkedName("Über-2"), "über-2")
+        let command = try LayerCreate.parse(["My Layer", "--json"])
+        do { try await command.run(facade: facade); XCTFail("Not refused") }
+        catch let code as ExitCode { XCTAssertEqual(code, CLIExitCode.validation.exitCode) }
+    }
+
+    // MARK: - Deleting collections
+
+    func testDeletingACollectionKeepsTheOthers() async throws {
+        let other = RuleCollection(name: "Other", summary: "", category: .custom, mappings: [])
+        try await fixture.collections.saveCollections([work(), other])
+        let deleted = try await packs { try await $0.deleteCollection(nameOrId: "work") }
+        XCTAssertEqual(deleted, "Work")
+        let names = try await fixture.collections.loadCollectionsForEditing().map(\.name)
+        XCTAssertTrue(names.contains("Other"))
+        XCTAssertFalse(names.contains("Work"))
+
+        let before = try await files()
+        let none = try await packs { try await $0.deleteCollection(nameOrId: "zz-none") }
+        XCTAssertNil(none)
+        let after = try await files()
+        XCTAssertEqual(after, before)
+    }
+
+    /// Deleting a layer's last collection takes the layer away, so it needs the same check.
+    func testTheLastCollectionOfALayerStaysWhileSomethingOpensTheLayer() async throws {
+        try await fixture.collections.saveCollections([work()])
+        let opener = rule("a", on: .base, action: .activateLayer(name: "work"))
+        try await fixture.rules.saveRules([opener])
+        try await assertRefused("custom rule for 'a'") { try await $0.deleteCollection(nameOrId: "Work") }
+
+        // With something else on the layer, it is still there to open.
+        try await fixture.rules.saveRules([opener, rule("c", on: .custom("work"))])
+        let deleted = try await packs { try await $0.deleteCollection(nameOrId: "Work") }
+        XCTAssertEqual(deleted, "Work")
+    }
+
+    /// KeyPath puts its own collections back, so deleting one takes no layer away.
+    func testKeyPathsOwnCollectionCanBeDeletedWhileDefaultsNameItsLayer() async throws {
+        let collections = RuleCollectionCatalog().defaultCollections()
+        let numbers = try XCTUnwrap(collections.first { $0.targetLayer.kanataName == "num" })
+        try await fixture.collections.saveCollections(collections)
+        let deleted = try await packs { try await $0.deleteCollection(nameOrId: numbers.id.uuidString) }
+        XCTAssertEqual(deleted, numbers.name)
+    }
+
+    /// Another program edits the collections after the command started.
+    func testDeletingDoesNotSaveOverCollectionsThatChangedWhileItRan() async throws {
+        let url = await fixture.collections.persistenceURL
+        for delete in [
+            { @Sendable @MainActor (facade: PacksFacade) in _ = try await facade.deleteCollection(nameOrId: "Work") },
+            { @Sendable @MainActor (facade: PacksFacade) in _ = try await facade.deleteLayer("work") }
+        ] {
+            try await fixture.collections.saveCollections([work()])
+            let store = RuleCollectionStore(fileURL: url, fileManager: EditingFileManager(editing: url))
+            let rules = fixture.rules
+            let directory = fixture.directory
+            let tracker = InstalledPackTracker(fileURL: directory.appendingPathComponent("installed-packs.json"))
+            let facade = PacksFacade(installedPackTracker: tracker) {
+                RuleCollectionsManager(
+                    ruleCollectionStore: store, customRulesStore: rules,
+                    configurationService: ConfigurationService(configDirectory: directory.path), installedPackTracker: tracker
+                )
+            }
+            do {
+                try await delete(facade)
+                XCTFail("Saved over another program's change")
+            } catch is RulesChangedDuringEditError {}
+            let names = try await fixture.collections.loadCollectionsForEditing().map(\.name)
+            XCTAssertTrue(names.contains("Work"))
+        }
+    }
+
+    func testRulesThatChangedMeanwhileAreReportedAsAConflict() {
+        XCTAssertTrue(packFailure(RulesChangedDuringEditError(), context: OutputContext.detect(forceJSON: true)) is RulesChangedDuringEditError)
+    }
+
+    func testACollectionThatAPackTurnedOnIsNotDeleted() async throws {
+        let pack = PackRegistry.homeRowArrows
+        let id = try XCTUnwrap(pack.associatedCollectionID)
+        let collection = try XCTUnwrap(RuleCollectionCatalog().defaultCollections().first { $0.id == id })
+        try await fixture.collections.saveCollections([collection])
+        let tracker = InstalledPackTracker(fileURL: fixture.directory.appendingPathComponent("installed-packs.json"))
+        try await tracker.upsert(InstalledPackRecord(packID: pack.id, version: pack.version))
+        try await assertRefused(pack.name) { try await $0.deleteCollection(nameOrId: id.uuidString) }
+    }
+
     // MARK: - Deleting and renaming
 
     private func packs<R: Sendable>(_ body: @escaping @Sendable (PacksFacade) async throws -> R) async throws -> R {
@@ -71,7 +190,7 @@ final class CLILayerCRUDTests: XCTestCase {
     }
 
     private func assertRefused(
-        _ expected: String, _ body: @escaping @Sendable (PacksFacade) async throws -> CLILayerChange
+        _ expected: String, _ body: @escaping @Sendable (PacksFacade) async throws -> some Sendable
     ) async throws {
         let before = try await files()
         do {
@@ -246,6 +365,7 @@ final class CLILayerCRUDTests: XCTestCase {
             if url == apps { try await fixture.collections.saveCollections([work()]) }
             try Data("{ damaged".utf8).write(to: url)
             try await assertRefused(url.lastPathComponent) { try await $0.deleteLayer("work") }
+            try await assertRefused(url.lastPathComponent) { try await $0.deleteCollection(nameOrId: "Work") }
             try await assertRefused(url.lastPathComponent) { try await $0.renameLayer("work", to: "office") }
             try FileManager.default.removeItem(at: url)
         }

@@ -161,7 +161,7 @@ Settings need KeyPath.app running (exit 6 if it isn't). `scripts` can be turned 
 ### Layers
 ```bash
 keypath-cli layer list --json           # List defined layers
-keypath-cli layer create <name>         # Create a new layer
+keypath-cli layer create <name>         # Letters, numbers, - and _ only
 keypath-cli layer switch <name>         # Switch active layer
 keypath-cli layer rename <name> <new>   # Only layers you made. Refused while something else uses it
 keypath-cli layer delete <name>         # Same limits. Also deletes the layer's custom rules

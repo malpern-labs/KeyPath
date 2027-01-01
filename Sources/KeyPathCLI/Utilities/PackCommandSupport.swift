@@ -39,7 +39,8 @@ func packOptionChanges(_ settings: [String], context: OutputContext) throws -> [
 
 /// Report why a pack command stopped, and the exit code that says so.
 func packFailure(_ error: Error, context: OutputContext) -> Error {
-    if error is ExitCode { return error }
+    // `KeyPathTool.reported` reports the second one, for every command.
+    if error is ExitCode || error is RulesChangedDuringEditError { return error }
     let reported: CLIError = switch error {
     case let choice as CLIPackNeedsChoice:
         .conflict(choice.message, hint: hint(for: choice.fix), details: choice.details.isEmpty ? nil : choice.details)

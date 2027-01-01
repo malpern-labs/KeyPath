@@ -322,12 +322,13 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
         // Wire up ConfigReloadCoordinator callbacks
         configReloadCoordinator.onReloadSuccess = { [weak self] in
             self?.clearDiagnostics()
-            // Every reload passes here, so nothing that reloads has to remember it.
+            // Every reload passes here, so nothing that reloads has to remember it. The engine's own
+            // news, below, also covers a reload that finished after its reply timed out.
             Task { await appContextService.engineDidReload() }
         }
         configReloadCoordinator.configurationOperationGate = configurationService.operationGate
         configReloadCoordinator.onDeferredReloadSuccess = {
-            await AppContextService.shared.reloadMappings()
+            await appContextService.reloadMappings()
         }
 
         // Recording pause uses the same session owner; no process-wide termination.
@@ -348,6 +349,9 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
                 return ReloadResult(success: false, response: nil, errorMessage: "Runtime coordinator unavailable", disposition: .failed)
             }
             return await applyPersistedRuleChanges()
+        }
+        ruleCollectionsManager.onEngineReloaded = {
+            Task { await appContextService.engineDidReload() }
         }
         ruleCollectionsManager.onLayerChanged = { [weak self] layerName in
             self?.currentLayerName = layerName

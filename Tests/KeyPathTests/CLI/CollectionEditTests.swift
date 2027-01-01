@@ -48,7 +48,6 @@ final class CollectionEditTests: XCTestCase {
     func testACommandThatFindsNothingToChangeDoesNotSave() async throws {
         let commands: [(String, @MainActor (CollectionsFacade) async throws -> Void)] = [
             ("rename", { let name = try await $0.renameCollection(nameOrId: "zz-none", newName: "x"); XCTAssertNil(name) }),
-            ("delete", { let done = try await $0.deleteCollection(nameOrId: "zz-none"); XCTAssertFalse(done) }),
             ("duplicate", { let copy = try await $0.duplicateCollection(nameOrId: "zz-none", newName: nil); XCTAssertNil(copy) }),
             ("reorder", { let done = try await $0.reorderCollection(nameOrId: "zz-none", position: 0); XCTAssertFalse(done) }),
         ]
@@ -65,7 +64,6 @@ final class CollectionEditTests: XCTestCase {
         let commands: [(String, @MainActor (CollectionsFacade) async throws -> Void)] = [
             ("create", { _ = try await $0.createCollection(name: "x", category: nil, summary: nil) }),
             ("rename", { _ = try await $0.renameCollection(nameOrId: "Mine", newName: "x") }),
-            ("delete", { _ = try await $0.deleteCollection(nameOrId: "Mine") }),
             ("duplicate", { _ = try await $0.duplicateCollection(nameOrId: "Mine", newName: "x") }),
             ("reorder", { _ = try await $0.reorderCollection(nameOrId: "Mine", position: 0) }),
             ("import", { [self] in _ = try await $0.importCollections([exported("x")]) }),

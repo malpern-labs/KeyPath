@@ -89,6 +89,10 @@ extension RuleCollectionsManager {
                         NotificationCenter.default.post(KanataCapsWordChange(active: active))
                     }
                 },
+                onEngineReloaded: { [weak self] in
+                    guard let self else { return }
+                    await MainActor.run { self.onEngineReloaded?() }
+                },
                 onSequenceChange: { change in
                     await MainActor.run {
                         NotificationCenter.default.post(change)

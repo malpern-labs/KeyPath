@@ -395,6 +395,25 @@ public struct PacksFacade: Sendable {
         }
     }
 
+    /// - Returns: The name of the deleted collection, or nil when there is none.
+    @MainActor
+    public func deleteCollection(nameOrId: String) async throws -> String? {
+        try await withPackOperation { manager, permit in
+            let files = await ruleFiles(manager)
+            try await loadPackSources(into: manager)
+            let before = manager.snapshotRuleState()
+            guard let index = try RuleCollectionLookup.index(nameOrId: nameOrId, in: manager.ruleCollections) else { return nil }
+            let removed = manager.ruleCollections.remove(at: index)
+            do {
+                try await manager.checkCollectionCanBeDeleted(removed, after: manager.ruleCollections)
+            } catch let problem as LayerEdit.Problem {
+                throw Self.refusal(problem, layer: removed.targetLayer.kanataName)
+            }
+            try await save(manager, before: before, files: files, context: removed.name, permit: permit)
+            return removed.name
+        }
+    }
+
     /// Delete a layer with its collections and custom rules, as the app does.
     @MainActor
     public func deleteLayer(_ name: String) async throws -> CLILayerChange {
@@ -415,6 +434,7 @@ public struct PacksFacade: Sendable {
         _ name: String, _ change: @escaping @MainActor @Sendable (RuleCollectionsManager) throws -> LayerEdit.Counts
     ) async throws -> CLILayerChange {
         try await withPackOperation { manager, permit in
+            let files = await ruleFiles(manager)
             try await loadPackSources(into: manager)
             let before = manager.snapshotRuleState()
             let counts = try change(manager)
@@ -427,12 +447,29 @@ public struct PacksFacade: Sendable {
             } catch let problem as LayerEdit.Problem {
                 throw Self.refusal(problem, layer: name)
             }
-            let saved = await manager.commitRuleMutationResult(
-                snapshot: before, skipReload: true, failureContext: name, mutationPermit: permit
-            )
-            guard saved.success else { throw CLIPackSaveFailed(message: saved.error?.localizedDescription) }
+            try await save(manager, before: before, files: files, context: name, permit: permit)
             return result
         }
+    }
+
+    private func ruleFiles(_ manager: RuleCollectionsManager) async -> [Data?] {
+        let urls = await [manager.ruleCollectionStore.persistenceURL, manager.customRulesStore.persistenceURL]
+        return urls.map { try? Data(contentsOf: $0) }
+    }
+
+    /// Saves, unless the files are no longer those the change was made from.
+    @MainActor
+    private func save(
+        _ manager: RuleCollectionsManager, before: RuleCollectionsManager.RuleStateSnapshot, files: [Data?],
+        context: String, permit: ConfigurationOperationGate.Permit
+    ) async throws {
+        guard await ruleFiles(manager) == files else { throw RulesChangedDuringEditError() }
+        let saved = await manager.commitRuleMutationResult(
+            snapshot: before, skipReload: true, failureContext: context, mutationPermit: permit
+        )
+        if saved.success { return }
+        if case .changedFile? = saved.error as? RecoverableRuleWrite.Failure { throw RulesChangedDuringEditError() }
+        throw CLIPackSaveFailed(message: saved.error?.localizedDescription)
     }
 
     private static func refusal(_ problem: LayerEdit.Problem, layer: String) -> Error {

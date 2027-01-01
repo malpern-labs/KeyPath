@@ -138,6 +138,9 @@ final class RuleCollectionsManager {
     var isOnSwitchedLayer = false
     /// The layer KeyPath asked for and the engine has not reported yet.
     @ObservationIgnored var awaitedLayer: String?
+    @ObservationIgnored var layerSwitches = 0
+    @ObservationIgnored var layerSwitchesUnderWay = 0
+    @ObservationIgnored var wasOnSwitchedLayer = false
 
     /// Active keymap layout ID (e.g., "colemak-dh", "dvorak")
     /// When set to non-QWERTY, generates remapping rules in the config
@@ -179,6 +182,9 @@ final class RuleCollectionsManager {
 
     /// Callback invoked when layer changes (for UI updates)
     var onLayerChanged: ((String) -> Void)?
+
+    /// Called when the engine reports that it loaded a configuration
+    var onEngineReloaded: (() -> Void)?
 
     /// Callback invoked when a keypath:// action URI is received via push-msg
     var onActionURI: ((KeyPathActionURI) -> Void)?

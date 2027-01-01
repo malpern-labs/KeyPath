@@ -480,13 +480,10 @@ extension RuleCollectionsManager {
     @discardableResult
     func createLayer(_ name: String) async -> String? {
         await withRuleMutation(failure: nil) { [self] permit in
-            guard !name.isEmpty else { return nil }
-            guard await recoverAndSnapshotRuleState(mutationPermit: permit) != nil else { return nil }
+            guard !name.isEmpty, await recoverAndSnapshotRuleState(mutationPermit: permit) != nil else { return nil }
 
             // Sanitize the layer name
-            let sanitizedName = name.lowercased()
-                .replacingOccurrences(of: " ", with: "_")
-                .filter { $0.isLetter || $0.isNumber || $0 == "_" }
+            let sanitizedName = LayerEdit.name(from: name)
 
             guard !sanitizedName.isEmpty, case .custom = RuleCollectionLayer(kanataName: sanitizedName)
             else { return nil }
@@ -530,9 +527,9 @@ extension RuleCollectionsManager {
     /// Update a single-key picker collection's selected output and regenerate its mapping
     func updateCollectionOutput(id: UUID, output: String) async {
         await withRuleMutation(failure: ()) { [self] permit in
-            guard let snapshot = await recoverAndSnapshotRuleState(mutationPermit: permit) else { return }
-            guard var candidate = ruleCollections.first(where: { $0.id == id })
-                ?? RuleCollectionCatalog().defaultCollections().first(where: { $0.id == id })
+            guard let snapshot = await recoverAndSnapshotRuleState(mutationPermit: permit),
+                  var candidate = ruleCollections.first(where: { $0.id == id })
+                  ?? RuleCollectionCatalog().defaultCollections().first(where: { $0.id == id })
             else { return }
             let leaderSnapshot = snapshotLeaderPreference()
             let turnsOn = !candidate.isEnabled
@@ -648,9 +645,9 @@ extension RuleCollectionsManager {
     @discardableResult
     func updateHomeRowLayerTogglesConfig(id: UUID, config: HomeRowLayerTogglesConfig) async -> Bool {
         await withRuleMutation(failure: false) { [self] permit in
-            guard await recoverAndSnapshotRuleState(mutationPermit: permit) != nil else { return false }
-            guard var candidate = ruleCollections.first(where: { $0.id == id })
-                ?? RuleCollectionCatalog().defaultCollections().first(where: { $0.id == id })
+            guard await recoverAndSnapshotRuleState(mutationPermit: permit) != nil,
+                  var candidate = ruleCollections.first(where: { $0.id == id })
+                  ?? RuleCollectionCatalog().defaultCollections().first(where: { $0.id == id })
             else {
                 return false
             }
@@ -696,9 +693,9 @@ extension RuleCollectionsManager {
     @discardableResult
     func updateLauncherConfig(id: UUID, config: LauncherGridConfig) async -> Bool {
         await withRuleMutation(failure: false) { [self] permit in
-            guard await recoverAndSnapshotRuleState(mutationPermit: permit) != nil else { return false }
-            guard let candidate = ruleCollections.first(where: { $0.id == id })
-                ?? RuleCollectionCatalog().defaultCollections().first(where: { $0.id == id })
+            guard await recoverAndSnapshotRuleState(mutationPermit: permit) != nil,
+                  let candidate = ruleCollections.first(where: { $0.id == id })
+                  ?? RuleCollectionCatalog().defaultCollections().first(where: { $0.id == id })
             else {
                 return false
             }
@@ -744,13 +741,11 @@ extension RuleCollectionsManager {
         mutationPermit: ConfigurationOperationGate.Permit? = nil
     ) async -> Bool {
         await withRuleMutation(using: mutationPermit, failure: false) { [self] permit in
-            guard await recoverAndSnapshotRuleState(mutationPermit: permit) != nil else { return false }
-            guard var candidate = ruleCollections.first(where: { $0.id == id })
-                ?? RuleCollectionCatalog().defaultCollections().first(where: { $0.id == id })
+            guard await recoverAndSnapshotRuleState(mutationPermit: permit) != nil,
+                  var candidate = ruleCollections.first(where: { $0.id == id })
+                  ?? RuleCollectionCatalog().defaultCollections().first(where: { $0.id == id }),
+                  case .launcherGrid = candidate.configuration
             else {
-                return false
-            }
-            guard case .launcherGrid = candidate.configuration else {
                 return false
             }
 
@@ -793,8 +788,7 @@ extension RuleCollectionsManager {
     /// - Returns: name of auto-enabled dependency, or nil
     func updateWindowSnappingActivationMode(id: UUID, mode: WindowSnappingActivationMode) async -> String? {
         await withRuleMutation(failure: nil) { [self] permit in
-            guard await recoverAndSnapshotRuleState(mutationPermit: permit) != nil else { return nil }
-            guard var candidate = ruleCollections.first(where: { $0.id == id }) else {
+            guard await recoverAndSnapshotRuleState(mutationPermit: permit) != nil, var candidate = ruleCollections.first(where: { $0.id == id }) else {
                 return nil
             }
 
@@ -925,9 +919,8 @@ extension RuleCollectionsManager {
     func saveCustomRule(_ rule: CustomRule, skipReload: Bool = false, autoResolveConflicts: Bool = false, mutationPermit: ConfigurationOperationGate.Permit? = nil) async -> Bool {
         await withRuleMutation(using: mutationPermit, failure: false) { [self] permit in
             AppLogger.shared.log("💾 [CustomRules] saveCustomRule called: id=\(rule.id), input='\(rule.input)', action='\(rule.action.displayName)'")
-            guard let snapshot = await recoverAndSnapshotRuleState(mutationPermit: permit) else { return false }
-
-            guard await updateCustomRuleInMemory(rule, autoResolveConflicts: autoResolveConflicts, mutationPermit: permit) else { return false }
+            guard let snapshot = await recoverAndSnapshotRuleState(mutationPermit: permit),
+                  await updateCustomRuleInMemory(rule, autoResolveConflicts: autoResolveConflicts, mutationPermit: permit) else { return false }
 
             return await commitRuleMutation(snapshot: snapshot, skipReload: skipReload, mutationPermit: permit)
         }

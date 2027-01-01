@@ -167,9 +167,10 @@ final class CLIExportImportTests: XCTestCase {
         XCTAssertEqual(decoded.category, "navigation")
         XCTAssertEqual(decoded.summary, "Test round trip")
 
-        // Delete and reimport
-        _ = try await facade.deleteCollection(nameOrId: "Round Trip")
-        let imported = try await facade.importCollection(decoded)
+        // Import it where it doesn't exist
+        let other = try CLIStoreFixture()
+        defer { try? other.remove() }
+        let imported = try await CollectionsFacade(store: other.collections).importCollection(decoded)
         XCTAssertEqual(imported.name, "Round Trip")
     }
 

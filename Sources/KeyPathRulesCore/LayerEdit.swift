@@ -28,6 +28,24 @@ package enum LayerEdit {
         ["base", "nav", "launcher"].contains(RuleCollectionLayer(kanataName: name).kanataName)
     }
 
+    /// The saved form of a name typed in a command, or a refusal. The config can't hold any other name.
+    package static func checkedName(_ typed: String) throws -> String {
+        let name = typed.lowercased()
+        guard !name.isEmpty, name.allSatisfy(isAllowed) else {
+            throw Refusal(message: "'\(typed)' can't be a layer name. Use letters, numbers, - and _.")
+        }
+        return name
+    }
+
+    /// The nearest name that can be saved, for a name typed in the app. Empty when there is none.
+    package static func name(from typed: String) -> String {
+        typed.lowercased().replacingOccurrences(of: " ", with: "_").filter(isAllowed)
+    }
+
+    private static func isAllowed(_ character: Character) -> Bool {
+        character.isLetter || character.isNumber || character == "_" || character == "-"
+    }
+
     package static func remove(
         _ name: String, collections: inout [RuleCollection], rules: inout [CustomRule]
     ) throws -> Counts {
@@ -47,10 +65,7 @@ package enum LayerEdit {
             throw Refusal(message: "'\(built)' is a built-in layer, so it can't be used in a rename.")
         }
         let old = RuleCollectionLayer(kanataName: name).kanataName
-        let new = newName.lowercased()
-        guard new.wholeMatch(of: #/[a-z0-9_-]+/#) != nil else {
-            throw Refusal(message: "'\(newName)' can't be a layer name. Use letters, numbers, - and _.")
-        }
+        let new = try checkedName(newName)
         let onOld = Counts(collections: collections.count { $0.targetLayer.kanataName == old },
                            rules: rules.count { $0.targetLayer.kanataName == old })
         guard !onOld.isEmpty, old != new else { return onOld }
@@ -153,6 +168,6 @@ package enum LayerEdit {
         }
         // Kanata text, such as (layer-while-held work), or a KeyPath link to a layer.
         guard text.hasPrefix("(") || text.hasPrefix("keypath://layer/") else { return false }
-        return text.matches(of: #/[a-z0-9_-]+/#).contains { $0.output == layer }
+        return text.split { !isAllowed($0) }.contains { $0 == layer }
     }
 }

@@ -379,6 +379,7 @@ actor KanataEventListener {
     private var hrmTraceHandler: (@Sendable (KanataHrmTraceEvent) async -> Void)?
     private var capabilitiesUpdatedHandler: (@Sendable ([String]) async -> Void)?
     private var capsWordChangedHandler: (@Sendable (Bool) async -> Void)?
+    private var engineReloadedHandler: (@Sendable () async -> Void)?
     private var sequenceHandler: (@Sendable (KanataSequenceChange) async -> Void)?
     private var sequenceHintsEnabled = false
     private var sequences = KanataSequenceStream()
@@ -407,6 +408,7 @@ actor KanataEventListener {
     ///   - onHrmTrace: Called when an HRM trace decision event is received
     ///   - onCapabilitiesUpdated: Called when HelloOk capabilities are received
     ///   - onCapsWordChanged: Called when Caps Word turns on or off (#1658)
+    ///   - onEngineReloaded: Called when the engine has loaded a configuration, also after it said a reload timed out
     ///   - onSequenceChange: Next-key hints or a dismissal from the current engine session.
     func start(
         endpoint: KanataEngineEndpoint = .session,
@@ -422,6 +424,7 @@ actor KanataEventListener {
         onHrmTrace: (@Sendable (KanataHrmTraceEvent) async -> Void)? = nil,
         onCapabilitiesUpdated: (@Sendable ([String]) async -> Void)? = nil,
         onCapsWordChanged: (@Sendable (Bool) async -> Void)? = nil,
+        onEngineReloaded: (@Sendable () async -> Void)? = nil,
         onSequenceChange: (@Sendable (KanataSequenceChange) async -> Void)? = nil,
         sequenceHintsEnabled: Bool = true
     ) async {
@@ -441,6 +444,7 @@ actor KanataEventListener {
         hrmTraceHandler = onHrmTrace
         capabilitiesUpdatedHandler = onCapabilitiesUpdated
         capsWordChangedHandler = onCapsWordChanged
+        engineReloadedHandler = onEngineReloaded
         sequenceHandler = onSequenceChange
         self.sequenceHintsEnabled = sequenceHintsEnabled
         AppLogger.shared.log("🌐 [EventListener] Starting event listener on \(endpoint)")
@@ -472,6 +476,7 @@ actor KanataEventListener {
         hrmTraceHandler = nil
         capabilitiesUpdatedHandler = nil
         capsWordChangedHandler = nil
+        engineReloadedHandler = nil
         let previousSequenceHandler = sequenceHandler
         sequenceHandler = nil
         sequenceHintsEnabled = false
@@ -697,6 +702,7 @@ actor KanataEventListener {
         }
         if json["ConfigFileReload"] != nil {
             await resetSequenceHints()
+            await engineReloadedHandler?()
             return
         }
 
@@ -1016,8 +1022,7 @@ actor KanataEventListener {
     }
 
     private func subscribeToEventsIfSupported() async {
-        guard capabilities.contains("subscribe") else { return }
-        guard let activeConnection else { return }
+        guard capabilities.contains("subscribe"), let activeConnection else { return }
         // An engine refuses the whole subscription if one option is unknown.
         var events = Self.subscribedEvents
         if capabilities.contains("caps-word-changed") { events.append("CapsWordChanged") }
@@ -1045,10 +1050,7 @@ actor KanataEventListener {
     }
 
     private func subscribeToHrmTraceIfSupported() async {
-        guard !isHrmTraceSubscribed else { return }
-        guard capabilities.contains("hrm-trace") else { return }
-        guard hrmTraceHandler != nil else { return }
-        guard let activeConnection else { return }
+        guard !isHrmTraceSubscribed, capabilities.contains("hrm-trace"), hrmTraceHandler != nil, let activeConnection else { return }
 
         do {
             isAwaitingHrmTraceSubscribeAck = true

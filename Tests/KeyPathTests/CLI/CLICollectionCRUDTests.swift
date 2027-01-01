@@ -68,22 +68,6 @@ final class CLICollectionCRUDTests: XCTestCase {
         XCTAssertEqual(shown?.name, "New Name")
     }
 
-    // MARK: - deleteCollection
-
-    func testCollectionDelete() async throws {
-        _ = try await facade.createCollection(name: "Doomed", category: nil, summary: "")
-        let deleted = try await facade.deleteCollection(nameOrId: "Doomed")
-        XCTAssertTrue(deleted)
-
-        let shown = try await facade.showCollection(nameOrId: "Doomed")
-        XCTAssertNil(shown)
-    }
-
-    func testCollectionDeleteNonexistentFails() async throws {
-        let deleted = try await facade.deleteCollection(nameOrId: "NoSuchCollection-ZZZZZ")
-        XCTAssertFalse(deleted)
-    }
-
     // MARK: - duplicateCollection
 
     func testCollectionDuplicate() async throws {
