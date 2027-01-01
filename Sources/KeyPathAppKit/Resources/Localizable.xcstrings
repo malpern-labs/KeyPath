@@ -41424,6 +41424,16 @@
         }
       }
     },
+    "Turn On KeyPath" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KeyPathをオンにする"
+          }
+        }
+      }
+    },
     "Turn on KeyPath under %@." : {
       "localizations" : {
         "ja" : {

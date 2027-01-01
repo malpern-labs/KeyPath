@@ -983,7 +983,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         capture.startEmergencyMonitoring {
             Task { @MainActor in
-                let stopped = await self.viewModel?.stopKanata(reason: "Emergency stop hotkey") ?? false
+                let stopped = await self.viewModel?.turnOff(reason: "Emergency stop hotkey") ?? false
                 if stopped {
                     AppLogger.shared.log("🛑 [EmergencyStop] Kanata service stopped via facade")
                 } else {

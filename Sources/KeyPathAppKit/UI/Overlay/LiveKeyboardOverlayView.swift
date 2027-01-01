@@ -212,6 +212,7 @@ struct LiveKeyboardOverlayView: View {
            !runtimeState.lastIssuePresent,
            runtimeState.hasSeenHealthy,
            !wizardOpen,
+           kanataViewModel?.isTurnedOff != true,
            timeSinceLaunch > 10
         {
             runtimeState.showingStoppedAlert = true

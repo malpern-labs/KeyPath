@@ -26,7 +26,7 @@ enum RuntimeControlHandler {
         case .status, .start, .stop, .restart:
             let ok: Bool = switch request.operation {
             case .start: await manager.startKanata(reason: reason)
-            case .stop: await manager.stopKanata(reason: reason)
+            case .stop: await manager.turnOff(reason: reason)
             case .restart: await manager.restartKanata(reason: reason)
             default: true
             }

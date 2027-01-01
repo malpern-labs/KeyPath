@@ -862,6 +862,12 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
         await serviceLifecycleCoordinator.stopKanata(reason: reason)
     }
 
+    /// Stop because the person asked. Use `stopKanata` to pause, update or quit.
+    @discardableResult
+    public func turnOff(reason: String) async -> Bool {
+        await serviceLifecycleCoordinator.turnOff(reason: reason)
+    }
+
     @discardableResult
     public func restartKanata(reason: String = "Manual restart") async -> Bool {
         await serviceLifecycleCoordinator.restartKanata(reason: reason)

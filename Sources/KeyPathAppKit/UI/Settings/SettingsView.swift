@@ -29,14 +29,6 @@ struct StatusSettingsTabView: View {
     @State var showingPermissionAlert = false
     @State private var localServiceRunning: Bool? // Optimistic local state for instant toggle feedback
 
-    /// Persisted record that the user explicitly switched the service off (as
-    /// opposed to it being unexpectedly down). Drives the calm "KeyPath is Off"
-    /// presentation, survives relaunch, and — unlike the optimistic
-    /// `localServiceRunning` — is NOT cleared when the actual service state
-    /// changes (see the `onChange(of: isServiceRunning)` handler). Cleared when
-    /// the user switches the service back on.
-    @AppStorage("KeyPath.Status.UserDisabledService") private var userDisabledService = false
-
     private var isServiceRunning: Bool {
         systemContext?.services.kanataRunning ?? false
     }
@@ -73,15 +65,10 @@ struct StatusSettingsTabView: View {
         overallHealthLevel == .success
     }
 
-    /// True when the user has deliberately switched the service off, as opposed
-    /// to the service being unexpectedly down. Drives the calm "disabled"
-    /// presentation (gray, no "Fix it") instead of treating an intentional OFF
-    /// as a fault. Uses the optimistic `effectiveServiceRunning` so the calm
-    /// state appears the instant the toggle flips, and only asserts while the
-    /// service is actually not running. Accessible from the StatusDetails
-    /// extension.
+    /// Off because the person turned it off, here or anywhere else, so nothing needs
+    /// fixing. Flipping the switch counts at once, before the stop is requested.
     var isIntentionallyDisabled: Bool {
-        userDisabledService && !effectiveServiceRunning
+        !effectiveServiceRunning && (kanataManager.isTurnedOff || localServiceRunning == false)
     }
 
     /// The wizard repairs installation and permissions. A paused Caps Lock
@@ -178,9 +165,6 @@ struct StatusSettingsTabView: View {
                                     set: { newValue in
                                         // Optimistic update: change UI immediately
                                         localServiceRunning = newValue
-                                        // Record explicit user intent (persists across
-                                        // relaunch and the isServiceRunning onChange reset).
-                                        userDisabledService = !newValue
                                         // Then trigger async operation
                                         Task {
                                             if newValue {
@@ -475,7 +459,7 @@ struct StatusSettingsTabView: View {
     }
 
     private func stopViaInstallerEngine() async {
-        let stopped = await kanataManager.stopKanata(reason: "Status tab stop button")
+        let stopped = await kanataManager.turnOff(reason: "Status tab stop button")
         await refreshStatus()
         await MainActor.run {
             if stopped {

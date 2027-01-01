@@ -36,6 +36,32 @@ final class ServiceLifecycleCoordinatorTests: KeyPathTestCase {
         }
     }
 
+    /// A later crash must show as a fault, so any start forgets the choice.
+    func testTurnedOffLastsUntilTheNextStart() async {
+        coordinator.testSessionStart = { _ in true }
+        coordinator.testSessionStop = { true }
+        _ = await coordinator.startKanata()
+        XCTAssertFalse(coordinator.isTurnedOff)
+
+        _ = await coordinator.turnOff(reason: "Test")
+        XCTAssertTrue(coordinator.isTurnedOff)
+        XCTAssertFalse(coordinator.sessionWantsRunning)
+
+        _ = await coordinator.startKanata()
+        XCTAssertFalse(coordinator.isTurnedOff)
+        _ = await coordinator.turnOff(reason: "Test")
+        _ = await coordinator.restartKanata()
+        XCTAssertFalse(coordinator.isTurnedOff)
+    }
+
+    func testPausingOrQuittingIsNotTurningOff() async {
+        coordinator.testSessionStart = { _ in true }
+        coordinator.testSessionStop = { true }
+        _ = await coordinator.startKanata()
+        _ = await coordinator.stopKanata(reason: "Recording pause")
+        XCTAssertFalse(coordinator.isTurnedOff)
+    }
+
     func testValidationUpdatesTrackWorkerHealthAndRecoveryRevision() async {
         let initial = XCTestExpectation(description: "initial stopped state")
         let ready = XCTestExpectation(description: "worker became ready")

@@ -32,6 +32,10 @@ public protocol RuntimeCoordinating: AnyObject, Sendable {
     @discardableResult
     func stopKanata(reason: String) async -> Bool
 
+    /// Stop because the person asked, not to pause, update or quit.
+    @discardableResult
+    func turnOff(reason: String) async -> Bool
+
     @discardableResult
     func restartKanata(reason: String) async -> Bool
 

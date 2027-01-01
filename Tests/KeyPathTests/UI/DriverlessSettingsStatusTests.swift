@@ -39,8 +39,9 @@ final class DriverlessSettingsStatusTests: XCTestCase {
         ).first
         XCTAssertEqual(service?.status, .notStarted)
         XCTAssertEqual(service?.message, "Paused by macOS")
-        XCTAssertEqual(MenuBarController.Status.resolve(pausedByMacOS: true, healthy: false), .pausedByMacOS)
-        XCTAssertEqual(MenuBarController.Status.resolve(pausedByMacOS: false, healthy: false), .needsSetup)
-        XCTAssertEqual(MenuBarController.Status.resolve(pausedByMacOS: false, healthy: true), .running)
+        XCTAssertEqual(MenuBarController.Status.resolve(turnedOff: false, pausedByMacOS: true, healthy: false), .pausedByMacOS)
+        XCTAssertEqual(MenuBarController.Status.resolve(turnedOff: false, pausedByMacOS: false, healthy: false), .needsSetup)
+        XCTAssertEqual(MenuBarController.Status.resolve(turnedOff: false, pausedByMacOS: false, healthy: true), .running)
+        XCTAssertEqual(MenuBarController.Status.resolve(turnedOff: true, pausedByMacOS: false, healthy: false), .turnedOff)
     }
 }

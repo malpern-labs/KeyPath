@@ -81,6 +81,9 @@ final class ServiceLifecycleCoordinator {
     let sessionOperationGate = ConfigurationOperationGate()
     private(set) var sessionIntentGeneration: UInt64 = 0
     private(set) var sessionWantsRunning = false
+    /// The person turned remapping off and nothing has started it since. The one record
+    /// of this: every screen that shows a stopped runtime asks here if it is a fault.
+    private(set) var isTurnedOff = false
     private var updatePreparationActive = false
     private var terminationPreparationActive = false
     var startsSuppressed: Bool {
@@ -306,6 +309,16 @@ final class ServiceLifecycleCoordinator {
         await requestSessionOperation(.stop(reason))
     }
 
+    /// Stop because the person asked, not to pause, update or quit.
+    @discardableResult
+    func turnOff(reason: String) async -> Bool {
+        isTurnedOff = true
+        let stopped = await stopKanata(reason: reason)
+        // Still running: the failed stop is the thing to show.
+        if !stopped, !sessionWantsRunning, sessionNonce != nil { isTurnedOff = false }
+        return stopped
+    }
+
     @discardableResult
     func restartKanata(reason: String = "Manual restart") async -> Bool {
         await requestSessionOperation(.restart(reason))
@@ -363,6 +376,7 @@ final class ServiceLifecycleCoordinator {
             sessionWantsRunning = false
         } else {
             sessionWantsRunning = true
+            isTurnedOff = false
         }
         #if DEBUG
             testSessionRequestObserved?(generation)

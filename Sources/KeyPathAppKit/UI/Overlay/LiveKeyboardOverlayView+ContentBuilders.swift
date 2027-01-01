@@ -38,6 +38,8 @@ extension LiveKeyboardOverlayView {
                 isKanataConnected: viewModel.isKanataConnected,
                 healthIndicatorState: uiState.healthIndicatorState,
                 isPausedByMacOS: kanataViewModel?.isPausedByMacOS == true,
+                isTurnedOff: kanataViewModel?.isTurnedOff == true,
+                onTurnOn: { Task { _ = await kanataViewModel?.startKanata(reason: "Overlay turn on") } },
                 drawerButtonHighlighted: uiState.drawerButtonHighlighted,
                 layoutHasDrawerButtons: activeLayout.hasDrawerButtons,
                 onClose: { onClose?() },

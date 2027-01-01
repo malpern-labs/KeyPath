@@ -58,6 +58,10 @@ private final class SessionStartStub: RuntimeCoordinating {
         true
     }
 
+    func turnOff(reason _: String) async -> Bool {
+        true
+    }
+
     func restartKanata(reason _: String) async -> Bool {
         true
     }

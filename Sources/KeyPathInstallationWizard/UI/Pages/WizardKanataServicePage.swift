@@ -344,7 +344,7 @@ public struct WizardKanataServicePage: View {
         actionStatus = .inProgress(message: String(localized: "Stopping KeyPath runtime…"))
 
         Task { @MainActor in
-            let succeeded = await kanataManager.stopKanata(reason: "Wizard service stop button")
+            let succeeded = await kanataManager.turnOff(reason: "Wizard service stop button")
             await completeServiceAction(
                 succeeded: succeeded,
                 target: .stopped,
