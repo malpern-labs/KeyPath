@@ -60,6 +60,43 @@ final class SharedConfigurationAdmissionTests: KeyPathTestCase {
         }
     }
 
+    /// Each save opened a lock file before taking its place, so a second choice for a key could be
+    /// saved first, and the older one then replaced it.
+    func testSavesRunInTheOrderTheyWereAskedFor() async throws {
+        try await withFixture { service, _, _ in
+            var order: [Int] = []
+            let asked = (0 ..< 200).map { number in
+                Task.immediate { @MainActor in
+                    try await service.operationGate.withOperation { @MainActor _ in order.append(number) }
+                }
+            }
+            for task in asked {
+                try await task.value
+            }
+            XCTAssertEqual(order, Array(0 ..< 200))
+        }
+    }
+
+    /// One that gives up while it is waiting lets the next one in.
+    func testACancelledSaveGivesUpItsPlace() async throws {
+        try await withFixture { service, _, _ in
+            var order: [Int] = []
+            let asked = (0 ..< 40).map { number in
+                Task.immediate { @MainActor in
+                    try await service.operationGate.withOperation { @MainActor _ in order.append(number) }
+                }
+            }
+            for (number, task) in asked.enumerated() where number % 2 == 1 {
+                task.cancel()
+            }
+            for task in asked {
+                _ = await task.result
+            }
+            XCTAssertEqual(order, Array(stride(from: 0, to: 40, by: 2)))
+            try await service.operationGate.withOperation { _ in }
+        }
+    }
+
     func testReloadCallbackCannotReenterCollectionMutation() async throws {
         try await withFixture { _, manager, coordinator in
             var errors: [String] = []
