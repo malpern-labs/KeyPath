@@ -70,7 +70,19 @@ final class FloatingQuestionTests: XCTestCase {
     func testALongLinkDoesNotPushTheButtonsAway() {
         let long = String(repeating: "keypath://rule/something\n", count: 2000)
         for question in [show(message: long), show(title: long), show(title: long, message: long)] {
-            XCTAssertLessThan(question.panel.frame.height, 680)
+            XCTAssertLessThan(question.panel.frame.height, 600)
+            question.choose(1)
+        }
+    }
+
+    /// The window once took all the height it could, and its buttons were behind the Dock.
+    func testAnOrdinaryQuestionIsNoTallerThanItsText() {
+        let short = show(message: "/Users/me/script.sh")
+        let longer = show(message: "/Users/me/script.sh\n\nScripts can run any command.\nRun it only if you trust it.")
+        XCTAssertLessThan(short.panel.frame.height, 270)
+        XCTAssertGreaterThan(longer.panel.frame.height, short.panel.frame.height + 30)
+        XCTAssertLessThan(longer.panel.frame.height, 330)
+        for question in [short, longer] {
             question.choose(1)
         }
     }

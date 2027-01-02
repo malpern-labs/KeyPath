@@ -108,11 +108,10 @@ private struct FloatingQuestionView: View {
                 .font(.headline)
                 .lineLimit(5)
                 .fixedSize(horizontal: false, vertical: true)
-            ViewThatFits(in: .vertical) {
-                messageText
-                ScrollView { messageText }.scrollIndicatorsFlash(onAppear: true)
-            }
-            .frame(maxHeight: 320)
+            ScrollView { FloatingQuestionMessage(text: message) }
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollIndicatorsFlash(onAppear: true)
+                .frame(height: messageHeight)
             VStack(spacing: 8) {
                 ForEach(Array(choices.enumerated()), id: \.offset) { index, choice in
                     Button {
@@ -135,10 +134,19 @@ private struct FloatingQuestionView: View {
         }
     }
 
-    private var messageText: some View {
-        Text(verbatim: message)
+    /// As high as the text, up to a limit. A flexible height would take all the room it is offered.
+    private var messageHeight: CGFloat {
+        min(240, NSHostingView(rootView: FloatingQuestionMessage(text: message)).fittingSize.height)
+    }
+}
+
+private struct FloatingQuestionMessage: View {
+    let text: String
+
+    var body: some View {
+        Text(verbatim: text)
             .font(.callout)
             .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(width: 240, alignment: .leading)
     }
 }
