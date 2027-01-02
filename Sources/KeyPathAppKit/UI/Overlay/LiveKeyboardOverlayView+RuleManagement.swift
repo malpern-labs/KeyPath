@@ -71,17 +71,7 @@ extension LiveKeyboardOverlayView {
         Task {
             guard let manager = kanataViewModel?.underlyingManager else { return }
 
-            // Clear all global custom rules atomically (uses clearAllCustomRules which saves to disk)
-            await manager.clearAllCustomRules()
-
-            do {
-                try await manager.mutateAppKeymaps(store: services.appKeymapStore) { $0.removeAll() }
-            } catch {
-                AppLogger.shared.log("⚠️ [LiveKeyboardOverlay] Failed to clear app rules: \(error)")
-                appRuleDeleteError = String(localized: "Failed to clear app rules: \(error.localizedDescription)")
-                return
-            }
-
+            guard await manager.clearAllCustomRules(appRules: services.appKeymapStore) else { return }
             // Reload UI state
             loadCustomRulesState()
             SoundPlayer.shared.playSuccessSound()

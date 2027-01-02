@@ -972,9 +972,10 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
     /// Shared app-specific edit path used by mapper, settings, and overlay.
     func mutateAppKeymaps(
         store: AppKeymapStore = .shared,
+        mutationPermit: ConfigurationOperationGate.Permit? = nil,
         _ mutate: @escaping @MainActor @Sendable (inout [AppKeymap]) throws -> Void
     ) async throws {
-        let result = await saveCoordinator.saveAppKeymaps(store: store, mutate: mutate, runtimeDidApply: {
+        let result = await saveCoordinator.saveAppKeymaps(store: store, mutationPermit: mutationPermit, mutate: mutate, runtimeDidApply: {
             await AppContextService.shared.reloadMappings()
         }) { [weak self] in
             guard let self else {

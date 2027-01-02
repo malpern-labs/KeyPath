@@ -395,10 +395,6 @@ final class CustomRuleMutationRecoveryTests: KeyPathTestCase {
         }
     }
 
-    func testRejectedClearRestoresAllRules() async throws {
-        try await assertRejectedMutationRestores { await self.manager.clearAllCustomRules() }
-    }
-
     func testPendingSaveCommitsWithoutRecoveryOrError() async throws {
         var reloads = 0
         manager.onError = { XCTFail("Pending save is not a failure: \($0)") }

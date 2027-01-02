@@ -78,6 +78,7 @@ func openFileInPreferredEditor(_ url: URL) {
     }
 }
 
+/// The one way to open Settings at a tab, whether or not it is open already.
 @MainActor
 func openPreferencesTab(_ notification: Notification.Name, userInfo: [AnyHashable: Any]? = nil) {
     AppLogger.shared.log("🎯 [App] Opening preferences tab: \(notification.rawValue)")
@@ -825,7 +826,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             AppLogger.shared.info("🆕 [AppDelegate] Backend setup ready: \(setupReady)")
             if !setupReady, let refusal = self.kanataManager?.serviceLifecycleCoordinator.configurationRefusalForStartup() {
                 AppLogger.shared.warn("Automatic setup cannot repair the current configuration: \(refusal)")
-                NotificationCenter.default.post(name: .openSettingsGeneral, object: nil)
+                // Setup cannot help and remapping stays off, so show Status, which says why.
+                openPreferencesTab(.openSettingsSystemStatus)
             } else if !setupReady {
                 AppLogger.shared.info("🆕 [AppDelegate] Backend setup incomplete - auto-launching wizard")
                 try? await Task.sleep(for: .seconds(1))

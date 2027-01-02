@@ -148,7 +148,8 @@ struct RuntimeCustomRuleTests {
         _ = await coordinator.saveCustomRule(rule2, skipReload: true)
         #expect(coordinator.customRules.count >= 2, "Should have at least 2 custom rules")
 
-        await coordinator.clearAllCustomRules()
+        let appRules = AppKeymapStore.testStore(at: tempDir.appendingPathComponent("AppKeymaps.json"))
+        #expect(await coordinator.clearAllCustomRules(appRules: appRules))
 
         #expect(coordinator.customRules.isEmpty, "Custom rules should be empty after clearing")
     }

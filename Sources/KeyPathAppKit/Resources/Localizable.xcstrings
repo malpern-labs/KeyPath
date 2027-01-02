@@ -14141,32 +14141,6 @@
         }
       }
     },
-    "Disabling %@ was declined." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@の無効化は拒否されました。"
-          }
-        }
-      }
-    },
-    "Disabling %@ will affect: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Disabling %1$@ will affect: %2$@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@を無効にすると次に影響します: %2$@"
-          }
-        }
-      }
-    },
     "Disabling %@ would leave %lld enabled rules without behavior they use." : {
       "localizations" : {
         "en" : {
@@ -16021,16 +15995,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "失敗"
-          }
-        }
-      }
-    },
-    "Failed to clear app rules: %@" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アプリのルールをクリアできませんでした: %@"
           }
         }
       }
@@ -29115,16 +29079,6 @@
         }
       }
     },
-    "Other Rules Depend on This" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ほかのルールがこのルールに依存しています"
-          }
-        }
-      }
-    },
     "other-key-up" : {
       "localizations" : {
         "ja" : {
@@ -39833,6 +39787,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@のルールはパック「%2$@」に含まれています。先にそのパックをオフにしてください。"
+          }
+        }
+      }
+    },
+    "The rules for single apps were cleared and could not be put back: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "特定のアプリ用のルールは消去され、元に戻せませんでした: %@"
           }
         }
       }

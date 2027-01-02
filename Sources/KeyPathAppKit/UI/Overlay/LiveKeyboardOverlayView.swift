@@ -221,11 +221,6 @@ struct LiveKeyboardOverlayView: View {
         runtimeState.lastIssuePresent = hasRuntimeIssue
     }
 
-    private func openSystemStatusSettings() {
-        NSApp.sendAction(Selector(("showPreferencesWindow:")), to: nil, from: nil)
-        NotificationCenter.default.post(name: .openSettingsSystemStatus, object: nil)
-    }
-
     /// Refresh the cached "kindaVim pack installed" flag from the
     /// tracker. Called on appear and on `.installedPacksChanged`. The
     /// flag drives the overlay vim-hint layer's render gate.
@@ -541,7 +536,7 @@ struct LiveKeyboardOverlayView: View {
                 showingValidationFailureModal = false
             },
             onOpenDiagnostics: {
-                openSystemStatusSettings()
+                openPreferencesTab(.openSettingsSystemStatus)
                 showingValidationFailureModal = false
             },
             onResetAllRules: { resetAllCustomRules() },

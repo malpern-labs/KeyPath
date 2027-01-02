@@ -487,6 +487,64 @@ final class AppKeymapSaveTests: KeyPathTestCase {
         }
     }
 
+    // MARK: - Clearing every rule
+
+    /// Both kinds go, or neither. Once a refused save still deleted the app rules, and the Mapper said it had worked.
+    func testClearingEveryRuleIsBothKindsOrNeither() async throws {
+        let rule = CustomRule(input: "f", action: .keystroke(key: "esc"), createdAt: Date(timeIntervalSince1970: 0))
+        for refused in [false, true] {
+            try await withFixture(customRules: [rule]) { fixture in
+                let (runtime, errors) = try await self.runtime(fixture, rules: [rule]) { refused ? .rejected : .applied }
+                let mapper = MapperViewModel()
+
+                let cleared = await mapper.resetAllToDefaults(kanataManager: runtime, appRules: fixture.store)
+
+                XCTAssertEqual(cleared, !refused)
+                XCTAssertEqual(mapper.statusMessage, refused ? nil : String(localized: "✓ Custom rules cleared"))
+                XCTAssertEqual(errors().count, refused ? 1 : 0, "\(errors())")
+                XCTAssertEqual(runtime.customRules.isEmpty, !refused)
+                let appRules = try await fixture.store.loadForMutation()
+                XCTAssertEqual(appRules.isEmpty, !refused)
+                if refused { try self.assertOriginalFiles(fixture) }
+            }
+        }
+    }
+
+    func testARefusedAppRulesSaveKeepsTheRulesForEveryApp() async throws {
+        let rule = CustomRule(input: "f", action: .keystroke(key: "esc"), createdAt: Date(timeIntervalSince1970: 0))
+        try await withFixture(customRules: [rule]) { fixture in
+            let (runtime, errors) = try await self.runtime(fixture, rules: [rule]) { .applied }
+            let file = fixture.directory.appendingPathComponent("AppKeymaps.json")
+            let damaged = Data("damaged".utf8)
+            try damaged.write(to: file)
+
+            let cleared = await runtime.clearAllCustomRules(appRules: fixture.store)
+
+            XCTAssertFalse(cleared)
+            XCTAssertEqual(errors().count, 1, "\(errors())")
+            XCTAssertEqual(runtime.customRules, [rule])
+            XCTAssertEqual(try Data(contentsOf: file), damaged)
+        }
+    }
+
+    /// The app with this fixture's files. Its engine is off, so an app rule waits for it; `answer` is for the other rules.
+    private func runtime(
+        _ fixture: Fixture, rules: [CustomRule], answer: @escaping () -> ReloadDisposition
+    ) async throws -> (RuntimeCoordinator, () -> [String]) {
+        let manager = RuleCollectionsManager(
+            ruleCollectionStore: RuleCollectionStore(fileURL: fixture.directory.appendingPathComponent("RuleCollections.json")),
+            customRulesStore: CustomRulesStore(fileURL: fixture.directory.appendingPathComponent("CustomRules.json")),
+            configurationService: fixture.service
+        )
+        manager.ruleCollections = []
+        manager.customRules = rules
+        let runtime = RuntimeCoordinator(injectedConfigurationService: fixture.service, injectedRuleCollectionsManager: manager)
+        var errors: [String] = []
+        manager.onRulesChanged = { Self.reload(answer()) }
+        manager.onError = { errors.append($0) }
+        return (runtime, { errors })
+    }
+
     private static func addOverride(_ keymaps: inout [AppKeymap]) {
         keymaps[0].overrides.append(AppKeyOverride(inputKey: "c", action: .keystroke(key: "d")))
     }

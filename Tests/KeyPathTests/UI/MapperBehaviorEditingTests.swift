@@ -73,6 +73,10 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
         XCTAssertNil(vm.scriptAwaitingPermission)
     }
 
+    private var appRules: AppKeymapStore {
+        .testStore(at: directory.appendingPathComponent("AppKeymaps.json"))
+    }
+
     private func mapper(output: String = "esc") -> MapperViewModel {
         let vm = MapperViewModel()
         vm.kanataManager = coordinator
@@ -325,7 +329,7 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
                 XCTAssertEqual(saved.tapAction, .openURL("https://example.com"))
                 vm.reloadStoredBehavior(kanataManager: coordinator)
                 XCTAssertEqual(vm.addedAction(for: behavior), behavior == .hold ? "lctl" : "tab")
-                await coordinator.clearAllCustomRules()
+                _ = await coordinator.clearAllCustomRules(appRules: appRules)
             }
         }
     }
@@ -804,7 +808,7 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
                 await vm.autosave?.value
                 XCTAssertEqual(rules.first?.action, chosen.action, vm.statusMessage ?? "")
                 XCTAssertNil(rules.first?.shiftedOutput, chosen.label)
-                await coordinator.clearAllCustomRules()
+                _ = await coordinator.clearAllCustomRules(appRules: appRules)
             }
         }
     }

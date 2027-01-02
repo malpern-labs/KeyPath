@@ -248,7 +248,7 @@ extension RuleCollectionsManager {
                         id: candidate.id,
                         name: candidate.name
                     ) else {
-                        return .failure(KeyPathError.configuration(.validationFailed(errors: [String(localized: "Disabling \(candidate.name) was declined.")])))
+                        return .failure(CancellationError())
                     }
                 }
 
@@ -1088,19 +1088,6 @@ extension RuleCollectionsManager {
             let afterCount = customRules.count
             AppLogger.shared.log("🗑️ [CustomRules] After removal: afterCount=\(afterCount), removed=\(beforeCount - afterCount)")
             _ = await commitRuleMutation(snapshot: snapshot, mutationPermit: permit)
-        }
-    }
-
-    /// Clear all custom rules (without affecting rule collections)
-    func clearAllCustomRules() async {
-        await withRuleMutation(failure: ()) { [self] permit in
-            guard let snapshot = await recoverAndSnapshotRuleState(mutationPermit: permit) else { return }
-            let count = customRules.count
-            AppLogger.shared.log("🧹 [CustomRules] Clearing all \(count) custom rules")
-            customRules.removeAll()
-            if await commitRuleMutation(snapshot: snapshot, mutationPermit: permit) {
-                AppLogger.shared.log("✅ [CustomRules] All custom rules cleared")
-            }
         }
     }
 

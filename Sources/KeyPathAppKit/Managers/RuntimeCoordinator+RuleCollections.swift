@@ -168,10 +168,37 @@ extension RuntimeCoordinator {
         refreshRuleMappings()
     }
 
-    /// Clear all custom rules without affecting rule collections
-    func clearAllCustomRules() async {
-        await ruleCollectionsManager.clearAllCustomRules()
+    /// Clear the person's own rules, for every app and for single apps: both, or neither.
+    /// A failure has been shown by the time this returns false.
+    func clearAllCustomRules(appRules store: AppKeymapStore = .shared) async -> Bool {
+        let manager = ruleCollectionsManager
+        let cleared = await manager.withRuleMutation(failure: false) { [self] permit in
+            guard let snapshot = await manager.recoverAndSnapshotRuleState(mutationPermit: permit) else { return false }
+            let appRules: [AppKeymap]
+            do {
+                appRules = try await store.loadForMutation()
+                if !appRules.isEmpty {
+                    try await mutateAppKeymaps(store: store, mutationPermit: permit) { $0.removeAll() }
+                }
+            } catch {
+                manager.reportFailure(error, context: nil)
+                return false
+            }
+            manager.customRules.removeAll()
+            if await manager.commitRuleMutation(snapshot: snapshot, mutationPermit: permit) { return true }
+            guard !appRules.isEmpty else { return false }
+            // A task of its own, so that cancelling the clear does not stop this.
+            await Task {
+                do {
+                    try await mutateAppKeymaps(store: store, mutationPermit: permit) { $0 = appRules }
+                } catch {
+                    manager.onError?(String(localized: "The rules for single apps were cleared and could not be put back: \(error.localizedDescription)"))
+                }
+            }.value
+            return false
+        }
         refreshRuleMappings()
+        return cleared
     }
 
     /// Creates or returns an existing custom rule for the given input key.

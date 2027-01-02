@@ -8,6 +8,8 @@ final class SavedRulesReaderLintTests: XCTestCase {
     /// How many lines each may have. Lower the count when one goes.
     private static let editors: [String: Int] = [
         "Sources/KeyPathAppKit/CLI/PacksFacade.swift": 2,
+        // App rules, to put them back if clearing the others fails.
+        "Sources/KeyPathAppKit/Managers/RuntimeCoordinator+RuleCollections.swift": 1,
         // App rules, which SavedRules does not hold.
         "Sources/KeyPathAppKit/Services/Configuration/AppConfigGenerator+IncludeFile.swift": 1,
         "Sources/KeyPathAppKit/Services/Packs/PackInstaller.swift": 2,

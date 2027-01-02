@@ -371,13 +371,12 @@ extension MapperViewModel {
         removeSavedRule(saying: String(localized: "✓ Reverted to keystroke"))
     }
 
-    /// Reset entire keyboard by clearing all custom rules (preserves rule collections)
-    func resetAllToDefaults(kanataManager: RuntimeCoordinator) async {
+    /// Clear all of the person's own rules (preserves rule collections). False when they could not be cleared.
+    func resetAllToDefaults(kanataManager: RuntimeCoordinator, appRules: AppKeymapStore) async -> Bool {
         endRecordings(replacing: [.output, .addedBehavior])
         statusMessage = nil
 
-        // Clear all custom rules but preserve rule collections
-        await kanataManager.clearAllCustomRules()
+        guard await kanataManager.clearAllCustomRules(appRules: appRules) else { return false }
 
         // Reset local state
         reset()
@@ -390,6 +389,7 @@ extension MapperViewModel {
         statusMessage = String(localized: "✓ Custom rules cleared")
         statusIsError = false
         AppLogger.shared.log("🔄 [MapperViewModel] Cleared all custom rules (collections preserved)")
+        return true
     }
 
     /// Open file picker to select an app for launch action

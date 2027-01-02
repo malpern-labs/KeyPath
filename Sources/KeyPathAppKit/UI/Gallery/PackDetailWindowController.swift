@@ -104,7 +104,7 @@ final class PackDetailWindowController: NSObject {
         let wasFromOverlay = openedFromOverlay
         page.close()
         if wasFromOverlay {
-            NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
+            openPreferencesTab(.openSettingsRules)
         }
     }
 }

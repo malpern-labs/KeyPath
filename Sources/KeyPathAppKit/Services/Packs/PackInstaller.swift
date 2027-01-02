@@ -511,7 +511,18 @@ public final class PackInstaller {
         mutationPermit: ConfigurationOperationGate.Permit? = nil
     ) async throws {
         try await manager.withStagedRuleMutation(using: mutationPermit) { @MainActor [self] permit in
-            try await recoverAndValidateState(manager: manager, tracker: installedPackTracker, permit: permit)
+            do {
+                try await recoverAndValidateState(manager: manager, tracker: installedPackTracker, permit: permit)
+            } catch {
+                // When the list of installed packs is damaged, no record can change. A pack that is one
+                // collection can still be turned off.
+                guard let pack = PackRegistry.pack(id: packID), !pack.visualOnly, !pack.isSystemPack,
+                      let collectionID = pack.associatedCollectionID,
+                      await (try? installedPackTracker.validateForMutation()) == nil
+                else { throw error }
+                try await turnOffCollection(collectionID, manager: manager, packRecord: nil, permit: permit)
+                return
+            }
             AppLogger.shared.log("📦 [PackInstaller] Uninstalling pack '\(packID)'")
 
             // Visual-only packs just clear the tracker record; no kanata
@@ -577,13 +588,8 @@ public final class PackInstaller {
                 var collections = manager.ruleCollections
                 PackPlan.restoreSkippedBindings(from: installed, in: &collections)
                 let restored = collections.first { $0.id == collectionID }
-                let result = await manager.toggleCollectionResult(id: collectionID, isEnabled: false, bypassOwnershipCheck: true,
-                                                                  configurationOverride: restored?.configuration,
-                                                                  mappingsOverride: restored?.mappings,
-                                                                  packRecord: .init(tracker: installedPackTracker, removing: packID), mutationPermit: permit)
-                guard result.success else {
-                    throw InstallError.saveFailed(result.error?.localizedDescription ?? "could not disable associated rule collection")
-                }
+                try await turnOffCollection(collectionID, restoring: restored, manager: manager,
+                                            packRecord: .init(tracker: installedPackTracker, removing: packID), permit: permit)
                 AppLogger.shared.log(
                     "✅ [PackInstaller] Uninstalled pack '\(packID)' via collection toggle off (id=\(collectionID))"
                 )
@@ -604,6 +610,21 @@ public final class PackInstaller {
             AppLogger.shared.log(
                 "✅ [PackInstaller] Uninstalled pack '\(packID)': removed \(packRules.count) rule(s)"
             )
+        }
+    }
+
+    private func turnOffCollection(
+        _ id: UUID, restoring restored: RuleCollection? = nil, manager: RuleCollectionsManager,
+        packRecord: InstalledPackTracker.RecordChange?, permit: ConfigurationOperationGate.Permit
+    ) async throws {
+        let result = await manager.toggleCollectionResult(
+            id: id, isEnabled: false, bypassOwnershipCheck: true,
+            configurationOverride: restored?.configuration, mappingsOverride: restored?.mappings,
+            packRecord: packRecord, mutationPermit: permit
+        )
+        guard result.success else {
+            if let cancellation = result.error as? CancellationError { throw cancellation }
+            throw InstallError.saveFailed(result.error?.localizedDescription ?? "could not disable associated rule collection")
         }
     }
 
@@ -968,7 +989,7 @@ public final class PackInstaller {
                       let collection = state.collections.first(where: { $0.id == collectionID }),
                       await !(manager.confirmedDisableOfProvider(id: collectionID, name: collection.name))
             {
-                throw InstallError.saveFailed(String(localized: "Disabling \(collection.name) was declined."))
+                throw CancellationError()
             }
             PackPlan.restoreSkippedBindings(from: installed, in: &state.collections)
             if let collectionID = pack?.associatedCollectionID {

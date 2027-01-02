@@ -281,18 +281,7 @@ extension OverlayMapperSection {
     func performResetAll() {
         guard let manager = kanataViewModel?.underlyingManager else { return }
         Task {
-            // Reset custom key mappings on all layers
-            await viewModel.resetAllToDefaults(kanataManager: manager)
-
-            // Also delete ALL app-specific rules
-            do {
-                try await manager.mutateAppKeymaps(store: services.appKeymapStore) { $0.removeAll() }
-            } catch {
-                AppLogger.shared.log("⚠️ [OverlayMapper] Failed to clear app rules: \(error)")
-                viewModel.statusMessage = error.localizedDescription
-                viewModel.statusIsError = true
-                return
-            }
+            guard await viewModel.resetAllToDefaults(kanataManager: manager, appRules: services.appKeymapStore) else { return }
 
             // Update UI state on main thread
             await MainActor.run {
