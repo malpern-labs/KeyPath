@@ -7,6 +7,12 @@ import XCTest
 @MainActor
 final class PackSwitchTests: XCTestCase {
     private var putBack: [PackChange] = []
+    private var undoResult: (PackChange) throws -> PackChange? = { $0 }
+    private var told: [String] = []
+
+    private struct Refused: LocalizedError {
+        let errorDescription: String? = "The disk is full."
+    }
 
     private func change(_ packID: String, from: Int, to: Int) -> PackChange {
         PackChange(packID: packID, before: state(from), after: state(to))
@@ -20,10 +26,10 @@ final class PackSwitchTests: XCTestCase {
 
     /// Two packs turned off to make room, and their question not yet asked.
     private func halfway() -> PackSwitch {
-        let packSwitch = PackSwitch { change in
+        let packSwitch = PackSwitch(undo: { change in
             self.putBack.append(change)
-            return change
-        }
+            return try self.undoResult(change)
+        }, tellWithoutPage: { self.told.append($0) })
         packSwitch.madeRoom(change("new", from: 1, to: 2))
         packSwitch.madeRoom(change("new", from: 2, to: 3))
         return packSwitch
@@ -33,17 +39,17 @@ final class PackSwitchTests: XCTestCase {
         change("new", from: 1, to: 3)
     }
 
-    func testAQuestionNobodyCanSeeIsCancelled() async throws {
+    func testAQuestionNobodyCanSeeIsCancelled() async {
         let packSwitch = halfway()
         packSwitch.pageClosed()
-        _ = try await packSwitch.ask { XCTFail("The page is gone.") }
+        _ = await packSwitch.ask { XCTFail("The page is gone.") }
         XCTAssertEqual(putBack, [both])
     }
 
-    func testClosingThePageDuringItsQuestionCancels() async throws {
+    func testClosingThePageDuringItsQuestionCancels() async {
         let packSwitch = halfway()
         var asked = false
-        _ = try await packSwitch.ask { asked = true }
+        _ = await packSwitch.ask { asked = true }
         XCTAssertTrue(asked)
         XCTAssertEqual(putBack, [])
         packSwitch.pageClosed()
@@ -52,23 +58,63 @@ final class PackSwitchTests: XCTestCase {
         XCTAssertEqual(putBack, [both])
     }
 
-    func testAnAnsweredSwitchGoesOnWithoutThePage() async throws {
+    func testAnAnsweredSwitchGoesOnWithoutThePage() async {
         let packSwitch = halfway()
-        _ = try await packSwitch.ask {}
+        _ = await packSwitch.ask {}
         packSwitch.answered()
         packSwitch.pageClosed()
         await packSwitch.queue.run {}
         XCTAssertEqual(putBack, [])
         XCTAssertEqual(packSwitch.finish(change("new", from: 3, to: 4)), change("new", from: 1, to: 4))
-        _ = try await packSwitch.cancel()
+        _ = await packSwitch.cancel()
         XCTAssertEqual(putBack, [], "A finished switch has nothing to put back.")
     }
 
-    func testCancelPutsThemBackOnce() async throws {
+    func testCancelPutsThemBackOnce() async {
         let packSwitch = halfway()
-        _ = try await packSwitch.cancel()
-        _ = try await packSwitch.cancel()
+        _ = await packSwitch.cancel()
+        _ = await packSwitch.cancel()
         XCTAssertEqual(putBack, [both])
+    }
+
+    /// The page that asked is gone, so what went wrong is said somewhere else.
+    func testAPageThatIsGoneStillSaysWhatWentWrong() async {
+        for (result, message) in [
+            ({ _ in throw Refused() }, ["The disk is full."]),
+            ({ _ in nil }, ["Could not undo this change. Your current rules were kept."]),
+            ({ _ in throw CancellationError() }, []),
+            ({ $0 }, []),
+        ] as [((PackChange) throws -> PackChange?, [String])] {
+            undoResult = result
+            told = []
+            let packSwitch = halfway()
+            _ = await packSwitch.ask {}
+            packSwitch.pageClosed()
+            await packSwitch.queue.run {}
+            XCTAssertEqual(told, message)
+        }
+    }
+
+    func testAMessageGoesToThePageOnlyWhileThereIsOne() {
+        let packSwitch = halfway()
+        var onPage: [String] = []
+        packSwitch.tell("open") { onPage.append($0) }
+        packSwitch.pageClosed()
+        packSwitch.tell("closed") { onPage.append($0) }
+        XCTAssertEqual(onPage, ["open"])
+        XCTAssertEqual(told, ["closed"])
+    }
+
+    /// Forgetting them before they were back left nothing to try again with.
+    func testPacksThatCouldNotComeBackAreStillRecorded() async {
+        let packSwitch = halfway()
+        undoResult = { _ in throw Refused() }
+        let message = await packSwitch.cancel()
+        XCTAssertEqual(message, "The disk is full.")
+        undoResult = { $0 }
+        let again = await packSwitch.cancel()
+        XCTAssertNil(again)
+        XCTAssertEqual(putBack, [both, both])
     }
 
     /// The window controller tells the switch, both when the window closes and when another pack takes the page.
@@ -79,14 +125,14 @@ final class PackSwitchTests: XCTestCase {
         let window = OffscreenWindow()
         let first = halfway()
         controller.place(NSView(), for: PackRegistry.homeRowMods, packSwitch: first, fromOverlay: false) { window }
-        _ = try await first.ask {}
+        _ = await first.ask {}
 
         let second = halfway()
         controller.place(NSView(), for: PackRegistry.launcher, packSwitch: second, fromOverlay: false) { window }
         await first.queue.run {}
         XCTAssertEqual(putBack, [both])
 
-        _ = try await second.ask {}
+        _ = await second.ask {}
         window.close()
         for _ in 0 ..< 100 where controller.currentPackID != nil {
             await Task.yield()

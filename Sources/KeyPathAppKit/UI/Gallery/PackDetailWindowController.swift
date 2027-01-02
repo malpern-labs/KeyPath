@@ -38,9 +38,15 @@ final class PackDetailWindowController: NSObject {
             return
         }
 
-        let packSwitch = PackSwitch { change in
-            try await PackInstaller.shared.undo(change, manager: kanataManager.underlyingManager.ruleCollectionsManager)
-        }
+        let packSwitch = PackSwitch(undo: { change in
+            let reported = kanataManager.ruleFailure
+            do {
+                return try await PackInstaller.shared.undo(change, manager: kanataManager.underlyingManager.ruleCollectionsManager)
+            } catch {
+                // A failed save has already shown its own window.
+                throw kanataManager.ruleFailure == reported ? error : CancellationError()
+            }
+        }, tellWithoutPage: { RuleQuestionWindow.showFailure($0, whileLoading: false) })
         let content = PackDetailView(pack: pack, packSwitch: packSwitch, showBackToRules: fromOverlay, turningOn: turningOn)
             .environment(kanataManager)
         place(NSHostingView(rootView: content), for: pack, packSwitch: packSwitch, fromOverlay: fromOverlay) {

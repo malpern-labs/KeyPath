@@ -116,6 +116,10 @@ extension PackDetailView {
     }
 
     func showTemporaryError(_ message: String) {
+        packSwitch.tell(message, onPage: showOnPage)
+    }
+
+    private func showOnPage(_ message: String) {
         withAnimation { errorMessage = message }
         Task {
             try? await Task.sleep(nanoseconds: 4_000_000_000)

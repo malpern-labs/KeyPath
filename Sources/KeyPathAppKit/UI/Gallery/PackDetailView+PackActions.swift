@@ -56,7 +56,9 @@ extension PackDetailView {
             offerUndo(of: wholeChange, turnedOn: true, note: summary.first)
         } catch let PackInstaller.InstallError.needsReview(preview) {
             await refreshInstallState()
-            await showPutBack { try await packSwitch.ask { installPreview = PackInstallPreviewState(pack: pack, preview: preview) } }
+            if let message = await packSwitch.ask({ installPreview = PackInstallPreviewState(pack: pack, preview: preview) }) {
+                showTemporaryError(message)
+            }
         } catch {
             await putBack()
             await refreshInstallState()
@@ -74,18 +76,7 @@ extension PackDetailView {
 
     /// The packs turned off to make room come back when this one isn't turned on after all.
     func putBack() async {
-        await showPutBack { try await packSwitch.cancel() }
-    }
-
-    private func showPutBack(_ step: () async throws -> PackSwitch.PutBack) async {
-        let reported = kanataManager.ruleFailure
-        do {
-            if try await step() == .keptNewerChanges {
-                showTemporaryError(String(localized: "Could not undo this change. Your current rules were kept."))
-            }
-        } catch {
-            showRefusal(error, unlessReportedSince: reported)
-        }
+        if let message = await packSwitch.cancel() { showTemporaryError(message) }
     }
 
     func uninstall() async {

@@ -8,13 +8,23 @@ final class PackSwitch {
     /// The page's edits, and what its closing puts back, in order.
     let queue = PackEditQueue()
     private let undo: (PackChange) async throws -> PackChange?
+    private let tellWithoutPage: (String) -> Void
     private var replaced: PackChange?
-    private var pageIsOpen = true
+    private(set) var pageIsOpen = true
     private var isAsking = false
 
-    /// - Parameter undo: Returns nil when newer changes were kept instead.
-    init(undo: @escaping (PackChange) async throws -> PackChange?) {
+    /// - Parameters:
+    ///   - undo: Returns nil when newer changes were kept instead. Throws CancellationError for a
+    ///     failure the person has already been told of.
+    ///   - tellWithoutPage: Shows a message in a window of its own.
+    init(undo: @escaping (PackChange) async throws -> PackChange?, tellWithoutPage: @escaping (String) -> Void) {
         self.undo = undo
+        self.tellWithoutPage = tellWithoutPage
+    }
+
+    /// Messages go to the page while there is one.
+    func tell(_ message: String, onPage: (String) -> Void) {
+        pageIsOpen ? onPage(message) : tellWithoutPage(message)
     }
 
     /// Call after each pack is turned off.
@@ -28,23 +38,27 @@ final class PackSwitch {
         return change.following(replaced)
     }
 
-    enum PutBack { case done, keptNewerChanges }
-
-    /// The pack is not turned on after all.
-    @discardableResult
-    func cancel() async throws -> PutBack {
+    /// The pack is not turned on after all. Returns what to tell the person, if anything.
+    /// After a failure the packs are still recorded, so the next Cancel or Undo can bring them back.
+    func cancel() async -> String? {
         isAsking = false
-        guard let replaced else { return .done }
-        self.replaced = nil
-        return try await undo(replaced) == nil ? .keptNewerChanges : .done
+        guard let replaced else { return nil }
+        do {
+            let undone = try await undo(replaced)
+            self.replaced = nil
+            return undone == nil ? String(localized: "Could not undo this change. Your current rules were kept.") : nil
+        } catch {
+            AppLogger.shared.error("❌ [PackSwitch] Could not put the replaced packs back: \(error)")
+            return error is CancellationError ? nil : error.localizedDescription
+        }
     }
 
     /// Show a question whose answer goes to `answered` or `cancel`.
-    func ask(_ show: () -> Void) async throws -> PutBack {
-        guard pageIsOpen else { return try await cancel() }
+    func ask(_ show: () -> Void) async -> String? {
+        guard pageIsOpen else { return await cancel() }
         isAsking = true
         show()
-        return .done
+        return nil
     }
 
     func answered() {
@@ -55,11 +69,7 @@ final class PackSwitch {
         pageIsOpen = false
         guard isAsking else { return }
         queue.add { [self] in
-            do {
-                try await cancel()
-            } catch {
-                AppLogger.shared.error("❌ [PackSwitch] Could not put the replaced packs back: \(error)")
-            }
+            if let message = await cancel() { tellWithoutPage(message) }
         }
     }
 }

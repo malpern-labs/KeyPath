@@ -396,9 +396,9 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
         _ = try await installer.install(first, manager: manager, installedPackTracker: tracker)
         let installed = await tracker.allInstalled()
         let collections = manager.ruleCollections
-        let packSwitch = PackSwitch { [manager] in
+        let packSwitch = PackSwitch(undo: { [manager] in
             try await installer.undo($0, manager: manager!, installedPackTracker: tracker)
-        }
+        }, tellWithoutPage: { XCTFail($0) })
         try await packSwitch.madeRoom(installer.recordingChange(to: PackRegistry.homeRowMods.id, manager: manager, installedPackTracker: tracker) { [manager] permit in
             try await installer.uninstall(packID: first.id, manager: manager!, installedPackTracker: tracker, mutationPermit: permit)
         })
@@ -406,8 +406,8 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
         XCTAssertEqual(off, [])
 
         packSwitch.pageClosed()
-        let result = try await packSwitch.ask { XCTFail("Nobody can answer.") }
-        XCTAssertEqual(result, .done)
+        let message = await packSwitch.ask { XCTFail("Nobody can answer.") }
+        XCTAssertNil(message)
         let restored = await tracker.allInstalled()
         XCTAssertEqual(restored, installed)
         XCTAssertEqual(manager.ruleCollections, collections)
