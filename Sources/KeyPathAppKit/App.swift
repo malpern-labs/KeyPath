@@ -311,7 +311,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         recordApplicationLaunch()
     }
 
+    private var quitWithSheetOpen: QuitWithSheetOpen?
+
     private func finishApplicationLaunch() {
+        quitWithSheetOpen = QuitWithSheetOpen()
         IncidentHistory.start()
         NotificationCenter.default.removeObserver(
             self, name: NSApplication.didFinishLaunchingNotification, object: nil

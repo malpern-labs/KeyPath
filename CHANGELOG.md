@@ -19,6 +19,8 @@ Versioning once public release tags are established.
 - **Quitting while a pack asks a question puts your other packs back.** The ones it replaced stayed off.
 - **Questions about other rules no longer need Settings.** "Other rules use this" and "other rules are needed" now appear
   in a window of their own, over whatever you were doing.
+- **KeyPath quits while it is asking something.** With a question open in one of its windows, Quit did nothing and a
+  log-out was cancelled. Whatever it was asking is now answered with no change.
 - **Cancel and Undo bring back every pack that another replaced.** A change saved at the same moment could leave one off.
 - **"Only in" an app applies to the key you chose it for.** It could land on another key you had selected meanwhile.
 - **You can always quit for an update.** If KeyPath couldn't put your keyboard back to normal first, it stayed open. It now
