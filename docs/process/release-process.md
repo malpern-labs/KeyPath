@@ -170,9 +170,20 @@ CHECK_RUNTIME=0 ./Scripts/verify-installed-app.sh
 Public releases are intentionally slower and should be explicit:
 
 ```bash
-./Scripts/release-doctor.sh --ship
-KEYPATH_CONFIRM_XCODE=<build> ./Scripts/release.sh <version>
+./Scripts/release.sh --prepare <version>
+./Scripts/lab/trial all --zip <that zip> --commit <sha> --from <the public version's zip>
+KEYPATH_CONFIRM_XCODE=<build> ./Scripts/release.sh --publish <version>
 ```
+
+The files are built once. `--prepare` builds, signs and notarizes them, keeps them
+in `~/.local/state/keypath-release/<version>` with their checksums, and neither
+publishes nor installs anything. It prints the trial command. `--publish` checks
+that the files are unchanged, that a whole trial of that exact zip passed (the
+trial writes each result to `~/.local/state/keypath-trial/history.tsv`), and that
+the checkout is the source they were built from. Then it installs them on this Mac,
+types on them and publishes those same files. Later commits on `master` are fine;
+another release in between is not, so prepare again. Until 1.8.2 one command did
+everything, and the published file had its whole trial only afterwards.
 
 Builds use the Xcode that `xcode-select` points at; there is no version pin.
 Before a public release, check that the selected Xcode is a released version,
@@ -180,12 +191,12 @@ not a beta. `release-doctor.sh --ship` prints it, for example
 `Selected Xcode: 27.0 (27A266a)`. Then confirm that exact build by setting
 `KEYPATH_CONFIRM_XCODE` to it on the release command itself, never in a shell
 profile, where it would confirm every later build with that Xcode. That
-confirmation is the real check: a beta
+confirmation, which `--publish` asks for, is the real check: a beta
 usually reports a plain version such as 27.1 from an ordinary path, so only a
 person can tell. Shipping fails without it or when it names a different build,
 and an Xcode whose path or version does say "beta" fails outright. `release.sh`
-repeats both checks before it bumps the version, so skipping the doctor skips
-neither and a refused release changes nothing. `--dry-run` needs no confirmation. The
+repeats both checks itself, so skipping the doctor skips neither. `--prepare`
+records which Xcode it used, and `--publish` needs that one confirmed. `--dry-run` needs no confirmation. The
 build is also recorded as `XcodeVersion`/`XcodeBuild` in the app's
 `BuildInfo.plist`.
 

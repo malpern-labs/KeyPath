@@ -16,7 +16,8 @@
 #   trial end                              destroy the Mac and check it is gone
 #
 # Results go to $KEYPATH_TRIAL_DIR (default ~/.local/state/keypath-trial/current). history.tsv beside it keeps one line
-# for every `all`: when, the result, the commit and the files.
+# for every `all`: when, the result, the commit and the files. release.sh --publish
+# goes by it, and only publishes a file with a PASSED line.
 # Not covered: real sleep (the virtual Mac refuses it), Caps Lock, a USB keyboard. `do trial.d/update.sh` tries the
 # updater, with a build numbered below the public version.
 set -euo pipefail
@@ -185,7 +186,7 @@ step_all() {
     [ ! -e "$dir/lease" ] || die "a trial is already open ($(cat "$dir/lease")); run: trial end"
     # From here on the Mac is never left behind, also when making it fails halfway.
     ends_mac=1
-    tried="commit $commit	file $(shasum -a 256 "$zip" | cut -c1-16)	from ${from:+$(shasum -a 256 "$from" | cut -c1-16)}"
+    tried="commit $commit	file $(shasum -a 256 "$zip" | cut -c1-64)	from ${from:+$(shasum -a 256 "$from" | cut -c1-64)}"
     step_start --zip "${from:-$zip}" --commit "$commit"
     guest "$here/trial.d/fill.sh" 85 || die "fill"
     [ -n "$from" ] && last=old

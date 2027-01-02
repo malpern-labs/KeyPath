@@ -343,12 +343,15 @@ If local worktrees/builds are consuming disk, inspect generated artifacts with
 ### 3. Ship: public release artifacts
 Use the public release script only when producing public distribution artifacts:
 ```bash
-./Scripts/release-doctor.sh --ship
-KEYPATH_CONFIRM_XCODE=<build> ./Scripts/release.sh <version>
+./Scripts/release.sh --prepare <version>    # builds and notarizes the final files; publishes and installs nothing
+./Scripts/lab/trial all --zip <that zip> --commit <sha> --from <public zip>   # prepare prints this line
+KEYPATH_CONFIRM_XCODE=<build> ./Scripts/release.sh --publish <version>   # only after Micah says yes
 ```
+Publishing sends out the very files that were prepared, and only if a whole trial
+passed on that zip. Ask Micah once, after the trial has passed.
 
-Shipping requires `KEYPATH_CONFIRM_XCODE` to equal the selected Xcode's build,
-which `release-doctor` prints. Set it per invocation, never in a shell profile.
+Publishing requires `KEYPATH_CONFIRM_XCODE` to equal the build of the Xcode that
+made the files, which `--prepare` prints. Set it per invocation, never in a shell profile.
 Only the person releasing sets it, after checking
 that the Xcode is a released version; agents must not set it on Micah's behalf.
 See `docs/process/release-process.md`.
@@ -434,7 +437,7 @@ under test.
   `master`. Follow the signed internal deployment and verification steps in
   PR Workflow & Git Safety once per batch. Public distribution requires a
   separate explicit release request.
-  `./Scripts/release-doctor.sh --ship && ./Scripts/release.sh <version>`.
+  See "Ship: public release artifacts".
 
 Test targets: `KeyPathTests` (`Tests/KeyPathTests/`), `KeyPathSmokeTests`,
 `KeyPathSnapshotTests`, and `KeyPathLayoutTracerTests`.

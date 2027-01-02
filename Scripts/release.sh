@@ -2,13 +2,14 @@
 set -euo pipefail
 
 # KeyPath Release Script
-# Creates a release build and prepares it for GitHub release
+# A release is built once, tried, and then published as it is. Three commands:
 #
-# Usage:
-#   ./Scripts/release.sh                    # Uses current version from Info.plist
-#   ./Scripts/release.sh 1.2.0              # Bumps to specified version first
-#   ./Scripts/release.sh --dry-run          # Show what would happen without doing it
-#   ./Scripts/release.sh --dry-run 1.2.0    # Dry run with version bump
+#   ./Scripts/release.sh --prepare 1.2.0    # Build, sign and notarize the final files. Publishes and installs nothing.
+#   ./Scripts/lab/trial all ...             # Try that very file; --prepare prints the whole command.
+#   ./Scripts/release.sh --publish 1.2.0    # Install it here, type on it, and publish those same files.
+#
+# Also:
+#   ./Scripts/release.sh --dry-run 1.2.0    # Show what would happen without doing it
 #   ./Scripts/release.sh --refresh-keyboard-data
 #   ./Scripts/release.sh --no-doctor        # Skip release-doctor preflight
 
@@ -17,6 +18,8 @@ REPO_ROOT="${SCRIPT_DIR%/Scripts}"
 source "$SCRIPT_DIR/lib/xcode.sh"
 source "$SCRIPT_DIR/lib/public-site.sh"
 source "$SCRIPT_DIR/lib/worktree.sh"
+# shellcheck source=Scripts/lib/release-prepared.sh
+source "$SCRIPT_DIR/lib/release-prepared.sh"
 # Recording snapshots takes minutes and leaves changed test pictures that no
 # release publishes. SKIP_SNAPSHOTS=0 records them anyway.
 export SKIP_SNAPSHOTS="${SKIP_SNAPSHOTS:-1}"
@@ -29,11 +32,13 @@ if [[ -n "${KEYPATH_LAB_SPARKLE_FEED_URL:-}${KEYPATH_LAB_BUNDLE_VERSION:-}" ]]; 
 fi
 
 DRY_RUN=false
+MODE=""
 SKIP_NOTARIZE=false
 REFRESH_KEYBOARD_DATA=false
 RUN_DOCTOR=true
 NEW_VERSION=""
 TEMP_GHPAGES_WORKTREE=""
+TRIED_DIR=""
 RELEASE_WORKTREE=""
 RELEASE_PUSHED=false
 RELEASE_CREATED=false
@@ -41,6 +46,10 @@ RELEASE_PR_URL=""
 
 cleanup() {
     local status=$?
+    if [ -n "$TRIED_DIR" ]; then
+        rm -rf "$TRIED_DIR"
+        keypath_release_deploy_lock
+    fi
     if [ -n "$TEMP_GHPAGES_WORKTREE" ]; then
         git worktree remove "$TEMP_GHPAGES_WORKTREE" 2>/dev/null || true
     fi
@@ -64,7 +73,7 @@ cleanup() {
 trap cleanup EXIT
 
 usage() {
-    echo "Usage: $0 [--dry-run] [--no-doctor] [--refresh-keyboard-data] [--skip-notarize dry-run only] [X.Y.Z[-prerelease]]"
+    echo "Usage: $0 --prepare|--publish|--dry-run [--no-doctor] [--refresh-keyboard-data] [--skip-notarize dry-run only] [X.Y.Z[-prerelease]]"
 }
 
 # Parse arguments
@@ -72,6 +81,10 @@ for arg in "$@"; do
     case $arg in
         --dry-run)
             DRY_RUN=true
+            ;;
+        --prepare|--publish)
+            if [ -n "$MODE" ]; then usage; exit 1; fi
+            MODE="${arg#--}"
             ;;
         --skip-notarize)
             SKIP_NOTARIZE=true
@@ -96,6 +109,12 @@ done
 
 cd "$REPO_ROOT"
 
+if [ "$DRY_RUN" = false ] && { [ -z "$MODE" ] || [ -z "$NEW_VERSION" ]; }; then
+    echo "❌ Say which step, and the version: --prepare X.Y.Z builds it, --publish X.Y.Z sends out the build that was tried." >&2
+    usage
+    exit 1
+fi
+
 echo "🚀 KeyPath Release Script"
 echo "========================="
 echo ""
@@ -111,10 +130,11 @@ CURRENT_VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString"
 CURRENT_BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$INFO_PLIST" 2>/dev/null || echo "0")
 echo "📌 Current version: $CURRENT_VERSION (build $CURRENT_BUILD)"
 
-# Before anything changes the tree (the version bump below). A dry run changes
-# nothing, so it does not need the confirmation. The doctor can be skipped for
-# script debugging; these checks cannot.
-if [ "$DRY_RUN" = false ]; then
+# Before anything changes the tree (the version bump below). The doctor can be
+# skipped for script debugging; these checks cannot. Nothing is published unless
+# a person confirmed the Xcode that built it. Preparing publishes nothing, so it
+# only records which Xcode it used, and publishing asks about that one.
+if [ "$MODE" = prepare ] && [ "$DRY_RUN" = false ]; then
     keypath_use_selected_xcode
     release_xcode_version="$(keypath_xcode_version "$DEVELOPER_DIR" || true)"
     release_xcode_build="$(keypath_xcode_build "$DEVELOPER_DIR" || true)"
@@ -122,8 +142,17 @@ if [ "$DRY_RUN" = false ]; then
         echo "❌ Selected Xcode looks like a beta; select a released Xcode before shipping" >&2
         exit 1
     fi
+    if [ -z "$release_xcode_build" ]; then
+        echo "❌ Could not read which Xcode is selected, so nobody could confirm it later." >&2
+        exit 1
+    fi
+elif [ "$DRY_RUN" = false ]; then
+    keypath_use_selected_xcode
+    # Says first if the files changed, were never tried, or come from other source.
+    release_prepared_check "$NEW_VERSION" || exit 1
+    release_xcode_build="$(release_prepared_field "$NEW_VERSION" xcode)"
     if ! keypath_xcode_confirmed "$release_xcode_build"; then
-        echo "❌ Confirm Xcode ${release_xcode_version:-unknown} (${release_xcode_build:-unknown}) is a released Xcode: rerun with KEYPATH_CONFIRM_XCODE=${release_xcode_build:-<build>}" >&2
+        echo "❌ Confirm Xcode build ${release_xcode_build:-unknown}, which built $NEW_VERSION, is a released Xcode: rerun with KEYPATH_CONFIRM_XCODE=${release_xcode_build:-<build>}" >&2
         exit 1
     fi
 fi
@@ -137,7 +166,10 @@ python3 "$SCRIPT_DIR/check-held-rules.py"
 UNCOMMITTED_BEFORE_BUMP=$(git status --short --untracked-files=no 2>/dev/null)
 
 # Bump version if specified
-if [ -n "$NEW_VERSION" ]; then
+if [ "$MODE" = publish ] && [ "$DRY_RUN" = false ]; then
+    VERSION="$NEW_VERSION"
+    RELEASE_BUILD_NUMBER="$(release_prepared_field "$VERSION" build)"
+elif [ -n "$NEW_VERSION" ]; then
     RELEASE_BUILD_NUMBER="${KEYPATH_RELEASE_BUILD_NUMBER:-}"
     if [ -z "$RELEASE_BUILD_NUMBER" ]; then
         if [[ "$CURRENT_BUILD" =~ ^[0-9]+$ ]]; then
@@ -200,7 +232,7 @@ if [ -n "$UNCOMMITTED_BEFORE_BUMP" ]; then
     # with other edits would not match the tagged source.
     if [ "$DRY_RUN" = false ]; then
         echo "❌ Commit or stash these changes before releasing." >&2
-        git checkout -q -- "$INFO_PLIST"
+        [ "$MODE" = publish ] || git checkout -q -- "$INFO_PLIST"
         exit 1
     fi
 fi
@@ -231,10 +263,12 @@ if [ "$DRY_RUN" = true ]; then
     STEP=$((STEP + 1))
     echo "   ${STEP}. Generate and verify the signed Sparkle appcast"
     STEP=$((STEP + 1))
-    echo "   ${STEP}. Try the installed build with the test keyboard"
+    echo "   ${STEP}. Keep those files in $(release_prepared_dir "$VERSION")"
     STEP=$((STEP + 1))
     echo ""
-    echo "   Then you would:"
+    echo "   Then Scripts/lab/trial all tries that zip, and --publish would:"
+    echo "   ${STEP}. Check the files are the ones that passed, install them here and type on them"
+    STEP=$((STEP + 1))
     echo "   ${STEP}. Commit the version bump and signed appcast on release/v${VERSION}"
     STEP=$((STEP + 1))
     echo "   ${STEP}. Tag that commit v${VERSION} and push the branch and tag"
@@ -252,8 +286,10 @@ fi
 
 if [ "$RUN_DOCTOR" = true ] && [ "${SKIP_RELEASE_DOCTOR:-0}" != "1" ]; then
     echo "🩺 Running release preflight..."
-    ./Scripts/release-doctor.sh --ship
+    KEYPATH_XCODE_CONFIRMED_LATER=$([ "$MODE" = prepare ] && echo 1 || echo 0) ./Scripts/release-doctor.sh --ship
 fi
+
+if [ "$MODE" = prepare ]; then
 
 if [ "$REFRESH_KEYBOARD_DATA" = true ]; then
     echo "🗂️ Refreshing keyboard detection data..."
@@ -270,33 +306,19 @@ if ! release_base_guard "$RELEASE_BASE"; then
     git checkout -q -- "$INFO_PLIST"
     exit 1
 fi
-if [ "$RELEASE_BASE" != master ]; then
-    # An older line must not replace the newer build installed on this Mac.
-    export SKIP_DEPLOY="${SKIP_DEPLOY:-1}"
-    # So this command cannot try that build, and somebody has to say who did.
-    if [ -z "${KEYPATH_RELEASE_TRIED_ON:-}" ]; then
-        echo "❌ A release from $RELEASE_BASE is not installed on this Mac, so this command cannot try it." >&2
-        echo "   Build the same commit with Scripts/release-candidate.sh, install it where it may replace" >&2
-        echo "   KeyPath (a lab VM) and type on it. Then run this again with" >&2
-        echo "   KEYPATH_RELEASE_TRIED_ON=\"where, and what you tried\"." >&2
-        git checkout -q -- "$INFO_PLIST"
-        exit 1
-    fi
-    echo "⚠️  This command does not try the build. Tried elsewhere: $KEYPATH_RELEASE_TRIED_ON"
-fi
-
 # Also run with --no-doctor: nothing else checks the pictures before a release.
 if ! ./Scripts/release-picture-tests.sh; then
     git checkout -q -- "$INFO_PLIST"
     exit 1
 fi
 
-# Build the release
+# Build the release. It is not installed here and no website changes: that is for
+# --publish, once somebody has tried it.
 echo "🔨 Building release..."
-if [ "$SKIP_NOTARIZE" = true ]; then
-    SKIP_NOTARIZE=1 ./build.sh
-else
-    ./build.sh
+export SKIP_DEPLOY=1 SKIP_WEBSITE=1
+if ! ./build.sh; then
+    git checkout -q -- "$INFO_PLIST"
+    exit 1
 fi
 
 # Check that Sparkle archive was created
@@ -324,16 +346,29 @@ echo "   • $SPARKLE_DMG"
 echo "   • $SPARKLE_APPCAST"
 echo ""
 
-# The build is installed on this Mac now. Nothing below may publish a build
-# that nobody has typed on. Also run with --no-doctor.
-if [ "$RELEASE_BASE" = master ] && ! ./Scripts/release-installed-checks.sh dist/KeyPath.app; then
-    echo "   Nothing was published. This Mac now runs the build that failed." >&2
+if ! release_prepared_save "$VERSION" "$RELEASE_BUILD_NUMBER" "$RELEASE_BASE" "$release_xcode_build" dist/sparkle "$INFO_PLIST"; then
+    echo "❌ Could not keep the finished files." >&2
     git checkout -q -- "$INFO_PLIST"
     exit 1
 fi
+git checkout -q -- "$INFO_PLIST"
+echo "📦 KeyPath $VERSION is ready to try. Nothing was published or installed."
+echo "   Next, try this exact file, upgrading from the public version:"
+echo "   ./Scripts/lab/trial all --zip $(release_prepared_dir "$VERSION")/KeyPath-${VERSION}.zip --commit $(git rev-parse HEAD) --from <the public version's zip>"
+echo "   Then publish it: KEYPATH_CONFIRM_XCODE=$release_xcode_build ./Scripts/release.sh --publish $VERSION"
+exit 0
 
-# --- Automated release steps ---
+fi # --prepare
 
+# --- Publishing what was prepared and tried ---
+
+PREPARED=$(release_prepared_dir "$VERSION")
+SPARKLE_ZIP="$PREPARED/KeyPath-${VERSION}.zip"
+SPARKLE_DMG="$PREPARED/KeyPath-${VERSION}.dmg"
+SPARKLE_APPCAST="$PREPARED/appcast.xml"
+RELEASE_BASE=$(release_prepared_field "$VERSION" base)
+# shellcheck source=Scripts/lib/release-base.sh
+source "$SCRIPT_DIR/lib/release-base.sh"
 RELEASE_BRANCH="release/v${VERSION}"
 for existing in "refs/tags/v${VERSION}" "refs/heads/${RELEASE_BRANCH}"; do
     if git rev-parse -q --verify "$existing" >/dev/null; then
@@ -342,14 +377,47 @@ for existing in "refs/tags/v${VERSION}" "refs/heads/${RELEASE_BRANCH}"; do
     fi
 done
 
+if [ "$RELEASE_BASE" != master ] && [ -z "${KEYPATH_RELEASE_TRIED_ON:-}" ]; then
+    # An older line must not replace the newer build installed on this Mac, so
+    # this command cannot count letters on it, and somebody has to say who did.
+    echo "❌ A release from $RELEASE_BASE is not installed on this Mac, so this command cannot type on it." >&2
+    echo "   Type on the prepared build in a lab VM (Scripts/lab/virtual-typing-check.py), then run" >&2
+    echo "   this again with KEYPATH_RELEASE_TRIED_ON=\"where, and what you tried\"." >&2
+    exit 1
+fi
+
+source "$SCRIPT_DIR/lib/signing.sh"
+source "$SCRIPT_DIR/lib/deploy-lock.sh"
+source "$SCRIPT_DIR/lib/deploy-app.sh"
+keypath_acquire_deploy_lock "release.sh --publish ($REPO_ROOT)" "${KEYPATH_RELEASE_DEPLOY_LOCK_TIMEOUT_SECONDS:-600}"
+TRIED_DIR=$(mktemp -d)
+ditto -x -k "$SPARKLE_ZIP" "$TRIED_DIR"
+if ! kp_staple_validate "$TRIED_DIR/KeyPath.app"; then
+    echo "❌ The prepared app has no valid notarization ticket." >&2
+    exit 1
+fi
+if [ "$RELEASE_BASE" = master ]; then
+    kp_deploy_bundle_to_applications "$TRIED_DIR/KeyPath.app" KeyPath
+    # Nothing below may publish a build that nobody has typed on. Also run with --no-doctor.
+    if ! ./Scripts/release-installed-checks.sh "$TRIED_DIR/KeyPath.app"; then
+        echo "   Nothing was published. This Mac now runs the build that failed." >&2
+        exit 1
+    fi
+else
+    echo "⚠️  This command does not type on the build. Tried elsewhere: $KEYPATH_RELEASE_TRIED_ON"
+fi
+
+# --- Automated release steps ---
+
+./Scripts/publish-website-help.sh
+
 echo "📝 Committing the version bump and signed appcast on ${RELEASE_BRANCH}..."
 # The tag points at this commit, so the published source carries its own version.
 RELEASE_WORKTREE=$(mktemp -d)
 RELEASE_CREATED=true
 git worktree add -q -b "$RELEASE_BRANCH" "$RELEASE_WORKTREE" HEAD
 ditto "$SPARKLE_APPCAST" "$RELEASE_WORKTREE/appcast.xml"
-ditto "$INFO_PLIST" "$RELEASE_WORKTREE/Sources/KeyPathApp/Info.plist"
-git checkout -q -- "$INFO_PLIST"
+ditto "$PREPARED/Info.plist" "$RELEASE_WORKTREE/Sources/KeyPathApp/Info.plist"
 git -C "$RELEASE_WORKTREE" add appcast.xml Sources/KeyPathApp/Info.plist
 git -C "$RELEASE_WORKTREE" commit -q -m "chore: release ${VERSION} (version bump and signed appcast)"
 RELEASE_COMMIT=$(git -C "$RELEASE_WORKTREE" rev-parse HEAD)
