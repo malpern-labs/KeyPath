@@ -32,8 +32,8 @@ final class InterruptedChangeTests: KeyPathTestCase {
     private let changes = [
         Change(name: "save a rule") { _ = await $0.saveCustomRule(CustomRule(input: "f13", action: .keystroke(key: "b"))) },
         Change(name: "save from the Mapper") { _ = await $0.saveRemap(CustomRule(input: "f13", action: .keystroke(key: "b"))) },
-        Change(name: "turn a rule off") { _ = await $0.toggleCustomRule(id: $0.customRules[0].id, isEnabled: false) },
-        Change(name: "delete a rule") { _ = await $0.removeCustomRule(id: $0.customRules[0].id) },
+        Change(name: "turn a rule off") { _ = await $0.toggleCustomRule(id: $0.customRules.first?.id ?? UUID(), isEnabled: false) },
+        Change(name: "delete a rule") { _ = await $0.removeCustomRule(id: $0.customRules.first?.id ?? UUID()) },
         Change(name: "turn a collection on") { await $0.toggleCollection(id: RuleCollectionIdentifier.vimNavigation, isEnabled: true) },
         Change(name: "add a collection") { _ = await $0.addCollection(RuleCollection(
             name: "New", summary: "", category: .custom, mappings: [KeyMapping(input: "f18", action: .keystroke(key: "a"))]
