@@ -6,7 +6,6 @@ import XCTest
 /// on after it was switched off. Each line here says what it checks once its change has its turn.
 final class PrivateLineLintTests: XCTestCase {
     private static let lines: [String: (count: Int, reason: String)] = [
-        "Sources/KeyPathAppKit/Services/SimpleMods/SimpleModsService.swift": (2, "refuses when the file changed while it waited"),
         "Sources/KeyPathAppKit/Services/WindowManagers/WindowManagerMenuService.swift": (1, "asks another app; saves no rules"),
         "Sources/KeyPathAppKit/UI/Gallery/PackEditQueue.swift": (1, "an option is saved only while the pack is still on"),
         "Sources/KeyPathAppKit/UI/Mapper/MapperViewModel.swift": (1, "a removal gives way to a newer save of the same key in the same editor; one made elsewhere meanwhile is removed too"),

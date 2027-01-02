@@ -9,10 +9,11 @@ extension Notification.Name {
     static let showWizard = Notification.Name("ShowWizard")
     static let showEmergencyStop = Notification.Name("ShowEmergencyStop")
     static let showUninstall = Notification.Name("ShowUninstall")
-    static let showSimpleMods = Notification.Name("ShowSimpleMods")
     static let showUserFeedback = Notification.Name("ShowUserFeedback")
     static let wizardOpened = Notification.Name("KeyPath.Wizard.Opened")
     static let wizardClosed = Notification.Name("KeyPath.Wizard.Closed")
+    static let updateWindowInUse = Notification.Name("KeyPath.UpdateWindow.InUse")
+    static let updateWindowFinished = Notification.Name("KeyPath.UpdateWindow.Finished")
 
     // Settings navigation
     static let openSettingsGeneral = Notification.Name("KeyPath.Settings.General")

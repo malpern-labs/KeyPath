@@ -109,33 +109,34 @@ extension LiveKeyboardOverlayController {
         return envVar || prefValue
     }
 
-    func setupWizardVisibilityObserver() {
-        Foundation.NotificationCenter.default.addObserver(
-            forName: .wizardOpened,
-            object: nil,
-            queue: NotificationObserverManager.mainOperationQueue
-        ) { [weak self] _ in
-            Task { @MainActor in
-                guard let self, let window = self.window, window.isVisible else { return }
-                self.overlayHiddenByWizard = true
-                window.orderOut(nil)
-                AppLogger.shared.log("🪟 [OverlayController] Hidden overlay — wizard opened")
+    func observeWindowsInTheWay() {
+        let observe = { [weak self] (name: Foundation.Notification.Name, action: @escaping @MainActor (LiveKeyboardOverlayController) -> Void) in
+            _ = Foundation.NotificationCenter.default.addObserver(
+                forName: name, object: nil, queue: NotificationObserverManager.mainOperationQueue
+            ) { [weak self] _ in
+                Task { @MainActor in
+                    if let self { action(self) }
+                }
             }
         }
+        observe(.wizardOpened) { $0.hide(for: .setup) }
+        observe(.wizardClosed) { $0.restore(after: .setup) }
+        observe(.updateWindowInUse) { $0.hide(for: .update) }
+        observe(.updateWindowFinished) { $0.restore(after: .update) }
+    }
 
-        Foundation.NotificationCenter.default.addObserver(
-            forName: .wizardClosed,
-            object: nil,
-            queue: NotificationObserverManager.mainOperationQueue
-        ) { [weak self] _ in
-            Task { @MainActor in
-                guard let self, self.overlayHiddenByWizard else { return }
-                self.overlayHiddenByWizard = false
-                guard self.canShowOverlay(reason: "wizard close restore") else { return }
-                self.window?.orderFront(nil)
-                AppLogger.shared.log("🪟 [OverlayController] Restored overlay — wizard closed")
-            }
-        }
+    func hide(for other: WindowInTheWay) {
+        guard let window, window.isVisible || !hiddenForWindows.isEmpty else { return }
+        hiddenForWindows.insert(other)
+        window.orderOut(nil)
+        AppLogger.shared.log("🪟 [OverlayController] Hidden overlay for window: \(other)")
+    }
+
+    func restore(after other: WindowInTheWay) {
+        guard hiddenForWindows.remove(other) != nil, hiddenForWindows.isEmpty,
+              canShowOverlay(reason: "window closed: \(other)") else { return }
+        window?.orderFront(nil)
+        AppLogger.shared.log("🪟 [OverlayController] Restored overlay after window: \(other)")
     }
 
     func setupAccessibilityTestModeObserver() {

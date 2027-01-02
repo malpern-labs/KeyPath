@@ -53,7 +53,7 @@ This prevents store/config mismatch if validation fails.
 
 ### 2. Segmented Ownership
 
-KeyPath only modifies its managed sections (sentinel blocks like `KP:BEGIN`/`KP:END`). User additions outside these blocks are preserved.
+Superseded: KeyPath writes the whole generated file from stored rules, and leaves a handwritten file alone. The last editor of `KP:BEGIN`/`KP:END` blocks, Simple Key Mappings, was removed in 1.8.1.
 
 ### 3. Single Write Path
 
