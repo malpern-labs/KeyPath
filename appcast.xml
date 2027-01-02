@@ -20,6 +20,62 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         -->
         <!-- Releases go here (newest first) -->
         <item>
+            <title>1.8.1</title>
+            <pubDate>Fri, 01 Jan 2027 19:26:45 -0800</pubDate>
+            <link>https://keypath-app.com</link>
+            <sparkle:fullReleaseNotesLink>https://github.com/malpern-labs/KeyPath/releases/tag/v1.8.1</sparkle:fullReleaseNotesLink>
+            <sparkle:phasedRolloutInterval>86400</sparkle:phasedRolloutInterval>
+            <sparkle:version>22</sparkle:version>
+            <sparkle:shortVersionString>1.8.1</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
+            <description><![CDATA[<style>
+    :root { color-scheme: light dark; }
+    body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; font-size: 13px; line-height: 1.6; padding: 8px; }
+    h2 { font-size: 18px; margin: 0 0 8px; }
+    h3 { font-size: 13px; margin: 14px 0 2px; }
+    p { margin: 6px 0; }
+</style>
+
+<h2>KeyPath 1.8.1</h2>
+<p>Fixes for 1.8, and one menu item that never worked is gone.</p>
+
+<h3>Remapping comes back by itself</h3>
+<p>On a very busy Mac, one late signal inside KeyPath could turn remapping off until you turned it on again. Now it restarts by itself. An update, Quit or Uninstall that stops partway doesn’t leave it off either. Opening KeyPath while it restarts no longer opens setup.</p>
+
+<h3>The emergency stop sees the Control key</h3>
+<p>Hold left Control, Space and Escape to turn remapping off at once. KeyPath missed the Control key before. If it can’t turn remapping off, it now says so.</p>
+
+<h3>Changing a key ends when you leave</h3>
+<p>If you went to another app in the middle of changing a key, the next letter you typed there became the new rule. Now the change ends.</p>
+
+<h3>Your keyboard and layout stay as you chose</h3>
+<p>Plugging in a keyboard no longer changes your letter layout, only the keyboard that is drawn. A keyboard you import from a file is now selected.</p>
+
+<h3>The change you make last wins</h3>
+<p>Removing an app’s rule also removes one still being saved. A pack you turn off stays off. A saved change is no longer reported as unconfirmed because KeyPath was busy with something else.</p>
+
+<h3>The on-screen keyboard stays out of the way</h3>
+<p>It hides while you use the update window. It comes back when the last window over it closes, and hides again if you only looked at your launcher shortcuts.</p>
+
+<h3>Packs and imported keyboards finish properly</h3>
+<p>If you close a pack’s page before it has replaced another pack, the old one comes back on. Importing a keyboard uses the address or file you chose last, and Cancel stops it.</p>
+
+<h3>KeyPath says when something didn’t work</h3>
+<p>Clearing your custom rules clears them all or none, and a message says a change worked only when it did. Turning a pack off in the Rules list asks once, and Cancel leaves it on. If your rules stop KeyPath from starting, Settings opens and shows why.</p>
+
+<h3>The same key names work everywhere</h3>
+<p>The app, the command line and the shortcut guides now know the same keys.</p>
+
+<h3>Simple Key Mappings is gone</h3>
+<p>None of the changes in this File menu window could be added. Right-click a key on the on-screen keyboard and choose Remap, or use Create Rule in the Rules window.</p>
+
+<h3>If you use the command line</h3>
+<p>“keypath-cli remap h "volume up"” works. It was accepted, and then no rule worked at all. Commands also keep the keyboard you chose, instead of writing their files for a US one.</p>
+<p>A command no longer saves a rule that can’t work. One wrong key name in “rule ensure”, or an imported collection that used a key you already had, stopped every later change. The command now says what is wrong and saves nothing.</p>
+]]></description>
+            <enclosure url="https://github.com/malpern-labs/KeyPath/releases/download/v1.8.1/KeyPath-1.8.1.zip" length="64674945" type="application/octet-stream" sparkle:edSignature="B5jUGqaneaCI69LhctOBO6CUaWQVxpj6P835bnduaLcFiNwP6cLE5pOGPfbT+FVBnTkhjH7gQR3j2Kl6R+6tBQ=="/>
+        </item>
+        <item>
             <title>1.8.0</title>
             <pubDate>Fri, 01 Jan 2027 10:23:43 -0800</pubDate>
             <link>https://keypath-app.com</link>
@@ -440,6 +496,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: SGfpQ9Oc9MPK0S9zeOqD3UgwcSCaBIT1O3i4lY6fJv1jNf8gID9hiMc0Gmh3YpWNDJLWDJTdLY5uoC1v72/6CQ==
-length: 28373
+edSignature: ldvEqvX+XUVpuu4fWLxT/Jld5F7ic1I3nkuXWwoJIDGv5C9jS5dPiG9NuuzmcOhZbfkbRgOTEAuXsnX+OZxQDg==
+length: 32405
 -->
