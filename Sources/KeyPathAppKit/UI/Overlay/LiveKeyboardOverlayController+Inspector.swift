@@ -22,7 +22,8 @@ extension LiveKeyboardOverlayController {
         guard let window else { return }
         // Opening the editor is an explicit interaction. The passive overlay
         // can stay in front without taking keyboard focus from another app.
-        NSApp.activate()
+        comeForwardForWindow()
+        keepKeyboardAfterLauncher(showing: true)
         window.makeKey()
         // The window grows by the panel's width, so opening it twice would grow it twice.
         guard uiState.isInspectorClosing || !(uiState.isInspectorOpen || uiState.isInspectorAnimating) else { return }

@@ -9,18 +9,13 @@ final class OverlayAppSuppressorTests: XCTestCase {
         }
     }
 
-    func testSuppressionBlocksLauncherActivationAndAutomaticShows() {
-        let controller = LiveKeyboardOverlayController.shared
-        let wasSuppressed = controller.isAppSuppressed
-        let wasLauncherActive = controller.isLauncherSessionActive
-        defer {
-            controller.isAppSuppressed = wasSuppressed
-            controller.isLauncherSessionActive = wasLauncherActive
-        }
-        controller.isAppSuppressed = true
-        controller.isLauncherSessionActive = false
+    func testSuppressionBlocksLauncherActivationAndAutomaticShows() throws {
+        let preferences = try IsolatedPreferenceDefaults()
+        let controller = LiveKeyboardOverlayController(defaults: preferences.defaults)
+        controller.setOnboardingCompleted(true)
+        controller.suppressForApp()
         controller.handleLauncherLayerActivated()
-        XCTAssertFalse(controller.isLauncherSessionActive)
+        XCTAssertNil(controller.launcherSession)
         XCTAssertFalse(controller.canAutoShow)
         XCTAssertFalse(controller.canShowOverlay(reason: "test"))
     }

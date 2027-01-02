@@ -3,22 +3,16 @@ import Foundation
 extension LiveKeyboardOverlayController {
     // MARK: - App-Scoped Suppression
 
+    var isAppSuppressed: Bool {
+        holds.contains(.otherApp)
+    }
+
     func suppressForApp() {
         guard !isAppSuppressed else { return }
-        wasVisibleBeforeAppSuppression = isVisibleByChoice && canAutoShow
-        isAppSuppressed = true
-        if isVisible {
-            isVisible = false
-        }
+        hide(for: .otherApp)
     }
 
     func restoreFromAppSuppression() {
-        guard isAppSuppressed else { return }
-        let shouldRestore = wasVisibleBeforeAppSuppression
-        isAppSuppressed = false
-        wasVisibleBeforeAppSuppression = false
-        if shouldRestore, !isVisible {
-            isVisible = true
-        }
+        restore(after: .otherApp)
     }
 }

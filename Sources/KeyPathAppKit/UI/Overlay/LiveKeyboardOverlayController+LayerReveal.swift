@@ -80,7 +80,7 @@ extension LiveKeyboardOverlayController {
     /// or app focus: an overlay revealed by a layer is not the user's open overlay.
     private func revealForLayer() {
         guard PreferencesService.shared.contextHUDDisplayMode.showsKeyboard,
-              !hasAutoHiddenForCurrentSettingsSession, !isAppSuppressed
+              holds.isEmpty
         else {
             _ = layerReveal.userTookControl()
             return

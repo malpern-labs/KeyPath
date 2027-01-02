@@ -22,19 +22,20 @@ struct PackDetailView: View {
     let pack: Pack
     let showBackToRules: Bool
     let turningOn: Bool
+    let packSwitch: PackSwitch
     @Environment(\.dismiss) var dismiss
     @Environment(KanataViewModel.self) var kanataManager
 
-    init(pack: Pack, showBackToRules: Bool = false, turningOn: Bool = false) {
+    init(pack: Pack, packSwitch: PackSwitch, showBackToRules: Bool = false, turningOn: Bool = false) {
         self.pack = pack
         self.showBackToRules = showBackToRules
         self.turningOn = turningOn
+        self.packSwitch = packSwitch
     }
 
     @State var isInstalled = false
     @State var isWorking = false
     @State var undoBanner = PackUndoBanner()
-    @State var editQueue = PackEditQueue()
     @State var errorMessage: String?
     @State var packConflict: PackConflictState?
     @State var installPreview: PackInstallPreviewState?
@@ -163,21 +164,22 @@ struct PackDetailView: View {
             PackInstallPreviewSheet(
                 state: state,
                 onInstall: { admission in
+                    packSwitch.answered()
                     installPreview = nil
                     inTurn {
                         await install(
                             admission: admission,
-                            managedSettingDecisions: state.preview.managedSettingDecisions,
-                            following: state.following
+                            managedSettingDecisions: state.preview.managedSettingDecisions
                         )
                         if let edit = state.edit { await finish(edit, needing: pack.associatedCollectionID) }
                     }
                 },
                 onCancel: {
+                    packSwitch.answered()
                     installPreview = nil
                     inTurn {
                         isWorking = true
-                        await putBack(state.following)
+                        await putBack()
                         await refreshInstallState()
                         // An option that was waiting for this answer goes back to what is saved.
                         if state.edit != nil { editorReloads += 1 }

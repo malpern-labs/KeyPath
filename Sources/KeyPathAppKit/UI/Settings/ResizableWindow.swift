@@ -14,7 +14,12 @@ struct ResizableWindow: NSViewRepresentable {
 
 final class ResizableWindowView: NSView {
     @objc private func sheetChanged(_ notification: Notification) {
-        LiveKeyboardOverlayController.shared.settingsSheetChanged(isOpen: notification.name == NSWindow.willBeginSheetNotification)
+        let overlay = LiveKeyboardOverlayController.shared
+        if notification.name == NSWindow.willBeginSheetNotification {
+            overlay.hide(for: .settingsSheet)
+        } else {
+            overlay.restore(after: .settingsSheet)
+        }
     }
 
     private var observation: NSKeyValueObservation?

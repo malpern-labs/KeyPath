@@ -29,7 +29,7 @@ enum ActionConfirmationPrompts {
                 (String(localized: "Cancel"), "script-confirm-cancel-button")
             ])
             NonModalAlertPresenter.present(alert) { index in
-                isShowing = false
+                promptClosed()
                 switch index {
                 case 0: request.runOnce()
                 case 1: request.alwaysAllow()
@@ -70,7 +70,7 @@ enum ActionConfirmationPrompts {
                 ])
             }
             NonModalAlertPresenter.present(alert) { index in
-                isShowing = false
+                promptClosed()
                 if request.virtualKey != nil, index == 1 {
                     request.alwaysAllow?()
                 } else if index == 0 {
@@ -82,7 +82,15 @@ enum ActionConfirmationPrompts {
         }
     }
 
-    private static func present(onBusy: @escaping () -> Void, _ show: @escaping @MainActor () -> Void) {
+    static func promptClosed() {
+        isShowing = false
+    }
+
+    static func present(
+        onBusy: @escaping () -> Void,
+        over overlay: LiveKeyboardOverlayController = .shared,
+        _ show: @escaping @MainActor () -> Void
+    ) {
         guard !isShowing else {
             AppLogger.shared.log("🛡️ [ActionConfirmationPrompts] A prompt is already open; declining the new request")
             onBusy()
@@ -90,7 +98,7 @@ enum ActionConfirmationPrompts {
         }
         // Cleared when the prompt is answered.
         isShowing = true
-        NSApp.activate()
+        overlay.comeForwardForWindow()
         show()
     }
 
