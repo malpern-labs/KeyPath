@@ -117,7 +117,7 @@ struct PackDetailView: View {
         .task {
             await refreshInstallState()
             loadDefaultQuickSettings()
-            if turningOn, !isInstalled, !Task.isCancelled { inTurn { if !isInstalled { await install() } } }
+            if turningOn, !isInstalled, !Task.isCancelled { inTurn { if !isInstalled, !packSwitch.isAsking { await install() } } }
         }
         .onDisappear {
             refreshTask?.cancel()
@@ -164,40 +164,21 @@ struct PackDetailView: View {
             PackInstallPreviewSheet(
                 state: state,
                 onInstall: { admission in
-                    packSwitch.answered()
-                    installPreview = nil
-                    inTurn {
-                        await install(
-                            admission: admission,
-                            managedSettingDecisions: state.preview.managedSettingDecisions
-                        )
-                        if let edit = state.edit { await finish(edit, needing: pack.associatedCollectionID) }
-                    }
+                    accept { await install(admission: admission, managedSettingDecisions: state.preview.managedSettingDecisions) }
                 },
-                onCancel: {
-                    packSwitch.answered()
-                    installPreview = nil
-                    inTurn {
-                        isWorking = true
-                        await putBack()
-                        await refreshInstallState()
-                        // An option that was waiting for this answer goes back to what is saved.
-                        if state.edit != nil { editorReloads += 1 }
-                        isWorking = false
-                    }
-                }
+                onCancel: { refuse() }
             )
         }
         .sheet(item: $packConflict) { conflict in
             PackConflictResolutionDialog(
                 state: conflict,
                 onChoice: { choice in
-                    packConflict = nil
-                    if choice == .switchToNew {
-                        inTurn { await resolveConflictAndInstall(conflict) }
+                    switch choice {
+                    case .switchToNew: accept { await resolveConflictAndInstall(conflict) }
+                    case .keepInstalled: refuse()
                     }
                 },
-                onCancel: { packConflict = nil }
+                onCancel: { refuse() }
             )
         }
         .alert("Part of a Pack", isPresented: $showManagedAlert) {
@@ -207,7 +188,9 @@ struct PackDetailView: View {
                         let manager = kanataManager.underlyingManager.ruleCollectionsManager
                         let reported = kanataManager.ruleFailure
                         do {
-                            try await PackInstaller.shared.uninstall(packID: managingPackID, manager: manager)
+                            if let notice = try await PackInstaller.shared.uninstall(packID: managingPackID, manager: manager) {
+                                showTemporaryError(notice)
+                            }
                         } catch {
                             showRefusal(error, unlessReportedSince: reported)
                         }

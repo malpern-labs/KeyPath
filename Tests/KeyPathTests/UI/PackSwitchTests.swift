@@ -95,6 +95,37 @@ final class PackSwitchTests: XCTestCase {
         }
     }
 
+    /// An option kept inside a question was lost when another question followed it, while the page still showed it.
+    func testOptionsWaitThroughEveryQuestionAndAreTakenOnceInOrder() async {
+        let packSwitch = halfway()
+        var saved: [String] = []
+        _ = await packSwitch.ask {}
+        XCTAssertEqual(packSwitch.settle(isOn: false) { saved.append("first") }, .waits)
+        packSwitch.answered()
+        _ = await packSwitch.ask {}
+        XCTAssertEqual(packSwitch.settle(isOn: false) { saved.append("second") }, .waits)
+        packSwitch.answered()
+        XCTAssertEqual(saved, [])
+        await packSwitch.takeWaitingOptions()?()
+        XCTAssertEqual(saved, ["first", "second"])
+        XCTAssertNil(packSwitch.takeWaitingOptions(), "An option is saved or dropped once.")
+    }
+
+    func testAnOptionIsSavedOnlyOnAPackThatIsOn() {
+        let packSwitch = halfway()
+        XCTAssertEqual(packSwitch.settle(isOn: true) {}, .save)
+        XCTAssertEqual(packSwitch.settle(isOn: false) {}, .drop)
+        XCTAssertNil(packSwitch.takeWaitingOptions())
+    }
+
+    /// Yes and no each have one path, which saves or drops the options that waited.
+    func testAPageHasOneWayToEndAQuestion() throws {
+        let closing = try LintScanner.matchingLines(under: LintScanner.path("Sources/KeyPathAppKit/UI/Gallery"), patterns: [
+            #"(installPreview|packConflict) = nil"#, #"packSwitch\.answered\("#
+        ])
+        XCTAssertEqual(closing.count, 3, "Only closeQuestion ends one. Use accept or refuse.\n\(closing.joined(separator: "\n"))")
+    }
+
     func testAMessageGoesToThePageOnlyWhileThereIsOne() {
         let packSwitch = halfway()
         var onPage: [String] = []

@@ -168,7 +168,7 @@ public struct PacksFacade: Sendable {
         keepSettings: Bool = false,
         dryRun: Bool = false
     ) async throws -> CLIPackInstallResult {
-        try await withPackOperation { manager, permit in
+        try await withPackOperation(turningOff: true) { manager, permit in
             guard let pack = try resolvePack(nameOrId: nameOrId) else {
                 throw CLIPackNotFound(query: nameOrId)
             }
@@ -177,7 +177,15 @@ public struct PacksFacade: Sendable {
             // A pack whose rules are off can still hold the settings it replaced.
             let isRecorded = await installedPackTracker.isInstalled(packID: pack.id)
             let isOn = await installedPackTracker.packsOn().contains(pack.id)
+            let listIsReadable = await (try? installedPackTracker.validateForMutation()) != nil
             guard isRecorded || isOn else {
+                // Without the list, a pack that has no rules on may still be installed.
+                guard listIsReadable else {
+                    try await loadPackSources(into: manager)
+                    throw PackInstaller.InstallError.saveFailed(
+                        String(localized: "The list of installed packs is damaged, so KeyPath can't tell whether \(pack.name) is on.")
+                    )
+                }
                 return CLIPackInstallResult(
                     packID: pack.id,
                     packName: pack.name,
@@ -189,16 +197,19 @@ public struct PacksFacade: Sendable {
 
             let installer = Self.commandInstaller(keepSettings: keepSettings)
             if dryRun {
+                var notice: String?
                 if pack.isSystemPack {
                     try await loadPackSources(into: manager)
                     let record = await installedPackTracker.record(for: pack.id)
-                    try await installer.previewManagedRemoval(pack: pack, manager: manager, installed: record)
+                    notice = try await installer.previewManagedRemoval(
+                        pack: pack, manager: manager, installed: record, listIsReadable: listIsReadable
+                    )
                 }
                 return CLIPackInstallResult(
                     packID: pack.id,
                     packName: pack.name,
                     action: "would-uninstall",
-                    warnings: [],
+                    warnings: notice.map { [$0] } ?? [],
                     quickSettingValues: [:]
                 )
             }
@@ -207,13 +218,13 @@ public struct PacksFacade: Sendable {
             _ = try await installer.reconcileInstallRecord(
                 for: pack, manager: manager, installedPackTracker: installedPackTracker, mutationPermit: permit
             )
-            try await installer.uninstall(packID: pack.id, manager: manager, installedPackTracker: installedPackTracker, mutationPermit: permit)
+            let notice = try await installer.uninstall(packID: pack.id, manager: manager, installedPackTracker: installedPackTracker, mutationPermit: permit)
 
             return CLIPackInstallResult(
                 packID: pack.id,
                 packName: pack.name,
                 action: "uninstalled",
-                warnings: [],
+                warnings: notice.map { [$0] } ?? [],
                 quickSettingValues: [:]
             )
         }
@@ -634,12 +645,18 @@ public struct PacksFacade: Sendable {
 
     @MainActor
     private func withPackOperation<Result: Sendable>(
+        turningOff: Bool = false,
         _ operation: @MainActor @Sendable (RuleCollectionsManager, ConfigurationOperationGate.Permit) async throws -> Result
     ) async throws -> Result {
         let manager = await makePackManager()
         return try await manager.configurationService.operationGate.withOperation(using: self.operation?.permit) { @MainActor permit in
             do {
-                try await PackInstaller.shared.recoverAndValidateState(manager: manager, tracker: installedPackTracker, permit: permit)
+                if turningOff {
+                    // As in the app, this works even when the list of installed packs is damaged.
+                    _ = try await PackInstaller.shared.recoverForTurningOff(manager: manager, tracker: installedPackTracker, permit: permit)
+                } else {
+                    try await PackInstaller.shared.recoverAndValidateState(manager: manager, tracker: installedPackTracker, permit: permit)
+                }
             } catch let error as DecodingError {
                 // Reading the rules again says which file is damaged.
                 try await loadPackSources(into: manager)

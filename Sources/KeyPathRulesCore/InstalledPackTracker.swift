@@ -223,7 +223,14 @@ public actor InstalledPackTracker {
 
     /// Returns the installed pack that manages a given collection, or nil.
     public func packManagingCollection(_ collectionID: UUID) async -> (packID: String, packName: String)? {
-        packManagingCollection(collectionID, in: readSnapshot())
+        var records = readSnapshot()
+        if (try? readRecords()) == nil {
+            // A damaged list names no owner, but the rules a pack turned on are still on.
+            for id in await packsOn() where records[id] == nil && PackRegistry.pack(id: id)?.isSystemPack == true {
+                records[id] = InstalledPackRecord(packID: id, version: "")
+            }
+        }
+        return packManagingCollection(collectionID, in: records)
     }
 
     /// A stale ownership snapshot is insufficient when changing managed settings.

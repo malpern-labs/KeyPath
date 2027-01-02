@@ -195,7 +195,9 @@ class KanataViewModel {
     func turnOffPack(_ packID: String) async {
         let (reported, rules) = (ruleFailure, manager.ruleCollectionsManager)
         do {
-            try await PackInstaller.shared.uninstall(packID: packID, manager: rules, installedPackTracker: rules.installedPackTracker)
+            if let notice = try await PackInstaller.shared.uninstall(
+                packID: packID, manager: rules, installedPackTracker: rules.installedPackTracker
+            ) { showRuntimeWarning(notice) }
         } catch {
             showRefusal(error, unlessReportedSince: reported)
         }

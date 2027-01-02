@@ -164,6 +164,23 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
         }
     }
 
+    /// The settings a pack replaced are kept with its record. After a relaunch a damaged list has none, and
+    /// turning the pack off said nothing about them.
+    func testTurningAPackOffSaysWhenItsOldSettingsAreLost() async throws {
+        let installer = PackInstaller(applyManagedDefault: { true }, restoreManagedDefaults: { _ in true })
+        manager.onRulesChanged = { Self.reload(.applied) }
+        let pack = PackRegistry.vallackSystem
+        let list = directory.appendingPathComponent("installed-packs.json")
+        for damaged in [false, true] {
+            _ = try await installer.install(pack, managedDefaultPolicy: .useRecommended, manager: manager,
+                                            installedPackTracker: InstalledPackTracker(fileURL: list))
+            if damaged { try Data("damaged".utf8).write(to: list) }
+            let notice = try await installer.uninstall(packID: pack.id, manager: manager, installedPackTracker: InstalledPackTracker(fileURL: list))
+            XCTAssertEqual(notice, damaged ? PackInstaller.lostSettingsNotice(pack) : nil)
+            XCTAssertEqual(manager.ruleCollections.first { $0.id == pack.associatedCollectionID }?.isEnabled, false)
+        }
+    }
+
     /// Keystroke History's switch went back with no message.
     func testAPackWithoutRulesSaysWhyItCouldNotBeSwitched() async throws {
         let runtime = RuntimeCoordinator(injectedConfigurationService: manager.configurationService,
@@ -812,7 +829,7 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
             await RuleCollectionsManager.$collectionThatMustBeOn.withValue(id) { _ = await manager.updateHomeRowModsConfig(id: id, config: chosen) }
         }
         await whileASaveRuns([
-            { try? await PackInstaller.shared.uninstall(packID: PackRegistry.homeRowMods.id, manager: manager, installedPackTracker: manager.installedPackTracker) },
+            { _ = try? await PackInstaller.shared.uninstall(packID: PackRegistry.homeRowMods.id, manager: manager, installedPackTracker: manager.installedPackTracker) },
             { await choose() }
         ])
         var on = try await isOn(id)
@@ -846,7 +863,7 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
         let first = try XCTUnwrap(PackRegistry.starterKit.first { $0.associatedCollectionID == RuleCollectionIdentifier.leaderKey })
         await whileASaveRuns([
             { _ = try? await PackInstaller.shared.turnOnFromSwitch(pack, turningOnFirst: [first], manager: manager, installedPackTracker: manager.installedPackTracker) },
-            { try? await PackInstaller.shared.uninstall(packID: pack.id, manager: manager, installedPackTracker: manager.installedPackTracker) }
+            { _ = try? await PackInstaller.shared.uninstall(packID: pack.id, manager: manager, installedPackTracker: manager.installedPackTracker) }
         ])
         let on = try await isOn(RuleCollectionIdentifier.homeRowMods)
         XCTAssertEqual(on, false)

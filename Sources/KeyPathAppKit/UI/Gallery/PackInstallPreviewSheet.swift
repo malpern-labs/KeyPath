@@ -7,8 +7,6 @@ struct PackInstallPreviewState: Identifiable {
     let id = UUID()
     let pack: Pack
     let preview: PackInstallPreview
-    /// The option whose choice asked to turn this pack on, saved once it is.
-    var edit: (@MainActor () async -> Void)?
 }
 
 struct PackInstallPreviewSheet: View {

@@ -66,6 +66,55 @@ final class CLIPackCRUDTests: XCTestCase {
         XCTAssertEqual(after?.isInstalled, false)
     }
 
+    /// A new process with these packs' rules on, and a list of installed packs it can't read.
+    private func damageTheList(rulesOn packs: [Pack]) async throws -> RuleCollectionStore {
+        let store = RuleCollectionStore(fileURL: tempDir.appendingPathComponent("RuleCollections.json"))
+        try await store.saveCollections(RuleCollectionCatalog().defaultCollections().map { collection in
+            var collection = collection
+            if packs.contains(where: { $0.associatedCollectionID == collection.id }) { collection.isEnabled = true }
+            return collection
+        })
+        try Data("damaged".utf8).write(to: tempDir.appendingPathComponent("installed-packs.json"))
+        return store
+    }
+
+    /// The command line says what the app says: what the pack replaced went with the damaged list.
+    func testTurningAPackOffWithADamagedListSaysItsOldSettingsAreLost() async throws {
+        let pack = PackRegistry.vallackSystem
+        let store = try await damageTheList(rulesOn: [pack])
+        let preview = try await facade.uninstallPack(nameOrId: pack.id, dryRun: true)
+        XCTAssertEqual(preview.warnings, [PackInstaller.lostSettingsNotice(pack)])
+        let removed = try await facade.uninstallPack(nameOrId: pack.id)
+        XCTAssertEqual(removed.action, "uninstalled")
+        XCTAssertEqual(removed.warnings, [PackInstaller.lostSettingsNotice(pack)])
+        let saved = await store.loadCollections().first { $0.id == pack.associatedCollectionID }
+        XCTAssertEqual(saved?.isEnabled, false)
+    }
+
+    /// No records is not the same as nothing installed.
+    func testADamagedListIsNeverTakenToMeanNotInstalled() async throws {
+        _ = try await damageTheList(rulesOn: [])
+        for pack in [PackRegistry.keystrokeHistory, PackRegistry.homeRowMods] {
+            do {
+                let result = try await facade.uninstallPack(nameOrId: pack.id)
+                XCTFail("\(pack.name): \(result.action)")
+            } catch {
+                XCTAssertTrue(error.localizedDescription.contains("damaged"), "\(error)")
+            }
+        }
+    }
+
+    /// The rules say that Home Row Navigation System is on when the list can't.
+    func testADamagedListStillProtectsARuleAnotherPackManages() async throws {
+        let store = try await damageTheList(rulesOn: [PackRegistry.vallackSystem, PackRegistry.homeRowMods])
+        do {
+            _ = try await facade.uninstallPack(nameOrId: PackRegistry.homeRowMods.id)
+            XCTFail("It was turned off.")
+        } catch is PackManagedCollectionError {}
+        let saved = await store.loadCollections().first { $0.id == PackRegistry.homeRowMods.associatedCollectionID }
+        XCTAssertEqual(saved?.isEnabled, true)
+    }
+
     /// Ben Vallack Nav turns Home Row Mods on and needs it.
     func testAPackThatAnotherPackManagesIsNotTurnedOffOrChanged() async throws {
         let child = PackRegistry.homeRowMods

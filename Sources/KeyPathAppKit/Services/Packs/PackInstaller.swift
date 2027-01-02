@@ -534,13 +534,15 @@ public final class PackInstaller {
     }
 
     /// Uninstall a pack. Removes every `CustomRule` tagged with this pack's
-    /// id, regenerates the config, and drops the install record.
+    /// id, regenerates the config, and drops the install record. Returns something the person
+    /// should know although the pack is off, for whoever asked to show.
+    @discardableResult
     func uninstall(
         packID: String,
         manager: RuleCollectionsManager,
         installedPackTracker: InstalledPackTracker = .shared,
         mutationPermit: ConfigurationOperationGate.Permit? = nil
-    ) async throws {
+    ) async throws -> String? {
         try await manager.withStagedRuleMutation(using: mutationPermit) { @MainActor [self] permit in
             // With a damaged list no record can change, but the rules can still be turned off.
             let listIsReadable = try await recoverForTurningOff(manager: manager, tracker: installedPackTracker, permit: permit) != nil
@@ -552,7 +554,7 @@ public final class PackInstaller {
             if let pack = PackRegistry.pack(id: packID), pack.visualOnly {
                 try await setVisualPackEnabled(pack, enabled: false, manager: manager,
                                                installedPackTracker: installedPackTracker, mutationPermit: permit)
-                return
+                return nil
             }
 
             if let pack = PackRegistry.pack(id: packID), pack.isSystemPack {
@@ -561,6 +563,10 @@ public final class PackInstaller {
                 let configDirectory = URL(fileURLWithPath: manager.configurationService.configDirectory, isDirectory: true)
                 do {
                     var collections = before.collections
+                    // The settings a pack replaced are kept with its record, so they can go with the list.
+                    let lost = try !listIsReadable && Self.replacedSettings(
+                        of: pack, recorded: installed?.managedCollectionSnapshot, configDirectory: configDirectory
+                    ) == nil
                     let didRestore = try await restoreOrKeepOnUninstall(
                         pack: pack, collections: &collections, configDirectory: configDirectory,
                         installedSnapshot: installed?.managedCollectionSnapshot
@@ -592,11 +598,11 @@ public final class PackInstaller {
                     }
                     removeManagedSnapshot(for: pack, configDirectory: configDirectory)
                     AppLogger.shared.log("✅ [PackInstaller] Uninstalled system pack '\(packID)' (restored=\(didRestore))")
+                    return lost ? Self.lostSettingsNotice(pack) : nil
                 } catch {
                     restorePreparedRuleState(before, manager: manager)
                     throw error
                 }
-                return
             }
 
             // Collection-backed packs uninstall by disabling the associated
@@ -614,14 +620,14 @@ public final class PackInstaller {
                 AppLogger.shared.log(
                     "✅ [PackInstaller] Uninstalled pack '\(packID)' via collection toggle off (id=\(collectionID))"
                 )
-                return
+                return nil
             }
 
             let snapshot = manager.snapshotRuleState()
             let packRules = snapshot.customRules.filter { $0.packSource == packID }
             guard !packRules.isEmpty else {
                 if let removal { try await manager.configurationService.commitPackRecord(removal, mutationPermit: permit) }
-                return
+                return nil
             }
             manager.customRules.removeAll { $0.packSource == packID }
             try await commitPreparedPackRules(manager: manager, snapshot: snapshot,
@@ -631,6 +637,7 @@ public final class PackInstaller {
             AppLogger.shared.log(
                 "✅ [PackInstaller] Uninstalled pack '\(packID)': removed \(packRules.count) rule(s)"
             )
+            return nil
         }
     }
 
@@ -1106,14 +1113,33 @@ public final class PackInstaller {
         )
     }
 
-    /// Check the same snapshot and choices as uninstall, on a local copy.
-    func previewManagedRemoval(pack: Pack, manager: RuleCollectionsManager, installed: InstalledPackRecord?) async throws {
+    private static func replacedSettings(
+        of pack: Pack, recorded: PackCollectionSnapshot?, configDirectory: URL
+    ) throws -> PackCollectionSnapshot? {
+        if let found = try recorded ?? PackCollectionSnapshot.loadForMutation(for: pack.id, configDirectory: configDirectory) { return found }
+        guard pack.id == PackRegistry.vallackSystem.id else { return nil }
+        return try PackCollectionSnapshot.loadLegacyVallackForMutation(configDirectory: configDirectory)
+    }
+
+    static func lostSettingsNotice(_ pack: Pack) -> String {
+        String(localized: "The list of installed packs is damaged, so the settings \(pack.name) replaced can't be brought back.")
+    }
+
+    /// Check the same snapshot and choices as uninstall, on a local copy. Returns what uninstall would.
+    func previewManagedRemoval(
+        pack: Pack, manager: RuleCollectionsManager, installed: InstalledPackRecord?, listIsReadable: Bool
+    ) async throws -> String? {
+        let configDirectory = URL(fileURLWithPath: manager.configurationService.configDirectory, isDirectory: true)
+        let lost = try !listIsReadable && Self.replacedSettings(
+            of: pack, recorded: installed?.managedCollectionSnapshot, configDirectory: configDirectory
+        ) == nil
         var copy = manager.ruleCollections
         try await restoreOrKeepOnUninstall(
             pack: pack, collections: &copy,
-            configDirectory: URL(fileURLWithPath: manager.configurationService.configDirectory, isDirectory: true),
+            configDirectory: configDirectory,
             installedSnapshot: installed?.managedCollectionSnapshot
         )
+        return lost ? Self.lostSettingsNotice(pack) : nil
     }
 
     @discardableResult
@@ -1123,11 +1149,7 @@ public final class PackInstaller {
         configDirectory: URL,
         installedSnapshot: PackCollectionSnapshot?
     ) async throws -> Bool {
-        var snapshot = try installedSnapshot ?? PackCollectionSnapshot.loadForMutation(for: pack.id, configDirectory: configDirectory)
-        if snapshot == nil, pack.id == "com.keypath.pack.vallack-system" {
-            snapshot = try PackCollectionSnapshot.loadLegacyVallackForMutation(configDirectory: configDirectory)
-        }
-        guard let snapshot else {
+        guard let snapshot = try Self.replacedSettings(of: pack, recorded: installedSnapshot, configDirectory: configDirectory) else {
             AppLogger.shared.log("⚠️ [PackInstaller] No snapshot found for '\(pack.id)' — skipping restore")
             return false
         }

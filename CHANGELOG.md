@@ -22,6 +22,10 @@ Versioning once public release tags are established.
 - **KeyPath quits while it is asking something.** With a question open in one of its windows, Quit did nothing and a
   log-out was cancelled. Whatever it was asking is now answered with no change.
 - **Cancel and Undo bring back every pack that another replaced.** A change saved at the same moment could leave one off.
+- **An option you pick on a pack that is off is kept until you answer.** A second question could lose it while the page still
+  showed it, and Cancel could leave a hold time behind for the next time you turned the pack on.
+- **Turning a pack off works from the command line when the list of packs is damaged**, as it does in the app. Both now say
+  when the settings the pack replaced can't be brought back, and a rule that belongs to another pack stays protected.
 - **"Only in" an app applies to the key you chose it for.** It could land on another key you had selected meanwhile.
 - **You can always quit for an update.** If KeyPath couldn't put your keyboard back to normal first, it stayed open. It now
   says what may stay changed and offers Quit Anyway.

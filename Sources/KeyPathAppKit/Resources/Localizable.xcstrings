@@ -39620,6 +39620,26 @@
         }
       }
     },
+    "The list of installed packs is damaged, so KeyPath can't tell whether %@ is on." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インストール済みパックの一覧が壊れているため、%@がオンかどうかをKeyPathは判断できません。"
+          }
+        }
+      }
+    },
+    "The list of installed packs is damaged, so the settings %@ replaced can't be brought back." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インストール済みパックの一覧が壊れているため、%@が置き換えた設定は元に戻せません。"
+          }
+        }
+      }
+    },
     "The list of installed packs is damaged. %@ will be off when you reopen KeyPath." : {
       "localizations" : {
         "ja" : {
