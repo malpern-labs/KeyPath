@@ -28,6 +28,10 @@ Fixes for 1.8, and one menu item that never worked is gone.
   and a pack you turn off stays off.
 - **The on-screen keyboard no longer covers the update window.** It hides while you use that
   window and comes back after.
+- **The on-screen keyboard comes back when the last window over it closes.** Opening a pack from
+  the keyboard and then another from Settings could keep it hidden, and closing setup could show
+  it over Settings.
+- **Setup or a pack in the Dock comes back** when you open it again, instead of opening twice.
 
 ### Changed
 

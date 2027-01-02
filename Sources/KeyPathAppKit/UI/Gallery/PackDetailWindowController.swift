@@ -7,10 +7,14 @@ import SwiftUI
 final class PackDetailWindowController: NSObject {
     static let shared = PackDetailWindowController()
 
-    private var window: NSWindow?
-    private var willCloseObserver: NSObjectProtocol?
+    private let page = SingleWindow()
+    private let overlay: LiveKeyboardOverlayController
     private(set) var currentPackID: String?
     private(set) var openedFromOverlay = false
+
+    init(overlay: LiveKeyboardOverlayController = .shared) {
+        self.overlay = overlay
+    }
 
     /// A question already on screen must not lose the page beneath it, whichever pack is asked for.
     static func keepsCurrentPage(isSamePack: Bool, turningOn: Bool, isAsking: Bool) -> Bool {
@@ -24,87 +28,62 @@ final class PackDetailWindowController: NSObject {
             openPreferencesTab(.openSettingsRules, userInfo: [SettingsNavigationUserInfo.ruleCollectionTarget: SequencesEditState.navigationTarget])
             return
         }
-        if let existingWindow = window, existingWindow.isVisible {
-            if Self.keepsCurrentPage(
-                isSamePack: currentPackID == pack.id,
-                turningOn: turningOn,
-                isAsking: existingWindow.attachedSheet != nil
-            ) {
-                existingWindow.makeKeyAndOrderFront(nil)
-                return
-            }
-            // Different pack — replace content in the same window
-            openedFromOverlay = fromOverlay
-            let content = PackDetailView(pack: pack, showBackToRules: fromOverlay, turningOn: turningOn)
-                .environment(kanataManager)
-            existingWindow.contentView = NSHostingView(rootView: content)
-            existingWindow.title = pack.name
-            currentPackID = pack.id
-            existingWindow.makeKeyAndOrderFront(nil)
+        if let open = page.open, Self.keepsCurrentPage(
+            isSamePack: currentPackID == pack.id,
+            turningOn: turningOn,
+            isAsking: open.attachedSheet != nil
+        ) {
+            _ = page.bringBack()
             return
         }
 
         let content = PackDetailView(pack: pack, showBackToRules: fromOverlay, turningOn: turningOn)
             .environment(kanataManager)
+        place(NSHostingView(rootView: content), for: pack, fromOverlay: fromOverlay) {
+            Self.makeWindow(width: pack.preferredDetailWidth)
+        }
+    }
 
-        let hosting = NSHostingView(rootView: content)
-        let width = pack.preferredDetailWidth
+    /// Show a page in the open window, or in a new one.
+    func place(_ content: NSView, for pack: Pack, fromOverlay: Bool, makeWindow: () -> NSWindow) {
+        let existing = page.bringBack()
+        openedFromOverlay = fromOverlay
+        currentPackID = pack.id
+        // From Rules, Settings keeps the keyboard hidden. Otherwise this window does, until it
+        // closes, whichever page is in it by then.
+        if fromOverlay { overlay.hide(for: .packPage) }
 
-        let newWindow = NSWindow(
+        let window = existing ?? makeWindow()
+        window.contentView = content
+        window.title = pack.name
+        guard existing == nil else { return }
+        page.show(window) { [weak self] in
+            self?.openedFromOverlay = false
+            self?.currentPackID = nil
+            self?.overlay.restore(after: .packPage)
+        }
+    }
+
+    private static func makeWindow(width: CGFloat) -> NSWindow {
+        let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: width, height: 640),
             styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
-        newWindow.title = pack.name
-        newWindow.titlebarAppearsTransparent = true
-        newWindow.titleVisibility = .hidden
-        newWindow.contentView = hosting
-        newWindow.isReleasedWhenClosed = false
-        newWindow.setFrameAutosaveName("KeyPathPackDetailWindow")
-        if !newWindow.setFrameUsingName("KeyPathPackDetailWindow") {
-            newWindow.center()
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
+        window.isReleasedWhenClosed = false
+        window.setFrameAutosaveName("KeyPathPackDetailWindow")
+        if !window.setFrameUsingName("KeyPathPackDetailWindow") {
+            window.center()
         }
-
-        // Don't manage overlay visibility — the Settings container handles that.
-        // Pack Detail is opened from the Rules tab (inside Settings), so the
-        // overlay is already hidden and should stay hidden until Settings closes.
-
-        openedFromOverlay = fromOverlay
-
-        willCloseObserver = NotificationCenter.default.addObserver(
-            forName: NSWindow.willCloseNotification,
-            object: newWindow,
-            queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor in
-                if self?.openedFromOverlay == true {
-                    LiveKeyboardOverlayController.shared.resetSettingsAutoHideGuard()
-                }
-                self?.openedFromOverlay = false
-                self?.willCloseObserver.map(NotificationCenter.default.removeObserver)
-                self?.willCloseObserver = nil
-                self?.window = nil
-                self?.currentPackID = nil
-            }
-        }
-
-        if fromOverlay {
-            LiveKeyboardOverlayController.shared.autoHideOnceForSettings()
-        }
-
-        newWindow.makeKeyAndOrderFront(nil)
-        window = newWindow
-        currentPackID = pack.id
-    }
-
-    var hasWindow: Bool {
-        window != nil
+        return window
     }
 
     func closeWindow() {
         let wasFromOverlay = openedFromOverlay
-        window?.close()
+        page.close()
         if wasFromOverlay {
             NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
         }
