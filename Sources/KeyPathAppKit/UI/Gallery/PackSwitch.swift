@@ -64,12 +64,23 @@ final class PackSwitch {
 
     /// An option chosen on a pack that can't turn on without an answer. It waits here, not in the
     /// question, because one question can follow another.
-    func wait(toSave option: @escaping @MainActor () async -> Void) {
+    private func wait(toSave option: @escaping @MainActor () async -> Void) {
         let earlier = waitingOptions
         waitingOptions = {
             await earlier?()
             await option()
         }
+    }
+
+    enum OptionOutcome { case waits, save, drop }
+
+    /// What becomes of an option once its pack was asked to turn on. While a question is open it waits.
+    func settle(isOn: Bool, _ option: @escaping @MainActor () async -> Void) -> OptionOutcome {
+        guard !isAsking else {
+            wait(toSave: option)
+            return .waits
+        }
+        return isOn ? .save : .drop
     }
 
     /// The options that waited, to save or to drop. Nil when there are none.

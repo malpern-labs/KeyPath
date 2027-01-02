@@ -177,7 +177,15 @@ public struct PacksFacade: Sendable {
             // A pack whose rules are off can still hold the settings it replaced.
             let isRecorded = await installedPackTracker.isInstalled(packID: pack.id)
             let isOn = await installedPackTracker.packsOn().contains(pack.id)
+            let listIsReadable = await (try? installedPackTracker.validateForMutation()) != nil
             guard isRecorded || isOn else {
+                // Without the list, a pack that has no rules on may still be installed.
+                guard listIsReadable else {
+                    try await loadPackSources(into: manager)
+                    throw PackInstaller.InstallError.saveFailed(
+                        String(localized: "The list of installed packs is damaged, so KeyPath can't tell whether \(pack.name) is on.")
+                    )
+                }
                 return CLIPackInstallResult(
                     packID: pack.id,
                     packName: pack.name,
@@ -189,16 +197,19 @@ public struct PacksFacade: Sendable {
 
             let installer = Self.commandInstaller(keepSettings: keepSettings)
             if dryRun {
+                var notice: String?
                 if pack.isSystemPack {
                     try await loadPackSources(into: manager)
                     let record = await installedPackTracker.record(for: pack.id)
-                    try await installer.previewManagedRemoval(pack: pack, manager: manager, installed: record)
+                    notice = try await installer.previewManagedRemoval(
+                        pack: pack, manager: manager, installed: record, listIsReadable: listIsReadable
+                    )
                 }
                 return CLIPackInstallResult(
                     packID: pack.id,
                     packName: pack.name,
                     action: "would-uninstall",
-                    warnings: [],
+                    warnings: notice.map { [$0] } ?? [],
                     quickSettingValues: [:]
                 )
             }
@@ -207,16 +218,13 @@ public struct PacksFacade: Sendable {
             _ = try await installer.reconcileInstallRecord(
                 for: pack, manager: manager, installedPackTracker: installedPackTracker, mutationPermit: permit
             )
-            var warnings: [String] = []
-            manager.onWarning = { warnings.append($0) }
-            defer { manager.onWarning = nil }
-            try await installer.uninstall(packID: pack.id, manager: manager, installedPackTracker: installedPackTracker, mutationPermit: permit)
+            let notice = try await installer.uninstall(packID: pack.id, manager: manager, installedPackTracker: installedPackTracker, mutationPermit: permit)
 
             return CLIPackInstallResult(
                 packID: pack.id,
                 packName: pack.name,
                 action: "uninstalled",
-                warnings: warnings,
+                warnings: notice.map { [$0] } ?? [],
                 quickSettingValues: [:]
             )
         }

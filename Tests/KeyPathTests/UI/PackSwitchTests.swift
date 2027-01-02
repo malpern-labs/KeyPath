@@ -100,9 +100,10 @@ final class PackSwitchTests: XCTestCase {
         let packSwitch = halfway()
         var saved: [String] = []
         _ = await packSwitch.ask {}
-        packSwitch.wait(toSave: { saved.append("first") })
+        XCTAssertEqual(packSwitch.settle(isOn: false) { saved.append("first") }, .waits)
+        packSwitch.answered()
         _ = await packSwitch.ask {}
-        packSwitch.wait(toSave: { saved.append("second") })
+        XCTAssertEqual(packSwitch.settle(isOn: false) { saved.append("second") }, .waits)
         packSwitch.answered()
         XCTAssertEqual(saved, [])
         await packSwitch.takeWaitingOptions()?()
@@ -110,16 +111,19 @@ final class PackSwitchTests: XCTestCase {
         XCTAssertNil(packSwitch.takeWaitingOptions(), "An option is saved or dropped once.")
     }
 
-    /// Every way a page's question can end says what becomes of the options that waited for it.
-    func testEveryAnswerSavesOrDropsTheWaitingOptions() throws {
-        let page = try String(contentsOf: LintScanner.path("Sources/KeyPathAppKit/UI/Gallery/PackDetailView.swift"), encoding: .utf8)
-        for (question, answers) in [("installPreview = nil", 2), ("packConflict = nil", 2)] {
-            let after = page.components(separatedBy: question).dropFirst()
-            XCTAssertEqual(after.count, answers)
-            for answer in after {
-                XCTAssertNotNil(answer.prefix(600).range(of: "WaitingOptions|resolveConflictAndInstall", options: .regularExpression), question)
-            }
-        }
+    func testAnOptionIsSavedOnlyOnAPackThatIsOn() {
+        let packSwitch = halfway()
+        XCTAssertEqual(packSwitch.settle(isOn: true) {}, .save)
+        XCTAssertEqual(packSwitch.settle(isOn: false) {}, .drop)
+        XCTAssertNil(packSwitch.takeWaitingOptions())
+    }
+
+    /// Yes and no each have one path, which saves or drops the options that waited.
+    func testAPageHasOneWayToEndAQuestion() throws {
+        let closing = try LintScanner.matchingLines(under: LintScanner.path("Sources/KeyPathAppKit/UI/Gallery"), patterns: [
+            #"(installPreview|packConflict) = nil"#, #"packSwitch\.answered\("#
+        ])
+        XCTAssertEqual(closing.count, 3, "Only closeQuestion ends one. Use accept or refuse.\n\(closing.joined(separator: "\n"))")
     }
 
     func testAMessageGoesToThePageOnlyWhileThereIsOne() {

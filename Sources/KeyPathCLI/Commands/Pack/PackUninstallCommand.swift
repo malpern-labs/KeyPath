@@ -61,7 +61,7 @@ struct PackUninstall: AsyncParsableCommand, PreviewsChanges, Sendable {
                 case "not-installed":
                     "Pack '\(result.packName)' is not installed."
                 case "would-uninstall":
-                    "Would uninstall '\(result.packName)'"
+                    (["Would uninstall '\(result.packName)'"] + result.warnings).joined(separator: "\n")
                 default:
                     result.warnings.joined(separator: "\n")
                 }

@@ -62,9 +62,9 @@ extension RuleCollectionsManager {
         _ packID: String, before: RuleStateSnapshot, permit: ConfigurationOperationGate.Permit
     ) async throws -> TurnOffKeyOutcome {
         let record = await installedPackTracker.record(for: packID)
-        try await PackInstaller.shared.uninstall(
+        if let notice = try await PackInstaller.shared.uninstall(
             packID: packID, manager: self, installedPackTracker: installedPackTracker, mutationPermit: permit
-        )
+        ) { onWarning?(notice) }
         var after = snapshotRuleState()
         after.customRules = try await customRulesStore.rulesInPersistenceFormat(after.customRules)
         // A pack that runs others put their earlier settings back, which Undo cannot redo.

@@ -1248,16 +1248,6 @@
     "%@ is off" : {
 
     },
-    "%@ is off. The list of installed packs is damaged, so the settings it replaced could not be brought back." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@はオフになりました。インストール済みパックの一覧が壊れているため、置き換えられた設定は元に戻せませんでした。"
-          }
-        }
-      }
-    },
     "%@ is part of the %@ pack. To change it independently, turn off the pack first." : {
       "localizations" : {
         "en" : {
@@ -39626,6 +39616,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "リーダーキー"
+          }
+        }
+      }
+    },
+    "The list of installed packs is damaged, so KeyPath can't tell whether %@ is on." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インストール済みパックの一覧が壊れているため、%@がオンかどうかをKeyPathは判断できません。"
+          }
+        }
+      }
+    },
+    "The list of installed packs is damaged, so the settings %@ replaced can't be brought back." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インストール済みパックの一覧が壊れているため、%@が置き換えた設定は元に戻せません。"
           }
         }
       }

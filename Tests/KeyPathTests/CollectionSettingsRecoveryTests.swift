@@ -171,14 +171,12 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
         manager.onRulesChanged = { Self.reload(.applied) }
         let pack = PackRegistry.vallackSystem
         let list = directory.appendingPathComponent("installed-packs.json")
-        for (damaged, warnings) in [(false, 0), (true, 1)] {
+        for damaged in [false, true] {
             _ = try await installer.install(pack, managedDefaultPolicy: .useRecommended, manager: manager,
                                             installedPackTracker: InstalledPackTracker(fileURL: list))
             if damaged { try Data("damaged".utf8).write(to: list) }
-            var said: [String] = []
-            manager.onWarning = { said.append($0) }
-            try await installer.uninstall(packID: pack.id, manager: manager, installedPackTracker: InstalledPackTracker(fileURL: list))
-            XCTAssertEqual(said.filter { $0.contains(pack.name) }.count, warnings, "\(said)")
+            let notice = try await installer.uninstall(packID: pack.id, manager: manager, installedPackTracker: InstalledPackTracker(fileURL: list))
+            XCTAssertEqual(notice, damaged ? PackInstaller.lostSettingsNotice(pack) : nil)
             XCTAssertEqual(manager.ruleCollections.first { $0.id == pack.associatedCollectionID }?.isEnabled, false)
         }
     }

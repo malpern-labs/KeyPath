@@ -63,10 +63,8 @@ extension PackDetailView {
             await putBack()
             await refreshInstallState()
             if case let PackInstaller.InstallError.mutuallyExclusive(conflicts) = error {
-                packConflict = PackConflictState(
-                    packToInstall: pack,
-                    conflictingPacks: conflicts
-                )
+                // Nothing is turned off yet, so a page that has closed has nothing to put back.
+                _ = await packSwitch.ask { packConflict = PackConflictState(packToInstall: pack, conflictingPacks: conflicts) }
             } else {
                 showRefusal(error, unlessReportedSince: reported)
             }
@@ -86,11 +84,13 @@ extension PackDetailView {
         let reported = kanataManager.ruleFailure
         do {
             let manager = kanataManager.underlyingManager.ruleCollectionsManager
+            var notice: String?
             let change = try await PackInstaller.shared.recordingChange(to: pack.id, turningOff: true, manager: manager) { [pack] permit in
-                try await PackInstaller.shared.uninstall(packID: pack.id, manager: manager, mutationPermit: permit)
+                notice = try await PackInstaller.shared.uninstall(packID: pack.id, manager: manager, mutationPermit: permit)
             }
             await refreshInstallState()
             offerUndo(of: change, turnedOn: false)
+            if let notice { showTemporaryError(notice) }
         } catch {
             await refreshInstallState()
             showRefusal(error, unlessReportedSince: reported)
@@ -134,7 +134,6 @@ extension PackDetailView {
                 for: pack.id, turningOff: conflict.conflictingPacks.map(\.id), manager: manager, madeRoom: packSwitch.madeRoom
             )
             await install()
-            await saveWaitingOptions()
         } catch {
             await putBack()
             await dropWaitingOptions()
@@ -149,7 +148,7 @@ extension PackDetailView {
     func edit(_ save: @escaping @MainActor () async -> Void) async {
         let option = PackOption(packWasOn: isInstalled, rulesWereOn: liveAssociatedCollection?.isEnabled == true)
         await packSwitch.queue.run {
-            if !questionIsOpen, option.turnsPackOn(isOn: isInstalled) { await install(skipFinalReload: true) }
+            if !packSwitch.isAsking, option.turnsPackOn(isOn: isInstalled) { await install(skipFinalReload: true) }
             await finish(save, needing: option.rulesThatMustBeOn(pack.associatedCollectionID))
         }
     }
@@ -157,29 +156,46 @@ extension PackDetailView {
     /// Save an option once its pack is on. While a question is open it waits for the answer,
     /// and when the pack stays off the editor goes back to what is saved.
     func finish(_ save: @escaping @MainActor () async -> Void, needing rules: UUID?) async {
-        if questionIsOpen {
-            packSwitch.wait(toSave: save)
-        } else if isInstalled {
+        switch packSwitch.settle(isOn: isInstalled, save) {
+        case .waits: break
+        case .save:
             await RuleCollectionsManager.$collectionThatMustBeOn.withValue(rules) { await saveEdit(save) }
             // Switched off elsewhere while this waited: nothing was saved, so show what is.
             if let rules, liveCollection(for: rules)?.isEnabled != true { editorReloads += 1 }
-        } else {
-            await resetEditors()
+        case .drop: await resetEditors()
         }
     }
 
-    /// The pack can't turn on until this is answered.
-    var questionIsOpen: Bool {
-        installPreview != nil || packConflict != nil
+    /// The one way a question on this page ends with yes. The options that waited are saved once the pack
+    /// is on, or wait again if it asks something else.
+    func accept(_ turnOn: @escaping @MainActor () async -> Void) {
+        closeQuestion()
+        inTurn {
+            await turnOn()
+            guard let options = packSwitch.takeWaitingOptions() else { return }
+            await finish(options, needing: pack.associatedCollectionID)
+        }
     }
 
-    /// Call once the question is answered and the pack was asked to turn on. Another question keeps them waiting.
-    func saveWaitingOptions() async {
-        guard let options = packSwitch.takeWaitingOptions() else { return }
-        await finish(options, needing: pack.associatedCollectionID)
+    /// The one way it ends with no: everything goes back to how it was.
+    func refuse() {
+        closeQuestion()
+        inTurn {
+            isWorking = true
+            await putBack()
+            await refreshInstallState()
+            await dropWaitingOptions()
+            isWorking = false
+        }
     }
 
-    func dropWaitingOptions() async {
+    private func closeQuestion() {
+        packSwitch.answered()
+        installPreview = nil
+        packConflict = nil
+    }
+
+    private func dropWaitingOptions() async {
         if packSwitch.takeWaitingOptions() != nil { await resetEditors() }
     }
 
