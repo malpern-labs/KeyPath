@@ -75,28 +75,6 @@ class KanataViewModel {
         manager.pendingRuleSetup
     }
 
-    var pendingPrerequisiteResolution: RulePrerequisiteDialogModel? {
-        manager.pendingPrerequisiteResolution
-    }
-
-    var showPrerequisiteResolutionDialog: Bool {
-        get { pendingPrerequisiteResolution != nil }
-        set {
-            if !newValue, pendingPrerequisiteResolution != nil { resolvePrerequisiteResolution(with: nil) }
-        }
-    }
-
-    var pendingDependentResolution: RuleDependentResolutionDialogModel? {
-        manager.pendingDependentResolution
-    }
-
-    var showDependentResolutionDialog: Bool {
-        get { pendingDependentResolution != nil }
-        set {
-            if !newValue, pendingDependentResolution != nil { resolveDependentResolution(with: nil) }
-        }
-    }
-
     enum ToastType {
         case success
         case error
@@ -533,19 +511,5 @@ class KanataViewModel {
 
     func currentRuntimeStatus() async -> RuntimeStatus {
         await manager.currentRuntimeStatusInternal()
-    }
-
-    // MARK: - Rule Conflict Resolution
-
-    func resolvePrerequisiteResolution(
-        with choice: RulePrerequisiteResolutionChoice?
-    ) {
-        manager.resolvePrerequisiteResolution(with: choice)
-    }
-
-    func resolveDependentResolution(
-        with choice: RuleDependentResolutionChoice?
-    ) {
-        manager.resolveDependentResolution(with: choice)
     }
 }

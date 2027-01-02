@@ -2,14 +2,15 @@ import AppKit
 import Foundation
 import KeyPathRulesCore
 
-/// Decisions about replacing or restoring a user's customized pack settings.
+/// Decisions about replacing or restoring a user's customized pack settings. Throws CancellationError
+/// when KeyPath quits before an answer.
 @MainActor
 enum PackSettingsPrompts {
     static func useRecommended(
         packName: String,
         collectionName: String,
         diffs: [RuleCollectionConfiguration.SettingDiff]
-    ) -> Bool {
+    ) async throws -> Bool {
         let alert = NSAlert()
         alert.messageText = String(localized: "\(packName) will configure \(collectionName)")
         alert.alertStyle = .informational
@@ -29,14 +30,13 @@ enum PackSettingsPrompts {
                 String(localized: "Your current \(collectionName) settings will be changed. Your current settings will be saved and can be restored when you uninstall \(packName).")
         }
 
-        let response = alert.runModal()
-        return response == .alertFirstButtonReturn
+        return try await firstButton(of: alert)
     }
 
     static func restorePrevious(
         packName: String,
         diffs: [RuleCollectionConfiguration.SettingDiff]
-    ) -> Bool {
+    ) async throws -> Bool {
         let alert = NSAlert()
         alert.messageText = String(localized: "Restore Previous Settings?")
         alert.alertStyle = .informational
@@ -54,8 +54,12 @@ enum PackSettingsPrompts {
             alert.informativeText = String(localized: "You modified settings after installing \(packName). Restore your previous configuration, or keep the current settings?")
         }
 
-        let response = alert.runModal()
-        return response == .alertFirstButtonReturn
+        return try await firstButton(of: alert)
+    }
+
+    private static func firstButton(of alert: NSAlert) async throws -> Bool {
+        guard let button = await RuleQuestionWindow.askForChange(alert) else { throw CancellationError() }
+        return button == 0
     }
 
     private static func buildComparisonView(

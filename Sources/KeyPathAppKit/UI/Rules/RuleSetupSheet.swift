@@ -8,15 +8,31 @@ typealias RuleSetupApply = @MainActor ([UUID]) async -> SaveResult
 final class RuleSetupSession: Identifiable {
     let id = UUID()
     let context: RulePrerequisiteResolutionContext
-    let apply: RuleSetupApply
+    private let save: RuleSetupApply
+    private var isSaving = false
+    private var isCancelled = false
     private var completion: ((SaveResult) -> Void)?
 
     init(context: RulePrerequisiteResolutionContext, apply: @escaping RuleSetupApply,
          completion: @escaping (SaveResult) -> Void)
     {
         self.context = context
-        self.apply = apply
+        save = apply
         self.completion = completion
+    }
+
+    func apply(_ providers: [UUID]) async -> SaveResult {
+        isSaving = true
+        let result = await save(providers)
+        isSaving = false
+        if !result.success, isCancelled { finish(result) }
+        return result
+    }
+
+    /// A save that has begun ends first, and cannot be tried again.
+    func cancelUnlessSaving() {
+        isCancelled = true
+        if !isSaving { finish(.failure(CancellationError())) }
     }
 
     func finish(_ result: SaveResult) {

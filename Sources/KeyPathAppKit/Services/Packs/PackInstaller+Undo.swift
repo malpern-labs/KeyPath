@@ -14,11 +14,27 @@ struct PackChange: Equatable, Sendable {
     var before: State
     var after: State
 
-    /// Replacing a pack takes two steps, and one Undo goes back past both, unless
-    /// something else changed in between.
+    /// Replacing a pack takes two steps, and one Undo goes back past both. What was changed
+    /// elsewhere in between stays, unless it changed what the first step did.
+    @MainActor
     func following(_ earlier: PackChange?) -> PackChange {
-        guard let earlier, earlier.after == before else { return self }
-        return PackChange(packID: packID, before: earlier.before, after: after)
+        guard let earlier, let before = earlier.takenOut(of: before) else { return self }
+        return PackChange(packID: packID, before: before, after: after)
+    }
+
+    /// `state` as it would be without this change, or nil if what it changed was changed again.
+    @MainActor
+    private func takenOut(of state: State) -> State? {
+        guard let collections = RuleCollectionsManager.revertingRemapChanges(
+            state.rules.collections, before: before.rules.collections, after: after.rules.collections
+        ), let customRules = RuleCollectionsManager.revertingRemapChanges(
+            state.rules.customRules, before: before.rules.customRules, after: after.rules.customRules
+        ), let records = recordsToChange(in: state) else { return nil }
+        var packs = state.packs.filter { !records.removed.contains($0.key) }
+        for record in records.restored {
+            packs[record.packID] = record
+        }
+        return State(rules: .init(collections: collections, customRules: customRules), packs: packs)
     }
 
     /// Choosing an option on a pack saves after turning it on, and that save can turn
@@ -63,6 +79,32 @@ extension PackInstaller {
             try await change(permit)
             return try await PackChange(packID: packID, before: before, after: state(manager: manager, tracker: installedPackTracker))
         }
+    }
+
+    /// Turn packs off so that `packID` can be turned on. All of them go in one turn: a save between two
+    /// would part them, and Cancel and Undo would bring back only the last. If one refuses, `madeRoom`
+    /// still hears of those that are off.
+    func makeRoom(
+        for packID: String, turningOff packs: [String], manager: RuleCollectionsManager,
+        installedPackTracker: InstalledPackTracker = .shared, madeRoom: (PackChange) -> Void
+    ) async throws {
+        let refused = Refusal()
+        let change = try await recordingChange(to: packID, manager: manager, installedPackTracker: installedPackTracker) { [self] permit in
+            do {
+                for pack in packs {
+                    try await uninstall(packID: pack, manager: manager, installedPackTracker: installedPackTracker, mutationPermit: permit)
+                }
+            } catch {
+                refused.error = error
+            }
+        }
+        if change.before != change.after { madeRoom(change) }
+        if let error = refused.error { throw error }
+    }
+
+    @MainActor
+    private final class Refusal {
+        var error: Error?
     }
 
     /// Put back what a change replaced, in one save. Newer edits win: returns nil, having

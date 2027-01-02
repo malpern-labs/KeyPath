@@ -77,10 +77,9 @@ final class KanataViewModelTests: KeyPathTestCase {
             conflictingKeys: ["a"]
         )
         var failures: [String] = []
-        let manager = RuntimeCoordinator(ruleQuestions: RuleQuestions(
-            ruleConflict: { $0 == context ? .keepNew : nil }, mappingConflict: { _ in nil },
-            showFailure: { failures.append($1 ? "Loading: \($0)" : $0) }
-        ))
+        var questions = RuleQuestions.unanswered.failing { failures.append($1 ? "Loading: \($0)" : $0) }
+        questions.ruleConflict = { $0 == context ? .keepNew : nil }
+        let manager = RuntimeCoordinator(ruleQuestions: questions)
         let choice = await manager.ruleCollectionsManager.onConflictResolution?(context)
         XCTAssertEqual(choice, .keepNew)
         manager.ruleCollectionsManager.onError?("Disk full")
@@ -148,29 +147,92 @@ final class KanataViewModelTests: KeyPathTestCase {
         XCTAssertTrue(cancelled)
     }
 
-    func testConfirmingDependentResolutionClosesSheetAndResumesDisable() async {
-        _ = NSApplication.shared
-        var requestedSettingsTab: Notification.Name?
-        let manager = RuntimeCoordinator { name, _ in requestedSettingsTab = name }
-        let viewModel = KanataViewModel(manager: manager)
-        let context = RuleDependentResolutionContext(
-            providerID: UUID(), providerName: "Leader Key",
-            dependents: [], affectedConsumers: [], availableProviders: []
+    /// Both were sheets in Settings, so nobody saw them when it was closed or behind.
+    func testQuestionsAboutOtherRulesDoNotNeedSettings() async {
+        let leader = UUID()
+        let needed = RulePrerequisiteResolutionContext(
+            operation: .enable,
+            candidate: RuleCollection(id: leader, name: "Launcher", summary: "", category: .custom, mappings: [], isEnabled: false),
+            prerequisites: [], affectedConsumers: [], availableProviders: []
         )
-        let opened = observeChange { viewModel.showDependentResolutionDialog }
-        let request = Task { await manager.promptForDependentResolution(context) }
-        defer { request.cancel() }
-        let presentation = await XCTWaiter.fulfillment(of: [opened], timeout: 120)
-        guard presentation == .completed else { return XCTFail("Dependent resolution did not present") }
-        XCTAssertEqual(viewModel.pendingDependentResolution?.providerName, "Leader Key")
-        XCTAssertEqual(requestedSettingsTab, .openSettingsRules)
+        let used = RuleDependentResolutionContext(
+            providerID: leader, providerName: "Leader Key", dependents: [], affectedConsumers: [], availableProviders: []
+        )
+        var questions = RuleQuestions.unanswered
+        questions.prerequisite = { $0 == needed ? .enableRequiredProvidersAndApply : nil }
+        questions.dependent = { $0 == used ? .disableAnyway : nil }
+        let manager = RuntimeCoordinator(
+            preferencesTabOpener: { name, _ in XCTFail("Opened Settings: \(name)") }, ruleQuestions: questions
+        )
+        let first = await manager.ruleCollectionsManager.onPrerequisiteResolution?(needed)
+        XCTAssertEqual(first, .enableRequiredProvidersAndApply)
+        let second = await manager.ruleCollectionsManager.onDependentResolution?(used)
+        XCTAssertEqual(second, .disableAnyway)
+    }
 
-        assertObserved({ viewModel.showDependentResolutionDialog }, changing: {
-            viewModel.resolveDependentResolution(with: .disableAnyway)
-        }, from: true, to: false)
-        guard viewModel.pendingDependentResolution == nil else { return XCTFail("Dependent request was not resolved") }
-        let choice = await request.value
-        XCTAssertEqual(choice, .disableAnyway)
+    /// A question holds the rule-write gate, and quitting waited with it until somebody answered.
+    func testQuittingAnswersEveryQuestionWithNoChange() async {
+        _ = NSApplication.shared
+        let waiting = WaitingQuestions()
+        var panel: NSPanel?
+        let opened = XCTestExpectation(description: "Window opened")
+        let ask: @MainActor () async -> Bool? = {
+            await RuleQuestionWindow.askForChange(title: "Question", waiting: waiting, present: { panel = $0; opened.fulfill() }) { (_: @escaping @MainActor (Bool?) -> Void) in
+                Text("Which one?")
+            }
+        }
+        let asking = Task { await ask() }
+        await fulfillment(of: [opened], timeout: 10)
+        waiting.isQuitting = true
+        let answer = await asking.value
+        XCTAssertNil(answer)
+        panel = nil
+        let next = await ask()
+        XCTAssertNil(next)
+        XCTAssertNil(panel, "Nothing more is asked")
+
+        waiting.isQuitting = false
+        let again = await waiting.answer { true }
+        XCTAssertEqual(again, true, "KeyPath stayed open, so it asks again")
+    }
+
+    /// The pack questions were modal alerts, and nothing on the main actor ran until they were answered.
+    func testQuittingAnswersAnAlertWithNoChange() async {
+        _ = NSApplication.shared
+        let waiting = WaitingQuestions()
+        let alert = NSAlert()
+        alert.addButton(withTitle: "Restore Previous")
+        let asking = Task { await RuleQuestionWindow.askForChange(alert, waiting: waiting) }
+        let shown = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in MainActor.assumeIsolated { alert.window.isVisible } }, object: nil)
+        await fulfillment(of: [shown], timeout: 10)
+        waiting.isQuitting = true
+        let answer = await asking.value
+        XCTAssertNil(answer)
+        XCTAssertFalse(alert.window.isVisible)
+    }
+
+    func testQuittingCancelsASetupThatIsWaiting() async throws {
+        var quitting: [Bool] = []
+        var questions = RuleQuestions.unanswered
+        questions.setQuitting = { quitting.append($0) }
+        let manager = RuntimeCoordinator(preferencesTabOpener: { _, _ in }, ruleQuestions: questions)
+        let presentSetup = try XCTUnwrap(manager.ruleCollectionsManager.onPrerequisiteSetup)
+        let context = RulePrerequisiteResolutionContext(
+            operation: .enable,
+            candidate: RuleCollection(id: UUID(), name: "Launcher", summary: "", category: .custom, mappings: [], isEnabled: false),
+            prerequisites: [], affectedConsumers: [], availableProviders: []
+        )
+        let opened = observeChange { manager.pendingRuleSetup?.id }
+        let request = Task { await presentSetup(context) { _ in .failure(CancellationError()) }.success }
+        await fulfillment(of: [opened], timeout: 10)
+        manager.setQuitting(true)
+        let first = await request.value
+        XCTAssertFalse(first)
+        let second = await presentSetup(context) { _ in .failure(CancellationError()) }.success
+        XCTAssertFalse(second, "Not asked while quitting")
+        XCTAssertNil(manager.pendingRuleSetup)
+        manager.setQuitting(false)
+        XCTAssertEqual(quitting, [true, false])
     }
 
     private func observeChange(_ read: () -> some Any) -> XCTestExpectation {

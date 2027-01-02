@@ -141,11 +141,62 @@ final class PackSwitchTests: XCTestCase {
         XCTAssertEqual(putBack, [both, both])
     }
 
-    /// The one place a page turns a pack off for another, and the two that remember it.
+    /// A page never turns another pack off by itself, and two places remember those that are off.
     func testThePageRecordsEveryPackItTurnsOffToMakeRoom() throws {
         let lines = try LintScanner.matchingLines(under: LintScanner.path("Sources/KeyPathAppKit/UI/Gallery"), patterns: [
             #"\.uninstall\(packID: (?!pack\.id\b|managingPackID\b)"#, #"\.following\("#
         ])
-        XCTAssertEqual(lines.count, 3, "Turning a pack off for another goes through PackSwitch.madeRoom.\n\(lines.joined(separator: "\n"))")
+        XCTAssertEqual(lines.count, 2, "Turning a pack off for another goes through PackInstaller.makeRoom.\n\(lines.joined(separator: "\n"))")
+    }
+
+    /// Quit did not wait, and the packs that were turned off stayed off.
+    func testQuittingPutsThemBackFirst() async throws {
+        let keyboard = try OffscreenKeyboard(showing: false)
+        addTeardownBlock { @MainActor in keyboard.stop() }
+        for (name, leave) in [
+            ("asking", { _ in }),
+            ("just closed", { $0.closeWindow() }),
+        ] as [(String, (PackDetailWindowController) -> Void)] {
+            putBack = []
+            let controller = PackDetailWindowController(overlay: keyboard.overlay)
+            let packSwitch = halfway()
+            controller.place(NSView(), for: PackRegistry.launcher, packSwitch: packSwitch, fromOverlay: false) { OffscreenWindow() }
+            _ = await packSwitch.ask {}
+            leave(controller)
+            await controller.finishBeforeQuitting()
+            XCTAssertEqual(putBack, [both], name)
+            await controller.finishBeforeQuitting()
+            XCTAssertEqual(putBack, [both], name)
+        }
+    }
+
+    func testQuittingWaitsForAChangeThatHasBegun() async throws {
+        let keyboard = try OffscreenKeyboard(showing: false)
+        addTeardownBlock { @MainActor in keyboard.stop() }
+        let controller = PackDetailWindowController(overlay: keyboard.overlay)
+        let packSwitch = halfway()
+        controller.place(NSView(), for: PackRegistry.launcher, packSwitch: packSwitch, fromOverlay: false) { OffscreenWindow() }
+        var saved = false
+        packSwitch.queue.add {
+            await Task.yield()
+            saved = true
+        }
+        await controller.finishBeforeQuitting()
+        XCTAssertTrue(saved)
+        XCTAssertEqual(putBack, [])
+        XCTAssertTrue(packSwitch.pageIsOpen, "An update that can't quit leaves the page as it was")
+    }
+
+    /// Turning remapping off comes after this, so a change that never ends must not hold it up.
+    func testQuittingDoesNotWaitForever() async throws {
+        let keyboard = try OffscreenKeyboard(showing: false)
+        addTeardownBlock { @MainActor in keyboard.stop() }
+        let controller = PackDetailWindowController(overlay: keyboard.overlay)
+        let packSwitch = halfway()
+        controller.place(NSView(), for: PackRegistry.launcher, packSwitch: packSwitch, fromOverlay: false) { OffscreenWindow() }
+        let (never, end) = AsyncStream<Void>.makeStream()
+        packSwitch.queue.add { for await _ in never {} }
+        await controller.finishBeforeQuitting(within: .milliseconds(20))
+        end.finish()
     }
 }

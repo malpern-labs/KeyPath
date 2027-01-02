@@ -76,6 +76,17 @@ custom_rules:
       - "Sources/.*/ProcessLifecycleManager\\.swift"  # Legacy lifecycle utility (monitored separately)
       - "dev-tools/.*"  # Allow Process() in dev tools
 
+  # A rule change holds the rule-write gate while it asks, and Quit waits behind it.
+  # A modal alert also stops every main-actor task, so nothing could close it.
+  no_modal_alert_in_rule_changes:
+    name: "Modal Alert in a Rule Change"
+    regex: '\brunModal\s*\('
+    included:
+      - ".*/Sources/KeyPathAppKit/Services/.*\\.swift"
+      - ".*/Sources/KeyPathAppKit/Managers/.*\\.swift"
+    message: "Ask with RuleQuestionWindow.askForChange instead. See docs/bugs/modal-alert-inside-main-actor-task.md."
+    severity: error
+
   # Prevent legacy ObservableObject patterns — use @Observable instead
   no_observable_object:
     name: "Use @Observable Instead"

@@ -211,9 +211,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             urgency,
             suppressStarts: { [self] active in
                 kanataManager?.serviceLifecycleCoordinator.setTerminationPreparationActive(active)
+                kanataManager?.setQuitting(active)
             },
             stop: { [self] in
                 if kanataManager?.uninstallCleanupCompleted == true { return true }
+                await PackDetailWindowController.shared.finishBeforeQuitting()
                 return await viewModel?.stopKanata(reason: "Application termination") ?? false
             },
             mayStayOpen: { UpdateService.shared.isUpdateTerminationExpected },
@@ -309,7 +311,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         recordApplicationLaunch()
     }
 
+    private var quitWithSheetOpen: QuitWithSheetOpen?
+
     private func finishApplicationLaunch() {
+        quitWithSheetOpen = QuitWithSheetOpen()
         IncidentHistory.start()
         NotificationCenter.default.removeObserver(
             self, name: NSApplication.didFinishLaunchingNotification, object: nil

@@ -6,18 +6,50 @@ import SwiftUI
 struct RuleQuestions {
     var ruleConflict: @MainActor (RuleConflictContext) async -> RuleConflictChoice?
     var mappingConflict: @MainActor (MappingConflictContext) async -> UUID?
+    var prerequisite: @MainActor (RulePrerequisiteResolutionContext) async -> RulePrerequisiteResolutionChoice?
+    var dependent: @MainActor (RuleDependentResolutionContext) async -> RuleDependentResolutionChoice?
     var showFailure: @MainActor (_ message: String, _ whileLoading: Bool) -> Void
+    /// Answers what is being asked with no change, and everything asked until this is false again.
+    var setQuitting: @MainActor (Bool) -> Void
 
     @MainActor static let windows = RuleQuestions(
         ruleConflict: RuleQuestionWindow.ruleConflict,
         mappingConflict: RuleQuestionWindow.mappingConflict,
-        showFailure: RuleQuestionWindow.showFailure
+        prerequisite: RuleQuestionWindow.prerequisite,
+        dependent: RuleQuestionWindow.dependent,
+        showFailure: RuleQuestionWindow.showFailure,
+        setQuitting: { WaitingQuestions.shared.isQuitting = $0 }
     )
 
     /// Nobody is there to answer, so nothing is replaced.
     @MainActor static let unanswered = RuleQuestions(
-        ruleConflict: { _ in nil }, mappingConflict: { _ in nil }, showFailure: { _, _ in }
+        ruleConflict: { _ in nil }, mappingConflict: { _ in nil }, prerequisite: { _ in nil }, dependent: { _ in nil },
+        showFailure: { _, _ in }, setQuitting: { _ in }
     )
+}
+
+/// The questions that rule changes are waiting for. Each holds the rule-write gate, so everything
+/// that asks while holding it goes through here, and never blocks the main actor with a modal alert.
+@MainActor
+final class WaitingQuestions {
+    static let shared = WaitingQuestions()
+    private var cancels: [UUID: @MainActor () -> Void] = [:]
+
+    /// Answers what is being asked with nil, and everything asked until this is false again.
+    var isQuitting = false {
+        didSet {
+            if isQuitting { cancels.values.forEach { $0() } }
+        }
+    }
+
+    func answer<Answer: Sendable>(to ask: @escaping @MainActor () async -> Answer?) async -> Answer? {
+        guard !isQuitting else { return nil }
+        let id = UUID()
+        let question = Task { await ask() }
+        cancels[id] = { question.cancel() }
+        defer { cancels[id] = nil }
+        return await withTaskCancellationHandler { await question.value } onCancel: { question.cancel() }
+    }
 }
 
 /// Shows a question or a failure about a rule change in a window of its own.
@@ -69,14 +101,52 @@ final class RuleQuestionWindow {
         return nil
     }
 
+    /// A question that a rule change waits for. Quitting answers nil, which changes nothing.
+    static func askForChange<Answer: Sendable>(
+        title: String,
+        waiting: WaitingQuestions = .shared,
+        present: @escaping Present = bringForward,
+        @ViewBuilder content: @escaping (@escaping @MainActor (Answer?) -> Void) -> some View
+    ) async -> Answer? {
+        await waiting.answer { await ask(title: title, present: present, content: content) }
+    }
+
+    /// The same, for an alert. Answers the index of the button pressed.
+    static func askForChange(_ alert: NSAlert, waiting: WaitingQuestions = .shared) async -> Int? {
+        await waiting.answer {
+            let (presses, pressed) = AsyncStream.makeStream(of: Int.self)
+            LiveKeyboardOverlayController.shared.comeForwardForWindow()
+            let shown = NonModalAlertPresenter.present(alert) { pressed.yield($0) }
+            for await button in presses {
+                return button
+            }
+            shown.dismiss(asButton: -1)
+            return nil
+        }
+    }
+
+    static func prerequisite(_ context: RulePrerequisiteResolutionContext) async -> RulePrerequisiteResolutionChoice? {
+        let model = RulePrerequisiteDialogModel(context: context)
+        return await askForChange(title: String(localized: "Other rules needed")) { answer in
+            RulePrerequisiteResolutionDialog(model: model, onChoice: { answer($0) }, onCancel: { answer(nil) })
+        }
+    }
+
+    static func dependent(_ context: RuleDependentResolutionContext) async -> RuleDependentResolutionChoice? {
+        let model = RuleDependentResolutionDialogModel(context: context)
+        return await askForChange(title: String(localized: "Other rules use this")) { answer in
+            RuleDependentResolutionDialog(model: model, onKeepEnabled: { answer(nil) }, onDisableAnyway: { answer(.disableAnyway) })
+        }
+    }
+
     static func ruleConflict(_ context: RuleConflictContext) async -> RuleConflictChoice? {
-        await ask(title: String(localized: "Rule Conflict")) { answer in
+        await askForChange(title: String(localized: "Rule Conflict")) { answer in
             RuleConflictResolutionDialog(context: context, onChoice: { answer($0) }, onCancel: { answer(nil) })
         }
     }
 
     static func mappingConflict(_ context: MappingConflictContext) async -> UUID? {
-        await ask(title: String(localized: "Rule Conflict")) { answer in
+        await askForChange(title: String(localized: "Rule Conflict")) { answer in
             MappingConflictResolutionDialog(context: context, onChoice: { answer($0) }, onCancel: { answer(nil) })
         }
     }

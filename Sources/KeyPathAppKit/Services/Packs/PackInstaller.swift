@@ -427,18 +427,24 @@ public final class PackInstaller {
                 let kept = previousRecord.flatMap { Self.keptSnapshot(for: pack, record: $0, configDirectory: configDirectory) }
                 let managedSnapshot = try PackPlan(pack).snapshot(of: manager.ruleCollections, keeping: kept)
                 var decisions = managedSettingDecisions
-                let proposed = PackPlan(pack).turningOn(in: manager.ruleCollections,
-                                                        associatedCollectionConfiguration: collectionConfiguration)
-                { managed, current, catalogConfiguration in
-                    if let previous = PackPlan.reviewedManagedSetting(decisions[managed.collectionID], for: current) {
-                        return previous
-                    }
-                    let useRecommended = shouldApplyManagedDefault(
+                var undecided: [(ManagedCollectionDefault, RuleCollection, RuleCollectionConfiguration?)] = []
+                _ = PackPlan(pack).turningOn(in: manager.ruleCollections, associatedCollectionConfiguration: collectionConfiguration) {
+                    if PackPlan.reviewedManagedSetting(decisions[$0.collectionID], for: $1) == nil { undecided.append(($0, $1, $2)) }
+                    return true
+                }
+                var answers: [UUID: Bool] = [:]
+                for (managed, current, catalogConfiguration) in undecided {
+                    let useRecommended = try await shouldApplyManagedDefault(
                         managed, to: current, catalogConfiguration: catalogConfiguration, packName: pack.name,
                         policy: managedDefaultPolicy
                     )
+                    answers[managed.collectionID] = useRecommended
                     decisions[managed.collectionID] = .init(previousConfiguration: current.configuration, useRecommended: useRecommended)
-                    return useRecommended
+                }
+                let proposed = PackPlan(pack).turningOn(in: manager.ruleCollections,
+                                                        associatedCollectionConfiguration: collectionConfiguration)
+                { managed, current, _ in
+                    answers[managed.collectionID] ?? PackPlan.reviewedManagedSetting(decisions[managed.collectionID], for: current) ?? true
                 }
                 let reviewed = PackPlan(pack).omitting(bindingsToSkip, from: proposed)
                 if reviewed != previewedSystemCollections || !packsToRemove.isEmpty {
@@ -555,7 +561,7 @@ public final class PackInstaller {
                 let configDirectory = URL(fileURLWithPath: manager.configurationService.configDirectory, isDirectory: true)
                 do {
                     var collections = before.collections
-                    let didRestore = try restoreOrKeepOnUninstall(
+                    let didRestore = try await restoreOrKeepOnUninstall(
                         pack: pack, collections: &collections, configDirectory: configDirectory,
                         installedSnapshot: installed?.managedCollectionSnapshot
                     )
@@ -996,7 +1002,7 @@ public final class PackInstaller {
             if pack?.visualOnly == true { continue }
             let installed = await tracker.record(for: id)
             if let pack, pack.isSystemPack {
-                try restoreOrKeepOnUninstall(
+                try await restoreOrKeepOnUninstall(
                     pack: pack, collections: &state.collections, configDirectory: configDirectory,
                     installedSnapshot: installed?.managedCollectionSnapshot
                 )
@@ -1080,7 +1086,7 @@ public final class PackInstaller {
         catalogConfiguration: RuleCollectionConfiguration?,
         packName: String,
         policy: ManagedDefaultInstallPolicy
-    ) -> Bool {
+    ) async throws -> Bool {
         guard policy == .promptWhenCustomized,
               PackPlan.needsSettingsChoice(managed, current: existingCollection, catalogConfiguration: catalogConfiguration),
               let recommended = managed.defaultConfiguration
@@ -1095,15 +1101,15 @@ public final class PackInstaller {
             proposed: recommended
         )
 
-        return PackSettingsPrompts.useRecommended(
+        return try await PackSettingsPrompts.useRecommended(
             packName: packName, collectionName: managed.displayName, diffs: diffs
         )
     }
 
     /// Check the same snapshot and choices as uninstall, on a local copy.
-    func previewManagedRemoval(pack: Pack, manager: RuleCollectionsManager, installed: InstalledPackRecord?) throws {
+    func previewManagedRemoval(pack: Pack, manager: RuleCollectionsManager, installed: InstalledPackRecord?) async throws {
         var copy = manager.ruleCollections
-        try restoreOrKeepOnUninstall(
+        try await restoreOrKeepOnUninstall(
             pack: pack, collections: &copy,
             configDirectory: URL(fileURLWithPath: manager.configurationService.configDirectory, isDirectory: true),
             installedSnapshot: installed?.managedCollectionSnapshot
@@ -1116,7 +1122,7 @@ public final class PackInstaller {
         collections: inout [RuleCollection],
         configDirectory: URL,
         installedSnapshot: PackCollectionSnapshot?
-    ) throws -> Bool {
+    ) async throws -> Bool {
         var snapshot = try installedSnapshot ?? PackCollectionSnapshot.loadForMutation(for: pack.id, configDirectory: configDirectory)
         if snapshot == nil, pack.id == "com.keypath.pack.vallack-system" {
             snapshot = try PackCollectionSnapshot.loadLegacyVallackForMutation(configDirectory: configDirectory)
@@ -1135,7 +1141,7 @@ public final class PackInstaller {
         } else if let restoreManagedDefaults {
             try restoreManagedDefaults(pack.name)
         } else {
-            PackSettingsPrompts.restorePrevious(
+            try await PackSettingsPrompts.restorePrevious(
                 packName: pack.name, diffs: PackPlan.differences(from: collections, to: previous)
             )
         }

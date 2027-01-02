@@ -10,6 +10,8 @@ final class PackDetailWindowController: NSObject {
     private let page = SingleWindow()
     private let overlay: LiveKeyboardOverlayController
     private var packSwitch: PackSwitch?
+    /// What pages that are gone still had to do.
+    private var leftToDo: Task<Void, Never>?
     private(set) var currentPackID: String?
     private(set) var openedFromOverlay = false
 
@@ -62,7 +64,7 @@ final class PackDetailWindowController: NSObject {
     func place(_ content: NSView, for pack: Pack, packSwitch: PackSwitch, fromOverlay: Bool, makeWindow: () -> NSWindow) {
         overlay.leaveFrontAfterLauncher()
         let existing = page.bringBack()
-        self.packSwitch?.pageClosed()
+        leavePage()
         self.packSwitch = packSwitch
         openedFromOverlay = fromOverlay
         currentPackID = pack.id
@@ -75,12 +77,46 @@ final class PackDetailWindowController: NSObject {
         window.title = pack.name
         guard existing == nil else { return }
         page.show(window) { [weak self] in
-            self?.packSwitch?.pageClosed()
-            self?.packSwitch = nil
+            self?.leavePage()
             self?.openedFromOverlay = false
             self?.currentPackID = nil
             self?.overlay.restore(after: .packPage)
         }
+    }
+
+    private func leavePage() {
+        guard let left = packSwitch?.pageClosed() else { return }
+        packSwitch = nil
+        let earlier = leftToDo
+        leftToDo = Task {
+            await earlier?.value
+            await left.value
+        }
+    }
+
+    /// Call before quitting. A question still open counts as Cancel, and the packs it replaced come
+    /// back first: once KeyPath has quit, nothing else would turn them on again.
+    /// Waits this long at most: turning remapping off comes after this, and matters more.
+    func finishBeforeQuitting(within limit: Duration = .seconds(3)) async {
+        let (ended, end) = AsyncStream<Void>.makeStream()
+        let work = Task {
+            // A change that has begun can still end in a question.
+            await packSwitch?.queue.run {}
+            // KeyPath may be staying open after all.
+            guard !Task.isCancelled else { return }
+            if packSwitch?.isAsking == true { page.close() }
+            page.finishClosing()
+            await leftToDo?.value
+            end.finish()
+        }
+        let timer = Task {
+            guard await (try? Task.sleep(for: limit)) != nil else { return }
+            AppLogger.shared.error("❌ [PackDetail] Quitting before a pack change ended")
+            work.cancel()
+            end.finish()
+        }
+        for await _ in ended {}
+        timer.cancel()
     }
 
     private static func makeWindow(width: CGFloat) -> NSWindow {

@@ -90,36 +90,6 @@ struct SettingsContainerView: View {
             RuleSetupSheet(session: session)
                 .interactiveDismissDisabled()
         }
-        .sheet(isPresented: $kanataManager.showPrerequisiteResolutionDialog) {
-            if let model = kanataManager.pendingPrerequisiteResolution {
-                RulePrerequisiteResolutionDialog(
-                    model: model,
-                    onChoice: { choice in
-                        kanataManager.resolvePrerequisiteResolution(with: choice)
-                    },
-                    onCancel: {
-                        kanataManager.resolvePrerequisiteResolution(with: nil)
-                    }
-                )
-                .interactiveDismissDisabled()
-            }
-        }
-        .sheet(isPresented: $kanataManager.showDependentResolutionDialog) {
-            if let model = kanataManager.pendingDependentResolution {
-                RuleDependentResolutionDialog(
-                    model: model,
-                    onKeepEnabled: {
-                        kanataManager.resolveDependentResolution(with: nil)
-                    },
-                    onDisableAnyway: {
-                        kanataManager.resolveDependentResolution(
-                            with: .disableAnyway
-                        )
-                    }
-                )
-                .interactiveDismissDisabled()
-            }
-        }
         .frame(
             minWidth: SettingsWindowFit.width,
             idealWidth: SettingsWindowFit.width,

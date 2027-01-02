@@ -533,6 +533,102 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
         XCTAssertEqual(manager.ruleCollections, collections)
     }
 
+    /// Each pack was turned off in a turn of its own. A save between two of them parted the two
+    /// changes, and only the last pack came back.
+    func testCancellingASwitchBringsBackEveryPackItReplaced() async throws {
+        let tracker = manager.installedPackTracker
+        let installer = PackInstaller.testInstaller()
+        let replaced = [PackRegistry.vallackSystem, PackRegistry.deleteEnhancement]
+        manager.onRulesChanged = { Self.reload(.applied) }
+        for pack in replaced {
+            _ = try await installer.install(pack, manager: manager, installedPackTracker: tracker)
+        }
+        let installed = await tracker.allInstalled().map(\.packID).sorted()
+        XCTAssertEqual(installed, replaced.map(\.id).sorted())
+
+        for refusesSecond in [false, true] {
+            let packSwitch = PackSwitch(undo: { [manager] in
+                try await installer.undo($0, manager: manager!, installedPackTracker: tracker)
+            }, tellWithoutPage: { XCTFail($0) })
+            var reloads = 0
+            // Waits outside the switch, so that it takes a turn of its own, and is asked for while the
+            // first pack is being turned off.
+            let (isTurningOff, start) = AsyncStream<Void>.makeStream()
+            let rule = CustomRule(input: "f13", action: .keystroke(key: refusesSecond ? "f18" : "f19"))
+            let elsewhere = Task { [manager] in
+                for await _ in isTurningOff {
+                    _ = await manager!.saveCustomRule(rule)
+                }
+            }
+            manager.onRulesChanged = {
+                reloads += 1
+                if reloads == 1 { start.yield(); start.finish() }
+                return Self.reload(refusesSecond && reloads == 2 ? .rejected : .applied)
+            }
+            var refused = false
+            do {
+                try await installer.makeRoom(
+                    for: PackRegistry.homeRowMods.id, turningOff: replaced.map(\.id), manager: manager,
+                    installedPackTracker: tracker, madeRoom: packSwitch.madeRoom
+                )
+            } catch {
+                refused = true
+            }
+            XCTAssertEqual(refused, refusesSecond)
+            manager.onRulesChanged = { Self.reload(.applied) }
+            await elsewhere.value
+            XCTAssertTrue(manager.customRules.contains { $0.input == "f13" }, "The change made elsewhere is saved")
+            let left = await tracker.allInstalled().map(\.packID)
+            XCTAssertEqual(left, refusesSecond ? [PackRegistry.deleteEnhancement.id] : [])
+
+            let message = await packSwitch.cancel()
+            XCTAssertNil(message)
+            let restored = await tracker.allInstalled().map(\.packID).sorted()
+            XCTAssertEqual(restored, installed, "refused: \(refusesSecond)")
+            XCTAssertTrue(manager.customRules.contains { $0.input == "f13" }, "The change made elsewhere stays")
+        }
+    }
+
+    /// The new pack takes a turn of its own, so a change made elsewhere can come first.
+    func testUndoingASwitchBringsBackThePackItReplacedAndKeepsALaterEdit() async throws {
+        let tracker = manager.installedPackTracker
+        let installer = PackInstaller.testInstaller()
+        manager.onRulesChanged = { Self.reload(.applied) }
+        _ = try await installer.install(PackRegistry.vallackSystem, manager: manager, installedPackTracker: tracker)
+        let packSwitch = PackSwitch(undo: { _ in nil }, tellWithoutPage: { XCTFail($0) })
+        try await installer.makeRoom(
+            for: PackRegistry.deleteEnhancement.id, turningOff: [PackRegistry.vallackSystem.id], manager: manager,
+            installedPackTracker: tracker, madeRoom: packSwitch.madeRoom
+        )
+        let saved = await manager.saveCustomRule(CustomRule(input: "f13", action: .keystroke(key: "f18")))
+        XCTAssertTrue(saved)
+        let added = try await installer.recordingChange(
+            to: PackRegistry.deleteEnhancement.id, manager: manager, installedPackTracker: tracker
+        ) { [manager] permit in
+            _ = try await installer.install(PackRegistry.deleteEnhancement, manager: manager!, installedPackTracker: tracker, mutationPermit: permit)
+        }
+        let undone = try await installer.undo(packSwitch.finish(added), manager: manager, installedPackTracker: tracker)
+        XCTAssertNotNil(undone)
+        let left = await tracker.allInstalled().map(\.packID)
+        XCTAssertEqual(left, [PackRegistry.vallackSystem.id])
+        XCTAssertTrue(manager.customRules.contains { $0.input == "f13" }, "The change made elsewhere stays")
+    }
+
+    func testAPackThatWillNotTurnOffLeavesNothingToUndo() async throws {
+        let tracker = manager.installedPackTracker
+        let installer = PackInstaller.testInstaller()
+        manager.onRulesChanged = { Self.reload(.applied) }
+        _ = try await installer.install(PackRegistry.vallackSystem, manager: manager, installedPackTracker: tracker)
+        manager.onRulesChanged = { Self.reload(.rejected) }
+        do {
+            try await installer.makeRoom(
+                for: PackRegistry.homeRowMods.id, turningOff: [PackRegistry.vallackSystem.id], manager: manager,
+                installedPackTracker: tracker, madeRoom: { _ in XCTFail("Nothing was turned off") }
+            )
+            XCTFail("It was refused")
+        } catch {}
+    }
+
     private func edited(_ change: PackChange, by edit: () async -> Void) async throws -> PackChange {
         let before = try await PackInstaller.shared.currentState(manager: manager, installedPackTracker: manager.installedPackTracker)
         await edit()
