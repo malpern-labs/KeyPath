@@ -4,17 +4,19 @@ failed=0
 version() { defaults read /Applications/KeyPath.app/Contents/Info CFBundleShortVersionString 2>/dev/null; }
 before=$(version)
 $PB menu click $T --path "KeyPath > Check for Updates…" 2>&1 | grep -iE 'error|fail'
-# The offer needs the feed and the notes, and the next window the whole download, so give both time.
-wait_for() { # wait_for SECONDS NAME...: press the first of these names that appears
-    local until=$((SECONDS + $1)) name; shift
+# Sparkle's windows are asked for by title: a look at the whole screen describes KeyPath's main window instead. The
+# offer needs the feed and the notes, and the next window the whole download, so give both time.
+press_in() { # press_in SECONDS WINDOW IDENTIFIER
+    local until=$((SECONDS + $1)); W=$2
     while [ "$SECONDS" -lt "$until" ]; do
-        for name in "$@"; do [ -z "$(screen_center "$name")" ] || { press "$name" 2; return; }; done
+        # Pressing the second button closes the app, so the click itself can't be confirmed. The version is, below.
+        [ -z "$(eid "$3")" ] || { clickid "$3"; return 0; }
         sleep 1
     done
-    echo "NOT ON SCREEN after waiting: $*. There is:"; on_screen 'install|update|later|skip'; return 1
+    echo "NOT IN \"$2\" after waiting: $3. Windows: $(wins)"; return 1
 }
-wait_for 30 "Install Update" SPUUserUpdateChoiceInstall || { snap offer; failed=1; }
-wait_for 60 "Install and Relaunch" || { snap ready; failed=1; }
+press_in 30 "Software Update" SPUUserUpdateChoiceInstall || { snap offer; failed=1; }
+press_in 60 "Updating KeyPath" SUStatusInstallAndRelaunch || { snap ready; failed=1; }
 for _ in $(seq 1 25); do [ "$(version)" != "$before" ] && "$C" service status 2>&1 | grep -q '"state" : "running"' && break; sleep 1; done
 [ "$(version)" != "$before" ] || { failed=1; echo "STILL $before"; }
 "$C" service status 2>&1 | grep -q '"state" : "running"' || { failed=1; echo "REMAPPING DID NOT START"; }
