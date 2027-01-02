@@ -10,7 +10,7 @@ completed. CLI apply/restore also participate in directory admission; see below.
 | Responsibility | Owner | Notes |
 | --- | --- | --- |
 | Generate and validate collection-backed configuration | `ConfigurationService` | `saveConfiguration` validates before its atomic write and updates the in-memory configuration and observers. |
-| Coordinate generated/raw configuration saves | `SaveCoordinator` | Suppresses the watcher, validates, snapshots the last good file, writes, classifies reload, and rolls the file back after rejection or failure. |
+| Coordinate rule and app saves | `SaveCoordinator` | Suppresses the watcher, validates, stages the files with a recovery journal, classifies reload, and puts the files back after rejection or failure. Nothing in the app saves the whole text of the file. |
 | Persist rule and custom-rule source data | `RuleCollectionsManager` | Mutates in-memory state and requests a recoverable config/source-store write from `ConfigurationService`. Notifications follow the file-set commit. Leader-key preference changes join this retained transaction; other preferences remain separate. |
 | Reload the running engine | `ConfigReloadCoordinator` | Produces the four reload dispositions; `pending` means the write succeeded but the runtime is unavailable. |
 | Handle external file edits | `ConfigHotReloadService` | Validates and reloads changes that were not suppressed as internal writes. |
@@ -27,7 +27,7 @@ runtime recovery remains incomplete for global collection and pack operations.
 - Treat `applied` and `pending` as successful writes.
 - Restore the last known-good file after `rejected` or `failed`.
 - Keep `ConfigurationService` as the only collection-generation writer and
-  `SaveCoordinator` as the only generated/raw-save coordinator.
+  `SaveCoordinator` as the only coordinator of rule and app saves.
 - Render collection-backed configuration from one immutable point-in-time input
   snapshot. `ConfigurationService` captures preferences, device state, app keys,
   preserved chords/sequences, and physical layout before calling the renderer;
@@ -73,13 +73,13 @@ for the failure modes and end-to-end checks.
 ## Save result boundary
 
 `SaveCoordinator` returns the original `ReloadResult` in `SaveResult.reloadResult`
-after an attempted reload, for mapping and generated saves. A nil value means
+after an attempted reload. A nil value means
 the operation failed before that attempt. Existing `success` consumers retain
 their behavior: applied and pending are successful saves. `success` alone does
 not mean the runtime applied the configuration.
 
 The retained reload result describes the application attempt. The separate
-For raw/generated saves, `SaveResult.recoveryResult` describes file recovery: `notAttempted`,
+`SaveResult.recoveryResult` describes file recovery: `notAttempted`,
 `restoredPreviousConfig`, `wroteMinimalSafeConfig(backupError:)`, or
 `failed(backupError:fallbackError:)`. A minimal safe file is not restoration of
 the prior revision. Both recovery errors are retained if neither write succeeds;
@@ -433,16 +433,16 @@ rule or app journals marks a runtime refresh requirement; editor callbacks canno
 run until the existing reload owner accepts or defers that refresh. Failure retains
 the requirement for later owners sharing the service, even after journal removal.
 Rule-source recovery also advances a revision observed by the manager so recovery
-through an app/raw editor cannot leave that manager's arrays stale. This state is
-in-process and does not replace durable raw-save or cross-process cache recovery.
+through an app editor cannot leave that manager's arrays stale. This state is
+in-process and does not replace durable journal or cross-process cache recovery.
 
-Raw/generated saves retain a `rawConfig` journal for the main file through engine
-classification. They restore exact bytes and recover runtime on rejection, preserve
-external conflicts, and invalidate the parsed cache only after settlement. Accepted
-raw revisions still settle under caller cancellation. Explicit restore keeps its
-separate fallback path; ordinary save rollback does not replace an empty original
-with generated content. Raw journal recovery participates in editor admission and
-startup recovery without marking unchanged rule source arrays as stale.
+`rawConfig` (`.keypath-raw-write.json`) is the journal for a write of the main file
+alone. **It is in use**: `ConfigurationService.saveConfiguration` stages it, which the
+command line's apply goes through. The editor save that also used it, and held it until
+the engine answered, was removed in 1.8.2; one that an older version left interrupted is
+recovered in the same way. Recovery restores exact bytes, preserves external conflicts,
+and takes part in editor admission and startup recovery without marking unchanged rule
+source arrays as stale. Explicit restore keeps its separate fallback path.
 
 CLI leader reconciliation uses the same raw journal with the fixed canonical
 leader preference role. It generates from a local candidate, compares the exact
@@ -454,14 +454,14 @@ and the running engine untouched. Run a normal apply to recover before previewin
 
 Every generation entry reads the leader revision after retained-journal recovery.
 Rule managers reload their injected preference store; pack admission refreshes the
-manager cache; raw and app-specific configuration generation decode the canonical
+manager cache; main-file and app-specific configuration generation decode the canonical
 durable value directly. Backup/explicit-restore recovery paths do not generate a
 leader-dependent candidate before handing control back to these owners.
 
-A restored raw original that fails validation may be replaced by a separately
-validated raw edit after recovery reload fails. Only an accepted replacement
-clears that recovery requirement; cancellation, invalid candidates, and journal
-conflicts never silently clear it.
+When the engine also refuses the restored original, rule and app saves stop until a
+reload is accepted or KeyPath restarts. An edit can't get past it: the whole-text save
+that could was removed in 1.8.2, and the app never offered it. See "After a refused save"
+in the [1.8.3 plan](../planning/1.8.3.md).
 
 Logical keymap changes retain rule files through runtime settlement, and the manager
 restores its layout fields plus the matching optimistic display preference on

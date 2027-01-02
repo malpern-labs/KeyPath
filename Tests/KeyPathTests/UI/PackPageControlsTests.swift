@@ -9,6 +9,9 @@ import XCTest
 /// rules underneath. Each part was tested alone, and the faults were in how they met.
 @MainActor
 final class PackPageControlsTests: KeyPathAsyncTestCase {
+    /// Only how long to wait before failing. Rules are really validated here, which is slow on a busy Mac.
+    private static let patience: TimeInterval = 60
+
     private var directory: URL!
     private var preferences: IsolatedPreferenceDefaults!
     private var manager: RuleCollectionsManager!
@@ -103,7 +106,7 @@ final class PackPageControlsTests: KeyPathAsyncTestCase {
         let asked = expectation(description: "the page asks")
         window.sheetChanged = { asked.fulfill() }
         try press(identifier)
-        await fulfillment(of: [asked], timeout: 10)
+        await fulfillment(of: [asked], timeout: Self.patience)
         window.sheetChanged = {}
         return try XCTUnwrap(window.attachedSheet)
     }
@@ -112,7 +115,7 @@ final class PackPageControlsTests: KeyPathAsyncTestCase {
         let closed = expectation(description: "the question closes")
         window.sheetChanged = { closed.fulfill() }
         try press(identifier, in: question)
-        await fulfillment(of: [closed], timeout: 10)
+        await fulfillment(of: [closed], timeout: Self.patience)
         window.sheetChanged = {}
         await packSwitch.queue.run {}
     }

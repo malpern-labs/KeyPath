@@ -4,8 +4,9 @@ import KeyPathCore
 import KeyPathRulesCore
 @preconcurrency import XCTest
 
-/// Older versions could save the whole text of `keypath.kbd`. A save one of them left
-/// half done must still be put back.
+/// The journal for a write of `keypath.kbd` alone. `saveConfiguration` uses it today, through
+/// the command line's apply, and older versions used it to save the whole text. A write that
+/// either left half done must be put back.
 @MainActor
 final class RawConfigurationRecoveryTests: KeyPathTestCase {
     private var directory: URL!
