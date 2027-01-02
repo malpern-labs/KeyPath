@@ -8,14 +8,16 @@
 #   trial fill                             add rules, layers, packs and app rules
 #   trial facts LABEL                      note the saved files and what is on
 #   trial type LABEL                       press the same keys every time and note what apps receive
-#   trial do FILE [SECONDS]                run a script inside it; `snap NAME` takes a picture
+#   trial do FILE [SECONDS]                run a script inside it; `snap NAME` takes a picture and `press NAME` clicks
+#                                          anything on the screen by name. trial.d/ has quit, update and uninstall
 #   trial upgrade NEW.zip                  replace the app, as dragging a new copy would
 #   trial restart                          restart the Mac; KeyPath must start by itself
 #   trial compare A B                      fail if the facts or typing of two labels differ
 #   trial end                              destroy the Mac and check it is gone
 #
 # Results go to $KEYPATH_TRIAL_DIR (default ~/.local/state/keypath-trial/current).
-# Not covered: real sleep (the virtual Mac refuses it), KeyPath's own updater, Caps Lock, a USB keyboard.
+# Not covered: real sleep (the virtual Mac refuses it), Caps Lock, a USB keyboard. `do trial.d/update.sh` tries the
+# updater, with a build numbered below the public version.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 dir=${KEYPATH_TRIAL_DIR:-$HOME/.local/state/keypath-trial/current}
@@ -45,7 +47,7 @@ step_do() {
     local file=$1 limit=${2:-90} name code=0
     [ -f "$file" ] || die "no such file: $file"
     name=$(basename "$file" .sh)
-    { cat "$here/guest-ui-helpers.sh" "$here/trial.d/pictures.sh" "$file"; printf '\nsend_pictures\n'; } >"$dir/.do.sh"
+    { cat "$here/guest-ui-helpers.sh" "$here/trial.d/pictures.sh" "$file"; printf '\nsend_pictures\nexit "${failed:-0}"\n'; } >"$dir/.do.sh"
     guest "$dir/.do.sh" "$limit" >"$dir/.do.out" || code=$?
     sed '/^TRIAL-PICTURES$/,$d' "$dir/.do.out"
     rm -rf "${dir:?}/$name"; mkdir -p "$dir/$name"
@@ -110,22 +112,29 @@ step_upgrade() {
     sleep 1
     { echo "sum=$sum"; cat "$here/trial.d/upgrade.sh"; } >"$dir/.up.sh"
     guest "$dir/.up.sh" 120 || die "upgrade"
-    kill "$server" 2>/dev/null || true; trap - EXIT
+    kill "$server" 2>/dev/null || true; wait "$server" 2>/dev/null || true; trap - EXIT
     wait_running || die "remapping did not start after the upgrade"
     say "upgraded; remapping is running"
 }
 
 step_restart() {
-    local i before after
+    local i before after=""
     before=$(guest_text 'sysctl -n kern.boottime')
-    vm guest-root "$(lease)" -- /sbin/shutdown -r now >"$dir/restart.log" 2>&1 || true
-    sleep 60
-    for i in $(seq 1 12); do
-        after=$(guest_text 'sysctl -n kern.boottime' 20 2>/dev/null) || after=""
-        [ -n "$after" ] && [ "$after" != "$before" ] && break
-        sleep 10
+    # The first root command after a pause can be lost, so prove the way in works, and order the restart twice if need be.
+    for i in 1 2 3; do
+        vm guest-root "$(lease)" -- /usr/bin/true >/dev/null 2>&1 || true
+        vm guest-root "$(lease)" -- /bin/sh -c 'true; /sbin/shutdown -r now' >"$dir/restart.log" 2>&1 || true
+        sleep 8
+        # Still answering with the same start time: the order was lost.
+        after=$(guest_text 'sysctl -n kern.boottime' 10 2>/dev/null) || break
+        [ "$after" = "$before" ] || break
     done
-    [ -n "$after" ] && [ "$after" != "$before" ] || die "it did not restart"
+    [ "$after" != "$before" ] || die "it would not restart; see $dir/restart.log"
+    for i in $(seq 1 30); do
+        after=$(guest_text 'sysctl -n kern.boottime' 10 2>/dev/null) && [ "$after" != "$before" ] && break
+        after=""; sleep 4
+    done
+    [ -n "$after" ] || die "it did not come back after the restart"
     wait_running || die "KeyPath did not start by itself after the restart"
     say "restarted; KeyPath started by itself"
 }
@@ -151,7 +160,7 @@ step_end() {
 }
 
 step_all() {
-    local zip="" commit="" from="" last=new label
+    local zip="" commit="" from="" last=new
     while [ $# -gt 0 ]; do case $1 in --zip) zip=$2 ;; --commit) commit=$2 ;; --from) from=$2 ;; *) die "unknown: $1" ;; esac; shift 2; done
     step_start --zip "${from:-$zip}" --commit "$commit"
     # Whatever happens next, the Mac is never left behind.
@@ -163,9 +172,11 @@ step_all() {
         step_upgrade "$zip"; trap 'step_end' EXIT
         step_facts new; step_type new; step_compare old new || die "the upgrade changed the setup"
     fi
+    step_do "$here/trial.d/quit.sh" 80 || die "quit"
     step_restart
     step_facts restarted; step_type restarted
-    for label in new; do step_compare "$label" restarted || die "the restart changed the setup"; done
+    step_compare new restarted || die "quitting or the restart changed the setup"
+    step_do "$here/trial.d/uninstall.sh" 100 || die "uninstall"
     say "PASSED"
 }
 
@@ -173,5 +184,5 @@ cmd=${1:-}; [ $# -gt 0 ] && shift
 case $cmd in
     start | facts | type | do | upgrade | restart | compare | end | all) "step_$cmd" "$@" ;;
     fill) guest "$here/trial.d/fill.sh" 85 ;;
-    *) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 64 ;;
+    *) sed -n '2,/^set -/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 64 ;;
 esac

@@ -785,6 +785,12 @@ to prepare the disposable clone, scoped to the exact provider resource recorded
 in the owned lease manifest. Neither path changes the base image or stores a
 guest password.
 
+### One command for a trial
+
+`Scripts/lab/trial all --zip NEW.zip --commit SHA --from OLD.zip` makes a clean virtual Mac, installs the old version, adds
+rules, upgrades, quits, restarts and uninstalls, and fails if the saved rules or what typing does changed. It removes the
+Mac at the end, also when it fails. Run `Scripts/lab/trial` for the single steps, which is how to look at one change.
+
 ### Driving KeyPath Settings in a guest
 
 Verified December 20, 2026 on a `--standard-desktop-base` macOS 27.3 guest with Peekaboo 4.9.10 (lease `cbx_f2724bf5294b`, signed `bf24841f`). Use this route for Settings checks that need both KeyPath's permission and a drivable UI. The daily guest cannot be used: its console and helper accounts differ, so `vm-lab keypath ui` refuses.
@@ -801,7 +807,7 @@ What the helpers work around:
 - **Scroll with the pointer.** A control below the fold cannot be clicked. `scrolldown N` moves the pointer over the window (`move --at … --global --foreground`) and scrolls at the pointer (`scroll … --foreground`). Background scroll on an element is not supported in SwiftUI Settings.
 - **Alerts are separate dialog windows.** `see` does not list them. `dlg "<button>"` finds the alert with `dialog list` and clicks in the background; adding `--foreground` there fails with "window not attached to any Space".
 - **⌥⌘K is also the View menu's shortcut.** To test the global shortcut, bring Finder to the front first.
-- **The overlay and its inspector are not readable** ("pixels only"), so checks that live there need screenshots or saved state such as `defaults read com.keypath.KeyPath LiveKeyboardOverlay.isVisible`.
+- **The overlay and its inspector are not readable with `--pid`** ("pixels only"). `press NAME` and `on_screen REGEX` read the whole screen instead and find them by name. Without those, checks that live there need screenshots or saved state such as `defaults read com.keypath.KeyPath LiveKeyboardOverlay.isVisible`.
 
 ## Installer scenarios
 
