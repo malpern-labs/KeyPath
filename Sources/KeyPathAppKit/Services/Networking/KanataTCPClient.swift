@@ -67,6 +67,8 @@ actor KanataTCPClient {
 
     /// Connection management
     var connection: NWConnection?
+    /// The connection still being made, if there is one.
+    var connecting: ConnectionAttempt?
     /// How often the owner has closed this client. A request it was closed under is not sent again.
     var closings = 0
 

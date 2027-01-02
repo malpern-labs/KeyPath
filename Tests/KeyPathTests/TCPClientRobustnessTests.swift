@@ -752,18 +752,44 @@ final class TCPClientRobustnessTests: XCTestCase {
     }
 
     /// A request still connecting ignored being cancelled, and everyone behind it waited.
+    /// Network loses about 1 in 100 cancellations that land as a connection starts, so this makes many.
     func testCancellingARequestThatIsStillConnectingGivesItsTurnUp() async throws {
-        let client = try KanataTCPClient(port: portNobodyListensOn(), timeout: 30)
-        let started = ContinuousClock.now
-        let request = Task { try await client.requestLayerNames() }
-        while await client.connection == nil {
-            await Task.yield()
+        let port = try portNobodyListensOn()
+        let ended = expectation(description: "every cancelled request ended")
+        ended.expectedFulfillmentCount = 400
+        for _ in 0 ..< 400 {
+            Task {
+                let client = KanataTCPClient(port: port, timeout: 30)
+                let request = Task { try await client.requestLayerNames() }
+                while await client.connection == nil {
+                    await Task.yield()
+                }
+                request.cancel()
+                _ = await request.result
+                let sending = await client.isSending
+                XCTAssertFalse(sending)
+                ended.fulfill()
+            }
         }
-        request.cancel()
-        _ = await request.result
-        XCTAssertLessThan(started.duration(to: .now), .seconds(10))
-        let sending = await client.isSending
-        XCTAssertFalse(sending)
+        await fulfillment(of: [ended], timeout: 20)
+    }
+
+    /// Nothing is ever reported for a connection that was not started.
+    func testAConnectionNetworkSaysNothingAboutStillEnds() async {
+        let attempt = ConnectionAttempt(NWConnection(host: "127.0.0.1", port: 9, using: .tcp))
+        let ended = expectation(description: "the wait ended")
+        Task {
+            do {
+                _ = try await attempt.ready()
+                XCTFail("It was never ready")
+            } catch {
+                XCTAssertTrue(error is CancellationError)
+            }
+            ended.fulfill()
+        }
+        attempt.end(CancellationError())
+        attempt.end(KeyPathError.communication(.timeout)) // Too late to change the result.
+        await fulfillment(of: [ended], timeout: 10)
     }
 
     func testConnectingCountsTowardsARequestsLimit() async throws {
