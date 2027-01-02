@@ -2,20 +2,20 @@ import SwiftUI
 
 struct EmergencyStopDialog: View {
     @Environment(\.dismiss) private var dismiss
-    let isActivated: Bool
+    let worked: Bool
 
     var body: some View {
         VStack(spacing: 32) {
             // Header
             VStack(spacing: 16) {
-                Image(systemName: isActivated ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                Image(systemName: worked ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                     .font(.system(size: 64))
-                    .foregroundColor(isActivated ? .green : .orange)
+                    .foregroundColor(worked ? .green : .orange)
 
-                Text(isActivated ? "Emergency Stop Activated" : "Emergency Stop")
+                Text(worked ? "Emergency Stop Activated" : "Emergency stop didn’t finish")
                     .font(.title.weight(.bold))
 
-                if isActivated {
+                if worked {
                     Text(
                         "The emergency stop sequence was detected and Kanata has been stopped. Keyboard remapping is now paused."
                     )
@@ -24,20 +24,17 @@ struct EmergencyStopDialog: View {
                     .multilineTextAlignment(.center)
                     .padding(.horizontal)
                 } else {
-                    Text(
-                        "For Kanata (the keyboard remapper) the emergency stop shortcut is Left Control + Space + Escape (using their physical key positions, not after any remapping)."
-                    )
-                    .font(.body)
-                    .foregroundColor(.primary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal)
+                    Text("Remapping may still be on. Quit KeyPath to stop it.")
+                        .font(.body)
+                        .foregroundColor(.primary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal)
                 }
             }
 
-            Divider()
+            if worked {
+                Divider()
 
-            if isActivated {
-                // Activated state - show success message
                 VStack(spacing: 24) {
                     HStack(spacing: 12) {
                         Image(systemName: "checkmark.circle.fill")
@@ -100,81 +97,6 @@ struct EmergencyStopDialog: View {
                         }
                     }
                 }
-            } else {
-                // Instructions state - show how to use emergency stop
-                // Big visual key buttons
-                VStack(spacing: 24) {
-                    Text("Press these 3 keys simultaneously:")
-                        .font(.title3)
-                        .fontWeight(.semibold)
-
-                    HStack(spacing: 24) {
-                        EmergencyStopKeyButton(
-                            keyLabel: String(localized: "Left Control"),
-                            keySymbol: "⌃",
-                            description: String(localized: "Bottom-left corner", comment: "Keyboard position of the Left Control key"),
-                            isSmall: false
-                        )
-
-                        Text("+")
-                            .font(.largeTitle.weight(.bold))
-                            .foregroundColor(.secondary)
-                            .padding(.vertical)
-
-                        EmergencyStopKeyButton(
-                            keyLabel: String(localized: "Space", comment: "Key name: the space bar"),
-                            keySymbol: "⎵",
-                            description: String(localized: "Bottom center", comment: "Keyboard position of the space bar"),
-                            isSmall: false
-                        )
-
-                        Text("+")
-                            .font(.largeTitle.weight(.bold))
-                            .foregroundColor(.secondary)
-                            .padding(.vertical)
-
-                        EmergencyStopKeyButton(
-                            keyLabel: String(localized: "Escape", comment: "Key name"),
-                            keySymbol: "⎋",
-                            description: String(localized: "Top-left corner", comment: "Keyboard position of the Escape key"),
-                            isSmall: false
-                        )
-                    }
-
-                    // Important note
-                    VStack(spacing: 12) {
-                        HStack(spacing: 12) {
-                            Image(systemName: "info.circle.fill")
-                                .font(.title3)
-                                .foregroundColor(.blue)
-                            Text("Important: Use physical key positions, not after any remapping")
-                                .font(.headline)
-                                .foregroundColor(.primary)
-                            Spacer()
-                        }
-
-                        HStack(spacing: 12) {
-                            Image(systemName: "checkmark.circle.fill")
-                                .font(.title3)
-                                .foregroundColor(.green)
-                            Text("Kanata will immediately stop all remapping")
-                                .font(.body)
-                            Spacer()
-                        }
-
-                        HStack(spacing: 12) {
-                            Image(systemName: "arrow.clockwise.circle.fill")
-                                .font(.title3)
-                                .foregroundColor(.orange)
-                            Text("Restart the KeyPath runtime to re-enable remapping")
-                                .font(.body)
-                            Spacer()
-                        }
-                    }
-                    .padding()
-                    .background(Color.blue.opacity(0.1))
-                    .clipShape(.rect(cornerRadius: 12))
-                }
             }
 
             // OK button
@@ -196,7 +118,7 @@ struct EmergencyStopDialog: View {
             .accessibilityLabel("Got it")
         }
         .padding(32)
-        .frame(minWidth: 700, maxWidth: 700, minHeight: 650)
+        .frame(minWidth: 700, maxWidth: 700, minHeight: worked ? 650 : 300)
         .background(.regularMaterial)
     }
 }
@@ -241,16 +163,16 @@ struct EmergencyStopKeyButton: View {
 
 // Preview
 #Preview {
-    EmergencyStopDialog(isActivated: false)
+    EmergencyStopDialog(worked: false)
         .preferredColorScheme(.light)
 }
 
 #Preview("Activated") {
-    EmergencyStopDialog(isActivated: true)
+    EmergencyStopDialog(worked: true)
         .preferredColorScheme(.light)
 }
 
 #Preview("Dark Mode") {
-    EmergencyStopDialog(isActivated: false)
+    EmergencyStopDialog(worked: false)
         .preferredColorScheme(.dark)
 }

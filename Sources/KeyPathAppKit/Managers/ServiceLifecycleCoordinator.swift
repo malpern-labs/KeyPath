@@ -42,6 +42,9 @@ final class ServiceLifecycleCoordinator {
     var tapRecoveryBudget = TapRecoveryBudget()
     /// When the running worker's report was first found late; nil while it is on time.
     var sessionLateSince: ContinuousClock.Instant?
+    /// The lost worker that KeyPath is replacing by itself, including the wait before it tries.
+    var comingBackFrom: String?
+    var capsSelections = SessionCapsSelectionStore.shared
     var sessionWakeRecoveryRevision: UInt64 = 0
     var sessionWakeRecovery: (generation: UInt64, id: UUID)?
     var isRecoveringFromSystemWake: Bool {
@@ -689,6 +692,13 @@ final class ServiceLifecycleCoordinator {
         // no service is starting in the background. A creation/attempt-age grace
         // would hide Start after a completed permission refusal.
         return isStartingKanata || isRecoveringFromSystemWake
+    }
+
+    /// Remapping is on, or KeyPath is bringing it back by itself, so setup has nothing to do.
+    func isOnOrComingBack() async -> Bool {
+        if await isInTransientRuntimeStartupWindow() { return true }
+        guard sessionWantsRunning else { return false }
+        return comingBackFrom != nil || sessionLateSince != nil || Self.isRunning(currentSessionReport())
     }
 
     // MARK: - Runtime Status

@@ -454,7 +454,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             return false
         }
         let health = await ServiceHealthChecker.shared.checkKanataServiceHealth()
-        let recovering = await kanataManager?.serviceLifecycleCoordinator.isInTransientRuntimeStartupWindow() == true
+        let recovering = await kanataManager?.serviceLifecycleCoordinator.isOnOrComingBack() == true
         let coordinator = kanataManager?.serviceLifecycleCoordinator
         let completed = Self.initialSetupComplete(
             runtimeReady: health.isReady,
@@ -832,7 +832,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 guard !Task.isCancelled else { return }
                 // Startup waiting for Secure Input or held keys to end resumes
                 // by itself; setup is not incomplete, so do not replay it.
-                if await self.kanataManager?.serviceLifecycleCoordinator.isInTransientRuntimeStartupWindow() == true {
+                if await self.kanataManager?.serviceLifecycleCoordinator.isOnOrComingBack() == true {
                     AppLogger.shared.info("🆕 [AppDelegate] Runtime recovery in progress - wizard not shown")
                 } else if await !(InstallerEngine().inspectSystem().isReady) {
                     NotificationCenter.default.post(name: .showWizard, object: nil)
@@ -973,20 +973,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         capture.startEmergencyMonitoring {
             Task { @MainActor in
-                let stopped = await self.viewModel?.turnOff(reason: "Emergency stop hotkey") ?? false
-                if stopped {
-                    AppLogger.shared.log("🛑 [EmergencyStop] Kanata service stopped via facade")
-                } else {
-                    AppLogger.shared.warn("⚠️ [EmergencyStop] Failed to stop Kanata service via facade")
-                }
-
-                self.viewModel?.emergencyStopActivated = true
-
-                UserNotificationService.shared.notifyConfigEvent(
-                    String(localized: "Emergency stop activated"),
-                    body: String(localized: "Remapping paused. Open Settings -> Status to start the service again."),
-                    key: "emergency.stop.activated"
-                )
+                let stop = await Self.emergencyStop { await self.viewModel?.turnOff(reason: "Emergency stop hotkey") ?? false }
+                AppLogger.shared.log("🛑 [EmergencyStop] Remapping \(stop.worked ? "stopped" : "could not be stopped")")
+                self.viewModel?.emergencyStopWorked = stop.worked
+                UserNotificationService.shared.notifyConfigEvent(stop.title, body: stop.body, key: "emergency.stop.activated")
 
                 if NSApp.isActive, !NSApp.isHidden {
                     self.showMainWindow()
@@ -997,5 +987,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             }
         }
+    }
+
+    /// What the person is told comes from the result, so a stop that failed can't claim to have worked.
+    static func emergencyStop(turnOff: @MainActor () async -> Bool) async -> (worked: Bool, title: String, body: String) {
+        await turnOff()
+            ? (true, String(localized: "Emergency stop activated"),
+               String(localized: "Remapping paused. Open Settings -> Status to start the service again."))
+            : (false, String(localized: "Emergency stop didn’t finish"),
+               String(localized: "Remapping may still be on. Quit KeyPath to stop it."))
     }
 }

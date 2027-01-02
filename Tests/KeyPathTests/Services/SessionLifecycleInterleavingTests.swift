@@ -148,6 +148,23 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
         XCTAssertEqual(adopted.last, coordinator.sessionIntentGeneration)
     }
 
+    /// The watch for an unplugged Caps keyboard ends with each new start, which can keep the same worker.
+    func testStartingAgainKeepsWatchingForTheCapsKeyboard() async throws {
+        let suite = "caps-watch-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        coordinator.capsSelections = SessionCapsSelectionStore(defaults: defaults)
+        coordinator.capsSelections.setDisplaced(Data("{}".utf8), name: "Keyboard")
+        coordinator.testSessionStart = nil
+        coordinator.testSessionRunningReadiness = { true }
+        coordinator.testSessionSupervisionStarted = { _ in }
+        for _ in 1 ... 2 {
+            _ = await coordinator.startKanata()
+            XCTAssertEqual(coordinator.sessionCapsReconnectTask?.isCancelled, false)
+            coordinator.sessionCapsReconnectTask?.cancel()
+        }
+    }
+
     func testHealthyWorkerPendingCleanupCannotBeAdopted() async {
         coordinator.testSessionStart = nil
         coordinator.testSessionRunningReadiness = { true }
@@ -714,10 +731,17 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
                 XCTAssertEqual(starts, 1)
                 clock = deadline
                 granted = !revoke
-                if stop { _ = await self.coordinator.stopKanata() }
+                let waiting = await self.coordinator.isOnOrComingBack()
+                XCTAssertTrue(waiting, "opening KeyPath now must not open setup")
+                if stop {
+                    _ = await self.coordinator.stopKanata()
+                    let stopped = await self.coordinator.isOnOrComingBack()
+                    XCTAssertFalse(stopped)
+                }
             }
         )
         XCTAssertTrue(handled)
+        XCTAssertNil(coordinator.comingBackFrom)
         XCTAssertEqual(starts, stop || revoke ? 1 : 2)
         XCTAssertEqual(probes, stop ? 1 : 2)
     }

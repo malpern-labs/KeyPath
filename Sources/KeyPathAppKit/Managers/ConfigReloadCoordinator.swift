@@ -107,7 +107,7 @@ final class ConfigReloadCoordinator {
         let wasTransitioningBeforeHealth = isRuntimeTransitioning()
         // Skip reloads if Kanata service isn't healthy yet
         var healthStatus = await healthStatusProvider()
-        guard expectedIntent == runtimeIntentGeneration() else { return changedRuntimeIntent() }
+        guard expectedIntent == runtimeIntentGeneration() else { return changedRuntimeIntent(retry: scheduleRetryOnPending) }
         // Explicit onboarding Apply/Try Again may recover a stopped session. File
         // watchers and ordinary reloads must never undo a user's manual Stop.
         if !healthStatus.isHealthy, recoverStoppedRuntime, !isRuntimeTransitioning(),
@@ -167,7 +167,7 @@ final class ConfigReloadCoordinator {
                                         disposition: .pending)
                 }
                 guard expectedIntent == runtimeIntentGeneration(), runtimeWantsRunning() else {
-                    return changedRuntimeIntent()
+                    return changedRuntimeIntent(retry: scheduleRetryOnPending)
                 }
             }
         }
@@ -192,7 +192,7 @@ final class ConfigReloadCoordinator {
                 "📡 [Reload] TCP reload failed: \(tcpResult.errorMessage ?? "Unknown error")"
             )
             let errorMessage = tcpResult.errorMessage ?? "TCP reload failed"
-            if errorMessage == Self.runtimeIntentChangedMessage { return changedRuntimeIntent() }
+            if errorMessage == Self.runtimeIntentChangedMessage { return changedRuntimeIntent(retry: scheduleRetryOnPending) }
             if case .networkError = tcpResult,
                runtimeWasTransitioning || isRuntimeTransitioning()
             {
@@ -239,9 +239,11 @@ final class ConfigReloadCoordinator {
         }
     }
 
-    private func changedRuntimeIntent() -> ReloadResult {
-        ReloadResult(success: false, response: nil, errorMessage: Self.runtimeIntentChangedMessage,
-                     disposition: .pending)
+    /// A start can also keep the running worker, which then still has the old file. So read it again.
+    private func changedRuntimeIntent(retry: Bool) -> ReloadResult {
+        if retry, runtimeWantsRunning() { scheduleDeferredReloadAfterRuntimeTransition() }
+        return ReloadResult(success: false, response: nil, errorMessage: Self.runtimeIntentChangedMessage,
+                            disposition: .pending)
     }
 
     private func disposition(for tcpResult: TCPReloadResult, message: String) -> ReloadDisposition {

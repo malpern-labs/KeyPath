@@ -3818,6 +3818,7 @@
       }
     },
     "⚠️ %@ permission required" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -8034,6 +8035,7 @@
     },
     "Bottom-left corner" : {
       "comment" : "Keyboard position of the Left Control key",
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -14938,6 +14940,7 @@
       }
     },
     "Emergency Stop" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -14978,6 +14981,9 @@
           }
         }
       }
+    },
+    "Emergency stop didn’t finish" : {
+
     },
     "Emergency stop sequence used:" : {
       "localizations" : {
@@ -17209,6 +17215,7 @@
       }
     },
     "For Kanata (the keyboard remapper) the emergency stop shortcut is Left Control + Space + Escape (using their physical key positions, not after any remapping)." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -19920,6 +19927,7 @@
       }
     },
     "Important: Use physical key positions, not after any remapping" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -21429,6 +21437,7 @@
       }
     },
     "Kanata will immediately stop all remapping" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -30522,6 +30531,7 @@
 
     },
     "Press these 3 keys simultaneously:" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -32138,6 +32148,9 @@
     "Remapping may be off" : {
 
     },
+    "Remapping may still be on. Quit KeyPath to stop it." : {
+
+    },
     "Remapping paused. KeyPath will try again within a minute." : {
 
     },
@@ -33031,6 +33044,7 @@
       }
     },
     "Restart the KeyPath runtime to re-enable remapping" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -41128,6 +41142,7 @@
     },
     "Top-left corner" : {
       "comment" : "Keyboard position of the Escape key",
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {

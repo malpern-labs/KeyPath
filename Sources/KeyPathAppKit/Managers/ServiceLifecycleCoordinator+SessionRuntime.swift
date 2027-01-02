@@ -221,7 +221,6 @@ extension ServiceLifecycleCoordinator {
                               sessionNonce == nonce, !application.isTerminated else { return false }
                         IncidentHistory.record(.workerReady)
                         sessionConfigRaceRetry = nil
-                        watchForCapsReconnect(generation: generation)
                         AppLogger.shared.log(
                             "Session runtime ready (\(reason)) parentPID=\(getpid()) workerPID=\(application.processIdentifier) nonce=\(nonce)"
                         )
@@ -475,6 +474,8 @@ extension ServiceLifecycleCoordinator {
 
     private func superviseSessionRuntime(generation: UInt64) {
         onRemappingStarted?()
+        // Here, not at launch: a later start that keeps the same worker ends the earlier watch.
+        watchForCapsReconnect(generation: generation)
         #if DEBUG
             if let observe = testSessionSupervisionStarted {
                 observe(generation)
@@ -712,6 +713,8 @@ extension ServiceLifecycleCoordinator {
         // A configuration refusal can reattach supervision to the retired worker.
         // Its terminal report must not replace the refusal or launch a second probe.
         guard tapRecoveryBudget.handledNonce != nonce else { return true }
+        comingBackFrom = nonce
+        defer { if comingBackFrom == nonce { comingBackFrom = nil } }
         let application = sessionApplication
         let expectedNonce = sessionNonce
         /// The terminal report only knows startup grants. Probe a fresh process.
@@ -1097,8 +1100,8 @@ extension ServiceLifecycleCoordinator {
             ownerPIDVersion: EngineControlSocket.currentPIDVersion(),
             configPath: KeyPathConstants.Config.mainConfigPath
         )
-        sessionCapsIntermediate = nil
         if !capabilitiesOnly {
+            sessionCapsIntermediate = nil
             sessionCapsPaused = nil
             // Always say explicitly; the worker must not fall back to a saved
             // selection this launch declined.
@@ -1285,19 +1288,19 @@ extension ServiceLifecycleCoordinator {
     func watchForCapsReconnect(generation: UInt64) {
         sessionCapsReconnectTask?.cancel()
         sessionCapsReconnectTask = nil
-        guard SessionCapsSelectionStore.shared.displaced != nil else { return }
+        guard capsSelections.displaced != nil else { return }
         sessionCapsReconnectTask = Task { @MainActor [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(2))
                 guard let self, !Task.isCancelled, sessionStartIsCurrent(generation),
-                      let displaced = SessionCapsSelectionStore.shared.displaced?.data else { return }
+                      let displaced = capsSelections.displaced?.data else { return }
                 let state = await Task.detached {
                     SessionCapsRuntimeSupport.reconnectState(displaced: displaced,
                                                              boot: try? SessionCapsRuntimeSupport.bootSessionUUID(),
                                                              devices: { try SessionCapsHIDUtilTransport.inventory().devices })
                 }.value
                 if state == .stale {
-                    SessionCapsSelectionStore.shared.setDisplaced(nil, name: nil)
+                    capsSelections.setDisplaced(nil, name: nil)
                     return
                 }
                 guard state == .back, !Task.isCancelled, sessionStartIsCurrent(generation) else { continue }
