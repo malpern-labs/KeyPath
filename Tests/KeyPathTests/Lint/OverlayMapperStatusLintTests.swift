@@ -20,11 +20,16 @@ final class OverlayMapperStatusLintTests: XCTestCase {
     /// A message goes when a person chooses something else, which is `dismissStatus()`. A view that cleared it
     /// while moving the selection wiped the reason a save had just been refused.
     func testViewsDoNotClearTheStatusThemselves() throws {
-        let lines = try LintScanner.matchingLines(under: LintScanner.path("Sources/KeyPathAppKit/UI/Overlay"), patterns: [#"statusMessage = nil"#])
-        XCTAssertEqual(lines, [])
+        try LintScanner.assertNone(
+            [#"statusMessage = nil"#], in: ["Sources/KeyPathAppKit/UI/Overlay"],
+            planted: ["viewModel.statusMessage = nil"], "Use dismissStatus()."
+        )
         let section = try String(contentsOf: LintScanner.path("Sources/KeyPathAppKit/UI/Overlay/OverlayMapperSection.swift"), encoding: .utf8)
         let select = section.components(separatedBy: "    func select(_ slot")[1].components(separatedBy: "\n    }")[0]
-        XCTAssertFalse(select.contains("dismissStatus"), "select() also runs when the editor moves by itself. Use choose() for a person's choice.")
+        LintScanner.assertNone(
+            ["dismissStatus"], inText: select, planted: ["viewModel.dismissStatus()"],
+            "select() also runs when the editor moves by itself. Use choose() for a person's choice."
+        )
     }
 
     func testMapperSaveNeverReturnsSilently() throws {

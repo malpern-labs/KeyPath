@@ -20,10 +20,24 @@ search() {
   return "$rc"
 }
 
-# Disallow Task.sleep in wizard code and Swift tests.
-if search "Task\\.sleep" "$ROOT/Sources/KeyPathAppKit/InstallationWizard" "$ROOT/Sources/KeyPathWizardCore"; then
-  echo "❌ Task.sleep found in wizard sources:"
-  cat "$HITS"
+# A folder the code has moved out of has nothing to find, which is not a pass.
+require_files() {
+  local folder="$1" fewest="$2" count
+  count="$(rg --files -g '*.swift' "$ROOT/$folder" | wc -l | tr -d ' ')" || count=0
+  if (( count < fewest )); then
+    echo "❌ $folder has $count Swift files, not at least $fewest. Has the code moved?" >&2
+    exit 1
+  fi
+}
+require_files Sources/KeyPathInstallationWizard 35
+require_files Sources/KeyPathWizardCore 5
+require_files Tests 400
+
+# Disallow Task.sleep in wizard code and Swift tests. A pause that waits for
+# nothing may stay, with its reason on the same line: "// sleep-ok: why".
+if search "Task\\.sleep" "$ROOT/Sources/KeyPathInstallationWizard" "$ROOT/Sources/KeyPathWizardCore" "$ROOT/Sources/KeyPathAppKit/InstallationWizard" &&
+   grep -vE '// sleep-ok: .+' "$HITS"; then
+  echo "❌ Task.sleep found in wizard sources, on the lines above."
   echo "Replace with readiness polling / health checks."
   exit 1
 fi

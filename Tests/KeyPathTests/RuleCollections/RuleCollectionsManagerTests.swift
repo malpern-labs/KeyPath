@@ -1436,7 +1436,7 @@ final class RuleCollectionsManagerTests: XCTestCase {
         XCTAssertEqual(two.message, "It's still used by the rule for G and the rule for K (turned off). Change those first.")
 
         for rule in manager.customRules where ["g", "k"].contains(rule.input) {
-            await manager.removeCustomRule(id: rule.id)
+            _ = await manager.removeCustomRule(id: rule.id)
         }
         let opener = RuleCollection(name: "Openers", summary: "", category: .custom,
                                     mappings: [KeyMapping(input: "p", action: .activateLayer(name: "work"))])

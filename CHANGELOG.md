@@ -58,6 +58,17 @@ Fixes for 1.8, and one menu item that never worked is gone.
 - **Importing a keyboard uses the address or file you chose last**, and Cancel stops it. It could
   save the one before, or save it after you cancelled.
 - **Setup or a pack in the Dock comes back** when you open it again, instead of opening twice.
+- **Clearing all your rules clears them all, or none.** If KeyPath could not save the change, your
+  rules for single apps were deleted anyway, and it said that everything was cleared.
+- **Cancel means cancel when you turn a pack off in Rules.** KeyPath could ask again, or turn the pack
+  off another way after the first had failed. Now it asks once, and tells you if it could not.
+- **Settings opens where it should.** From the on-screen keyboard's status and the pack page's Back
+  button it could open the wrong tab or nothing at all. If your rules stop KeyPath from starting,
+  Settings opens at Status, which says why, and setup no longer opens over it.
+- **A damaged list of installed packs no longer keeps a pack on.** You can turn it off in Rules or on its page.
+- **KeyPath says a change worked only once it has.** Going back to a plain key and resetting your
+  configuration could report success after a failure. Keystroke History's switch now says why it
+  could not change.
 
 ### Changed
 

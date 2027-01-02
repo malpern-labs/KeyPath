@@ -459,7 +459,7 @@ final class CLIPackCRUDTests: XCTestCase {
         isOn = await isListedOn()
         XCTAssertEqual(isOn, false)
 
-        await manager.removeCustomRule(id: rule.id)
+        _ = await manager.removeCustomRule(id: rule.id)
         let relaunched = try await launch()
         XCTAssertEqual(relaunched.ruleCollections.first { $0.id == pack.associatedCollectionID }?.isEnabled, false)
 

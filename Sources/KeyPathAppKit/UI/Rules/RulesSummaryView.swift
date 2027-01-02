@@ -31,12 +31,9 @@ struct RulesTabView: View {
     @State var appKeymaps: [AppKeymap] = []
     @State var isKindaVimInstalled = false
     @State var isKeystrokeHistoryInstalled = false
-    @State var kindaVimMutationID: UUID?
-    @State var keystrokeHistoryMutationID: UUID?
+    @State var visualPackSwitch: UUID?
     @State var pendingEnablePack: Pack?
     @State var pendingEnableUnmetDeps: [UnmetDependency] = []
-    @State var pendingDisablePack: Pack?
-    @State var pendingDisableDependents: [Pack] = []
     @State var unmetDependencyMap: [String: [UnmetDependency]] = [:]
     @State var collectionOwnershipMap: [UUID: (packID: String, packName: String)] = [:]
     @State var managedToggleCollection: RuleCollection?
@@ -561,10 +558,7 @@ struct RulesTabView: View {
                 onOpenRule: { id in
                     let target = kanataManager.customRules.contains { $0.id.uuidString == id } ? "custom-rules" : id
                     sequencesEditState = nil
-                    NotificationCenter.default.post(
-                        name: .openSettingsRules, object: nil,
-                        userInfo: [SettingsNavigationUserInfo.ruleCollectionTarget: target]
-                    )
+                    openPreferencesTab(.openSettingsRules, userInfo: [SettingsNavigationUserInfo.ruleCollectionTarget: target])
                 },
                 onSave: { newConfig in
                     // The prerequisite dialog uses this same sheet host.
@@ -635,38 +629,6 @@ struct RulesTabView: View {
                 Text("\(pack.name) needs \(PackRegistry.pack(id: dep.dependency.packID)?.name ?? dep.dependency.packID): \(dep.dependency.description)")
             }
         }
-        // Dependency: disable warning dialog
-        .alert("Other Rules Depend on This", isPresented: Binding(
-            get: { pendingDisablePack != nil },
-            set: {
-                if !$0 {
-                    pendingDisablePack = nil; pendingDisableDependents = []
-                }
-            }
-        )) {
-            Button("Disable Anyway", role: .destructive) {
-                if let pack = pendingDisablePack,
-                   let collectionID = pack.associatedCollectionID
-                {
-                    pendingToggles[collectionID] = false
-                    Task {
-                        await kanataManager.toggleRuleCollection(collectionID, enabled: false)
-                        pendingToggles.removeValue(forKey: collectionID)
-                        refreshUnmetDependencies()
-                    }
-                }
-                pendingDisablePack = nil
-                pendingDisableDependents = []
-            }
-            Button("Cancel", role: .cancel) {
-                pendingDisablePack = nil
-                pendingDisableDependents = []
-            }
-            .accessibilityIdentifier("rules-summary-cancel-disable-pack")
-        } message: {
-            let names = pendingDisableDependents.map(\.name).joined(separator: ", ")
-            Text("Disabling \(pendingDisablePack?.name ?? "") will affect: \(names)")
-        }
         .alert("Part of a Pack", isPresented: Binding(
             get: { managedToggleCollection != nil },
             set: {
@@ -680,8 +642,7 @@ struct RulesTabView: View {
             {
                 Button("Turn Off \(owner.packName)", role: .destructive) {
                     Task {
-                        let manager = kanataManager.underlyingManager.ruleCollectionsManager
-                        try? await PackInstaller.shared.uninstall(packID: owner.packID, manager: manager)
+                        await kanataManager.turnOffPack(owner.packID)
                         await refreshCollectionOwnership()
                     }
                     managedToggleCollection = nil

@@ -14,8 +14,8 @@ final class SettingsStatusValidationLintTests: XCTestCase {
         let body = String(source[observer])
 
         XCTAssertTrue(body.contains("copyPublishedStatus()"))
-        XCTAssertFalse(
-            body.contains("refreshStatus()"),
+        LintScanner.assertNone(
+            [#"\brefreshStatus\("#], inText: body, planted: ["refreshStatus()"],
             "Observing validation completion must not request another validation"
         )
     }

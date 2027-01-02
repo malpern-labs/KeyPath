@@ -173,7 +173,7 @@ public struct WizardSummaryPage: View {
         .accessibilityIdentifier("wizard-summary-status-success")
         .task {
             guard startsTourOnCompletion else { return }
-            try? await Task.sleep(for: .milliseconds(900))
+            try? await Task.sleep(for: .milliseconds(900)) // sleep-ok: time to see that setup worked before the tour opens
             guard !Task.isCancelled else { return }
             onDismiss()
         }

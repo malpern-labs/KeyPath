@@ -270,29 +270,26 @@ extension OverlayMapperSection {
         let isForEveryApp = viewModel.selectedAppCondition == nil
         viewModel.revertToKeystroke()
         if isForEveryApp { viewModel.advancedBehavior.reset() }
-
-        // Update UI state
-        updateConfiguredBehaviorSlots()
+        finishRemoval()
         onKeySelected?(nil)
-        SoundPlayer.shared.playSuccessSound()
+    }
+
+    /// Show what the key has now, and play the sound only once its rule is gone.
+    private func finishRemoval() {
+        updateConfiguredBehaviorSlots()
+        guard let removal = viewModel.removal else { return }
+        Task {
+            let removed = await removal.value
+            updateConfiguredBehaviorSlots()
+            if removed { SoundPlayer.shared.playSuccessSound() }
+        }
     }
 
     /// Perform the actual reset of entire keyboard to defaults, including app-specific rules
     func performResetAll() {
         guard let manager = kanataViewModel?.underlyingManager else { return }
         Task {
-            // Reset custom key mappings on all layers
-            await viewModel.resetAllToDefaults(kanataManager: manager)
-
-            // Also delete ALL app-specific rules
-            do {
-                try await manager.mutateAppKeymaps(store: services.appKeymapStore) { $0.removeAll() }
-            } catch {
-                AppLogger.shared.log("⚠️ [OverlayMapper] Failed to clear app rules: \(error)")
-                viewModel.statusMessage = error.localizedDescription
-                viewModel.statusIsError = true
-                return
-            }
+            guard await viewModel.resetAllToDefaults(kanataManager: manager, appRules: services.appKeymapStore) else { return }
 
             // Update UI state on main thread
             await MainActor.run {
@@ -371,6 +368,8 @@ extension OverlayMapperSection {
                 viewModel.clearShiftedOutput()
             } else {
                 viewModel.revertToKeystroke()
+                finishRemoval()
+                return
             }
         case .hold:
             return

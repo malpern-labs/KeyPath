@@ -262,24 +262,24 @@ final class RuleStoreWriteLintTests: XCTestCase {
 
     /// The compiler cannot stop the app writing a file with Foundation. This finds the usual ways, not every one.
     func testTheAppDoesNotWriteBesideAStoresFile() throws {
-        for folder in ["KeyPathAppKit", "KeyPathCLI"] {
-            let named = try LintScanner.matchingLines(under: LintScanner.path("Sources/\(folder)"), patterns: [
-                #"persistenceURL.*write|write.*persistenceURL"#, #"write.*"(AppKeymaps|installed-packs|RuleCollections|CustomRules)\.json""#
-            ])
-            XCTAssertEqual(named, [], "Save through ConfigurationService.")
-        }
+        try LintScanner.assertNone(
+            [
+                #"persistenceURL.*write|write.*persistenceURL"#,
+                #"write.*"(AppKeymaps|installed-packs|RuleCollections|CustomRules)\.json""#
+            ],
+            in: ["Sources/KeyPathAppKit", "Sources/KeyPathCLI"],
+            planted: ["try data.write(to: store.persistenceURL)", "try data.write(to: folder.appendingPathComponent(\"CustomRules.json\"))"],
+            "Save through ConfigurationService."
+        )
     }
 
     /// It deletes rules, so only the config generator may use it. Saving the result lost them for good.
     func testOnlyTheGeneratorRemovesDuplicateRules() throws {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let sources = root.appendingPathComponent("Sources")
-        let files = try XCTUnwrap(FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil))
-        var users: Set<String> = []
-        for case let file as URL in files where file.pathExtension == "swift" {
-            if try String(contentsOf: file, encoding: .utf8).contains("RuleCollectionDeduplicator") { users.insert(file.lastPathComponent) }
-        }
-        XCTAssertEqual(users, ["RuleCollectionDeduplicator.swift", "ConfigurationService.swift", "KanataConfigurationGenerator.swift"])
+        let users = try LintScanner.swiftFiles(under: LintScanner.path("Sources"))
+            .filter { try String(contentsOf: $0, encoding: .utf8).contains("RuleCollectionDeduplicator") }
+        XCTAssertEqual(
+            Set(users.map(\.lastPathComponent)),
+            ["RuleCollectionDeduplicator.swift", "ConfigurationService.swift", "KanataConfigurationGenerator.swift"]
+        )
     }
 }

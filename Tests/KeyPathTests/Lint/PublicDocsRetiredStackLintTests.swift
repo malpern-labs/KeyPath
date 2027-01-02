@@ -22,32 +22,20 @@ final class PublicDocsRetiredStackLintTests: XCTestCase {
     ]
 
     func testPublicDocsDoNotDescribeTheRetiredStackAsCurrent() throws {
-        let violations = try Self.markdownFiles().flatMap {
-            try LintScanner.matchingLines(in: $0, patterns: Self.retiredClaims)
-        }
-        XCTAssertTrue(
-            violations.isEmpty,
-            """
-            Public docs describe the retired privileged stack as current. Current builds
-            run the engine in the user session (ADR-045, ADR-047):
-            \(violations.joined(separator: "\n"))
-            """
+        let files = Self.markdownFiles()
+        XCTAssertGreaterThan(files.count, 15, "Have the public docs moved?")
+        try LintScanner.assertNone(
+            Self.retiredClaims, in: files.map(LintScanner.relativePath),
+            // Lines the review found on master before it was corrected, and one for each other claim.
+            planted: [
+                "### Step 1: Privileged Helper Installation",
+                "KeyPath asks for Full Disk Access to read the permission database.",
+                "Full Disk Access is required.",
+                "Kanata starts as a LaunchDaemon at boot.",
+                "KeyPath uses the Karabiner VirtualHID driver to emit keys.",
+            ],
+            "Current builds run the engine in the user session (ADR-045, ADR-047)."
         )
-    }
-
-    func testThePatternsCatchTheOriginalWording() throws {
-        // Lines the review found on master before it was corrected.
-        let examples = [
-            "### Step 1: Privileged Helper Installation",
-            "KeyPath asks for Full Disk Access to read the permission database.",
-            "Kanata starts as a LaunchDaemon at boot.",
-            "KeyPath uses the Karabiner VirtualHID driver to emit keys.",
-        ]
-        let regexes = try Self.retiredClaims.map { try NSRegularExpression(pattern: $0) }
-        for line in examples {
-            let range = NSRange(line.startIndex..., in: line)
-            XCTAssertTrue(regexes.contains { $0.firstMatch(in: line, range: range) != nil }, line)
-        }
     }
 
     private static func markdownFiles() -> [URL] {

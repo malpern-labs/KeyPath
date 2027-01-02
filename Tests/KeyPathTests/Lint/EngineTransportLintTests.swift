@@ -17,34 +17,21 @@ final class EngineTransportLintTests: XCTestCase {
     ]
 
     func testProductionCodeDoesNotReachTheEngineOverTCP() throws {
-        let violations = try LintScanner.matchingLines(
-            under: LintScanner.path("Sources"),
-            patterns: Self.tcpEnginePatterns,
+        try LintScanner.assertNone(
+            Self.tcpEnginePatterns, in: ["Sources"],
             // The endpoint type defines the test-only TCP case, the client its
             // test-only initializer.
-            allowFileNames: ["KanataEngineEndpoint.swift", "KanataTCPClient.swift"]
+            except: ["KanataEngineEndpoint.swift", "KanataTCPClient.swift"],
+            planted: [
+                "let client = KanataTCPClient(port: port, timeout: 3.0)",
+                "listener.start(endpoint: .tcp(host: \"127.0.0.1\", port: port))",
+                "let host = NWEndpoint.Host(\"127.0.0.1\")",
+                "await SystemStateProvider.shared.isTCPPortResponding(port: Int(report.tcpPort), timeoutMs: 300)",
+                "let port = 37001",
+                "\"--session-port\", String(port),",
+                "let sock = socket(AF_INET, SOCK_STREAM, 0)",
+            ],
+            "Use KanataTCPClient(timeout:) or KanataEventListener.start(endpoint: .session) (ADR-046)."
         )
-        XCTAssertTrue(
-            violations.isEmpty,
-            """
-            Production code reaches the engine over TCP. Use KanataTCPClient(timeout:) or
-            KanataEventListener.start(endpoint: .session) (ADR-046):
-            \(violations.joined(separator: "\n"))
-            """
-        )
-    }
-
-    func testThePatternsCatchTheOldConstructions() throws {
-        let examples = [
-            "let client = KanataTCPClient(port: port, timeout: 3.0)",
-            "await SystemStateProvider.shared.isTCPPortResponding(port: Int(report.tcpPort), timeoutMs: 300)",
-            "\"--session-port\", String(port),",
-            "let sock = socket(AF_INET, SOCK_STREAM, 0)",
-        ]
-        let regexes = try Self.tcpEnginePatterns.map { try NSRegularExpression(pattern: $0) }
-        for line in examples {
-            let range = NSRange(line.startIndex..., in: line)
-            XCTAssertTrue(regexes.contains { $0.firstMatch(in: line, range: range) != nil }, line)
-        }
     }
 }

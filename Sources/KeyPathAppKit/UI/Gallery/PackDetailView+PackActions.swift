@@ -86,7 +86,7 @@ extension PackDetailView {
         let reported = kanataManager.ruleFailure
         do {
             let manager = kanataManager.underlyingManager.ruleCollectionsManager
-            let change = try await PackInstaller.shared.recordingChange(to: pack.id, manager: manager) { [pack] permit in
+            let change = try await PackInstaller.shared.recordingChange(to: pack.id, turningOff: true, manager: manager) { [pack] permit in
                 try await PackInstaller.shared.uninstall(packID: pack.id, manager: manager, mutationPermit: permit)
             }
             await refreshInstallState()

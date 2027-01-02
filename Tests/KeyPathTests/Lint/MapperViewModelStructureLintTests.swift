@@ -17,22 +17,11 @@ final class MapperViewModelStructureLintTests: XCTestCase {
     }
 
     func testMapperBaseFileDoesNotRegainSelectionMethods() throws {
-        let file = LintScanner.path("Sources/KeyPathAppKit/UI/Mapper/MapperViewModel.swift")
-        let violations = try LintScanner.matchingLines(
-            in: file,
-            patterns: [
-                #"func\s+setInputFromKeyClick\("#,
-                #"func\s+loadBehaviorFromExistingRule\("#,
-                #"func\s+applyShiftedOutputPreset\("#,
-            ]
-        )
-
-        XCTAssertTrue(
-            violations.isEmpty,
-            """
-            MapperViewModel.swift should keep selection/preset logic in MapperViewModel+Selection.swift:
-            \(violations.sorted().joined(separator: "\n"))
-            """
+        try LintScanner.assertNone(
+            [#"func\s+(setInputFromKeyClick|loadBehaviorFromExistingRule|applyShiftedOutputPreset)\("#],
+            in: ["Sources/KeyPathAppKit/UI/Mapper/MapperViewModel.swift"],
+            planted: ["    func setInputFromKeyClick(keyCode: UInt16) {"],
+            "Keep selection and preset logic in MapperViewModel+Selection.swift."
         )
     }
 }

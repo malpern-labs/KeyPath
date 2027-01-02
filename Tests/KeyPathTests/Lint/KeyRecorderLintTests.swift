@@ -15,14 +15,23 @@ final class KeyRecorderLintTests: XCTestCase {
         "Sources/KeyPathAppKit/UI/Overlay/LiveKeyboardOverlayView+Header.swift": (1, "a menu's shortcuts"),
         "Sources/KeyPathAppKit/UI/Overlay/OverlayKeyboardView.swift": (1, "shows modifiers as they are held"),
         "Sources/KeyPathAppKit/UI/Overlay/Popover/WindowAnchoredPopover.swift": (2, "closes the popover"),
+        "Sources/KeyPathAppKit/UI/Help/HelpBrowserView.swift": (1, "opens a topic by its number"),
         "Sources/KeyPathAppKit/UI/Rules/AutoShiftCollectionView.swift": (1, "a typing test"),
+        "Sources/KeyPathAppKit/UI/Rules/HomeRowPractice.swift": (1, "a typing test"),
+        "Sources/KeyPathAppKit/UI/Rules/KeyPathTour.swift": (2, "moves through the tour"),
+        "Sources/KeyPathAppKit/UI/Rules/LeaderTreeCommand.swift": (1, "one key of a Leader shortcut, typed into a focused box"),
+        "Sources/KeyPathAppKit/UI/Rules/SequencesModalView.swift": (1, "practice for a Leader shortcut"),
+        "Sources/KeyPathAppKit/UI/Rules/SequencesModalView+Outline.swift": (1, "moves through the list"),
         "Sources/KeyPathAppKit/UI/Settings/GlobalShortcutsSettings.swift": (1, "records a shortcut for KeyPath itself, not a rule"),
+        "Sources/KeyPathAppKit/UI/Simulator/SimulatorView.swift": (1, "plays keys in the simulator"),
         "Sources/KeyPathAppKit/UI/Simulator/SimulatorViewModel.swift": (1, "plays keys in the simulator")
     ]
 
     func testOnlyTheSharedRecorderRecordsAKey() throws {
         let lines = try LintScanner.matchingLines(under: LintScanner.path("Sources"), patterns: [
-            #"add(Local|Global)MonitorForEvents\((?!matching: \.scrollWheel)"#, #"\btapCreate\("#
+            #"add(Local|Global)MonitorForEvents\((?!matching: \.scrollWheel)"#, #"\btapCreate\("#,
+            // Not `.onKeyPress(.escape)`, which takes one key it names.
+            #"\boverride func (keyDown|performKeyEquivalent)\("#, #"\.onKeyPress(\((?!\.)| \{)"#
         ])
         let found = Dictionary(grouping: lines) { String($0.prefix { $0 != ":" }) }
         for file in Set(found.keys).union(Self.listeners.keys).sorted() {

@@ -7,12 +7,12 @@ import XCTest
 @MainActor
 final class LaunchSetupCompletionTests: XCTestCase {
     func testPendingRuntimeRecoveryCountsAsCompletedSetup() {
-        XCTAssertTrue(AppDelegate.initialSetupComplete(runtimeReady: false, runtimeRecoveryPending: true, stoppedOnPurpose: false))
+        XCTAssertTrue(AppDelegate.initialSetupComplete(runtimeReady: false, runtimeRecoveryPending: true, stoppedOnPurpose: false, configurationRefused: false))
     }
 
     func testReadyRuntimeCompletesSetupAndStoppedRuntimeDoesNot() {
-        XCTAssertTrue(AppDelegate.initialSetupComplete(runtimeReady: true, runtimeRecoveryPending: false, stoppedOnPurpose: false))
-        XCTAssertFalse(AppDelegate.initialSetupComplete(runtimeReady: false, runtimeRecoveryPending: false, stoppedOnPurpose: false))
+        XCTAssertTrue(AppDelegate.initialSetupComplete(runtimeReady: true, runtimeRecoveryPending: false, stoppedOnPurpose: false, configurationRefused: false))
+        XCTAssertFalse(AppDelegate.initialSetupComplete(runtimeReady: false, runtimeRecoveryPending: false, stoppedOnPurpose: false, configurationRefused: false))
     }
 
     func testAnEmergencyStopThatFailedDoesNotSayItWorked() async {
@@ -27,7 +27,16 @@ final class LaunchSetupCompletionTests: XCTestCase {
     /// Reopening KeyPath while it was off opened setup and hid the on-screen keyboard.
     func testKeyPathTurnedOffOrPausedIsStillSetUp() {
         XCTAssertTrue(AppDelegate.initialSetupComplete(
-            runtimeReady: false, runtimeRecoveryPending: false, stoppedOnPurpose: true
+            runtimeReady: false, runtimeRecoveryPending: false, stoppedOnPurpose: true, configurationRefused: false
         ))
+    }
+
+    /// Settings opened at Status, which says why, and then setup opened over it.
+    func testARefusedConfigurationOpensStatusAndNotSetup() {
+        XCTAssertTrue(AppDelegate.initialSetupComplete(
+            runtimeReady: false, runtimeRecoveryPending: false, stoppedOnPurpose: false, configurationRefused: true
+        ))
+        XCTAssertTrue(AppDelegate.opensStatusForRefusal(launchedAsLoginItem: false))
+        XCTAssertFalse(AppDelegate.opensStatusForRefusal(launchedAsLoginItem: true), "Nobody asked for a window.")
     }
 }

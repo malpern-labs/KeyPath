@@ -14143,32 +14143,6 @@
         }
       }
     },
-    "Disabling %@ was declined." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@の無効化は拒否されました。"
-          }
-        }
-      }
-    },
-    "Disabling %@ will affect: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Disabling %1$@ will affect: %2$@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@を無効にすると次に影響します: %2$@"
-          }
-        }
-      }
-    },
     "Disabling %@ would leave %lld enabled rules without behavior they use." : {
       "localizations" : {
         "en" : {
@@ -16031,16 +16005,6 @@
         }
       }
     },
-    "Failed to clear app rules: %@" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アプリのルールをクリアできませんでした: %@"
-          }
-        }
-      }
-    },
     "Failed to copy config from %@: %@" : {
       "localizations" : {
         "en" : {
@@ -16149,32 +16113,12 @@
         }
       }
     },
-    "Failed to disable KindaVim" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "KindaVimを無効にできませんでした"
-          }
-        }
-      }
-    },
     "Failed to enable event tap" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "イベントタップを有効にできませんでした"
-          }
-        }
-      }
-    },
-    "Failed to enable KindaVim" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "KindaVimを有効にできませんでした"
           }
         }
       }
@@ -29130,16 +29074,6 @@
         }
       }
     },
-    "Other Rules Depend on This" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ほかのルールがこのルールに依存しています"
-          }
-        }
-      }
-    },
     "other-key-up" : {
       "localizations" : {
         "ja" : {
@@ -32846,16 +32780,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "オーバーレイサイズをリセット"
-          }
-        }
-      }
-    },
-    "Reset reload failed: %@" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "リセット後の再読み込みに失敗しました: %@"
           }
         }
       }
@@ -39653,6 +39577,16 @@
         }
       }
     },
+    "The list of installed packs is damaged. %@ will be off when you reopen KeyPath." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インストール済みパックの一覧が壊れています。%@はKeyPathを開き直すとオフになります。"
+          }
+        }
+      }
+    },
     "The live keyboard overlay and hint panel auto-hide while these apps are frontmost. They restore when you switch away." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -39853,6 +39787,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@のルールはパック「%2$@」に含まれています。先にそのパックをオフにしてください。"
+          }
+        }
+      }
+    },
+    "The rules for single apps were cleared and could not be put back: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "特定のアプリ用のルールは消去され、元に戻せませんでした: %@"
           }
         }
       }

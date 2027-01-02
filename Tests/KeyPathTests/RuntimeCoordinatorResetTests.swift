@@ -1,4 +1,5 @@
 @testable import KeyPathAppKit
+import KeyPathRulesCore
 @preconcurrency import XCTest
 
 @MainActor
@@ -42,6 +43,23 @@ final class KanataManagerResetTests: KeyPathTestCase {
         for consumerKey in ["brdn", "brup", "mute", "volu", "vold", "pp", "prev", "next"] {
             XCTAssertNil(written.range(of: "\\b\(consumerKey)\\b", options: .regularExpression),
                          "Reset config must not emit consumer key \(consumerKey)")
+        }
+    }
+
+    /// It said "Configuration reset to default" when the defaults could not be loaded.
+    func testAResetThatCouldNotBeAppliedFails() async throws {
+        func reload(_ disposition: ReloadDisposition) -> ReloadResult {
+            .init(success: disposition == .applied, response: nil, errorMessage: "refused", disposition: disposition)
+        }
+        for disposition in [ReloadDisposition.applied, .pending] {
+            try await RuntimeCoordinator.finishReset(reload(disposition)) { XCTFail("It needs no restart."); return false }
+        }
+        try await RuntimeCoordinator.finishReset(reload(.rejected)) { true }
+        do {
+            try await RuntimeCoordinator.finishReset(reload(.rejected)) { false }
+            XCTFail("It must not say it worked.")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("refused"), error.localizedDescription)
         }
     }
 }

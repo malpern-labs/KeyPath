@@ -174,9 +174,6 @@ extension OverlayInspectorPanel {
 
                 Button {
                     openPreferencesTab(.openSettingsRules)
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                        NotificationCenter.default.post(name: .openSettingsRules, object: nil)
-                    }
                 } label: {
                     VStack(alignment: .center, spacing: 12) {
                         Image(systemName: "sparkles")
@@ -221,9 +218,6 @@ extension OverlayInspectorPanel {
 
                 Button {
                     openPreferencesTab(.openSettingsRules)
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                        NotificationCenter.default.post(name: .openSettingsRules, object: nil)
-                    }
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "sparkles")

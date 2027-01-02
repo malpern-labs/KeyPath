@@ -3,9 +3,8 @@ import Foundation
 
 /// Guards Phase 1's "one owner for OS/system evidence" rule.
 ///
-/// This is a structural ratchet, not a claim that every remaining cache is ideal.
-/// It prevents new runtime/installer state caches outside the known provider-style
-/// owners while follow-up work shrinks the allowlist.
+/// `PermissionSnapshotLintTests`, `PgrepProcessDiscoveryLintTests` and
+/// `SMAppServiceStatusLintTests` cover who may read each kind of evidence.
 final class SnapshotConsumerLintTests: XCTestCase {
     func testCanonicalCaptureTimeoutIsOwnedBySystemValidator() throws {
         let validatorURL = LintScanner.path(
@@ -15,13 +14,6 @@ final class SnapshotConsumerLintTests: XCTestCase {
         XCTAssertTrue(validator.contains("canonicalCaptureTimeout"))
         XCTAssertTrue(validator.contains("boundedCapture(timeout:"))
         XCTAssertTrue(validator.contains("withTimeout(.seconds(timeout), cancellation: .returnImmediately"))
-
-        let mainControllerURL = LintScanner.path(
-            "Sources/KeyPathAppKit/Services/MainAppStateController.swift"
-        )
-        let mainController = try String(contentsOf: mainControllerURL, encoding: .utf8)
-        XCTAssertFalse(mainController.contains("ValidationError.timeout"))
-        XCTAssertFalse(mainController.contains("Validation run started (watchdog="))
 
         let wizardURL = LintScanner.path(
             "Sources/KeyPathInstallationWizard/Core/WizardOperationsUIExtension.swift"
@@ -41,31 +33,6 @@ final class SnapshotConsumerLintTests: XCTestCase {
 
         XCTAssertTrue(capture.contains("case .cached: await systemStateProvider.currentPermissionSnapshot()"))
         XCTAssertTrue(capture.contains("case .fresh: await systemStateProvider.refreshPermissionSnapshot()"))
-    }
-
-    func testRuntimeAndInstallerStateCachesStayInKnownOwners() throws {
-        let violations = try LintScanner.matchingLines(
-            under: LintScanner.path("Sources"),
-            patterns: [
-                #"\bhealthCache\b"#,
-                #"\bruntimeCache\b"#,
-                #"\bserviceStatusCache\b"#,
-                #"\bcachedManagementState\b"#,
-                #"\bsmAppServicePendingCache\b"#,
-                #"\bcachedHelperVersion\b"#
-            ],
-            allowList: []
-        )
-
-        XCTAssertTrue(
-            violations.isEmpty,
-            """
-            Runtime/installer state caches must stay in the known provider-style \
-            owners while Phase 1 follow-ups shrink this allowlist. Do not add new \
-            system-state caches in consumers:
-            \(violations.sorted().joined(separator: "\n"))
-            """
-        )
     }
 
     func testInstallerEnginePreservesMatrixEvidenceThroughSystemSnapshotBridge() throws {

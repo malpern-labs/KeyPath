@@ -21,22 +21,19 @@ final class OverlayMapperLifecycleLintTests: XCTestCase {
     }
 
     func testOverlayMapperRenderingFileDoesNotRegainLifecycleWiring() throws {
-        let file = LintScanner.path("Sources/KeyPathAppKit/UI/Overlay/OverlayMapperSection.swift")
-        let violations = try LintScanner.matchingLines(
-            in: file,
-            patterns: [
+        try LintScanner.assertNone(
+            [
                 #"NotificationCenter\.default\.publisher"#,
                 #"onChange\(of:\s*viewModel\.isRecording"#,
                 #""Clear Mapping""#,
-            ]
-        )
-
-        XCTAssertTrue(
-            violations.isEmpty,
-            """
-            OverlayMapperSection.swift should stay focused on rendering; lifecycle/event wiring belongs in OverlayMapperSection+Lifecycle.swift:
-            \(violations.sorted().joined(separator: "\n"))
-            """
+            ],
+            in: ["Sources/KeyPathAppKit/UI/Overlay/OverlayMapperSection.swift"],
+            planted: [
+                ".onReceive(NotificationCenter.default.publisher(for: .mapperDrawerKeySelected)) { _ in }",
+                ".onChange(of: viewModel.isRecordingInput) { _, _ in }",
+                "Button(\"Clear Mapping\") {}",
+            ],
+            "OverlayMapperSection.swift draws. Events belong in OverlayMapperSection+Lifecycle.swift."
         )
     }
 }

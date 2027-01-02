@@ -71,7 +71,6 @@ struct ChordGroupsPackContent: View {
                             ensureConfigPopulated()
                             config.groups[groupIndex].chords[chordIndex].isEnabled.toggle()
                             onConfigChanged(config)
-                            SoundManager.shared.playTinkSound()
                         },
                         onEdit: {
                             ensureConfigPopulated()

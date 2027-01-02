@@ -47,7 +47,7 @@ struct CapsWordCatalogRow: View {
         let triggers = CapsWordTriggers(runtime.ruleCollections)
         HStack(spacing: SettingsDesign.rowGap) {
             Button {
-                NotificationCenter.default.post(name: .openCapsWord, object: nil)
+                openPreferencesTab(.openCapsWord)
             } label: {
                 HStack(alignment: .top, spacing: SettingsDesign.rowGap) {
                     Image(systemName: "textformat.size.larger").frame(width: 24)
@@ -62,7 +62,7 @@ struct CapsWordCatalogRow: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("rules-caps-word")
             .accessibilityValue(triggers.active ? "on" : "off")
-            Button("Options…") { NotificationCenter.default.post(name: .openCapsWord, object: nil) }
+            Button("Options…") { openPreferencesTab(.openCapsWord) }
                 .settingsAction()
                 .accessibilityLabel("Caps Word options")
                 .accessibilityIdentifier("rules-caps-word-options")
