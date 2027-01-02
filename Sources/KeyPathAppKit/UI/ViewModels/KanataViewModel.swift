@@ -486,7 +486,7 @@ class KanataViewModel {
         await manager.startKanata(reason: reason)
     }
 
-    func stopKanata(reason: String = "User action") async -> Bool {
+    func stopKanata(reason: String) async -> Bool {
         await manager.stopKanata(reason: reason)
     }
 

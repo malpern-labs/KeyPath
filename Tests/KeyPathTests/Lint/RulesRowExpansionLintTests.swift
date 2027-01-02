@@ -3,8 +3,7 @@ import Foundation
 
 final class RulesRowExpansionLintTests: XCTestCase {
     func testRulesSummaryExpandRowUsesFullWidthHitArea() throws {
-        let root = repositoryRoot()
-        let fileURL = root.appendingPathComponent("Sources/KeyPathAppKit/UI/Rules/RulesSummaryView+CollectionRow.swift")
+        let fileURL = LintScanner.path("Sources/KeyPathAppKit/UI/Rules/RulesSummaryView+CollectionRow.swift")
         let content = try String(contentsOf: fileURL, encoding: .utf8)
 
         XCTAssertTrue(
@@ -20,12 +19,4 @@ final class RulesRowExpansionLintTests: XCTestCase {
             "Rules summary expand button should stretch across the available row width."
         )
     }
-}
-
-private func repositoryRoot(file: StaticString = #filePath) -> URL {
-    URL(fileURLWithPath: file.description)
-        .deletingLastPathComponent() // Lint
-        .deletingLastPathComponent() // KeyPathTests
-        .deletingLastPathComponent() // Tests
-        .deletingLastPathComponent() // repo root
 }

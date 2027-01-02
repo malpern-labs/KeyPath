@@ -73,6 +73,10 @@ boundary can reject stale or unsafe work. It must not invent a fallback action.
   overload cannot inherit a save by reusing a method name. An extra save
   in an existing function or a move to an adjacent helper must fail.
   A retired call must lose its allowance in the same change.
+- Write a source check with [LintScanner](../../Tests/KeyPathTests/Lint/LintScanner.swift).
+  `assertNone` is the way to say that something is nowhere: it first finds the
+  example you plant, and a scan of too few files fails. Where an access level or
+  a required argument can refuse the mistake, let the compiler do it instead.
 - Demonstrate a failure with a second writer, a move that keeps the total
   unchanged, and a stale allowance. Prove the clean checkout passes again.
 

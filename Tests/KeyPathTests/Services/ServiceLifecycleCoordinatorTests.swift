@@ -182,7 +182,7 @@ final class ServiceLifecycleCoordinatorTests: KeyPathTestCase {
         XCTAssertEqual(launches, launchesBefore + 2)
 
         // A runtime that was stopped stays stopped.
-        _ = await coordinator.stopKanata()
+        _ = await coordinator.stopKanata(reason: "Test")
         _ = await coordinator.changeCapsSelection(verify: {}, commit: {})
         await coordinator.resumeAfterCapsSelectionChange()
         XCTAssertFalse(coordinator.sessionWantsRunning)

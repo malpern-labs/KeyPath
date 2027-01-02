@@ -855,7 +855,7 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
     }
 
     @discardableResult
-    public func stopKanata(reason: String = "Manual stop") async -> Bool {
+    public func stopKanata(reason: String) async -> Bool {
         await serviceLifecycleCoordinator.stopKanata(reason: reason)
     }
 

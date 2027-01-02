@@ -3,56 +3,11 @@ import Foundation
 
 final class W3BackgroundMutationExceptionLintTests: XCTestCase {
     func testServiceHealthPollingCannotMutateDriverlessRuntime() throws {
-        let mainAppStateController = repositoryRoot()
-            .appendingPathComponent("Sources/KeyPathAppKit/Services/MainAppStateController.swift")
-        let contents = try String(contentsOf: mainAppStateController, encoding: .utf8)
-
-        XCTAssertFalse(contents.contains(#"stopKanata(reason: "Emergency: VirtualHID not running")"#),
-                       "The driverless health loop must not stop a session for an absent VirtualHID")
-
-        let forbidden = try matchingLines(
-            in: mainAppStateController,
-            patterns: [
-                #"serviceHealthTask[\s\S]*restartKanata"#,
-                #"serviceHealthTask[\s\S]*run\(intent:\s*\.repair"#,
-                #"serviceHealthTask[\s\S]*runSingleAction"#,
-            ]
+        try LintScanner.assertNone(
+            [#"\b(stopKanata|restartKanata|runSingleAction)\("#, #"\brun\(intent:\s*\.repair"#],
+            in: ["Sources/KeyPathAppKit/Services/MainAppStateController.swift"],
+            planted: ["await serviceLifecycle.restartKanata(reason: reason)", "await InstallerEngine().run(intent: .repair)"],
+            "Looking at the state must not repair, stop or restart the session."
         )
-
-        XCTAssertTrue(
-            forbidden.isEmpty,
-            """
-            Service-health polling must not repair or restart driverless \
-            sessions in the background:
-            \(forbidden.sorted().joined(separator: "\n"))
-            """
-        )
-    }
-}
-
-private func repositoryRoot(file: StaticString = #filePath) -> URL {
-    URL(fileURLWithPath: "\(file)")
-        .deletingLastPathComponent() // Lint
-        .deletingLastPathComponent() // KeyPathTests
-        .deletingLastPathComponent() // Tests
-        .deletingLastPathComponent() // repo root
-}
-
-private func matchingLines(in fileURL: URL, patterns: [String]) throws -> [String] {
-    let contents = try String(contentsOf: fileURL, encoding: .utf8)
-    let regexes = try patterns.map {
-        try NSRegularExpression(pattern: $0, options: [.dotMatchesLineSeparators])
-    }
-
-    return regexes.compactMap { regex in
-        let range = NSRange(contents.startIndex..., in: contents)
-        guard let match = regex.firstMatch(in: contents, range: range),
-              let matchRange = Range(match.range, in: contents)
-        else {
-            return nil
-        }
-        let prefix = contents[..<matchRange.lowerBound]
-        let line = prefix.reduce(1) { $1 == "\n" ? $0 + 1 : $0 }
-        return "\(fileURL.lastPathComponent):\(line): \(contents[matchRange].prefix(120))"
     }
 }

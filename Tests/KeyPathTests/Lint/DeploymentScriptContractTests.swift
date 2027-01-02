@@ -263,8 +263,8 @@ final class DeploymentScriptContractTests: XCTestCase {
         XCTAssertTrue(safeTests.contains(#"Full build log: ${BUILD_LOG:-not-created}"#))
         XCTAssertEqual(
             safeTests.components(separatedBy: "print_failure_log_paths\n").count - 1,
-            6,
-            "Every build, timeout, crash, parsed-failure, and unexplained nonzero exit must print artifact paths."
+            7,
+            "Every build, timeout, crash, parsed-failure, empty and unexplained nonzero exit must print artifact paths."
         )
     }
 

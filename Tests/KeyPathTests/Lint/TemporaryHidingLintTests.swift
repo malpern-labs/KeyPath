@@ -46,23 +46,25 @@ final class TemporaryHidingLintTests: XCTestCase {
     ]
 
     func testNothingElseTakesTheKeyboardOffScreen() throws {
-        let lines = try LintScanner.swiftFiles(under: LintScanner.path("Sources/KeyPathAppKit/UI/Overlay"))
-            .filter { $0.lastPathComponent.hasPrefix("LiveKeyboardOverlayController") }
-            .flatMap { file in
-                try LintScanner.matchingLines(in: file, patterns: [#"\bwindow\??\.orderOut\("#, #"(?<!func )\bhideWindow\(\)"#])
-                    .map { (file.lastPathComponent, $0) }
-            }
-        let found = Dictionary(grouping: lines, by: \.0)
+        let lines = try LintScanner.matchingLines(
+            under: LintScanner.path("Sources/KeyPathAppKit/UI/Overlay"),
+            patterns: [#"\bwindow\??\.orderOut\("#, #"(?<!func )\bhideWindow\(\)"#]
+        )
+        let found = Dictionary(grouping: lines) { String($0.prefix { $0 != ":" }.split(separator: "/").last ?? "") }
+            .filter { $0.key.hasPrefix("LiveKeyboardOverlayController") }
         for file in Set(found.keys).union(Self.hidesTheWindow.keys).sorted() {
             XCTAssertEqual(found[file]?.count ?? 0, Self.hidesTheWindow[file]?.count ?? 0,
-                           "\(file) hides the keyboard itself. Use hide(for:), or say why not here.\n\(found[file]?.map(\.1).joined(separator: "\n") ?? "")")
+                           "\(file) hides the keyboard itself. Use hide(for:), or say why not here.\n\(found[file]?.joined(separator: "\n") ?? "")")
         }
     }
 
     /// Help turned the keyboard off and on with a flag of its own.
     func testNoWindowTurnsTheKeyboardOffItself() throws {
-        let lines = try LintScanner.matchingLines(under: LintScanner.path("Sources/KeyPathAppKit"), patterns: [#"\.isVisible = false\b"#])
-        XCTAssertEqual(lines, [], "Use hide(for:) and restore(after:), or hideExplicitly() when the person closes it.")
+        try LintScanner.assertNone(
+            [#"\.isVisible(\.toggle\(| = (?!true\b))"#], in: ["Sources/KeyPathAppKit"],
+            planted: ["overlay.isVisible = false", "overlay.isVisible.toggle()", "overlay.isVisible = !overlay.isVisible"],
+            "Use hide(for:) and restore(after:), or hideExplicitly() when the person closes it."
+        )
     }
 
     private static let activates: [String: (count: Int, reason: String)] = [
@@ -73,12 +75,10 @@ final class TemporaryHidingLintTests: XCTestCase {
     ]
 
     func testEveryWindowTellsTheLauncherItHasTheFront() throws {
-        let root = LintScanner.path("Sources/KeyPathAppKit")
-        var found: [String: Int] = [:]
-        for file in try LintScanner.swiftFiles(under: root) {
-            let lines = try LintScanner.matchingLines(in: file, patterns: [#"\b(NSApp|NSApplication\.shared)\.activate\("#])
-            if !lines.isEmpty { found[String(file.path.dropFirst(root.path.count + 1))] = lines.count }
-        }
+        let lines = try LintScanner.matchingLines(
+            under: LintScanner.path("Sources/KeyPathAppKit"), patterns: [#"\b(NSApp|NSApplication\.shared)\.activate\("#]
+        )
+        let found = Dictionary(grouping: lines) { String($0.prefix { $0 != ":" }.dropFirst("Sources/KeyPathAppKit/".count)) }.mapValues(\.count)
         XCTAssertEqual(found, Self.activates.mapValues(\.count), "Bring a KeyPath window forward with comeForwardForWindow().")
     }
 }

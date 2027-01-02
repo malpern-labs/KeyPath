@@ -5,14 +5,16 @@ import XCTest
 /// A message posted through a variable is not seen.
 final class SettingsNavigationLintTests: XCTestCase {
     func testSettingsIsOpenedInOnePlace() throws {
-        let sources = LintScanner.path("Sources")
-        let opens = try LintScanner.matchingLines(under: sources, patterns: [#"show(Settings|Preferences)Window:"#])
-        XCTAssertEqual(opens.map { $0.prefix { $0 != ":" } }, ["Sources/KeyPathAppKit/App.swift"], "Use openPreferencesTab.")
-        let posts = try LintScanner.matchingLines(
-            under: sources, patterns: [#"\bname: (Notification\.Name)?\.(openSettings\w*|openCapsWord)\b"#],
-            // Settings passes the request on to the Rules tab it has just shown.
-            allowFileNames: ["SettingsContainerView.swift"]
+        let opens = try LintScanner.matchingLines(
+            under: LintScanner.path("Sources"), patterns: [#"show(Settings|Preferences)Window:"#]
         )
-        XCTAssertEqual(posts, [], "Use openPreferencesTab.")
+        XCTAssertEqual(opens.map { $0.prefix { $0 != ":" } }, ["Sources/KeyPathAppKit/App.swift"], "Use openPreferencesTab.")
+        try LintScanner.assertNone(
+            [#"\bname: (Notification\.Name)?\.(openSettings\w*|openCapsWord)\b"#], in: ["Sources"],
+            // Settings passes the request on to the Rules tab it has just shown.
+            except: ["SettingsContainerView.swift"],
+            planted: ["NotificationCenter.default.post(name: .openSettingsGeneral, object: nil)", "name: .openCapsWord, object: nil"],
+            "Use openPreferencesTab."
+        )
     }
 }

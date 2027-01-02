@@ -654,7 +654,10 @@ if [ "$EXIT_CODE" = "0" ]; then
   elif [ "$CASE_PASSES" -gt 0 ]; then
     echo "✅ All tests passed ($CASE_PASSES passed)"
   else
-    echo "⚠️  Swift test exited successfully but no test results were recognized. Check the filter and log."
+    echo "❌ Swift test exited successfully but no test results were recognized. Check the filter and log."
+    print_run_summary 1
+    print_failure_log_paths
+    exit 1
   fi
   print_run_summary "$EXIT_CODE"
   enforce_clean_summary

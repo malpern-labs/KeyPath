@@ -4,10 +4,12 @@ import XCTest
 /// them, and the next saved rule would have written the file again without it. Save a rule instead.
 final class GeneratedFileEditLintTests: XCTestCase {
     func testOnlyTheSaveCoordinatorUsesTheRawSaves() throws {
-        let uses = try LintScanner.matchingLines(under: LintScanner.path("Sources"), patterns: [
-            #"\b(editConfiguration|saveGeneratedConfig|writeConfigurationContent)\b"#
-        ]).filter { !$0.contains("Managers/SaveCoordinator.swift:") && !$0.contains("KeyPathRulesCore/ConfigurationService.swift:") }
-        XCTAssertEqual(uses, [], "Save a rule, and let KeyPath write the file from it.")
+        try LintScanner.assertNone(
+            [#"\b(editConfiguration|saveGeneratedConfig|writeConfigurationContent)\b"#], in: ["Sources"],
+            except: ["Sources/KeyPathAppKit/Managers/SaveCoordinator.swift", "Sources/KeyPathRulesCore/ConfigurationService.swift"],
+            planted: ["try await saveCoordinator.saveGeneratedConfig(content)"],
+            "Save a rule, and let KeyPath write the file from it."
+        )
     }
 
     /// A new way to write the file needs none of those names, so count every line that writes text to any

@@ -363,7 +363,7 @@ final class ServiceLifecycleCoordinator {
     }
 
     @discardableResult
-    func stopKanata(reason: String = "Manual stop") async -> Bool {
+    func stopKanata(reason: String) async -> Bool {
         await requestSessionOperation(.stop(reason))
     }
 
