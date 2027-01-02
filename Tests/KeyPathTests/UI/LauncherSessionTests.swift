@@ -174,61 +174,6 @@ final class LauncherSessionTests: XCTestCase {
         XCTAssertEqual(apps.changes, ["forward"])
     }
 
-    /// "Run this script?" and the questions about links open here. Letting go put another app over them.
-    func testAQuestionStaysInFront() throws {
-        for appHidden in [false, true] {
-            let (overlay, apps) = try launcher(showing: false, appHidden: appHidden)
-            overlay.handleLauncherLayerTransition(normalizedLayer: "launcher")
-            var asked = 0
-            ActionConfirmationPrompts.present(onBusy: { XCTFail("Nothing else is asking.") }, over: overlay) { asked += 1 }
-            overlay.handleLauncherLayerTransition(normalizedLayer: "base")
-            XCTAssertEqual(asked, 1)
-            XCTAssertFalse(overlay.isVisible)
-            XCTAssertEqual(apps.changes, ["forward", "forward"])
-            XCTAssertEqual(apps.inFront, "KeyPath")
-            XCTAssertFalse(apps.isHidden)
-            ActionConfirmationPrompts.close()
-            XCTAssertEqual(apps.changes.last, appHidden ? "hide" : "back to Safari", "Typing goes where it did before")
-        }
-    }
-
-    /// The launcher's own app is only the right one while nothing else has come forward.
-    func testAQuestionGoesBackToWhatWasInFrontOfIt() throws {
-        let (overlay, apps) = try launcher(showing: false)
-        overlay.handleLauncherLayerTransition(normalizedLayer: "launcher")
-        overlay.noteLauncherActionDispatched()
-        apps.inFront = "Mail"
-        ActionConfirmationPrompts.present(onBusy: {}, over: overlay) {}
-        var frontAtAnswer: String?
-        ActionConfirmationPrompts.close { frontAtAnswer = apps.inFront }
-        XCTAssertEqual(frontAtAnswer, "Mail", "Given back before the answer runs")
-
-        let (settings, others) = try launcher(showing: false)
-        settings.handleLauncherLayerTransition(normalizedLayer: "launcher")
-        settings.comeForwardForWindow()
-        ActionConfirmationPrompts.present(onBusy: {}, over: settings) {}
-        ActionConfirmationPrompts.close()
-        XCTAssertEqual(others.inFront, "KeyPath", "Settings was in front")
-    }
-
-    func testAWindowOpenedDuringAQuestionStays() throws {
-        let (overlay, apps) = try launcher(showing: false)
-        ActionConfirmationPrompts.present(onBusy: {}, over: overlay) {}
-        overlay.comeForwardForWindow()
-        ActionConfirmationPrompts.close()
-        XCTAssertEqual(apps.inFront, "KeyPath")
-    }
-
-    func testAnAppAskedToComeForwardCountsAsInFront() {
-        var coming = ComingForward<String>()
-        let now = ContinuousClock.now
-        XCTAssertNil(coming.other(frontmost: "KeyPath", own: "KeyPath", now: now))
-        coming.ask("Safari", now: now)
-        XCTAssertEqual(coming.other(frontmost: "KeyPath", own: "KeyPath", now: now), "Safari")
-        XCTAssertEqual(coming.other(frontmost: "Mail", own: "KeyPath", now: now), "Mail")
-        XCTAssertNil(coming.other(frontmost: "KeyPath", own: "KeyPath", now: now + .seconds(2)))
-    }
-
     /// The whole way from a script's key to the app that was in front.
     func testRunningAScriptGivesTheFrontBack() async throws {
         let suite = "LauncherSessionTests.\(UUID().uuidString)"
@@ -246,19 +191,6 @@ final class LauncherSessionTests: XCTestCase {
         _ = try dispatcher.dispatch(XCTUnwrap(KeyPathActionURI(string: "script:" + script.path)))
         await dispatcher.scriptTask?.value
         XCTAssertEqual(apps.inFront, "Safari")
-    }
-
-    /// The layer's message can come first. KeyPath is hidden by then, and comes back for the question.
-    func testAQuestionAfterTheLauncherEndedComesForward() throws {
-        let (overlay, apps) = try launcher(showing: false, appHidden: true)
-        overlay.handleLauncherLayerTransition(normalizedLayer: "launcher")
-        overlay.handleLauncherLayerTransition(normalizedLayer: "base")
-        XCTAssertTrue(apps.isHidden)
-        ActionConfirmationPrompts.present(onBusy: {}, over: overlay) {}
-        defer { ActionConfirmationPrompts.close() }
-        XCTAssertFalse(apps.isHidden)
-        XCTAssertEqual(apps.inFront, "KeyPath")
-        XCTAssertFalse(overlay.isVisible)
     }
 
     func testAPackPageStaysInFront() throws {

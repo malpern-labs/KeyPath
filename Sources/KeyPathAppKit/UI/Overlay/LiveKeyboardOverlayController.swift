@@ -127,8 +127,6 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
     )
     var launcherSession: LauncherSession?
     var appPresence = AppPresence.live
-    /// How many times a KeyPath window came forward, so that an answered question can tell whether one did since.
-    var windowsBroughtForward = 0
     /// Set while the keyboard fades out. It counts as hidden from the start of the fade.
     private var fadeOut: UUID?
 

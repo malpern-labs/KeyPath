@@ -22,23 +22,6 @@ struct LauncherSession {
     var isOver = false
 }
 
-/// An app that is asked to come forward does so a moment later. Until then KeyPath still has the front,
-/// and a question asked in that moment would have no app to go back to.
-struct ComingForward<App: Equatable> {
-    private var asked: (app: App, until: ContinuousClock.Instant)?
-
-    mutating func ask(_ app: App, now: ContinuousClock.Instant = .now) {
-        asked = (app, now + .seconds(1))
-    }
-
-    /// The other app in front, or about to be. Nil if that is KeyPath.
-    func other(frontmost: App?, own: App, now: ContinuousClock.Instant = .now) -> App? {
-        if let frontmost, frontmost != own { return frontmost }
-        guard let asked, now < asked.until else { return nil }
-        return asked.app
-    }
-}
-
 /// What the launcher needs to know of KeyPath among the other apps, and may change.
 @MainActor
 struct AppPresence {
@@ -47,8 +30,6 @@ struct AppPresence {
     var hide: () -> Void
     var comeForward: () -> Void
     var returnToOtherApp: () -> (@MainActor () -> Void)?
-
-    private static var comingForward = ComingForward<NSRunningApplication>()
 
     static let live = AppPresence(
         isHidden: { NSApp.isHidden },
@@ -59,9 +40,8 @@ struct AppPresence {
             NSApp.activate()
         },
         returnToOtherApp: {
-            guard let app = comingForward.other(frontmost: NSWorkspace.shared.frontmostApplication, own: .current) else { return nil }
+            guard let app = NSWorkspace.shared.frontmostApplication, app != .current else { return nil }
             return {
-                comingForward.ask(app)
                 NSApp.yieldActivation(to: app)
                 app.activate(from: .current)
             }
@@ -114,21 +94,6 @@ extension LiveKeyboardOverlayController {
         endLauncherSession(opensSomething ? .chose : .left)
     }
 
-    /// Brings a question forward. Call what it returns once it is answered: that puts everything back,
-    /// unless another app or KeyPath window has come forward since.
-    func comeForwardForQuestion() -> @MainActor () -> Void {
-        // A launcher that is over, or that opened a window, says nothing about what is in front now.
-        let launcher = launcherSession.flatMap { $0.isOver || $0.frontIsTaken ? nil : $0 }
-        let wasHidden = launcher?.appWasHidden ?? appPresence.isHidden()
-        let back = wasHidden ? appPresence.hide : launcher?.returnToOtherApp ?? appPresence.returnToOtherApp()
-        comeForwardForWindow()
-        let windows = windowsBroughtForward
-        return { [weak self] in
-            guard let self, windowsBroughtForward == windows, appPresence.isInFront() else { return }
-            back?()
-        }
-    }
-
     /// Letting go then hides only the keyboard the launcher showed. It neither hides KeyPath nor
     /// goes back to the other app, which would cover what has just opened.
     func leaveFrontAfterLauncher() {
@@ -137,7 +102,6 @@ extension LiveKeyboardOverlayController {
 
     /// Every KeyPath window that opens comes forward through here.
     func comeForwardForWindow() {
-        windowsBroughtForward += 1
         leaveFrontAfterLauncher()
         appPresence.comeForward()
     }
