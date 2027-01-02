@@ -59,7 +59,7 @@ extension StatusSettingsTabView {
         if kanataManager.isPausedByMacOS { return .disabled }
 
         guard let context = systemContext, permissionSnapshot != nil else { return .checking }
-        if kanataManager.isStarting, !context.services.kanataRunning { return .checking }
+        if kanataManager.isStarting(checkedAt: context.timestamp), !context.services.kanataRunning { return .checking }
 
         let hasBlockingIssues = wizardIssues.contains { $0.severity == .critical || $0.severity == .error }
         if hasBlockingIssues {
@@ -116,7 +116,7 @@ extension StatusSettingsTabView {
         if kanataManager.isPausedByMacOS { return String(localized: "Paused by macOS") }
         guard let context = systemContext else { return String(localized: "Checking status…") }
         if !context.services.kanataRunning {
-            if kanataManager.isStarting { return String(localized: "Starting…") }
+            if kanataManager.isStarting(checkedAt: context.timestamp) { return String(localized: "Starting…") }
             if startIsRefused { return String(localized: "Remapping Can’t Start") }
             return kanataServiceStatus
         }
@@ -219,7 +219,7 @@ extension StatusSettingsTabView {
             )
         }
 
-        if kanataManager.isStarting {
+        if kanataManager.isStarting(checkedAt: context.timestamp) {
             return StatusDetail(
                 title: String(localized: "Keyboard remapping"),
                 message: String(localized: "Starting…"),

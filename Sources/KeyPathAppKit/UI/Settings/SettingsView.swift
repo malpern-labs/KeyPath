@@ -419,7 +419,9 @@ struct StatusSettingsTabView: View {
         let controller = MainAppStateController.shared
 
         // No check yet is not the same as nothing running. A refused start has no check either, and says why.
-        let context = controller.lastValidatedSystemContext ?? (startIsRefused ? .empty : nil)
+        // Ask the lifecycle: `startIsRefused` also looks at the context that this replaces.
+        let isRefused = controller.serviceLifecycle?.knownStartRefusal != nil
+        let context = controller.lastValidatedSystemContext ?? (isRefused ? .empty : nil)
         let duplicates = duplicateAppCopies
 
         permissionSnapshot = context?.permissions

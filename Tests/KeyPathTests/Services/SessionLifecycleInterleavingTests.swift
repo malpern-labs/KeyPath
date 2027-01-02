@@ -198,16 +198,45 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
             XCTAssertEqual(status, .starting)
             return true
         }
+        let before = Date()
         coordinator.testSessionStart = { _ in await note("launch"); return true }
         _ = await coordinator.restartKanata()
         XCTAssertEqual(steps, ["prepare", "stop", "launch"])
         XCTAssertFalse(coordinator.isBringingRemappingOn)
+        XCTAssertFalse(coordinator.cameOn(after: before), "a worker that says nothing is not on")
+        coordinator.testSessionCurrentReport = { Self.report(.running, tapActive: true) }
+        XCTAssertTrue(coordinator.cameOn(after: before), "the check is behind")
+        XCTAssertFalse(coordinator.cameOn(after: .distantFuture), "a later check that finds a fault is right")
+        coordinator.testSessionCurrentReport = nil
 
         coordinator.testSessionStop = { [self] in
             XCTAssertFalse(coordinator.isBringingRemappingOn, "a stop is not a restart")
             return true
         }
         _ = await coordinator.turnOff(reason: "person")
+    }
+
+    /// Stop says so at once, though the step that it interrupts has yet to return.
+    func testStopEndsARestartThatIsStillStoppingTheOldWorker() async {
+        let stopping = Pause()
+        coordinator.testSessionStart = { _ in true }
+        coordinator.testSessionStop = { await stopping.suspend(); return true }
+        let restart = Task { @MainActor in await coordinator.restartKanata() }
+        await stopping.waitUntilEntered()
+        XCTAssertTrue(coordinator.isBringingRemappingOn)
+        let off = await nextRequest { [self] in await coordinator.turnOff(reason: "person") }
+        XCTAssertFalse(coordinator.isBringingRemappingOn)
+        let status = await coordinator.currentRuntimeStatus()
+        XCTAssertEqual(status, .stopped)
+        stopping.release()
+        _ = await completion(of: restart, fallback: false)
+        _ = await completion(of: off, fallback: false)
+        XCTAssertFalse(coordinator.sessionWantsRunning)
+    }
+
+    private static func report(_ state: SessionRuntimeReport.State, tapActive: Bool = false) -> SessionRuntimeReport {
+        .init(nonce: "n", pid: 1, uid: 501, state: state, accessibility: true, effectiveInputAccess: true,
+              tapActive: tapActive, inputCount: 0, outputCount: 0, timestamp: Date())
     }
 
     /// The engine died without a word: remapping comes back, and setup stays closed while it does.
@@ -243,16 +272,12 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
     }
 
     func testOnlyAWorkerThatSaidNothingCrashed() {
-        func report(_ state: SessionRuntimeReport.State) -> SessionRuntimeReport {
-            .init(nonce: "n", pid: 1, uid: 501, state: state, accessibility: true, effectiveInputAccess: true,
-                  tapActive: false, inputCount: 0, outputCount: 0, timestamp: Date())
-        }
         XCTAssertTrue(ServiceLifecycleCoordinator.diedWithoutAReason(nil))
         for state in [SessionRuntimeReport.State.running, .starting] {
-            XCTAssertTrue(ServiceLifecycleCoordinator.diedWithoutAReason(report(state)))
+            XCTAssertTrue(ServiceLifecycleCoordinator.diedWithoutAReason(Self.report(state)))
         }
         for state in [SessionRuntimeReport.State.stopped, .failed, .secureInput] {
-            XCTAssertFalse(ServiceLifecycleCoordinator.diedWithoutAReason(report(state)), "\(state) says why")
+            XCTAssertFalse(ServiceLifecycleCoordinator.diedWithoutAReason(Self.report(state)), "\(state) says why")
         }
     }
 
@@ -401,7 +426,7 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
                 default: break
                 }
                 // Whoever paused before this does not turn it back on underneath it.
-                await coordinator.resumeAfterCapsSelectionChange()
+                await coordinator.testResumeAfterCapsSelectionChange()
                 await Task { @MainActor in }.value
                 XCTAssertEqual(starts, [], "\(pause), \(before), \(during): still paused")
                 coordinator.setPause(pause, active: false)
@@ -528,7 +553,7 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
             XCTAssertFalse(coordinator.sessionWantsRunning)
             if capsChange {
                 _ = await coordinator.changeCapsSelection(verify: {}, commit: {})
-                await coordinator.resumeAfterCapsSelectionChange()
+                await coordinator.testResumeAfterCapsSelectionChange()
             } else {
                 HomeRowPause.live(coordinator).giveUp()
                 await coordinator.sessionSupervisionTask?.value
@@ -571,7 +596,11 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
             }
             var waits: [Duration] = []
             var failures = 7
-            coordinator.testSessionCleanupWait = { waits.append($0) }
+            coordinator.testSessionCleanupWait = {
+                // It may never succeed, so it is "on its way" only for the first few tries.
+                XCTAssertEqual(coordinator.sessionCleanupIsLate, waits.count >= 3)
+                waits.append($0)
+            }
             coordinator.testSessionCapsRecovery = {
                 failures -= 1
                 if failures >= 0 { throw SessionCapsHIDUtilTransport.Refusal.commandFailed }

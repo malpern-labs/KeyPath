@@ -208,6 +208,10 @@ final class ServiceLifecycleCoordinator {
         }
     }
 
+    @ObservationIgnored private var remappingOnSince: Date?
+    /// The cleanup after a worker has failed often enough that it may never succeed. It still goes on.
+    var sessionCleanupIsLate = false
+
     /// A completed recovery refusal survives absence of a worker report.
     var sessionRecoveryRefusal: String?
 
@@ -423,10 +427,16 @@ final class ServiceLifecycleCoordinator {
     /// `changeCapsSelection` stops the runtime to release the Caps lease. Start it
     /// again if it is still wanted, whether the change committed or was refused,
     /// so remapping is never left off by a settings change.
-    func resumeAfterCapsSelectionChange() async {
+    private func resumeAfterCapsSelectionChange() async {
         guard pauses.remove(.capsChange) != nil, sessionWantsRunning else { return }
         await startKanata(reason: "Caps Lock setup changed")
     }
+
+    #if DEBUG
+        func testResumeAfterCapsSelectionChange() async {
+            await resumeAfterCapsSelectionChange()
+        }
+    #endif
 
     private func commitCapsSelection(generation: UInt64, commit: @MainActor () throws -> Void) throws -> Bool {
         guard generation == sessionIntentGeneration, !startsSuppressed, !Task.isCancelled else { return false }
@@ -697,11 +707,16 @@ final class ServiceLifecycleCoordinator {
                     _ = await stopSessionAdmitted(reason: "Superseded start")
                     return false
                 }
-                if result { await invalidatePermissionsForNewSessionRuntime() }
+                if result {
+                    remappingOnSince = Date()
+                    await invalidatePermissionsForNewSessionRuntime()
+                }
                 return result
             }
         #endif
-        return await startSessionRuntime(reason: reason, generation: generation)
+        let started = await startSessionRuntime(reason: reason, generation: generation)
+        if started { remappingOnSince = Date() }
+        return started
     }
 
     func stopSessionAdmitted(reason: String) async -> Bool {
@@ -733,9 +748,12 @@ final class ServiceLifecycleCoordinator {
     /// old worker, putting Caps Lock back, or waiting. The one answer for every screen, so that no step
     /// of a restart looks like remapping that stopped.
     var isBringingRemappingOn: Bool {
-        if isStartingKanata || isRecoveringFromSystemWake { return true }
+        if isRecoveringFromSystemWake { return true }
+        // Stop ends this at once, though the step it interrupts may take a while to return. So does a
+        // cleanup that keeps failing: it goes on trying, but may never succeed.
         guard sessionWantsRunning, recoveryRefusalForStartup == nil else { return false }
-        return bringingOn == sessionIntentGeneration || sessionCleanupTask != nil
+        return isStartingKanata || bringingOn == sessionIntentGeneration
+            || (sessionCleanupTask != nil && !sessionCleanupIsLate)
     }
 
     func whileBringingOn<Result>(_ generation: UInt64, _ work: () async -> Result) async -> Result {
@@ -747,8 +765,14 @@ final class ServiceLifecycleCoordinator {
     }
 
     /// A worker that is running and has the keyboard, by its own report.
-    var isRemappingOn: Bool {
+    private var isRemappingOn: Bool {
         Self.isRunning(currentSessionReport())
+    }
+
+    /// A check made before this worker was on can't know about it. A later one that finds a fault is right.
+    func cameOn(after check: Date) -> Bool {
+        guard let remappingOnSince, check < remappingOnSince else { return false }
+        return isRemappingOn
     }
 
     /// Remapping is on, or KeyPath is turning it on by itself, so setup has nothing to do.
@@ -763,7 +787,7 @@ final class ServiceLifecycleCoordinator {
     // MARK: - Runtime Status
 
     func currentRuntimeStatus() async -> RuntimeStatus {
-        if isStartingKanata { return .starting }
+        if isStartingKanata, sessionWantsRunning { return .starting }
         guard let report = currentSessionReport() else {
             if let refusal = sessionRecoveryRefusal { return .failed(reason: refusal) }
             if let refusal = sessionConfigurationRefusal { return .failed(reason: refusal) }

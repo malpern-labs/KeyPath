@@ -50,10 +50,10 @@ class KanataViewModel {
         manager.serviceLifecycleCoordinator.isTurnedOff
     }
 
-    /// For a screen whose last check says that nothing runs. Remapping is on its way, or it is on already
-    /// and the check is behind.
-    var isStarting: Bool {
-        manager.serviceLifecycleCoordinator.isBringingRemappingOn || manager.serviceLifecycleCoordinator.isRemappingOn
+    /// For a screen whose last check says that nothing runs. Remapping is on its way, or it came on after that check.
+    func isStarting(checkedAt check: Date) -> Bool {
+        let lifecycle = manager.serviceLifecycleCoordinator
+        return lifecycle.isBringingRemappingOn || lifecycle.cameOn(after: check)
     }
 
     /// Emergency stop state

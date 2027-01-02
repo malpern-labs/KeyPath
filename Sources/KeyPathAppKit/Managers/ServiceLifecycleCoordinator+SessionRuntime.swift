@@ -385,18 +385,27 @@ extension ServiceLifecycleCoordinator {
     private func scheduleSessionCleanup(_ application: NSRunningApplication, nonce: String?) {
         guard sessionCleanupTask == nil, let nonce else { return }
         let pid = application.processIdentifier
+        sessionCleanupIsLate = false
         sessionCleanupTask = Task.detached { [weak self] in
             // What cannot be put right soon may never be. Start, Stop and Quit wait while this tries.
             var delay = Duration.seconds(2)
+            var tries = 0
             while !Task.isCancelled {
                 await self?.waitForSessionCleanup(delay)
                 guard !Task.isCancelled else { return }
                 if await self?.sessionCleanupTick(nonce: nonce, pid: pid) != true { break }
                 delay = min(delay * 2, .seconds(60))
+                tries += 1
+                if tries == 3 { await self?.sayCleanupIsLate() }
             }
             // Practice may have been waiting for this stop; nobody else would end its pause.
             await self?.endPracticePause()
         }
+    }
+
+    private func sayCleanupIsLate() {
+        sessionCleanupIsLate = true
+        notifyStateChanged()
     }
 
     private func waitForSessionCleanup(_ delay: Duration) async {

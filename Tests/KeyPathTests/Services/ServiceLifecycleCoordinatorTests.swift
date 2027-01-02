@@ -176,7 +176,7 @@ final class ServiceLifecycleCoordinatorTests: KeyPathTestCase {
         for verify in [{}, { throw SessionCapsRuntimeSupport.Refusal.selection }] as [@Sendable () async throws -> Void] {
             _ = await coordinator.changeCapsSelection(verify: verify, commit: {})
             XCTAssertFalse(coordinator.sessionWantsRunning, "The change releases the Caps lease first")
-            await coordinator.resumeAfterCapsSelectionChange()
+            await coordinator.testResumeAfterCapsSelectionChange()
             XCTAssertTrue(coordinator.sessionWantsRunning, "Committed or refused, remapping comes back")
         }
         XCTAssertEqual(launches, launchesBefore + 2)
@@ -184,7 +184,7 @@ final class ServiceLifecycleCoordinatorTests: KeyPathTestCase {
         // A runtime that was stopped stays stopped.
         _ = await coordinator.stopKanata(reason: "Test")
         _ = await coordinator.changeCapsSelection(verify: {}, commit: {})
-        await coordinator.resumeAfterCapsSelectionChange()
+        await coordinator.testResumeAfterCapsSelectionChange()
         XCTAssertFalse(coordinator.sessionWantsRunning)
 
         // So does one that the person turned off while the change was being made.
@@ -197,7 +197,7 @@ final class ServiceLifecycleCoordinatorTests: KeyPathTestCase {
             await Task { @MainActor in }.value
         }, commit: {})
         _ = await turnedOff?.value
-        await coordinator.resumeAfterCapsSelectionChange()
+        await coordinator.testResumeAfterCapsSelectionChange()
         XCTAssertFalse(coordinator.sessionWantsRunning)
     }
 
@@ -697,14 +697,6 @@ final class ServiceLifecycleCoordinatorTests: KeyPathTestCase {
 
     // MARK: - Runtime Status
 
-    func testRuntimeStatusReportsStartingDuringStart() async {
-        coordinator.isStartingKanata = true
-
-        let status = await coordinator.currentRuntimeStatus()
-
-        XCTAssertEqual(status, .starting)
-    }
-
     func testRuntimeStatusReportsStoppedWhenDaemonNotRunning() async {
         // In test env, daemon is not running
         let status = await coordinator.currentRuntimeStatus()
@@ -715,14 +707,6 @@ final class ServiceLifecycleCoordinatorTests: KeyPathTestCase {
     }
 
     // MARK: - Startup Window
-
-    func testTransientStartupWindowDuringStart() async {
-        coordinator.isStartingKanata = true
-
-        let inWindow = await coordinator.isInTransientRuntimeStartupWindow()
-
-        XCTAssertTrue(inWindow, "Should be in startup window while start is in progress")
-    }
 
     func testCompletedPermissionRefusalExposesStoppedStateUntilExplicitRetry() async {
         coordinator.testSessionConfigurationValidation = { .valid }
