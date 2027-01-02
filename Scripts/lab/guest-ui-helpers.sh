@@ -22,3 +22,18 @@ lg() { grep -E "ActionDispatcher" ~/Library/Logs/KeyPath/keypath-debug.log | tai
 pw() { for w in $(dids); do $PB dialog list --window-id $w --json 2>&1 | /usr/bin/grep -q '"Always Allow"' && echo $w; done | head -1; }
 prompts() { [ -n "$(pw)" ] && echo 1 || echo 0; }
 dlg() { w=$(pw); [ -z "$w" ] && { echo "no prompt"; return; }; $PB dialog click --button "$1" --window-id $w 2>&1 | tail -1 | cut -c1-120; sleep 2; }
+# Anything on the screen, by identifier or by its whole label: the on-screen keyboard, its panel, menus and questions, which
+# `clickid` can't see. A container can carry the same name as the button inside it, so the smallest match is the one meant.
+screen_center() {
+    $PB see --mode screen --json 2>/dev/null | /usr/bin/jq -r --arg n "$1" '[.data.ui_elements[] | select(.identifier == $n or .label == $n)]
+        | sort_by(.bounds.width * .bounds.height) | .[0] // empty | .bounds | "\(.x + .width / 2 | floor),\(.y + .height / 2 | floor)"'
+}
+# press <name> [seconds to wait afterwards]. Waits a few seconds for it to appear, and fails if it never does.
+press() {
+    local where i
+    for i in 1 2 3 4 5; do where=$(screen_center "$1"); [ -n "$where" ] && break; sleep 1; done
+    [ -n "$where" ] || { echo "NOT ON SCREEN: $1"; return 1; }
+    $PB click --at "$where" --global --foreground 2>&1 | grep -iE 'error|fail'
+    echo "pressed $1 at $where"; sleep "${2:-2}"
+}
+on_screen() { $PB see --mode screen --json 2>/dev/null | /usr/bin/jq -r '.data.ui_elements[] | [.identifier, .label] | map(select(. != null and . != "")) | unique | join(" | ")' | grep -iE "${1:-.}" | sort -u; }

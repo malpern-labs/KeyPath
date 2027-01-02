@@ -1,0 +1,201 @@
+#!/bin/bash
+# Try a KeyPath build in a clean virtual Mac. Run on the Mini as malpern.
+#
+#   trial all --zip NEW.zip --commit SHA [--from OLD.zip]   the whole trial, then clean up
+#
+# Or a step at a time, which is how to look at one change in the real app:
+#   trial start --zip X.zip --commit SHA   make the Mac, install, allow KeyPath, start remapping
+#   trial fill                             add rules, layers, packs and app rules
+#   trial facts LABEL                      note the saved files and what is on
+#   trial type LABEL                       press the same keys every time and note what apps receive
+#   trial do FILE [SECONDS]                run a script inside it; `snap NAME` takes a picture and `press NAME` clicks
+#                                          anything on the screen by name. trial.d/ has quit, update and uninstall
+#   trial upgrade NEW.zip                  replace the app, as dragging a new copy would
+#   trial restart                          restart the Mac; KeyPath must start by itself (run `do trial.d/login.sh` first)
+#   trial compare A B                      fail if the facts or typing of two labels differ
+#   trial end                              destroy the Mac and check it is gone
+#
+# Results go to $KEYPATH_TRIAL_DIR (default ~/.local/state/keypath-trial/current).
+# Not covered: real sleep (the virtual Mac refuses it), Caps Lock, a USB keyboard. `do trial.d/update.sh` tries the
+# updater, with a build numbered below the public version.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+dir=${KEYPATH_TRIAL_DIR:-$HOME/.local/state/keypath-trial/current}
+leases=${KEYPATH_TRIAL_LEASES:-"/Volumes/KeyPath Lab/CrabBox/KeyPathInstallerLab/leases"}
+rig=${VM_LAB_RIG:-$HOME/local-code/vm-lab-prepared/rig}
+mkdir -p "$dir"
+
+say() { printf '%s  %s\n' "$(date +%T)" "$*"; }
+die() { say "FAILED: $*" >&2; exit 1; }
+vm() { "${KEYPATH_TRIAL_LAB:-$HOME/.local/bin/vm-lab}" --host malpern@localhost keypath "$@" </dev/null; }
+
+# The one clean-up, however the command ends. A step says what it opened; it never sets a trap of its own, which would
+# replace this one and leave a virtual Mac behind.
+server="" ends_mac=0
+clean_up() {
+    local code=$?
+    stop_server
+    if [ "$ends_mac" = 1 ]; then ends_mac=0; step_end || code=1; fi
+    exit "$code"
+}
+stop_server() { [ -z "$server" ] || { kill "$server" 2>/dev/null || true; wait "$server" 2>/dev/null || true; server=""; }; }
+trap clean_up EXIT
+
+lease() { cat "$dir/lease" 2>/dev/null || die "no virtual Mac; run: trial start"; }
+fact() { awk -F'\t' -v k="$1" '$1==k{v=$2} END{print v}' "$leases/$(lease)/manifest.tsv"; }
+
+# Run a script file inside the Mac, with a time limit, and print only what it printed.
+# The script's own exit code comes back, so a failure inside is a failure here.
+guest() {
+    local file=$1 limit=${2:-60} out="$dir/.out"
+    vm run "$(lease)" -- /bin/bash -c "echo $(base64 <"$file" | tr -d '\n') | base64 -d >/tmp/trial.sh; echo TRIAL-BEGIN; perl -e 'alarm shift; exec @ARGV' $limit /bin/bash /tmp/trial.sh; echo TRIAL-END \$?" >"$out" 2>&1 || true
+    grep -q '^TRIAL-END ' "$out" || { tail -5 "$out" >&2; return 1; }
+    sed -n '/^TRIAL-BEGIN$/,/^TRIAL-END /p' "$out" | sed '1d;$d'
+    return "$(sed -n 's/^TRIAL-END //p' "$out" | tail -1)"
+}
+guest_text() { printf '%s\n' "$1" >"$dir/.text.sh"; guest "$dir/.text.sh" "${2:-60}"; }
+
+# Run FILE with the UI helpers loaded and bring its pictures back to $dir/NAME/.
+step_do() {
+    local file=$1 limit=${2:-90} name code=0
+    [ -f "$file" ] || die "no such file: $file"
+    name=$(basename "$file" .sh)
+    { cat "$here/guest-ui-helpers.sh" "$here/trial.d/pictures.sh" "$file"; printf '\nsend_pictures\nexit "${failed:-0}"\n'; } >"$dir/.do.sh"
+    guest "$dir/.do.sh" "$limit" >"$dir/.do.out" || code=$?
+    sed '/^TRIAL-PICTURES$/,$d' "$dir/.do.out"
+    rm -rf "${dir:?}/$name"; mkdir -p "$dir/$name"
+    if grep -q '^TRIAL-PICTURES$' "$dir/.do.out"; then
+        sed '1,/^TRIAL-PICTURES$/d' "$dir/.do.out" | base64 -d | tar xf - -C "$dir/$name"
+        say "pictures: $dir/$name"
+    fi
+    return "$code"
+}
+
+state() { guest_text '/Applications/KeyPath.app/Contents/MacOS/keypath-cli service status | grep -oE "\"state\" : \"[a-z]*\"" | cut -d\" -f4' 30; }
+wait_running() { local i; for i in 1 2 3 4 5 6; do [ "$(state)" = running ] && return 0; sleep 5; done; return 1; }
+
+step_start() {
+    local zip="" commit="" i
+    while [ $# -gt 0 ]; do case $1 in --zip) zip=$2 ;; --commit) commit=$2 ;; *) die "unknown: $1" ;; esac; shift 2; done
+    [ -f "$zip" ] && [[ $commit =~ ^[0-9a-f]{40}$ ]] || die "start needs --zip FILE and --commit with the full SHA"
+    [ ! -e "$dir/lease" ] || die "a trial is already open ($(cat "$dir/lease")); run: trial end"
+    rm -rf "${dir:?}"/*
+    say "making a clean Mac (a few minutes)"
+    # A create that fails can still have made one, so note the lease before judging it.
+    local made=0
+    vm create --macos 27 --lane unmanaged-ui --commit "$commit" --installer "$zip" --desktop --standard-desktop-base --ttl 2h >"$dir/create.log" 2>&1 || made=$?
+    grep -oE 'cbx_[0-9a-f]{12}' "$dir/create.log" | tail -1 >"$dir/lease" || rm -f "$dir/lease"
+    [ "$made" = 0 ] && [ -s "$dir/lease" ] || { tail -5 "$dir/create.log"; die "no Mac was made; run: trial end"; }
+    vm install-app "$(lease)" >"$dir/install.log" 2>&1 || { tail -5 "$dir/install.log"; die "install"; }
+    say "installed in $(lease); allowing KeyPath"
+    step_do "$here/trial.d/welcome.sh" 60 >/dev/null
+    # The lab can report failure after the permission was given, so ask KeyPath instead.
+    for i in 1 2 3 4; do
+        vm grant-override "$(lease)" --app KeyPath >"$dir/grant.log" 2>&1 || true
+        guest_text 'pkill -9 -x "System Settings"; sleep 4' 20 || true
+        [ "$(state)" = running ] && { say "remapping is running"; return; }
+    done
+    die "KeyPath never started remapping; see $dir/grant.log"
+}
+
+step_facts() { guest "$here/trial.d/facts.sh" 40 >"$dir/facts-$1.txt" || die "facts"; cat "$dir/facts-$1.txt"; }
+
+step_type() {
+    local label=$1 seq n=0 raw
+    : >"$dir/typed-$label.txt"
+    # Taps of Q, E, W; J held with L; then the / . M keys with pauses between.
+    for seq in d24,w30,u24,w300,d25,w30,u25,w300,d26,w30,u26 d38,w30,d32,w150,u32,w40,u38 d42,w30,u42,w400,d43,w30,u43,w300,d46,w30,u46; do
+        n=$((n + 1)); raw="$dir/.keys-$n"
+        bash "$rig/capture-key-sequence.sh" "$(lease)" "$seq" >"$raw" 2>&1 || { tail -3 "$raw"; die "sending keys"; }
+        # Times and window numbers differ each run; the keys must not.
+        { echo "sequence $n"; grep -E '^(down|up|flags)' "$raw" | awk '{print $1,$2,$3}'; } >>"$dir/typed-$label.txt"
+    done
+    [ "$(wc -l <"$dir/typed-$label.txt")" -gt 6 ] || die "the window saw no keys"
+    tr '\n' ';' <"$dir/typed-$label.txt"; echo
+}
+
+step_upgrade() {
+    local zip=$1 sum
+    [ -f "$zip" ] || die "no such file: $zip"
+    sum=$(shasum -a 256 "$zip" | cut -d' ' -f1)
+    rm -rf "$dir/.serve"; mkdir "$dir/.serve"; cp "$zip" "$dir/.serve/new.zip"
+    python3 -m http.server 8765 --bind 10.211.55.2 --directory "$dir/.serve" >/dev/null 2>&1 & server=$!
+    sleep 1
+    { echo "sum=$sum"; cat "$here/trial.d/upgrade.sh"; } >"$dir/.up.sh"
+    guest "$dir/.up.sh" 120 || die "upgrade"
+    stop_server
+    wait_running || die "remapping did not start after the upgrade"
+    say "upgraded; remapping is running"
+}
+
+step_restart() {
+    local i before after=""
+    before=$(guest_text 'sysctl -n kern.boottime')
+    # The first root command after a pause can be lost, so prove the way in works, and order the restart twice if need be.
+    for i in 1 2 3; do
+        vm guest-root "$(lease)" -- /usr/bin/true >/dev/null 2>&1 || true
+        vm guest-root "$(lease)" -- /bin/sh -c 'true; /sbin/shutdown -r now' >"$dir/restart.log" 2>&1 || true
+        sleep 8
+        # Still answering with the same start time: the order was lost.
+        after=$(guest_text 'sysctl -n kern.boottime' 10 2>/dev/null) || break
+        [ "$after" = "$before" ] || break
+    done
+    [ "$after" != "$before" ] || die "it would not restart; see $dir/restart.log"
+    for i in $(seq 1 30); do
+        after=$(guest_text 'sysctl -n kern.boottime' 10 2>/dev/null) && [ "$after" != "$before" ] && break
+        after=""; sleep 4
+    done
+    [ -n "$after" ] || die "it did not come back after the restart"
+    wait_running || die "KeyPath did not start by itself after the restart"
+    say "restarted; KeyPath started by itself"
+}
+
+step_compare() {
+    local kind bad=0
+    for kind in facts typed; do
+        [ -s "$dir/$kind-$1.txt" ] && [ -s "$dir/$kind-$2.txt" ] || die "no $kind for $1 or $2"
+        # An upgrade may write the config differently on purpose, so show that line but don't fail on it.
+        if diff <(grep -vE '^(version|config) ' "$dir/$kind-$1.txt") <(grep -vE '^(version|config) ' "$dir/$kind-$2.txt"); then say "$kind: the same in $1 and $2"
+        else say "$kind: DIFFERENT in $1 and $2"; bad=1; fi
+    done
+    diff <(grep '^config ' "$dir/facts-$1.txt") <(grep '^config ' "$dir/facts-$2.txt") >/dev/null || say "note: keypath.kbd was written differently"
+    return "$bad"
+}
+
+step_end() {
+    local id; [ -s "$dir/lease" ] || { rm -f "$dir/lease"; say "nothing to end"; return; }
+    id=$(lease)
+    vm destroy "$id" >"$dir/destroy.log" 2>&1 || true
+    [ "$(fact cleanup_result)" = 0 ] || die "$id may still exist; see $dir/destroy.log"
+    rm -f "$dir/lease"; say "destroyed $id; cleanup checked"
+}
+
+step_all() {
+    local zip="" commit="" from="" last=new
+    while [ $# -gt 0 ]; do case $1 in --zip) zip=$2 ;; --commit) commit=$2 ;; --from) from=$2 ;; *) die "unknown: $1" ;; esac; shift 2; done
+    [ ! -e "$dir/lease" ] || die "a trial is already open ($(cat "$dir/lease")); run: trial end"
+    # From here on the Mac is never left behind, also when making it fails halfway.
+    ends_mac=1
+    step_start --zip "${from:-$zip}" --commit "$commit"
+    guest "$here/trial.d/fill.sh" 85 || die "fill"
+    [ -n "$from" ] && last=old
+    step_facts "$last"; step_type "$last"
+    if [ -n "$from" ]; then
+        step_upgrade "$zip"
+        step_facts new; step_type new; step_compare old new || die "the upgrade changed the setup"
+    fi
+    step_do "$here/trial.d/quit.sh" 80 || die "quit"
+    step_do "$here/trial.d/login.sh" 60 || die "launch at login"
+    step_restart
+    step_facts restarted; step_type restarted
+    step_compare new restarted || die "quitting or the restart changed the setup"
+    step_do "$here/trial.d/uninstall.sh" 100 || die "uninstall"
+    say "PASSED"
+}
+
+cmd=${1:-}; [ $# -gt 0 ] && shift
+case $cmd in
+    start | facts | type | do | upgrade | restart | compare | end | all) "step_$cmd" "$@" ;;
+    fill) guest "$here/trial.d/fill.sh" 85 ;;
+    *) sed -n '2,/^set -/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 64 ;;
+esac

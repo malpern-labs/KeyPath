@@ -6624,7 +6624,14 @@
       }
     },
     "Another key or layer is selected now, so nothing changed. Choose the app again." : {
-
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別のキーまたはレイヤーが選択されているため、何も変更されませんでした。アプリを選び直してください。"
+          }
+        }
+      }
     },
     "Another rule" : {
       "localizations" : {
@@ -8588,7 +8595,14 @@
       }
     },
     "Caps Lock couldn’t be put back" : {
-
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Caps Lockを元に戻せませんでした"
+          }
+        }
+      }
     },
     "Caps Lock is already mapped to %@ on this keyboard. macOS does not identify which app set the mapping. Turn off the existing mapping to use Caps Lock rules in KeyPath." : {
       "localizations" : {
@@ -19651,7 +19665,14 @@
       }
     },
     "If you quit now, Caps Lock may not work until you restart your Mac." : {
-
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今終了すると、Macを再起動するまでCaps Lockが機能しないことがあります。"
+          }
+        }
+      }
     },
     "Ignored for this app" : {
       "localizations" : {
@@ -21612,7 +21633,14 @@
 
     },
     "Keep KeyPath Open" : {
-
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KeyPathを終了しない"
+          }
+        }
+      }
     },
     "Keep Mine" : {
       "extractionState" : "stale",
@@ -22413,7 +22441,14 @@
       }
     },
     "KeyPath - Remapping Can’t Start" : {
-
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KeyPath - リマッピングを開始できません"
+          }
+        }
+      }
     },
     "KeyPath - Running" : {
       "localizations" : {
@@ -22627,13 +22662,34 @@
       }
     },
     "KeyPath couldn’t put Caps Lock back to normal. Restart your Mac to fix it." : {
-
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Caps Lockを元に戻せませんでした。Macを再起動すると直ります。"
+          }
+        }
+      }
     },
     "KeyPath couldn’t put your keyboard back to normal" : {
-
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーボードを元の状態に戻せませんでした"
+          }
+        }
+      }
     },
     "KeyPath couldn’t put your keyboard back to normal, so the update is waiting. Restart your Mac, then choose Check for Updates." : {
-
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーボードを元の状態に戻せなかったため、アップデートは保留中です。Macを再起動してから、「アップデートを確認」を選択してください。"
+          }
+        }
+      }
     },
     "KeyPath couldn't read a keypath:// link from another app." : {
       "localizations" : {
@@ -29109,10 +29165,24 @@
       }
     },
     "Other rules needed" : {
-
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ほかのルールが必要です"
+          }
+        }
+      }
     },
     "Other rules use this" : {
-
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ほかのルールがこれを使用しています"
+          }
+        }
+      }
     },
     "other-key-up" : {
       "localizations" : {
@@ -31344,7 +31414,14 @@
       }
     },
     "Quit Anyway" : {
-
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このまま終了"
+          }
+        }
+      }
     },
     "Quit Karabiner-Elements or disable its key remapping" : {
       "extractionState" : "stale",
@@ -32004,7 +32081,14 @@
       }
     },
     "Remapping Can’t Start" : {
-
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リマッピングを開始できません"
+          }
+        }
+      }
     },
     "Remapping comes back when every key is up." : {
 
@@ -33068,7 +33152,14 @@
       }
     },
     "Restart your Mac." : {
-
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macを再起動してください。"
+          }
+        }
+      }
     },
     "Restarting KeyPath runtime…" : {
       "localizations" : {
@@ -34828,7 +34919,14 @@
       }
     },
     "See Why…" : {
-
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "理由を表示…"
+          }
+        }
+      }
     },
     "select" : {
       "localizations" : {
