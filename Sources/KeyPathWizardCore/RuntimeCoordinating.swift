@@ -53,3 +53,11 @@ public protocol RuntimeCoordinating: AnyObject, Sendable {
 
     var lastError: String? { get }
 }
+
+public extension RuntimeCoordinating {
+    /// Starts remapping for setup. Closing the window, or a time limit, stops waiting for the start and
+    /// doesn't cancel it: a cancelled start ends with a stop, so remapping stayed off.
+    func startKanataFromSetup(reason: String) async -> Bool {
+        await Task { await startKanata(reason: reason) }.value
+    }
+}

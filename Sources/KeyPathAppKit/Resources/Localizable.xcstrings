@@ -3932,6 +3932,7 @@
       }
     },
     "⚠️ Service restart in progress - check wizard for status" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -22262,6 +22263,7 @@
       }
     },
     "Keyboard service restarted - %@ permissions active!" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {

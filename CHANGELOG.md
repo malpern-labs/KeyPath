@@ -19,6 +19,8 @@ Versioning once public release tags are established.
 - **KeyPath no longer cancels a restart or log-out** when an update is waiting and it couldn't put your keyboard back to normal.
 - **KeyPath says what to do when remapping can't start.** If your rules can't be used, or Caps Lock couldn't be put
   back, it opens Settings at Status instead of setup, which couldn't help.
+- **Closing setup no longer leaves remapping off.** Pressing Escape while setup was starting KeyPath cancelled the start,
+  and so did a fix that took longer than 12 seconds.
 
 ## [1.8.1]
 
