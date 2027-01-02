@@ -40,6 +40,8 @@ final class ServiceLifecycleCoordinator {
     var sessionTerminationGuard: SessionCapsMappingLease.TerminationGuard?
     var notedBursts = 0
     var tapRecoveryBudget = TapRecoveryBudget()
+    /// When the running worker's report was first found late; nil while it is on time.
+    var sessionLateSince: ContinuousClock.Instant?
     var sessionWakeRecoveryRevision: UInt64 = 0
     var sessionWakeRecovery: (generation: UInt64, id: UUID)?
     var isRecoveringFromSystemWake: Bool {

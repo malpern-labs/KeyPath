@@ -467,6 +467,73 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
         XCTAssertEqual(probes, stop ? 1 : 2)
     }
 
+    /// On January 1, 2027 one late report left remapping off for over three hours.
+    func testALateWorkerIsGivenTimeThenRestarted() async {
+        let (starts, errors) = await exerciseLateWorker()
+        XCTAssertEqual(starts, ["Manual start", "heartbeat-lost"])
+        XCTAssertEqual(errors, [])
+    }
+
+    func testStopEndsTheWaitToRestartALateWorker() async {
+        let (starts, errors) = await exerciseLateWorker(justRestarted: true, stopWhileWaiting: true)
+        XCTAssertEqual(starts, ["Manual start"])
+        XCTAssertEqual(errors, [])
+    }
+
+    func testALateWorkerThatCannotRestartSaysSo() async {
+        let (starts, errors) = await exerciseLateWorker(restarts: false)
+        XCTAssertEqual(starts.count, 2)
+        XCTAssertEqual(errors.count, 1)
+    }
+
+    func testALateWorkerWithoutAccessSaysSoAndStaysOff() async {
+        let (starts, errors) = await exerciseLateWorker(access: false)
+        XCTAssertEqual(starts, ["Manual start"])
+        XCTAssertTrue(errors.last?.contains("System Settings") == true)
+    }
+
+    func testALateWorkerRestartsWhenTheMacIsTooBusyToReportAccess() async {
+        let (starts, _) = await exerciseLateWorker(access: nil)
+        XCTAssertEqual(starts.count, 2)
+    }
+
+    private func exerciseLateWorker(
+        access: Bool? = true, restarts: Bool = true, justRestarted: Bool = false, stopWhileWaiting: Bool = false
+    ) async -> (starts: [String], errors: [String]) {
+        var starts: [String] = []
+        var errors: [String] = []
+        coordinator.testSessionStart = { starts.append($0); return true }
+        coordinator.testSessionStop = { true }
+        coordinator.testSessionWakeReady = { true }
+        coordinator.testSessionCapsRecovery = {}
+        coordinator.testSessionCapabilityProbe = {
+            access.map { .init(runtimeAccessibility: $0, keyAccess: $0, source: "fixture", timestamp: Date()) }
+        }
+        _ = await coordinator.startKanata()
+        coordinator.testSessionStart = { starts.append($0); return restarts }
+        coordinator.onError = { if let message = $0 { errors.append(message) } }
+        let nonce = UUID().uuidString
+        coordinator.sessionNonce = nonce
+        let generation = coordinator.sessionIntentGeneration
+        let start = ContinuousClock.now
+        var clock = start
+        if justRestarted { coordinator.tapRecoveryBudget.recordAttempt(now: start, nonce: UUID().uuidString) }
+        for seconds in [0, 1, 3] {
+            clock = start + .seconds(seconds)
+            let keepsLooking = await coordinator.handleLateSession(nonce: nonce, generation: generation, now: { clock })
+            XCTAssertTrue(keepsLooking)
+            XCTAssertEqual(coordinator.sessionNonce, nonce, "a worker that is only a little late keeps running")
+        }
+        clock = start + .seconds(5)
+        let keepsLooking = await coordinator.handleLateSession(nonce: nonce, generation: generation, now: { clock }, waitUntil: { deadline in
+            clock = deadline
+            if stopWhileWaiting { _ = await self.coordinator.stopKanata() }
+        })
+        XCTAssertFalse(keepsLooking)
+        XCTAssertNil(coordinator.sessionNonce)
+        return (starts, errors)
+    }
+
     func testCaptureLossWaitsForReadinessAndHonorsStop() async {
         var reasons: [String] = []
         coordinator.testSessionStart = { reasons.append($0); return true }
