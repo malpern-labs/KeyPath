@@ -130,11 +130,9 @@ extension PackDetailView {
         let reported = kanataManager.ruleFailure
         isWorking = true
         do {
-            for conflicting in conflict.conflictingPacks {
-                try await packSwitch.madeRoom(PackInstaller.shared.recordingChange(to: pack.id, manager: manager) { permit in
-                    try await PackInstaller.shared.uninstall(packID: conflicting.id, manager: manager, mutationPermit: permit)
-                })
-            }
+            try await PackInstaller.shared.makeRoom(
+                for: pack.id, turningOff: conflict.conflictingPacks.map(\.id), manager: manager, madeRoom: packSwitch.madeRoom
+            )
             await install()
         } catch {
             await putBack()

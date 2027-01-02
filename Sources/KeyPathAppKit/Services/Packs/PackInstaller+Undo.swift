@@ -65,6 +65,32 @@ extension PackInstaller {
         }
     }
 
+    /// Turn packs off so that `packID` can be turned on. All of them go in one turn: a save between two
+    /// would part them, and Cancel and Undo would bring back only the last. If one refuses, `madeRoom`
+    /// still hears of those that are off.
+    func makeRoom(
+        for packID: String, turningOff packs: [String], manager: RuleCollectionsManager,
+        installedPackTracker: InstalledPackTracker = .shared, madeRoom: (PackChange) -> Void
+    ) async throws {
+        let refused = Refusal()
+        let change = try await recordingChange(to: packID, manager: manager, installedPackTracker: installedPackTracker) { [self] permit in
+            do {
+                for pack in packs {
+                    try await uninstall(packID: pack, manager: manager, installedPackTracker: installedPackTracker, mutationPermit: permit)
+                }
+            } catch {
+                refused.error = error
+            }
+        }
+        madeRoom(change)
+        if let error = refused.error { throw error }
+    }
+
+    @MainActor
+    private final class Refusal {
+        var error: Error?
+    }
+
     /// Put back what a change replaced, in one save. Newer edits win: returns nil, having
     /// changed nothing, when something it would put back was changed since.
     func undo(

@@ -141,12 +141,12 @@ final class PackSwitchTests: XCTestCase {
         XCTAssertEqual(putBack, [both, both])
     }
 
-    /// The one place a page turns a pack off for another, and the two that remember it.
+    /// A page never turns another pack off by itself, and two places remember those that are off.
     func testThePageRecordsEveryPackItTurnsOffToMakeRoom() throws {
         let lines = try LintScanner.matchingLines(under: LintScanner.path("Sources/KeyPathAppKit/UI/Gallery"), patterns: [
             #"\.uninstall\(packID: (?!pack\.id\b|managingPackID\b)"#, #"\.following\("#
         ])
-        XCTAssertEqual(lines.count, 3, "Turning a pack off for another goes through PackSwitch.madeRoom.\n\(lines.joined(separator: "\n"))")
+        XCTAssertEqual(lines.count, 2, "Turning a pack off for another goes through PackInstaller.makeRoom.\n\(lines.joined(separator: "\n"))")
     }
 
     /// Quit did not wait, and the packs that were turned off stayed off.
