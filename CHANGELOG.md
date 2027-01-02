@@ -13,6 +13,12 @@ Fixes for 1.8, and one menu item that never worked is gone.
 
 ### Fixed
 
+- **Remapping comes back by itself.** One late signal from the part that changes your keys, such as
+  on a very busy Mac, turned remapping off until you turned it on again. KeyPath now looks again,
+  then restarts it, up to three times in ten minutes. An update, Quit or Uninstall that stops
+  partway no longer leaves it off, and a restart waits while you hold a key or type a password.
+- **The emergency stop sees the Control key.** Left Control + Space + Escape turns remapping off. It
+  missed Control, and could not work until KeyPath was reopened if you gave it access after launch.
 - **Going to another app ends a key change you started.** The next letter you typed there
   became the new rule, and the app never got it.
 - **`keypath-cli remap h "volume up"` works.** The command accepted it, and then no rule
