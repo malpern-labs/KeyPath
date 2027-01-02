@@ -5,12 +5,13 @@ import XCTest
 /// A question about a script or a link opens over whatever app is in front, and typing stays there.
 @MainActor
 final class FloatingQuestionTests: XCTestCase {
-    private func show(title: String = "Run this script?", message: String = "message", _ onChoice: @escaping (Int) -> Void = { _ in }) -> FloatingQuestion {
+    private func show(title: String = "Run this script?", message: String = "message", at time: ContinuousClock.Instant = .now, _ onChoice: @escaping (Int) -> Void = { _ in }) -> FloatingQuestion {
         _ = NSApplication.shared
         return FloatingQuestion.show(
             title: title,
             message: message,
             choices: [.init(title: "Run Once", identifier: "a"), .init(title: "Cancel", identifier: "b")],
+            at: time,
             onChoice: onChoice
         )
     }
@@ -49,11 +50,10 @@ final class FloatingQuestionTests: XCTestCase {
         XCTAssertEqual(answers, [0])
     }
 
-    func testReturnDoesNotAnswerAndEscapeRefuses() async throws {
+    func testReturnDoesNotAnswerAndEscapeRefuses() throws {
         var answers: [Int] = []
-        let question = show { answers.append($0) }
+        let question = show(at: .now - .seconds(1)) { answers.append($0) }
         defer { question.choose(1) }
-        try await Task.sleep(for: .milliseconds(600))
         func type(_ characters: String, _ code: UInt16) throws {
             let event = try XCTUnwrap(NSEvent.keyEvent(
                 with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: question.panel.windowNumber,

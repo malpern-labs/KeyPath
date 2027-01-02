@@ -25,8 +25,11 @@ final class FloatingQuestion {
     /// Shows the question; `onChoice` gets the index of the button pressed, once. The last choice is the
     /// one that refuses: Escape presses it, and it has the keyboard focus first.
     @discardableResult
-    static func show(title: String, message: String, choices: [Choice], onChoice: @escaping (Int) -> Void) -> FloatingQuestion {
-        let question = FloatingQuestion(title: title, message: message, choices: choices, onChoice: onChoice)
+    static func show(
+        title: String, message: String, choices: [Choice], at time: ContinuousClock.Instant = .now,
+        onChoice: @escaping (Int) -> Void
+    ) -> FloatingQuestion {
+        let question = FloatingQuestion(title: title, message: message, choices: choices, shownAt: time, onChoice: onChoice)
         open.append(question)
         question.panel.orderFrontRegardless()
         if NSApp.isActive, NSWorkspace.shared.frontmostApplication == .current { question.panel.makeKey() }
@@ -36,9 +39,12 @@ final class FloatingQuestion {
         return question
     }
 
-    private init(title: String, message: String, choices: [Choice], onChoice: @escaping (Int) -> Void) {
+    private init(
+        title: String, message: String, choices: [Choice], shownAt: ContinuousClock.Instant,
+        onChoice: @escaping (Int) -> Void
+    ) {
         self.onChoice = onChoice
-        shownAt = .now
+        self.shownAt = shownAt
         panel = NSPanel(
             contentRect: .zero,
             styleMask: [.titled, .fullSizeContentView, .nonactivatingPanel],
