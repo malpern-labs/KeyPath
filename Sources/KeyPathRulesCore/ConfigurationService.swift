@@ -706,45 +706,6 @@ public final class ConfigurationService {
         }
     }
 
-    package struct RawConfigurationWrite: Sendable {
-        let pending: RecoverableRuleWrite.PendingWrite
-    }
-
-    /// Raw editing owns only the main file. Sidecars and handwritten syntax are
-    /// preserved; the expected original detects edits during validation/preparation.
-    package func stageRawConfiguration(content: String, expectedContent: String,
-                                       mutationPermit: ConfigurationOperationGate.Permit) async throws -> RawConfigurationWrite
-    {
-        try await operationGate.withOperation(using: mutationPermit) { @MainActor [self] _ in
-            try await requireSessionEligibleConfiguration(content)
-            let files = ["config": URL(fileURLWithPath: configurationPath)]
-            let directory = URL(fileURLWithPath: configDirectory)
-            try Task.checkCancellation()
-            onWillStageConfigurationWrite?(content)
-            let pending = try await performRuleFileOperation {
-                try RecoverableRuleWrite.stage(files: files, contents: ["config": Data(content.utf8)],
-                                               directory: directory, scope: .rawConfig,
-                                               expectedBefore: ["config": Data(expectedContent.utf8)])
-            }
-            return RawConfigurationWrite(pending: pending)
-        }
-    }
-
-    package func settleRawConfiguration(_ write: RawConfigurationWrite, commit: Bool,
-                                        requireRuntimeRecovery: Bool = false,
-                                        mutationPermit: ConfigurationOperationGate.Permit) async throws
-    {
-        try await operationGate.withOperation(using: mutationPermit) { @MainActor [self] _ in
-            try await performRuleFileOperation {
-                if commit { try RecoverableRuleWrite.commit(write.pending) }
-                else { try RecoverableRuleWrite.rollback(write.pending) }
-            }
-            stateLock.withLock { currentConfiguration = nil }
-            if commit { needsRecoveredRuntimeRefresh = false }
-            else if requireRuntimeRecovery { needsRecoveredRuntimeRefresh = true }
-        }
-    }
-
     /// Save a pack's record when no rule changes with it. A change that also touches rules
     /// passes its record to `stageRuleState`, so that both are written or neither is.
     package func commitPackRecord(
@@ -1280,8 +1241,7 @@ public final class ConfigurationService {
         let preservedSequences = try loadPreservedSequences()
 
         // The app's saved choice, also when a command writes the file.
-        let layoutID = (preferenceDefaults ?? RecoverableRuleWrite.PreferenceDefaults.canonical).string(forKey: LayoutPreferences.layoutIdKey)
-            ?? LayoutPreferences.defaultLayoutId
+        let layoutID = LayoutPreferences.shown(in: preferenceDefaults ?? RecoverableRuleWrite.PreferenceDefaults.canonical)
         let inputs = KanataGenerationInputs(
             leaderKeyPreference: leaderKeyPref,
             navActivationMode: generationInputs.shortcut.triggerMode,
@@ -1417,11 +1377,6 @@ public final class ConfigurationService {
 
             return backupPath
         }
-    }
-
-    /// Read the current config file content as a string
-    public func readCurrentConfig() async throws -> String {
-        try await readFileAsync(path: configurationPath)
     }
 }
 

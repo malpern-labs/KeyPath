@@ -25,7 +25,6 @@ final class ConfigHotReloadServiceTests: KeyPathTestCase {
         try FileManager.default.createDirectory(at: tempDirectory, withIntermediateDirectories: true)
         service = ConfigHotReloadService()
         // Use short delay to avoid 2+ second waits in tests
-        service.statusResetDelay = 0.01
         configService = ConfigurationService.sessionTestService(configDirectory: tempDirectory.path)
         reloadHandlerCalled = false
         reloadHandlerResult = true
@@ -176,44 +175,33 @@ final class ConfigHotReloadServiceTests: KeyPathTestCase {
         let tempFile = createTempConfigFile(content: validConfig)
 
         var detectedCalled = false
-        var validatingCalled = false
         var successCalled = false
-        let resetExpectation = expectation(description: "onReset called")
 
         service.callbacks.onDetected = { detectedCalled = true }
-        service.callbacks.onValidating = { validatingCalled = true }
         service.callbacks.onSuccess = { _ in successCalled = true }
-        service.callbacks.onReset = { resetExpectation.fulfill() }
 
         _ = await service.handleExternalChange(configPath: tempFile.path)
 
-        await fulfillment(of: [resetExpectation], timeout: 1.0)
-
         XCTAssertTrue(detectedCalled, "onDetected should be called")
-        XCTAssertTrue(validatingCalled, "onValidating should be called")
         XCTAssertTrue(successCalled, "onSuccess should be called")
     }
 
     func testCallbacksInvokedOnServiceUnavailable() async {
         // Force reload handler to fail - in test environment this triggers
-        // "service unavailable" path (process not running) which calls onReset
+        // "service unavailable" path (process not running)
         reloadHandlerResult = false
         let validConfig = KanataConfigFixtures.sessionQToA
         let tempFile = createTempConfigFile(content: validConfig)
 
         var detectedCalled = false
-        let resetExpectation = expectation(description: "onReset called")
 
         service.callbacks.onDetected = { detectedCalled = true }
-        service.callbacks.onReset = { resetExpectation.fulfill() }
 
         let result = await service.handleExternalChange(configPath: tempFile.path)
 
-        await fulfillment(of: [resetExpectation], timeout: 1.0)
-
         XCTAssertTrue(detectedCalled, "onDetected should be called")
         // In test environment, service is unavailable (process not running)
-        // so result is pendingReload (config valid but not applied) and onReset is called
+        // so result is pendingReload (config valid but not applied)
         XCTAssertFalse(result.success, "Should not report success when service unavailable")
         XCTAssertTrue(result.pendingReload, "Should indicate pending reload")
     }

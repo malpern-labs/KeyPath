@@ -80,7 +80,7 @@ extension AppConfigGenerator {
         let owner = await ConfigurationService.forApp(configDirectory: AppKeymapStore.defaultDirectory.path)
         try await owner.operationGate.withOperation { permit in
             try await owner.recoverPendingAppKeymapWrite(mutationPermit: permit)
-            let keymaps = try await AppKeymapStore.shared.loadForMutation()
+            let keymaps = try await AppKeymapStore.shared.loadForMutation(permit)
             try await createOrVerifyInclude(from: keymaps, configService: owner)
         }
     }

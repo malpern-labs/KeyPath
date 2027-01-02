@@ -1,7 +1,7 @@
 import Foundation
 @testable import KeyPathAppKit
 import KeyPathCore
-import KeyPathRulesCore
+@testable import KeyPathRulesCore
 @preconcurrency import XCTest
 
 @MainActor
@@ -10,7 +10,7 @@ final class SharedConfigurationAdmissionTests: KeyPathTestCase {
     /// waits this long; 5 seconds was not enough on a Mac running other builds (load 480).
     private static let patience: TimeInterval = 60
 
-    func testCollectionEditWaitsBeforeMutatingDuringGeneratedSaveRollback() async throws {
+    func testCollectionEditWaitsBeforeMutatingDuringAnotherSavesRollback() async throws {
         try await withFixture { service, manager, coordinator in
             let entered = self.expectation(description: "first reload entered")
             let started = self.expectation(description: "collection edit requested")
@@ -19,7 +19,7 @@ final class SharedConfigurationAdmissionTests: KeyPathTestCase {
             var resumeRecovery: CheckedContinuation<Void, Never>?
             var reloads = 0
             let first = Task { @MainActor in
-                await coordinator.saveGeneratedConfig(content: "(defcfg)\n(defsrc a)\n(deflayer base b)") {
+                await coordinator.saveMapping(input: "a", output: "b", ruleCollectionsManager: manager) {
                     reloads += 1
                     if reloads == 1 {
                         await withCheckedContinuation { continuation in
@@ -36,16 +36,16 @@ final class SharedConfigurationAdmissionTests: KeyPathTestCase {
                 }
             }
             await self.fulfillment(of: [entered], timeout: Self.patience)
-            let rule = manager.makeCustomRule(input: "a", output: "c")
+            let rule = manager.makeCustomRule(input: "s", output: "c")
             let second = Task { @MainActor in
                 started.fulfill()
                 return await manager.saveCustomRule(rule)
             }
             await self.fulfillment(of: [started], timeout: Self.patience)
-            XCTAssertTrue(manager.customRules.isEmpty, "Queued edits must not stage state before admission")
+            XCTAssertEqual(manager.customRules.map(\.input), ["a"], "Queued edits must not stage state before admission")
             resume?.resume()
             await self.fulfillment(of: [recovering], timeout: Self.patience)
-            XCTAssertTrue(manager.customRules.isEmpty, "Queued mutation must also wait for runtime recovery")
+            XCTAssertEqual(manager.customRules.map(\.input), ["a"], "Queued mutation must also wait for runtime recovery")
             resumeRecovery?.resume()
             let firstResult = await first.value
             let secondResult = await second.value
@@ -101,14 +101,14 @@ final class SharedConfigurationAdmissionTests: KeyPathTestCase {
         try await withFixture { _, manager, coordinator in
             var errors: [String] = []
             manager.onError = { errors.append($0) }
-            let result = await coordinator.saveGeneratedConfig(content: "(defcfg)\n(defsrc a)\n(deflayer base b)") {
-                let rule = manager.makeCustomRule(input: "a", output: "c")
+            let result = await coordinator.saveMapping(input: "a", output: "b", ruleCollectionsManager: manager) {
+                let rule = manager.makeCustomRule(input: "s", output: "c")
                 let nested = await manager.saveCustomRule(rule)
                 XCTAssertFalse(nested)
                 return ReloadResult(success: true, response: nil, errorMessage: nil)
             }
             XCTAssertTrue(result.success)
-            XCTAssertTrue(manager.customRules.isEmpty)
+            XCTAssertEqual(manager.customRules.map(\.input), ["a"])
             XCTAssertTrue(errors.contains { $0.contains("recursively") })
         }
     }
@@ -145,7 +145,7 @@ final class SharedConfigurationAdmissionTests: KeyPathTestCase {
     }
 
     func testTwoCoordinatorsShareAdmissionAcrossRejectedReload() async throws {
-        try await withFixture { service, _, firstCoordinator in
+        try await withFixture { service, manager, firstCoordinator in
             let secondCoordinator = SaveCoordinator(configurationService: service)
             let entered = self.expectation(description: "first reload entered")
             let started = self.expectation(description: "second save requested")
@@ -153,7 +153,7 @@ final class SharedConfigurationAdmissionTests: KeyPathTestCase {
             var secondReloaded = false
             var reloads = 0
             let first = Task { @MainActor in
-                await firstCoordinator.saveGeneratedConfig(content: "(defcfg)\n(defsrc a)\n(deflayer base b)") {
+                await firstCoordinator.saveMapping(input: "a", output: "b", ruleCollectionsManager: manager) {
                     reloads += 1
                     if reloads == 1 {
                         await withCheckedContinuation { continuation in
@@ -167,10 +167,9 @@ final class SharedConfigurationAdmissionTests: KeyPathTestCase {
                 }
             }
             await self.fulfillment(of: [entered], timeout: Self.patience)
-            let finalContent = "(defcfg)\n(defsrc a)\n(deflayer base c)"
             let second = Task { @MainActor in
                 started.fulfill()
-                return await secondCoordinator.saveGeneratedConfig(content: finalContent) {
+                return await secondCoordinator.saveMapping(input: "a", output: "c", ruleCollectionsManager: manager) {
                     secondReloaded = true
                     return ReloadResult(success: true, response: nil, errorMessage: nil)
                 }
@@ -183,7 +182,7 @@ final class SharedConfigurationAdmissionTests: KeyPathTestCase {
             XCTAssertFalse(rejected.success)
             XCTAssertEqual(reloads, 2)
             XCTAssertTrue(accepted.success)
-            XCTAssertEqual(try String(contentsOfFile: service.configurationPath, encoding: .utf8), finalContent)
+            XCTAssertEqual(try self.savedOutput(of: "a", in: service), "c")
         }
     }
 
@@ -212,7 +211,7 @@ final class SharedConfigurationAdmissionTests: KeyPathTestCase {
                             category: "Test", iconSymbol: "testtube.2", bindings: [], visualOnly: true)
             let tracker = InstalledPackTracker(fileURL: URL(fileURLWithPath: service.configurationPath)
                 .deletingLastPathComponent().appendingPathComponent("installed-packs.json"))
-            let result = await coordinator.saveGeneratedConfig(content: "(defcfg)\n(defsrc a)\n(deflayer base b)") {
+            let result = await coordinator.saveMapping(input: "a", output: "b", ruleCollectionsManager: manager) {
                 do {
                     _ = try await PackInstaller.testInstaller().install(pack, manager: manager, installedPackTracker: tracker)
                     XCTFail("A callback must not mutate pack metadata inside another save")
@@ -233,7 +232,7 @@ final class SharedConfigurationAdmissionTests: KeyPathTestCase {
         try await withFixture { _, manager, coordinator in
             var errors: [String] = []
             manager.onError = { errors.append($0) }
-            let result = await coordinator.saveGeneratedConfig(content: "(defcfg)\n(defsrc a)\n(deflayer base b)") {
+            let result = await coordinator.saveMapping(input: "a", output: "b", ruleCollectionsManager: manager) {
                 await manager.bootstrap()
                 return ReloadResult(success: true, response: nil, errorMessage: nil)
             }
@@ -280,33 +279,35 @@ final class SharedConfigurationAdmissionTests: KeyPathTestCase {
 
     func testReloadCallbackCannotRegenerateConfigurationDirectly() async throws {
         try await withFixture { service, manager, coordinator in
-            let content = "(defcfg)\n(defsrc a)\n(deflayer base b)"
+            var staged: [String] = []
+            service.onWillStageConfigurationWrite = { staged.append($0) }
             var extraReloads = 0
             manager.onRulesChanged = {
                 extraReloads += 1
                 return ReloadResult(success: true, response: nil, errorMessage: nil)
             }
-            let result = await coordinator.saveGeneratedConfig(content: content) {
+            let result = await coordinator.saveMapping(input: "a", output: "b", ruleCollectionsManager: manager) {
                 let regenerated = await manager.regenerateConfigFromCollections()
                 XCTAssertFalse(regenerated)
                 return ReloadResult(success: true, response: nil, errorMessage: nil)
             }
             XCTAssertTrue(result.success)
             XCTAssertEqual(extraReloads, 0)
-            XCTAssertEqual(try String(contentsOfFile: service.configurationPath, encoding: .utf8), content)
+            XCTAssertEqual(staged.count, 1, "Only the save itself may write the file")
+            XCTAssertEqual(try String(contentsOfFile: service.configurationPath, encoding: .utf8), staged.first)
         }
     }
 
     func testReloadCallbackCannotRestoreAnUnrelatedRuleSnapshot() async throws {
         try await withFixture { _, manager, coordinator in
-            let rule = manager.makeCustomRule(input: "a", output: "c")
-            let result = await coordinator.saveGeneratedConfig(content: "(defcfg)\n(defsrc a)\n(deflayer base b)") {
+            let rule = manager.makeCustomRule(input: "s", output: "c")
+            let result = await coordinator.saveMapping(input: "a", output: "b", ruleCollectionsManager: manager) {
                 let restored = await manager.rollbackToSnapshot(.init(collections: [], customRules: [rule]), userMessage: "Restored")
                 XCTAssertFalse(restored)
                 return ReloadResult(success: true, response: nil, errorMessage: nil)
             }
             XCTAssertTrue(result.success)
-            XCTAssertTrue(manager.customRules.isEmpty)
+            XCTAssertEqual(manager.customRules.map(\.input), ["a"])
         }
     }
 
@@ -369,13 +370,13 @@ final class SharedConfigurationAdmissionTests: KeyPathTestCase {
 
     func testReloadCallbackCannotUseDirectServiceWriters() async throws {
         try await withFixture { service, manager, coordinator in
-            let content = "(defcfg)\n(defsrc a)\n(deflayer base b)"
+            var saved: String?
             let replacement = "(defcfg)\n(defsrc a)\n(deflayer base c)"
             let attempts: [(String, @MainActor () async throws -> Void)] = [
                 ("collections", { try await service.saveConfiguration(ruleCollections: []) }),
                 ("legacy mapping", { try await service.saveConfiguration(input: "a", output: "c") }),
                 ("raw restore", { try await service.writeConfigurationContent(replacement) }),
-                ("safe fallback", { _ = try await service.backupFailedConfigAndApplySafe(failedConfig: content, mappings: []) }),
+                ("safe fallback", { _ = try await service.backupFailedConfigAndApplySafe(failedConfig: "(invalid", mappings: []) }),
                 ("initial creation", { try await service.createInitialConfigIfNeeded() }),
                 ("journal recovery", {
                     try await service.recoverPendingRuleWrite(collectionStore: manager.ruleCollectionStore, customStore: manager.customRulesStore)
@@ -384,7 +385,8 @@ final class SharedConfigurationAdmissionTests: KeyPathTestCase {
                     try await service.saveRuleState(ruleCollections: [], customRules: [], collectionStore: manager.ruleCollectionStore, customStore: manager.customRulesStore)
                 }),
             ]
-            let result = await coordinator.saveGeneratedConfig(content: content) {
+            let result = await coordinator.saveMapping(input: "a", output: "b", ruleCollectionsManager: manager) {
+                saved = try? String(contentsOfFile: service.configurationPath, encoding: .utf8)
                 for (name, attempt) in attempts {
                     do {
                         try await attempt()
@@ -398,17 +400,22 @@ final class SharedConfigurationAdmissionTests: KeyPathTestCase {
                 return ReloadResult(success: true, response: nil, errorMessage: nil)
             }
             XCTAssertTrue(result.success)
-            XCTAssertEqual(try String(contentsOfFile: service.configurationPath, encoding: .utf8), content)
+            XCTAssertNotNil(saved)
+            XCTAssertEqual(try String(contentsOfFile: service.configurationPath, encoding: .utf8), saved)
+            XCTAssertEqual(try self.savedOutput(of: "a", in: service), "b")
             XCTAssertFalse(FileManager.default.fileExists(atPath: service.configDirectory + "/backups"))
         }
     }
 
     func testDirectServiceSaveRetainsAdmissionThroughObserverCallbacks() async throws {
-        try await withFixture { service, _, coordinator in
+        try await withFixture { service, manager, coordinator in
             let entered = self.expectation(description: "service observer entered")
             let started = self.expectation(description: "coordinator save requested")
             var resume: CheckedContinuation<Void, Never>?
+            var observed = 0
             let observation = service.observe { @MainActor _ in
+                observed += 1
+                guard observed == 1 else { return } // The second save is observed too.
                 await withCheckedContinuation { continuation in
                     resume = continuation
                     entered.fulfill()
@@ -418,10 +425,9 @@ final class SharedConfigurationAdmissionTests: KeyPathTestCase {
             let first = Task { @MainActor in try await service.saveConfiguration(ruleCollections: []) }
             await self.fulfillment(of: [entered], timeout: Self.patience)
             let firstContent = try String(contentsOfFile: service.configurationPath, encoding: .utf8)
-            let content = "(defcfg)\n(defsrc a)\n(deflayer base c)"
             let second = Task { @MainActor in
                 started.fulfill()
-                return await coordinator.saveGeneratedConfig(content: content) {
+                return await coordinator.saveMapping(input: "a", output: "c", ruleCollectionsManager: manager) {
                     ReloadResult(success: true, response: nil, errorMessage: nil)
                 }
             }
@@ -431,23 +437,33 @@ final class SharedConfigurationAdmissionTests: KeyPathTestCase {
             try await first.value
             let result = await second.value
             XCTAssertTrue(result.success)
-            XCTAssertEqual(try String(contentsOfFile: service.configurationPath, encoding: .utf8), content)
+            XCTAssertEqual(try self.savedOutput(of: "a", in: service), "c")
         }
     }
 
-    func testMissingFileSaveBacksUpRehydratedStoredRules() async throws {
+    func testRejectedSaveWithMissingFileKeepsTheStoredRules() async throws {
         try await withFixture { service, manager, coordinator in
             let rule = manager.makeCustomRule(input: "f13", output: "f14")
             try await manager.customRulesStore.saveRules([rule])
             try FileManager.default.removeItem(atPath: service.configurationPath)
-            let result = await coordinator.saveGeneratedConfig(content: "(defcfg)\n(defsrc a)\n(deflayer base b)") {
+            let result = await coordinator.saveMapping(input: "a", output: "b", ruleCollectionsManager: manager) {
                 ReloadResult(success: false, response: nil, errorMessage: "reject", disposition: .rejected)
             }
             XCTAssertFalse(result.success)
-            let restored = try String(contentsOfFile: service.configurationPath, encoding: .utf8)
-            let parsed = try service.parseConfigurationFromString(restored)
-            XCTAssertEqual(parsed.keyMappings.first { $0.input == "f13" }?.action.outputString, "f14")
+            XCTAssertEqual(manager.customRules.map(\.id), [rule.id])
+            let stored = try await manager.customRulesStore.loadForMutation()
+            XCTAssertEqual(stored.map(\.id), [rule.id])
+            XCTAssertFalse(FileManager.default.fileExists(atPath: service.configurationPath))
+            _ = await service.current() // Writes the missing file from the stored rules.
+            XCTAssertEqual(try self.savedOutput(of: "f13", in: service), "f14")
+            XCTAssertNil(try self.savedOutput(of: "a", in: service), "The rejected rule must not come back")
         }
+    }
+
+    /// What the file on disk now sends for a key.
+    private func savedOutput(of input: String, in service: ConfigurationService) throws -> String? {
+        let content = try String(contentsOfFile: service.configurationPath, encoding: .utf8)
+        return try service.parseConfigurationFromString(content).keyMappings.first { $0.input == input }?.action.outputString
     }
 
     private func withFixture(

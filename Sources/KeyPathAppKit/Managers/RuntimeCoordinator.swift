@@ -20,7 +20,7 @@ import Observation
 // - **ServiceLifecycleCoordinator**: start/stop/restart Kanata, runtime status
 // - **ConfigReloadCoordinator**: TCP-based config reload, safety checks
 // - **SaveCoordinator**: Save operations with rollback
-// - **RecoveryCoordinator**: recording pause/resume, diagnostic auto-fix
+// - **RecoveryCoordinator**: diagnostic auto-fix
 // - **RuleCollectionsManager**: Rule collection CRUD and persistence
 // - **ConfigurationManager**: Config file management (create, validate, backup)
 // - **DiagnosticsManager**: System diagnostics and health checks
@@ -41,7 +41,7 @@ import Observation
 // - Lifecycle
 //   - `startAutoLaunch(presentWizardOnFailure:)`
 //   - `manualStart()` / `manualStop()`
-//   - `startKanata()` / `stopKanata()`
+//   - `startKanata()` / `turnOff()`
 // - Wizard
 //   - `requestWizardPresentation(initialPage:)`
 //   - `onWizardClosed()`
@@ -55,7 +55,7 @@ import Observation
 /// UI reads runtime-owned status and requests through Swift Observation.
 @MainActor
 @Observable
-public class RuntimeCoordinator: SaveCoordinatorDelegate {
+public class RuntimeCoordinator {
     // MARK: - Internal State Properties
 
     // Note: These are internal (not private) to allow extensions to access them
@@ -107,9 +107,6 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
     var diagnostics: [KanataDiagnostic] {
         diagnosticsManager.getDiagnostics()
     }
-
-    /// Save progress feedback
-    var saveStatus: SaveStatus = .idle
 
     let configDirectory = KeyPathConstants.Config.directory
 
@@ -285,7 +282,6 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
         }
 
         // Wire up SaveCoordinator delegate for status change notifications
-        saveCoordinator.delegate = self
 
         // Wire up ServiceLifecycleCoordinator callbacks
         serviceLifecycleCoordinator.onError = { [weak self] error in
@@ -322,18 +318,6 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
         configReloadCoordinator.onDeferredReloadSuccess = {
             await appContextService.reloadMappings()
         }
-
-        // Recording pause uses the same session owner; no process-wide termination.
-        recoveryCoordinator.configure(
-            killAllKanataProcesses: { [weak serviceLifecycleCoordinator] in
-                guard await serviceLifecycleCoordinator?.stopKanata(reason: "Recording pause") == true else {
-                    throw KeyPathError.process(.notRunning)
-                }
-            },
-            restartService: { [weak serviceLifecycleCoordinator] reason in
-                await serviceLifecycleCoordinator?.startKanata(reason: reason) ?? false
-            }
-        )
 
         // Wire up RuleCollectionsManager callbacks
         ruleCollectionsManager.onRulesChanged = { [weak self] in
@@ -559,14 +543,6 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
         }
     }
 
-    /// Stop Kanata when the app is terminating (async version).
-    func cleanup() async {
-        let stopped = await stopKanata(reason: "App termination cleanup")
-        if !stopped {
-            AppLogger.shared.warn("⚠️ [RuntimeCoordinator] Failed to stop runtime during cleanup")
-        }
-    }
-
     // MARK: - Installation and Permissions
 
     func isInstalled() -> Bool {
@@ -658,19 +634,10 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
             AppLogger.shared.info("🔄 [Reset] Triggering immediate config reload via TCP...")
             let reloadResult = await triggerConfigReload()
 
-            defer {
-                // Reset to idle after a delay
-                Task { @MainActor [weak self] in
-                    try? await Task.sleep(for: .seconds(2))
-                    self?.saveStatus = .idle
-                }
-            }
             do {
                 try await Self.finishReset(reloadResult) { await restartKanata(reason: "Default config reload fallback") }
                 if reloadResult.disposition == .applied { SoundManager.shared.playGlassSound() }
-                saveStatus = .success
             } catch {
-                saveStatus = .failed(error.localizedDescription)
                 throw error
             }
         }
@@ -684,18 +651,6 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
         guard await restart() else {
             throw KeyPathError.configuration(.loadFailed(reason: reason))
         }
-    }
-
-    // MARK: - Pause/Resume Mappings for Recording (delegates to RecoveryCoordinator)
-
-    /// Temporarily pause mappings (for raw key capture during recording)
-    func pauseMappings() async -> Bool {
-        await recoveryCoordinator.pauseMappings()
-    }
-
-    /// Resume mappings after recording
-    func resumeMappings() async -> Bool {
-        await recoveryCoordinator.resumeMappings()
     }
 
     func convertToKanataKey(_ key: String) -> String {
@@ -714,16 +669,6 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
     }
 
     // MARK: - Kanata Arguments Builder
-
-    // MARK: - SaveCoordinatorDelegate
-
-    func saveStatusDidChange(_ status: SaveStatus) {
-        saveStatus = status
-    }
-
-    func configDidUpdate(mappings: [KeyMapping]) {
-        applyKeyMappings(mappings)
-    }
 
     // MARK: - Configuration Initialization
 
@@ -839,16 +784,11 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
         await serviceLifecycleCoordinator.startKanata(reason: reason)
     }
 
-    @discardableResult
-    public func stopKanata(reason: String) async -> Bool {
-        await serviceLifecycleCoordinator.stopKanata(reason: reason)
-    }
-
     public var isTurnedOff: Bool {
         serviceLifecycleCoordinator.isTurnedOff
     }
 
-    /// Stop because the person asked. Use `stopKanata` to pause, update or quit.
+    /// Stop because the person asked. To update, quit or uninstall, use `ServiceLifecycleCoordinator.stop(for:)`.
     @discardableResult
     public func turnOff(reason: String) async -> Bool {
         await serviceLifecycleCoordinator.turnOff(reason: reason)
@@ -906,23 +846,15 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
             onDetected: {
                 SoundManager.shared.playTinkSound()
             },
-            onValidating: { [weak self] in
-                self?.saveStatus = .saving
-            },
             onSuccess: { [weak self] content in
                 SoundManager.shared.playGlassSound()
-                self?.saveStatus = .success
                 // Update in-memory config
                 if let mappings = self?.configHotReloadService.parseKeyMappings(from: content) {
                     self?.applyKeyMappings(mappings)
                 }
             },
-            onFailure: { [weak self] message in
+            onFailure: { _ in
                 SoundManager.shared.playErrorSound()
-                self?.saveStatus = .failed(message)
-            },
-            onReset: { [weak self] in
-                self?.saveStatus = .idle
             }
         )
 
@@ -968,7 +900,6 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
             }
             return await triggerConfigReload()
         }
-        saveStatus = saveCoordinator.saveStatus
         guard result.success else {
             throw result.error ?? AppConfigError.validationUnavailable
         }
@@ -1001,9 +932,6 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
                 return await triggerConfigReload()
             }
         )
-
-        // Sync coordinator state to RuntimeCoordinator
-        saveStatus = saveCoordinator.saveStatus
 
         if result.success, let mappings = result.mappings {
             applyKeyMappings(mappings)

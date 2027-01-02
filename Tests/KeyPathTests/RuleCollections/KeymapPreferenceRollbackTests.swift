@@ -1,7 +1,7 @@
 import Foundation
 @testable import KeyPathAppKit
 import KeyPathCore
-import KeyPathRulesCore
+@testable import KeyPathRulesCore
 @preconcurrency import XCTest
 
 @MainActor
@@ -16,7 +16,7 @@ final class KeymapPreferenceRollbackTests: KeyPathTestCase {
                 previous.name = "Customized Dvorak"
                 manager.ruleCollections = [previous]
                 if previouslyStored {
-                    KeymapPreferences.save(oldID, includePunctuation: false, to: preferences)
+                    KeymapPreferences.testSave(oldID, includePunctuation: false, to: preferences)
                 }
                 var reloadCount = 0
                 manager.onRulesChanged = {

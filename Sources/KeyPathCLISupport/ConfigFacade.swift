@@ -7,8 +7,8 @@ public struct ConfigFacade: Sendable {
     private var operation: CLIConfigurationOperation?
     private var controlSocketPath = RuntimeControl.socketURL.path
     private let configDirectory: String
-    private let ruleCollectionLoader: @Sendable () async -> [RuleCollection]
-    private let customRuleLoader: @Sendable () async -> [CustomRule]
+    /// Both files in one read: a second one would back up a damaged file again.
+    private let loadSavedRules: @Sendable () async -> SavedRules
     private let preferenceDefaultsOverride: RecoverableRuleWrite.PreferenceDefaults?
     private let reloadHandler: (@Sendable () async -> Bool)?
 
@@ -17,8 +17,7 @@ public struct ConfigFacade: Sendable {
         let directory = URL(fileURLWithPath: configDirectory, isDirectory: true)
         let collectionStore = RuleCollectionStore(fileURL: directory.appendingPathComponent("RuleCollections.json"))
         let customStore = CustomRulesStore(fileURL: directory.appendingPathComponent("CustomRules.json"))
-        ruleCollectionLoader = { await collectionStore.loadCollections() }
-        customRuleLoader = { await customStore.loadRules() }
+        loadSavedRules = { await SavedRules.load(collections: collectionStore, customRules: customStore) }
         preferenceDefaultsOverride = nil
         reloadHandler = nil
     }
@@ -33,8 +32,7 @@ public struct ConfigFacade: Sendable {
     ) {
         self.operation = operation
         self.configDirectory = configDirectory
-        self.ruleCollectionLoader = ruleCollectionLoader
-        self.customRuleLoader = customRuleLoader
+        loadSavedRules = { await SavedRules(collections: ruleCollectionLoader(), customRules: customRuleLoader()) }
         preferenceDefaultsOverride = preferenceDefaults.map(RecoverableRuleWrite.PreferenceDefaults.init)
         self.reloadHandler = reloadHandler
     }
@@ -122,8 +120,9 @@ public struct ConfigFacade: Sendable {
         dryRun: Bool, service: ConfigurationService, permit: ConfigurationOperationGate.Permit
     ) async throws -> CLIApplyResult {
         try await recoverInterruptedWrite(dryRun: dryRun, service: service, permit: permit)
-        let collections = await ruleCollectionLoader()
-        let customRules = await customRuleLoader()
+        let saved = await loadSavedRules()
+        let collections = saved.collections
+        let customRules = saved.customRules
         let enabledCount = collections.filter(\.isEnabled).count
 
         // Reconcile the leader key from the Leader Key collection's explicit `selectedOutput`

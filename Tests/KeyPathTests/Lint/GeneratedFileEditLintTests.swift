@@ -3,16 +3,16 @@ import XCTest
 /// Simple Key Mappings kept its rules in the generated `keypath.kbd`. The engine refused every one of
 /// them, and the next saved rule would have written the file again without it. Save a rule instead.
 final class GeneratedFileEditLintTests: XCTestCase {
-    func testOnlyTheSaveCoordinatorUsesTheRawSaves() throws {
+    func testOnlyTheSaveCoordinatorWritesTheFileFromText() throws {
         try LintScanner.assertNone(
-            [#"\b(editConfiguration|saveGeneratedConfig|writeConfigurationContent)\b"#], in: ["Sources"],
+            [#"\bwriteConfigurationContent\b"#], in: ["Sources"],
             except: ["Sources/KeyPathAppKit/Managers/SaveCoordinator.swift", "Sources/KeyPathRulesCore/ConfigurationService.swift"],
-            planted: ["try await saveCoordinator.saveGeneratedConfig(content)"],
+            planted: ["try await service.writeConfigurationContent(content)"],
             "Save a rule, and let KeyPath write the file from it."
         )
     }
 
-    /// A new way to write the file needs none of those names, so count every line that writes text to any
+    /// A new way to write the file need not use that name, so count every line that writes text to any
     /// file. This finds the usual calls, not every one. Before adding to the list, check what the line writes.
     func testEveryLineThatWritesATextFileIsKnown() throws {
         let known = [

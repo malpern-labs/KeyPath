@@ -5,7 +5,12 @@ import Foundation
 /// UserDefaults/AppStorage keys for physical layout preferences
 package enum LayoutPreferences {
     /// Key for storing the selected physical keyboard layout ID
+    /// Only `AutoDetectKeyboardController` writes it. To read it, use `shown(in:)`.
     package static let layoutIdKey = "overlayLayoutId"
+
+    package static func shown(in defaults: UserDefaults) -> String {
+        defaults.string(forKey: layoutIdKey) ?? defaultLayoutId
+    }
 
     /// Default layout ID when none is set
     package static let defaultLayoutId = "macbook-us"

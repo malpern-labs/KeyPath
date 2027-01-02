@@ -1,5 +1,5 @@
 @testable import KeyPathAppKit
-import KeyPathRulesCore
+@testable import KeyPathRulesCore
 import XCTest
 
 final class RuleCollectionStorePersistenceTests: XCTestCase {

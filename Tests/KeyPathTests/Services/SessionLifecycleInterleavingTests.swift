@@ -94,8 +94,8 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
 
         _ = await coordinator.startKanata(reason: "first")
         _ = await other.startKanata(reason: "second")
-        _ = await coordinator.stopKanata(reason: "Test")
-        _ = await other.stopKanata(reason: "Test")
+        _ = await coordinator.turnOff(reason: "Test")
+        _ = await other.turnOff(reason: "Test")
 
         XCTAssertEqual(events, ["first start: first", "second start: second", "first stop", "second stop"])
     }
@@ -436,8 +436,7 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
                 if before == "practice" { _ = await coordinator.pauseForPractice() }
                 if before == "caps change" { _ = await coordinator.changeCapsSelection(verify: {}, commit: {}) }
                 coordinator.testSessionStart = { starts.append($0); resumed.fulfill(); return true }
-                coordinator.setPause(pause, active: true)
-                _ = await coordinator.stopKanata(reason: "paused")
+                _ = await coordinator.stop(for: pause)
                 switch during {
                 case "turn off": _ = await coordinator.turnOff(reason: "person")
                 case "turn on": _ = await coordinator.startKanata()
@@ -700,7 +699,7 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
         XCTAssertEqual(events, ["start:old", "cleanup:old", "start:new"])
         XCTAssertEqual(live, "new")
         XCTAssertFalse(coordinator.isStartingKanata)
-        _ = await coordinator.stopKanata(reason: "Test")
+        _ = await coordinator.turnOff(reason: "Test")
     }
 
     func testStopDuringLateStartCleansBeforeReturningAndPreventsSuccess() async {
@@ -711,7 +710,7 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
         coordinator.testSessionStop = { held = false; return true }
         let start = Task { await coordinator.startKanata() }
         await pause.waitUntilEntered()
-        let stop = await nextRequest { await self.coordinator.stopKanata(reason: "Test") }
+        let stop = await nextRequest { await self.coordinator.turnOff(reason: "Test") }
         XCTAssertFalse(coordinator.sessionWantsRunning)
         pause.release()
         let startResult = await completion(of: start, fallback: false)
@@ -773,7 +772,7 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
         coordinator.testSessionStart = { _ in events.append("start"); return true }
         let restart = Task { await coordinator.restartKanata() }
         await pause.waitUntilEntered()
-        let stop = await nextRequest { await self.coordinator.stopKanata(reason: "Test") }
+        let stop = await nextRequest { await self.coordinator.turnOff(reason: "Test") }
         XCTAssertEqual(events, ["prepare"], "Preflight must precede destructive restart work")
         pause.release()
 
@@ -796,7 +795,7 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
         coordinator.testSessionStart = { _ in events.append("start"); return true }
         let restart = Task { await coordinator.restartKanata() }
         await pause.waitUntilEntered()
-        let stop = await nextRequest { await self.coordinator.stopKanata(reason: "Test") }
+        let stop = await nextRequest { await self.coordinator.turnOff(reason: "Test") }
         XCTAssertEqual(events, ["stop"], "New stop cannot enter the active restart")
         pause.release()
         let restartResult = await completion(of: restart, fallback: false)
@@ -816,7 +815,7 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
             return true
         }
         coordinator.testSessionStart = { _ in starts += 1; return true }
-        let firstStop = Task { await coordinator.stopKanata(reason: "Test") }
+        let firstStop = Task { await coordinator.turnOff(reason: "Test") }
         await pause.waitUntilEntered()
         let queued = await nextRequest { await self.coordinator.startKanata() }
         queued.cancel()
@@ -842,7 +841,7 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
         coordinator.testSessionStart = { _ in XCTFail("Restart superseded by stop must not launch"); return false }
         let restart = Task { await coordinator.restartKanata() }
         await pause.waitUntilEntered()
-        let stop = await nextRequest { await self.coordinator.stopKanata(reason: "Test") }
+        let stop = await nextRequest { await self.coordinator.turnOff(reason: "Test") }
         stop.cancel()
         pause.release()
         _ = await completion(of: restart, fallback: false)
@@ -884,7 +883,7 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
         }
         await pause.waitUntilEntered()
         let resume = await nextRequest { await self.coordinator.resumeSessionRuntime(expectedGeneration: oldGeneration) }
-        let stop = await nextRequest { await self.coordinator.stopKanata(reason: "Test") }
+        let stop = await nextRequest { await self.coordinator.turnOff(reason: "Test") }
         pause.release()
         _ = await completion(of: blocker, fallback: ())
         let resumed = await completion(of: resume, fallback: false)
@@ -953,7 +952,7 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
                 let waiting = await self.coordinator.isOnOrComingBack()
                 XCTAssertTrue(waiting, "opening KeyPath now must not open setup")
                 if stop {
-                    _ = await self.coordinator.stopKanata(reason: "Test")
+                    _ = await self.coordinator.turnOff(reason: "Test")
                     let stopped = await self.coordinator.isOnOrComingBack()
                     XCTAssertFalse(stopped)
                 }
@@ -1032,7 +1031,7 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
         let supervisor = Task { @MainActor [self] in
             await coordinator.handleLateSession(nonce: nonce, generation: generation, now: { clock }, waitUntil: { deadline in
                 clock = deadline
-                if stopWhileWaiting { _ = await self.coordinator.stopKanata(reason: "Test") }
+                if stopWhileWaiting { _ = await self.coordinator.turnOff(reason: "Test") }
             })
         }
         coordinator.sessionSupervisionTask = Task { await withTaskCancellationHandler { _ = await supervisor.value } onCancel: { supervisor.cancel() } }
@@ -1059,7 +1058,7 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
         XCTAssertEqual(resumed, .resumed)
         XCTAssertEqual(coordinator.tapRecoveryBudget.decision(now: .now, access: .granted), .cooldown)
         coordinator.testSessionStop = { true }
-        _ = await coordinator.stopKanata(reason: "Test")
+        _ = await coordinator.turnOff(reason: "Test")
         let stale = await coordinator.resumeAfterCaptureLoss(cause: cause, generation: generation, nonce: UUID().uuidString)
         XCTAssertEqual(stale, .superseded)
         XCTAssertEqual(reasons, ["Manual start", "System wake", cause])
@@ -1169,7 +1168,7 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
         _ = await coordinator.startKanata()
         coordinator.testSessionWakeReady = { true }
         coordinator.testSessionWakeWait = { [self] in
-            _ = await coordinator.stopKanata(reason: "Test")
+            _ = await coordinator.turnOff(reason: "Test")
             coordinator.sessionWakeEpoch += 1
         }
         let resumed = await coordinator.resumeAfterSystemWake(
@@ -1249,7 +1248,7 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
             coordinator.testSessionWakeReady = { true }
             coordinator.testSessionWakeWait = { [self] in
                 if quit { coordinator.setTerminationPreparationActive(true) }
-                else { _ = await coordinator.stopKanata(reason: "Test") }
+                else { _ = await coordinator.turnOff(reason: "Test") }
             }
             let resumed = await coordinator.resumeAfterSystemWake(
                 expectedGeneration: coordinator.sessionIntentGeneration, launchWakeEpoch: 0, wakeAlreadyObserved: true
@@ -1344,6 +1343,39 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
         XCTAssertTrue(resumed)
         XCTAssertEqual(waits, 2)
         XCTAssertEqual(starts, 2)
+    }
+
+    /// Cleaning up deletes the worker's report, so the reason has to be read first. A start that was replaced
+    /// while it cleaned up has nothing to say.
+    func testAFailedStartSaysWhyUnlessItWasReplaced() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        var errors: [String] = []
+        coordinator.testSessionStart = { _ in true }
+        coordinator.testSessionStop = { true }
+        coordinator.onError = { if let message = $0 { errors.append(message) } }
+        for replaced in [false, true] {
+            _ = await coordinator.startKanata()
+            errors = []
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let url = directory.appendingPathComponent("report.json")
+            let report = SessionRuntimeReport(nonce: "earlier", pid: 123, uid: getuid(), state: .failed,
+                                              accessibility: true, effectiveInputAccess: true, tapActive: false,
+                                              inputCount: 0, outputCount: 0, failure: "made-up-failure")
+            try JSONEncoder().encode(report).write(to: url)
+            coordinator.sessionReportURL = url
+            await coordinator.settleFailedStart(
+                pid: 456, nonce: "owned", generation: coordinator.sessionIntentGeneration, reason: "person"
+            ) { [self] in
+                try? FileManager.default.removeItem(at: directory)
+                coordinator.sessionReportURL = nil
+                if replaced { await coordinator.turnOff(reason: "person") }
+                return true
+            }
+            let why = ServiceLifecycleCoordinator.sessionFailureRecoveryMessage("made-up-failure")
+            XCTAssertEqual(errors.count, replaced ? 0 : 1)
+            XCTAssertEqual(errors.allSatisfy { $0.contains(why) }, true, "\(errors)")
+        }
     }
 
     func testStartupSleepArmsRecoveryAndWaitsForFreshWake() async {

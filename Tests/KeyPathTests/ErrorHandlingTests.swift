@@ -317,8 +317,6 @@ final class ErrorHandlingTests: KeyPathTestCase {
             capture.startEmergencyMonitoring {}
             capture.stopEmergencyMonitoring()
         }
-
-        XCTAssertTrue(true, "Resource cleanup should handle rapid start/stop cycles")
     }
 
     // MARK: - File System Error Handling
@@ -355,22 +353,6 @@ final class ErrorHandlingTests: KeyPathTestCase {
     // MARK: - Service and System Error Handling
 
     func testServiceInstallationErrorHandling() {
-        // Test service-related error handling
-        let isInstalled = manager.isInstalled()
-        let isServiceInstalled = manager.isServiceInstalled()
-        let isCompletelyInstalled = manager.isCompletelyInstalled()
-
-        // These should all return boolean values without crashing
-        XCTAssertTrue(isInstalled == true || isInstalled == false, "isInstalled should return boolean")
-        XCTAssertTrue(
-            isServiceInstalled == true || isServiceInstalled == false,
-            "isServiceInstalled should return boolean"
-        )
-        XCTAssertTrue(
-            isCompletelyInstalled == true || isCompletelyInstalled == false,
-            "isCompletelyInstalled should return boolean"
-        )
-
         // Test installation status messaging
         let status = manager.getInstallationStatus()
         XCTAssertFalse(status.isEmpty, "Installation status should not be empty")
@@ -379,38 +361,6 @@ final class ErrorHandlingTests: KeyPathTestCase {
         XCTAssertTrue(
             validStatuses.contains(status), "Status should be one of the valid options: \(status)"
         )
-    }
-
-    func testPermissionErrorHandling() async {
-        // Test permission-related error scenarios
-        let hasPermissions = await manager.hasAllRequiredPermissions()
-        XCTAssertTrue(
-            hasPermissions == true || hasPermissions == false,
-            "Permission check should return boolean"
-        )
-
-        let hasAccessibilityPermission = capture.checkAccessibilityPermissionsSilently()
-        XCTAssertTrue(
-            hasAccessibilityPermission == true || hasAccessibilityPermission == false,
-            "Accessibility check should return boolean"
-        )
-    }
-
-    // MARK: - Networking and IPC Error Handling
-
-    func testKanataProcessErrorHandling() async {
-        // Test error handling when Kanata process operations fail
-        // Process operations via manager are deprecated/removed.
-        // We check that cleanup (which delegates to privilege broker) works.
-        await manager.cleanup()
-
-        // These operations might fail in test environment, but shouldn't crash
-        XCTAssertTrue(true, "Kanata process operations should handle errors gracefully")
-
-        // Check error states
-        if let error = manager.lastError {
-            XCTAssertFalse(error.isEmpty, "If there's an error, it should have a description")
-        }
     }
 
     // MARK: - Input Validation Edge Cases

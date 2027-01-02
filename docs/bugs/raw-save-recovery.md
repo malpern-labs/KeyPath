@@ -1,5 +1,9 @@
 # Retained recovery for raw configuration saves
 
+> **History.** The raw editor save described here was removed in 1.8.2, and with it the
+> corrective edit that could replace a refused original. The journal itself is still in use:
+> see [the save pipeline](../architecture/configuration-save-pipeline.md).
+
 Raw/generated saves used an in-memory backup and restored only the main file after
 an engine rejection. They neither retained a crash journal nor reloaded the restored
 revision. Recovery could overwrite a newer external edit and could replace an empty

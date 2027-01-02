@@ -39329,26 +39329,6 @@
         }
       }
     },
-    "The configuration changed while this edit was being prepared. Reload mappings and try again." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この編集の準備中に構成が変更されました。マッピングを再読み込みして、もう一度お試しください。"
-          }
-        }
-      }
-    },
-    "The configuration could not be applied" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "構成を適用できませんでした"
-          }
-        }
-      }
-    },
     "The configuration operation lock is not a regular file." : {
       "localizations" : {
         "ja" : {

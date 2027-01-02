@@ -336,87 +336,8 @@ struct LogicalKeymap: Identifiable {
     }
 }
 
-enum KeymapPreferences {
-    fileprivate static let idKey = "activeKeymapId"
-    fileprivate static let punctuationKey = "overlayKeymapIncludePunctuation"
-
-    static func includePunctuation(for keymapId: String, store: String) -> Bool {
-        decodeIncludeMap(from: store)[keymapId] ?? false
-    }
-
-    static func includePunctuation(for keymapId: String, userDefaults: UserDefaults) -> Bool {
-        includePunctuation(for: keymapId, store: userDefaults.string(forKey: punctuationKey) ?? "{}")
-    }
-
-    static func savedLayout(in defaults: UserDefaults) -> String {
-        defaults.string(forKey: idKey) ?? LogicalKeymap.defaultId
-    }
-
-    /// Only the rules do this, once a change is saved, so the letters shown are the ones the keys type.
-    /// The punctuation goes first, for a view that redraws on each.
-    static func save(_ id: String, includePunctuation includes: Bool, to defaults: UserDefaults) {
-        if includePunctuation(for: id, userDefaults: defaults) != includes {
-            var map = decodeIncludeMap(from: defaults.string(forKey: punctuationKey) ?? "{}")
-            map[id] = includes
-            defaults.set(encodeIncludeMap(map), forKey: punctuationKey)
-        }
-        if savedLayout(in: defaults) != id { defaults.set(id, forKey: idKey) }
-    }
-
-    /// 1.8.0 kept the picker's own choice beside the layout in use. Only the one in use is read,
-    /// so drop the other, and keep the punctuation that was in use with it.
-    static func dropPickersCopy(in defaults: UserDefaults) {
-        defaults.removeObject(forKey: "overlayKeymapId")
-        guard defaults.object(forKey: "keymapIncludesPunctuation") != nil else { return }
-        save(savedLayout(in: defaults), includePunctuation: defaults.bool(forKey: "keymapIncludesPunctuation"), to: defaults)
-        defaults.removeObject(forKey: "keymapIncludesPunctuation")
-    }
-
-    private static func decodeIncludeMap(from store: String) -> [String: Bool] {
-        let normalized = store.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !normalized.isEmpty,
-              let data = normalized.data(using: .utf8),
-              let decoded = try? JSONDecoder().decode([String: Bool].self, from: data)
-        else {
-            return [:]
-        }
-        return decoded
-    }
-
-    private static func encodeIncludeMap(_ map: [String: Bool]) -> String {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        guard let data = try? encoder.encode(map),
-              let encoded = String(data: data, encoding: .utf8)
-        else {
-            return "{}"
-        }
-        return encoded
-    }
-}
-
-// MARK: - Reading them in a view
-
-// Read only: a picker asks for a change, and shows it once it is saved.
-
-/// The letter layout in use.
-@propertyWrapper
-struct SavedLetterLayout: DynamicProperty {
-    @AppStorage(KeymapPreferences.idKey) private var id = LogicalKeymap.defaultId
-    var wrappedValue: String {
-        id
-    }
-}
-
-/// Which letter layouts move the punctuation too, for `KeymapPreferences.includePunctuation`.
-@propertyWrapper
-struct SavedLetterLayoutPunctuation: DynamicProperty {
-    @AppStorage(KeymapPreferences.punctuationKey) private var store = "{}"
-    var wrappedValue: String {
-        store
-    }
-}
-
+/// Read only: a picker asks for a change, and shows it once it is saved.
+///
 /// The keyboard shown on screen. `AutoDetectKeyboardController` changes it.
 @propertyWrapper
 struct ShownKeyboardLayout: DynamicProperty {

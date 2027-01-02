@@ -36,7 +36,8 @@ final class PackDetailWindowController: NSObject {
         let packSwitch = PackSwitch(undo: { change in
             let reported = kanataManager.ruleFailure
             do {
-                return try await PackInstaller.shared.undo(change, manager: kanataManager.underlyingManager.ruleCollectionsManager)
+                let manager = kanataManager.underlyingManager.ruleCollectionsManager
+                return try await PackInstaller.shared.undo(change, manager: manager, installedPackTracker: manager.installedPackTracker)
             } catch {
                 // A failed save has already shown its own window.
                 throw kanataManager.ruleFailure == reported ? error : CancellationError()

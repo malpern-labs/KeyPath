@@ -60,7 +60,7 @@ extension RuleCollectionsManager {
         let directory = URL(fileURLWithPath: configurationService.configDirectory)
         let appStore = AppKeymapStore(fileURL: directory.appendingPathComponent("AppKeymaps.json"))
         let apps: [AppKeymap]
-        do { apps = try await appStore.loadForMutation() }
+        do { apps = try await appStore.loadToCheck() }
         catch { throw await RuleSourceUnreadableError(fileURL: appStore.persistenceURL, reason: error.localizedDescription) }
         let packs = await installedPackTracker.allInstalled()
         let snapshots = try packs.compactMap { try PackCollectionSnapshot.loadForMutation(for: $0.packID, configDirectory: directory) }

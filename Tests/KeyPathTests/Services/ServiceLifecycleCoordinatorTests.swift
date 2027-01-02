@@ -81,7 +81,7 @@ final class ServiceLifecycleCoordinatorTests: KeyPathTestCase {
         coordinator.testSessionStart = { _ in true }
         coordinator.testSessionStop = { true }
         _ = await coordinator.startKanata()
-        _ = await coordinator.stopKanata(reason: "Recording pause")
+        _ = await coordinator.stop(for: .termination)
         XCTAssertFalse(coordinator.isTurnedOff)
     }
 
@@ -182,7 +182,7 @@ final class ServiceLifecycleCoordinatorTests: KeyPathTestCase {
         XCTAssertEqual(launches, launchesBefore + 2)
 
         // A runtime that was stopped stays stopped.
-        _ = await coordinator.stopKanata(reason: "Test")
+        _ = await coordinator.turnOff(reason: "Test")
         _ = await coordinator.changeCapsSelection(verify: {}, commit: {})
         await coordinator.testResumeAfterCapsSelectionChange()
         XCTAssertFalse(coordinator.sessionWantsRunning)
@@ -294,7 +294,7 @@ final class ServiceLifecycleCoordinatorTests: KeyPathTestCase {
         XCTAssertFalse(restarted)
         XCTAssertFalse(resumed)
         XCTAssertEqual(launches, 0)
-        let stopped = await coordinator.stopKanata(reason: "Termination cleanup")
+        let stopped = await coordinator.stop(for: .termination)
         XCTAssertTrue(stopped)
         XCTAssertEqual(stops, 1)
         coordinator.setTerminationPreparationActive(false)
@@ -434,7 +434,7 @@ final class ServiceLifecycleCoordinatorTests: KeyPathTestCase {
         XCTAssertEqual(liveStatus, .running(pid: 100))
         XCTAssertNil(coordinator.configurationRefusalForStartup())
         XCTAssertEqual(validations, 1, "Readiness must use the owned live tap rather than reparsing edited input")
-        let admissionResult8 = await coordinator.stopKanata(reason: "explicit stop")
+        let admissionResult8 = await coordinator.turnOff(reason: "explicit stop")
         XCTAssertTrue(admissionResult8)
         XCTAssertEqual(stops, 1, "Refusal must not bypass owned stop/restore admission")
     }
@@ -468,7 +468,7 @@ final class ServiceLifecycleCoordinatorTests: KeyPathTestCase {
         XCTAssertFalse(coordinator.sessionStartIsCurrent(1), "Never roll back a rejected intent")
         XCTAssertTrue(coordinator.sessionStartIsCurrent(3))
 
-        let stopped = await coordinator.stopKanata(reason: "explicit stop supersedes refusal")
+        let stopped = await coordinator.turnOff(reason: "explicit stop supersedes refusal")
         XCTAssertTrue(stopped)
         XCTAssertEqual(stops, 1)
         XCTAssertFalse(coordinator.sessionStartIsCurrent(3))
@@ -561,7 +561,7 @@ final class ServiceLifecycleCoordinatorTests: KeyPathTestCase {
             break
         }
         coordinator.setTerminationPreparationActive(true)
-        let stop = Task { await coordinator.stopKanata(reason: "Uninstall KeyPath") }
+        let stop = Task { await coordinator.stop(for: .uninstall) }
         _ = await coordinator.sessionRuntimeKeyAccess()
         XCTAssertEqual(events, ["probe-start"])
         release.continuation.yield(())
@@ -618,7 +618,7 @@ final class ServiceLifecycleCoordinatorTests: KeyPathTestCase {
             self.coordinator.onStateChanged?()
             return true
         }
-        let stopped = await coordinator.stopKanata(reason: "test")
+        let stopped = await coordinator.turnOff(reason: "test")
         XCTAssertTrue(stopped)
         XCTAssertGreaterThan(stateChangeCount, 0)
     }
@@ -627,7 +627,7 @@ final class ServiceLifecycleCoordinatorTests: KeyPathTestCase {
 
     func testStopNotifiesStateChange() async {
         coordinator.testSessionStop = { self.coordinator.onStateChanged?(); return true }
-        let result = await coordinator.stopKanata(reason: "test")
+        let result = await coordinator.turnOff(reason: "test")
 
         XCTAssertTrue(result)
         XCTAssertGreaterThan(stateChangeCount, 0)
@@ -640,7 +640,7 @@ final class ServiceLifecycleCoordinatorTests: KeyPathTestCase {
     }
 
     func testIntentionalTransitionFlagSetDuringStop() async {
-        // Observe the gate inside stopKanata before the trailing grace begins.
+        // Observe the gate inside the stop before the trailing grace begins.
         var seenDuringStop: Bool?
         coordinator.onStateChanged = { [unowned self] in
             if seenDuringStop == nil {
@@ -649,13 +649,13 @@ final class ServiceLifecycleCoordinatorTests: KeyPathTestCase {
         }
 
         coordinator.testSessionStop = { self.coordinator.onStateChanged?(); return true }
-        _ = await coordinator.stopKanata(reason: "test")
+        _ = await coordinator.turnOff(reason: "test")
 
         XCTAssertEqual(seenDuringStop, true, "Transition gate must be closed during the stop")
     }
 
     func testIntentionalTransitionGraceHoldsBrieflyAfterStop() async {
-        _ = await coordinator.stopKanata(reason: "test")
+        _ = await coordinator.turnOff(reason: "test")
         XCTAssertTrue(
             coordinator.isIntentionalTransitionInProgress,
             "Gate should remain closed during the post-stop grace window"
@@ -664,7 +664,7 @@ final class ServiceLifecycleCoordinatorTests: KeyPathTestCase {
 
     func testStartClearsLingeringStopGrace() async {
         // Transport failures from a new worker must remain visible.
-        _ = await coordinator.stopKanata(reason: "stop for restart")
+        _ = await coordinator.turnOff(reason: "stop for restart")
         XCTAssertTrue(coordinator.isIntentionalTransitionInProgress, "Grace armed after stop")
 
         _ = await coordinator.startKanata(reason: "restart")

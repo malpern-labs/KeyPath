@@ -22,7 +22,7 @@ struct ServiceControlIntent: AppIntent {
     @Parameter(title: "Action")
     var action: ServiceAction
 
-    /// RuntimeCoordinator.startKanata/stopKanata/restartKanata delegate
+    /// RuntimeCoordinator.startKanata/turnOff/restartKanata delegate
     /// to ServiceLifecycleCoordinator internally — the CLAUDE.md anti-pattern
     /// is about bypassing ServiceLifecycleCoordinator.
     @MainActor

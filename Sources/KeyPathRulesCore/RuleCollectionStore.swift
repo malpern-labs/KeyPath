@@ -77,11 +77,13 @@ package actor RuleCollectionStore {
         persistenceURL
     }
 
-    package func loadCollections() -> [RuleCollection] {
+    /// The loads are internal. The app and the command line show rules through `SavedRules`, and load them to change
+    /// them with the permit of the operation that saves the change: see `RulesToChange`.
+    func loadCollections() -> [RuleCollection] {
         loadCollectionsDetailed().collections
     }
 
-    package func listCollections() -> [CLIRuleCollection] {
+    func listCollections() -> [CLIRuleCollection] {
         loadCollections().map(CLIRuleCollection.init(from:))
     }
 
@@ -101,7 +103,7 @@ package actor RuleCollectionStore {
     /// defaults merged in. Falling back to defaults here could overwrite a
     /// configuration that was generated from an intentionally minimal source
     /// revision.
-    package func loadForMutation() throws -> [RuleCollection] {
+    func loadForMutation() throws -> [RuleCollection] {
         var data: Data
         do { data = try Data(contentsOf: fileURL) }
         catch let error as NSError where error.domain == NSCocoaErrorDomain && error.code == NSFileReadNoSuchFileError { return [] }
@@ -117,13 +119,13 @@ package actor RuleCollectionStore {
     /// defaults, which is right for display and wrong before a save: saving
     /// that answer replaces the person's rules. This refuses instead, and
     /// leaves the file as it is.
-    package func loadCollectionsForEditing() throws -> [RuleCollection] {
+    func loadCollectionsForEditing() throws -> [RuleCollection] {
         try snapshotForEditing().collections
     }
 
     /// The collections that are on, and those the file itself says are off. A built-in
     /// default says nothing about one the file lacks. Only reads; a damaged file gives none.
-    package func collectionsWithASavedState() -> [RuleCollection] {
+    func collectionsWithASavedState() -> [RuleCollection] {
         guard let (collections, data) = try? snapshotForEditing() else { return [] }
         let saved = data.flatMap { try? decodeEveryCollection(from: HeldRules.split($0, hiding: catalog.hidden).shown) } ?? []
         let savedIDs = Set(saved.map(\.id))
@@ -153,7 +155,7 @@ package actor RuleCollectionStore {
         try encodedCollections(edit.collections).write(to: fileURL, options: .atomic)
     }
 
-    package func loadCollectionsDetailed() -> LoadResult {
+    func loadCollectionsDetailed() -> LoadResult {
         var saved: Set<UUID> = []
         var result = loadCollections(readingIDsInto: &saved)
         result.notSaved = Set(result.collections.map(\.id)).subtracting(saved)

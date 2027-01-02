@@ -45,7 +45,7 @@ public func configureInstallerServices(runtimeCoordinator: RuntimeCoordinator) {
             SessionUninstallCoordinator(prepare: {
                 runtimeCoordinator.serviceLifecycleCoordinator.setPause(.uninstall, active: true)
                 runtimeCoordinator.setQuitting(true)
-                guard await runtimeCoordinator.stopKanata(reason: "Uninstall KeyPath") else { return false }
+                guard await runtimeCoordinator.serviceLifecycleCoordinator.stop(for: .uninstall) else { return false }
                 runtimeCoordinator.stopConfigFileWatching()
                 await runtimeCoordinator.configurationService.operationGate.suspendForUninstall()
                 return true

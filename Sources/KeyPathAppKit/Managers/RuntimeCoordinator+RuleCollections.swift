@@ -177,7 +177,7 @@ extension RuntimeCoordinator {
             guard let snapshot = await manager.recoverAndSnapshotRuleState(mutationPermit: permit) else { return false }
             let appRules: [AppKeymap]
             do {
-                appRules = try await store.loadForMutation()
+                appRules = try await store.loadForMutation(permit)
                 if !appRules.isEmpty {
                     try await mutateAppKeymaps(store: store, mutationPermit: permit) { $0.removeAll() }
                 }

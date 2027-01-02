@@ -50,7 +50,7 @@ package actor AppKeymapStore {
     }
 
     /// Transaction reads must not use a stale cache or replace malformed data.
-    package func loadForMutation() throws -> [AppKeymap] {
+    func loadForMutation() throws -> [AppKeymap] {
         let data: Data
         do { data = try Data(contentsOf: fileURL) }
         catch let error as NSError where error.domain == NSCocoaErrorDomain && error.code == NSFileReadNoSuchFileError {

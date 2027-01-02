@@ -42,6 +42,30 @@ final class OffscreenWindow: NSWindow {
         showing = false
     }
 
+    /// Called each time a sheet opens or closes.
+    var sheetChanged: () -> Void = {}
+    private var question: (window: NSWindow, ended: ((NSApplication.ModalResponse) -> Void)?)?
+
+    override var attachedSheet: NSWindow? {
+        question?.window
+    }
+
+    override func beginSheet(_ window: NSWindow, completionHandler: ((NSApplication.ModalResponse) -> Void)? = nil) {
+        question = (window, completionHandler)
+        sheetChanged()
+    }
+
+    override func endSheet(_ window: NSWindow, returnCode: NSApplication.ModalResponse) {
+        guard let ended = question, ended.window === window else { return }
+        question = nil
+        ended.ended?(returnCode)
+        sheetChanged()
+    }
+
+    override func endSheet(_ window: NSWindow) {
+        endSheet(window, returnCode: .stop)
+    }
+
     override func close() {
         NotificationCenter.default.post(name: NSWindow.willCloseNotification, object: self)
         showing = false

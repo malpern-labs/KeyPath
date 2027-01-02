@@ -231,50 +231,61 @@ extension ServiceLifecycleCoordinator {
                 if application.isTerminated { break }
                 try await Task.sleep(for: .milliseconds(100))
             }
-            let terminalReport = sessionReportReader?.read()
-            if let terminalReport, terminalReport.belongsTo(nonce: nonce, pid: application.processIdentifier, uid: getuid()) {
-                recordTerminalIncident(terminalReport)
-                AppLogger.shared
-                    .info("[SessionRuntime] Startup retired state=\(terminalReport.state.rawValue) reason=\(terminalReport.recoveryReason ?? "none") failure=\(terminalReport.failure ?? "none")")
+            await settleFailedStart(pid: application.processIdentifier, nonce: nonce, generation: generation, reason: reason) { [self] in
+                await stopSessionRuntime()
             }
-            #if KEYPATH_TAP_TIMEOUT_EXPERIMENT
-                if let terminalReport,
-                   sessionStartIsCurrent(generation),
-                   sessionApplication === application,
-                   sessionReportURL == url,
-                   sessionNonce == nonce,
-                   let diagnostic = terminalReport.experimentalTerminalStartupDiagnosticJSON(
-                       parentPID: getpid(), expectedWorkerPID: application.processIdentifier,
-                       expectedUID: getuid(), expectedNonce: nonce,
-                       launchGeneration: generation, now: Date()
-                   )
-                {
-                    // This is evidence only. The original failure and cleanup path
-                    // proceeds unchanged even when the diagnostic is absent.
-                    AppLogger.shared.error("SESSION_TERMINAL_STARTUP \(diagnostic)")
-                }
-            #endif
-            let cleanedUp = await stopSessionRuntime()
-            if reason == "System wake", sessionStartIsCurrent(generation),
-               Self.canRetryWakeStartup(terminalReport, nonce: nonce, pid: application.processIdentifier,
-                                        uid: getuid(), cleanedUp: cleanedUp)
-            {
-                sessionWakeRetryGeneration = generation
-                onWarning?(String(localized: "Waiting for your keyboard to become ready."))
-                notifyStateChanged()
-                return false
-            }
-            if scheduleInterruptedStartupRecovery(terminalReport, nonce: nonce,
-                                                  pid: application.processIdentifier,
-                                                  generation: generation, cleanedUp: cleanedUp) { return false }
-            let failure = terminalReport?.failure.map(Self.sessionFailureRecoveryMessage)
-            if sessionStartIsCurrent(generation) { onError?(String(localized: "Remapping could not start: \(failure ?? "no current tap and TCP evidence")")) }
+            return false
         } catch {
             if didLaunch { _ = await stopSessionRuntime() }
             if sessionStartIsCurrent(generation) { onError?(String(localized: "Remapping failed to launch: \(error.localizedDescription)")) }
         }
         notifyStateChanged()
         return false
+    }
+
+    /// The worker ended or never became ready. Read why first, because cleaning up deletes its report. Say so only if
+    /// this start is still the one wanted.
+    func settleFailedStart(
+        pid: Int32, nonce: String, generation: UInt64, reason: String, cleanUp: () async -> Bool
+    ) async {
+        let terminalReport = sessionReportReader?.read()
+        if let terminalReport, terminalReport.belongsTo(nonce: nonce, pid: pid, uid: getuid()) {
+            recordTerminalIncident(terminalReport)
+            AppLogger.shared
+                .info("[SessionRuntime] Startup retired state=\(terminalReport.state.rawValue) reason=\(terminalReport.recoveryReason ?? "none") failure=\(terminalReport.failure ?? "none")")
+        }
+        #if KEYPATH_TAP_TIMEOUT_EXPERIMENT
+            if let terminalReport,
+               sessionStartIsCurrent(generation),
+               sessionApplication?.processIdentifier == pid,
+               sessionNonce == nonce,
+               let diagnostic = terminalReport.experimentalTerminalStartupDiagnosticJSON(
+                   parentPID: getpid(), expectedWorkerPID: pid,
+                   expectedUID: getuid(), expectedNonce: nonce,
+                   launchGeneration: generation, now: Date()
+               )
+            {
+                // This is evidence only. The original failure and cleanup path
+                // proceeds unchanged even when the diagnostic is absent.
+                AppLogger.shared.error("SESSION_TERMINAL_STARTUP \(diagnostic)")
+            }
+        #endif
+        let cleanedUp = await cleanUp()
+        if reason == "System wake", sessionStartIsCurrent(generation),
+           Self.canRetryWakeStartup(terminalReport, nonce: nonce, pid: pid,
+                                    uid: getuid(), cleanedUp: cleanedUp)
+        {
+            sessionWakeRetryGeneration = generation
+            onWarning?(String(localized: "Waiting for your keyboard to become ready."))
+            notifyStateChanged()
+            return
+        }
+        if scheduleInterruptedStartupRecovery(terminalReport, nonce: nonce,
+                                              pid: pid,
+                                              generation: generation, cleanedUp: cleanedUp) { return }
+        let failure = terminalReport?.failure.map(Self.sessionFailureRecoveryMessage)
+        if sessionStartIsCurrent(generation) { onError?(String(localized: "Remapping could not start: \(failure ?? "no current tap and TCP evidence")")) }
+        notifyStateChanged()
     }
 
     /// A retained worker needs supervision even with stale or terminal health.

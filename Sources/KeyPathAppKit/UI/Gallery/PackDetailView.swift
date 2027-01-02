@@ -33,6 +33,11 @@ struct PackDetailView: View {
         self.packSwitch = packSwitch
     }
 
+    /// The list of packs that are on, from the manager whose rules they are.
+    var packsOn: InstalledPackTracker {
+        kanataManager.underlyingManager.ruleCollectionsManager.installedPackTracker
+    }
+
     @State var isInstalled = false
     @State var isWorking = false
     @State var undoBanner = PackUndoBanner()
@@ -188,7 +193,7 @@ struct PackDetailView: View {
                         let manager = kanataManager.underlyingManager.ruleCollectionsManager
                         let reported = kanataManager.ruleFailure
                         do {
-                            if let notice = try await PackInstaller.shared.uninstall(packID: managingPackID, manager: manager) {
+                            if let notice = try await PackInstaller.shared.uninstall(packID: managingPackID, manager: manager, installedPackTracker: packsOn) {
                                 showTemporaryError(notice)
                             }
                         } catch {

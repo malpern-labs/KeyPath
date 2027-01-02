@@ -3,7 +3,7 @@ import ArgumentParser
 @testable import KeyPathCLI
 @testable import KeyPathCLISupport
 import KeyPathCore
-import KeyPathRulesCore
+@testable import KeyPathRulesCore
 import XCTest
 
 /// Regression coverage for the real-world report: with the built-in "Home Row

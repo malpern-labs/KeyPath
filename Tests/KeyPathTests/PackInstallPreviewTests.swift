@@ -1,7 +1,7 @@
 import Foundation
 @testable import KeyPathAppKit
 @testable import KeyPathCore
-import KeyPathRulesCore
+@testable import KeyPathRulesCore
 @preconcurrency import XCTest
 
 /// Phase 4c: pack installs go through admission. One click when nothing the

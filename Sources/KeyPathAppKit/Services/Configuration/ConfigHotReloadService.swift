@@ -66,10 +66,8 @@ final class ConfigHotReloadService {
     /// Callbacks for UI feedback during reload
     struct Callbacks {
         var onDetected: (() -> Void)?
-        var onValidating: (() -> Void)?
         var onSuccess: ((String) -> Void)?
         var onFailure: ((String) -> Void)?
-        var onReset: (() -> Void)?
     }
 
     // MARK: - Properties
@@ -81,9 +79,6 @@ final class ConfigHotReloadService {
 
     /// UI feedback callbacks
     var callbacks = Callbacks()
-
-    /// Delay before auto-resetting status
-    var statusResetDelay: TimeInterval = 2.0
 
     // MARK: - Dependencies
 
@@ -133,14 +128,12 @@ final class ConfigHotReloadService {
         AppLogger.shared.log("📝 [ConfigHotReload] External config file change detected")
         // Notify detection
         callbacks.onDetected?()
-        callbacks.onValidating?()
 
         // Check file exists
         guard Foundation.FileManager().fileExists(atPath: configPath) else {
             AppLogger.shared.errorUnlessQuietTest("❌ [ConfigHotReload] Config file no longer exists: \(configPath)")
             let result = ReloadResult.failure(String(localized: "Config file was deleted"))
             callbacks.onFailure?(result.message)
-            scheduleStatusReset()
             return result
         }
 
@@ -155,7 +148,6 @@ final class ConfigHotReloadService {
             AppLogger.shared.errorUnlessQuietTest("❌ [ConfigHotReload] Failed to read external config: \(error)")
             let result = ReloadResult.failure(String(localized: "Failed to read config: \(error.localizedDescription)"))
             callbacks.onFailure?(result.message)
-            scheduleStatusReset()
             return result
         }
 
@@ -164,7 +156,6 @@ final class ConfigHotReloadService {
             AppLogger.shared.errorUnlessQuietTest("❌ [ConfigHotReload] ConfigurationService not configured")
             let result = ReloadResult.failure(String(localized: "Service not configured"))
             callbacks.onFailure?(result.message)
-            scheduleStatusReset()
             return result
         }
 
@@ -176,7 +167,6 @@ final class ConfigHotReloadService {
             )
             let result = ReloadResult.failure(String(localized: "Invalid config: \(errorMsg)"))
             callbacks.onFailure?(result.message)
-            scheduleStatusReset()
             return result
         }
 
@@ -185,7 +175,6 @@ final class ConfigHotReloadService {
             AppLogger.shared.errorUnlessQuietTest("❌ [ConfigHotReload] Reload handler not configured")
             let result = ReloadResult.failure(String(localized: "Reload handler not configured"))
             callbacks.onFailure?(result.message)
-            scheduleStatusReset()
             return result
         }
 
@@ -195,13 +184,11 @@ final class ConfigHotReloadService {
         case .applied:
             AppLogger.shared.info("✅ [ConfigHotReload] External config successfully reloaded")
             callbacks.onSuccess?(configContent)
-            scheduleStatusReset()
             return .success(content: configContent)
 
         case .pending:
             let message = reloadOutcome.message ?? String(localized: "Config saved, will apply when service starts")
             AppLogger.shared.info("ℹ️ [ConfigHotReload] Reload pending: \(message)")
-            callbacks.onReset?()
             return .pendingReload(content: configContent, message: message)
 
         case .failed:
@@ -213,8 +200,6 @@ final class ConfigHotReloadService {
             if !isProcessRunning {
                 AppLogger.shared.info("ℹ️ [ConfigHotReload] Reload skipped - runtime not running, config is valid")
                 // Don't call onFailure - this isn't a real error, just service unavailability
-                // Reset status after a brief delay so UI doesn't show stale "validating" state
-                callbacks.onReset?()
                 return .pendingReload(content: configContent)
             }
 
@@ -222,7 +207,6 @@ final class ConfigHotReloadService {
             AppLogger.shared.errorUnlessQuietTest("❌ [ConfigHotReload] \(message)")
             let result = ReloadResult.failure(message)
             callbacks.onFailure?(result.message)
-            scheduleStatusReset()
             return result
 
         case .rejected:
@@ -230,7 +214,6 @@ final class ConfigHotReloadService {
             AppLogger.shared.error("❌ [ConfigHotReload] \(message)")
             let result = ReloadResult.failure(message)
             callbacks.onFailure?(result.message)
-            scheduleStatusReset()
             return result
         }
     }
@@ -254,17 +237,6 @@ final class ConfigHotReloadService {
     }
 
     // MARK: - Private Helpers
-
-    private func scheduleStatusReset() {
-        // Capture the callback at scheduling time so callers (and tests) don't get flakiness if
-        // the callbacks struct is mutated before the delay expires.
-        let onReset = callbacks.onReset
-        let delay = statusResetDelay
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(delay))
-            onReset?()
-        }
-    }
 
     private func checkKanataProcessRunning() async -> Bool {
         if let provider = isKanataProcessRunningProvider {

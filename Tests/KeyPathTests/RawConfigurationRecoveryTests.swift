@@ -4,6 +4,9 @@ import KeyPathCore
 import KeyPathRulesCore
 @preconcurrency import XCTest
 
+/// The journal for a write of `keypath.kbd` alone. `saveConfiguration` uses it today, through
+/// the command line's apply, and older versions used it to save the whole text. A write that
+/// either left half done must be put back.
 @MainActor
 final class RawConfigurationRecoveryTests: KeyPathTestCase {
     private var directory: URL!
@@ -44,38 +47,54 @@ final class RawConfigurationRecoveryTests: KeyPathTestCase {
         ReloadResult(success: disposition == .applied, response: nil, errorMessage: "injected \(disposition)", disposition: disposition)
     }
 
-    private func interruptRawWrite() async throws {
-        try await service.operationGate.withOperation { @MainActor permit in
-            _ = try await self.service.stageRawConfiguration(content: self.proposed, expectedContent: self.original, mutationPermit: permit)
-        }
+    /// Leave what the older version left: its journal, and the new text in the file.
+    private func interruptRawWrite() throws {
+        _ = try RecoverableRuleWrite.stage(
+            files: ["config": config], contents: ["config": Data(proposed.utf8)],
+            directory: directory, scope: .rawConfig, expectedBefore: ["config": Data(original.utf8)]
+        )
+        XCTAssertEqual(try String(contentsOf: config, encoding: .utf8), proposed)
         XCTAssertTrue(FileManager.default.fileExists(atPath: journal.path))
     }
 
-    func testInterruptedRawWriteRecoversBeforeCancelledTransform() async throws {
-        try await interruptRawWrite()
-        var reloads = 0
-        let result = await coordinator.editConfiguration(transform: { content in
-            XCTAssertEqual(reloads, 1)
-            XCTAssertEqual(content, self.original)
+    private func manager() -> RuleCollectionsManager {
+        RuleCollectionsManager(
+            ruleCollectionStore: .testStore(at: directory.appendingPathComponent("RuleCollections.json")),
+            customRulesStore: .testStore(at: directory.appendingPathComponent("CustomRules.json")),
+            configurationService: service
+        )
+    }
+
+    /// An app rule save that recovers first, then is cancelled before it changes anything.
+    private func cancelledSave(
+        _ owner: SaveCoordinator, beforeCancelling: @escaping @MainActor @Sendable () -> Void = {},
+        reloadHandler: @escaping @MainActor @Sendable () async -> ReloadResult
+    ) async -> KeyPathAppKit.SaveResult {
+        await owner.saveAppKeymaps(store: AppKeymapStore(fileURL: directory.appendingPathComponent("AppKeymaps.json")), mutate: { _ in
+            beforeCancelling()
             throw CancellationError()
-        }) {
+        }, reloadHandler: reloadHandler)
+    }
+
+    func testInterruptedRawWriteRecoversBeforeARefusedRuleSave() async throws {
+        try interruptRawWrite()
+        var reloads = 0
+        let result = await coordinator.saveMapping(input: "", output: "c", ruleCollectionsManager: manager()) {
             reloads += 1
             XCTAssertEqual(try? String(contentsOf: self.config, encoding: .utf8), self.original)
             return Self.reload(.applied)
         }
         XCTAssertFalse(result.success)
-        XCTAssertTrue(result.error is CancellationError)
+        XCTAssertEqual(result.error?.localizedDescription.contains("Input and output are required"), true)
         XCTAssertEqual(reloads, 1)
+        XCTAssertEqual(try String(contentsOf: config, encoding: .utf8), original)
         XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
     }
 
     func testInterruptedRawWriteRecoversBeforeAppMutation() async throws {
-        try await interruptRawWrite()
+        try interruptRawWrite()
         var reloads = 0
-        let result = await coordinator.saveAppKeymaps(store: AppKeymapStore(fileURL: directory.appendingPathComponent("AppKeymaps.json")), mutate: { _ in
-            XCTAssertEqual(reloads, 1)
-            throw CancellationError()
-        }) {
+        let result = await cancelledSave(coordinator, beforeCancelling: { XCTAssertEqual(reloads, 1) }) {
             reloads += 1
             XCTAssertEqual(try? String(contentsOf: self.config, encoding: .utf8), self.original)
             return Self.reload(.pending)
@@ -86,14 +105,13 @@ final class RawConfigurationRecoveryTests: KeyPathTestCase {
     }
 
     func testFreshServiceRecoversInterruptedRawWriteBeforeEditing() async throws {
-        try await interruptRawWrite()
+        try interruptRawWrite()
         let fresh = ConfigurationService.sessionTestService(configDirectory: directory.path,
                                                             ruleCollectionStore: .testStore(at: directory.appendingPathComponent("RuleCollections.json")),
                                                             customRulesStore: .testStore(at: directory.appendingPathComponent("CustomRules.json")))
         var reloads = 0
-        let result = await SaveCoordinator(configurationService: fresh).editConfiguration(transform: { content in
-            XCTAssertEqual(content, self.original)
-            throw CancellationError()
+        let result = await cancelledSave(SaveCoordinator(configurationService: fresh), beforeCancelling: {
+            XCTAssertEqual(try? String(contentsOf: self.config, encoding: .utf8), self.original)
         }) {
             reloads += 1
             return Self.reload(.applied)
@@ -103,23 +121,8 @@ final class RawConfigurationRecoveryTests: KeyPathTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
     }
 
-    func testChangedOriginalIsPreservedBeforeRawStage() async throws {
-        let external = ";; external edit during preparation"
-        try external.write(to: config, atomically: true, encoding: .utf8)
-        do {
-            try await service.operationGate.withOperation { @MainActor permit in
-                _ = try await self.service.stageRawConfiguration(content: self.proposed, expectedContent: self.original, mutationPermit: permit)
-            }
-            XCTFail("Stale original must be rejected")
-        } catch {
-            XCTAssertTrue(error.localizedDescription.contains("changed outside this operation"))
-        }
-        XCTAssertEqual(try String(contentsOf: config, encoding: .utf8), external)
-        XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
-    }
-
     func testStartupBackupCapturesRecoveredOriginal() async throws {
-        try await interruptRawWrite()
+        try interruptRawWrite()
         await coordinator.ensureBackupExists()
         XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
         try proposed.write(to: config, atomically: true, encoding: .utf8)
@@ -130,12 +133,12 @@ final class RawConfigurationRecoveryTests: KeyPathTestCase {
     func testExplicitRestoreResolvesPendingRawJournalBeforeWritingBackup() async throws {
         let backup = "(defcfg)\n(defsrc a)\n(deflayer base z)\n"
         coordinator.backupCurrentConfig(backup)
-        try await interruptRawWrite()
+        try interruptRawWrite()
         _ = try await coordinator.restoreLastGoodConfig()
         XCTAssertEqual(try String(contentsOf: config, encoding: .utf8), backup)
         XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
         var reloads = 0
-        let next = await coordinator.editConfiguration(transform: { _ in throw CancellationError() }) {
+        let next = await cancelledSave(coordinator) {
             reloads += 1
             XCTAssertEqual(try? String(contentsOf: self.config, encoding: .utf8), backup)
             return Self.reload(.applied)
@@ -145,7 +148,7 @@ final class RawConfigurationRecoveryTests: KeyPathTestCase {
     }
 
     func testExplicitRestorePreservesUnreadablePendingJournal() async throws {
-        try await interruptRawWrite()
+        try interruptRawWrite()
         let corrupt = Data("invalid journal".utf8)
         try corrupt.write(to: journal)
         coordinator.backupCurrentConfig(original)
@@ -157,102 +160,24 @@ final class RawConfigurationRecoveryTests: KeyPathTestCase {
         XCTAssertEqual(try Data(contentsOf: journal), corrupt)
     }
 
-    func testExternalEditDuringRejectedReloadIsPreservedWithJournal() async throws {
-        let external = ";; newer external revision"
-        let result = await coordinator.saveGeneratedConfig(content: proposed) {
-            do { try external.write(to: self.config, atomically: true, encoding: .utf8) }
-            catch { XCTFail("\(error)") }
-            return Self.reload(.rejected)
-        }
-        XCTAssertFalse(result.success)
-        guard case .rawConfigRecoveryFailed = result.recoveryResult else { return XCTFail("Expected preserved recovery conflict") }
-        XCTAssertEqual(try String(contentsOf: config, encoding: .utf8), external)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: journal.path))
-    }
-
-    func testFailedRecoveryIsRetriedBeforeAnotherRawTransform() async throws {
+    func testRejectedRecoveryIsRetriedByTheNextSaveOwner() async throws {
+        try interruptRawWrite()
         var reloads = 0
-        let result = await coordinator.saveGeneratedConfig(content: proposed) {
+        let refused = await cancelledSave(coordinator, beforeCancelling: { XCTFail("Must not edit while recovery is rejected") }) {
             reloads += 1
             return Self.reload(.rejected)
         }
-        XCTAssertFalse(result.success)
-        XCTAssertEqual(reloads, 2)
-        guard case .rawConfigRecoveryFailed = result.recoveryResult else { return XCTFail("Recovery rejection must be explicit") }
+        XCTAssertFalse(refused.success)
+        XCTAssertTrue(refused.error?.localizedDescription.contains("Recovered files could not be applied") == true)
+        XCTAssertEqual(reloads, 1)
         XCTAssertEqual(try String(contentsOf: config, encoding: .utf8), original)
         XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
-        let nextOwner = SaveCoordinator(configurationService: service)
-        let next = await nextOwner.editConfiguration(transform: { _ in
-            XCTAssertEqual(reloads, 3)
-            throw CancellationError()
-        }) {
+        let next = await cancelledSave(SaveCoordinator(configurationService: service), beforeCancelling: { XCTAssertEqual(reloads, 2) }) {
             reloads += 1
             return Self.reload(.applied)
         }
         XCTAssertFalse(next.success)
         XCTAssertTrue(next.error is CancellationError)
-        XCTAssertEqual(reloads, 3)
-    }
-
-    func testValidatedReplacementCanRepairRejectedEmptyOriginal() async throws {
-        try "".write(to: config, atomically: true, encoding: .utf8)
-        let failed = await coordinator.saveGeneratedConfig(content: proposed) { Self.reload(.rejected) }
-        XCTAssertFalse(failed.success)
-        XCTAssertEqual(try String(contentsOf: config, encoding: .utf8), "")
-        let cancelled = await coordinator.editConfiguration(transform: { _ in throw CancellationError() }) { Self.reload(.rejected) }
-        XCTAssertFalse(cancelled.success)
-        XCTAssertFalse(cancelled.error is CancellationError, "Unresolved recovery must remain visible")
-        let invalid = await coordinator.saveGeneratedConfig(content: "") { Self.reload(.rejected) }
-        XCTAssertFalse(invalid.success)
-        XCTAssertEqual(try String(contentsOf: config, encoding: .utf8), "")
-        let corrected = await coordinator.editConfiguration(transform: { current in
-            XCTAssertEqual(current, "")
-            return self.proposed
-        }) {
-            let current = try? String(contentsOf: self.config, encoding: .utf8)
-            return Self.reload(current == self.proposed ? .applied : .rejected)
-        }
-        XCTAssertTrue(corrected.success)
-        XCTAssertEqual(try String(contentsOf: config, encoding: .utf8), proposed)
-        let next = await coordinator.editConfiguration(transform: { _ in throw CancellationError() }) {
-            XCTFail("Accepted replacement must clear previous recovery")
-            return Self.reload(.rejected)
-        }
-        XCTAssertTrue(next.error is CancellationError)
-    }
-
-    func testRawWriteDoesNotTouchSidecarFilesAndRefreshesCommittedCache() async throws {
-        let sidecar = directory.appendingPathComponent("RuleCollections.json")
-        let marker = Data("external source bytes".utf8)
-        try marker.write(to: sidecar)
-        _ = await service.current()
-        let result = await coordinator.saveGeneratedConfig(content: proposed) { Self.reload(.pending) }
-        XCTAssertTrue(result.success)
-        XCTAssertEqual(try Data(contentsOf: sidecar), marker)
-        XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
-        let current = await service.current()
-        XCTAssertEqual(current.content, proposed)
-    }
-
-    func testRejectedRawSaveRunsRecoveryWithoutCallerCancellation() async throws {
-        var reloads = 0
-        let owner = try XCTUnwrap(coordinator)
-        let task = Task { @MainActor in
-            await owner.saveGeneratedConfig(content: self.proposed) {
-                reloads += 1
-                if reloads == 1 {
-                    withUnsafeCurrentTask { $0?.cancel() }
-                    return Self.reload(.rejected)
-                }
-                XCTAssertFalse(Task.isCancelled)
-                XCTAssertEqual(try? String(contentsOf: self.config, encoding: .utf8), self.original)
-                return Self.reload(.applied)
-            }
-        }
-        let result = await task.value
-        XCTAssertFalse(result.success)
         XCTAssertEqual(reloads, 2)
-        guard case let .restoredPreviousRawConfig(reload) = result.recoveryResult else { return XCTFail("Expected verified recovery") }
-        XCTAssertEqual(reload?.disposition, .applied)
     }
 }

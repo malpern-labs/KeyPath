@@ -49,14 +49,6 @@ final class KeyboardCaptureTests: KeyPathTestCase {
         XCTAssertEqual(left, 1)
     }
 
-    // MARK: - Initialization Tests
-
-    func testKeyboardCaptureInitialization() {
-        XCTAssertNotNil(capture)
-        let hasPermissions = capture.checkAccessibilityPermissionsSilently()
-        XCTAssert(hasPermissions == true || hasPermissions == false, "Should return boolean")
-    }
-
     // MARK: - Key Code Mapping Tests
 
     func testKeyCodeToStringMapping() {
@@ -129,21 +121,12 @@ final class KeyboardCaptureTests: KeyPathTestCase {
         }
     }
 
-    // MARK: - Permission Tests
-
-    func testAccessibilityPermissionCheck() {
-        // Test that permission check returns a boolean without prompting
-        let hasPermissions = capture.checkAccessibilityPermissionsSilently()
-        XCTAssertTrue(hasPermissions == true || hasPermissions == false, "Should return boolean value")
-    }
-
     // MARK: - Capture Lifecycle Tests
 
     func testStopCaptureWhenNotRunning() {
         // Should not crash when stopping capture that isn't running
         capture.stopCapture()
         capture.stopCapture() // Multiple calls
-        XCTAssertTrue(true, "Stop capture when not running should not crash")
     }
 
     // MARK: - Emergency Stop Sequence Tests
@@ -170,7 +153,6 @@ final class KeyboardCaptureTests: KeyPathTestCase {
 
         // Stop monitoring
         capture.stopEmergencyMonitoring()
-        XCTAssertTrue(true, "Emergency monitoring lifecycle should complete without error")
     }
 
     func testEmergencyMonitoringAlreadyRunning() {
@@ -189,7 +171,6 @@ final class KeyboardCaptureTests: KeyPathTestCase {
         // No sleep needed - testing that multiple start calls don't crash (synchronous check)
 
         capture.stopEmergencyMonitoring()
-        XCTAssertTrue(true, "Multiple emergency monitoring starts should be handled gracefully")
     }
 
     /// Access granted after launch, or a tap that macOS refused once, left the emergency stop off.
@@ -262,7 +243,6 @@ final class KeyboardCaptureTests: KeyPathTestCase {
         // Should not crash when stopping monitoring that isn't running
         capture.stopEmergencyMonitoring()
         capture.stopEmergencyMonitoring() // Multiple calls
-        XCTAssertTrue(true, "Stop emergency monitoring when not running should not crash")
     }
 
     // MARK: - Memory Management Tests
