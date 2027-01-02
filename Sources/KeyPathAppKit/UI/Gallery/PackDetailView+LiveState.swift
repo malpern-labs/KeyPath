@@ -8,7 +8,7 @@ extension PackDetailView {
         let record: InstalledPackRecord?
         do {
             record = try await PackInstaller.shared.reconcileInstallRecord(
-                for: pack, manager: kanataManager.underlyingManager.ruleCollectionsManager
+                for: pack, manager: kanataManager.underlyingManager.ruleCollectionsManager, installedPackTracker: packsOn
             )
         } catch is CancellationError {
             return
@@ -25,7 +25,7 @@ extension PackDetailView {
         // toggle and show the "Part of" tag.
         var managedBy: (packID: String, packName: String)?
         if let collectionID = pack.associatedCollectionID,
-           let owner = await InstalledPackTracker.shared.packManagingCollection(collectionID),
+           let owner = await packsOn.packManagingCollection(collectionID),
            owner.packID != pack.id
         {
             managedBy = owner

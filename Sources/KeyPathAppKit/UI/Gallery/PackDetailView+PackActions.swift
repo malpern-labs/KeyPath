@@ -39,13 +39,14 @@ extension PackDetailView {
         let reported = kanataManager.ruleFailure
         do {
             let manager = kanataManager.underlyingManager.ruleCollectionsManager
-            let summary = await PackInstaller.shared.admissionPreview(for: pack, manager: manager).summaryLines
-            let change = try await PackInstaller.shared.recordingChange(to: pack.id, manager: manager) { [pack, quickSettingValues] permit in
+            let summary = await PackInstaller.shared.admissionPreview(for: pack, manager: manager, installedPackTracker: packsOn).summaryLines
+            let change = try await PackInstaller.shared.recordingChange(to: pack.id, manager: manager, installedPackTracker: packsOn) { [pack, quickSettingValues, packsOn] permit in
                 _ = try await PackInstaller.shared.install(
                     pack,
                     quickSettingValues: quickSettingValues,
                     manager: manager,
                     skipFinalReload: skipFinalReload,
+                    installedPackTracker: packsOn,
                     mutationPermit: permit,
                     admission: admission,
                     managedSettingDecisions: managedSettingDecisions
@@ -85,8 +86,8 @@ extension PackDetailView {
         do {
             let manager = kanataManager.underlyingManager.ruleCollectionsManager
             var notice: String?
-            let change = try await PackInstaller.shared.recordingChange(to: pack.id, turningOff: true, manager: manager) { [pack] permit in
-                notice = try await PackInstaller.shared.uninstall(packID: pack.id, manager: manager, mutationPermit: permit)
+            let change = try await PackInstaller.shared.recordingChange(to: pack.id, turningOff: true, manager: manager, installedPackTracker: packsOn) { [pack, packsOn] permit in
+                notice = try await PackInstaller.shared.uninstall(packID: pack.id, manager: manager, installedPackTracker: packsOn, mutationPermit: permit)
             }
             await refreshInstallState()
             offerUndo(of: change, turnedOn: false)
@@ -111,7 +112,7 @@ extension PackDetailView {
         let reported = kanataManager.ruleFailure
         do {
             let manager = kanataManager.underlyingManager.ruleCollectionsManager
-            let undone = try await PackInstaller.shared.undo(change, manager: manager)
+            let undone = try await PackInstaller.shared.undo(change, manager: manager, installedPackTracker: packsOn)
             await refreshInstallState()
             if let undone {
                 offerUndo(of: undone, turnedOn: isInstalled)
@@ -131,7 +132,8 @@ extension PackDetailView {
         isWorking = true
         do {
             try await PackInstaller.shared.makeRoom(
-                for: pack.id, turningOff: conflict.conflictingPacks.map(\.id), manager: manager, madeRoom: packSwitch.madeRoom
+                for: pack.id, turningOff: conflict.conflictingPacks.map(\.id), manager: manager,
+                installedPackTracker: packsOn, madeRoom: packSwitch.madeRoom
             )
             await install()
         } catch {
@@ -211,9 +213,9 @@ extension PackDetailView {
     func saveEdit(_ save: @escaping @MainActor () async -> Void) async {
         guard let entry = undoBanner.current, entry.expectsInstalled else { return await save() }
         let manager = kanataManager.underlyingManager.ruleCollectionsManager
-        let before = try? await PackInstaller.shared.currentState(manager: manager)
+        let before = try? await PackInstaller.shared.currentState(manager: manager, installedPackTracker: packsOn)
         await save()
-        guard let before, let after = try? await PackInstaller.shared.currentState(manager: manager) else { return }
+        guard let before, let after = try? await PackInstaller.shared.currentState(manager: manager, installedPackTracker: packsOn) else { return }
         undoBanner.extend(id: entry.id, with: PackChange(packID: pack.id, before: before, after: after))
     }
 
