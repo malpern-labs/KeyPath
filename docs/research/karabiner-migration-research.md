@@ -184,7 +184,7 @@ Would translate to:
 
 ### Current State
 
-KeyPath's `SimpleModsCatalog` has **11 presets**:
+KeyPath's `SimpleModsCatalog` had **11 presets** (removed in 1.8.1):
 - Caps Lock → Escape
 - Caps Lock → Control
 - Modifier swaps (Cmd, Option)
@@ -255,7 +255,7 @@ https://ke-complex-modifications.pqrs.org/ has **thousands** of rules including:
 - `Sources/KeyPathAppKit/InstallationWizard/UI/Pages/WizardConflictsPage.swift`
 - `Sources/KeyPathAppKit/InstallationWizard/Core/KarabinerComponentsStatusEvaluator.swift`
 
-### Simple Mods System
+### Simple Mods System (removed in 1.8.1)
 - `Sources/KeyPathAppKit/Services/SimpleModsParser.swift`
 - `Sources/KeyPathAppKit/Services/SimpleModsWriter.swift`
 - `Sources/KeyPathAppKit/Services/SimpleModsCatalog.swift`

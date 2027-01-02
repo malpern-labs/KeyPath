@@ -1,5 +1,8 @@
 # Simple Modifications bypassed save ownership
 
+**Removed in 1.8.1 (January 1, 2027).** Every KeyPath file has a base layer, so the engine refused every mapping this
+window added. The Mapper makes the same changes as rules. What follows is history.
+
 The editor previously generated and validated effective content from the current
 file, then wrote the proposed mappings through SimpleModsWriter. This validated
 the old revision rather than the proposed edit. It also discarded the canonical

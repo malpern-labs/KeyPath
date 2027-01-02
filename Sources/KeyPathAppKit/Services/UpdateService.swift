@@ -188,7 +188,7 @@ public final class UpdateService: NSObject {
         updaterController = SPUStandardUpdaterController(
             startingUpdater: true,
             updaterDelegate: self,
-            userDriverDelegate: nil
+            userDriverDelegate: self
         )
 
         // Bind to updater properties
@@ -274,6 +274,20 @@ public final class UpdateService: NSObject {
     private func loadPersistedChannel() -> UpdateChannel {
         let storedValue = UserDefaults.standard.string(forKey: channelDefaultsKey) ?? UpdateChannel.stable.rawValue
         return UpdateChannel(rawValue: storedValue) ?? .stable
+    }
+}
+
+// MARK: - SPUStandardUserDriverDelegate
+
+extension UpdateService: SPUStandardUserDriverDelegate {
+    /// The on-screen keyboard floats above Sparkle's window and covered its buttons. It hides once the
+    /// person turns to the update, not when one is offered in the background.
+    public nonisolated func standardUserDriverDidReceiveUserAttention(forUpdate _: SUAppcastItem) {
+        NotificationCenter.default.post(name: .updateWindowInUse, object: nil)
+    }
+
+    public nonisolated func standardUserDriverWillFinishUpdateSession() {
+        NotificationCenter.default.post(name: .updateWindowFinished, object: nil)
     }
 }
 

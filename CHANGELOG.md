@@ -7,6 +7,10 @@ Versioning once public release tags are established.
 
 ## [Unreleased]
 
+## [1.8.1]
+
+Fixes for 1.8, and one menu item that never worked is gone.
+
 ### Fixed
 
 - **Going to another app ends a key change you started.** The next letter you typed there
@@ -22,11 +26,20 @@ Versioning once public release tags are established.
   engine a question at the same moment.
 - **The change you make last wins.** Removing an app's rule also removes one still being saved,
   and a pack you turn off stays off.
+- **The on-screen keyboard no longer covers the update window.** It hides while you use that
+  window and comes back after.
 
 ### Changed
 
-- **Keys have the same label everywhere**: in the Mapper, rules, history and shortcut guides.
+- **The same key names work everywhere.** The app, the command line and the shortcut guides now
+  know the same keys.
 - **Combo is offered only for keys that can have one.**
+
+### Removed
+
+- **Simple Key Mappings is gone from the File menu.** None of its changes could be added.
+  Right-click a key on the on-screen keyboard and choose **Remap**, or use **Create Rule** in
+  the Rules window.
 
 ## [1.8.0]
 

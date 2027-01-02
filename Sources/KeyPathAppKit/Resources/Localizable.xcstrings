@@ -1030,6 +1030,7 @@
       }
     },
     "%@ Configuration recovery failed: %@ %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1681,6 +1682,7 @@
       }
     },
     "%@ The previous configuration could not be restored; a minimal safe file was written. %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3971,6 +3973,7 @@
       }
     },
     "✅ Mapping added successfully" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -3981,6 +3984,7 @@
       }
     },
     "✅ Mapping removed successfully" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -4091,6 +4095,7 @@
       }
     },
     "❌ Configuration Error\n%@\n\nChanges have been rolled back.\n\n%@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4107,6 +4112,7 @@
       }
     },
     "❌ Configuration Error\n%@\n\nDetails:\n%@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5550,6 +5556,7 @@
       }
     },
     "Add mappings from the Available tab to get started." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -5613,6 +5620,7 @@
       }
     },
     "Add preset %@ → %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6044,6 +6052,7 @@
     },
     "All" : {
       "comment" : "Category filter: show all categories",
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -6054,6 +6063,7 @@
       }
     },
     "All available mappings are already in your config." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -6124,6 +6134,7 @@
 
     },
     "All presets installed" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -7065,6 +7076,7 @@
 
     },
     "Applying changes..." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7411,6 +7423,7 @@
     },
     "Available" : {
       "comment" : "Tab title: available presets",
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -7553,6 +7566,7 @@
       }
     },
     "Backspace → Delete" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -8124,6 +8138,7 @@
       }
     },
     "Browse available presets" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -8436,6 +8451,7 @@
       }
     },
     "Cannot write empty or invalid configuration" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -8496,6 +8512,7 @@
       }
     },
     "Caps Lock → Control" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -11169,6 +11186,7 @@
       }
     },
     "Common" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -11532,6 +11550,7 @@
       }
     },
     "Configuration service unavailable" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -11683,6 +11702,7 @@
       }
     },
     "Conflicting mapping detected" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -13465,6 +13485,7 @@
       }
     },
     "Delete → Backspace" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -13575,6 +13596,7 @@
       }
     },
     "Delete mapping" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -14547,6 +14569,7 @@
       }
     },
     "Duplicate mapping in same block" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -15701,6 +15724,7 @@
     },
     "Existing" : {
       "comment" : "Conflict card: the mapping that is already there",
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -15929,6 +15953,7 @@
       }
     },
     "F13 → Play/Pause" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -15939,6 +15964,7 @@
       }
     },
     "F14 → Volume Down" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -15949,6 +15975,7 @@
       }
     },
     "F15 → Volume Up" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -16244,6 +16271,7 @@
       }
     },
     "Failed to load mappings: %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -21555,6 +21583,7 @@
       }
     },
     "Keep Existing" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -24190,6 +24219,7 @@
 
     },
     "Left Command → Right Command" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -24272,6 +24302,7 @@
 
     },
     "Left Option → Right Option" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -24627,6 +24658,7 @@
       }
     },
     "Load the configuration and connect its save service before editing mappings." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -25240,6 +25272,7 @@
       }
     },
     "Mapping already installed" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -25250,6 +25283,7 @@
       }
     },
     "Mapping exists outside managed block" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -25306,6 +25340,7 @@
       }
     },
     "Maps Caps Lock to Control key" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -25316,6 +25351,7 @@
       }
     },
     "Maps Caps Lock to Escape key (useful for Vim users)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -25326,6 +25362,7 @@
       }
     },
     "Maps F13 to media Play/Pause" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -25336,6 +25373,7 @@
       }
     },
     "Maps F14 to Volume Down" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -25346,6 +25384,7 @@
       }
     },
     "Maps F15 to Volume Up" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -26429,6 +26468,7 @@
     },
     "New" : {
       "comment" : "Conflict card: the mapping being added",
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -26678,6 +26718,7 @@
       }
     },
     "No additional details available" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -27117,6 +27158,7 @@
       }
     },
     "No mappings installed" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -32534,6 +32576,7 @@
 
     },
     "Replace with New" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -33376,6 +33419,7 @@
 
     },
     "Right Command → Left Command" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -33471,6 +33515,7 @@
 
     },
     "Right Option → Left Option" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -34130,6 +34175,7 @@
       }
     },
     "Saved, but the configuration could not be refreshed: %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -34709,6 +34755,7 @@
       }
     },
     "Search mappings..." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -36387,6 +36434,7 @@
       }
     },
     "Simple Key Mappings" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -36397,6 +36445,7 @@
       }
     },
     "Simple Key Mappings…" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -37676,6 +37725,7 @@
 
     },
     "Swap Backspace and Delete" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -37686,6 +37736,7 @@
       }
     },
     "Swap Delete and Backspace" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -37696,6 +37747,7 @@
       }
     },
     "Swap left and right Command keys" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -37706,6 +37758,7 @@
       }
     },
     "Swap left and right Option keys" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -37716,6 +37769,7 @@
       }
     },
     "Swap right and left Command keys" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -37726,6 +37780,7 @@
       }
     },
     "Swap right and left Option keys" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -39277,6 +39332,7 @@
       }
     },
     "The configuration changed outside this editor. Reload mappings before trying again." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -39609,6 +39665,7 @@
       }
     },
     "The mappings could not be saved." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -39678,6 +39735,7 @@
       }
     },
     "The previous configuration file was restored." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -39688,6 +39746,7 @@
       }
     },
     "The previous configuration file was restored. Runtime recovery has not been verified." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -40141,6 +40200,7 @@
 
     },
     "This editor is not connected to the requested configuration file." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -40805,6 +40865,7 @@
       }
     },
     "Toggle %@ → %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -44414,6 +44475,7 @@
 
     },
     "You already have this key mapped. Choose which mapping to keep." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {

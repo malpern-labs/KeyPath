@@ -19,7 +19,7 @@ keypath_test_lane_filter() {
             echo "CLI|Command|Facade|PackageManager"
             ;;
         config|configuration|kanata)
-            echo "Config|KanataFormat|Golden|MapperKanataFormat|HomeRowModsConfig|GenericPackConfig|SimpleMods"
+            echo "Config|KanataFormat|Golden|MapperKanataFormat|HomeRowModsConfig|GenericPackConfig"
             ;;
         installer|install|wizard|service)
             echo "Installer|ServiceBootstrapper|PermissionOracle|SystemValidator|PrivilegedOperations|Wizard|Daemon|Helper"

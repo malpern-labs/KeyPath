@@ -146,8 +146,7 @@ initial creation, backup/fallback and journal recovery. Public signatures remain
 unchanged; trusted coordinator restoration and collection persistence forward
 permits through internal overloads. Missing-file backup reads carry the permit
 through self-healing creation so the backup retains stored rules. CLI operation
-ownership is described below. App-specific edits and Simple Modifications now
-use SaveCoordinator; startup app-include creation uses the same directory gate.
+ownership is described below. App-specific edits now use SaveCoordinator; startup app-include creation uses the same directory gate.
 `RuleCollectionsManager` refreshes its persisted collection and custom-rule
 sources once after each newly admitted root operation, before it snapshots an
 edit candidate. Trusted nested calls keep the same permit and therefore retain
@@ -289,7 +288,7 @@ strict metadata read under admission before staging source edits. Display-only
 fallback state is never sufficient to authorize these mutations. Each CLI command
 retains one tracker instance for its scope.
 
-## App-specific and Simple Modifications edits
+## App-specific edits
 
 App-specific edits use a three-file staged journal through runtime classification:
 AppKeymaps.json, keypath-apps.kbd and keypath.kbd. Applied/pending commits publish
@@ -303,19 +302,10 @@ Hand-written or divergent content remains untouched with an editing-limit error;
 explicit backed-up conversion is separate future work. Startup include creation
 also preserves existing differing content.
 
-SimpleModsService calls RuntimeCoordinator.editConfiguration, which delegates to
-SaveCoordinator.editConfiguration. Admission precedes file capture and a pure
-SimpleModsWriter transform. Validation checks the proposed content; the captured
-revision is compared again before writing. The editor's loaded revision must also
-match, preventing stale editor state from overwriting an external edit. Debounced
-edits retain a settlement chain even when queued work is cancelled.
-
-Simple Modifications retains the complete SaveResult, including pending reloads,
-and reloads editor state after a failed save. It uses existing raw-file rollback;
-it does not yet provide the app-specific journal or compensating reload. The old
-opt-in smoke test that mutated the user's real file without restoration is replaced
-by temporary-directory save/reload tests. Physical engine acceptance remains a
-separate installed-app QA obligation.
+Simple Key Mappings, which edited keypath.kbd itself, was removed in 1.8.1. No window edits the
+generated file now. SaveCoordinator still writes it when it puts an earlier one back or falls back to the safe one,
+and KanataConfigMigrationService can add the include line or move an old file. GeneratedFileEditLintTests lists
+every line that writes a text file, so a new one has to be explained.
 
 ## Pack metadata ownership
 

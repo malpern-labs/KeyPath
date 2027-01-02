@@ -1,0 +1,31 @@
+<style>
+    :root { color-scheme: light dark; }
+    body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; font-size: 13px; line-height: 1.6; padding: 8px; }
+    h2 { font-size: 18px; margin: 0 0 8px; }
+    h3 { font-size: 13px; margin: 14px 0 2px; }
+    p { margin: 6px 0; }
+</style>
+
+<h2>KeyPath 1.8.1</h2>
+<p>Fixes for 1.8, and one menu item that never worked is gone.</p>
+
+<h3>Changing a key ends when you leave</h3>
+<p>If you went to another app in the middle of changing a key, the next letter you typed there became the new rule. Now the change ends.</p>
+
+<h3>Your keyboard and layout stay as you chose</h3>
+<p>Plugging in a keyboard no longer changes your letter layout, only the keyboard that is drawn. A keyboard you import from a file is now selected.</p>
+
+<h3>The change you make last wins</h3>
+<p>Removing an app’s rule also removes one still being saved. A pack you turn off stays off. A saved change is no longer reported as unconfirmed because KeyPath was busy with something else.</p>
+
+<h3>The update window stays in view</h3>
+<p>The on-screen keyboard hides while you use it, and comes back after.</p>
+
+<h3>The same key names work everywhere</h3>
+<p>The app, the command line and the shortcut guides now know the same keys.</p>
+
+<h3>Simple Key Mappings is gone</h3>
+<p>None of the changes in this File menu window could be added. Right-click a key on the on-screen keyboard and choose Remap, or use Create Rule in the Rules window.</p>
+
+<h3>If you use the command line</h3>
+<p>“keypath-cli remap h "volume up"” works. It was accepted, and then no rule worked at all. Commands also keep the keyboard you chose, instead of writing their files for a US one.</p>
