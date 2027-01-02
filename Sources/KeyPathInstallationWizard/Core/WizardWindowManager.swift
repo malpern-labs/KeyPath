@@ -83,8 +83,9 @@ public final class WizardWindowManager {
 
         // Use AppleScript to close just the Finder window showing this folder
         let script = """
+        on run argv
+        set targetFolder to POSIX file (item 1 of argv) as alias
         tell application "Finder"
-            set targetFolder to POSIX file "\(folderPath)" as alias
             repeat with w in windows
                 try
                     if (target of w as alias) is targetFolder then
@@ -94,15 +95,16 @@ public final class WizardWindowManager {
                 end try
             end repeat
         end tell
+        end run
         """
 
-        var error: NSDictionary?
-        if let appleScript = NSAppleScript(source: script) {
-            appleScript.executeAndReturnError(&error)
-            if let error {
-                AppLogger.shared.warn("⚠️ [WizardWindowManager] Failed to close Finder window: \(error)")
-            } else {
+        // macOS may ask for permission first, so the wizard does not wait for the answer.
+        Task {
+            do {
+                try await AppleScriptRunner.run(source: script, arguments: [folderPath])
                 AppLogger.shared.log("🧹 [WizardWindowManager] Closed Finder window for: \(folderPath)")
+            } catch {
+                AppLogger.shared.warn("⚠️ [WizardWindowManager] Failed to close Finder window: \(error)")
             }
         }
 
