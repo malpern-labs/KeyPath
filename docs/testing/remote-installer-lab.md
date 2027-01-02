@@ -70,12 +70,16 @@ on a disposable child before using a new shared base.
 
 On the Mini, run `vm-lab keypath daily` as the console account. It reuses the
 verified warm guest or prepares a new guest when the previous lease has
-expired or been destroyed. Use `--ready-only` to require an existing guest.
+expired or been destroyed. Record the lease ID returned at admission. Use
+`--ready-only --expect-lease "$lease"` for later swaps so an expired or
+replaced guest does not change the target of the check.
 
 ```bash
 vm-lab keypath daily
-vm-lab keypath daily --installer /absolute/KeyPath.zip --source-identity /absolute/source.json
-vm-lab keypath daily --close
+# Set lease to the ID returned by the first command.
+vm-lab keypath daily --ready-only --expect-lease "$lease" \
+  --installer /absolute/KeyPath.zip --source-identity /absolute/source.json
+vm-lab keypath daily --close --expect-lease "$lease"
 ```
 
 The signed build swap uses the lab's guarded replacement workflow and preserves
@@ -124,9 +128,10 @@ print(json.dumps(dict(commit=commit, dirty=dirty,
 PYTHON
 vm-lab --version
 vm-lab keypath daily
-vm-lab keypath daily --ready-only --installer /absolute/KeyPath.zip \
-  --source-identity /absolute/source.json
-MACOSX_DEPLOYMENT_TARGET=27.0 bash /Users/malpern/local-code/vm-lab-prepared/rig/check-virtual-remap.sh <lease>
+# Set lease to the ID returned by the first daily command.
+vm-lab keypath daily --ready-only --expect-lease "$lease" \
+  --installer /absolute/KeyPath.zip --source-identity /absolute/source.json
+MACOSX_DEPLOYMENT_TARGET=27.0 bash /Users/malpern/local-code/vm-lab-prepared/rig/check-virtual-remap.sh "$lease"
 ```
 
 For a macOS 27 guest, the deployment target above keeps the temporary capture helper compatible when Xcode on the Mini defaults to a newer minor release. Without it, a 27.2.1 guest refused to open the 27.3 helper with error `-10825`. For a macOS 26 guest, target 26.0 instead.
@@ -152,8 +157,8 @@ Evidence on the Mini is `/Users/malpern/vm-lab-dev-run.yA2YkP` and
 `/Users/malpern/vm-lab-natural-expiry.GpWW0s`. Both completed cleanup with the
 qualified base fingerprint unchanged. PRs [18](https://github.com/malpern/vm-lab/pull/18)
 and [19](https://github.com/malpern/vm-lab/pull/19) are merged. Do not repeat
-the two-hour expiry test for ordinary development. At batch completion run
-`vm-lab keypath daily --close` and check `cleanup_status` is `complete`.
+the two-hour expiry test for ordinary development. At batch completion run `vm-lab keypath daily --close --expect-lease "$lease"`
+and check `cleanup_status` is `complete` and `cleanup_result` is `0`.
 
 For onboarding or permission changes and release qualification, start a
 fresh clone, confirm KeyPath starts without effective permission, and exercise
