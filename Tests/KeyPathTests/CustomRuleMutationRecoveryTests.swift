@@ -92,42 +92,28 @@ final class CustomRuleMutationRecoveryTests: KeyPathTestCase {
         XCTAssertEqual(errors.count, 1)
     }
 
-    func testRawEditorRecoveryRefreshesManagerBeforeItsNextMissingRuleExit() async throws {
+    func testRecoveryByAnAppRuleSaveRefreshesManagerBeforeItsNextMissingRuleExit() async throws {
         let originalRules = manager.customRules
         let before = try files()
-        let service = manager.configurationService
-        try await service.operationGate.withOperation { @MainActor permit in
-            _ = try await service.stageRuleState(ruleCollections: [], customRules: [],
-                                                 collectionStore: self.manager.ruleCollectionStore,
-                                                 customStore: self.manager.customRulesStore, mutationPermit: permit)
-        }
-        manager.customRules = [] // Interrupted candidate still visible to this editor.
+        try await stageInterruptedEmptyRules() // This editor still shows the interrupted candidate.
         var reloads = 0
-        let result = await SaveCoordinator(configurationService: service).editConfiguration(transform: { _ in
-            throw CancellationError()
-        }) {
+        let result = await cancelledAppRuleSave(SaveCoordinator(configurationService: manager.configurationService)) {
             reloads += 1
             return Self.reload(.applied)
         }
         XCTAssertFalse(result.success)
         XCTAssertEqual(reloads, 1)
         XCTAssertEqual(try files(), before)
-        manager.onRulesChanged = { XCTFail("Recovery already applied through the raw editor"); return Self.reload(.applied) }
+        manager.onRulesChanged = { XCTFail("Recovery already applied through the app rule save"); return Self.reload(.applied) }
         await manager.toggleCustomRule(id: UUID(), isEnabled: false)
         XCTAssertEqual(manager.customRules, originalRules)
     }
 
-    func testMapperSaveRefreshesRuleStateRecoveredByRawEditor() async throws {
+    func testMapperSaveRefreshesRuleStateRecoveredByAnAppRuleSave() async throws {
         let original = manager.customRules[0]
-        let service = manager.configurationService
-        try await service.operationGate.withOperation { @MainActor permit in
-            _ = try await service.stageRuleState(ruleCollections: [], customRules: [],
-                                                 collectionStore: self.manager.ruleCollectionStore,
-                                                 customStore: self.manager.customRulesStore, mutationPermit: permit)
-        }
-        manager.customRules = []
-        let owner = SaveCoordinator(configurationService: service)
-        _ = await owner.editConfiguration(transform: { _ in throw CancellationError() }) { Self.reload(.applied) }
+        try await stageInterruptedEmptyRules()
+        let owner = SaveCoordinator(configurationService: manager.configurationService)
+        _ = await cancelledAppRuleSave(owner) { Self.reload(.applied) }
         let saved = await owner.saveMapping(input: "f13", output: "f14", ruleCollectionsManager: manager) { Self.reload(.applied) }
         XCTAssertTrue(saved.success)
         XCTAssertTrue(manager.customRules.contains(original))
@@ -613,6 +599,16 @@ final class CustomRuleMutationRecoveryTests: KeyPathTestCase {
         XCTAssertEqual(reloads, 2)
         XCTAssertEqual(errors.count, 1)
         XCTAssertEqual(try files(), before)
+    }
+
+    /// An app rule save recovers an interrupted rule save first, without the manager taking part.
+    private func cancelledAppRuleSave(
+        _ owner: SaveCoordinator, reloadHandler: @escaping @MainActor @Sendable () async -> ReloadResult
+    ) async -> KeyPathAppKit.SaveResult {
+        await owner.saveAppKeymaps(
+            store: AppKeymapStore(fileURL: directory.appendingPathComponent("AppKeymaps.json")),
+            mutate: { _ in throw CancellationError() }, reloadHandler: reloadHandler
+        )
     }
 
     private func stageInterruptedEmptyRules() async throws {

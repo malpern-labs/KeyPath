@@ -182,47 +182,30 @@ final class AppKeymapSaveTests: KeyPathTestCase {
         }
     }
 
-    func testRawTransformRecoversAppWriteBeforeReadingOriginal() async throws {
+    func testRuleSaveAfterInterruptedAppWriteReloadsOnceForEach() async throws {
         try await withFixture { fixture in
             try await self.interruptAppWrite(fixture)
             var reloads = 0
-            let result = await fixture.coordinator.editConfiguration(transform: { content in
-                XCTAssertEqual(reloads, 1)
-                XCTAssertEqual(Data(content.utf8), fixture.before["keypath.kbd"])
-                throw CancellationError()
-            }) {
+            let result = await fixture.coordinator.saveMapping(input: "f", output: "g", ruleCollectionsManager: self.manager(fixture)) {
                 reloads += 1
+                if reloads == 1 {
+                    do { try self.assertOriginalFiles(fixture) } catch { XCTFail("\(error)") }
+                }
                 return Self.reload(.applied)
             }
-            XCTAssertFalse(result.success)
-            XCTAssertTrue(result.error is CancellationError)
-            XCTAssertEqual(reloads, 1)
-            try self.assertOriginalFiles(fixture)
-        }
-    }
-
-    func testRawTransformRechecksRecoveryWithoutDuplicateReload() async throws {
-        try await withFixture { fixture in
-            try await self.interruptAppWrite(fixture)
-            var reloads = 0
-            let result = await fixture.coordinator.editConfiguration(transform: { content in
-                XCTAssertEqual(reloads, 1)
-                return content
-            }) {
-                reloads += 1
-                return Self.reload(.applied)
-            }
-            XCTAssertTrue(result.success)
+            XCTAssertTrue(result.success, result.error?.localizedDescription ?? "")
             XCTAssertEqual(reloads, 2, "One recovery reload and one accepted edit reload")
-            try self.assertOriginalFiles(fixture)
+            for name in ["AppKeymaps.json", "keypath-apps.kbd"] {
+                XCTAssertEqual(try Data(contentsOf: fixture.directory.appendingPathComponent(name)), fixture.before[name])
+            }
         }
     }
 
-    func testGeneratedValidationCannotSkipInterruptedAppRecovery() async throws {
+    func testRuleValidationCannotSkipInterruptedAppRecovery() async throws {
         try await withFixture { fixture in
             try await self.interruptAppWrite(fixture)
             var reloads = 0
-            let result = await fixture.coordinator.saveGeneratedConfig(content: "(invalid") {
+            let result = await fixture.coordinator.saveMapping(input: "f", output: "(invalid", ruleCollectionsManager: self.manager(fixture)) {
                 reloads += 1
                 return Self.reload(.rejected)
             }
@@ -257,11 +240,7 @@ final class AppKeymapSaveTests: KeyPathTestCase {
     func testRuleEditorRecoversAppWriteBeforeMissingRuleExit() async throws {
         try await withFixture { fixture in
             try await self.interruptAppWrite(fixture)
-            let manager = RuleCollectionsManager(
-                ruleCollectionStore: RuleCollectionStore(fileURL: fixture.directory.appendingPathComponent("RuleCollections.json")),
-                customRulesStore: CustomRulesStore(fileURL: fixture.directory.appendingPathComponent("CustomRules.json")),
-                configurationService: fixture.service
-            )
+            let manager = self.manager(fixture)
             var reloads = 0
             manager.onRulesChanged = {
                 reloads += 1
@@ -531,11 +510,7 @@ final class AppKeymapSaveTests: KeyPathTestCase {
     private func runtime(
         _ fixture: Fixture, rules: [CustomRule], answer: @escaping () -> ReloadDisposition
     ) async throws -> (RuntimeCoordinator, () -> [String]) {
-        let manager = RuleCollectionsManager(
-            ruleCollectionStore: RuleCollectionStore(fileURL: fixture.directory.appendingPathComponent("RuleCollections.json")),
-            customRulesStore: CustomRulesStore(fileURL: fixture.directory.appendingPathComponent("CustomRules.json")),
-            configurationService: fixture.service
-        )
+        let manager = manager(fixture)
         manager.ruleCollections = []
         manager.customRules = rules
         let runtime = RuntimeCoordinator(injectedConfigurationService: fixture.service, injectedRuleCollectionsManager: manager)
@@ -543,6 +518,14 @@ final class AppKeymapSaveTests: KeyPathTestCase {
         manager.onRulesChanged = { Self.reload(answer()) }
         manager.onError = { errors.append($0) }
         return (runtime, { errors })
+    }
+
+    private func manager(_ fixture: Fixture) -> RuleCollectionsManager {
+        RuleCollectionsManager(
+            ruleCollectionStore: RuleCollectionStore(fileURL: fixture.directory.appendingPathComponent("RuleCollections.json")),
+            customRulesStore: CustomRulesStore(fileURL: fixture.directory.appendingPathComponent("CustomRules.json")),
+            configurationService: fixture.service
+        )
     }
 
     private static func addOverride(_ keymaps: inout [AppKeymap]) {

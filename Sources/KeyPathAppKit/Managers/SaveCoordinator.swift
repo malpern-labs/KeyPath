@@ -17,8 +17,6 @@ enum SaveRecoveryResult {
     case appKeymapRecoveryFailed(Error)
     case restoredPreviousRuleState(reloadResult: ReloadResult?)
     case ruleStateRecoveryFailed(Error)
-    case restoredPreviousRawConfig(reloadResult: ReloadResult?)
-    case rawConfigRecoveryFailed(Error)
     case restoredPreviousConfig
     case wroteMinimalSafeConfig(backupError: Error?)
     case failed(backupError: Error?, fallbackError: Error)
@@ -336,138 +334,21 @@ final class SaveCoordinator {
 
     /// Run before reading a candidate or invoking an editor callback: either can
     /// exit without staging, but an interrupted prior edit still needs recovery.
-    @discardableResult
     private func recoverBeforeEditing(
         appStore: AppKeymapStore? = nil,
-        allowInvalidRawRecovery: Bool = false,
         mutationPermit: ConfigurationOperationGate.Permit,
         runtimeDidApply: @escaping @MainActor @Sendable () async -> Void,
         reloadHandler: @escaping () async -> ReloadResult
-    ) async throws -> Error? {
+    ) async throws {
         let defaults = preferences.persistenceDefaults
         try await configurationService.recoverPendingRuleWrite(mutationPermit: mutationPermit, preferenceDefaults: defaults)
         try await configurationService.recoverPendingAppKeymapWrite(store: appStore, mutationPermit: mutationPermit)
         preferences.reloadLeaderKeyPreference(from: defaults)
-        do {
-            let recovery = try await configurationService.applyRecoveredRuntimeIfNeeded(mutationPermit: mutationPermit, reloadHandler: reloadHandler)
-            if recovery?.disposition == .applied {
-                await Task { @MainActor in await runtimeDidApply() }.value
-            }
-        } catch {
-            // Journal conflicts remain blocking. Only a raw replacement may
-            // supersede restored content that fails validation; the replacement
-            // must independently validate and be accepted before recovery clears.
-            guard allowInvalidRawRecovery else { throw error }
-            let current = try await snapshotCurrentConfig(mutationPermit: mutationPermit)
-            let validation = await configurationService.validateConfiguration(current)
-            guard !validation.isValid else { throw error }
-            if Task.isCancelled {
-                throw SaveApplicationError(cause: CancellationError(), recovery: error.localizedDescription)
-            }
-            return error
+        let recovery = try await configurationService.applyRecoveredRuntimeIfNeeded(mutationPermit: mutationPermit, reloadHandler: reloadHandler)
+        if recovery?.disposition == .applied {
+            await Task { @MainActor in await runtimeDidApply() }.value
         }
         try Task.checkCancellation()
-        return nil
-    }
-
-    /// Capture and transform raw content under the same admission as its save.
-    func editConfiguration(
-        transform: @escaping @MainActor @Sendable (String) throws -> String,
-        runtimeDidApply: @escaping @MainActor @Sendable () async -> Void = {},
-        reloadHandler: @escaping @MainActor @Sendable () async -> ReloadResult
-    ) async -> SaveResult {
-        var deferredRecovery: Error?
-        do {
-            return try await configurationService.operationGate.withOperation { @MainActor [self] permit in
-                deferredRecovery = try await recoverBeforeEditing(allowInvalidRawRecovery: true, mutationPermit: permit, runtimeDidApply: runtimeDidApply, reloadHandler: reloadHandler)
-                let original = try await snapshotCurrentConfig(mutationPermit: permit)
-                let content = try transform(original)
-                return await saveGeneratedConfig(content: content, mutationPermit: permit, expectedContent: original,
-                                                 runtimeDidApply: runtimeDidApply, reloadHandler: reloadHandler)
-            }
-        } catch {
-            let reportedError: Error = deferredRecovery.map { SaveApplicationError(cause: error, recovery: $0.localizedDescription) } ?? error
-            saveStatus = reportedError is CancellationError ? .idle : .failed(reportedError.localizedDescription)
-            return .failure(reportedError)
-        }
-    }
-
-    /// Save a complete generated configuration (e.g., from AI)
-    ///
-    /// - Parameters:
-    ///   - content: The full Kanata configuration content
-    ///   - reloadHandler: Async handler to trigger config reload and classify the result
-    /// - Returns: SaveResult indicating success or failure
-    func saveGeneratedConfig(
-        content: String,
-        mutationPermit: ConfigurationOperationGate.Permit? = nil,
-        expectedContent: String? = nil,
-        runtimeDidApply: @escaping @MainActor @Sendable () async -> Void = {},
-        reloadHandler: @escaping () async -> ReloadResult
-    ) async -> SaveResult {
-        do {
-            return try await configurationService.operationGate.withOperation(using: mutationPermit) { @MainActor [self] permit in
-                // Suppress file watcher to prevent double reload
-                saveStatus = .saving
-
-                var staged: ConfigurationService.RawConfigurationWrite?
-                var reload: ReloadResult?
-                var deferredRecovery: Error?
-                do {
-                    deferredRecovery = try await recoverBeforeEditing(allowInvalidRawRecovery: true, mutationPermit: permit, runtimeDidApply: runtimeDidApply, reloadHandler: reloadHandler)
-                    let validation = await configurationService.validateConfiguration(content)
-                    guard validation.isValid else {
-                        throw KeyPathError.configuration(.validationFailed(errors: validation.errors))
-                    }
-                    let previousContent = try await snapshotCurrentConfig(mutationPermit: permit)
-                    if let expectedContent, previousContent != expectedContent {
-                        throw KeyPathError.configuration(.loadFailed(reason: String(localized: "The configuration changed while this edit was being prepared. Reload mappings and try again.")))
-                    }
-                    try Task.checkCancellation()
-                    backupCurrentConfig(previousContent)
-                    staged = try await configurationService.stageRawConfiguration(content: content, expectedContent: previousContent, mutationPermit: permit)
-                    try Task.checkCancellation()
-                    playWriteSound()
-                    let result = await reloadHandler()
-                    reload = result
-                    guard result.disposition == .applied || result.disposition == .pending else {
-                        throw KeyPathError.configuration(.loadFailed(reason: result.errorMessage ?? String(localized: "The configuration could not be applied")))
-                    }
-                    guard let staged else { throw AppConfigError.validationUnavailable }
-                    // Preserve the existing raw-editor contract: an accepted revision
-                    // settles even if a newer editor task cancelled this one meanwhile.
-                    try await configurationService.settleRawConfiguration(staged, commit: true, mutationPermit: permit)
-                    if result.disposition == .applied {
-                        await Task { @MainActor in await runtimeDidApply() }.value
-                    }
-                    playSuccessSound()
-                    saveStatus = .success
-                    scheduleStatusReset()
-                    return .success(mappings: parseConfig(content), reloadResult: result)
-                } catch {
-                    var recovery: SaveRecoveryResult = .notAttempted
-                    var reportedError: Error = deferredRecovery.map { SaveApplicationError(cause: error, recovery: $0.localizedDescription) } ?? error
-                    if let staged {
-                        do {
-                            try await configurationService.settleRawConfiguration(staged, commit: false, requireRuntimeRecovery: reload != nil, mutationPermit: permit)
-                            let recovered = try await configurationService.applyRecoveredRuntimeIfNeeded(mutationPermit: permit, reloadHandler: reloadHandler)
-                            if recovered?.disposition == .applied {
-                                await Task { @MainActor in await runtimeDidApply() }.value
-                            }
-                            recovery = .restoredPreviousRawConfig(reloadResult: recovered)
-                        } catch let recoveryError {
-                            recovery = .rawConfigRecoveryFailed(recoveryError)
-                            reportedError = SaveApplicationError(cause: error, recovery: recoveryError.localizedDescription)
-                        }
-                    }
-                    if !(reportedError is CancellationError) { playErrorSound() }
-                    saveStatus = reportedError is CancellationError ? .idle : .failed(reportedError.localizedDescription)
-                    return .failure(reportedError, reloadResult: reload, recoveryResult: recovery)
-                }
-            }
-        } catch {
-            return .failure(error)
-        }
     }
 
     // MARK: - Backup/Restore
@@ -611,36 +492,12 @@ final class SaveCoordinator {
         Task { @MainActor in SoundManager.shared.playGlassSound() }
     }
 
-    func playErrorSound() {
-        Task { @MainActor in SoundManager.shared.playErrorSound() }
-    }
-
     // MARK: - Private Helpers
-
-    private func snapshotCurrentConfig(mutationPermit: ConfigurationOperationGate.Permit) async throws -> String {
-        let path = configurationService.configurationPath
-        if await !(configurationService.fileExistsAsync(path: path)) {
-            return await configurationService.current(mutationPermit: mutationPermit).content
-        }
-        // Generated saves write raw content without refreshing the parsed cache.
-        // Back up the actual file, never a possibly older cached configuration.
-        return try await configurationService.readCurrentConfig()
-    }
 
     private func scheduleStatusReset() {
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(2))
             self?.saveStatus = .idle
-        }
-    }
-
-    private func parseConfig(_ content: String) -> [KeyMapping] {
-        do {
-            let config = try configurationService.parseConfigurationFromString(content)
-            return config.keyMappings
-        } catch {
-            AppLogger.shared.warn("⚠️ [SaveCoordinator] Failed to parse config: \(error)")
-            return []
         }
     }
 }

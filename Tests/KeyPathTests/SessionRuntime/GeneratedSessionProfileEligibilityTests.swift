@@ -109,7 +109,7 @@ final class GeneratedSessionProfileEligibilityTests: KeyPathTestCase {
     }
 
     @MainActor
-    func testRejectedRawWritePreservesExistingConfigurationAndStores() async throws {
+    func testRejectedWritePreservesExistingConfigurationAndStores() async throws {
         let host = try bridgeRuntimeHost()
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("session-write-rejection-\(UUID().uuidString)")
@@ -140,12 +140,9 @@ final class GeneratedSessionProfileEligibilityTests: KeyPathTestCase {
         var staged = false
         service.onWillStageConfigurationWrite = { _ in staged = true }
         do {
-            try await service.operationGate.withOperation { @MainActor permit in
-                _ = try await service.stageRawConfiguration(
-                    content: "(defsrc q)(deflayer base fn)", expectedContent: existing,
-                    mutationPermit: permit
-                )
-            }
+            try await service.saveConfiguration(
+                ruleCollections: [], customRules: [CustomRule(input: "q", action: .keystroke(key: "fn"))]
+            )
             XCTFail("Unsupported output must fail before staging")
         } catch {
             XCTAssertTrue(error.localizedDescription.contains("cannot run this configuration"), error.localizedDescription)
