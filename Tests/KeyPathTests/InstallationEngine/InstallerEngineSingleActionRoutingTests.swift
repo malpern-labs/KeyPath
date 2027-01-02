@@ -37,12 +37,41 @@ final class InstallerEngineSingleActionRoutingTests: KeyPathAsyncTestCase {
         XCTAssertEqual(report.executedRecipes.first?.success, false)
         XCTAssertEqual(runtime.starts, 1)
     }
+
+    /// Escape, and the time limit on a fix, cancelled the start, and a cancelled start leaves remapping off.
+    func testClosingSetupDoesNotCancelTheStartItAskedFor() async {
+        let ready = SystemContextBuilder(servicesHealthy: true, componentsInstalled: true).build()
+        let asks: [(SessionStartStub) async -> Void] = [
+            { _ = try? await WizardOperations.startService(kanataManager: $0).execute { _ in } },
+            { [self] in _ = await engine(finalContext: ready, runtime: $0).runSingleAction(.startSessionRuntime) }
+        ]
+        for (index, ask) in asks.enumerated() {
+            let runtime = SessionStartStub(startSucceeds: true)
+            let started = XCTestExpectation(description: "Start \(index) reached the runtime")
+            let (closed, close) = AsyncStream<Void>.makeStream()
+            runtime.whileStarting = {
+                started.fulfill()
+                // Cancelling the start ends this wait early.
+                for await _ in closed {
+                    break
+                }
+            }
+            let setup = Task { await ask(runtime) }
+            await fulfillment(of: [started], timeout: 10)
+            setup.cancel()
+            close.yield()
+            await setup.value
+            XCTAssertEqual(runtime.cancelledStarts, 0, "Start \(index)")
+        }
+    }
 }
 
 @MainActor
 private final class SessionStartStub: RuntimeCoordinating {
     let startSucceeds: Bool
     var starts = 0
+    var cancelledStarts = 0
+    var whileStarting: () async -> Void = {}
     var lastError: String?
     var isTurnedOff = false
 
@@ -52,6 +81,8 @@ private final class SessionStartStub: RuntimeCoordinating {
 
     func startKanata(reason _: String) async -> Bool {
         starts += 1
+        await whileStarting()
+        if Task.isCancelled { cancelledStarts += 1 }
         return startSucceeds
     }
 

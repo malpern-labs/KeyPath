@@ -240,7 +240,7 @@ public enum WizardOperations {
         ) { progressCallback in
             progressCallback(0.1)
 
-            let restarted = await kanataManager.startKanata(
+            let restarted = await kanataManager.startKanataFromSetup(
                 reason: "Wizard async start operation"
             )
 

@@ -575,7 +575,7 @@ public final class InstallerEngine {
         }
         switch recipe.id {
         case InstallerRecipeID.startSessionRuntime:
-            guard await services.runtime?.startKanata(reason: "Driverless setup") == true else {
+            guard await services.runtime?.startKanataFromSetup(reason: "Driverless setup") == true else {
                 throw InstallerError.healthCheckFailed("Session runtime did not become ready")
             }
         default:
