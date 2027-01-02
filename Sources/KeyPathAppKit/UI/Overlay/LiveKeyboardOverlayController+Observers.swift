@@ -186,7 +186,7 @@ extension LiveKeyboardOverlayController {
     }
 
     func handleHealthIndicatorTap() {
-        AppLogger.shared.log("🔘 [Controller] handleHealthIndicatorTap - bringing main window to front and opening wizard")
+        AppLogger.shared.log("🔘 [Controller] handleHealthIndicatorTap - opening setup or Status")
 
         comeForwardForWindow()
 
@@ -194,10 +194,7 @@ extension LiveKeyboardOverlayController {
             mainWindow.makeKeyAndOrderFront(nil)
         }
 
-        Foundation.NotificationCenter.default.post(
-            name: Foundation.Notification.Name.showWizard,
-            object: nil
-        )
+        StoppedRemappingHelp.open(lifecycle: MainAppStateController.shared.serviceLifecycle)
 
         withAnimation {
             uiState.healthIndicatorState = .dismissed

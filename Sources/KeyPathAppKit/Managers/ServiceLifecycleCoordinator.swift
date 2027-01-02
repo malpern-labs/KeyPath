@@ -554,6 +554,19 @@ final class ServiceLifecycleCoordinator {
 
     /// A rejected edited file does not invalidate an already owned running tap.
     /// No-start and skipped-start paths still get current admission before UI polling.
+    /// Why remapping can't start although KeyPath is set up: the rules can't be used, or Caps Lock
+    /// can't be put back. Setup can't help with either. Settings says why, at Status.
+    /// Reads the configuration again.
+    func startRefusal() -> String? {
+        configurationRefusalForStartup() ?? recoveryRefusalForStartup
+    }
+
+    /// The same answer from the last time the configuration was read, for anything that draws it.
+    var knownStartRefusal: String? {
+        if let report = currentSessionReport(), report.state == .running, report.tapActive { return nil }
+        return sessionConfigurationRefusal ?? sessionRecoveryRefusal
+    }
+
     func configurationRefusalForStartup() -> String? {
         if let report = currentSessionReport(), report.state == .running, report.tapActive { return nil }
         refreshSessionConfigurationAdmission()

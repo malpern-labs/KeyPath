@@ -8584,6 +8584,9 @@
         }
       }
     },
+    "Caps Lock couldn’t be put back" : {
+
+    },
     "Caps Lock is already mapped to %@ on this keyboard. macOS does not identify which app set the mapping. Turn off the existing mapping to use Caps Lock rules in KeyPath." : {
       "localizations" : {
         "ja" : {
@@ -8953,6 +8956,7 @@
       }
     },
     "Caps mapping could not be restored safely. Restart was refused; its recovery record was retained." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -19643,6 +19647,9 @@
         }
       }
     },
+    "If you quit now, Caps Lock may not work until you restart your Mac." : {
+
+    },
     "Ignored for this app" : {
       "localizations" : {
         "ja" : {
@@ -20818,9 +20825,6 @@
         }
       }
     },
-    "It couldn’t finish turning off remapping, so it’s still open and the update isn’t installed. Try quitting again." : {
-
-    },
     "It's part of KeyPath's %@ rules. Turn those off instead." : {
       "localizations" : {
         "ja" : {
@@ -21604,6 +21608,9 @@
     "Keep incident history for 30 days" : {
 
     },
+    "Keep KeyPath Open" : {
+
+    },
     "Keep Mine" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -22192,6 +22199,7 @@
       }
     },
     "Keyboard recovery requires attention" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -22400,6 +22408,9 @@
           }
         }
       }
+    },
+    "KeyPath - Remapping Can’t Start" : {
+
     },
     "KeyPath - Running" : {
       "localizations" : {
@@ -22612,6 +22623,15 @@
         }
       }
     },
+    "KeyPath couldn’t put Caps Lock back to normal. Restart your Mac to fix it." : {
+
+    },
+    "KeyPath couldn’t put your keyboard back to normal" : {
+
+    },
+    "KeyPath couldn’t put your keyboard back to normal, so the update is waiting. Restart your Mac, then choose Check for Updates." : {
+
+    },
     "KeyPath couldn't read a keypath:// link from another app." : {
       "localizations" : {
         "ja" : {
@@ -22726,9 +22746,6 @@
           }
         }
       }
-    },
-    "KeyPath didn’t quit" : {
-
     },
     "KeyPath doesn’t know the Spaceman setting “shortcuts.%@”." : {
 
@@ -31307,6 +31324,9 @@
         }
       }
     },
+    "Quit Anyway" : {
+
+    },
     "Quit Karabiner-Elements or disable its key remapping" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -31963,6 +31983,9 @@
           }
         }
       }
+    },
+    "Remapping Can’t Start" : {
+
     },
     "Remapping comes back when every key is up." : {
 
@@ -33024,6 +33047,9 @@
           }
         }
       }
+    },
+    "Restart your Mac." : {
+
     },
     "Restarting KeyPath runtime…" : {
       "localizations" : {
@@ -34781,6 +34807,9 @@
           }
         }
       }
+    },
+    "See Why…" : {
+
     },
     "select" : {
       "localizations" : {
@@ -39715,6 +39744,7 @@
       }
     },
     "The recovery record was preserved. Do not clear it to force a restart." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -42610,6 +42640,7 @@
       }
     },
     "Update paused because keyboard cleanup could not be verified. Resolve the runtime issue in Settings, then choose Check for Updates to retry." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {

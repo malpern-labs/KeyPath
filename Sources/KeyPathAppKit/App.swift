@@ -135,6 +135,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var keyboardCapture: KeyboardCapture?
     private var launchGate = ApplicationLaunchGate()
     private let terminationCoordinator = ApplicationTerminationCoordinator()
+    /// The person chose to quit although cleanup was refused.
+    private var quitsAnyway = false
 
     override init() {
         super.init()
@@ -193,7 +195,20 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if kanataManager?.uninstallCleanupCompleted == true {
             return .terminateNow
         }
+        let quitEvent = NSAppleEventManager.shared().currentAppleEvent
+        let urgency: ApplicationTerminationCoordinator.Urgency = if quitsAnyway {
+            // Cleanup has already been refused once. It may work now, but isn't waited for again.
+            .mustQuit(within: .seconds(5))
+        } else if Self.systemIsEnding(quitEvent: quitEvent) {
+            // Staying open, or being slow, cancels a log-out, restart or shutdown, and a restart is
+            // what puts Caps Lock back. Cleanup normally takes well under a second.
+            .mustQuit(within: .seconds(20))
+        } else {
+            .ordinary
+        }
+        AppLogger.shared.log("🔍 [AppDelegate] Quit urgency: \(urgency)")
         terminationCoordinator.request(
+            urgency,
             suppressStarts: { [self] active in
                 kanataManager?.serviceLifecycleCoordinator.setTerminationPreparationActive(active)
             },
@@ -201,14 +216,23 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 if kanataManager?.uninstallCleanupCompleted == true { return true }
                 return await viewModel?.stopKanata(reason: "Application termination") ?? false
             },
-            updateExpected: { UpdateService.shared.isUpdateTerminationExpected },
-            cleanupRefused: { cancel in
-                if cancel {
+            mayStayOpen: { UpdateService.shared.isUpdateTerminationExpected },
+            cleanupRefused: { staysOpen in
+                if staysOpen {
                     AppLogger.shared.error("⚠️ [AppDelegate] Update termination cancelled: keyboard cleanup could not be verified; windows and recovery evidence retained")
-                    RuleQuestionWindow.showFailure(
-                        String(localized: "It couldn’t finish turning off remapping, so it’s still open and the update isn’t installed. Try quitting again."),
-                        title: String(localized: "KeyPath didn’t quit")
-                    )
+                    RuleQuestionWindow.offerToQuitAnyway { [self] in
+                        AppLogger.shared.log("⚠️ [AppDelegate] Quit Anyway chosen")
+                        // Outside any main-actor task: AppKit waits for the reply inside terminate, and
+                        // the work it waits for could not run until that task ended.
+                        RunLoop.main.perform { [self] in
+                            MainActor.assumeIsolated {
+                                quitsAnyway = true
+                                NSApp.terminate(nil)
+                                // Still here, so AppKit ignored it. The next Quit is an ordinary one.
+                                quitsAnyway = false
+                            }
+                        }
+                    }
                 } else {
                     AppLogger.shared.error("⚠️ [AppDelegate] Keyboard cleanup could not be verified; ordinary Quit continues with recovery evidence retained")
                 }
@@ -217,6 +241,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             reply: { sender.reply(toApplicationShouldTerminate: $0) }
         )
         return .terminateLater
+    }
+
+    /// macOS gives a reason when the person logs out, restarts or shuts down. "Quit all" is not one of those.
+    static func systemIsEnding(quitEvent event: NSAppleEventDescriptor?) -> Bool {
+        guard let event, event.eventClass == kCoreEventClass, event.eventID == kAEQuitApplication else { return false }
+        // The headers call it a parameter in one place and a property in another.
+        let keyword = AEKeyword(kAEQuitReason)
+        guard let reason = event.attributeDescriptor(forKeyword: keyword) ?? event.paramDescriptor(forKeyword: keyword) else { return false }
+        return reason.enumCodeValue != OSType(kAEQuitAll) && reason.typeCodeValue != OSType(kAEQuitAll)
     }
 
     private func finishGracefulTermination() async {
@@ -445,8 +478,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     /// splash once the wizard was correctly suppressed during that wait.
     /// Nor is setup incomplete when the person turned KeyPath off or macOS paused it, or when
     /// their configuration is refused: setup cannot repair that, and Status says why.
-    static func initialSetupComplete(runtimeReady: Bool, runtimeRecoveryPending: Bool, stoppedOnPurpose: Bool, configurationRefused: Bool) -> Bool {
-        runtimeReady || runtimeRecoveryPending || stoppedOnPurpose || configurationRefused
+    static func initialSetupComplete(runtimeReady: Bool, runtimeRecoveryPending: Bool, stoppedOnPurpose: Bool, startRefused: Bool) -> Bool {
+        runtimeReady || runtimeRecoveryPending || stoppedOnPurpose || startRefused
     }
 
     static func opensStatusForRefusal(launchedAsLoginItem: Bool) -> Bool {
@@ -470,7 +503,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             runtimeReady: health.isReady,
             runtimeRecoveryPending: recovering,
             stoppedOnPurpose: coordinator?.isTurnedOff == true || coordinator?.secureInputPause != nil,
-            configurationRefused: coordinator?.configurationRefusalForStartup() != nil
+            startRefused: coordinator?.startRefusal() != nil
         )
         // Runtime readiness does not release the overlay while the tour owns focus.
         LiveKeyboardOverlayController.shared.setOnboardingCompleted(
@@ -834,8 +867,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
             let setupReady = await InstallerEngine().inspectSystem().isReady
             AppLogger.shared.info("🆕 [AppDelegate] Backend setup ready: \(setupReady)")
-            if !setupReady, let refusal = self.kanataManager?.serviceLifecycleCoordinator.configurationRefusalForStartup() {
-                AppLogger.shared.warn("Automatic setup cannot repair the current configuration: \(refusal)")
+            if !setupReady, let refusal = self.kanataManager?.serviceLifecycleCoordinator.startRefusal() {
+                AppLogger.shared.warn("Setup cannot help remapping start: \(refusal)")
                 // Setup cannot help and remapping stays off, so show Status, which says why.
                 // Opening Settings takes focus, so not at login: the menu bar icon shows it there.
                 if Self.opensStatusForRefusal(launchedAsLoginItem: self.launchedAsLoginItem) {
@@ -870,12 +903,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             bringToFrontHandler: { [weak self] in
                 self?.showKeyPathFromStatusItem()
             },
-            showWizardHandler: { targetPage in
-                NotificationCenter.default.post(
-                    name: .showWizard,
-                    object: nil,
-                    userInfo: targetPage.map { ["targetPage": $0] }
-                )
+            fixHandler: { [weak self] targetPage in
+                StoppedRemappingHelp.open(lifecycle: self?.kanataManager?.serviceLifecycleCoordinator, targetPage: targetPage)
             },
             openSettingsHandler: {
                 openPreferencesTab(.openSettingsGeneral)
