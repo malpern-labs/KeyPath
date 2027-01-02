@@ -27,13 +27,15 @@ Poltergeist is optional acceleration for focused single-agent UI/app iteration:
 ```bash
 poltergeist start
 # edit Swift files
-poltergeist wait keypath
+poltergeist wait keypath --json
+# Verify the deployed build and try the changed behavior.
 poltergeist stop
 ```
 
-Do not leave Poltergeist running during parallel agent work, broad tests,
-helper/service lifecycle work, or release builds. It can contend on SwiftPM locks
-and restart the app unexpectedly.
+On a machine with `build-slot`, each Poltergeist build or test command
+acquires its own slot. Start the watcher directly. Stop it before parallel
+agent work, broad tests, helper or service lifecycle work, or release builds.
+While it is active, an edit can replace or restart the installed app.
 
 ## Release Candidate For Manual Testing
 

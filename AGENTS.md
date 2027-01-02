@@ -169,8 +169,9 @@ Notes:
   Follow the [VM lab guide](docs/testing/remote-installer-lab.md#daily-ui-and-remapping).
   The installed checkout is `/Users/malpern/local-code/vm-lab-prepared` on
   `main`; confirm with `vm-lab --version`. After a signed swap, retain the
-  replacement hashes and receipt, run its `rig/check-virtual-remap.sh <lease>`
-  once, and record splash evidence separately. Keep the owned guest during
+  replacement hashes and receipt. Run the
+  [virtual-remap harness with the verified SDK transport](https://github.com/malpern/vm-lab/blob/main/docs/LAB-MAP.md#41-daily-remap-iteration-the-one-fully-working-route)
+  once and record splash evidence separately. Keep the owned guest during
   the iteration batch; close it afterward and verify complete cleanup. Do not
   repeat two-hour expiry qualification for ordinary development. Candidate
   isolation results are not installed-launcher results; preserve that distinction
@@ -179,6 +180,10 @@ Notes:
   automation bridge can report ready while the guest is on the lock screen.
   Use the [smoke checklist](docs/testing/remote-installer-lab.md#desktop-smoke-checklist)
   to capture the splash and verify consent and remapping on the same clone.
+  For Mapper verification, record the signed candidate's commit and executable
+  hash, the steps tried, the observed output before and after relaunch, and a
+  screenshot or clip. Give the fresh reviewer the expected behavior and the
+  running candidate so they can exercise the flow independently.
 
 - The lab now lives in its own repository and serves several projects. All
   disposable KeyPath VM work must go through the installed `vm-lab` CLI, which
@@ -570,17 +575,24 @@ jargon, ASCII UI mockups. Guides need Jekyll frontmatter.
 These CLI tools are available for agents to use on-demand. Do not add them as MCPs - just call them directly when needed.
 
 ### Poltergeist (Auto-Deploy)
-Watches source files, auto-builds, deploys to /Applications, and restarts. Install: `brew install steipete/tap/poltergeist`
+Watches source files, builds, and deploys to `/Applications`. On the Mini,
+use `brew install steipete/tap/poltergeist`. On the Air, use the portable
+`poltergeist` and `watchman` already in `~/.local/bin`.
 
 | Command | Purpose |
 |---------|---------|
-| `poltergeist start` | Start watching and auto-deploying (~2s per change) |
+| `poltergeist start` | Start watching and auto-deploying |
 | `poltergeist status` | Check build status |
 | `poltergeist logs` | View build output |
 | `poltergeist stop` | Stop watching |
-| `poltergeist wait keypath` | Block until build completes |
+| `poltergeist wait keypath --json` | Wait for the target and report its state |
 
-**Workflow tip:** Use `poltergeist start` only during focused single-agent app/UI iteration. After any watched Swift file edit, it runs `./Scripts/quick-deploy.sh`, deploys to `/Applications`, and restarts. Stop it before release builds, runtime/service work, broad tests, or parallel agents.
+Use `poltergeist start` during focused single-agent app or UI iteration.
+Each build or test command takes its own `build-slot` slot when installed.
+Start the watcher directly and let its commands acquire slots as needed.
+After `wait`, verify the deployed build and the behavior you changed. Stop
+the watcher before release builds, runtime or helper work, broad tests, or
+parallel agent work.
 
 ### Computer Use (Preferred UI QA)
 
@@ -590,10 +602,12 @@ automation hooks we need for 1.0 QA. Prefer Computer Use over Peekaboo unless
 the user explicitly asks for Peekaboo or Computer Use is unavailable.
 
 ### Peekaboo (UI Automation)
-macOS screenshots and GUI automation. Install: `brew install steipete/tap/peekaboo`
-(Peekaboo 4.x; the VM lab pins 4.9.10). Peekaboo 4 renamed or removed many 3.x
-commands: `image`, `inspect-ui`, `hotkey`, `perform-action`, `--element-id` and
-`--coords` are gone. vm-lab's `docs/ui-automation.md` has the full 3 → 4 map.
+Install the signed host CLI with `brew install openclaw/tap/peekaboo`.
+For a standard desktop lab guest, use its own matched CLI and app bridge
+and run `vm-lab --host malpern@localhost keypath ui <lease> -- preflight`
+from the Mini before sending input. The lab's
+[UI automation runbook](https://github.com/malpern/vm-lab/blob/main/docs/ui-automation.md)
+lists the active guest pins and the Peekaboo 3 to 4 command changes.
 
 | Command | Purpose |
 |---------|---------|
@@ -608,9 +622,12 @@ commands: `image`, `inspect-ui`, `hotkey`, `perform-action`, `--element-id` and
 | `peekaboo window maximize --app Safari` | Window management |
 | `peekaboo menu click --app TextEdit --path "File > Save"` | Menu interaction |
 
-Peekaboo 4 delivers input in the background by default; key chords, `AXPress`
-and launching need `--foreground`. Its permissions belong to Peekaboo.app, not
-the CLI: check them with `peekaboo permissions status`.
+Peekaboo 4 delivers input in the background by default. Use `--foreground`
+for key chords, `AXPress` and launching. Check Screen Recording and
+Accessibility on the app bridge you are using. Use a fresh snapshot and
+semantic labels to target controls. With Peekaboo 4.11.1, check for the typed
+text in the selected window before retrying and treat a disabled menu item
+as an unsuccessful action.
 
 ### KeyPath (Keyboard Control)
 Trigger via URL scheme:
@@ -626,7 +643,7 @@ open "keypath://fakekey/nav-mode/tap" # Trigger virtual key (asks first unless "
 # Example: AI-driven development workflow
 poltergeist start                    # Optional for focused single-agent UI iteration
 # ... make code changes ...
-poltergeist wait keypath             # Wait for build to complete
+poltergeist wait keypath --json      # Check target state, then verify the running app
 peekaboo see --app KeyPath --json   # Check UI state
 open "keypath://layer/vim"           # Trigger keyboard action
 peekaboo type "Hello world" --app TextEdit   # Type into an app
@@ -637,8 +654,8 @@ peekaboo press cmd+s --app TextEdit --foreground   # Save
 1. Confirm no other agents/worktrees are doing builds.
 2. `poltergeist start` for focused Swift/UI iteration.
 3. Make code edits.
-4. `poltergeist wait keypath` before testing.
-5. Use Computer Use for UI verification.
+4. Run `poltergeist wait keypath --json` and verify the deployed build.
+5. Use Computer Use to verify the changed behavior in the app.
 6. `poltergeist stop` before release work, runtime/service work, broad tests, or handing off.
 
 See `docs/guides/llm-vision-ui-automation.md` for detailed architecture.
