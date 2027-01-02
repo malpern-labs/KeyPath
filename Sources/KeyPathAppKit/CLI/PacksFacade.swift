@@ -168,7 +168,7 @@ public struct PacksFacade: Sendable {
         keepSettings: Bool = false,
         dryRun: Bool = false
     ) async throws -> CLIPackInstallResult {
-        try await withPackOperation { manager, permit in
+        try await withPackOperation(turningOff: true) { manager, permit in
             guard let pack = try resolvePack(nameOrId: nameOrId) else {
                 throw CLIPackNotFound(query: nameOrId)
             }
@@ -637,12 +637,18 @@ public struct PacksFacade: Sendable {
 
     @MainActor
     private func withPackOperation<Result: Sendable>(
+        turningOff: Bool = false,
         _ operation: @MainActor @Sendable (RuleCollectionsManager, ConfigurationOperationGate.Permit) async throws -> Result
     ) async throws -> Result {
         let manager = await makePackManager()
         return try await manager.configurationService.operationGate.withOperation(using: self.operation?.permit) { @MainActor permit in
             do {
-                try await PackInstaller.shared.recoverAndValidateState(manager: manager, tracker: installedPackTracker, permit: permit)
+                if turningOff {
+                    // As in the app, this works even when the list of installed packs is damaged.
+                    _ = try await PackInstaller.shared.recoverForTurningOff(manager: manager, tracker: installedPackTracker, permit: permit)
+                } else {
+                    try await PackInstaller.shared.recoverAndValidateState(manager: manager, tracker: installedPackTracker, permit: permit)
+                }
             } catch let error as DecodingError {
                 // Reading the rules again says which file is damaged.
                 try await loadPackSources(into: manager)
