@@ -63,7 +63,7 @@ struct PackUninstall: AsyncParsableCommand, PreviewsChanges, Sendable {
                 case "would-uninstall":
                     "Would uninstall '\(result.packName)'"
                 default:
-                    ""
+                    result.warnings.joined(separator: "\n")
                 }
             }
 

@@ -164,6 +164,25 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
         }
     }
 
+    /// The settings a pack replaced are kept with its record. After a relaunch a damaged list has none, and
+    /// turning the pack off said nothing about them.
+    func testTurningAPackOffSaysWhenItsOldSettingsAreLost() async throws {
+        let installer = PackInstaller(applyManagedDefault: { true }, restoreManagedDefaults: { _ in true })
+        manager.onRulesChanged = { Self.reload(.applied) }
+        let pack = PackRegistry.vallackSystem
+        let list = directory.appendingPathComponent("installed-packs.json")
+        for (damaged, warnings) in [(false, 0), (true, 1)] {
+            _ = try await installer.install(pack, managedDefaultPolicy: .useRecommended, manager: manager,
+                                            installedPackTracker: InstalledPackTracker(fileURL: list))
+            if damaged { try Data("damaged".utf8).write(to: list) }
+            var said: [String] = []
+            manager.onWarning = { said.append($0) }
+            try await installer.uninstall(packID: pack.id, manager: manager, installedPackTracker: InstalledPackTracker(fileURL: list))
+            XCTAssertEqual(said.filter { $0.contains(pack.name) }.count, warnings, "\(said)")
+            XCTAssertEqual(manager.ruleCollections.first { $0.id == pack.associatedCollectionID }?.isEnabled, false)
+        }
+    }
+
     /// Keystroke History's switch went back with no message.
     func testAPackWithoutRulesSaysWhyItCouldNotBeSwitched() async throws {
         let runtime = RuntimeCoordinator(injectedConfigurationService: manager.configurationService,

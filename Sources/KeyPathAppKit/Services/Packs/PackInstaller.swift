@@ -592,6 +592,12 @@ public final class PackInstaller {
                     }
                     removeManagedSnapshot(for: pack, configDirectory: configDirectory)
                     AppLogger.shared.log("✅ [PackInstaller] Uninstalled system pack '\(packID)' (restored=\(didRestore))")
+                    // The settings it replaced are kept with its record, so they are lost with the list.
+                    if !listIsReadable, installed == nil {
+                        manager.onWarning?(String(
+                            localized: "\(pack.name) is off. The list of installed packs is damaged, so the settings it replaced could not be brought back."
+                        ))
+                    }
                 } catch {
                     restorePreparedRuleState(before, manager: manager)
                     throw error

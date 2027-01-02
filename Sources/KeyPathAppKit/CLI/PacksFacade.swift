@@ -207,13 +207,16 @@ public struct PacksFacade: Sendable {
             _ = try await installer.reconcileInstallRecord(
                 for: pack, manager: manager, installedPackTracker: installedPackTracker, mutationPermit: permit
             )
+            var warnings: [String] = []
+            manager.onWarning = { warnings.append($0) }
+            defer { manager.onWarning = nil }
             try await installer.uninstall(packID: pack.id, manager: manager, installedPackTracker: installedPackTracker, mutationPermit: permit)
 
             return CLIPackInstallResult(
                 packID: pack.id,
                 packName: pack.name,
                 action: "uninstalled",
-                warnings: [],
+                warnings: warnings,
                 quickSettingValues: [:]
             )
         }

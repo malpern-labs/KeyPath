@@ -66,6 +66,24 @@ final class CLIPackCRUDTests: XCTestCase {
         XCTAssertEqual(after?.isInstalled, false)
     }
 
+    /// The command line says what the app says: what the pack replaced went with the damaged list.
+    func testTurningAPackOffWithADamagedListSaysItsOldSettingsAreLost() async throws {
+        let pack = PackRegistry.vallackSystem
+        let store = RuleCollectionStore(fileURL: tempDir.appendingPathComponent("RuleCollections.json"))
+        try await store.saveCollections(RuleCollectionCatalog().defaultCollections().map {
+            var collection = $0
+            if collection.id == pack.associatedCollectionID { collection.isEnabled = true }
+            return collection
+        })
+        try Data("damaged".utf8).write(to: tempDir.appendingPathComponent("installed-packs.json"))
+
+        let removed = try await facade.uninstallPack(nameOrId: pack.id)
+        XCTAssertEqual(removed.action, "uninstalled")
+        XCTAssertEqual(removed.warnings.filter { $0.contains(pack.name) }.count, 1, "\(removed.warnings)")
+        let saved = await store.loadCollections().first { $0.id == pack.associatedCollectionID }
+        XCTAssertEqual(saved?.isEnabled, false)
+    }
+
     /// Ben Vallack Nav turns Home Row Mods on and needs it.
     func testAPackThatAnotherPackManagesIsNotTurnedOffOrChanged() async throws {
         let child = PackRegistry.homeRowMods
