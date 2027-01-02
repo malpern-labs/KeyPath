@@ -104,6 +104,11 @@ actor KanataTCPClient {
 
     // MARK: - Initialization
 
+    /// Nobody else can close it any more.
+    deinit {
+        connection?.cancel()
+    }
+
     /// A client of the running worker's engine socket (ADR-046).
     init(timeout: TimeInterval? = nil) {
         endpoint = .session

@@ -58,7 +58,8 @@ final class OneAnswer<Value: Sendable>: Sendable {
 /// One connection being made.
 final class ConnectionAttempt: Sendable {
     let connection: NWConnection
-    private let answer = OneAnswer<NWConnection>()
+    /// Says only that it is ready. Keeping the connection here would keep it alive for good.
+    private let answer = OneAnswer<Void>()
 
     init(_ connection: NWConnection) {
         self.connection = connection
@@ -70,7 +71,7 @@ final class ConnectionAttempt: Sendable {
             AppLogger.shared.log("🔌 [TCP] Connection state changed: \(state)")
             switch state {
             case .ready:
-                if let connection { answer.give(.success(connection)) }
+                answer.give(.success(()))
             case let .failed(error):
                 answer.give(.failure(KeyPathError.communication(.connectionFailed(reason: error.localizedDescription))))
                 connection?.cancel()
@@ -90,7 +91,8 @@ final class ConnectionAttempt: Sendable {
     /// Returns once it is ready. Otherwise it is closed, and this throws what ended it.
     func ready(within limit: TimeInterval) async throws -> NWConnection {
         do {
-            return try await answer.value(within: limit)
+            try await answer.value(within: limit)
+            return connection
         } catch {
             connection.cancel()
             if error is OperationTimeoutError { throw KeyPathError.communication(.timeout) }

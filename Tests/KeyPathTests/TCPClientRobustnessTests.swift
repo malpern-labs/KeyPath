@@ -833,6 +833,36 @@ final class TCPClientRobustnessTests: XCTestCase {
         XCTAssertNotNil(error)
     }
 
+    func testAClientThatIsDroppedClosesItsConnection() async throws {
+        let engine = try QuietEngine()
+        defer { engine.stop() }
+        weak var connection: NWConnection?
+        do {
+            let client = KanataTCPClient(port: engine.port, timeout: 20)
+            _ = try await client.requestLayerNames()
+            connection = await client.connection
+            XCTAssertNotNil(connection)
+        }
+        let limit = ContinuousClock.now + .seconds(10)
+        while connection != nil, limit > .now {
+            await Task.yield()
+        }
+        XCTAssertNil(connection, "nobody could close it any more")
+        while !engine.sawClientLeave, limit > .now {
+            await Task.yield()
+        }
+        XCTAssertTrue(engine.sawClientLeave)
+    }
+
+    func testANewConnectionReadsNothingLeftFromTheLast() async throws {
+        let engine = try QuietEngine()
+        defer { engine.stop() }
+        let client = KanataTCPClient(port: engine.port, timeout: 20)
+        await client.leaveBehind(Data("{\"CurrentLayerName\":{\"name\":\"old\"}}\n".utf8))
+        let name = try await client.requestCurrentLayerName()
+        XCTAssertEqual(name, "base")
+    }
+
     func testConnectingCountsTowardsARequestsLimit() async throws {
         let client = try KanataTCPClient(port: portNobodyListensOn(), timeout: 30)
         let started = ContinuousClock.now
@@ -868,6 +898,11 @@ final class TCPClientRobustnessTests: XCTestCase {
 
         var received: [String] {
             lock.withLock { lines }
+        }
+
+        private var clientLeft = false
+        var sawClientLeave: Bool {
+            lock.withLock { clientLeft }
         }
 
         init(answers: Int = .max, losesKeyAfterFirstAnswer: Bool = false, reloadTakes: TimeInterval = 0) throws {
@@ -907,6 +942,7 @@ final class TCPClientRobustnessTests: XCTestCase {
 
         private func read(_ connection: NWConnection) {
             connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, done, error in
+                if done || error != nil { self?.lock.withLock { self?.clientLeft = true } }
                 guard let self, let data, error == nil else { return }
                 let new = String(decoding: data, as: UTF8.self).split(separator: "\n").map(String.init)
                 lock.withLock { self.lines += new }
@@ -1017,6 +1053,10 @@ final class TCPClientRobustnessTests: XCTestCase {
 }
 
 private extension KanataTCPClient {
+    func leaveBehind(_ data: Data) {
+        readBuffer = data
+    }
+
     func pretendToBeMaking(_ attempt: ConnectionAttempt) {
         connection = attempt.connection
         connecting = attempt

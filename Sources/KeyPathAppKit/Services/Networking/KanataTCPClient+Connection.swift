@@ -32,6 +32,9 @@ extension KanataTCPClient {
         let newConnection = NWConnection(to: target, using: .tcp)
 
         connection = newConnection
+        // A read that ended as the last connection closed may have left something.
+        readBuffer.removeAll()
+        cachedHello = nil
 
         let attempt = ConnectionAttempt(newConnection)
         connecting = attempt

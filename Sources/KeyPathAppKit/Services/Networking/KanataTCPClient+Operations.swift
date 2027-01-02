@@ -28,7 +28,7 @@ extension KanataTCPClient {
                 AppLogger.shared.log(
                     "✅ [TCP] hello ok (duration=\(dt)ms, protocol=\(hello.protocolVersion), caps=\(hello.capabilities.joined(separator: ",")))"
                 )
-                cachedHello = cachedHelloPayload(from: hello)
+                if self.connection === connection { cachedHello = cachedHelloPayload(from: hello) }
                 return hello
             }
 
@@ -61,7 +61,7 @@ extension KanataTCPClient {
                     AppLogger.shared.log(
                         "✅ [TCP] hello ok (duration=\(dt)ms, protocol=\(hello.protocolVersion), caps=\(hello.capabilities.joined(separator: ",")))"
                     )
-                    cachedHello = cachedHelloPayload(from: hello)
+                    if self.connection === connection { cachedHello = cachedHelloPayload(from: hello) }
                     return hello
                 }
 
