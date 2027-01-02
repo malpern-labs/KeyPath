@@ -15,7 +15,8 @@ from pathlib import Path
 SCRIPTS = Path(__file__).resolve().parents[1]
 PLIST = "Sources/KeyPathApp/Info.plist"
 PUBLIC = "b" * 64
-REAL = ("release.sh", "lib/release-prepared.sh", "lib/release-base.sh", "lib/worktree.sh", "lib/public-site.sh")
+REAL = ("release.sh", "lib/release-prepared.sh", "lib/release-base.sh", "lib/worktree.sh", "lib/public-site.sh",
+        "publish-website-help.sh")
 
 STAND_INS = {
     "Scripts/lib/xcode.sh": '''
@@ -23,7 +24,7 @@ keypath_use_selected_xcode() { DEVELOPER_DIR=/Xcode; }
 keypath_xcode_version() { echo 27.3; }
 keypath_xcode_looks_beta() { return 1; }
 keypath_xcode_confirmed() { [ "${KEYPATH_CONFIRM_XCODE:-}" = "$1" ]; }''',
-    "Scripts/lib/signing.sh": 'kp_staple_validate() { [ -d "$1" ]; }',
+    "Scripts/lib/signing.sh": 'kp_staple_validate() { [ -d "$1" ] && [ -z "${UNNOTARIZED:-}" ]; }',
     "Scripts/lib/deploy-lock.sh": '''
 keypath_acquire_deploy_lock() { touch "$FAKE/lock"; }
 keypath_release_deploy_lock() { rm -f "$FAKE/lock"; }''',
@@ -35,8 +36,10 @@ keypath_generate_release_appcast() { mkdir -p "$5"; echo "feed $2 $3 $(shasum -a
     "Scripts/release-doctor.sh": "",
     "Scripts/release-picture-tests.sh": 'eval "${DURING_PICTURES:-}"',
     "Scripts/release-installed-checks.sh": 'echo "typed on $(cat "$1/Contents/MacOS/KeyPath")" >>"$FAKE/log"; eval "${DURING_TYPING:-}"',
-    "Scripts/publish-website-help.sh": 'echo "help ${1:-all}" >>"$FAKE/log"',
-    "Scripts/verify-public-release.sh": '[ ! -e "$FAKE/lock" ] || echo "still locked" >>"$FAKE/log"',
+    "Scripts/publish-guides.sh": 'echo "help $1 $KEYPATH_HELP_VERSION on $(git -C "$KEYPATH_GHPAGES_WORKTREE" branch --show-current)" >>"$FAKE/log"',
+    "Scripts/verify-public-release.sh": '''
+[ ! -e "$FAKE/lock" ] || echo "still locked" >>"$FAKE/log"
+git -C "$KEYPATH_HOMEBREW_TAP" fetch -q; git -C "$KEYPATH_HOMEBREW_TAP" show "@{u}:Casks/keypath.rb" | grep -q "\\"$1\\""''',
     # "$APP" is what the app is made of; "$DMG_APP" can put something else in the DMG.
     "build.sh": '''
 [ "$SKIP_DEPLOY$SKIP_WEBSITE" = 11 ] || exit 9
@@ -55,11 +58,22 @@ ditto -c -k --keepParent dist/KeyPath.app "dist/sparkle/KeyPath-$version.dmg"
 echo feed >dist/sparkle/appcast.xml
 eval "${DURING_BUILD:-}"''',
     "bin/hdiutil": '[ "$1" != attach ] || ditto -x -k "$6" "$5"',
+    # Keeps what the public would see in "page" and "pr"; fails at "$FAIL_AT". Its answers were copied from the real gh.
     "bin/gh": '''
+[ "$1 $2" != "${FAIL_AT:-}" ] || { [ -z "${STOP:-}" ] || kill -s "$STOP" $PPID; exit 1; }
+put() { for f; do grep -v "^${f##*/} " "$FAKE/page" >"$FAKE/new" || true; echo "${f##*/} sha256:$(shasum -a 256 "$f" | cut -c1-64)" >>"$FAKE/new"; mv "$FAKE/new" "$FAKE/page"; done; }
 case "$1 $2" in
-    "release view") echo "sha256:$PUBLIC" ;;
-    "release create") echo "published $3 $(shasum -a 256 "$4" | cut -c1-64)" >>"$FAKE/log" ;;
-    "pr create") echo https://example.com/pull/1 ;;
+    "release view")
+        [ "$3" != --json ] || { echo "sha256:$PUBLIC"; exit; }
+        cat "$FAKE/page" 2>/dev/null || { echo "release not found" >&2; exit 1; } ;;
+    "release create")
+        [ ! -e "$FAKE/page" ] || exit 1
+        echo "draft false" >"$FAKE/page"; put "$4" "$5"; echo "published $3" >>"$FAKE/log" ;;
+    "release upload") put "$4" ;;
+    "release edit") sed -i "" "s/draft true/draft false/" "$FAKE/page" ;;
+    "pr list") cat "$FAKE/pr" 2>/dev/null || true ;;
+    "pr create") [ ! -e "$FAKE/pr" ] || exit 1; echo "OPEN https://example.com/1" >"$FAKE/pr"; echo https://example.com/1 ;;
+    "pr merge") [ "$3" = https://example.com/1 ] ;;
 esac''',
 }
 
@@ -84,7 +98,7 @@ class ReleaseTests(unittest.TestCase):
         (self.repo / "Scripts/check-held-rules.py").write_text("")
         (self.repo / PLIST).parent.mkdir(parents=True)
         (self.repo / PLIST).write_bytes(plistlib.dumps({"CFBundleShortVersionString": "1.8.9", "CFBundleVersion": "24"}))
-        self.commit({"appcast.xml": "old feed", "CHANGELOG.md": "## [1.9.0]\nnew", ".gitignore": "dist/\n", "guides/a.md": "a"})
+        self.commit({"appcast.xml": "old feed", "index.md": '"https://github.com/malpern-labs/KeyPath/releases/download/v1/a.dmg">Download KeyPath 1.8.9 <\n', "CHANGELOG.md": "## [1.9.0]\nnew", ".gitignore": "dist/\n", "guides/a.md": "a"})
         self.git("push", "-q", "origin", "master", "master:gh-pages", "master:maint/1.9")
         self.git("branch", "gh-pages")
         self.git("init", "-q", "--bare", str(self.root / "tap.git"), cwd=self.root)
@@ -145,6 +159,23 @@ class ReleaseTests(unittest.TestCase):
         path = self.root / "log"
         return path.read_text().splitlines() if path.exists() else []
 
+    def assertEverythingIsPublic(self, sha):
+        page = (self.root / "page").read_text().splitlines()
+        self.assertIn("draft false", page)
+        self.assertIn(f"KeyPath-1.9.0.zip sha256:{sha}", page)
+        self.assertTrue(any(line.startswith("KeyPath-1.9.0.dmg ") for line in page), page)
+        self.assertEqual(self.git("show", "v1.9.0:appcast.xml"), f"feed 1.9.0 25 {sha}")
+        self.assertTrue((self.root / "pr").exists())
+        self.assertIn("v1.9.0/KeyPath-1.9.0.dmg", self.git("show", "gh-pages:index.md", cwd=self.root / "origin.git"))
+        self.assertIn('version "1.9.0"', self.git("show", "HEAD:Casks/keypath.rb", cwd=self.root / "tap.git"))
+
+    def rejects(self, ref):
+        """GitHub takes nothing for this ref. An empty one is accepted again."""
+        for origin in ("origin.git", "tap.git"):
+            hook = self.root / origin / "hooks/update"
+            hook.write_text(f'#!/bin/bash\n[ -z "{ref}" ] || [ "$1" != "{ref}" ]\n')
+            hook.chmod(0o755)
+
     def refused(self, told, **settings):
         result = self.publish(**settings)
         self.assertEqual(result.returncode, 1, result.told)
@@ -162,7 +193,8 @@ class ReleaseTests(unittest.TestCase):
         sha = self.kept_sha()
         result = self.publish()
         self.assertEqual(result.returncode, 0, result.told)
-        self.assertEqual(self.log(), ["installed app one", "typed on app one", "help all", f"published v1.9.0 {sha}"])
+        self.assertEqual(self.log(), ["installed app one", "typed on app one", "help --offline-feed 1.9.0 on gh-pages", "published v1.9.0"])
+        self.assertEverythingIsPublic(sha)
         self.assertEqual(self.git("show", "v1.9.0:appcast.xml"), f"feed 1.9.0 25 {sha}")
         self.assertIn("<string>1.9.0</string>", self.git("show", f"v1.9.0:{PLIST}"))
         self.assertEqual(self.git("rev-parse", "v1.9.0^"), self.head)
@@ -194,8 +226,7 @@ class ReleaseTests(unittest.TestCase):
         sha = self.kept_sha()
         result = self.publish(DURING_TYPING=f'for f in "{self.kept}"/*; do echo other >"$f"; done')
         self.assertEqual(result.returncode, 0, result.told)
-        self.assertIn(f"published v1.9.0 {sha}", self.log())
-        self.assertIn('version "1.9.0"', self.git("show", "HEAD:Casks/keypath.rb", cwd=self.root / "tap.git"))
+        self.assertEverythingIsPublic(sha)
 
     def test_a_build_that_is_not_its_commit_is_never_kept(self):
         for during in ("echo more >>guides/a.md", "echo new >Sources/new.swift", "git commit -q --allow-empty -m moved"):
@@ -215,6 +246,86 @@ class ReleaseTests(unittest.TestCase):
         self.trial()
         self.refused("Nothing was published", DURING_TYPING="exit 1")
 
+    def finish_after(self, ref="", typed=1, **settings):
+        """Stop a publish, then run the same command again. 1.8.2's command needed finishing by hand each time."""
+        self.prepare()
+        self.trial()
+        self.rejects(ref)
+        stopped = self.publish(**settings)
+        self.assertNotEqual(stopped.returncode, 0, stopped.told)
+        self.assertIn("Run the same command again", stopped.told)
+        if typed == 2:  # the tag and its branch go out together: a leftover branch would block the next try
+            self.assertEqual(self.git("ls-remote", "origin", "refs/heads/release/*"), "")
+        self.rejects("")
+        finished = self.publish()
+        self.assertEqual(finished.returncode, 0, stopped.told + finished.told)
+        self.assertEverythingIsPublic(self.kept_sha())
+        self.assertEqual(len([line for line in self.log() if line.startswith("typed")]), typed)
+
+    def test_finishes_when_github_refused_the_tag(self):
+        self.finish_after("refs/tags/v1.9.0", typed=2)
+
+    def test_finishes_when_the_release_page_failed(self):
+        self.finish_after(FAIL_AT="release create")
+
+    def test_finishes_when_the_command_was_stopped(self):
+        self.finish_after(FAIL_AT="release create", STOP="TERM")
+
+    def test_finishes_when_the_pull_request_failed(self):
+        self.finish_after(FAIL_AT="pr create")
+
+    def test_finishes_when_the_website_refused(self):
+        self.finish_after("refs/heads/gh-pages")
+
+    def test_finishes_when_homebrew_refused(self):
+        self.finish_after(self.git("symbolic-ref", "HEAD", cwd=self.tap))
+
+    def test_the_website_may_have_moved_on(self):
+        self.prepare()
+        self.trial()
+        other = self.root / "other"
+        self.git("clone", "-q", "-b", "gh-pages", str(self.root / "origin.git"), str(other), cwd=self.root)
+        (other / "news.md").write_text("news")
+        self.git("add", "-A", cwd=other)
+        self.git("commit", "-q", "-m", "news", cwd=other)
+        self.git("push", "-q", cwd=other)
+        result = self.publish()
+        self.assertEqual(result.returncode, 0, result.told)
+        self.assertEverythingIsPublic(self.kept_sha())
+        self.assertEqual(self.git("show", "gh-pages:news.md", cwd=self.root / "origin.git"), "news")
+
+    def test_finishing_repairs_half_uploaded_files_and_accepts_a_merged_pull_request(self):
+        self.prepare()
+        self.trial()
+        self.assertEqual(self.publish().returncode, 0)
+        (self.root / "page").write_text("draft true\nKeyPath-1.9.0.zip sha256:other\n")
+        (self.root / "pr").write_text("MERGED https://example.com/1\n")
+        self.git("push", "-q", "origin", "v1.9.0:master")
+        result = self.publish()
+        self.assertEqual(result.returncode, 0, result.told)
+        self.assertEverythingIsPublic(self.kept_sha())
+
+    def test_a_public_version_never_gets_other_files(self):
+        self.prepare()
+        self.trial()
+        self.assertEqual(self.publish().returncode, 0)
+        again = self.release("--prepare", "1.9.0", APP="app two")
+        self.assertEqual(again.returncode, 1)
+        self.assertIn("already on GitHub", again.told)
+        record = self.kept / "record.tsv"
+        (self.kept / "KeyPath-1.9.0.zip").write_bytes(b"other")
+        record.write_text("".join(f"sha256 KeyPath-1.9.0.zip\t{self.kept_sha()}\n" if "zip" in line else line
+                                  for line in record.read_text().splitlines(True)))
+        self.trial()
+        result = self.publish()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("for other files", result.told)
+
+    def test_an_app_without_a_ticket_is_not_kept(self):
+        result = self.release("--prepare", "1.9.0", UNNOTARIZED="1")
+        self.assertEqual(result.returncode, 1, result.told)
+        self.assertFalse(self.kept.exists())
+
     def test_master_may_move_on_but_not_to_another_release(self):
         self.prepare()
         self.trial()
@@ -230,8 +341,7 @@ class ReleaseTests(unittest.TestCase):
         result = self.publish()
         self.assertEqual(result.returncode, 0, result.told)
         # The older guides of this build must not replace the newer ones.
-        self.assertIn("help --only-offline-feed", self.log())
-        self.assertNotIn("help all", self.log())
+        self.assertEqual([line for line in self.log() if line.startswith("help")], ["help --only-offline-feed 1.9.0 on gh-pages"])
 
     def test_an_older_line_is_not_installed_here_and_leaves_the_website_guides(self):
         self.git("checkout", "-q", "-b", "maint/1.9", "origin/maint/1.9")
@@ -240,7 +350,8 @@ class ReleaseTests(unittest.TestCase):
         self.refused("KEYPATH_RELEASE_TRIED_ON")
         result = self.publish(KEYPATH_RELEASE_TRIED_ON="a lab VM")
         self.assertEqual(result.returncode, 0, result.told)
-        self.assertEqual(self.log(), [f"published v1.9.0 {self.kept_sha()}"])
+        self.assertEqual(self.log(), ["help --only-offline-feed 1.9.0 on gh-pages", "published v1.9.0"])
+        self.assertEverythingIsPublic(self.kept_sha())
 
     def test_the_step_and_version_must_be_named(self):
         for arguments in (("1.9.0",), ("--publish",), ("--prepare", "--publish", "1.9.0")):

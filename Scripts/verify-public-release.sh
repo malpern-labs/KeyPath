@@ -15,6 +15,8 @@ RETRIES=0
 DMG_URL="https://github.com/malpern-labs/KeyPath/releases/download/v${VERSION}/KeyPath-${VERSION}.dmg"
 CASK_URL=https://raw.githubusercontent.com/malpern/homebrew-tap/HEAD/Casks/keypath.rb
 SITE_URL=https://malpern.github.io/KeyPath/
+# The app downloads newer Help for its exact version from here.
+HELP_URL=https://malpern.github.io/KeyPath/offline-help/${VERSION}/manifest.json
 FEED_URL=https://raw.githubusercontent.com/malpern-labs/KeyPath/master/appcast.xml
 
 WORK=$(mktemp -d)
@@ -51,6 +53,7 @@ version() { [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' 
 trusted() { codesign --verify --deep --strict "$MOUNT/KeyPath.app" && spctl -a "$MOUNT/KeyPath.app"; }
 cask() { [ -s "$WORK/KeyPath.dmg" ] && curl -fsSL "$CASK_URL" > "$WORK/cask" && grep -q "$(shasum -a 256 "$WORK/KeyPath.dmg" | cut -d' ' -f1)" "$WORK/cask"; }
 site() { curl -fsSL "$SITE_URL" > "$WORK/site" && grep -qF "$DMG_URL" "$WORK/site"; }
+help_feed() { curl -fsSL "$HELP_URL" > "$WORK/help" && grep -qF "\"$VERSION\"" "$WORK/help"; }
 feed() { curl -fsSL "$FEED_URL" > "$WORK/feed" && grep -qF "<sparkle:shortVersionString>${VERSION}<" "$WORK/feed"; }
 
 echo "🔎 Checking the public KeyPath ${VERSION}..."
@@ -61,6 +64,7 @@ check "App version" version
 check "Signed and notarized" trusted
 wait_for "Homebrew has the same file" cask
 wait_for "Website offers it" site
+wait_for "Help for this version" help_feed
 wait_for "Update feed offers it" feed
 [ "$FAILED" -eq 0 ] || { echo "❌ KeyPath ${VERSION} is not fully available yet" >&2; exit 1; }
 echo "✅ KeyPath ${VERSION} is available everywhere"

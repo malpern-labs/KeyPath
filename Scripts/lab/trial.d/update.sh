@@ -9,6 +9,8 @@ $PB menu click $T --path "KeyPath > Check for Updates…" 2>&1 | grep -iE 'error
 press_in() { # press_in SECONDS WINDOW IDENTIFIER
     local until=$((SECONDS + $1)); W=$2
     while [ "$SECONDS" -lt "$until" ]; do
+        # When the update was already downloaded in the background, the first button installs it without a second window.
+        [ "$(version)" = "$before" ] || return 0
         # Pressing the second button closes the app, so the click itself can't be confirmed. The version is, below.
         [ -z "$(eid "$3")" ] || { clickid "$3"; return 0; }
         sleep 1

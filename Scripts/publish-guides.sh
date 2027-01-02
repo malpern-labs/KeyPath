@@ -18,7 +18,7 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-GHPAGES_WORKTREE="$REPO_ROOT/.worktrees/gh-pages"
+GHPAGES_WORKTREE="${KEYPATH_GHPAGES_WORKTREE:-$REPO_ROOT/.worktrees/gh-pages}"
 
 OFFLINE_FEED=0
 PAGES=1
@@ -106,7 +106,8 @@ fi # PAGES
 if [ "$OFFLINE_FEED" = 1 ]; then
     python3 "$REPO_ROOT/Scripts/build-offline-help.py" \
         --output "$REPO_ROOT/.build/offline-help/OfflineHelp" \
-        --publish-root "$GHPAGES_WORKTREE/offline-help"
+        --publish-root "$GHPAGES_WORKTREE/offline-help" \
+        ${KEYPATH_HELP_VERSION:+--app-version "$KEYPATH_HELP_VERSION"}
 else
     python3 "$REPO_ROOT/Scripts/build-offline-help.py" \
         --output "$REPO_ROOT/.build/offline-help/OfflineHelp"
@@ -119,7 +120,8 @@ if git diff --quiet && git diff --cached --quiet && [ -z "$(git ls-files --other
     exit 0
 fi
 
-git add guides/ docs.md images/help/ offline-help/ "${SITE_PAGE_DIRS[@]}"
+git add offline-help/
+[ "$PAGES" = 0 ] || git add guides/ docs.md images/help/ "${SITE_PAGE_DIRS[@]}"
 CHANGED=$(git diff --cached --name-only | wc -l | tr -d ' ')
 git commit -m "Publish $CHANGED file(s) from master $(git -C "$REPO_ROOT" rev-parse --short HEAD)"
 git push origin gh-pages

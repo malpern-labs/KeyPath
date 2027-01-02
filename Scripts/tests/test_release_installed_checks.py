@@ -92,8 +92,8 @@ class ReleaseInstalledCheckTests(unittest.TestCase):
         text = (SCRIPTS / "release.sh").read_text()
         tried = text.index('./Scripts/release-installed-checks.sh "$TRIED_APP"')
         self.assertLess(text.index("kp_deploy_bundle_to_applications"), tried)
-        for publishing in ('\ngit tag "v${VERSION}"', '\ngit push -q origin "$RELEASE_BRANCH"',
-                           '\ngh release create "v${VERSION}"', "git push origin gh-pages", "./Scripts/publish-website-help.sh\n"):
+        for publishing in ('\ngit tag "v${VERSION}"', '\ngit push -q --atomic origin "$RELEASE_BRANCH"',
+                           '\ngh release create "v${VERSION}"', "git push -q origin gh-pages", "./Scripts/publish-website-help.sh\n"):
             self.assertLess(tried, text.index(publishing), publishing)
         # An older line is not installed here, so someone must say where it was tried,
         # and before anything is installed.

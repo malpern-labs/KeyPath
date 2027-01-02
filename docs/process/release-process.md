@@ -179,9 +179,8 @@ The files are built once. `--prepare` builds, signs and notarizes them, keeps th
 in `~/.local/state/keypath-release/<version>` with their checksums, and neither
 publishes nor installs anything. It prints the trial command. `--publish` checks
 that the files are unchanged, that a whole trial of that exact zip passed (the
-trial writes each result to `~/.local/state/keypath-trial/history.tsv`), and that
-the checkout is the source they were built from, and that the trial upgraded from the
-current public version. Then it installs them on this Mac, types on them and publishes
+trial writes each result to `~/.local/state/keypath-trial/history.tsv`) upgrading from
+the current public version, and that the checkout is the source they were built from. Then it installs them on this Mac, types on them and publishes
 those same files, working throughout from a private copy. Only the update feed is made
 when publishing, because the gradual rollout counts from the feed's date. Later commits on `master` are fine;
 another release in between is not, so prepare again. Until 1.8.2 one command did
@@ -213,15 +212,24 @@ Sparkle build number, including for versions such as `1.0.1-beta1`. It normally
 increments the current build automatically; set `KEYPATH_RELEASE_BUILD_NUMBER`
 only when an explicit higher build number is required.
 
-The public release path may:
+If `--publish` stops partway, run the same command again. The tag and its branch go out
+together and name the zip's checksum, so the next run knows that it is finishing that
+release, looks at what is already public, and does the rest: the release page and its two
+files, the pull request, the website and Homebrew. Nothing is installed or typed again.
+Until 1.8.2 this had to be finished by hand. It works from any worktree; it finds the
+`gh-pages` checkout, or makes a temporary one.
+
+`--prepare` does steps 1 to 4, and `--publish` the rest:
 
 1. bump `CFBundleVersion` and `CFBundleShortVersionString`
 2. build, sign, notarize, and staple the app
 3. regenerate screenshots when not skipped
 4. create Sparkle zip/appcast artifacts and a DMG
-5. create a git tag and GitHub release
-6. publish help content to the `gh-pages` worktree
-7. update appcast/Homebrew release assets when the release script handles them
+5. install the tried app on this Mac and type on it
+6. publish the guides and this version's downloadable Help to `gh-pages`
+7. push the tag and the release commit (version and signed feed), and create the GitHub release
+8. open the release pull request, and update the download link and Homebrew
+9. check what the public gets, until all of it is there
 
 `Scripts/build-and-sign.sh` is the lower-level artifact builder used by the
 release scripts. Prefer `release-candidate.sh` for post-merge manual testing and

@@ -6,13 +6,19 @@
 set -euo pipefail
 
 SCRIPT_DIR=$(cd "$(dirname "$0")" >/dev/null && pwd)
-GHPAGES_DIR="$SCRIPT_DIR/../.worktrees/gh-pages"
+# A release says where the branch is checked out. Otherwise only the checkout that has
+# it here publishes, so a local build in another worktree leaves the website alone.
+GHPAGES_DIR="${KEYPATH_GHPAGES_WORKTREE:-$SCRIPT_DIR/../.worktrees/gh-pages}"
 
 if [ "${SKIP_WEBSITE:-0}" = "1" ]; then
     echo "⏭️  Skipping website publish (SKIP_WEBSITE=1)"
     exit 0
 fi
-[ -d "$GHPAGES_DIR" ] || exit 0
+if [ ! -d "$GHPAGES_DIR" ]; then
+    [ -n "${KEYPATH_GHPAGES_WORKTREE:-}" ] || exit 0
+    echo "❌ No gh-pages checkout at $GHPAGES_DIR" >&2
+    exit 1
+fi
 
 echo ""
 echo "🌐 Publishing help content to website..."

@@ -104,11 +104,12 @@ release_prepared_tried() {
         END { exit !found }' "$history"
 }
 
-# release_prepared_check VERSION KEPT_AT [PUBLIC_ZIP_SHA]
+# release_prepared_check VERSION KEPT_AT [PUBLIC_ZIP_SHA] [RESUMING]
 # Everything that must still be true of a prepared build before it goes out.
-# KEPT_AT is where a person finds it, for the messages.
+# KEPT_AT is where a person finds it, for the messages. When RESUMING is true its own
+# feed may already be on master.
 release_prepared_check() {
-    local version=$1 kept=$2 public=${3:-} dir name commit base fork
+    local version=$1 kept=$2 public=${3:-} resuming=${4:-false} dir name commit base fork
     dir=$(release_prepared_dir "$version")
     while read -r name; do
         if [ ! -f "$dir/$name" ] ||
@@ -131,7 +132,7 @@ release_prepared_check() {
     fi
     # Later work on master is fine. Another release is not: this one's feed would drop it.
     fork=$(git merge-base "$commit" origin/master) || return 1
-    if ! git diff --quiet "$fork" origin/master -- appcast.xml Sources/KeyPathApp/Info.plist; then
+    if [ "$resuming" = false ] && ! git diff --quiet "$fork" origin/master -- appcast.xml Sources/KeyPathApp/Info.plist; then
         echo "❌ master's appcast.xml or Info.plist changed since $version was prepared. Prepare it again." >&2
         return 1
     fi
@@ -142,13 +143,21 @@ release_prepared_check() {
     fi
 }
 
+# What a comparison of contents leaves out: which files can run, and where links point.
+# Other permissions depend on who unpacked the app.
+release_prepared_listing() {
+    (cd "$1" && { find . -type f -perm +111 | sed 's/^/runs /'; find . -type l -exec stat -f "link %N %Y" {} +; } | sort)
+}
+
 # release_prepared_same_app APP DMG FOLDER
 # The trial installs the zip; the website and Homebrew hand out the DMG.
 release_prepared_same_app() {
     local same=0
     mkdir -p "$3" || return 1
     hdiutil attach -readonly -nobrowse -mountpoint "$3" "$2" >/dev/null || return 1
-    diff -rq "$1" "$3/KeyPath.app" >&2 || same=1
+    # Sparkle's links to itself would send a plain diff in circles.
+    diff -rq --no-dereference "$1" "$3/KeyPath.app" >&2 || same=1
+    diff <(release_prepared_listing "$1") <(release_prepared_listing "$3/KeyPath.app") >&2 || same=1
     hdiutil detach "$3" >/dev/null || return 1
     [ "$same" = 0 ] || echo "❌ The app in the DMG is not the one that was tried." >&2
     return "$same"
