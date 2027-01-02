@@ -142,6 +142,8 @@ public final class ActionDispatcher {
     /// Sends one virtual key to the engine; nil when the engine does not answer.
     typealias VirtualKeySender = @MainActor (String, KanataTCPClient.FakeKeyAction) async -> KanataTCPClient.FakeKeyResult?
     private let virtualKeySender: VirtualKeySender
+    /// A key that waited longer than this for the ones before it would surprise whoever is typing by now.
+    private let virtualKeyPatience: Duration
     private let linkGrants: LinkGrantStore
     private let launcherKeyboard: @MainActor () -> LiveKeyboardOverlayController
 
@@ -151,12 +153,14 @@ public final class ActionDispatcher {
         scriptSecurityService: ScriptSecurityService = .shared,
         scriptExecutor: (@MainActor (String) async throws -> Void)? = nil,
         virtualKeySender: @escaping VirtualKeySender = ActionDispatcher.sendVirtualKey,
+        virtualKeyPatience: Duration = .seconds(3),
         linkGrants: LinkGrantStore = KeychainLinkGrantStore.shared,
         launcherKeyboard: @escaping @MainActor () -> LiveKeyboardOverlayController = { .shared }
     ) {
         self.scriptSecurityService = scriptSecurityService
         self.scriptExecutor = scriptExecutor
         self.virtualKeySender = virtualKeySender
+        self.virtualKeyPatience = virtualKeyPatience
         self.linkGrants = linkGrants
         self.launcherKeyboard = launcherKeyboard
     }
@@ -531,10 +535,13 @@ public final class ActionDispatcher {
         AppLogger.shared.log("🎹 [ActionDispatcher] FakeKey: \(keyName) action=\(action.rawValue)")
 
         // One at a time, in order. A release that cancelled or overtook its press would leave the key down.
+        // A late release is still sent: it can only let a key go.
         let earlier = fakeKeyTask
+        let asked = ContinuousClock.now
         fakeKeyTask = Task {
             await earlier?.value
-            guard let result = await virtualKeySender(keyName, action) else {
+            let isLate = earlier != nil && action != .release && ContinuousClock.now - asked > virtualKeyPatience
+            guard let result = isLate ? .networkError("timeout") : await virtualKeySender(keyName, action) else {
                 let message = String(localized: "Cannot trigger '\(keyName)': Kanata service is not running. Start KeyPath to enable virtual keys.")
                 AppLogger.shared.log("❌ [ActionDispatcher] \(message)")
                 onError?(message)

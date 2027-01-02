@@ -9,9 +9,9 @@ Versioning once public release tags are established.
 
 ### Fixed
 
-- **Starting a second script no longer stops the first.** They run side by side.
-- **A virtual key is always sent.** A link that released a key could cancel the one that pressed it, or arrive
-  before it, and leave the key down. They are now sent one at a time, in order.
+- **Starting a second script no longer stops the first.**
+- **Virtual keys are sent in order.** A link that released a key could cancel the one that pressed it, or arrive
+  before it, and leave the key down.
 
 ## [1.8.1]
 

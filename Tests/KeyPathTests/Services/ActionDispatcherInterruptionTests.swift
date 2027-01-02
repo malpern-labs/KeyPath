@@ -18,17 +18,18 @@ final class ActionDispatcherInterruptionTests: XCTestCase {
         }
         defer { scripts.forEach { try? FileManager.default.removeItem(atPath: $0) } }
 
+        let keyboard = LiveKeyboardOverlayController(defaults: defaults)
         let gate = Gate()
         var finished: [String: Bool] = [:]
         let dispatcher = ActionDispatcher(scriptSecurityService: security, scriptExecutor: { path in
             if path == scripts[0] { await gate.wait() }
             finished[path] = !Task.isCancelled
-        })
+        }, launcherKeyboard: { keyboard })
         dispatcher.onScriptConfirmationNeeded = { $0.runOnce() }
 
         _ = try dispatcher.dispatch(XCTUnwrap(KeyPathActionURI(string: "script:" + scripts[0])))
         let first = try XCTUnwrap(dispatcher.scriptTask)
-        await gate.untilWaiting()
+        await fulfillment(of: [gate.reached], timeout: 10)
         _ = try dispatcher.dispatch(XCTUnwrap(KeyPathActionURI(string: "script:" + scripts[1])))
         await dispatcher.scriptTask?.value
         XCTAssertEqual(finished, [scripts[1]: true], "The second does not wait for the first")
@@ -54,7 +55,7 @@ final class ActionDispatcherInterruptionTests: XCTestCase {
             _ = try dispatcher.dispatch(XCTUnwrap(KeyPathActionURI(string: "keypath://fakekey/nav/\(action)")))
             try tasks.append(XCTUnwrap(dispatcher.fakeKeyTask))
         }
-        await gate.untilWaiting()
+        await fulfillment(of: [gate.reached], timeout: 10)
         // Time for a later key to overtake, if nothing holds it back.
         for _ in 0 ..< 50 {
             await Task.yield()
@@ -76,25 +77,46 @@ final class ActionDispatcherInterruptionTests: XCTestCase {
         XCTAssertEqual(errors.count, 1)
     }
 
+    /// Keys held up by an engine that hangs must not all fire once it is back.
+    func testAKeyThatWaitedTooLongIsDroppedButAReleaseIsSent() async throws {
+        let gate = Gate()
+        var sent: [String] = []
+        var errors = 0
+        let dispatcher = ActionDispatcher(virtualKeySender: { _, action in
+            if action == .press { await gate.wait() }
+            sent.append(action.rawValue)
+            return .success
+        }, virtualKeyPatience: .zero)
+        dispatcher.onError = { _ in errors += 1 }
+
+        var tasks: [Task<Void, Never>] = []
+        for action in ["press", "tap", "release"] {
+            _ = try dispatcher.dispatch(XCTUnwrap(KeyPathActionURI(string: "keypath://fakekey/nav/\(action)")))
+            try tasks.append(XCTUnwrap(dispatcher.fakeKeyTask))
+        }
+        await fulfillment(of: [gate.reached], timeout: 10)
+        gate.open()
+        for task in tasks {
+            await task.value
+        }
+        XCTAssertEqual(sent, ["Press", "Release"])
+        XCTAssertEqual(errors, 1, "The dropped key is reported")
+    }
+
     @MainActor
     private final class Gate {
+        let reached = XCTestExpectation(description: "The held work started")
         private var held: CheckedContinuation<Void, Never>?
-        private var arrival: CheckedContinuation<Void, Never>?
+        private var isOpen = false
 
         func wait() async {
-            await withCheckedContinuation {
-                held = $0
-                arrival?.resume()
-                arrival = nil
-            }
-        }
-
-        func untilWaiting() async {
-            guard held == nil else { return }
-            await withCheckedContinuation { arrival = $0 }
+            reached.fulfill()
+            guard !isOpen else { return }
+            await withCheckedContinuation { held = $0 }
         }
 
         func open() {
+            isOpen = true
             held?.resume()
             held = nil
         }
