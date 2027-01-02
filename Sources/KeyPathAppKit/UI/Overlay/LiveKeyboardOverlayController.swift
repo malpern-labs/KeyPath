@@ -360,7 +360,7 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
     }
 
     /// Turning the keyboard on or off while the launcher is open outlasts it.
-    private func keepKeyboardAfterLauncher(showing: Bool) {
+    func keepKeyboardAfterLauncher(showing: Bool) {
         launcherSession?.keyboardWasHidden = false
         // Hiding KeyPath would take the keyboard with it.
         if showing { launcherSession?.appWasHidden = false }
@@ -535,6 +535,7 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
     /// `restore(after:)` brings it back, unless they close it themselves before then.
     func hide(for other: WindowInTheWay) {
         holds.begin(other, isShowing: isVisibleByChoice)
+        if other != .otherApp { leaveFrontAfterLauncher() }
         guard isVisible else { return }
         applyLayerRevealEffects(layerReveal.userTookControl())
         hideWindow()

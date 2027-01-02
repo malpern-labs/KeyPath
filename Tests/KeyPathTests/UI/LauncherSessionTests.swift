@@ -1,4 +1,5 @@
 @testable import KeyPathAppKit
+import KeyPathRulesCore
 import XCTest
 
 /// Opening the launcher can show a hidden keyboard and bring KeyPath forward. Letting go without
@@ -145,11 +146,154 @@ final class LauncherSessionTests: XCTestCase {
     }
 
     func testAWindowOpenedMeanwhileDoesNotKeepTheLaunchersKeyboard() throws {
-        let (overlay, _) = try launcher(showing: false)
+        for appHidden in [false, true] {
+            let (overlay, apps) = try launcher(showing: false, appHidden: appHidden)
+            overlay.handleLauncherLayerTransition(normalizedLayer: "launcher")
+            overlay.hide(for: .settings)
+            overlay.handleLauncherLayerTransition(normalizedLayer: "base")
+            XCTAssertEqual(apps.changes, ["forward"], "Settings stays in front.")
+            overlay.restore(after: .settings)
+            XCTAssertFalse(overlay.isVisible)
+        }
+    }
+
+    /// Settings that is already open behind another app has no new hold to take.
+    func testSettingsAlreadyOpenStaysInFront() throws {
+        let (overlay, apps) = try launcher(showing: false)
         overlay.handleLauncherLayerTransition(normalizedLayer: "launcher")
-        overlay.hide(for: .settings)
+        SettingsNavigationCoordinator(overlay: overlay).store(notification: .openSettingsRules)
         overlay.handleLauncherLayerTransition(normalizedLayer: "base")
-        overlay.restore(after: .settings)
         XCTAssertFalse(overlay.isVisible)
+        XCTAssertEqual(apps.changes, ["forward"])
+    }
+
+    /// "Run this script?" and the questions about links open here. Letting go put another app over them.
+    func testAQuestionStaysInFront() throws {
+        for appHidden in [false, true] {
+            let (overlay, apps) = try launcher(showing: false, appHidden: appHidden)
+            overlay.handleLauncherLayerTransition(normalizedLayer: "launcher")
+            var asked = 0
+            ActionConfirmationPrompts.present(onBusy: { XCTFail("Nothing else is asking.") }, over: overlay) { asked += 1 }
+            ActionConfirmationPrompts.promptClosed()
+            overlay.handleLauncherLayerTransition(normalizedLayer: "base")
+            XCTAssertEqual(asked, 1)
+            XCTAssertFalse(overlay.isVisible)
+            XCTAssertEqual(apps.changes, ["forward", "forward"])
+            XCTAssertEqual(apps.inFront, "KeyPath")
+            XCTAssertFalse(apps.isHidden)
+        }
+    }
+
+    /// The layer's message can come first. KeyPath is hidden by then, and comes back for the question.
+    func testAQuestionAfterTheLauncherEndedComesForward() throws {
+        let (overlay, apps) = try launcher(showing: false, appHidden: true)
+        overlay.handleLauncherLayerTransition(normalizedLayer: "launcher")
+        overlay.handleLauncherLayerTransition(normalizedLayer: "base")
+        XCTAssertTrue(apps.isHidden)
+        ActionConfirmationPrompts.present(onBusy: {}, over: overlay) {}
+        ActionConfirmationPrompts.promptClosed()
+        XCTAssertFalse(apps.isHidden)
+        XCTAssertEqual(apps.inFront, "KeyPath")
+        XCTAssertFalse(overlay.isVisible)
+    }
+
+    func testAPackPageStaysInFront() throws {
+        for alreadyOpen in [false, true] {
+            let (overlay, apps) = try launcher(showing: false)
+            let controller = PackDetailWindowController(overlay: overlay)
+            let window = OffscreenWindow()
+            let place = {
+                controller.place(NSView(), for: PackRegistry.launcher, packSwitch: PackSwitch(undo: { _ in nil }, tellWithoutPage: { _ in }),
+                                 fromOverlay: false) { window }
+            }
+            if alreadyOpen { place() }
+            overlay.handleLauncherLayerTransition(normalizedLayer: "launcher")
+            place()
+            overlay.handleLauncherLayerTransition(normalizedLayer: "base")
+            XCTAssertEqual(apps.changes, ["forward"])
+        }
+    }
+
+    /// The editor is part of the keyboard, so opening it there keeps both.
+    func testOpeningTheEditorKeepsTheKeyboard() throws {
+        let (overlay, apps) = try launcher(showing: false, appHidden: true)
+        overlay.handleLauncherLayerTransition(normalizedLayer: "launcher")
+        overlay.openInspector(animated: false)
+        overlay.handleLauncherLayerTransition(normalizedLayer: "base")
+        XCTAssertTrue(overlay.isVisible)
+        XCTAssertFalse(apps.isHidden)
+        XCTAssertEqual(apps.inFront, "KeyPath")
+    }
+
+    /// Spotlight and Mission Control close again when another app comes forward.
+    func testWhatMacOSShowsOverEveryAppIsLeftAlone() throws {
+        for action in ActionDispatcher.opensOverEveryApp {
+            let (overlay, apps) = try launcher(showing: false)
+            let dispatcher = ActionDispatcher(launcherKeyboard: { overlay })
+            overlay.handleLauncherLayerTransition(normalizedLayer: "launcher")
+            dispatcher.dispatch(message: "system:\(action)", origin: .engine)
+            overlay.handleLauncherLayerTransition(normalizedLayer: "base")
+            XCTAssertFalse(overlay.isVisible)
+            XCTAssertEqual(apps.changes, ["forward"], action)
+        }
+    }
+
+    /// Going back to the old app first must not undo the choice that follows.
+    func testAChosenAppEndsUpInFrontWhicheverMessageComesFirst() throws {
+        for layerFirst in [true, false] {
+            let (overlay, apps) = try launcher(showing: false)
+            let open = {
+                apps.inFront = "Mail"
+                overlay.noteLauncherActionDispatched()
+            }
+            overlay.handleLauncherLayerTransition(normalizedLayer: "launcher")
+            if !layerFirst { open() }
+            overlay.handleLauncherLayerTransition(normalizedLayer: "base")
+            if layerFirst { open() }
+            XCTAssertEqual(apps.inFront, "Mail")
+            XCTAssertFalse(overlay.isVisible)
+        }
+    }
+
+    private func makeManager() throws -> RuleCollectionsManager {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("launcher-session-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: directory) }
+
+        let defaultsSuite = "KeyPathTests.launcher-session.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: defaultsSuite))
+        addTeardownBlock { defaults.removePersistentDomain(forName: defaultsSuite) }
+        let collectionStore = RuleCollectionStore(fileURL: directory.appendingPathComponent("RuleCollections.json"))
+        let customRulesStore = CustomRulesStore(fileURL: directory.appendingPathComponent("CustomRules.json"))
+
+        return RuleCollectionsManager(
+            ruleCollectionStore: collectionStore,
+            customRulesStore: customRulesStore,
+            configurationService: ConfigurationService.sessionTestService(
+                configDirectory: directory.path,
+                ruleCollectionStore: collectionStore,
+                customRulesStore: customRulesStore
+            ),
+            keymapPreferences: defaults,
+            preferencesService: PreferencesService(leaderDefaults: defaults, defaults: defaults),
+            installedPackTracker: InstalledPackTracker(fileURL: directory.appendingPathComponent("installed-packs.json")),
+            notificationCenter: NotificationCenter()
+        )
+    }
+
+    /// Only a held layer comes back to the launcher. After a switch there is nothing to wait for.
+    func testSwitchingToAnotherLayerEndsIt() async throws {
+        let (overlay, apps) = try launcher(showing: false)
+        let manager = try makeManager()
+        overlay.ruleCollectionsManager = manager
+        overlay.handleLauncherLayerTransition(normalizedLayer: "launcher")
+        overlay.handleLauncherLayerTransition(normalizedLayer: "window")
+        XCTAssertNotNil(overlay.launcherSession, "A held layer is still the launcher's.")
+        _ = await manager.switchLayer(to: "nav") { _ in .success }
+        overlay.handleLauncherLayerTransition(normalizedLayer: "nav")
+        XCTAssertNil(overlay.launcherSession)
+        XCTAssertFalse(overlay.isVisible)
+        XCTAssertEqual(apps.changes, ["forward", "back to Safari"])
     }
 }

@@ -83,9 +83,15 @@ final class SettingsNavigationCoordinator {
 
     private var pendingRequest: SettingsNavigationRequest?
 
-    private init() {}
+    private let overlay: LiveKeyboardOverlayController
+
+    init(overlay: LiveKeyboardOverlayController = .shared) {
+        self.overlay = overlay
+    }
 
     func store(notification: Notification.Name, userInfo: [AnyHashable: Any]? = nil) {
+        // Settings is about to come forward, whether or not it was open.
+        overlay.leaveFrontAfterLauncher()
         pendingRequest = SettingsNavigationRequest(notification: notification, userInfo: userInfo)
     }
 

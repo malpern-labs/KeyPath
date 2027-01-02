@@ -34,6 +34,7 @@ final class PackDetailWindowController: NSObject {
             turningOn: turningOn,
             isAsking: open.attachedSheet != nil
         ) {
+            overlay.leaveFrontAfterLauncher()
             _ = page.bringBack()
             return
         }
@@ -56,6 +57,7 @@ final class PackDetailWindowController: NSObject {
 
     /// Show a page in the open window, or in a new one.
     func place(_ content: NSView, for pack: Pack, packSwitch: PackSwitch, fromOverlay: Bool, makeWindow: () -> NSWindow) {
+        overlay.leaveFrontAfterLauncher()
         let existing = page.bringBack()
         self.packSwitch?.pageClosed()
         self.packSwitch = packSwitch

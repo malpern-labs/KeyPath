@@ -58,6 +58,7 @@ final class OffscreenKeyboard {
     init(showing: Bool) throws {
         preferences = try IsolatedPreferenceDefaults()
         overlay = LiveKeyboardOverlayController(defaults: preferences.defaults, appState: nil)
+        overlay.appPresence = .none
         overlay.setOnboardingCompleted(true)
         let window = OffscreenWindow()
         overlay.window = window
@@ -68,4 +69,9 @@ final class OffscreenKeyboard {
         overlay.dismissHintBubble()
         overlay.window = nil
     }
+}
+
+extension AppPresence {
+    /// KeyPath is the only app there is, and nothing on the Mac changes.
+    static let none = AppPresence(isHidden: { false }, isInFront: { true }, hide: {}, comeForward: {}, returnToOtherApp: { nil })
 }

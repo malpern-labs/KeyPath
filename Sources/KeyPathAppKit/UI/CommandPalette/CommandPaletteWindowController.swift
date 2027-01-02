@@ -95,7 +95,7 @@ final class CommandPaletteWindowController {
 
         self.panel = panel
         panel.makeKeyAndOrderFront(nil)
-        NSApp.activate()
+        LiveKeyboardOverlayController.shared.comeForwardForWindow()
     }
 
     func dismiss() {
@@ -178,8 +178,7 @@ final class CommandPaletteWindowController {
             ) {
                 DispatchQueue.main.async {
                     if NSApp.isHidden {
-                        NSApp.unhide(nil)
-                        NSApp.activate()
+                        LiveKeyboardOverlayController.shared.comeForwardForWindow()
                     } else {
                         NSApp.hide(nil)
                     }

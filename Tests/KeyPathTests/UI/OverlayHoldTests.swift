@@ -15,7 +15,7 @@ final class OverlayHoldTests: XCTestCase {
 
     func testItComesBackOnlyIfItWasShowing() throws {
         for showing in [true, false] {
-            for window in [WindowInTheWay.settings, .settingsSheet, .packPage, .setup, .update, .otherApp] {
+            for window in [WindowInTheWay.settings, .settingsSheet, .packPage, .setup, .tour, .update, .help, .otherApp] {
                 let overlay = try keyboard(showing: showing)
                 overlay.hide(for: window)
                 XCTAssertFalse(overlay.isVisible, "\(window)")
@@ -90,6 +90,26 @@ final class OverlayHoldTests: XCTestCase {
         overlay.hide(for: .settings)
         overlay.restore(after: .settings)
         XCTAssertFalse(overlay.isVisible)
+    }
+
+    /// Help kept its own flag, so closing it showed the keyboard over Settings.
+    func testClosingHelpLeavesItHiddenForSettings() async throws {
+        let overlay = try keyboard()
+        let help = HelpWindowController(overlay: overlay)
+        let window = OffscreenWindow()
+        overlay.hide(for: .settings)
+        overlay.isVisible = true
+        help.show { window }
+        XCTAssertFalse(overlay.isVisible)
+        XCTAssertFalse(overlay.canAutoShow)
+        overlay.hide(for: .setup)
+        window.close()
+        for _ in 0 ..< 100 where overlay.holds.contains(.help) {
+            await Task.yield()
+        }
+        XCTAssertFalse(overlay.isVisible, "Setup is still open.")
+        overlay.restore(after: .setup)
+        XCTAssertTrue(overlay.isVisible)
     }
 
     // MARK: - The pack page

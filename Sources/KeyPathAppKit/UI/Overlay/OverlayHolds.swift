@@ -1,6 +1,6 @@
 /// Something the floating keyboard gets out of the way of for now, because it floats above every window.
 enum WindowInTheWay {
-    case settings, settingsSheet, packPage, setup, tour, update
+    case settings, settingsSheet, packPage, setup, tour, update, help
     /// A permission window, or an app the person chose to keep the keyboard away from.
     case otherApp
 

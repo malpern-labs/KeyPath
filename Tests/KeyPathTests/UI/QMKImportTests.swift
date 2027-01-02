@@ -11,22 +11,20 @@ final class QMKImportTests: XCTestCase {
     private final class Source {
         private(set) var asked: [String] = []
         private var waiting: [CheckedContinuation<Void, Never>] = []
-        private var onAsk: CheckedContinuation<Void, Never>?
         var waits = false
 
         func wait(_ name: String) async {
             asked.append(name)
             guard waits else { return }
-            await withCheckedContinuation {
-                waiting.append($0)
-                onAsk?.resume()
-                onAsk = nil
-            }
+            await withCheckedContinuation { waiting.append($0) }
         }
 
-        func untilAsked() async {
-            guard waiting.isEmpty else { return }
-            await withCheckedContinuation { onAsk = $0 }
+        /// Gives the import its turns until it asks. Fails, rather than waits for ever, if it never does.
+        func untilAsked(file: StaticString = #filePath, line: UInt = #line) async {
+            for _ in 0 ..< 10000 where waiting.isEmpty {
+                await Task.yield()
+            }
+            XCTAssertFalse(waiting.isEmpty, "The import never asked.", file: file, line: line)
         }
 
         func answer() {

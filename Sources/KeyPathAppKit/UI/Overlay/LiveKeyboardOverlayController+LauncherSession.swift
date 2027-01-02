@@ -14,6 +14,10 @@ struct LauncherSession {
     var appWasHidden: Bool
     /// Goes back to the app that was in front. Nil if KeyPath was, or did not come forward.
     let returnToOtherApp: (@MainActor () -> Void)?
+    /// How many times KeyPath had switched layers by itself when this began.
+    let layerSwitches: Int
+    /// A KeyPath window, or something macOS shows over every app, has the front and keeps it.
+    var frontIsTaken = false
     /// Everything is back as it was, though the layer may still be held.
     var isOver = false
 }
@@ -51,10 +55,16 @@ extension LiveKeyboardOverlayController {
     func handleLauncherLayerTransition(normalizedLayer: String) {
         if normalizedLayer == "launcher" {
             handleLauncherLayerActivated()
-        } else if normalizedLayer == "base" || normalizedLayer == launcherSession?.openedFrom {
+        } else if normalizedLayer == "base" || normalizedLayer == launcherSession?.openedFrom || hasSwitchedLayerSinceLauncher {
             endLauncherSession(.left)
             launcherSession = nil
         }
+    }
+
+    /// KeyPath switched to another layer and stays there. A layer that is only held is still the launcher's.
+    private var hasSwitchedLayerSinceLauncher: Bool {
+        guard let session = launcherSession, let manager = ruleCollectionsManager else { return false }
+        return manager.isOnSwitchedLayer && manager.layerSwitches != session.layerSwitches
     }
 
     func handleLauncherLayerActivated() {
@@ -66,7 +76,8 @@ extension LiveKeyboardOverlayController {
             openedFrom: viewModel.liveLayerName.lowercased(),
             keyboardWasHidden: keyboardWasHidden,
             appWasHidden: appWasHidden,
-            returnToOtherApp: comesForward ? appPresence.returnToOtherApp() : nil
+            returnToOtherApp: comesForward ? appPresence.returnToOtherApp() : nil,
+            layerSwitches: ruleCollectionsManager?.layerSwitches ?? 0
         )
         guard comesForward else { return }
 
@@ -82,6 +93,18 @@ extension LiveKeyboardOverlayController {
         endLauncherSession(.chose)
     }
 
+    /// Letting go then hides only the keyboard the launcher showed. It neither hides KeyPath nor
+    /// goes back to the other app, which would cover what has just opened.
+    func leaveFrontAfterLauncher() {
+        launcherSession?.frontIsTaken = true
+    }
+
+    /// Every KeyPath window that opens comes forward through here.
+    func comeForwardForWindow() {
+        leaveFrontAfterLauncher()
+        appPresence.comeForward()
+    }
+
     private func endLauncherSession(_ end: LauncherSession.End) {
         guard let session = launcherSession, !session.isOver else { return }
         launcherSession?.isOver = true
@@ -91,6 +114,7 @@ extension LiveKeyboardOverlayController {
         if session.keyboardWasHidden, isVisible {
             isVisible = false
         }
+        guard !session.frontIsTaken else { return }
         if session.appWasHidden {
             appPresence.hide()
         } else if end == .left, appPresence.isInFront() {
@@ -113,15 +137,5 @@ extension LiveKeyboardOverlayController {
         default:
             return nil
         }
-    }
-
-    func bringOverlayToFront() {
-        if !isVisible {
-            isVisible = true
-        }
-        guard canShowOverlay(reason: "bring overlay to front") else { return }
-        guard isVisible else { return }
-        NSApp.activate()
-        window?.orderFront(nil)
     }
 }

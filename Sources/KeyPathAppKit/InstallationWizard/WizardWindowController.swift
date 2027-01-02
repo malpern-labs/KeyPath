@@ -42,7 +42,7 @@ final class WizardWindowController {
 
         // If setup is already open, in the Dock or not, just bring it to front
         if setup.bringBack() != nil {
-            NSApp.activate()
+            LiveKeyboardOverlayController.shared.comeForwardForWindow()
             return
         }
 
@@ -125,7 +125,7 @@ final class WizardWindowController {
         }
 
         setup.show(window) { [weak self] in self?.handleWindowClosed() }
-        NSApp.activate()
+        LiveKeyboardOverlayController.shared.comeForwardForWindow()
 
         // Observe content size changes to resize window dynamically (debounced)
         sizeObserver = NotificationCenter.default.addObserver(
