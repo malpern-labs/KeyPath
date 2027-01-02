@@ -12,7 +12,7 @@ public struct CLIConfigurationOperation: Sendable {
     package let installedPackTracker: InstalledPackTracker
 
     /// Replaces the bundled engine in tests.
-    package var engine: RuleSetCheck.Engine?
+    fileprivate var engine: RuleSetCheck.Engine?
 
     private var check: RuleSetCheck {
         RuleSetCheck(directory: URL(fileURLWithPath: directory), service: { [service] in service }, engine: engine)

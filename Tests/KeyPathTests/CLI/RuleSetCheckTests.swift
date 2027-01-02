@@ -66,6 +66,16 @@ final class RuleSetCheckTests: KeyPathTestCase {
         }
     }
 
+    /// A whole action isn't a list of keys, so its first word is not the fault.
+    func testAnActionShowsTheEnginesReason() async throws {
+        try await withFixture { fixture in
+            let command = try RuleEnsure.parse(["f13", "(multi a bogus)", "--quiet"])
+            let error = try await refusal(fixture) { try await command.run(facade: $0.rules, config: $0.config) }
+            XCTAssertEqual(error.code, .kanataInvalid)
+            XCTAssertTrue(error.message.contains(StandInEngine.refusal), error.message)
+        }
+    }
+
     func testOneBadRowRefusesTheWholeFileAndIsNamed() async throws {
         try await withFixture { fixture in
             let error = try await refusal(fixture) {
@@ -132,6 +142,65 @@ final class RuleSetCheckTests: KeyPathTestCase {
         }
     }
 
+    // MARK: - The check sees what the save will leave
+
+    /// A replaced built-in got a new ID, so the next load put the original back beside it.
+    func testReplacingABuiltInLeavesOneOfIt() async throws {
+        try await withFixture { fixture in
+            let name = "macOS Function Keys"
+            let found = try await run(fixture) { try await $0.collections.exportCollection(nameOrId: name) }
+            let exported = try XCTUnwrap(found)
+            _ = try await run(fixture) { try await $0.collections.importCollection(exported, onConflict: .replace) }
+            let copies = await fixture.collections.loadCollections().filter { $0.name == name }
+            XCTAssertEqual(copies.map(\.id), [RuleCollectionIdentifier.macFunctionKeys])
+            XCTAssertEqual(copies.map(\.isSystemDefault), [true])
+        }
+    }
+
+    /// Loading adds new menu choices to an older export. They must be there when it is checked.
+    func testAnImportIsSavedAsItWillLoad() async throws {
+        try await withFixture { fixture in
+            var old = try XCTUnwrap(RuleCollectionCatalog().defaultCollections().first { $0.configuration.tapHoldPickerConfig != nil })
+            let picker = try XCTUnwrap(old.configuration.tapHoldPickerConfig)
+            old.configuration = .tapHoldPicker(TapHoldPickerConfig(
+                inputKey: picker.inputKey, tapOptions: picker.tapOptions.dropLast(), holdOptions: picker.holdOptions,
+                selectedTapOutput: picker.selectedTapOutput, selectedHoldOutput: picker.selectedHoldOutput
+            ))
+            let exported = CLIExportedCollection(from: old)
+            _ = try await run(fixture) { try await $0.collections.importCollection(exported, onConflict: .replace) }
+            let saved = try await fixture.collections.loadForMutation()
+            let loaded = await fixture.collections.loadCollections()
+            XCTAssertEqual(saved, loaded)
+        }
+    }
+
+    /// The app rules are saved first, so a check without them let the collections be refused after.
+    func testAKarabinerImportIsCheckedWithItsOwnAppRules() async throws {
+        try await withFixture { fixture in
+            try await fixture.collections.saveCollections([])
+            var converted = CLIKarabinerImportResult(
+                profileName: "P", collections: [CLIExportedCollection(from: collection("Imported", "f21"))],
+                appRules: [], skippedRules: [], warnings: []
+            )
+            converted.appKeymaps = [AppKeymap(
+                mapping: AppKeyMapping(bundleIdentifier: "com.example.app", displayName: "Example", virtualKeyName: "vk_example"),
+                overrides: [AppKeyOverride(inputKey: "f15", action: .keystroke(key: "c"))]
+            )]
+            let result = converted
+            let notTogether: RuleSetCheck.Engine = { content in
+                content.contains("vk_example") && content.contains("f21") ? .invalid(reason: StandInEngine.refusal) : .valid
+            }
+            for flags in [["--apply", "--dry-run"], ["--apply"]] {
+                let command = try ImportKarabiner.parse(["unused.json", "--quiet"] + flags)
+                let error = try await refusal(fixture, engine: notTogether) { try await command.save(result, operation: $0) }
+                XCTAssertTrue(error.message.contains("'Imported'"), error.message)
+            }
+            // Without --apply the app rules are not imported, so they refuse nothing.
+            let preview = try ImportKarabiner.parse(["unused.json", "--quiet", "--dry-run"])
+            try await run(fixture, engine: notTogether) { try await preview.save(result, operation: $0) }
+        }
+    }
+
     // MARK: - Rules that were already broken
 
     private func breakRules(_ fixture: CLIStoreFixture) async throws {
@@ -169,6 +238,19 @@ final class RuleSetCheckTests: KeyPathTestCase {
             XCTAssertEqual(typed.details, ["Refused: bogus → a. Nothing was saved."])
             let enabled = try await refusal(fixture) { try await $0.rules.enableRule(input: "cappz") }
             XCTAssertEqual(enabled.message, "Invalid input key: 'cappz'")
+        }
+    }
+
+    /// Fixing one of three that share a key leaves the other two as they were.
+    func testOneOfThreeThatClashCanBeFixed() async throws {
+        try await withFixture { fixture in
+            try await fixture.collections.saveCollections([collection("One", "f20"), collection("Two", "f20"), collection("Three", "f20")])
+            let fixed = CLIExportedCollection(from: collection("Three", "f21"))
+            _ = try await run(fixture) { try await $0.collections.importCollection(fixed, onConflict: .replace) }
+            // Another owner of the key is a new clash.
+            let fourth = CLIExportedCollection(from: collection("Four", "f20"))
+            let another = try await refusal(fixture) { try await $0.collections.importCollection(fourth) }
+            XCTAssertEqual(another.code, .conflict)
         }
     }
 
@@ -212,6 +294,24 @@ final class RuleSetCheckTests: KeyPathTestCase {
             }
             let left = await fixture.rules.loadRules()
             XCTAssertEqual(left.map(\.isEnabled), [false])
+        }
+    }
+
+    /// There is nothing in it to check.
+    func testAnEmptyLayerNeedsNoCheck() async throws {
+        try await withFixture { fixture in
+            try await run(fixture, engine: StandInEngine.missing) { _ = try await $0.collections.createLayer(name: "work") }
+            try Data("{bad".utf8).write(to: fixture.directory.appendingPathComponent("CustomRules.json"))
+            try await run(fixture) { _ = try await $0.collections.createCollection(name: "Empty", category: nil, summary: nil) }
+            // A key that opens the layer is something to check.
+            var opened = collection("Opened", "f13")
+            opened.mappings = []
+            opened.momentaryActivator = MomentaryActivator(input: "f14", targetLayer: .custom("work"))
+            let exported = CLIExportedCollection(from: opened)
+            do {
+                _ = try await run(fixture) { try await $0.collections.importCollection(exported) }
+                XCTFail("Turned on a layer key that could not be checked")
+            } catch is RuleSourceUnreadableError {}
         }
     }
 
@@ -279,6 +379,20 @@ final class RuleSetCheckTests: KeyPathTestCase {
             )
             XCTAssertEqual(inits.count, 1, facade)
             XCTAssertTrue(inits.first?.hasSuffix("fileprivate init(_ accepted: AcceptedRuleSet, original: Data?) {") == true, facade)
+        }
+    }
+
+    /// Only tests may replace the engine. The app and the commands always ask the bundled one.
+    func testOnlyTestsReplaceTheEngine() throws {
+        let seam = "Sources/KeyPathCLISupport/CLIConfigurationOperation.swift"
+        let check = "Sources/KeyPathRulesCore/RuleSetCheck.swift"
+        let suppliers = try LintScanner.matchingLines(
+            under: LintScanner.path("Sources"), patterns: [#"\bengine: (?!String)"#, #"\.engine = "#, #"RuleSetCheck\.Engine"#], allowList: [seam, check]
+        )
+        XCTAssertEqual(suppliers, [])
+        for file in [seam, check] {
+            let passed = try LintScanner.matchingLines(in: LintScanner.path(file), patterns: [#"\bengine: (?!engine\b|(RuleSetCheck\.)?Engine\?)"#])
+            XCTAssertEqual(passed.map { $0.hasSuffix("let engine: Engine") }, file == check ? [true] : [])
         }
     }
 

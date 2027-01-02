@@ -31,7 +31,9 @@ package struct RuleSetCheck: Sendable {
     let collections: @Sendable () async throws -> [RuleCollection]
     let customRules: @Sendable () async throws -> [CustomRule]
     let leader: @Sendable () async -> LeaderKeyPreference
-    let directory: URL
+    /// The saved app rules, or those an import is about to save.
+    private var appRules: @Sendable () async throws -> [AppKeymap]
+    private let directory: URL
     let service: @Sendable () async -> ConfigurationService
     let engine: Engine
 
@@ -45,6 +47,7 @@ package struct RuleSetCheck: Sendable {
     ) {
         let service = service ?? { await MainActor.run { ConfigurationService(configDirectory: directory.path) } }
         self.directory = directory
+        appRules = { try await Self.savedAppRules(in: directory) }
         self.service = service
         // Refuse an unreadable file rather than check against the defaults.
         self.collections = collections ?? {
@@ -137,8 +140,11 @@ package struct RuleSetCheck: Sendable {
                     in: ConfigurationService.globalCollections(rules.asRuleCollections() + collections), leaderKey: leader
                 )
             }
-            let known = Set(conflicts(before.customRules, old, earlierLeader).map(\.description))
-            let found = conflicts(after.customRules, new, leader).filter { !known.contains($0.description) }
+            let known = conflicts(before.customRules, old, earlierLeader)
+            // A clash that lost an owner is not new, so one of several can be fixed at a time.
+            let found = conflicts(after.customRules, new, leader).filter { conflict in
+                !known.contains { $0.covers(conflict) }
+            }
             guard let first = found.first else { continue }
             let names = after.names(added)
             throw CLICollectionConflictError(
@@ -172,20 +178,33 @@ package struct RuleSetCheck: Sendable {
     private func answer(for rules: RuleSet) async -> KanataHostBridgeValidationResult {
         do {
             let (variants, leader) = await generationInputs(rules.collections)
+            let appRules = try await appRules()
             let configuration = try await service().generateConfiguration(
-                ruleCollections: variants[0], customRules: rules.customRules, leaderKeyPreference: leader
+                ruleCollections: variants[0], customRules: rules.customRules,
+                appSpecificKeys: ConfigurationService.appSpecificKeys(in: appRules), leaderKeyPreference: leader
             )
-            return try await engine(Self.includingAppRules(configuration.content, from: directory))
+            return await engine(Self.includingAppRules(configuration.content, appRules))
         } catch { return .invalid(reason: error.localizedDescription) }
     }
 
     /// The engine reads an include beside the file it is given. A check uses a temporary
     /// file, so put the app rules in the text instead.
-    package static func includingAppRules(_ content: String, from directory: URL) async throws -> String {
-        let include = "(include keypath-apps.kbd)"
-        guard content.contains(include) else { return content }
-        let keymaps = try await AppKeymapStore(fileURL: directory.appendingPathComponent("AppKeymaps.json")).loadForMutation()
-        return content.replacingOccurrences(of: include, with: AppConfigGenerator.generate(from: keymaps))
+    package static func includingAppRules(_ content: String, _ appRules: [AppKeymap]) -> String {
+        content.replacingOccurrences(of: "(include keypath-apps.kbd)", with: AppConfigGenerator.generate(from: appRules))
+    }
+
+    package static func savedAppRules(in directory: URL) async throws -> [AppKeymap] {
+        try await AppKeymapStore(fileURL: directory.appendingPathComponent("AppKeymaps.json")).loadForMutation()
+    }
+
+    /// The same check as if `keymaps` were already imported. Throws if they clash with saved ones.
+    func addingAppRules(_ keymaps: [AppKeymap]) async throws -> Self {
+        guard !keymaps.isEmpty else { return self }
+        var merged = try await appRules()
+        try AppKeymapStore.importKarabinerKeymaps(keymaps, into: &merged)
+        var copy = self
+        copy.appRules = { [merged] in merged }
+        return copy
     }
 
     /// The same check without app rules, devices or handwritten parts.
@@ -217,6 +236,26 @@ extension ConfigurationService {
 
 // MARK: - Comparing rule sets
 
+private extension KeyPathError.MappingConflictInfo {
+    /// The same key and layer, and every owner in `other` is already one here. Two owners can share a name.
+    func covers(_ other: Self) -> Bool {
+        var owners = conflictingCollections
+        return inputKey == other.inputKey && layer == other.layer && other.conflictingCollections.allSatisfy { owner in
+            owners.firstIndex(of: owner).map { owners.remove(at: $0) } != nil
+        }
+    }
+}
+
+private extension RuleCollection {
+    /// On or off, it puts nothing in the configuration.
+    var isEmpty: Bool {
+        switch configuration {
+        case .list, .table: mappings.isEmpty && momentaryActivator == nil
+        default: false
+        }
+    }
+}
+
 /// Items are numbered: the collections first, then the custom rules. A saved file can repeat an ID.
 private extension RuleSet {
     var enabled: Set<Int> {
@@ -224,13 +263,14 @@ private extension RuleSet {
             .union(customRules.indices.filter { customRules[$0].isEnabled }.map { $0 + collections.count })
     }
 
-    /// What is on here and was not on, just like this, before. Names and notes change nothing.
+    /// What is on here and was not on, just like this, before. Names and notes change nothing,
+    /// and neither does an empty collection.
     func added(to before: RuleSet) -> Set<Int> {
         let oldCollections = before.collections.filter(\.isEnabled).map(Self.unnamed)
         let oldRules = before.customRules.filter(\.isEnabled).map(Self.unnamed)
         return enabled.filter { item in
             item < collections.count
-                ? !oldCollections.contains(Self.unnamed(collections[item]))
+                ? !collections[item].isEmpty && !oldCollections.contains(Self.unnamed(collections[item]))
                 : !oldRules.contains(Self.unnamed(customRules[item - collections.count]))
         }
     }
@@ -278,7 +318,9 @@ private extension RuleSet {
     }
 
     private static func unknownKey(in action: KeyAction) -> String? {
-        guard case let .keystroke(output) = action, !CustomRuleValidator.isValidKey(output) else { return nil }
+        // "(multi a b)" is a whole action, not a list of keys. Only the engine can say what is wrong in it.
+        guard case let .keystroke(output) = action, !CustomRuleValidator.isValidKey(output),
+              !output.trimmingCharacters(in: .whitespaces).hasPrefix("(") else { return nil }
         let keys = CustomRuleValidator.tokenize(output)
         return keys.isEmpty ? output : keys.first { key in
             !CustomRuleValidator.isValidKey(key.replacing(/^([CAMS]-)+/, with: ""))

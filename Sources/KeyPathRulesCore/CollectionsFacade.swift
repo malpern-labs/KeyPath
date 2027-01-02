@@ -6,7 +6,7 @@ public struct CollectionsFacade: Sendable {
     private let admission: (gate: ConfigurationOperationGate, permit: ConfigurationOperationGate.Permit)?
 
     /// The check before every save.
-    private let check: RuleSetCheck
+    private var check: RuleSetCheck
 
     public init() {
         store = .shared
@@ -67,7 +67,7 @@ public struct CollectionsFacade: Sendable {
             case let .leave(result):
                 return result
             case let .save(result):
-                let accepted = try await check.accept(collections: collections, replacing: saved)
+                let accepted = try await check.accept(collections: store.asLoaded(collections), replacing: saved)
                 if !dryRun { try await store.commit(CheckedEdit(accepted, original: original)) }
                 return result
             }
@@ -193,6 +193,7 @@ public struct CollectionsFacade: Sendable {
             var results: [CLIRuleCollection] = []
             var changed = false
             for exported in batch {
+                let collection: RuleCollection
                 if let existingIndex = collections.firstIndex(where: { $0.name == exported.name }) {
                     switch onConflict {
                     case .fail:
@@ -205,11 +206,13 @@ public struct CollectionsFacade: Sendable {
                         results.append(CLIRuleCollection(from: collections[existingIndex]))
                         continue
                     case .replace, .merge:
-                        collections.remove(at: existingIndex)
+                        collection = try exported.toRuleCollection(replacing: collections[existingIndex])
+                        collections[existingIndex] = collection
                     }
+                } else {
+                    collection = try exported.toRuleCollection()
+                    collections.append(collection)
                 }
-                let collection = try exported.toRuleCollection()
-                collections.append(collection)
                 results.append(CLIRuleCollection(from: collection))
                 changed = true
             }
@@ -218,6 +221,13 @@ public struct CollectionsFacade: Sendable {
     }
 
     // MARK: - Karabiner Import
+
+    /// These collections, checked as if `keymaps` were already imported. Throws if they can't be.
+    public func withImportedAppRules(_ keymaps: [AppKeymap]) async throws -> Self {
+        var copy = self
+        copy.check = try await check.addingAppRules(keymaps)
+        return copy
+    }
 
     public func importFromKarabiner(data: Data, collectionName: String?, profileIndex: Int?) throws -> CLIKarabinerImportResult {
         let service = KarabinerConverterService()
@@ -397,14 +407,18 @@ public struct CLIExportedCollection: Codable, Sendable {
         functionKeyMode = collection.functionKeyMode
     }
 
-    /// Refuses a layer name that the configuration can't hold.
-    public func toRuleCollection() throws -> RuleCollection {
+    /// Refuses a layer name that the configuration can't hold. What replaces a collection keeps
+    /// its ID, or the next load would put a missing built-in back beside it.
+    public func toRuleCollection(replacing existing: RuleCollection? = nil) throws -> RuleCollection {
         try RuleCollection(
+            id: existing?.id ?? UUID(),
             name: name,
             summary: summary,
             category: RuleCollectionCategory(rawValue: category) ?? .custom,
             mappings: mappings.map { $0.toKeyMapping() },
             isEnabled: isEnabled,
+            isSystemDefault: existing?.isSystemDefault ?? false,
+            owningPackID: existing?.owningPackID,
             icon: icon,
             tags: tags ?? [],
             targetLayer: RulesFacade.parseLayer(LayerEdit.checkedName(targetLayer)),

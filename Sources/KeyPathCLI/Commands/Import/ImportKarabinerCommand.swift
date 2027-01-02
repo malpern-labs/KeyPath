@@ -83,8 +83,12 @@ struct ImportKarabiner: AsyncParsableCommand, PreviewsChanges, Sendable {
             }
         }
 
-        // Check the collections too before anything is written, because app rules are saved first.
-        _ = try await facade.importCollections(importResult.collections, onConflict: conflictStrategy, dryRun: true)
+        // App rules are saved first, so check the collections together with them before anything is written.
+        let preview: CollectionsFacade
+        do {
+            preview = try await facade.withImportedAppRules(apply ? importResult.appKeymaps : [])
+        } catch { throw appRulesRefused(error, context: ctx) }
+        _ = try await preview.importCollections(importResult.collections, onConflict: conflictStrategy, dryRun: true)
         if globals.dryRun {
             CLIOutput.write(importResult, context: ctx) {
                 formatDryRunOutput(importResult)
@@ -98,14 +102,7 @@ struct ImportKarabiner: AsyncParsableCommand, PreviewsChanges, Sendable {
         if !importResult.appKeymaps.isEmpty, apply {
             do {
                 try await operation.config.importKarabinerAppKeymaps(importResult.appKeymaps)
-            } catch {
-                let cliError = CLIError.validation(
-                    "App rules were not imported: \(error.localizedDescription)",
-                    hint: "No rules were imported. A shortcut that already does something else in that app must be changed in KeyPath or in the file. If you have unapplied changes, run 'keypath-cli config apply', then import again."
-                )
-                CLIOutput.writeError(cliError, context: ctx)
-                throw cliError.code.exitCode
-            }
+            } catch { throw appRulesRefused(error, context: ctx) }
             importResult.appRulesImported = true
         }
 
@@ -147,6 +144,15 @@ struct ImportKarabiner: AsyncParsableCommand, PreviewsChanges, Sendable {
         if !importedCollections.isEmpty || (apply && !importResult.appRules.isEmpty) {
             try await applyConfigurationOrHint(apply: apply, context: ctx, facade: operation.config)
         }
+    }
+
+    private func appRulesRefused(_ error: any Error, context: OutputContext) -> ExitCode {
+        let cliError = CLIError.validation(
+            "App rules were not imported: \(error.localizedDescription)",
+            hint: "No rules were imported. A shortcut that already does something else in that app must be changed in KeyPath or in the file. If you have unapplied changes, run 'keypath-cli config apply', then import again."
+        )
+        CLIOutput.writeError(cliError, context: context)
+        return cliError.code.exitCode
     }
 
     private func formatDryRunOutput(_ result: CLIKarabinerImportResult) -> String {

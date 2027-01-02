@@ -84,7 +84,7 @@ public struct KeyPathCLI: AsyncParsableCommand {
                          details: nil, docsUrl: nil)
             case .notChecked:
                 CLIError(code: .serviceUnreachable, message: refused.description,
-                         hint: "Reinstall KeyPath, then try again. You can still turn rules off or remove them.",
+                         hint: "Reinstall KeyPath, then try again. Until then, 'rule disable' and 'rule remove' still work.",
                          details: nil, docsUrl: nil)
             }
         case let conflict as CLICollectionConflictError:

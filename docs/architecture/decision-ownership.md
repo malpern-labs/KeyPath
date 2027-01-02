@@ -99,7 +99,8 @@ allows one `commit` in each. `commit` refuses if the file changed after it was r
 
 `edit` can build a `CheckedEdit` only from an `AcceptedRuleSet`, and only `RuleSetCheck.accept` makes
 one. It generates the whole configuration (rules, collections, app rules and Leader) and asks the engine, for
-dry runs too. So a new command is checked without doing anything, and a command's own checks inside `edit` only
+dry runs too. Collections are checked as they will load: `RuleCollectionStore.asLoaded` adds the built-in defaults
+for both. So a new command is checked without doing anything, and a command's own checks inside `edit` only
 give a clearer message. It refuses only a problem that the change adds: with saved rules that are already broken, it
 compares against the ones that work. Without the engine library it saves only changes that turn on nothing new.
 The commands that save through RuleCollectionsManager need the whole result to be valid, so with two
