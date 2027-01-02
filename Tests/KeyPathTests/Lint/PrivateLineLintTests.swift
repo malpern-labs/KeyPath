@@ -9,6 +9,7 @@ import XCTest
 final class PrivateLineLintTests: XCTestCase {
     private static let waits: [String: (count: Int, reason: String)] = [
         // Lines
+        "Sources/KeyPathAppKit/Services/ActionDispatcher.swift": (1, "a virtual key is sent after the one before it, so a release follows its press; saves no rules"),
         "Sources/KeyPathAppKit/Services/WindowManagers/WindowManagerMenuService.swift": (3, "asks another app, and waits for its own reading; saves no rules"),
         "Sources/KeyPathAppKit/UI/Gallery/PackEditQueue.swift": (1, "an option is saved only while the pack is still on"),
         "Sources/KeyPathAppKit/UI/Mapper/MapperViewModel.swift": (1, "a removal gives way to a newer save of the same key in the same editor; one made elsewhere meanwhile is removed too"),
