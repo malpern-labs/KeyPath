@@ -603,7 +603,6 @@ public final class PackInstaller {
                     restorePreparedRuleState(before, manager: manager)
                     throw error
                 }
-                return nil
             }
 
             // Collection-backed packs uninstall by disabling the associated

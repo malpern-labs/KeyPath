@@ -829,7 +829,7 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
             await RuleCollectionsManager.$collectionThatMustBeOn.withValue(id) { _ = await manager.updateHomeRowModsConfig(id: id, config: chosen) }
         }
         await whileASaveRuns([
-            { try? await PackInstaller.shared.uninstall(packID: PackRegistry.homeRowMods.id, manager: manager, installedPackTracker: manager.installedPackTracker) },
+            { _ = try? await PackInstaller.shared.uninstall(packID: PackRegistry.homeRowMods.id, manager: manager, installedPackTracker: manager.installedPackTracker) },
             { await choose() }
         ])
         var on = try await isOn(id)
@@ -863,7 +863,7 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
         let first = try XCTUnwrap(PackRegistry.starterKit.first { $0.associatedCollectionID == RuleCollectionIdentifier.leaderKey })
         await whileASaveRuns([
             { _ = try? await PackInstaller.shared.turnOnFromSwitch(pack, turningOnFirst: [first], manager: manager, installedPackTracker: manager.installedPackTracker) },
-            { try? await PackInstaller.shared.uninstall(packID: pack.id, manager: manager, installedPackTracker: manager.installedPackTracker) }
+            { _ = try? await PackInstaller.shared.uninstall(packID: pack.id, manager: manager, installedPackTracker: manager.installedPackTracker) }
         ])
         let on = try await isOn(RuleCollectionIdentifier.homeRowMods)
         XCTAssertEqual(on, false)
