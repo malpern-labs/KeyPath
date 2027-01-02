@@ -13,7 +13,7 @@
       "name": "keypath",
       "type": "executable",
       "description": "Build + deploy to /Applications + restart (~2s)",
-      "buildCommand": "./Scripts/quick-deploy.sh",
+      "buildCommand": "./Scripts/poltergeist-build-slot.sh ./Scripts/quick-deploy.sh",
       "outputPath": ".build/debug/KeyPath",
       "watchPaths": [
         "Sources/KeyPathApp/**/*.swift",
@@ -37,8 +37,8 @@
       "name": "tests",
       "type": "test",
       "description": "Run tests on source changes",
-      "buildCommand": "swift build --build-tests",
-      "testCommand": "swift test --skip-build",
+      "buildCommand": "./Scripts/poltergeist-build-slot.sh swift build --build-tests",
+      "testCommand": "./Scripts/poltergeist-build-slot.sh swift test --skip-build",
       "watchPaths": [
         "Sources/**/*.swift",
         "Tests/**/*.swift",
