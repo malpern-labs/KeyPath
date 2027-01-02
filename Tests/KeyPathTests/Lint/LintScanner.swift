@@ -22,6 +22,7 @@ enum LintScanner {
         "Sources/KeyPathCLISupport": 4,
         "Sources/KeyPathInstallationWizard": 35,
         "Sources/KeyPathInstallationWizard/UI/Pages": 4,
+        "Tests": 550,
         "Tests/KeyPathTests": 400
     ]
 

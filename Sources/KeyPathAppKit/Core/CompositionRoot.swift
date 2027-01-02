@@ -73,7 +73,7 @@ enum CompositionRoot {
         }
 
         UpdateService.shared.configureRuntimeStop { [weak manager] in
-            await manager?.stopKanata(reason: "Application update") ?? false
+            await manager?.serviceLifecycleCoordinator.stop(for: .update) ?? false
         }
         UpdateService.shared.configureUpdatePreparation { [weak manager] active in
             manager?.serviceLifecycleCoordinator.setUpdatePreparationActive(active)

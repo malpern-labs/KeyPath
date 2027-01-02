@@ -106,10 +106,6 @@ private final class RuntimeStub: RuntimeCoordinating {
         starts += 1; return true
     }
 
-    func stopKanata(reason _: String) async -> Bool {
-        true
-    }
-
     func turnOff(reason _: String) async -> Bool {
         true
     }

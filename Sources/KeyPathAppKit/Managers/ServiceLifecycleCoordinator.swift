@@ -171,7 +171,7 @@ final class ServiceLifecycleCoordinator {
     /// Practice turns remapping back on by starting it, or else calls `endPracticePause`.
     func pauseForPractice() async -> Bool {
         if !startsSuppressed { pauses.insert(.practice) }
-        return await stopKanata(reason: "Home row practice")
+        return await requestSessionOperation(.stop("Home row practice"))
     }
 
     enum SessionLifecycleOperation: Sendable {
@@ -375,9 +375,13 @@ final class ServiceLifecycleCoordinator {
         await requestSessionOperation(.start(reason))
     }
 
+    /// Stop for an update, Quit or uninstall. Ending that pause with `setPause` turns remapping back on if it is
+    /// still wanted. Besides this there are only `pauseForPractice`, `changeCapsSelection` and `turnOff`, so
+    /// nothing can stop remapping without saying whether it is to come back.
     @discardableResult
-    func stopKanata(reason: String) async -> Bool {
-        await requestSessionOperation(.stop(reason))
+    func stop(for pause: Pause) async -> Bool {
+        setPause(pause, active: true)
+        return await requestSessionOperation(.stop("Paused for \(pause)"))
     }
 
     /// Stop because the person asked, not to pause, update or quit.
@@ -385,7 +389,7 @@ final class ServiceLifecycleCoordinator {
     func turnOff(reason: String) async -> Bool {
         turnedOffByPerson = true
         isWanted = false
-        return await stopKanata(reason: reason)
+        return await requestSessionOperation(.stop(reason))
     }
 
     @discardableResult

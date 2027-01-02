@@ -20,7 +20,7 @@ import Observation
 // - **ServiceLifecycleCoordinator**: start/stop/restart Kanata, runtime status
 // - **ConfigReloadCoordinator**: TCP-based config reload, safety checks
 // - **SaveCoordinator**: Save operations with rollback
-// - **RecoveryCoordinator**: recording pause/resume, diagnostic auto-fix
+// - **RecoveryCoordinator**: diagnostic auto-fix
 // - **RuleCollectionsManager**: Rule collection CRUD and persistence
 // - **ConfigurationManager**: Config file management (create, validate, backup)
 // - **DiagnosticsManager**: System diagnostics and health checks
@@ -41,7 +41,7 @@ import Observation
 // - Lifecycle
 //   - `startAutoLaunch(presentWizardOnFailure:)`
 //   - `manualStart()` / `manualStop()`
-//   - `startKanata()` / `stopKanata()`
+//   - `startKanata()` / `turnOff()`
 // - Wizard
 //   - `requestWizardPresentation(initialPage:)`
 //   - `onWizardClosed()`
@@ -323,18 +323,6 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
             await appContextService.reloadMappings()
         }
 
-        // Recording pause uses the same session owner; no process-wide termination.
-        recoveryCoordinator.configure(
-            killAllKanataProcesses: { [weak serviceLifecycleCoordinator] in
-                guard await serviceLifecycleCoordinator?.stopKanata(reason: "Recording pause") == true else {
-                    throw KeyPathError.process(.notRunning)
-                }
-            },
-            restartService: { [weak serviceLifecycleCoordinator] reason in
-                await serviceLifecycleCoordinator?.startKanata(reason: reason) ?? false
-            }
-        )
-
         // Wire up RuleCollectionsManager callbacks
         ruleCollectionsManager.onRulesChanged = { [weak self] in
             guard let self else {
@@ -559,14 +547,6 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
         }
     }
 
-    /// Stop Kanata when the app is terminating (async version).
-    func cleanup() async {
-        let stopped = await stopKanata(reason: "App termination cleanup")
-        if !stopped {
-            AppLogger.shared.warn("⚠️ [RuntimeCoordinator] Failed to stop runtime during cleanup")
-        }
-    }
-
     // MARK: - Installation and Permissions
 
     func isInstalled() -> Bool {
@@ -684,18 +664,6 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
         guard await restart() else {
             throw KeyPathError.configuration(.loadFailed(reason: reason))
         }
-    }
-
-    // MARK: - Pause/Resume Mappings for Recording (delegates to RecoveryCoordinator)
-
-    /// Temporarily pause mappings (for raw key capture during recording)
-    func pauseMappings() async -> Bool {
-        await recoveryCoordinator.pauseMappings()
-    }
-
-    /// Resume mappings after recording
-    func resumeMappings() async -> Bool {
-        await recoveryCoordinator.resumeMappings()
     }
 
     func convertToKanataKey(_ key: String) -> String {
@@ -839,16 +807,11 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
         await serviceLifecycleCoordinator.startKanata(reason: reason)
     }
 
-    @discardableResult
-    public func stopKanata(reason: String) async -> Bool {
-        await serviceLifecycleCoordinator.stopKanata(reason: reason)
-    }
-
     public var isTurnedOff: Bool {
         serviceLifecycleCoordinator.isTurnedOff
     }
 
-    /// Stop because the person asked. Use `stopKanata` to pause, update or quit.
+    /// Stop because the person asked. To update, quit or uninstall, use `ServiceLifecycleCoordinator.stop(for:)`.
     @discardableResult
     public func turnOff(reason: String) async -> Bool {
         await serviceLifecycleCoordinator.turnOff(reason: reason)

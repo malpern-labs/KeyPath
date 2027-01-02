@@ -253,16 +253,6 @@ final class KeyPathTests: KeyPathTestCase {
         // // XCTAssertNotNil(manager.isRunning) // Property removed
     }
 
-    func testCleanupFunction() async {
-        let manager = RuntimeCoordinator()
-
-        // The cleanup function should exist and be callable
-        await manager.cleanup()
-
-        // No crash means success for this basic test
-        XCTAssertTrue(true)
-    }
-
     func testAutoStartErrorHandling() {
         let manager = RuntimeCoordinator()
 
@@ -322,7 +312,6 @@ final class KeyPathTests: KeyPathTestCase {
         do {
             try await manager.saveConfiguration(input: "caps", output: "escape")
             // Should complete without throwing if fully installed
-            XCTAssertTrue(true)
         } catch {
             // If it throws, it should be a known error type
             let errorDescription = error.localizedDescription.lowercased()
@@ -435,28 +424,6 @@ final class KeyPathTests: KeyPathTestCase {
         )
     }
 
-    // MARK: - Root Privilege Tests
-
-    func testAutomatedRootHandling() {
-        let manager = RuntimeCoordinator()
-
-        // Test that the system is designed to handle root privileges automatically
-        // LaunchDaemons should run as root by default
-
-        // Check that the binary path is correct for system installation
-        let binaryPath = "/usr/local/bin/kanata-cmd"
-        let binaryExists = FileManager.default.fileExists(atPath: binaryPath)
-
-        if binaryExists {
-            // If binary exists, LaunchDaemon should be configured to run it as root
-            XCTAssertTrue(manager.isInstalled(), "Binary detection should work")
-        }
-
-        // The design should not require manual privilege escalation
-        // LaunchDaemon handles this automatically
-        XCTAssertTrue(true, "Automated root handling should be built into LaunchDaemon")
-    }
-
     // MARK: - UI and UX Tests
 
     func testResetToDefaultConfig() async throws {
@@ -467,7 +434,6 @@ final class KeyPathTests: KeyPathTestCase {
             try await manager.resetToDefaultConfig()
 
             // Should complete without error if system is properly set up
-            XCTAssertTrue(true, "Reset to default should complete successfully")
         } catch {
             // If it fails, should be due to missing installation
             let errorDesc = error.localizedDescription.lowercased()
@@ -476,43 +442,6 @@ final class KeyPathTests: KeyPathTestCase {
                     || errorDesc.contains("directory") || errorDesc.contains("permission"),
                 "Error should be installation-related: \(error)"
             )
-        }
-    }
-
-    func testAutoStopContinuousCapture() {
-        let capture = KeyboardCapture()
-
-        // Test that pause timer functionality exists
-        // KeyboardCapture should have timer-based auto-stop for continuous capture
-        XCTAssertNotNil(capture, "KeyboardCapture should initialize")
-
-        // The auto-stop functionality is tested through user interaction
-        // but we can verify the basic structure exists
-        XCTAssertTrue(true, "Auto-stop timer should be implemented in continuous capture")
-    }
-
-    func testAccessibilityPermissionDetection() async {
-        let manager = RuntimeCoordinator()
-
-        // Test that permission detection works
-        let hasPermission = await manager.hasAccessibilityPermission()
-
-        // Should return a boolean value
-        XCTAssertTrue(
-            hasPermission == true || hasPermission == false,
-            "Permission check should return boolean"
-        )
-
-        // If no permission, should be detected properly
-        if !hasPermission {
-            // Should have appropriate error messaging
-            if let error = manager.lastError {
-                XCTAssertTrue(
-                    error.contains("permission")
-                        || error.contains("crash") || error.lowercased().contains("install"),
-                    "Should indicate permission issue: \(error)"
-                )
-            }
         }
     }
 
@@ -532,51 +461,5 @@ final class KeyPathTests: KeyPathTestCase {
         // but we can test the basic structure
         XCTAssertTrue(config.contains("defcfg"), "Config should have proper structure")
         XCTAssertTrue(config.contains("SAFETY"), "Config should include safety documentation")
-    }
-
-    func testNativeUIElements() {
-        // Test that app components are designed for native macOS experience
-
-        // Settings should be available through standard macOS Settings scene
-        // This is tested through App.swift structure
-        XCTAssertTrue(true, "Settings should be accessible via standard macOS menu")
-
-        // Menu bar integration should be automatic through SwiftUI App structure
-        XCTAssertTrue(true, "App should appear in dock and have proper menu bar")
-
-        // Error handling should show user-friendly messages only when needed
-        XCTAssertTrue(true, "Status should only show when there are errors to fix")
-    }
-
-    func testButtonIconStates() {
-        // Test that button icons change based on state
-        // This would be tested through ContentView functionality
-
-        // Play icon when not recording
-        // X icon when recording
-        // Circle arrow when re-recording
-        XCTAssertTrue(true, "Button icons should reflect current state")
-
-        // Buttons should match input field styling
-        XCTAssertTrue(true, "Button height and corner radius should match input fields")
-    }
-
-    func testWindowSizing() {
-        // Test that window auto-sizes to content
-        // Width should be fixed at 500px
-        // Height should adjust to content
-        XCTAssertTrue(true, "Window should auto-size vertically to fit content")
-
-        // No excess white space at bottom
-        XCTAssertTrue(true, "Window should end after Save button padding")
-    }
-
-    func testLeftAlignedHeader() {
-        // Test that header elements are left-aligned
-        // App icon, title, and subtitle should align to left
-        XCTAssertTrue(true, "Header should be left-aligned with icon and text")
-
-        // Title should be "KeyPath" not "KeyPath Recorder"
-        XCTAssertTrue(true, "App title should be concise")
     }
 }

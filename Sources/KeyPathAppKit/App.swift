@@ -216,7 +216,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             stop: { [self] in
                 if kanataManager?.uninstallCleanupCompleted == true { return true }
                 await PackDetailWindowController.shared.finishBeforeQuitting()
-                return await viewModel?.stopKanata(reason: "Application termination") ?? false
+                return await kanataManager?.serviceLifecycleCoordinator.stop(for: .termination) ?? false
             },
             mayStayOpen: { UpdateService.shared.isUpdateTerminationExpected },
             cleanupRefused: { staysOpen in

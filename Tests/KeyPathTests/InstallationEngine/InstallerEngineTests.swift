@@ -150,9 +150,7 @@ final class InstallerEngineTests: KeyPathAsyncTestCase {
 
         // Phase 3: InspectOnly should have no recipes
         XCTAssertEqual(plan.recipes.count, 0, "InspectOnly plan should have no recipes")
-        if case .ready = plan.status {
-            XCTAssertTrue(true, "InspectOnly plan should be ready")
-        }
+        guard case .ready = plan.status else { return XCTFail("InspectOnly plan should be ready") }
     }
 
     func testMakePlanRecipesHaveValidStructure() async {

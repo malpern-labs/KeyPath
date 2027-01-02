@@ -70,8 +70,6 @@ final class UtilitiesTests: XCTestCase {
         logger.log("Test message")
         logger.log("Test message with special chars: !@#$%^&*()")
         logger.log("Test message with unicode: 🚀 中文 العربية")
-
-        XCTAssertTrue(true, "Basic logging should not crash")
     }
 
     func testLoggerLongMessages() {
@@ -84,8 +82,6 @@ final class UtilitiesTests: XCTestCase {
         // Test message with many lines
         let multilineMessage = Array(repeating: "Line of text", count: 100).joined(separator: "\n")
         logger.log(multilineMessage)
-
-        XCTAssertTrue(true, "Long messages should be handled gracefully")
     }
 
     func testLoggerEmptyMessages() {
@@ -96,8 +92,6 @@ final class UtilitiesTests: XCTestCase {
         logger.log(" ")
         logger.log("\n")
         logger.log("\t")
-
-        XCTAssertTrue(true, "Empty or whitespace messages should not crash")
     }
 
     func testLoggerFlushBuffer() throws {
@@ -149,8 +143,6 @@ final class UtilitiesTests: XCTestCase {
 
         // Test logging with file information
         logger.log("Test message with file info", file: #file, function: #function, line: #line)
-
-        XCTAssertTrue(true, "Logging with file information should work")
     }
 
     func testLoggerRotationBehavior() {
@@ -184,8 +176,6 @@ final class UtilitiesTests: XCTestCase {
         } catch {
             logger.log("Caught error: \(error.localizedDescription)")
         }
-
-        XCTAssertTrue(true, "Error logging should work correctly")
     }
 
     func testLoggerMemoryPressure() {
@@ -200,8 +190,6 @@ final class UtilitiesTests: XCTestCase {
 
         // Force flush and clear to test cleanup
         logger.flushBuffer()
-
-        XCTAssertTrue(true, "Logger should handle memory pressure gracefully")
     }
 
     func testLoggerPathHandling() {
