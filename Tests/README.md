@@ -16,18 +16,6 @@ The KeyPath test suite has been reorganized from **67 test files** with **15,673
 - **Runtime:** ~30-60 seconds
 - **Coverage:** Key mappings, configuration generation, state machines, utilities
 
-#### 2. **CoreTestSuite.swift** 
-- **Purpose:** Essential functionality tests with mocked dependencies
-- **Dependencies:** MockSystemEnvironment
-- **Runtime:** ~60-90 seconds  
-- **Coverage:** Manager integration, wizard logic, error handling, TCP basics
-
-#### 3. **BasicIntegrationTestSuite.swift**
-- **Purpose:** Component integration without admin privileges
-- **Dependencies:** Mock environment, disabled by default in CI
-- **Runtime:** ~90-120 seconds
-- **Coverage:** Cross-component workflows, end-to-end scenarios
-
 ### Legacy Tests (Deprecated)
 
 Moved to `Tests/Deprecated/` folder:
@@ -65,18 +53,12 @@ the source of truth for the current lane selection and artifact retention.
 
 ### Adding New Tests
 1. **Simple logic/utilities** → Add to `UnitTestSuite.swift`
-2. **Component integration** → Add to `CoreTestSuite.swift`  
-3. **Complex workflows** → Add to `BasicIntegrationTestSuite.swift`
-4. **Admin/manual tests** → Use separate test files (not in CI)
+2. **Everything else** → Its own file, beside the tests of the same part of the app
+3. **Admin/manual tests** → Use separate test files (not in CI)
    - Example: `InstallerDeviceTests` (opt-in, gated by `KEYPATH_E2E_DEVICE=1`; non-destructive real-surface installer smoke)
 
 ### Test Environment
-All core tests use `MockSystemEnvironment` for:
-- File system operations
-- Process management
-- Permission checking
-- Network connections
-- System service interactions
+Tests get their own folder and stand-ins for the system. Start from `KeyPathTestCase` or `KeyPathAsyncTestCase`.
 
 ## Benefits of New Architecture
 
