@@ -526,7 +526,6 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
     func setCapsSelection(_ selection: SessionCapsSelection?, automaticSetupDisabled: Bool? = nil,
                           selectedKeyboardOnly: Bool? = nil) async -> Bool
     {
-        let wasRunning = serviceLifecycleCoordinator.sessionWantsRunning
         let changed: Bool
         do {
             changed = try await configurationService.operationGate.withOperation { [serviceLifecycleCoordinator] _ in
@@ -549,7 +548,7 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
                 })
             }
         } catch { changed = false }
-        await serviceLifecycleCoordinator.resumeAfterCapsSelectionChange(wasRunning: wasRunning)
+        await serviceLifecycleCoordinator.resumeAfterCapsSelectionChange()
         return changed
     }
 
@@ -557,7 +556,6 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
     /// A failed stop leaves both the preference and live mappings unchanged.
     func setCapsExcludedKeyboardIDs(_ ids: Set<String>) async -> Bool {
         guard ids.count <= 128, ids.allSatisfy({ !$0.isEmpty && $0.utf8.count <= 4096 }) else { return false }
-        let wasRunning = serviceLifecycleCoordinator.sessionWantsRunning
         let changed: Bool
         do {
             changed = try await configurationService.operationGate.withOperation { [serviceLifecycleCoordinator] _ in
@@ -566,7 +564,7 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
                 })
             }
         } catch { changed = false }
-        await serviceLifecycleCoordinator.resumeAfterCapsSelectionChange(wasRunning: wasRunning)
+        await serviceLifecycleCoordinator.resumeAfterCapsSelectionChange()
         return changed
     }
 

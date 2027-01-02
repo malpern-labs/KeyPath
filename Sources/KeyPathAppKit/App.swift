@@ -333,7 +333,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // Register all notification observers
         AppNotificationWiring.registerAll(on: self)
 
-        // Start emergency-stop monitoring once permissions are already granted
+        // Listen for the emergency stop whenever remapping starts. Access is often granted after
+        // launch, in setup, and a tap made before access was taken away never works again.
+        kanataManager?.serviceLifecycleCoordinator.onRemappingStarted = { [weak self] in
+            Task { @MainActor in await self?.startEmergencyMonitoringIfPermitted() }
+        }
+        // Remapping may be on already, or start without KeyPath.
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(2))
             await self.startEmergencyMonitoringIfPermitted()

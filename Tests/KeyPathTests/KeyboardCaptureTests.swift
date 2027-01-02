@@ -192,6 +192,72 @@ final class KeyboardCaptureTests: KeyPathTestCase {
         XCTAssertTrue(true, "Multiple emergency monitoring starts should be handled gracefully")
     }
 
+    /// Access granted after launch, or a tap that macOS refused once, left the emergency stop off.
+    func testTheEmergencyStopKeepsAWorkingTap() {
+        var stopped: [Int] = []
+        var made = 0
+        var refuses = true
+        capture.makeEmergencyTap = {
+            made += 1
+            let tap = made
+            return refuses ? nil : { stopped.append(tap) }
+        }
+        capture.startEmergencyMonitoring {}
+        XCTAssertFalse(capture.isMonitoringEmergency)
+        refuses = false
+        capture.startEmergencyMonitoring {}
+        XCTAssertTrue(capture.isMonitoringEmergency, "a failed attempt can be made again")
+        refuses = true
+        capture.startEmergencyMonitoring {}
+        XCTAssertTrue(capture.isMonitoringEmergency)
+        XCTAssertEqual(stopped, [], "the old one stays when there is no new one")
+        refuses = false
+        capture.startEmergencyMonitoring {}
+        XCTAssertEqual(stopped, [2])
+        capture.stopEmergencyMonitoring()
+        XCTAssertEqual(stopped, [2, 4])
+        XCTAssertFalse(capture.isMonitoringEmergency)
+    }
+
+    /// Control only ever says that the flags changed, and the emergency stop did not listen for that.
+    func testControlSpaceEscapeStopsRemapping() async {
+        XCTAssertTrue(KeyboardCapture.emergencyEvents.contains(.flagsChanged), "or macOS never sends Control")
+        let control: Int64 = 59, rightControl: Int64 = 62, space: Int64 = 49, escape: Int64 = 53, shift: Int64 = 56
+        typealias Key = (code: Int64, type: CGEventType, flags: CGEventFlags)
+        func held(_ usages: UInt32...) -> CGEventFlags {
+            usages.reduce(into: []) { $0.insert(CGEventFlags(rawValue: SessionKeyMap.modifierFlags(for: $1))) }
+        }
+        let left = held(224), right = held(228)
+        let press: [Key] = [(control, .flagsChanged, left), (space, .keyDown, left), (escape, .keyDown, left)]
+        let cases: [(name: String, keys: [Key], stops: Int)] = [
+            ("all three", press, 1),
+            ("Control last", [(space, .keyDown, []), (escape, .keyDown, []), press[0]], 1),
+            ("held down", press + [(escape, .keyDown, left), (escape, .keyDown, left)], 1),
+            ("twice", press + [(space, .keyUp, left), (escape, .keyUp, left), press[1], press[2]], 2),
+            ("Control let go", [press[0], press[1], (control, .flagsChanged, []), (escape, .keyDown, [])], 0),
+            ("Control let go unseen", [press[0], (space, .keyDown, []), (escape, .keyDown, [])], 0),
+            ("left let go while right is held", [
+                (rightControl, .flagsChanged, right), (control, .flagsChanged, held(224, 228)), (control, .flagsChanged, right),
+                (rightControl, .flagsChanged, []), (space, .keyDown, []), (escape, .keyDown, []),
+            ], 0),
+            ("right Control", [(rightControl, .flagsChanged, right), (space, .keyDown, right), (escape, .keyDown, right)], 0),
+            ("Space let go", [press[0], press[1], (space, .keyUp, left), press[2]], 0),
+            ("another modifier", [press[0], press[1], (shift, .flagsChanged, held(224, 225)), press[2]], 1),
+            ("no Control", [(space, .keyDown, []), (escape, .keyDown, [])], 0),
+        ]
+        for (name, keys, expected) in cases {
+            let capture = KeyboardCapture()
+            capture.makeEmergencyTap = { {} }
+            var stops = 0
+            capture.startEmergencyMonitoring { stops += 1 }
+            for key in keys {
+                capture.handleEmergencyKey(keyCode: key.code, type: key.type, flags: key.flags)
+            }
+            await Task { @MainActor in }.value
+            XCTAssertEqual(stops, expected, name)
+        }
+    }
+
     func testStopEmergencyMonitoringWhenNotRunning() {
         // Should not crash when stopping monitoring that isn't running
         capture.stopEmergencyMonitoring()

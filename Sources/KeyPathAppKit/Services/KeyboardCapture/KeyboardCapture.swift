@@ -48,10 +48,11 @@ public class KeyboardCapture {
     /// after a pause. Set before starting; cleared when the capture stops.
     @ObservationIgnored var listensUntilStopped = false
 
-    // Emergency stop sequence detection
-    @ObservationIgnored var emergencyObserver: ObservingEventTap?
+    /// Emergency stop sequence detection
+    @ObservationIgnored var stopEmergencyTap: (() -> Void)?
+    /// Tests put a tap of their own here.
+    @ObservationIgnored var makeEmergencyTap: (() -> (() -> Void)?)?
     @ObservationIgnored var emergencyCallback: (() -> Void)?
-    @ObservationIgnored var isMonitoringEmergency = false
     @ObservationIgnored var pressedKeys: Set<Int64> = []
 
     /// Enhanced capture method that supports different capture modes
