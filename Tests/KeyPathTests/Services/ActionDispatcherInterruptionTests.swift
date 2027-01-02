@@ -49,7 +49,8 @@ final class ActionDispatcherInterruptionTests: XCTestCase {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let slow = folder.appendingPathComponent("slow.applescript")
-        try Data("delay 30\n".utf8).write(to: slow)
+        // Runs until this test deletes its folder. AppleScript's own `delay` fails without a login session, as in CI.
+        try Data("do shell script \"while [ -d '\(folder.path)' ]; do sleep 0.1; done\"\n".utf8).write(to: slow)
         let failing = folder.appendingPathComponent("failing.applescript")
         try Data("error \"Nope\" number 42\n".utf8).write(to: failing)
 
@@ -66,7 +67,7 @@ final class ActionDispatcherInterruptionTests: XCTestCase {
         _ = try dispatcher.dispatch(XCTUnwrap(KeyPathActionURI(string: "script:" + failing.path)))
         await dispatcher.scriptTask?.value
         XCTAssertFalse(slowEnded, "The second script waited for the first")
-        XCTAssertEqual(errors.count, 1)
+        XCTAssertEqual(errors.count, 1, "\(errors)")
         XCTAssertTrue(errors.first?.hasSuffix(": Nope") ?? false, errors.first ?? "")
         first.cancel()
         await watcher.value
