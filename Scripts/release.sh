@@ -38,7 +38,8 @@ REFRESH_KEYBOARD_DATA=false
 RUN_DOCTOR=true
 NEW_VERSION=""
 TEMP_GHPAGES_WORKTREE=""
-TRIED_DIR=""
+PRIVATE_DIR=""
+BUMPED=false
 RELEASE_WORKTREE=""
 RELEASE_PUSHED=false
 RELEASE_CREATED=false
@@ -46,9 +47,14 @@ RELEASE_PR_URL=""
 
 cleanup() {
     local status=$?
-    if [ -n "$TRIED_DIR" ]; then
-        rm -rf "$TRIED_DIR"
-        keypath_release_deploy_lock
+    # The version number belongs to the release commit, never to this checkout.
+    if [ "$BUMPED" = true ]; then
+        git -C "$REPO_ROOT" checkout -q -- "$INFO_PLIST" || true
+    fi
+    if [ -n "$PRIVATE_DIR" ]; then
+        # Only publishing takes the lock, and gives it back by itself unless it stopped.
+        if type keypath_release_deploy_lock >/dev/null 2>&1; then keypath_release_deploy_lock; fi
+        rm -rf "$PRIVATE_DIR"
     fi
     if [ -n "$TEMP_GHPAGES_WORKTREE" ]; then
         git worktree remove "$TEMP_GHPAGES_WORKTREE" 2>/dev/null || true
@@ -132,24 +138,36 @@ echo "📌 Current version: $CURRENT_VERSION (build $CURRENT_BUILD)"
 
 # Before anything changes the tree (the version bump below). The doctor can be
 # skipped for script debugging; these checks cannot. Nothing is published unless
-# a person confirmed the Xcode that built it. Preparing publishes nothing, so it
-# only records which Xcode it used, and publishing asks about that one.
+# a person confirmed the Xcode that built it. Preparing publishes nothing, so
+# the app records which Xcode built it, and publishing asks about that one.
 if [ "$MODE" = prepare ] && [ "$DRY_RUN" = false ]; then
     keypath_use_selected_xcode
     release_xcode_version="$(keypath_xcode_version "$DEVELOPER_DIR" || true)"
-    release_xcode_build="$(keypath_xcode_build "$DEVELOPER_DIR" || true)"
     if keypath_xcode_looks_beta "$DEVELOPER_DIR" "$release_xcode_version"; then
         echo "❌ Selected Xcode looks like a beta; select a released Xcode before shipping" >&2
         exit 1
     fi
-    if [ -z "$release_xcode_build" ]; then
-        echo "❌ Could not read which Xcode is selected, so nobody could confirm it later." >&2
-        exit 1
-    fi
+    RELEASE_SOURCE=$(git rev-parse HEAD)
+    release_prepared_source_is "$RELEASE_SOURCE" || exit 1
 elif [ "$DRY_RUN" = false ]; then
     keypath_use_selected_xcode
+    # Everything below uses this private copy, so what is checked is what goes out.
+    PREPARED_AT=$(release_prepared_dir "$NEW_VERSION")
+    PRIVATE_DIR=$(mktemp -d)
+    release_prepared_take "$NEW_VERSION" "$PRIVATE_DIR" || exit 1
+    export KEYPATH_PREPARED_RELEASES="$PRIVATE_DIR"
+    RELEASE_BASE=$(release_prepared_field "$NEW_VERSION" base)
+    PUBLIC_ZIP_SHA=""
+    if [ "$RELEASE_BASE" = master ]; then
+        # People update from the public version, so the trial must have started there.
+        PUBLIC_ZIP_SHA=$(gh release view --json assets -q '.assets[] | select(.name | endswith(".zip")) | .digest' | sed 's/^sha256://')
+        if [[ ! "$PUBLIC_ZIP_SHA" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "❌ Could not read the public version's checksum from GitHub." >&2
+            exit 1
+        fi
+    fi
     # Says first if the files changed, were never tried, or come from other source.
-    release_prepared_check "$NEW_VERSION" || exit 1
+    release_prepared_check "$NEW_VERSION" "$PREPARED_AT" "$PUBLIC_ZIP_SHA" || exit 1
     release_xcode_build="$(release_prepared_field "$NEW_VERSION" xcode)"
     if ! keypath_xcode_confirmed "$release_xcode_build"; then
         echo "❌ Confirm Xcode build ${release_xcode_build:-unknown}, which built $NEW_VERSION, is a released Xcode: rerun with KEYPATH_CONFIRM_XCODE=${release_xcode_build:-<build>}" >&2
@@ -190,6 +208,7 @@ elif [ -n "$NEW_VERSION" ]; then
     if [ "$DRY_RUN" = true ]; then
         echo "   [DRY RUN] Would update Info.plist"
     else
+        BUMPED=true
         # Edit the two values in place: PlistBuddy rewrites the whole file,
         # reordering keys and dropping its comments.
         python3 - "$INFO_PLIST" "$NEW_VERSION" "$RELEASE_BUILD_NUMBER" <<'PLIST_BUMP'
@@ -232,7 +251,6 @@ if [ -n "$UNCOMMITTED_BEFORE_BUMP" ]; then
     # with other edits would not match the tagged source.
     if [ "$DRY_RUN" = false ]; then
         echo "❌ Commit or stash these changes before releasing." >&2
-        [ "$MODE" = publish ] || git checkout -q -- "$INFO_PLIST"
         exit 1
     fi
 fi
@@ -286,7 +304,8 @@ fi
 
 if [ "$RUN_DOCTOR" = true ] && [ "${SKIP_RELEASE_DOCTOR:-0}" != "1" ]; then
     echo "🩺 Running release preflight..."
-    KEYPATH_XCODE_CONFIRMED_LATER=$([ "$MODE" = prepare ] && echo 1 || echo 0) ./Scripts/release-doctor.sh --ship
+    # This script insists on a confirmed Xcode itself, for the one that built the files.
+    KEYPATH_XCODE_CONFIRMED_LATER=1 ./Scripts/release-doctor.sh --ship
 fi
 
 if [ "$MODE" = prepare ]; then
@@ -295,6 +314,8 @@ if [ "$REFRESH_KEYBOARD_DATA" = true ]; then
     echo "🗂️ Refreshing keyboard detection data..."
     chmod +x ./Scripts/refresh-keyboard-detection-data.sh
     ./Scripts/refresh-keyboard-detection-data.sh
+    # The tag must hold what the app holds.
+    release_prepared_source_is "$RELEASE_SOURCE" || exit 1
 fi
 
 # The release commit and its tag are built on HEAD, so HEAD must be exactly
@@ -303,12 +324,10 @@ RELEASE_BASE="${KEYPATH_RELEASE_BASE:-master}"
 # shellcheck source=Scripts/lib/release-base.sh
 source "$SCRIPT_DIR/lib/release-base.sh"
 if ! release_base_guard "$RELEASE_BASE"; then
-    git checkout -q -- "$INFO_PLIST"
     exit 1
 fi
 # Also run with --no-doctor: nothing else checks the pictures before a release.
 if ! ./Scripts/release-picture-tests.sh; then
-    git checkout -q -- "$INFO_PLIST"
     exit 1
 fi
 
@@ -317,7 +336,6 @@ fi
 echo "🔨 Building release..."
 export SKIP_DEPLOY=1 SKIP_WEBSITE=1
 if ! ./build.sh; then
-    git checkout -q -- "$INFO_PLIST"
     exit 1
 fi
 
@@ -346,16 +364,14 @@ echo "   • $SPARKLE_DMG"
 echo "   • $SPARKLE_APPCAST"
 echo ""
 
-if ! release_prepared_save "$VERSION" "$RELEASE_BUILD_NUMBER" "$RELEASE_BASE" "$release_xcode_build" dist/sparkle "$INFO_PLIST"; then
+if ! release_prepared_save "$VERSION" "$RELEASE_SOURCE" "$RELEASE_BASE" dist/sparkle dist/KeyPath.app "$INFO_PLIST"; then
     echo "❌ Could not keep the finished files." >&2
-    git checkout -q -- "$INFO_PLIST"
     exit 1
 fi
-git checkout -q -- "$INFO_PLIST"
 echo "📦 KeyPath $VERSION is ready to try. Nothing was published or installed."
 echo "   Next, try this exact file, upgrading from the public version:"
-echo "   ./Scripts/lab/trial all --zip $(release_prepared_dir "$VERSION")/KeyPath-${VERSION}.zip --commit $(git rev-parse HEAD) --from <the public version's zip>"
-echo "   Then publish it: KEYPATH_CONFIRM_XCODE=$release_xcode_build ./Scripts/release.sh --publish $VERSION"
+echo "   ./Scripts/lab/trial all --zip $(release_prepared_dir "$VERSION")/KeyPath-${VERSION}.zip --commit $RELEASE_SOURCE --from <the public version's zip>"
+echo "   Then publish it: KEYPATH_CONFIRM_XCODE=$(release_prepared_field "$VERSION" xcode) ./Scripts/release.sh --publish $VERSION"
 exit 0
 
 fi # --prepare
@@ -365,8 +381,6 @@ fi # --prepare
 PREPARED=$(release_prepared_dir "$VERSION")
 SPARKLE_ZIP="$PREPARED/KeyPath-${VERSION}.zip"
 SPARKLE_DMG="$PREPARED/KeyPath-${VERSION}.dmg"
-SPARKLE_APPCAST="$PREPARED/appcast.xml"
-RELEASE_BASE=$(release_prepared_field "$VERSION" base)
 # shellcheck source=Scripts/lib/release-base.sh
 source "$SCRIPT_DIR/lib/release-base.sh"
 RELEASE_BRANCH="release/v${VERSION}"
@@ -390,26 +404,50 @@ source "$SCRIPT_DIR/lib/signing.sh"
 source "$SCRIPT_DIR/lib/deploy-lock.sh"
 source "$SCRIPT_DIR/lib/deploy-app.sh"
 keypath_acquire_deploy_lock "release.sh --publish ($REPO_ROOT)" "${KEYPATH_RELEASE_DEPLOY_LOCK_TIMEOUT_SECONDS:-600}"
-TRIED_DIR=$(mktemp -d)
-ditto -x -k "$SPARKLE_ZIP" "$TRIED_DIR"
-if ! kp_staple_validate "$TRIED_DIR/KeyPath.app"; then
+TRIED_APP="$PRIVATE_DIR/app/KeyPath.app"
+ditto -x -k "$SPARKLE_ZIP" "$PRIVATE_DIR/app"
+if ! kp_staple_validate "$TRIED_APP"; then
     echo "❌ The prepared app has no valid notarization ticket." >&2
     exit 1
 fi
+if ! release_prepared_same_app "$TRIED_APP" "$SPARKLE_DMG" "$PRIVATE_DIR/dmg"; then
+    echo "❌ The DMG could not be shown to hold the app that was tried." >&2
+    exit 1
+fi
+
+# The gradual rollout counts from the feed's date, so the feed is made now, not
+# when the files were. Before anything is installed: signing it can fail.
+source "$SCRIPT_DIR/lib/sparkle.sh"
+keypath_load_sparkle_private_key || true
+keypath_verify_sparkle_signing_identity "$PREPARED/Info.plist"
+SPARKLE_APPCAST="$PRIVATE_DIR/feed/appcast.xml"
+keypath_generate_release_appcast "$SPARKLE_ZIP" "$VERSION" "$RELEASE_BUILD_NUMBER" "$REPO_ROOT" "$PRIVATE_DIR/feed"
+
 if [ "$RELEASE_BASE" = master ]; then
-    kp_deploy_bundle_to_applications "$TRIED_DIR/KeyPath.app" KeyPath
+    kp_deploy_bundle_to_applications "$TRIED_APP" KeyPath
     # Nothing below may publish a build that nobody has typed on. Also run with --no-doctor.
-    if ! ./Scripts/release-installed-checks.sh "$TRIED_DIR/KeyPath.app"; then
+    if ! ./Scripts/release-installed-checks.sh "$TRIED_APP"; then
         echo "   Nothing was published. This Mac now runs the build that failed." >&2
         exit 1
     fi
 else
     echo "⚠️  This command does not type on the build. Tried elsewhere: $KEYPATH_RELEASE_TRIED_ON"
 fi
+# The rest can wait an hour for the public copy; other work here should not.
+keypath_release_deploy_lock
 
 # --- Automated release steps ---
 
-./Scripts/publish-website-help.sh
+# An older line's guides must not replace the current ones. Nor must this build's,
+# if master has newer ones: then only the Help that this version downloads goes out.
+if [ "$RELEASE_BASE" = master ]; then
+    if git diff --quiet HEAD origin/master -- guides getting-started migration docs.md images/help; then
+        ./Scripts/publish-website-help.sh
+    else
+        echo "ℹ️  master has newer guides; publishing only this version's downloadable Help"
+        ./Scripts/publish-website-help.sh --only-offline-feed
+    fi
+fi
 
 echo "📝 Committing the version bump and signed appcast on ${RELEASE_BRANCH}..."
 # The tag points at this commit, so the published source carries its own version.
@@ -513,7 +551,7 @@ else
 fi
 
 echo "🍺 Updating Homebrew cask..."
-HOMEBREW_TAP="/opt/homebrew/Library/Taps/malpern/homebrew-tap"
+HOMEBREW_TAP="${KEYPATH_HOMEBREW_TAP:-/opt/homebrew/Library/Taps/malpern/homebrew-tap}"
 HOMEBREW_STATUS="not updated"
 HOMEBREW_TEMP_CLONE=""
 if [ ! -d "$HOMEBREW_TAP" ]; then

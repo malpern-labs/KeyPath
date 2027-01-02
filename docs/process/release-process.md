@@ -180,8 +180,10 @@ in `~/.local/state/keypath-release/<version>` with their checksums, and neither
 publishes nor installs anything. It prints the trial command. `--publish` checks
 that the files are unchanged, that a whole trial of that exact zip passed (the
 trial writes each result to `~/.local/state/keypath-trial/history.tsv`), and that
-the checkout is the source they were built from. Then it installs them on this Mac,
-types on them and publishes those same files. Later commits on `master` are fine;
+the checkout is the source they were built from, and that the trial upgraded from the
+current public version. Then it installs them on this Mac, types on them and publishes
+those same files, working throughout from a private copy. Only the update feed is made
+when publishing, because the gradual rollout counts from the feed's date. Later commits on `master` are fine;
 another release in between is not, so prepare again. Until 1.8.2 one command did
 everything, and the published file had its whole trial only afterwards.
 

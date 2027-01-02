@@ -31,6 +31,16 @@ final class LabTrialScriptTests: XCTestCase {
         XCTAssertTrue(other.output.contains("FAILED: sending keys"), other.output)
     }
 
+    /// A closed window or a shutdown ends the script with an exit code that can be 0. release.sh publishes what passed.
+    func testAStoppedTrialIsNeverAPass() throws {
+        for signal in ["TERM", "HUP"] {
+            let stopped = try runTrial(failing: "stop \(signal)")
+            XCTAssertNotEqual(stopped.status, 0, "\(signal): \(stopped.output)")
+            XCTAssertTrue(stopped.history.contains("FAILED interrupted"), "\(signal): \(stopped.history)")
+            XCTAssertFalse(stopped.history.contains("PASSED"), "\(signal): \(stopped.history)")
+        }
+    }
+
     private func runTrial(failing step: String, firstKeys error: String = "") throws -> (status: Int32, output: String, calls: [String], history: String) {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("trial-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -44,7 +54,15 @@ final class LabTrialScriptTests: XCTestCase {
         echo "$1 $2" >>"$FAKE/calls"
         answer() { echo "$1"; }
         case $1 in
-            create) answer "lease cbx_0123456789ab" ;;
+            create)
+                # The trial and its subshells, and nothing above them: that is the test itself.
+                if [[ $FAILING == stop* ]]; then
+                    pid=$PPID
+                    while ps -o command= -p "$pid" | grep -q 'Scripts/lab/trial all'; do
+                        up=$(ps -o ppid= -p "$pid" | tr -d ' '); kill -s "${FAILING#stop }" "$pid"; pid=$up
+                    done
+                fi
+                answer "lease cbx_0123456789ab" ;;
             destroy) printf 'cleanup_result\t0\n' >"$FAKE/leases/$2/manifest.tsv" ;;
             run)
                 script=$(echo "${!#}" | sed -E 's/^echo ([^ ]*) .*/\1/' | base64 -d)

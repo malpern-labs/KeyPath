@@ -152,3 +152,49 @@ keypath_verify_sparkle_feed() {
         "$sign_update" --account "$KEYPATH_SPARKLE_ACCOUNT" --verify "$feed_path"
     fi
 }
+
+# keypath_generate_release_appcast ZIP VERSION BUILD REPO_ROOT WORK_DIR
+# Write WORK_DIR/appcast.xml: the repository's feed plus this zip, signed and verified.
+keypath_generate_release_appcast() {
+    local zip=$1 version=$2 build=$3 root=$4 work=$5 generate_appcast notes name="KeyPath-$2"
+    generate_appcast="$(keypath_resolve_sparkle_tool generate_appcast)" || {
+        echo "❌ ERROR: Sparkle generate_appcast is unavailable." >&2
+        return 1
+    }
+    rm -rf "${work:?}"
+    mkdir -p "$work" || return 1
+    ditto "$root/appcast.xml" "$work/appcast.xml" || return 1
+    # Sparkle dates an update by when its archive was created, and a copy made by ditto
+    # keeps the old date. Only the bytes are signed.
+    cat "$zip" >"$work/$name.zip" || return 1
+    # generate_appcast embeds a same-named notes file in the update window.
+    notes="$root/release-notes/$name.html"
+    if [[ -f "$notes" ]]; then
+        ditto "$notes" "$work/$name.html" || return 1
+        echo "📝 Embedding release notes: ${notes##*/}"
+    else
+        echo "⚠️  No release notes at release-notes/$name.html; the update window will link to GitHub only"
+    fi
+
+    local args=(
+        --download-url-prefix "https://github.com/malpern-labs/KeyPath/releases/download/v${version}/"
+        --full-release-notes-url "https://github.com/malpern-labs/KeyPath/releases/tag/v${version}"
+        --link "https://keypath-app.com"
+        --versions "$build"
+        --maximum-versions 0
+        --maximum-deltas 0
+    )
+    if [[ "$version" == *-* ]]; then
+        args+=(--channel beta)
+    else
+        args+=(--phased-rollout-interval 86400)
+    fi
+
+    echo "📝 Generating and signing complete appcast with Sparkle..."
+    keypath_run_generate_appcast "$generate_appcast" "${args[@]}" "$work" || return 1
+    keypath_verify_sparkle_feed "$work/appcast.xml" || return 1
+    if ! grep -q "<sparkle:shortVersionString>$version<" "$work/appcast.xml"; then
+        echo "❌ The new feed does not offer $version." >&2
+        return 1
+    fi
+}

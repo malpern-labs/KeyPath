@@ -52,41 +52,8 @@ create_sparkle_archive() {
     ditto -c -k --keepParent "${APP_NAME}.app" "sparkle/${ARCHIVE_NAME}"
     cd ..
 
-    local GENERATE_APPCAST
-    GENERATE_APPCAST="$(keypath_resolve_sparkle_tool generate_appcast)" || {
-        echo "❌ ERROR: Sparkle generate_appcast is unavailable." >&2
-        return 1
-    }
     local FEED_WORK_DIR="${SPARKLE_DIR}/feed"
-    mkdir -p "$FEED_WORK_DIR"
-    ditto "$SCRIPT_DIR/../appcast.xml" "$FEED_WORK_DIR/appcast.xml"
-    ditto "${SPARKLE_DIR}/${ARCHIVE_NAME}" "$FEED_WORK_DIR/${ARCHIVE_NAME}"
-    # generate_appcast embeds a same-named notes file in the update window.
-    local RELEASE_NOTES="$SCRIPT_DIR/../release-notes/${ARCHIVE_NAME%.zip}.html"
-    if [[ -f "$RELEASE_NOTES" ]]; then
-        ditto "$RELEASE_NOTES" "$FEED_WORK_DIR/${ARCHIVE_NAME%.zip}.html"
-        echo "📝 Embedding release notes: ${RELEASE_NOTES##*/}"
-    else
-        echo "⚠️  No release notes at release-notes/${ARCHIVE_NAME%.zip}.html; the update window will link to GitHub only"
-    fi
-
-    local APPCAST_ARGS=(
-        --download-url-prefix "https://github.com/malpern-labs/KeyPath/releases/download/v${VERSION}/"
-        --full-release-notes-url "https://github.com/malpern-labs/KeyPath/releases/tag/v${VERSION}"
-        --link "https://keypath-app.com"
-        --versions "$BUILD"
-        --maximum-versions 0
-        --maximum-deltas 0
-    )
-    if [[ "$VERSION" == *-* ]]; then
-        APPCAST_ARGS+=(--channel beta)
-    else
-        APPCAST_ARGS+=(--phased-rollout-interval 86400)
-    fi
-
-    echo "📝 Generating and signing complete appcast with Sparkle..."
-    keypath_run_generate_appcast "$GENERATE_APPCAST" "${APPCAST_ARGS[@]}" "$FEED_WORK_DIR"
-    keypath_verify_sparkle_feed "$FEED_WORK_DIR/appcast.xml"
+    keypath_generate_release_appcast "${SPARKLE_DIR}/${ARCHIVE_NAME}" "$VERSION" "$BUILD" "$SCRIPT_DIR/.." "$FEED_WORK_DIR"
     ditto "$FEED_WORK_DIR/appcast.xml" "$SPARKLE_DIR/appcast.xml"
     echo "✅ Sparkle archive and signed appcast verified"
 

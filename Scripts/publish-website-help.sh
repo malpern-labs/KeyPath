@@ -1,7 +1,8 @@
 #!/bin/bash
 # Publish the app's Help to keypath-app.com, including the feed that released
 # apps download. For a notarized build that is installed, or a release going out.
-# SKIP_WEBSITE=1 leaves the website alone.
+# --only-offline-feed leaves the guides alone and replaces just the Help that this
+# version of the app downloads. SKIP_WEBSITE=1 leaves the website alone.
 set -euo pipefail
 
 SCRIPT_DIR=$(cd "$(dirname "$0")" >/dev/null && pwd)
@@ -15,7 +16,7 @@ fi
 
 echo ""
 echo "🌐 Publishing help content to website..."
-"$SCRIPT_DIR/publish-guides.sh" --offline-feed
+"$SCRIPT_DIR/publish-guides.sh" "${1:---offline-feed}"
 
 echo ""
 echo "🌐 Committing and pushing gh-pages..."

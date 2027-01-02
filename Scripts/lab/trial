@@ -33,13 +33,15 @@ vm() { "${KEYPATH_TRIAL_LAB:-$HOME/.local/bin/vm-lab}" --host malpern@localhost 
 
 # The one clean-up, however the command ends. A step says what it opened; it never sets a trap of its own, which would
 # replace this one and leave a virtual Mac behind.
-server="" ends_mac=0 why="" tried=""
+server="" ends_mac=0 why="" tried="" finished=0
 clean_up() {
     local code=$?
     stop_server
-    if [ "$ends_mac" = 1 ]; then ends_mac=0; step_end || code=1; fi
-    # Every whole trial leaves a line, whatever happened, next to the folder the next trial empties.
-    [ -z "$tried" ] || printf '%s\t%s\t%s\n' "$(date '+%F %T')" "$([ "$code" = 0 ] && echo PASSED || echo "FAILED ${why:-cleaning up}")" "$tried" >>"$(dirname "$dir")/history.tsv"
+    if [ "$ends_mac" = 1 ]; then ends_mac=0; (step_end) || { code=1; why=${why:-cleaning up}; }; fi
+    # Every whole trial leaves a line, whatever happened, next to the folder the next trial empties. Only reaching the
+    # end is a pass: when something stops this script, the exit code here can still be 0.
+    [ "$finished" = 1 ] || [ "$code" != 0 ] || [ -z "$tried" ] || { code=1; why=interrupted; }
+    [ -z "$tried" ] || printf '%s\t%s\t%s\n' "$(date '+%F %T')" "$([ "$code" = 0 ] && echo PASSED || echo "FAILED ${why:-stopped}")" "$tried" >>"$(dirname "$dir")/history.tsv"
     exit "$code"
 }
 stop_server() { [ -z "$server" ] || { kill "$server" 2>/dev/null || true; wait "$server" 2>/dev/null || true; server=""; }; }
@@ -201,6 +203,8 @@ step_all() {
     step_facts restarted; step_type restarted
     step_compare new restarted || die "quitting or the restart changed the setup"
     step_do "$here/trial.d/uninstall.sh" 100 || die "uninstall"
+    case "$tried" in *"file $(shasum -a 256 "$zip" | cut -c1-64)"*) ;; *) die "$zip was replaced during the trial" ;; esac
+    finished=1
     say "PASSED"
 }
 
