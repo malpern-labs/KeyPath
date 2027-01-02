@@ -24962,6 +24962,16 @@
         }
       }
     },
+    "macOS did not start KeyPath’s keyboard engine in time. Turn remapping on again, or restart your Mac." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOSがKeyPathのキーボードエンジンを時間内に起動できませんでした。リマップをもう一度オンにするか、Macを再起動してください。"
+          }
+        }
+      }
+    },
     "macOS is protecting a password or other secure typing. Your original keys work, and remapping comes back by itself." : {
       "localizations" : {
         "ja" : {

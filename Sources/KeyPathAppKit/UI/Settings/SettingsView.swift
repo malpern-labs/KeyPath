@@ -418,10 +418,13 @@ struct StatusSettingsTabView: View {
     private func copyPublishedStatus() {
         let controller = MainAppStateController.shared
 
-        let context = controller.lastValidatedSystemContext ?? .empty
+        // No check yet is not the same as nothing running. A refused start has no check either, and says why.
+        // Ask the lifecycle: `startIsRefused` also looks at the context that this replaces.
+        let isRefused = controller.serviceLifecycle?.knownStartRefusal != nil
+        let context = controller.lastValidatedSystemContext ?? (isRefused ? .empty : nil)
         let duplicates = duplicateAppCopies
 
-        permissionSnapshot = context.permissions
+        permissionSnapshot = context?.permissions
         systemContext = context
         wizardSystemState = controller.lastAdaptedState
         wizardIssues = controller.issues

@@ -385,18 +385,27 @@ extension ServiceLifecycleCoordinator {
     private func scheduleSessionCleanup(_ application: NSRunningApplication, nonce: String?) {
         guard sessionCleanupTask == nil, let nonce else { return }
         let pid = application.processIdentifier
+        sessionCleanupIsLate = false
         sessionCleanupTask = Task.detached { [weak self] in
             // What cannot be put right soon may never be. Start, Stop and Quit wait while this tries.
             var delay = Duration.seconds(2)
+            var tries = 0
             while !Task.isCancelled {
                 await self?.waitForSessionCleanup(delay)
                 guard !Task.isCancelled else { return }
                 if await self?.sessionCleanupTick(nonce: nonce, pid: pid) != true { break }
                 delay = min(delay * 2, .seconds(60))
+                tries += 1
+                if tries == 3 { await self?.sayCleanupIsLate() }
             }
             // Practice may have been waiting for this stop; nobody else would end its pause.
             await self?.endPracticePause()
         }
+    }
+
+    private func sayCleanupIsLate() {
+        sessionCleanupIsLate = true
+        notifyStateChanged()
     }
 
     private func waitForSessionCleanup(_ delay: Duration) async {
@@ -553,6 +562,15 @@ extension ServiceLifecycleCoordinator {
             }
             return true
         }
+        await whileBringingOn(generation) {
+            sessionEndSeen = expectedNonce
+            await replaceEndedSession(application, expectedNonce: expectedNonce, generation: generation)
+        }
+        return false
+    }
+
+    /// The worker ended by itself: put back what it held, then bring remapping back or say why not.
+    private func replaceEndedSession(_ application: NSRunningApplication, expectedNonce: String, generation: UInt64) async {
         publishRuntimeValidationState(report: nil)
         let terminalReport = recoverSessionOutputs(for: application)
         recordTerminalIncident(terminalReport)
@@ -562,11 +580,11 @@ extension ServiceLifecycleCoordinator {
             return await restoreSessionCaps(for: application)
         }) ?? false
         guard sessionStartIsCurrent(generation), sessionApplication === application,
-              sessionNonce == expectedNonce else { return false }
+              sessionNonce == expectedNonce else { return }
         guard restored else {
             // Nothing may start until this is put right. Keep trying, then come back.
             scheduleSessionCleanup(application, nonce: expectedNonce)
-            return false
+            return
         }
         if terminalReport?.state == .secureInput {
             let recoveryID = UUID()
@@ -585,15 +603,15 @@ extension ServiceLifecycleCoordinator {
             onWarning?(String(localized: "Remapping is paused during secure typing."))
             while IsSecureEventInputEnabled() {
                 guard sessionStartIsCurrent(generation), sessionApplication === application,
-                      sessionNonce == expectedNonce else { return false }
+                      sessionNonce == expectedNonce else { return }
                 try? await Task.sleep(for: .milliseconds(250))
             }
             guard sessionStartIsCurrent(generation), sessionApplication === application,
-                  sessionNonce == expectedNonce else { return false }
+                  sessionNonce == expectedNonce else { return }
             // The same lifecycle owner resumes only after Secure Input ends.
             // Other failures require explicit recovery.
             _ = await resumeSessionRuntime(expectedGeneration: generation)
-            return false
+            return
         }
         if let failure = terminalReport?.recoveryReason,
            Self.isRecoverableSessionBoundary(failure)
@@ -602,13 +620,17 @@ extension ServiceLifecycleCoordinator {
                                             launchWakeEpoch: sessionLaunchWakeEpoch,
                                             wakeAlreadyObserved: failure != "system-will-sleep",
                                             retiredAt: terminalReport?.timestamp)
-            return false
+            return
         }
         if let report = terminalReport, report.state == .failed,
            let cause = report.failure, TapRecoveryBudget.handles(cause)
         {
-            if await handleCaptureLoss(report: report, cause: cause, generation: generation) { return false }
+            if await handleCaptureLoss(report: report, cause: cause, generation: generation) { return }
         }
+        if Self.diedWithoutAReason(terminalReport),
+           await comeBack(nonce: expectedNonce, cause: Self.crashed, detail: "state=\(terminalReport?.state.rawValue ?? "none")",
+                          generation: generation, now: { .now },
+                          waitUntil: { try await ContinuousClock().sleep(until: $0) }) { return }
         if let restart = Self.capsRestart(after: terminalReport?.failure) {
             if restart == .keyboardDisconnected {
                 // The leased instance is gone and took its mapping with it; the
@@ -620,7 +642,7 @@ extension ServiceLifecycleCoordinator {
             }
             AppLogger.shared.info("[SessionRuntime] Restarting session: \(restart.rawValue)")
             _ = await resumeSessionRuntime(expectedGeneration: generation, reason: restart.rawValue, retry: .otherRetry)
-            return false
+            return
         }
         if let terminalReport {
             AppLogger.shared
@@ -634,7 +656,12 @@ extension ServiceLifecycleCoordinator {
             ?? String(localized: "Quit and reopen KeyPath to recover.")
         onError?(String(localized: "Remapping stopped. Original keyboard input remains available. \(recovery)"))
         notifyStateChanged()
-        return false
+    }
+
+    /// A worker that ends in order says so. One whose last word is that it was running, or that said nothing, crashed.
+    static func diedWithoutAReason(_ report: SessionRuntimeReport?) -> Bool {
+        guard let report else { return true }
+        return report.state == .running || report.state == .starting
     }
 
     static func isRecoverableSessionBoundary(_ reason: String) -> Bool {
@@ -713,8 +740,16 @@ extension ServiceLifecycleCoordinator {
         // A configuration refusal can reattach supervision to the retired worker.
         // Its terminal report must not replace the refusal or launch a second probe.
         guard tapRecoveryBudget.handledNonce != nonce else { return true }
-        comingBack = generation
-        defer { if comingBack == generation { comingBack = nil } }
+        return await whileBringingOn(generation) {
+            await comeBackNow(nonce: nonce, cause: cause, detail: detail, generation: generation, now: now, waitUntil: waitUntil)
+        }
+    }
+
+    private func comeBackNow(
+        nonce: String, cause: String, detail: String, generation: UInt64,
+        now: () -> ContinuousClock.Instant,
+        waitUntil: (ContinuousClock.Instant) async throws -> Void
+    ) async -> Bool {
         let application = sessionApplication
         let expectedNonce = sessionNonce
         /// The terminal report only knows startup grants. Probe a fresh process.
@@ -964,15 +999,16 @@ extension ServiceLifecycleCoordinator {
     }
 
     static let lateSignal = "heartbeat-lost"
+    static let crashed = "worker-crashed"
     /// How much longer than `SessionRuntimeReport.isCurrent` allows a worker may stay silent before
     /// it is stopped. A busy Mac can hold up the worker's report while remapping still works.
     static let lateSessionGrace: Duration = .seconds(4)
 
     /// Losing capture can mean access was taken away, so that restart waits for proof of access.
-    /// A late signal says nothing about access, and the Mac may be too busy to answer: only a
+    /// A late signal or a crash says nothing about access, and the Mac may be too busy to answer: only a
     /// clear no stops that restart. Starting checks access again either way.
     static func accessForRestart(_ access: PermissionOracle.Status?, cause: String) -> PermissionOracle.Status? {
-        guard cause == lateSignal else { return access }
+        guard cause == lateSignal || cause == crashed else { return access }
         if case .denied? = access { return access }
         return .granted
     }
@@ -988,8 +1024,16 @@ extension ServiceLifecycleCoordinator {
         sessionLateSince = since
         guard now() - since >= Self.lateSessionGrace else { return true }
         sessionLateSince = nil
-        comingBack = generation
-        defer { if comingBack == generation { comingBack = nil } }
+        await whileBringingOn(generation) {
+            await replaceLateSession(nonce: nonce, generation: generation, now: now, waitUntil: waitUntil)
+        }
+        return false
+    }
+
+    private func replaceLateSession(
+        nonce: String, generation: UInt64, now: () -> ContinuousClock.Instant,
+        waitUntil: (ContinuousClock.Instant) async throws -> Void
+    ) async {
         // Stopping cancels the supervisor, which is the task running this. Take it out first, and
         // put it back for the wait before a restart, so Stop or a new launch still ends that wait.
         let supervisor = sessionSupervisionTask
@@ -1001,11 +1045,10 @@ extension ServiceLifecycleCoordinator {
             if sessionStartIsCurrent(generation), sessionNonce == nil { sessionSupervisionTask = supervisor }
             return stopped
         }) ?? false
-        guard sessionStartIsCurrent(generation) else { return false }
+        guard sessionStartIsCurrent(generation) else { return }
         if stopped, await comeBack(nonce: nonce, cause: Self.lateSignal, detail: "stopped", generation: generation,
-                                   now: now, waitUntil: waitUntil) { return false }
+                                   now: now, waitUntil: waitUntil) { return }
         sayRemappingStopped(generation: generation)
-        return false
     }
 
     func restoreSessionCaps(for application: NSRunningApplication?) async -> Bool {
@@ -1082,6 +1125,42 @@ extension ServiceLifecycleCoordinator {
         }
     }
 
+    /// How long macOS has to start a worker. Start, Stop and Quit all wait for this answer. A busy Mac takes a few seconds.
+    static let launchLimit: Duration = .seconds(30)
+
+    struct NoAnswer: LocalizedError {
+        var errorDescription: String? {
+            String(localized: "macOS did not start KeyPath’s keyboard engine in time. Turn remapping on again, or restart your Mac.")
+        }
+    }
+
+    /// The answer, or `NoAnswer` once the time is up, however long `ask` goes on. An answer that comes after
+    /// that goes to `tooLate`, so that what it brought is never left without an owner.
+    static func answer<Answer: Sendable>(
+        within limit: Duration, of ask: @escaping @MainActor () async throws -> Answer,
+        tooLate: @escaping @MainActor (Answer) -> Void,
+        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+    ) async throws -> Answer {
+        try await withCheckedThrowingContinuation { continuation in
+            var waiting: CheckedContinuation<Answer, Error>? = continuation
+            // Tasks of their own: a cancelled start still has to learn what it launched.
+            let timer = Task { @MainActor in
+                guard await (try? sleep(limit)) != nil else { return }
+                waiting?.resume(throwing: NoAnswer())
+                waiting = nil
+            }
+            Task { @MainActor in
+                let result: Result<Answer, Error>
+                do { result = try await .success(ask()) } catch { result = .failure(error) }
+                timer.cancel()
+                if let asked = waiting {
+                    waiting = nil
+                    asked.resume(with: result)
+                } else if case let .success(late) = result { tooLate(late) }
+            }
+        }
+    }
+
     private func launchSessionProcess(capabilitiesOnly: Bool) async throws -> (NSRunningApplication, URL, String) {
         guard !TestEnvironment.isRunningTests else {
             throw KeyPathError.process(.startFailed(reason: "Session application launches are disabled in unit tests"))
@@ -1125,9 +1204,15 @@ extension ServiceLifecycleCoordinator {
             "Session application launch requested parentPID=\(getpid()) nonce=\(nonce) capabilitiesOnly=\(capabilitiesOnly)"
         )
         do {
-            let application = try await NSWorkspace.shared.openApplication(
-                at: URL(fileURLWithPath: Bundle.main.bundlePath), configuration: configuration
-            )
+            let application = try await Self.answer(within: Self.launchLimit, of: {
+                try await NSWorkspace.shared.openApplication(
+                    at: URL(fileURLWithPath: Bundle.main.bundlePath), configuration: configuration
+                )
+            }, tooLate: { late in
+                // Nobody owns this one: another start may have its own worker by now.
+                AppLogger.shared.warn("Session application launch answered too late; stopping workerPID=\(late.processIdentifier) nonce=\(nonce)")
+                Self.signalSessionProcess(pid: late.processIdentifier, signal: SIGTERM)
+            })
             AppLogger.shared.log(
                 "Session application launch returned parentPID=\(getpid()) workerPID=\(application.processIdentifier) nonce=\(nonce) capabilitiesOnly=\(capabilitiesOnly)"
             )

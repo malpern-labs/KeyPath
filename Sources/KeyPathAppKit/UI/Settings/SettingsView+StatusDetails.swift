@@ -59,7 +59,7 @@ extension StatusSettingsTabView {
         if kanataManager.isPausedByMacOS { return .disabled }
 
         guard let context = systemContext, permissionSnapshot != nil else { return .checking }
-        if kanataManager.isStarting, !context.services.kanataRunning { return .checking }
+        if kanataManager.isStarting(checkedAt: context.timestamp), !context.services.kanataRunning { return .checking }
 
         let hasBlockingIssues = wizardIssues.contains { $0.severity == .critical || $0.severity == .error }
         if hasBlockingIssues {
@@ -116,7 +116,7 @@ extension StatusSettingsTabView {
         if kanataManager.isPausedByMacOS { return String(localized: "Paused by macOS") }
         guard let context = systemContext else { return String(localized: "Checking status…") }
         if !context.services.kanataRunning {
-            if kanataManager.isStarting { return String(localized: "Starting…") }
+            if kanataManager.isStarting(checkedAt: context.timestamp) { return String(localized: "Starting…") }
             if startIsRefused { return String(localized: "Remapping Can’t Start") }
             return kanataServiceStatus
         }
@@ -162,7 +162,9 @@ extension StatusSettingsTabView {
     }
 
     /// A stopped runtime says why when it knows, instead of only how to start it.
-    static func stoppedMessage(lastError: String?) -> String {
+    /// A refusal comes first and stands alone: the switch can't get past it.
+    static func stoppedMessage(refusal: String? = nil, lastError: String?) -> String {
+        if let refusal { return refusal }
         guard let lastError, !lastError.isEmpty else { return String(localized: "Remapping is stopped. Use the switch above to turn it on.") }
         // A reason that already says remapping stopped stands alone; a prefix repeated it
         // ("Runtime is stopped. Remapping stopped…"). Other reasons (a refused configuration,
@@ -219,9 +221,20 @@ extension StatusSettingsTabView {
             )
         }
 
+        if kanataManager.isStarting(checkedAt: context.timestamp) {
+            return StatusDetail(
+                title: String(localized: "Keyboard remapping"),
+                message: String(localized: "Starting…"),
+                icon: "ellipsis.circle",
+                level: .info
+            )
+        }
+
         return StatusDetail(
             title: String(localized: "Keyboard remapping"),
-            message: Self.stoppedMessage(lastError: kanataManager.lastError),
+            message: Self.stoppedMessage(
+                refusal: MainAppStateController.shared.serviceLifecycle?.knownStartRefusal, lastError: kanataManager.lastError
+            ),
             icon: "pause.circle",
             level: .warning,
             actions: [

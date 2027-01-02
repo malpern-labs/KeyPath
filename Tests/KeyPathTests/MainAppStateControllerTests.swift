@@ -613,8 +613,16 @@ struct MainAppStateControllerBehaviorTests {
             let manager = RuntimeCoordinator()
             // Exercise permission failure during a real pending session start,
             // not the removed process-age grace period.
-            manager.serviceLifecycleCoordinator.isStartingKanata = true
-            defer { manager.serviceLifecycleCoordinator.isStartingKanata = false }
+            let lifecycle = manager.serviceLifecycleCoordinator
+            let launching = AsyncStream.makeStream(of: Void.self), checked = AsyncStream.makeStream(of: Void.self)
+            lifecycle.testSessionConfigurationValidation = { .valid }
+            lifecycle.testSessionStart = { _ in
+                launching.continuation.finish()
+                for await _ in checked.stream {}
+                return false
+            }
+            let start = Task { @MainActor in await lifecycle.startKanata() }
+            for await _ in launching.stream {}
             controller.configure(serviceLifecycle: manager.serviceLifecycleCoordinator, observeRuntime: false, onSystemHealthy: {})
             controller.setValidator(StubSystemValidator(snapshot: snapshot))
             var permissionProbes = 0
@@ -646,6 +654,8 @@ struct MainAppStateControllerBehaviorTests {
                     $0.description.localizedCaseInsensitiveContains("quit and reopen KeyPath") &&
                     $0.userAction?.localizedCaseInsensitiveContains("quit and reopen KeyPath") == true
             })
+            checked.continuation.finish()
+            _ = await start.value
         }
     }
 

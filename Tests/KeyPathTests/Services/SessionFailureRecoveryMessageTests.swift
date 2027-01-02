@@ -117,5 +117,9 @@ final class SessionFailureRecoveryMessageTests: XCTestCase {
         XCTAssertEqual(StatusSettingsTabView.stoppedMessage(lastError: "Keyboard cleanup is still finishing."),
                        "Remapping is stopped. Keyboard cleanup is still finishing.",
                        "A reason that does not say remapping stopped keeps the lead-in")
+        for earlier in [nil, "Keyboard cleanup is still finishing."] {
+            XCTAssertEqual(StatusSettingsTabView.stoppedMessage(refusal: "Edit the configuration.", lastError: earlier),
+                           "Edit the configuration.", "The switch can't get past a refusal")
+        }
     }
 }
