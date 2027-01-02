@@ -133,11 +133,15 @@ public final class ActionDispatcher {
 
     // MARK: - Active Tasks
 
-    private var fakeKeyTask: Task<Void, Never>?
+    // The newest of each. Starting one never cancels another.
+    private(set) var fakeKeyTask: Task<Void, Never>?
     private var notifyTask: Task<Void, Never>?
     private(set) var scriptTask: Task<Void, Never>?
     private let scriptSecurityService: ScriptSecurityService
     private let scriptExecutor: (@MainActor (String) async throws -> Void)?
+    /// Sends one virtual key to the engine; nil when the engine does not answer.
+    typealias VirtualKeySender = @MainActor (String, KanataTCPClient.FakeKeyAction) async -> KanataTCPClient.FakeKeyResult?
+    private let virtualKeySender: VirtualKeySender
     private let linkGrants: LinkGrantStore
     private let launcherKeyboard: @MainActor () -> LiveKeyboardOverlayController
 
@@ -146,11 +150,13 @@ public final class ActionDispatcher {
     init(
         scriptSecurityService: ScriptSecurityService = .shared,
         scriptExecutor: (@MainActor (String) async throws -> Void)? = nil,
+        virtualKeySender: @escaping VirtualKeySender = ActionDispatcher.sendVirtualKey,
         linkGrants: LinkGrantStore = KeychainLinkGrantStore.shared,
         launcherKeyboard: @escaping @MainActor () -> LiveKeyboardOverlayController = { .shared }
     ) {
         self.scriptSecurityService = scriptSecurityService
         self.scriptExecutor = scriptExecutor
+        self.virtualKeySender = virtualKeySender
         self.linkGrants = linkGrants
         self.launcherKeyboard = launcherKeyboard
     }
@@ -450,7 +456,6 @@ public final class ActionDispatcher {
 
         AppLogger.shared.log("🔔 [ActionDispatcher] Notify: \(title) - \(body)")
 
-        notifyTask?.cancel()
         notifyTask = Task {
             await showNotification(title: title, body: body, sound: sound)
         }
@@ -525,24 +530,16 @@ public final class ActionDispatcher {
 
         AppLogger.shared.log("🎹 [ActionDispatcher] FakeKey: \(keyName) action=\(action.rawValue)")
 
-        fakeKeyTask?.cancel()
+        // One at a time, in order. A release that cancelled or overtook its press would leave the key down.
+        let earlier = fakeKeyTask
         fakeKeyTask = Task {
-            let client = KanataTCPClient(timeout: 3.0)
-
-            // Quick check if server is reachable
-            let serverUp = await client.checkServerStatus()
-            guard serverUp else {
-                await MainActor.run {
-                    let message = String(localized: "Cannot trigger '\(keyName)': Kanata service is not running. Start KeyPath to enable virtual keys.")
-                    AppLogger.shared.log("❌ [ActionDispatcher] \(message)")
-                    self.onError?(message)
-                }
-                await client.cancelInflightAndCloseConnection()
+            await earlier?.value
+            guard let result = await virtualKeySender(keyName, action) else {
+                let message = String(localized: "Cannot trigger '\(keyName)': Kanata service is not running. Start KeyPath to enable virtual keys.")
+                AppLogger.shared.log("❌ [ActionDispatcher] \(message)")
+                onError?(message)
                 return
             }
-
-            let result = await client.actOnFakeKey(name: keyName, action: action)
-            await client.cancelInflightAndCloseConnection()
 
             await MainActor.run {
                 switch result {
@@ -566,6 +563,16 @@ public final class ActionDispatcher {
         }
 
         return .success
+    }
+
+    private static func sendVirtualKey(
+        _ name: String, _ action: KanataTCPClient.FakeKeyAction
+    ) async -> KanataTCPClient.FakeKeyResult? {
+        let client = KanataTCPClient(timeout: 3.0)
+        let serverUp = await client.checkServerStatus()
+        let result = serverUp ? await client.actOnFakeKey(name: name, action: action) : nil
+        await client.cancelInflightAndCloseConnection()
+        return result
     }
 
     /// Going back to another app closes these again.
@@ -967,7 +974,7 @@ public final class ActionDispatcher {
         let isAppleScriptFile = securityService.isAppleScript(path)
         let isInterpretedScript = securityService.isInterpretedScript(path)
 
-        scriptTask?.cancel()
+        // Scripts run side by side. Cancelling a task here would kill its script.
         scriptTask = Task { [weak self] in
             guard let self, !Task.isCancelled, scriptRemainsExecutable(at: path, expectedDigest: expectedDigest) else { return }
             launcherKeyboard().noteLauncherActionDispatched()

@@ -6,6 +6,7 @@ import tempfile
 import unittest
 
 SCRIPT = Path(__file__).resolve().parents[1] / "verify-public-release.sh"
+TRIES = 6
 FAKES = {
     "curl": """out=
 while [ $# -gt 0 ]; do case "$1" in -o) out=$2; shift;; http*) url=$1;; esac; shift; done
@@ -38,7 +39,11 @@ class VerifyPublicRelease(unittest.TestCase):
             plist.write_text("#!/bin/bash\necho 9.9.9\n")
             plist.chmod(0o755)
             script = root / "verify.sh"
-            script.write_text(SCRIPT.read_text().replace("/usr/libexec/PlistBuddy", str(plist)))
+            source = SCRIPT.read_text()
+            # The real 120 tries start about 900 processes, which took over 40 seconds on a busy Mac.
+            self.assertEqual(source.count("RETRIES=120"), 1)
+            script.write_text(source.replace("RETRIES=120", f"RETRIES={TRIES}")
+                              .replace("/usr/libexec/PlistBuddy", str(plist)))
             result = subprocess.run(
                 ["bash", str(script), "9.9.9", *args], capture_output=True, text=True, timeout=40,
                 env={"PATH": f"{root}:{os.environ['PATH']}", "STATE": directory, "TMPDIR": directory,
@@ -79,7 +84,7 @@ class VerifyPublicRelease(unittest.TestCase):
     def test_wait_has_one_budget_and_never_retries_a_bad_download(self):
         result = self.verify("--wait", PLAIN="1", SITE="9.9.8", CASK_SHA="other", FEED_LATE="99")
         self.assertEqual(result.returncode, 1)
-        self.assertEqual(self.sleeps, 120)
+        self.assertEqual(self.sleeps, TRIES)
         self.verify("--wait", PLAIN="1")
         self.assertEqual(self.sleeps, 0)
 

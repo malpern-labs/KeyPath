@@ -7,6 +7,12 @@ Versioning once public release tags are established.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Starting a second script no longer stops the first.** They run side by side.
+- **A virtual key is always sent.** A link that released a key could cancel the one that pressed it, or arrive
+  before it, and leave the key down. They are now sent one at a time, in order.
+
 ## [1.8.1]
 
 Fixes for 1.8, and one menu item that never worked is gone.
