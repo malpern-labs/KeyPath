@@ -22621,7 +22621,7 @@
         }
       }
     },
-    "KeyPath couldn’t put Caps Lock back to normal, so remapping is off. Restart your Mac to fix it." : {
+    "KeyPath couldn’t put Caps Lock back to normal. Restart your Mac to fix it." : {
 
     },
     "KeyPath couldn’t put your keyboard back to normal" : {

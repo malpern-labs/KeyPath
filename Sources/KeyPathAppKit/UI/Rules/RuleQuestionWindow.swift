@@ -137,6 +137,7 @@ struct RuleFailureView: View {
                 .accessibilityHidden(true)
             Text(title)
                 .font(.headline)
+                .multilineTextAlignment(.center)
             Text(message)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
