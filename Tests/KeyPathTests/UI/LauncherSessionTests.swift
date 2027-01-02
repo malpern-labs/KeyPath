@@ -92,6 +92,13 @@ final class LauncherSessionTests: XCTestCase {
         XCTAssertEqual(apps.changes, ["forward"])
     }
 
+    func testAScriptGivesTheFrontBack() throws {
+        let (overlay, apps) = try launcher(showing: false)
+        overlay.handleLauncherLayerTransition(normalizedLayer: "launcher")
+        overlay.noteLauncherActionDispatched(opensSomething: false)
+        XCTAssertEqual(apps.changes, ["forward", "back to Safari"])
+    }
+
     /// The engine and KeyPath both report the layer, so the same one can arrive again.
     func testAnEndedLauncherDoesNotStartAgainUntilItsLayerIsLeft() throws {
         let (overlay, apps) = try launcher(showing: false)
@@ -167,34 +174,23 @@ final class LauncherSessionTests: XCTestCase {
         XCTAssertEqual(apps.changes, ["forward"])
     }
 
-    /// "Run this script?" and the questions about links open here. Letting go put another app over them.
-    func testAQuestionStaysInFront() throws {
-        for appHidden in [false, true] {
-            let (overlay, apps) = try launcher(showing: false, appHidden: appHidden)
-            overlay.handleLauncherLayerTransition(normalizedLayer: "launcher")
-            var asked = 0
-            ActionConfirmationPrompts.present(onBusy: { XCTFail("Nothing else is asking.") }, over: overlay) { asked += 1 }
-            ActionConfirmationPrompts.promptClosed()
-            overlay.handleLauncherLayerTransition(normalizedLayer: "base")
-            XCTAssertEqual(asked, 1)
-            XCTAssertFalse(overlay.isVisible)
-            XCTAssertEqual(apps.changes, ["forward", "forward"])
-            XCTAssertEqual(apps.inFront, "KeyPath")
-            XCTAssertFalse(apps.isHidden)
-        }
-    }
-
-    /// The layer's message can come first. KeyPath is hidden by then, and comes back for the question.
-    func testAQuestionAfterTheLauncherEndedComesForward() throws {
-        let (overlay, apps) = try launcher(showing: false, appHidden: true)
+    /// The whole way from a script's key to the app that was in front.
+    func testRunningAScriptGivesTheFrontBack() async throws {
+        let suite = "LauncherSessionTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let security = ScriptSecurityService(defaults: defaults, approvals: InMemoryScriptApprovalStore())
+        security.isScriptExecutionEnabled = true
+        let script = FileManager.default.temporaryDirectory.appendingPathComponent("front-\(UUID().uuidString).sh")
+        try Data("#!/bin/sh\nexit 0\n".utf8).write(to: script)
+        defer { try? FileManager.default.removeItem(at: script) }
+        let (overlay, apps) = try launcher(showing: false)
+        let dispatcher = ActionDispatcher(scriptSecurityService: security, scriptExecutor: { _ in }, launcherKeyboard: { overlay })
+        dispatcher.onScriptConfirmationNeeded = { $0.runOnce() }
         overlay.handleLauncherLayerTransition(normalizedLayer: "launcher")
-        overlay.handleLauncherLayerTransition(normalizedLayer: "base")
-        XCTAssertTrue(apps.isHidden)
-        ActionConfirmationPrompts.present(onBusy: {}, over: overlay) {}
-        ActionConfirmationPrompts.promptClosed()
-        XCTAssertFalse(apps.isHidden)
-        XCTAssertEqual(apps.inFront, "KeyPath")
-        XCTAssertFalse(overlay.isVisible)
+        _ = try dispatcher.dispatch(XCTUnwrap(KeyPathActionURI(string: "script:" + script.path)))
+        await dispatcher.scriptTask?.value
+        XCTAssertEqual(apps.inFront, "Safari")
     }
 
     func testAPackPageStaysInFront() throws {

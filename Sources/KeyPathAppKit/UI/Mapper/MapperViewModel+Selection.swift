@@ -188,6 +188,28 @@ extension MapperViewModel {
         }
     }
 
+    /// An app to be chosen in a window of its own, for the key selected now. Another key can be
+    /// selected before the answer comes.
+    struct AppChoice: Identifiable {
+        let id = UUID()
+        let choose: @MainActor (AppConditionInfo) -> Void
+    }
+
+    func askForApp() -> AppChoice {
+        // While the key itself is being recorded there is none yet.
+        endRecordings()
+        let key = currentInputKanataString(), keyCode = inputKeyCode, layer = currentLayer
+        return AppChoice { [weak self] app in
+            guard let self else { return }
+            guard currentInputKanataString() == key, inputKeyCode == keyCode, currentLayer == layer else {
+                statusMessage = String(localized: "Another key or layer is selected now, so nothing changed. Choose the app again.")
+                statusIsError = true
+                return
+            }
+            limit(to: app)
+        }
+    }
+
     /// The one way to choose which keyboard a rule is for.
     func limit(toKeyboard keyboard: DeviceConditionInfo?) {
         endRecordings()

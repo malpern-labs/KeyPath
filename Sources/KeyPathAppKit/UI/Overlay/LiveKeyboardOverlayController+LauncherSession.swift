@@ -89,8 +89,9 @@ extension LiveKeyboardOverlayController {
     }
 
     /// The layer's own message can come before this, and then everything is already back.
-    func noteLauncherActionDispatched() {
-        endLauncherSession(.chose)
+    /// A script opens nothing by itself, so the app that was in front gets it back.
+    func noteLauncherActionDispatched(opensSomething: Bool = true) {
+        endLauncherSession(opensSomething ? .chose : .left)
     }
 
     /// Letting go then hides only the keyboard the launcher showed. It neither hides KeyPath nor

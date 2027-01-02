@@ -103,6 +103,38 @@ final class ActionDispatcherInterruptionTests: XCTestCase {
         XCTAssertFalse(cancelled, "A later key cancelled an earlier one")
     }
 
+    /// The release was refused while KeyPath asked about the press, so allowing the press left the key down.
+    func testAReleaseWaitsForTheAnswerAboutItsPress() async throws {
+        let suite = "ActionDispatcherInterruptionTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        for answer in ["allow", "always", "deny"] {
+            var sent: [String] = []
+            var asked: [ExternalActionConfirmation] = []
+            let dispatcher = ActionDispatcher(
+                virtualKeySender: { name, action in
+                    sent.append("\(name) \(action.rawValue)")
+                    return .success
+                },
+                linkGrants: InMemoryLinkGrantStore()
+            )
+            // As the real prompts do: one question at a time, and the next is refused.
+            dispatcher.onExternalActionConfirmationNeeded = { asked.isEmpty ? asked.append($0) : $0.deny() }
+            for link in ["nav/press", "other/release", "nav/release"] {
+                _ = try dispatcher.dispatch(XCTUnwrap(KeyPathActionURI(string: "keypath://fakekey/\(link)")), origin: .externalURL)
+            }
+            XCTAssertEqual(sent, [], "Nothing is pressed before the answer")
+            let question = try XCTUnwrap(asked.first)
+            switch answer {
+            case "allow": question.allow()
+            case "always": question.alwaysAllow?()
+            default: question.deny()
+            }
+            await dispatcher.fakeKeyTask?.value
+            XCTAssertEqual(sent, answer == "deny" ? [] : ["nav Press", "nav Release"], answer)
+        }
+    }
+
     func testAnEngineThatDoesNotAnswerIsReported() async throws {
         let dispatcher = ActionDispatcher(virtualKeySender: { _, _ in nil })
         var errors: [String] = []
