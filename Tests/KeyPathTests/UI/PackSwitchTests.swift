@@ -148,4 +148,42 @@ final class PackSwitchTests: XCTestCase {
         ])
         XCTAssertEqual(lines.count, 3, "Turning a pack off for another goes through PackSwitch.madeRoom.\n\(lines.joined(separator: "\n"))")
     }
+
+    /// Quit did not wait, and the packs that were turned off stayed off.
+    func testQuittingPutsThemBackFirst() async throws {
+        let keyboard = try OffscreenKeyboard(showing: false)
+        addTeardownBlock { @MainActor in keyboard.stop() }
+        for (name, leave) in [
+            ("asking", { _ in }),
+            ("just closed", { $0.closeWindow() }),
+        ] as [(String, (PackDetailWindowController) -> Void)] {
+            putBack = []
+            let controller = PackDetailWindowController(overlay: keyboard.overlay)
+            let packSwitch = halfway()
+            controller.place(NSView(), for: PackRegistry.launcher, packSwitch: packSwitch, fromOverlay: false) { OffscreenWindow() }
+            _ = await packSwitch.ask {}
+            leave(controller)
+            await controller.finishBeforeQuitting()
+            XCTAssertEqual(putBack, [both], name)
+            await controller.finishBeforeQuitting()
+            XCTAssertEqual(putBack, [both], name)
+        }
+    }
+
+    func testQuittingWaitsForAChangeThatHasBegun() async throws {
+        let keyboard = try OffscreenKeyboard(showing: false)
+        addTeardownBlock { @MainActor in keyboard.stop() }
+        let controller = PackDetailWindowController(overlay: keyboard.overlay)
+        let packSwitch = halfway()
+        controller.place(NSView(), for: PackRegistry.launcher, packSwitch: packSwitch, fromOverlay: false) { OffscreenWindow() }
+        var saved = false
+        packSwitch.queue.add {
+            await Task.yield()
+            saved = true
+        }
+        await controller.finishBeforeQuitting()
+        XCTAssertTrue(saved)
+        XCTAssertEqual(putBack, [])
+        XCTAssertTrue(packSwitch.pageIsOpen, "An update that can't quit leaves the page as it was")
+    }
 }

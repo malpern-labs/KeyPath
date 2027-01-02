@@ -11,7 +11,7 @@ final class PackSwitch {
     private let tellWithoutPage: (String) -> Void
     private var replaced: PackChange?
     private(set) var pageIsOpen = true
-    private var isAsking = false
+    private(set) var isAsking = false
 
     /// - Parameters:
     ///   - undo: Returns nil when newer changes were kept instead. Throws CancellationError for a
@@ -65,10 +65,12 @@ final class PackSwitch {
         isAsking = false
     }
 
-    func pageClosed() {
+    /// Returns when everything the page began is done, its packs put back included.
+    @discardableResult
+    func pageClosed() -> Task<Void, Never> {
         pageIsOpen = false
-        guard isAsking else { return }
-        queue.add { [self] in
+        guard isAsking else { return queue.add {} }
+        return queue.add { [self] in
             if let message = await cancel() { tellWithoutPage(message) }
         }
     }

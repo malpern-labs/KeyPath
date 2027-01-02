@@ -46,6 +46,11 @@ final class SingleWindow {
         open?.close()
     }
 
+    /// Runs `onClose` now for a close that was still waiting its turn.
+    func finishClosing() {
+        if isClosing { finishClosing(window) }
+    }
+
     /// A window that is no longer the current one has nothing left to finish.
     private func finishClosing(_ closed: NSWindow?) {
         guard let closed, closed === window else { return }
