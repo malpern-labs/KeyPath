@@ -46,7 +46,7 @@ final class OperationTimeoutTests: XCTestCase {
             }
         }
 
-        await fulfillment(of: [cancelled], timeout: 2)
+        await fulfillment(of: [cancelled], timeout: hangLimit)
         await fulfillment(of: [completedEarly], timeout: 0.1)
         cleanedUp.withLock { $0 = true }
         cleanup.continuation.finish()

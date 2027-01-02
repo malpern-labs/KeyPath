@@ -21,9 +21,7 @@ final class QMKImportTests: XCTestCase {
 
         /// Gives the import its turns until it asks. Fails, rather than waits for ever, if it never does.
         func untilAsked(file: StaticString = #filePath, line: UInt = #line) async {
-            for _ in 0 ..< 10000 where waiting.isEmpty {
-                await Task.yield()
-            }
+            await waitUntil { !waiting.isEmpty }
             XCTAssertFalse(waiting.isEmpty, "The import never asked.", file: file, line: line)
         }
 

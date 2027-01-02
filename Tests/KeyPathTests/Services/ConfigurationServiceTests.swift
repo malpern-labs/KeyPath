@@ -1570,7 +1570,7 @@ class ConfigurationServiceTests: KeyPathTestCase {
 
         try await configService.saveConfiguration(input: "tab", output: "esc")
 
-        await fulfillment(of: [exp], timeout: 2.0)
+        await fulfillment(of: [exp], timeout: hangLimit)
         let fired = await flag.get()
         XCTAssertTrue(fired, "Observer should fire on main actor for UI safety")
     }
@@ -1603,7 +1603,7 @@ class ConfigurationServiceTests: KeyPathTestCase {
 
         _ = try await configService.reload()
 
-        await fulfillment(of: [exp], timeout: 2.0)
+        await fulfillment(of: [exp], timeout: hangLimit)
         let fired = await flag.get()
         XCTAssertTrue(fired, "Observer should fire on main actor for UI safety")
     }

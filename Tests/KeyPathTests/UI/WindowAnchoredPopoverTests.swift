@@ -33,7 +33,7 @@ final class WindowAnchoredPopoverTests: KeyPathTestCase {
 
         let host = NSHostingView(rootView: root)
         host.frame = CGRect(x: 0, y: 0, width: 400, height: hostHeight)
-        let deadline = Date().addingTimeInterval(5)
+        let deadline = Date().addingTimeInterval(hangLimit)
         var settled = 0
         while settled < 5, Date() < deadline {
             let before = measured.frame

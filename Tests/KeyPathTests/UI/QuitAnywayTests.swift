@@ -18,7 +18,7 @@ final class QuitAnywayTests: XCTestCase {
         let opened = XCTestExpectation(description: "Question opened")
         var quits = 0
         RuleQuestionWindow.offerToQuitAnyway(present: { panel = $0; $0.orderFront(nil); opened.fulfill() }, quit: { quits += 1 })
-        await fulfillment(of: [opened], timeout: 10)
+        await fulfillment(of: [opened], timeout: hangLimit)
         let window = try XCTUnwrap(panel)
         window.contentView?.layoutSubtreeIfNeeded()
         let closed = XCTNSNotificationExpectation(name: NSWindow.willCloseNotification, object: window)
@@ -27,7 +27,7 @@ final class QuitAnywayTests: XCTestCase {
             context: nil, characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: keyCode
         ))
         XCTAssertTrue(window.performKeyEquivalent(with: key), "Key code \(keyCode)")
-        await fulfillment(of: [closed], timeout: 10)
+        await fulfillment(of: [closed], timeout: hangLimit)
         await Task.yield()
         return quits
     }

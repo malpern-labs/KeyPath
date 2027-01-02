@@ -298,8 +298,12 @@ struct ConfigReloadCoordinatorTests {
             reloadEngine: { state.tcpReloadCount += 1; return .success(response: "ok") }
         )
         #expect(await sut.triggerConfigReload().disposition == .pending)
-        for _ in 0 ..< 1000 where state.tcpReloadCount == 0 {
-            await Task.yield()
+        if wanted {
+            await waitUntil { state.tcpReloadCount != 0 }
+        } else {
+            for _ in 0 ..< 1000 {
+                await Task.yield()
+            }
         }
         #expect(state.tcpReloadCount == (wanted ? 1 : 0))
     }

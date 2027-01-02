@@ -417,7 +417,7 @@ final class ConfigurationServiceSavePipelineTests: KeyPathTestCase {
         )
         try await configService.saveConfiguration(ruleCollections: [collection])
 
-        await fulfillment(of: [exp], timeout: 2)
+        await fulfillment(of: [exp], timeout: hangLimit)
         let result = await flag.get()
         XCTAssertTrue(result.fired)
         XCTAssertTrue(result.content?.contains("tab") ?? false)

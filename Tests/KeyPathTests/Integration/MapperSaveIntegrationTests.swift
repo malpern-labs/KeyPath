@@ -173,6 +173,6 @@ final class MapperSaveIntegrationTests: XCTestCase {
         let rule = CustomRule(input: "a", action: .keystroke(key: "b"))
         await manager.saveCustomRule(rule, skipReload: true, autoResolveConflicts: true)
 
-        await fulfillment(of: [expectation], timeout: 5.0)
+        await fulfillment(of: [expectation], timeout: hangLimit)
     }
 }

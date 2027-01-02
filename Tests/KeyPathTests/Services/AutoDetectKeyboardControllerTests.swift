@@ -165,9 +165,7 @@ final class AutoDetectKeyboardControllerTests: KeyPathAsyncTestCase {
 
     private func postConnected(_ event: HIDDeviceMonitor.HIDKeyboardEvent) async throws {
         notificationCenter.post(name: .hidKeyboardConnected, object: nil, userInfo: ["event": event])
-        for _ in 0 ..< 10000 where controller.connectedKeyboards.isEmpty {
-            await Task.yield()
-        }
+        await waitUntil { !controller.connectedKeyboards.isEmpty }
     }
 
     /// Settings reads connected keyboards, so tracking runs from launch even

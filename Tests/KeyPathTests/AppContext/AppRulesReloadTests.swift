@@ -33,6 +33,6 @@ final class AppRulesReloadTests: KeyPathTestCase {
 
         let coordinator = RuntimeCoordinator(appContextService: service)
         reload(coordinator)
-        await fulfillment(of: [pressedTwice], timeout: 5)
+        await fulfillment(of: [pressedTwice], timeout: hangLimit)
     }
 }

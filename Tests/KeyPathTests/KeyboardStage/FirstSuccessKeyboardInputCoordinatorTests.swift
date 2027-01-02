@@ -62,7 +62,7 @@ final class FirstSuccessKeyboardInputCoordinatorTests: XCTestCase {
         center.post(KanataObservedKeyInput(
             key: "q", action: .press, kanataTimestamp: nil, sessionID: 7, observedAt: Date()
         ))
-        await yieldUntil { coordinator.interaction.pressedKeyCodes == [12] }
+        await waitUntil { coordinator.interaction.pressedKeyCodes == [12] }
         XCTAssertEqual(coordinator.interaction.pressedKeyCodes, [12])
 
         coordinator.stop()
@@ -135,7 +135,7 @@ final class FirstSuccessKeyboardInputCoordinatorTests: XCTestCase {
         center.post(KanataObservedKeyInput(
             key: "q", action: .press, kanataTimestamp: nil, sessionID: 7, observedAt: Date()
         ))
-        await yieldUntil { coordinator.interaction.revision == 2 }
+        await waitUntil { coordinator.interaction.revision == 2 }
 
         XCTAssertTrue(coordinator.interaction.pressedKeyCodes.isEmpty)
         XCTAssertEqual(coordinator.interaction.phase, .release)
@@ -171,7 +171,7 @@ final class FirstSuccessKeyboardInputCoordinatorTests: XCTestCase {
         center.post(KanataObservedKeyInput(
             key: "q", action: .press, kanataTimestamp: nil, sessionID: 7, observedAt: Date()
         ))
-        await yieldUntilAsync { await sleeper.waiterCount == 1 }
+        await waitUntil { await sleeper.waiterCount == 1 }
 
         center.post(KanataHeartbeat())
         for _ in 0 ..< 5 {
@@ -182,27 +182,9 @@ final class FirstSuccessKeyboardInputCoordinatorTests: XCTestCase {
         XCTAssertEqual(waiterCount, 1)
 
         await sleeper.resumeAll()
-        await yieldUntil { coordinator.interaction.pressedKeyCodes.isEmpty }
+        await waitUntil { coordinator.interaction.pressedKeyCodes.isEmpty }
         XCTAssertTrue(coordinator.interaction.pressedKeyCodes.isEmpty)
         coordinator.stop()
-    }
-
-    private func yieldUntil(
-        _ condition: @MainActor () -> Bool
-    ) async {
-        for _ in 0 ..< 20 {
-            if condition() { return }
-            await Task.yield()
-        }
-    }
-
-    private func yieldUntilAsync(
-        _ condition: () async -> Bool
-    ) async {
-        for _ in 0 ..< 20 {
-            if await condition() { return }
-            await Task.yield()
-        }
     }
 }
 

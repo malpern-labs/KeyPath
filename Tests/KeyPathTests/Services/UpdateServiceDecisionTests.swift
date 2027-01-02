@@ -67,9 +67,7 @@ final class UpdateServiceDecisionTests: XCTestCase {
 
         cleanupSucceeds.value = true
         service.checkForUpdates()
-        for _ in 0 ..< 20 where installs == 0 {
-            await Task.yield()
-        }
+        await waitUntil { installs != 0 }
         XCTAssertEqual(installs, 1)
         XCTAssertFalse(service.canCheckForUpdates, "no paused install remains, and Sparkle has not reported yet")
     }

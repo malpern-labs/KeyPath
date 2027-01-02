@@ -223,7 +223,7 @@ final class SaveCoordinatorTests: KeyPathTestCase {
                 return ReloadResult(success: true, response: "recovered", errorMessage: nil)
             }
         }
-        await fulfillment(of: [firstReloadStarted], timeout: 5)
+        await fulfillment(of: [firstReloadStarted], timeout: hangLimit)
         let firstContent = try configText()
         XCTAssertEqual(try savedOutput(of: "a"), "c")
         XCTAssertEqual(savesBegun, 1)
@@ -235,7 +235,7 @@ final class SaveCoordinatorTests: KeyPathTestCase {
                 return ReloadResult(success: true, response: "ok", errorMessage: nil)
             }
         }
-        await fulfillment(of: [secondStarted], timeout: 5)
+        await fulfillment(of: [secondStarted], timeout: hangLimit)
         XCTAssertEqual(savesBegun, 1, "A queued save must not begin validation or backup")
         XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), firstContent)
         if cancelSecond { second.cancel() }

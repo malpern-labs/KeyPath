@@ -104,9 +104,7 @@ final class OverlayHoldTests: XCTestCase {
         XCTAssertFalse(overlay.canAutoShow)
         overlay.hide(for: .setup)
         window.close()
-        for _ in 0 ..< 100 where overlay.holds.contains(.help) {
-            await Task.yield()
-        }
+        await waitUntil { !overlay.holds.contains(.help) }
         XCTAssertFalse(overlay.isVisible, "Setup is still open.")
         overlay.restore(after: .setup)
         XCTAssertTrue(overlay.isVisible)
@@ -120,9 +118,7 @@ final class OverlayHoldTests: XCTestCase {
 
     /// Closing finishes just after the window does.
     private func waitUntilClosed(_ controller: PackDetailWindowController) async {
-        for _ in 0 ..< 100 where controller.currentPackID != nil {
-            await Task.yield()
-        }
+        await waitUntil { controller.currentPackID == nil }
         XCTAssertNil(controller.currentPackID)
     }
 

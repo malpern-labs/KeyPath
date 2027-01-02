@@ -280,10 +280,7 @@ final class FirstSuccessOnboardingSessionTests: XCTestCase {
         }
         XCTAssertFalse(secondStarted)
 
-        for _ in 0 ..< 50 {
-            if await gate.waiterCount == 1 { break }
-            await Task.yield()
-        }
+        await waitUntil { await gate.waiterCount == 1 }
         let suspendedWaiters = await gate.waiterCount
         let startsWhileSuspended = await mutationStarts.value
         XCTAssertEqual(suspendedWaiters, 1)
@@ -291,10 +288,7 @@ final class FirstSuccessOnboardingSessionTests: XCTestCase {
         XCTAssertEqual(session.step, .hyper)
 
         await gate.open()
-        for _ in 0 ..< 50 {
-            if !coordinator.isActionInFlight { break }
-            await Task.yield()
-        }
+        await waitUntil { !coordinator.isActionInFlight }
 
         XCTAssertFalse(coordinator.isActionInFlight)
         XCTAssertEqual(session.hyperPhase, .installed)

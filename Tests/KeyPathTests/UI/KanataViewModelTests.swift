@@ -102,7 +102,7 @@ final class KanataViewModelTests: KeyPathTestCase {
                 Text("Which one?")
             }
         }
-        await fulfillment(of: [opened], timeout: 10)
+        await fulfillment(of: [opened], timeout: hangLimit)
         let window = try XCTUnwrap(panel)
         XCTAssertNil(window.parent)
         XCTAssertGreaterThan(window.frame.height, 0)
@@ -182,7 +182,7 @@ final class KanataViewModelTests: KeyPathTestCase {
             }
         }
         let asking = Task { await ask() }
-        await fulfillment(of: [opened], timeout: 10)
+        await fulfillment(of: [opened], timeout: hangLimit)
         waiting.isQuitting = true
         let answer = await asking.value
         XCTAssertNil(answer)
@@ -204,7 +204,7 @@ final class KanataViewModelTests: KeyPathTestCase {
         alert.addButton(withTitle: "Restore Previous")
         let asking = Task { await RuleQuestionWindow.askForChange(alert, waiting: waiting) }
         let shown = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in MainActor.assumeIsolated { alert.window.isVisible } }, object: nil)
-        await fulfillment(of: [shown], timeout: 10)
+        await fulfillment(of: [shown], timeout: hangLimit)
         waiting.isQuitting = true
         let answer = await asking.value
         XCTAssertNil(answer)
@@ -224,7 +224,7 @@ final class KanataViewModelTests: KeyPathTestCase {
         )
         let opened = observeChange { manager.pendingRuleSetup?.id }
         let request = Task { await presentSetup(context) { _ in .failure(CancellationError()) }.success }
-        await fulfillment(of: [opened], timeout: 10)
+        await fulfillment(of: [opened], timeout: hangLimit)
         manager.setQuitting(true)
         let first = await request.value
         XCTAssertFalse(first)

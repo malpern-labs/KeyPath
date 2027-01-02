@@ -317,7 +317,7 @@ final class SessionCapsCheckScheduleTests: XCTestCase {
         try XCTSkipUnless(monitor.start(), "IOKit notifications unavailable on this host")
 
         monitor.classifyAndDeliver([.init(registryEntryID: 1, locationID: 1), .init(registryEntryID: 2, locationID: 2)])
-        let deadline = Date().addingTimeInterval(5)
+        let deadline = Date().addingTimeInterval(hangLimit)
         while delivered.isEmpty, Date() < deadline {
             RunLoop.main.run(until: Date().addingTimeInterval(0.01))
         }
@@ -346,7 +346,7 @@ final class SessionCapsCheckScheduleTests: XCTestCase {
         XCTAssertEqual(started.wait(timeout: .now() + 5), .success)
         monitor.stop()
         release.signal()
-        wait(for: [handled], timeout: 5)
+        wait(for: [handled], timeout: hangLimit)
 
         XCTAssertEqual(wasDelivered, false)
         XCTAssertEqual(delivered, 0)

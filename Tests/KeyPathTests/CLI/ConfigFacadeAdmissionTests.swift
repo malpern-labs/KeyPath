@@ -25,7 +25,7 @@ final class ConfigFacadeAdmissionTests: KeyPathTestCase {
                     try await store.saveRules([CustomRule(input: "f13", action: .keystroke(key: "f14"))])
                 }
             }
-            await self.fulfillment(of: [entered], timeout: 5)
+            await self.fulfillment(of: [entered], timeout: hangLimit)
             let facade = ConfigFacade(
                 configDirectory: directory.path,
                 ruleCollectionLoader: { [] },
@@ -99,7 +99,7 @@ final class ConfigFacadeAdmissionTests: KeyPathTestCase {
                     try "completed".write(to: directory.appendingPathComponent("keypath.kbd"), atomically: true, encoding: .utf8)
                 }
             }
-            await self.fulfillment(of: [entered], timeout: 5)
+            await self.fulfillment(of: [entered], timeout: hangLimit)
             let backup = Task { @MainActor in
                 let result = try await ConfigurationArchive(configDirectory: directory.path).backupConfig(outputPath: output.path)
                 if phase.isWaiting { prematureBackup.fulfill() }

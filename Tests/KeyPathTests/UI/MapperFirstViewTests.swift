@@ -775,10 +775,7 @@ final class MapperFirstViewTests: KeyPathTestCase {
     }
 
     private func settle(until done: () -> Bool) async throws {
-        let end = ContinuousClock.now + .seconds(5)
-        while !done(), end > .now {
-            await Task.yield()
-        }
+        await waitUntil { done() }
     }
 
     /// Let everything already started finish, to see that nothing was saved.

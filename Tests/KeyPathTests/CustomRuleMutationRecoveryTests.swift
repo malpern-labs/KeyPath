@@ -346,7 +346,7 @@ final class CustomRuleMutationRecoveryTests: KeyPathTestCase {
 
         await viewModel.toggleCustomRule(rule.id, enabled: false)
 
-        await fulfillment(of: [changed], timeout: 1)
+        await fulfillment(of: [changed], timeout: hangLimit)
         XCTAssertEqual(reloads, 1)
         XCTAssertEqual(viewModel.customRules.first?.isEnabled, false)
         XCTAssertEqual(viewModel.toastType, .info)

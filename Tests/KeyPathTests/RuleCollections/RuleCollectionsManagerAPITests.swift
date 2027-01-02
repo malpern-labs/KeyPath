@@ -359,7 +359,7 @@ final class RuleCollectionsManagerAPITests: XCTestCase {
                     return .error("no such layer")
                 }
             }
-            await self.fulfillment(of: [started], timeout: 5)
+            await self.fulfillment(of: [started], timeout: hangLimit)
             Task { @MainActor in answer.yield() }
             return .error("no such layer")
         }

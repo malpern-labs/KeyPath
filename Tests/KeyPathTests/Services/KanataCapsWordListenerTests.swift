@@ -106,7 +106,7 @@ final class KanataReloadListenerTests: XCTestCase {
             endpoint: .tcp(host: "127.0.0.1", port: XCTUnwrap(server.port)), onLayerChange: { _ in },
             onEngineReloaded: { reloaded.fulfill() }
         )
-        await fulfillment(of: [reloaded], timeout: 6)
+        await fulfillment(of: [reloaded], timeout: hangLimit)
         await listener.stop()
     }
 }
@@ -141,12 +141,12 @@ final class KanataSequenceListenerTests: XCTestCase {
         let fixture = try await ContextHUDPreferenceFixture()
         await MainActor.run { fixture.preferences.showSequenceHints = false }
         let task = Task { await RuleCollectionsManager.followSequenceHintPreference(fixture.preferences, on: listener) }
-        await fulfillment(of: [steps[0]], timeout: 6)
+        await fulfillment(of: [steps[0]], timeout: hangLimit)
         XCTAssertEqual(hints.withLock { $0 }, [])
         await MainActor.run { fixture.preferences.showSequenceHints = true }
-        await fulfillment(of: [steps[1]], timeout: 6)
+        await fulfillment(of: [steps[1]], timeout: hangLimit)
         await MainActor.run { fixture.preferences.hintsSuppressedForApp = true }
-        await fulfillment(of: [steps[2]], timeout: 6)
+        await fulfillment(of: [steps[2]], timeout: hangLimit)
         task.cancel()
         await task.value
         await fixture.remove()
@@ -170,7 +170,7 @@ final class KanataSequenceListenerTests: XCTestCase {
             onLayerChange: { if $0 == "done" { done.fulfill() } },
             onSequenceChange: { _ in XCTFail("unsolicited hint") }
         )
-        await fulfillment(of: [done], timeout: 6)
+        await fulfillment(of: [done], timeout: hangLimit)
         await listener.stop()
         XCTAssertEqual(server.handshakes, [["Subscribe:" + KanataEventListener.subscribedEvents.joined(separator: ",")]])
     }
@@ -197,7 +197,7 @@ final class KanataSequenceListenerTests: XCTestCase {
             onCapsWordChanged: { _ in },
             onSequenceChange: { change in hints.withLock { $0.append(change.hint?.nextKeys ?? []) } }
         )
-        await fulfillment(of: [done], timeout: 20)
+        await fulfillment(of: [done], timeout: hangLimit)
         await listener.stop()
         let session = [["g"], [], ["q"], []]
         XCTAssertEqual(hints.withLock { $0 }, session + session)

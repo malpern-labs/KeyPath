@@ -293,7 +293,7 @@ final class SessionUninstallCoordinatorTests: XCTestCase {
                 }
             }
         }
-        await fulfillment(of: [entered], timeout: 2)
+        await fulfillment(of: [entered], timeout: hangLimit)
         let suspended = Task { await gate.suspendForUninstall() }
         release.continuation.finish()
         try await writer.value

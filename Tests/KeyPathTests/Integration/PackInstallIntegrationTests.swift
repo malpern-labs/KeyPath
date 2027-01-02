@@ -99,7 +99,7 @@ final class PackInstallIntegrationTests: XCTestCase {
         )
         XCTAssertTrue(success)
 
-        await fulfillment(of: [expectation], timeout: 5.0)
+        await fulfillment(of: [expectation], timeout: hangLimit)
     }
 
     @MainActor

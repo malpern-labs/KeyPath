@@ -118,7 +118,7 @@ final class CollectionMembershipRecoveryTests: KeyPathTestCase {
 
         await viewModel.toggleRuleCollection(id, enabled: false)
 
-        await fulfillment(of: [collectionChanged], timeout: 1)
+        await fulfillment(of: [collectionChanged], timeout: hangLimit)
         XCTAssertEqual(reloads, 1)
         let storedCollections = try await manager.ruleCollectionStore.loadForMutation()
         XCTAssertEqual(storedCollections.first { $0.id == id }?.isEnabled, false)
@@ -218,7 +218,7 @@ final class CollectionMembershipRecoveryTests: KeyPathTestCase {
         }
         viewModel.createLayer("Research")
         XCTAssertEqual(viewModel.currentLayer, previousLayer, "Do not select before save settles")
-        await fulfillment(of: [failure], timeout: 2)
+        await fulfillment(of: [failure], timeout: hangLimit)
         XCTAssertEqual(viewModel.currentLayer, previousLayer)
         XCTAssertFalse(manager.ruleCollections.contains { $0.targetLayer == .custom("research") })
     }

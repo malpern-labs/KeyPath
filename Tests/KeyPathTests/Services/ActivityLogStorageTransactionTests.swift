@@ -73,7 +73,7 @@ final class ActivityLogStorageTransactionTests: XCTestCase, @unchecked Sendable 
         let firstTask = Task { try await storage.append([first]) }
         await gate.waitUntilBlocked()
         let secondTask = Task { try await storage.append([second]) }
-        await fulfillment(of: [requested], timeout: 2)
+        await fulfillment(of: [requested], timeout: hangLimit)
         await gate.release()
         try await firstTask.value
         try await secondTask.value
@@ -95,7 +95,7 @@ final class ActivityLogStorageTransactionTests: XCTestCase, @unchecked Sendable 
         let append = Task { try await storage.append([value]) }
         await gate.waitUntilBlocked()
         let reset = Task { try await storage.clearAll() }
-        await fulfillment(of: [requested], timeout: 2)
+        await fulfillment(of: [requested], timeout: hangLimit)
         await gate.release()
         try await append.value
         try await reset.value
