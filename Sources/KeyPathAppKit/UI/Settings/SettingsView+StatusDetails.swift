@@ -162,7 +162,9 @@ extension StatusSettingsTabView {
     }
 
     /// A stopped runtime says why when it knows, instead of only how to start it.
-    static func stoppedMessage(lastError: String?) -> String {
+    /// A refusal comes first and stands alone: the switch can't get past it.
+    static func stoppedMessage(refusal: String? = nil, lastError: String?) -> String {
+        if let refusal { return refusal }
         guard let lastError, !lastError.isEmpty else { return String(localized: "Remapping is stopped. Use the switch above to turn it on.") }
         // A reason that already says remapping stopped stands alone; a prefix repeated it
         // ("Runtime is stopped. Remapping stopped…"). Other reasons (a refused configuration,
@@ -230,7 +232,9 @@ extension StatusSettingsTabView {
 
         return StatusDetail(
             title: String(localized: "Keyboard remapping"),
-            message: Self.stoppedMessage(lastError: kanataManager.lastError),
+            message: Self.stoppedMessage(
+                refusal: MainAppStateController.shared.serviceLifecycle?.knownStartRefusal, lastError: kanataManager.lastError
+            ),
             icon: "pause.circle",
             level: .warning,
             actions: [
