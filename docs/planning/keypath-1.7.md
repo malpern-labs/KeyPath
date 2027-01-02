@@ -16,7 +16,7 @@ One session owns each lane, in its own worktree. Work inside a lane is one PR af
 
 Leader Key and Advanced must ship in the same release, so settings move once.
 
-**Moved out on December 26, 2026:** learning tips go to 1.9 (Micah's decision). The side panel rebuild goes to 1.8, where the Mapper's first view is replaced anyway, so it is built once.
+**Moved out on December 26, 2026:** learning tips go to [1.8.4](1.8.4.md), then called 1.9 (Micah's decision). The side panel rebuild goes to 1.8, where the Mapper's first view is replaced anyway, so it is built once.
 
 ## Not committed to 1.7
 

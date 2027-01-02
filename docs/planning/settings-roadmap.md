@@ -23,7 +23,7 @@ General owns app preferences and shared permissions. Rules owns keyboard behavio
 The [1.7 release plan](keypath-1.7.md) sets the order and what can be cut.
 
 1. **Built:** the three global shortcuts can be changed, removed and reset under On Screen → More…, with a warning when macOS, a rule or another app already uses the keys. macOS delivers them to KeyPath alone, so the app in front no longer gets them too. The View menu keeps all three commands. The inspector moved from ⌥⌘D, which hides the Dock, to ⌥⌘I.
-2. **Moved to 1.9.** Put Learning Tips in context. Explain one relevant action, offer Until Learned and allow a reset. Verify the tip does not interrupt recording or return after dismissal.
+2. **Moved to [1.8.4](1.8.4.md).** Put Learning Tips in context. Explain one relevant action, offer Until Learned and allow a reset. Verify the tip does not interrupt recording or return after dismissal.
 3. **Built:** Scripts & Links lists every script that runs without asking, marks one that changed or is gone, and can stop allowing one or all. The log of what ran stays. A changed script asks again, and allowing it ends the approval of its earlier contents.
 4. **Built:** the Input Capture Experiment is gone. It existed only in debug builds and saved nothing. [What it showed that the Mapper doesn't](mapper-1.7-testing.md): dropping an app or file onto the capture area.
 5. **Built:** AI Config Generation is gone. Nothing used the key it asked for. It showed only in debug builds, so no public user has a saved key. Still open: retire generic plugin management while Insights is the only concrete use.
