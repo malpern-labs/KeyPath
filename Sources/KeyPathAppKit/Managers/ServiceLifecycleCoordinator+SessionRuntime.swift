@@ -713,8 +713,8 @@ extension ServiceLifecycleCoordinator {
         // A configuration refusal can reattach supervision to the retired worker.
         // Its terminal report must not replace the refusal or launch a second probe.
         guard tapRecoveryBudget.handledNonce != nonce else { return true }
-        comingBackFrom = nonce
-        defer { if comingBackFrom == nonce { comingBackFrom = nil } }
+        comingBack = generation
+        defer { if comingBack == generation { comingBack = nil } }
         let application = sessionApplication
         let expectedNonce = sessionNonce
         /// The terminal report only knows startup grants. Probe a fresh process.
@@ -988,6 +988,8 @@ extension ServiceLifecycleCoordinator {
         sessionLateSince = since
         guard now() - since >= Self.lateSessionGrace else { return true }
         sessionLateSince = nil
+        comingBack = generation
+        defer { if comingBack == generation { comingBack = nil } }
         // Stopping cancels the supervisor, which is the task running this. Take it out first, and
         // put it back for the wait before a restart, so Stop or a new launch still ends that wait.
         let supervisor = sessionSupervisionTask
@@ -1303,13 +1305,22 @@ extension ServiceLifecycleCoordinator {
                     capsSelections.setDisplaced(nil, name: nil)
                     return
                 }
-                guard state == .back, !Task.isCancelled, sessionStartIsCurrent(generation) else { continue }
-                sessionCapsReconnectTask = nil
-                AppLogger.shared.info("[SessionRuntime] Caps keyboard is back at the same port; restarting onto it")
-                _ = await restartKanata(reason: "Caps Lock keyboard reconnected")
-                return
+                guard state == .back, !Task.isCancelled else { continue }
+                if await restartOntoReturnedKeyboard(generation: generation) { return }
             }
         }
+    }
+
+    /// Restarts only when that start would take the keyboard back. Otherwise the choice stays kept,
+    /// and the next watch would see the same keyboard and restart again, for ever.
+    func restartOntoReturnedKeyboard(generation: UInt64) async -> Bool {
+        let picks = capsSetupPicksKeyboard
+        guard await Task.detached(operation: { picks() }).value, !Task.isCancelled,
+              sessionStartIsCurrent(generation) else { return false }
+        sessionCapsReconnectTask = nil
+        AppLogger.shared.info("[SessionRuntime] Caps keyboard is back at the same port; restarting onto it")
+        _ = await restartKanata(reason: "Caps Lock keyboard reconnected")
+        return true
     }
 
     /// How long a launched worker may stay in `starting` before it is retired.

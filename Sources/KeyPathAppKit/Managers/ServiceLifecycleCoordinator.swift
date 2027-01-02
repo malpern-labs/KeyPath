@@ -42,9 +42,11 @@ final class ServiceLifecycleCoordinator {
     var tapRecoveryBudget = TapRecoveryBudget()
     /// When the running worker's report was first found late; nil while it is on time.
     var sessionLateSince: ContinuousClock.Instant?
-    /// The lost worker that KeyPath is replacing by itself, including the wait before it tries.
-    var comingBackFrom: String?
+    /// The start whose lost worker KeyPath is replacing by itself, including the wait before it tries.
+    /// Stop and every newer start have another number, so this can't outlive what it describes.
+    var comingBack: UInt64?
     var capsSelections = SessionCapsSelectionStore.shared
+    var capsSetupPicksKeyboard: @Sendable () -> Bool = ServiceLifecycleCoordinator.capsSetupPicksKeyboard
     var sessionWakeRecoveryRevision: UInt64 = 0
     var sessionWakeRecovery: (generation: UInt64, id: UUID)?
     var isRecoveringFromSystemWake: Bool {
@@ -587,6 +589,15 @@ final class ServiceLifecycleCoordinator {
         return true
     }
 
+    /// Whether a start would choose a keyboard for the saved Caps Lock rules.
+    nonisolated static func capsSetupPicksKeyboard() -> Bool {
+        !TestEnvironment.isRunningTests
+            && SessionCapsRuntimeSupport.selectedKeyboardOnly()
+            && SessionCapsRuntimeSupport.validate(configPath: KeyPathConstants.Config.mainConfigPath,
+                                                  runtimeHost: .current(), requireSelection: false).managedCaps
+            && !UserDefaults.standard.bool(forKey: SessionCapsRuntimeSupport.automaticSetupDisabledKey)
+    }
+
     private func prepareAutomaticCapsSelection(generation: UInt64) async throws {
         #if DEBUG
             if let prepare = testSessionCapsPreparation {
@@ -594,11 +605,7 @@ final class ServiceLifecycleCoordinator {
                 return
             }
         #endif
-        guard !TestEnvironment.isRunningTests,
-              SessionCapsRuntimeSupport.selectedKeyboardOnly(),
-              SessionCapsRuntimeSupport.validate(configPath: KeyPathConstants.Config.mainConfigPath,
-                                                 runtimeHost: .current(), requireSelection: false).managedCaps,
-              !UserDefaults.standard.bool(forKey: SessionCapsRuntimeSupport.automaticSetupDisabledKey) else { return }
+        guard capsSetupPicksKeyboard() else { return }
         let displaced = SessionCapsSelectionStore.shared.displaced?.data
         let hasCurrent = (try? SessionCapsRuntimeSupport.selectedDevice()) != nil
         // A current choice stands unless a disconnected one may come back.
@@ -698,7 +705,9 @@ final class ServiceLifecycleCoordinator {
     func isOnOrComingBack() async -> Bool {
         if await isInTransientRuntimeStartupWindow() { return true }
         guard sessionWantsRunning else { return false }
-        return comingBackFrom != nil || sessionLateSince != nil || Self.isRunning(currentSessionReport())
+        if comingBack == sessionIntentGeneration || Self.isRunning(currentSessionReport()) { return true }
+        // A late worker is stopped after this long, so an older mark says nothing about now.
+        return sessionLateSince.map { .now - $0 < Self.lateSessionGrace * 2 } ?? false
     }
 
     // MARK: - Runtime Status

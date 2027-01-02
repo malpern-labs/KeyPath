@@ -20871,6 +20871,9 @@
         }
       }
     },
+    "It couldn’t finish turning off remapping, so it’s still open and the update isn’t installed. Try quitting again." : {
+
+    },
     "It's part of KeyPath's %@ rules. Turn those off instead." : {
       "localizations" : {
         "ja" : {
@@ -22775,6 +22778,9 @@
           }
         }
       }
+    },
+    "KeyPath didn’t quit" : {
+
     },
     "KeyPath doesn’t know the Spaceman setting “shortcuts.%@”." : {
 

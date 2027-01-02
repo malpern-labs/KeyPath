@@ -165,6 +165,34 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
         }
     }
 
+    /// Without the check, a keyboard the rules no longer need restarted remapping every two seconds.
+    func testAReturnedKeyboardRestartsOnlyAStartThatWouldUseIt() async {
+        var reasons: [String] = []
+        coordinator.testSessionStart = { reasons.append($0); return true }
+        coordinator.testSessionStop = { true }
+        _ = await coordinator.startKanata()
+        coordinator.capsSetupPicksKeyboard = { false }
+        let unneeded = await coordinator.restartOntoReturnedKeyboard(generation: coordinator.sessionIntentGeneration)
+        XCTAssertFalse(unneeded, "keep watching")
+        XCTAssertEqual(reasons, ["Manual start"])
+        coordinator.capsSetupPicksKeyboard = { true }
+        let needed = await coordinator.restartOntoReturnedKeyboard(generation: coordinator.sessionIntentGeneration)
+        XCTAssertTrue(needed)
+        XCTAssertEqual(reasons, ["Manual start", "Caps Lock keyboard reconnected (restart)"])
+    }
+
+    func testAnOldSignOfRecoveryDoesNotKeepSetupClosed() async {
+        coordinator.testSessionStart = { _ in true }
+        _ = await coordinator.startKanata()
+        coordinator.sessionLateSince = .now
+        let late = await coordinator.isOnOrComingBack()
+        XCTAssertTrue(late)
+        coordinator.sessionLateSince = .now - .seconds(60)
+        coordinator.comingBack = coordinator.sessionIntentGeneration - 1
+        let old = await coordinator.isOnOrComingBack()
+        XCTAssertFalse(old, "a worker that is gone, or a start that was replaced")
+    }
+
     func testHealthyWorkerPendingCleanupCannotBeAdopted() async {
         coordinator.testSessionStart = nil
         coordinator.testSessionRunningReadiness = { true }
@@ -741,7 +769,7 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
             }
         )
         XCTAssertTrue(handled)
-        XCTAssertNil(coordinator.comingBackFrom)
+        XCTAssertNil(coordinator.comingBack)
         XCTAssertEqual(starts, stop || revoke ? 1 : 2)
         XCTAssertEqual(probes, stop ? 1 : 2)
     }

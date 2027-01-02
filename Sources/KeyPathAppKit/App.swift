@@ -204,6 +204,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             cleanupRefused: { cancel in
                 if cancel {
                     AppLogger.shared.error("⚠️ [AppDelegate] Update termination cancelled: keyboard cleanup could not be verified; windows and recovery evidence retained")
+                    RuleQuestionWindow.showFailure(
+                        String(localized: "It couldn’t finish turning off remapping, so it’s still open and the update isn’t installed. Try quitting again."),
+                        title: String(localized: "KeyPath didn’t quit")
+                    )
                 } else {
                     AppLogger.shared.error("⚠️ [AppDelegate] Keyboard cleanup could not be verified; ordinary Quit continues with recovery evidence retained")
                 }
@@ -976,7 +980,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 let stop = await Self.emergencyStop { await self.viewModel?.turnOff(reason: "Emergency stop hotkey") ?? false }
                 AppLogger.shared.log("🛑 [EmergencyStop] Remapping \(stop.worked ? "stopped" : "could not be stopped")")
                 self.viewModel?.emergencyStopWorked = stop.worked
-                UserNotificationService.shared.notifyConfigEvent(stop.title, body: stop.body, key: "emergency.stop.activated")
+                UserNotificationService.shared.notifyEmergencyStop(stop.title, body: stop.body)
 
                 if NSApp.isActive, !NSApp.isHidden {
                     self.showMainWindow()
