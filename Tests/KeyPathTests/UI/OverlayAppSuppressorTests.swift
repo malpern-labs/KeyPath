@@ -15,7 +15,7 @@ final class OverlayAppSuppressorTests: XCTestCase {
         controller.setOnboardingCompleted(true)
         controller.suppressForApp()
         controller.handleLauncherLayerActivated()
-        XCTAssertFalse(controller.isLauncherSessionActive)
+        XCTAssertNil(controller.launcherSession)
         XCTAssertFalse(controller.canAutoShow)
         XCTAssertFalse(controller.canShowOverlay(reason: "test"))
     }

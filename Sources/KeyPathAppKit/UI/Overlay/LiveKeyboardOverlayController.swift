@@ -125,9 +125,8 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
     let oneShotOverride = OneShotLayerOverrideState(
         timeoutDuration: LiveKeyboardOverlayController.oneShotTimeoutDuration
     )
-    var isLauncherSessionActive = false
-    var shouldRestoreAppHidden = false
-    var shouldRestoreOverlayHidden = false
+    var launcherSession: LauncherSession?
+    var appPresence = AppPresence.live
     /// Set while the keyboard fades out. It counts as hidden from the start of the fade.
     private var fadeOut: UUID?
 
@@ -257,6 +256,7 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
         observeHealthState()
         healthObserver?.refresh()
 
+        if userRequested { keepKeyboardAfterLauncher(showing: true) }
         stopFadingOut()
 
         // Create window if needed
@@ -348,6 +348,7 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
         set {
             // Any explicit show or hide makes the overlay the user's again.
             applyLayerRevealEffects(layerReveal.userTookControl())
+            keepKeyboardAfterLauncher(showing: newValue)
             if newValue {
                 guard canShowOverlay(reason: "visibility setter") else { return }
                 showWindow()
@@ -356,6 +357,13 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
             }
             defaults.set(newValue, forKey: DefaultsKey.isVisible)
         }
+    }
+
+    /// Turning the keyboard on or off while the launcher is open outlasts it.
+    private func keepKeyboardAfterLauncher(showing: Bool) {
+        launcherSession?.keyboardWasHidden = false
+        // Hiding KeyPath would take the keyboard with it.
+        if showing { launcherSession?.appWasHidden = false }
     }
 
     /// Preserve a user dismissal across app activation and foreground changes.
@@ -444,6 +452,7 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
     /// Show the overlay, restore its default size, and center it on screen.
     func showResetCentered() {
         guard canShowOverlay(reason: "reset centered show") else { return }
+        keepKeyboardAfterLauncher(showing: true)
         stopFadingOut()
 
         frameStore.clear()
@@ -534,6 +543,7 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
 
     func restore(after other: WindowInTheWay) {
         guard holds.end(other) else { return }
+        keepKeyboardAfterLauncher(showing: true)
         guard !isVisible else { return }
         showWindow()
         AppLogger.shared.log("🪟 [OverlayController] Restored overlay after window: \(other)")
@@ -546,8 +556,9 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
     /// Visible because the user opened it, not only because a layer is held.
     /// A held-layer reveal is temporary: restoring it later would leave the
     /// overlay open (and persisted open) after the layer is long released.
+    /// Nor is a keyboard the launcher is showing.
     var isVisibleByChoice: Bool {
-        isVisible && layerReveal.state != .revealed
+        isVisible && layerReveal.state != .revealed && launcherSession?.keyboardWasHidden != true
     }
 
     // MARK: - Window Management

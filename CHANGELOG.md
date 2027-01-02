@@ -31,6 +31,8 @@ Fixes for 1.8, and one menu item that never worked is gone.
 - **The on-screen keyboard comes back when the last window over it closes.** Opening a pack from
   the keyboard and then another from Settings could keep it hidden, and closing setup could show
   it over Settings.
+- **Looking at your launcher shortcuts leaves things as they were.** If the on-screen keyboard was
+  hidden, it hides again when you let go without choosing, and the app you were in comes back.
 - **Setup or a pack in the Dock comes back** when you open it again, instead of opening twice.
 
 ### Changed
