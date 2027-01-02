@@ -11,15 +11,27 @@ final class LabTrialScriptTests: XCTestCase {
             "settings-launch-at-login-toggle": "launch at login"
         ]
         for (step, name) in steps {
-            let (status, output, calls) = try runTrial(failing: step)
+            let (status, output, calls, history) = try runTrial(failing: step)
             XCTAssertNotEqual(status, 0, "\(step): \(output)")
             XCTAssertTrue(output.contains("FAILED: \(name)"), "\(step): \(output)")
             XCTAssertEqual(calls.filter { $0.hasPrefix("destroy") }, ["destroy cbx_0123456789ab"], "\(step): \(output)")
             XCTAssertTrue(output.contains("cleanup checked"), "\(step): \(output)")
+            XCTAssertTrue(history.contains("FAILED \(name)") && history.contains("commit aaaa"), "\(step): \(history)")
         }
     }
 
-    private func runTrial(failing step: String) throws -> (status: Int32, output: String, calls: [String]) {
+    /// Parallels refuses a call now and then. That is the lab's trouble; any other failure is the trial's answer.
+    func testOnlyTheKnownParallelsErrorIsTriedAgain() throws {
+        let refused = try runTrial(failing: "new.zip", firstKeys: "PrlJob_GetRetCode: Invalid argument. An invalid argument was passed.")
+        XCTAssertTrue(refused.output.contains("sending sequence 1 again"), refused.output)
+        XCTAssertTrue(refused.output.contains("FAILED: upgrade"), "it should have gone on to the next step: \(refused.output)")
+
+        let other = try runTrial(failing: "new.zip", firstKeys: "capture window is not focused")
+        XCTAssertFalse(other.output.contains("again"), other.output)
+        XCTAssertTrue(other.output.contains("FAILED: sending keys"), other.output)
+    }
+
+    private func runTrial(failing step: String, firstKeys error: String = "") throws -> (status: Int32, output: String, calls: [String], history: String) {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("trial-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: directory) }
         let tools = directory.appendingPathComponent("bin"), lease = directory.appendingPathComponent("leases/cbx_0123456789ab")
@@ -54,21 +66,25 @@ final class LabTrialScriptTests: XCTestCase {
             "--commit", String(repeating: "a", count: 40)
         ]
         process.environment = [
-            "PATH": "\(tools.path):/usr/bin:/bin", "HOME": directory.path, "FAKE": directory.path, "FAILING": step,
+            "PATH": "\(tools.path):/usr/bin:/bin", "HOME": directory.path, "FAKE": directory.path, "FAILING": step, "KEYS_ERROR": error,
             "KEYPATH_TRIAL_DIR": directory.appendingPathComponent("results").path,
             "KEYPATH_TRIAL_LAB": tools.appendingPathComponent("lab").path,
             "KEYPATH_TRIAL_LEASES": directory.appendingPathComponent("leases").path,
             // Sending keys is the lab's own script. Without it the trial could only fail there.
             "VM_LAB_RIG": tools.path
         ]
-        try write("#!/bin/bash\nfor n in 1 2 3; do echo \"down $n 0x0\"; done\n", to: tools.appendingPathComponent("capture-key-sequence.sh"))
+        try write(
+            "#!/bin/bash\nif [ -n \"$KEYS_ERROR\" ] && [ ! -e \"$FAKE/refused\" ]; then touch \"$FAKE/refused\"; echo \"$KEYS_ERROR\"; exit 1; fi\nfor n in 1 2 3; do echo \"down $n 0x0\"; done\n",
+            to: tools.appendingPathComponent("capture-key-sequence.sh")
+        )
         process.standardOutput = pipe
         process.standardError = pipe
         try process.run()
         let output = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
         process.waitUntilExit()
         let calls = try String(contentsOf: directory.appendingPathComponent("calls"), encoding: .utf8)
-        return (process.terminationStatus, output, calls.split(separator: "\n").map(String.init))
+        let history = (try? String(contentsOf: directory.appendingPathComponent("history.tsv"), encoding: .utf8)) ?? "no history"
+        return (process.terminationStatus, output, calls.split(separator: "\n").map(String.init), history)
     }
 
     private func write(_ text: String, to url: URL) throws {
