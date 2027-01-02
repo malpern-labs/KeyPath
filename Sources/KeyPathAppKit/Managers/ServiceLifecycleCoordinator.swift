@@ -201,14 +201,16 @@ final class ServiceLifecycleCoordinator {
         var testSessionCleanupWait: ((Duration) async -> Void)?
     #endif
 
-    /// Mutable flag shared with RuntimeCoordinator to track in-progress start attempts.
-    var isStartingKanata = false {
+    /// The old worker is being replaced, or a new one launched. Only a start sets it.
+    private(set) var isStartingKanata = false {
         didSet {
             if oldValue != isStartingKanata { publishCurrentRuntimeValidationState() }
         }
     }
 
     @ObservationIgnored private var remappingOnSince: Date?
+    /// The last worker whose end the supervisor has dealt with.
+    @ObservationIgnored var sessionEndSeen: String?
     /// The cleanup after a worker has failed often enough that it may never succeed. It still goes on.
     var sessionCleanupIsLate = false
 
@@ -753,7 +755,12 @@ final class ServiceLifecycleCoordinator {
         // cleanup that keeps failing: it goes on trying, but may never succeed.
         guard sessionWantsRunning, recoveryRefusalForStartup == nil else { return false }
         return isStartingKanata || bringingOn == sessionIntentGeneration
-            || (sessionCleanupTask != nil && !sessionCleanupIsLate)
+            || (sessionCleanupTask != nil && !sessionCleanupIsLate) || workerEndIsUnseen
+    }
+
+    /// The worker just ended, and the supervisor, which looks four times a second, is about to find out.
+    private var workerEndIsUnseen: Bool {
+        sessionSupervisionTask != nil && sessionApplication?.isTerminated == true && sessionNonce != sessionEndSeen
     }
 
     func whileBringingOn<Result>(_ generation: UInt64, _ work: () async -> Result) async -> Result {
