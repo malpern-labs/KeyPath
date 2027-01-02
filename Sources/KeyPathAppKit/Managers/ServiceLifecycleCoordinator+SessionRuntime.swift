@@ -1035,7 +1035,7 @@ extension ServiceLifecycleCoordinator {
                 break
             }
         }
-        let reason = String(localized: "Caps mapping could not be restored safely. Restart was refused; its recovery record was retained.")
+        let reason = String(localized: "KeyPath couldn’t put Caps Lock back to normal. Restart your Mac to fix it.")
         if sessionRecoveryRefusal != reason {
             sessionRecoveryRefusal = reason
             onError?(reason)

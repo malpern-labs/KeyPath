@@ -716,9 +716,9 @@ struct MainAppStateControllerBehaviorTests {
             #expect(permissionChecks == (duringHealth ? 1 : 0))
             #expect(controller.validationState?.hasCriticalIssues == true)
             #expect(controller.issues.count == 1)
-            #expect(controller.issues.first?.description.contains("recovery record was retained") == true)
+            #expect(controller.issues.first?.description.contains("Restart your Mac") == true)
             #expect(controller.issues.first?.autoFixAction == nil)
-            #expect(controller.issues.first?.userAction?.contains("Do not clear") == true)
+            #expect(controller.issues.first?.userAction?.contains("Restart your Mac") == true)
         }
     }
 
@@ -761,7 +761,7 @@ struct MainAppStateControllerBehaviorTests {
         defer { controller.resetStartupGateTestingState() }
         await controller.revalidate()
         #expect(controller.validationState?.hasCriticalIssues == true)
-        #expect(controller.issues.first?.description.contains("recovery record was retained") == true)
+        #expect(controller.issues.first?.description.contains("Restart your Mac") == true)
     }
 
     private func sessionPermissions(

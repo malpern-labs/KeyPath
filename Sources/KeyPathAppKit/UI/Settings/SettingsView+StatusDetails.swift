@@ -117,6 +117,7 @@ extension StatusSettingsTabView {
         guard let context = systemContext else { return String(localized: "Checking status…") }
         if !context.services.kanataRunning {
             if kanataManager.isStarting { return String(localized: "Starting…") }
+            if startIsRefused { return String(localized: "Remapping Can’t Start") }
             return kanataServiceStatus
         }
         if !(permissionSnapshot?.isSystemReady ?? false) {

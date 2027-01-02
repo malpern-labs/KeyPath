@@ -71,9 +71,15 @@ struct StatusSettingsTabView: View {
         !effectiveServiceRunning && (kanataManager.isTurnedOff || localServiceRunning == false)
     }
 
+    /// Setup can't change rules KeyPath refuses, or put Caps Lock back. This page says what to do.
+    var startIsRefused: Bool {
+        !isSystemHealthy && MainAppStateController.shared.serviceLifecycle?.knownStartRefusal != nil
+    }
+
     /// The wizard repairs installation and permissions. A paused Caps Lock
     /// rule needs keyboard selection instead.
     private func fixSystemIssues() {
+        if startIsRefused { return }
         if capsPausedIsOnlyIssue {
             showingCapsKeyboards = true
         } else {
@@ -108,6 +114,7 @@ struct StatusSettingsTabView: View {
                                     healthMark
                                 }
                                 .buttonStyle(.plain)
+                                .allowsHitTesting(!startIsRefused)
                                 .accessibilityIdentifier("status-system-health-button")
                                 .accessibilityLabel("System status: \(systemHealthMessage)")
                                 .accessibilityValue(!isIntentionallyDisabled && kanataManager.isPausedByMacOS
@@ -144,7 +151,7 @@ struct StatusSettingsTabView: View {
                         // Action button when there are problems. Suppressed when the
                         // user has intentionally turned the service off — nothing is
                         // broken, so there's nothing to fix.
-                        if !isSystemHealthy, overallHealthLevel != .checking, !isIntentionallyDisabled, !kanataManager.isPausedByMacOS {
+                        if !isSystemHealthy, overallHealthLevel != .checking, !isIntentionallyDisabled, !kanataManager.isPausedByMacOS, !startIsRefused {
                             Button(action: fixSystemIssues) {
                                 Label("Fix it", systemImage: "wand.and.stars")
                                     .font(.body.weight(.semibold))

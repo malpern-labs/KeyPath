@@ -415,11 +415,8 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
                     isVisible = true
                 } else {
                     // System not ready - launch wizard instead
-                    AppLogger.shared.log("⚠️ [OverlayController] Cannot show overlay - Kanata not running, launching wizard")
-                    Foundation.NotificationCenter.default.post(
-                        name: Foundation.Notification.Name.showWizard,
-                        object: nil
-                    )
+                    AppLogger.shared.log("⚠️ [OverlayController] Cannot show overlay - remapping isn't running")
+                    StoppedRemappingHelp.open(lifecycle: MainAppStateController.shared.serviceLifecycle)
                 }
             }
         }

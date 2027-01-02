@@ -340,7 +340,7 @@ final class ServiceLifecycleCoordinatorTests: KeyPathTestCase {
         XCTAssertFalse(grace)
         let status = await coordinator.currentRuntimeStatus()
         guard case let .failed(reason) = status else { return XCTFail("Recovery failure became stopped") }
-        XCTAssertTrue(reason.contains("recovery record was retained"))
+        XCTAssertTrue(reason.contains("Restart your Mac"))
         XCTAssertEqual(capturedErrors.compactMap { $0 }.last, reason)
         XCTAssertGreaterThanOrEqual(stateChangeCount, 2)
 

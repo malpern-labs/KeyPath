@@ -482,7 +482,7 @@ extension UpdateService {
             setUpdatePreparation?(false)
         }
         if !prepared, pendingInstallHandler === handler {
-            let reason = String(localized: "Update paused because keyboard cleanup could not be verified. Resolve the runtime issue in Settings, then choose Check for Updates to retry.")
+            let reason = String(localized: "KeyPath couldn’t put your keyboard back to normal, so the update is waiting. Restart your Mac, then choose Check for Updates.")
             preparationError = reason
             AppLogger.shared.error("⚠️ [UpdateService] \(reason)")
             UserNotificationService.shared.notifyConfigEvent(String(localized: "Update paused"), body: reason, key: "update.runtime-cleanup")

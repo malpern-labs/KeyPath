@@ -96,13 +96,38 @@ final class RuleQuestionWindow {
             }
         }
     }
+
+    private static var quitQuestion: Task<Void, Never>?
+
+    /// KeyPath has already stayed open, so nothing waits for the answer.
+    static func offerToQuitAnyway(present: @escaping Present = bringForward, quit: @escaping @MainActor () -> Void) {
+        quitQuestion?.cancel()
+        quitQuestion = Task {
+            let title = String(localized: "KeyPath couldn’t put your keyboard back to normal")
+            let quits = await ask(title: title, present: present) { answer in
+                RuleFailureView(
+                    title: title,
+                    message: String(localized: "If you quit now, Caps Lock may not work until you restart your Mac."),
+                    dismissTitle: String(localized: "Keep KeyPath Open"),
+                    onProceed: { answer(true) },
+                    onDismiss: { answer(false) }
+                )
+            }
+            if quits == true, !Task.isCancelled { quit() }
+        }
+    }
 }
 
 /// Says that a rule change didn't happen, and why.
 struct RuleFailureView: View {
     let title: String
     let message: String
+    var dismissTitle = String(localized: "OK")
+    /// Quits although it isn't safe. Nil when there is nothing to choose.
+    var onProceed: (() -> Void)?
     let onDismiss: () -> Void
+    @FocusState private var dismissIsFocused: Bool
+    @Environment(\.appearsActive) private var appearsActive
 
     var body: some View {
         VStack(spacing: 12) {
@@ -112,18 +137,40 @@ struct RuleFailureView: View {
                 .accessibilityHidden(true)
             Text(title)
                 .font(.headline)
+                .multilineTextAlignment(.center)
             Text(message)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
                 .accessibilityIdentifier("rule-failure-message")
-            Button("OK", action: onDismiss)
-                .keyboardShortcut(.defaultAction)
-                .controlSize(.large)
-                .accessibilityIdentifier("rule-failure-ok-button")
+            HStack {
+                if let onProceed {
+                    Button("Quit Anyway", action: onProceed)
+                        .accessibilityIdentifier("quit-anyway-button")
+                }
+                Button(dismissTitle, action: onDismiss)
+                    .keyboardShortcut(.defaultAction)
+                    .focused($dismissIsFocused)
+                    .accessibilityIdentifier("rule-failure-ok-button")
+            }
+            .controlSize(.large)
+            .background {
+                // A button has one shortcut, and Return is taken.
+                Button("", action: onDismiss)
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier("rule-failure-escape-button")
+                    .opacity(0)
+                    .accessibilityHidden(true)
+                    .focusable(false)
+            }
         }
         .padding(24)
         .frame(width: 360)
+        // With keyboard navigation on, Space presses the focused button, and the first one would get it.
+        // `defaultFocus` does nothing in this window.
+        .onChange(of: appearsActive, initial: true) {
+            if appearsActive { dismissIsFocused = true }
+        }
     }
 }
