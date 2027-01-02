@@ -4,82 +4,50 @@ import KeyPathCore
 public struct RulesFacade: Sendable {
     private let store: CustomRulesStore
     private let admission: (gate: ConfigurationOperationGate, permit: ConfigurationOperationGate.Permit)?
-    /// Loads the rule collections the generated config will be built from.
-    ///
-    /// Only the CLI-operation path supplies this. A custom rule can collide with a
-    /// key an *enabled collection* already claims (its mappings, or its momentary
-    /// layer activator), and `ConfigurationService.generateConfiguration` refuses to
-    /// generate at all in that case. Without this loader `addRule` only sees other
-    /// custom rules, so it happily persists a rule that every later `apply` will
-    /// reject — the rule is reported as created, never takes effect, and poisons
-    /// the store until it is removed by hand.
-    private let collectionLoader: (@Sendable () async throws -> [RuleCollection])?
-    /// Reads the saved Leader, which claims its key even when no collection does.
-    private let currentLeader: (@Sendable () async -> LeaderKeyPreference)?
+    /// The check before every save. It also reads the collections that a rule must fit beside.
+    private let check: RuleSetCheck
 
     public init() {
         store = .shared
         admission = nil
-        collectionLoader = nil
-        currentLeader = nil
+        check = RuleSetCheck(directory: URL(fileURLWithPath: KeyPathConstants.Config.directory))
     }
 
     package init(
-        configDirectory: URL, gate: ConfigurationOperationGate, permit: ConfigurationOperationGate.Permit,
-        currentLeader: @escaping @Sendable () async -> LeaderKeyPreference
+        configDirectory: URL, gate: ConfigurationOperationGate, permit: ConfigurationOperationGate.Permit, check: RuleSetCheck
     ) {
         store = CustomRulesStore(fileURL: configDirectory.appendingPathComponent("CustomRules.json"))
         admission = (gate, permit)
-        let collectionStore = RuleCollectionStore(
-            fileURL: configDirectory.appendingPathComponent("RuleCollections.json")
-        )
-        // Refuse an unreadable file rather than check against the defaults.
-        collectionLoader = { try await collectionStore.loadCollectionsForEditing() }
-        self.currentLeader = currentLeader
+        self.check = check
     }
 
-    package init(store: CustomRulesStore) {
+    package init(store: CustomRulesStore, check: RuleSetCheck) {
         self.store = store
         admission = nil
-        collectionLoader = nil
-        currentLeader = nil
-    }
-
-    package init(store: CustomRulesStore, collectionLoader: @escaping @Sendable () async -> [RuleCollection]) {
-        self.store = store
-        admission = nil
-        self.collectionLoader = collectionLoader
-        currentLeader = nil
+        self.check = check
     }
 
     /// Refuse a rule that would stop the config from generating when saved beside
     /// `others`. Problems already present without it are ignored, so a store that
     /// is already in a bad state does not block an unrelated rule.
     private func requireGeneratable(_ rule: CustomRule, beside others: [CustomRule]) async throws {
-        guard let collectionLoader else { return }
-        let loaded = try await collectionLoader()
-        let current = await currentLeader?()
-        let (reconciled, change) = current.map {
-            LeaderKeyPreference.reconciledForGeneration(loaded, current: $0)
-        } ?? (loaded, nil)
-        // Apply uses the reconciled collections, but does not save them. The app's
-        // next save uses the file, so the rule must fit both.
+        let (variants, leader) = try await check.generationInputs(check.collections())
         let keymaps = await AppKeymapStore(
             fileURL: store.persistenceURL.deletingLastPathComponent().appendingPathComponent("AppKeymaps.json")
         )
         // An unreadable app keymaps file stops generation by itself. It must not
         // hide a problem with this rule, so check what can be checked.
         let appKeys = await ConfigurationService.appSpecificKeys(in: (try? keymaps.loadForMutation()) ?? [])
-        for collections in [reconciled, loaded] {
+        for collections in variants {
             try Self.requireGeneratable(
-                rule, beside: others, collections: collections, leader: change ?? current, appSpecificKeys: appKeys
+                rule, beside: others, collections: collections, leader: leader, appSpecificKeys: appKeys
             )
         }
     }
 
     private static func requireGeneratable(
         _ rule: CustomRule, beside others: [CustomRule], collections: [RuleCollection],
-        leader: LeaderKeyPreference?, appSpecificKeys: AppSpecificKeys
+        leader: LeaderKeyPreference, appSpecificKeys: AppSpecificKeys
     ) throws {
         func conflicts(_ rules: [CustomRule]) -> [KeyPathError.MappingConflictInfo] {
             // Custom rules first, exactly as generateConfiguration orders them.
@@ -92,7 +60,6 @@ public struct RulesFacade: Sendable {
         guard added.isEmpty else {
             throw CLICollectionConflictError(input: rule.input, conflicts: added, ruleName: rule.displayTitle)
         }
-        guard let leader else { return }
         // The menu is filled only while its app runs. The rule must work either way.
         for menu in [nil, WindowManagerMenu.anyApp] {
             try requireSequences(
@@ -169,21 +136,22 @@ public struct RulesFacade: Sendable {
             && current.holdActionString == wanted.holdActionString && current.tapTimeout == wanted.tapTimeout
     }
 
-    /// A checked change to the custom rules. Only `edit` below can make one, and
-    /// the store's `commit` accepts nothing else, so commands cannot save another way.
+    /// A checked change to the custom rules. Only `edit` below can make one, from rules
+    /// that `RuleSetCheck` accepted, and the store's `commit` accepts nothing else, so
+    /// commands cannot save another way.
     struct CheckedEdit: Sendable {
         let rules: [CustomRule]
         /// The file the change was checked against, or nil if there was none.
         let original: Data?
 
-        fileprivate init(rules: [CustomRule], original: Data?) {
-            self.rules = rules
+        fileprivate init(_ accepted: AcceptedRuleSet, original: Data?) {
+            rules = accepted.rules.customRules
             self.original = original
         }
     }
 
     /// Every command that changes custom rules goes through here: one permit, one
-    /// read, one save. If `plan` throws, nothing is saved.
+    /// read, one check, one save. If `plan` throws, nothing is saved.
     private func edit<Result: Sendable>(
         dryRun: Bool = false, _ plan: @Sendable (inout [CustomRule]) async throws -> Result
     ) async throws -> Result {
@@ -194,8 +162,9 @@ public struct RulesFacade: Sendable {
             let (saved, original) = try await store.snapshotForEditing()
             var rules = saved
             let result = try await plan(&rules)
-            if !dryRun, rules != saved {
-                try await store.commit(CheckedEdit(rules: rules, original: original))
+            if rules != saved {
+                let accepted = try await check.accept(customRules: rules, replacing: saved)
+                if !dryRun { try await store.commit(CheckedEdit(accepted, original: original)) }
             }
             return result
         }
@@ -315,8 +284,8 @@ public struct RulesFacade: Sendable {
     }
 
     /// Removes the rule that `showRule` returns, and any other rule for the key on that layer.
-    public func removeRemap(input: String, layer: String? = nil) async throws -> RuleChange? {
-        try await edit { rules in
+    public func removeRemap(input: String, layer: String? = nil, dryRun: Bool = false) async throws -> RuleChange? {
+        try await edit(dryRun: dryRun) { rules in
             let book = RuleBook(rules)
             guard let shown = book.rule(for: input, layer: layer.map(Self.parseLayer)) else { return nil }
             rules = book.removing(input, on: shown.targetLayer)

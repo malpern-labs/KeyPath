@@ -9,7 +9,7 @@ package actor RuleCollectionStore {
 
     private let encoder: JSONEncoder
     private let decoder: JSONDecoder
-    private let fileURL: URL
+    package nonisolated let fileURL: URL
     private let fileManager: FileManager
     private let catalog: RuleCollectionCatalog
 

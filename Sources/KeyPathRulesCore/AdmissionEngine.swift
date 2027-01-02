@@ -83,7 +83,8 @@ package enum AdmissionEngine {
         -> [AdmissionVerdict]
     {
         let rules = state.customRules.filter(\.isEnabled)
-        let enabled = state.collections.filter(\.isEnabled)
+        // What generation leaves out can't clash with anything.
+        let enabled = ConfigurationService.globalCollections(state.collections).filter(\.isEnabled)
         let owners: [(subject: AdmissionSubject, collection: RuleCollection)] =
             enabled.map { (.collection($0.id), $0) } + rules.map { (.customRule($0.id), $0.asRuleCollection()) }
 

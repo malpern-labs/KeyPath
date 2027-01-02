@@ -55,18 +55,11 @@ struct ImportKarabiner: AsyncParsableCommand, PreviewsChanges, Sendable {
             throw cliError.code.exitCode
         }
 
-        if globals.dryRun {
-            CLIOutput.write(importResult, context: ctx) {
-                formatDryRunOutput(importResult)
-            }
-            return
-        }
-
         let command = self
-        try await CLIConfigurationOperation.edit { try await command.save(importResult, operation: $0) }
+        try await CLIConfigurationOperation.edit(dryRun: globals.dryRun) { try await command.save(importResult, operation: $0) }
     }
 
-    private func save(_ converted: CLIKarabinerImportResult, operation: CLIConfigurationOperation) async throws {
+    func save(_ converted: CLIKarabinerImportResult, operation: CLIConfigurationOperation) async throws {
         let ctx = globals.outputContext
         let facade = operation.collections
         var importResult = converted
@@ -88,6 +81,15 @@ struct ImportKarabiner: AsyncParsableCommand, PreviewsChanges, Sendable {
                 CLIOutput.writeError(cliError, context: ctx)
                 throw CLIExitCode.conflict.exitCode
             }
+        }
+
+        // Check the collections too before anything is written, because app rules are saved first.
+        _ = try await facade.importCollections(importResult.collections, onConflict: conflictStrategy, dryRun: true)
+        if globals.dryRun {
+            CLIOutput.write(importResult, context: ctx) {
+                formatDryRunOutput(importResult)
+            }
+            return
         }
 
         // App rules are saved and applied together, so they need --apply. They go

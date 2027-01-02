@@ -271,7 +271,9 @@ public struct ConfigFacade: Sendable {
             try? FileManager.default.removeItem(at: tempDirectory)
         }
         let service = await MainActor.run { ConfigurationService(configDirectory: tempDirectory.path) }
-        let validation = await service.validateConfiguration(content)
+        let validation = try await service.validateConfiguration(
+            RuleSetCheck.includingAppRules(content, from: URL(fileURLWithPath: configDirectory))
+        )
         guard validation.isValid else {
             throw KeyPathError.configuration(.validationFailed(errors: validation.errors))
         }

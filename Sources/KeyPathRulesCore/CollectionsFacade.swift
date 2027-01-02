@@ -5,34 +5,42 @@ public struct CollectionsFacade: Sendable {
     private let store: RuleCollectionStore
     private let admission: (gate: ConfigurationOperationGate, permit: ConfigurationOperationGate.Permit)?
 
+    /// The check before every save.
+    private let check: RuleSetCheck
+
     public init() {
         store = .shared
         admission = nil
+        check = RuleSetCheck(directory: URL(fileURLWithPath: KeyPathConstants.Config.directory))
     }
 
     package init(
         configDirectory: URL,
         gate: ConfigurationOperationGate,
-        permit: ConfigurationOperationGate.Permit
+        permit: ConfigurationOperationGate.Permit,
+        check: RuleSetCheck
     ) {
         store = RuleCollectionStore(fileURL: configDirectory.appendingPathComponent("RuleCollections.json"))
         admission = (gate, permit)
+        self.check = check
     }
 
-    package init(store: RuleCollectionStore) {
+    package init(store: RuleCollectionStore, check: RuleSetCheck) {
         self.store = store
         admission = nil
+        self.check = check
     }
 
-    /// A checked change to the saved collections. Only `edit` below can make one, and
-    /// the store's `commit` accepts nothing else, so commands cannot save another way.
+    /// A checked change to the saved collections. Only `edit` below can make one, from
+    /// collections that `RuleSetCheck` accepted, and the store's `commit` accepts nothing
+    /// else, so commands cannot save another way.
     struct CheckedEdit: Sendable {
         let collections: [RuleCollection]
         /// The file the change was made from, or nil if there was none.
         let original: Data?
 
-        fileprivate init(collections: [RuleCollection], original: Data?) {
-            self.collections = collections
+        fileprivate init(_ accepted: AcceptedRuleSet, original: Data?) {
+            collections = accepted.rules.collections
             self.original = original
         }
     }
@@ -45,20 +53,22 @@ public struct CollectionsFacade: Sendable {
     }
 
     /// Every method here that changes collections or layers goes through this: one permit,
-    /// one read, one save. Turning a collection on or off, or deleting it, is in `PacksFacade`, which also knows packs and layers. If `plan` throws, nothing is saved.
+    /// one read, one check, one save. Turning a collection on or off, or deleting it, is in `PacksFacade`, which also knows packs and layers. If `plan` throws, nothing is saved.
     private func edit<Result: Sendable>(
-        _ plan: @Sendable (inout [RuleCollection]) async throws -> EditOutcome<Result>
+        dryRun: Bool = false, _ plan: @Sendable (inout [RuleCollection]) async throws -> EditOutcome<Result>
     ) async throws -> Result {
         let directory = await store.persistenceURL.deletingLastPathComponent()
         let gate = admission?.gate ?? ConfigurationOperationGate(configurationDirectory: directory)
         return try await gate.withOperation(using: admission?.permit) { _ in
             try RecoverableRuleWrite.requireNothingInterrupted(in: directory)
-            var (collections, original) = try await store.snapshotForEditing()
+            let (saved, original) = try await store.snapshotForEditing()
+            var collections = saved
             switch try await plan(&collections) {
             case let .leave(result):
                 return result
             case let .save(result):
-                try await store.commit(CheckedEdit(collections: collections, original: original))
+                let accepted = try await check.accept(collections: collections, replacing: saved)
+                if !dryRun { try await store.commit(CheckedEdit(accepted, original: original)) }
                 return result
             }
         }
@@ -78,8 +88,10 @@ public struct CollectionsFacade: Sendable {
         try await store.showCollectionDetail(nameOrId: nameOrId)
     }
 
-    public func createCollection(name: String, category: String?, summary: String?) async throws -> CLIRuleCollection {
-        try await edit { collections in
+    public func createCollection(
+        name: String, category: String?, summary: String?, dryRun: Bool = false
+    ) async throws -> CLIRuleCollection {
+        try await edit(dryRun: dryRun) { collections in
             let cat: RuleCollectionCategory = if let category {
                 RuleCollectionCategory(rawValue: category) ?? .custom
             } else {
@@ -166,16 +178,18 @@ public struct CollectionsFacade: Sendable {
         return collections.map { CLIExportedCollection(from: $0) }
     }
 
-    public func importCollection(_ exported: CLIExportedCollection, onConflict: CLIConflictStrategy = .fail) async throws -> CLIRuleCollection {
-        try await importCollections([exported], onConflict: onConflict)[0]
+    public func importCollection(
+        _ exported: CLIExportedCollection, onConflict: CLIConflictStrategy = .fail, dryRun: Bool = false
+    ) async throws -> CLIRuleCollection {
+        try await importCollections([exported], onConflict: onConflict, dryRun: dryRun)[0]
     }
 
     /// Imports every collection in one save. If one is refused, none are imported.
     public func importCollections(
-        _ batch: [CLIExportedCollection], onConflict: CLIConflictStrategy = .fail
+        _ batch: [CLIExportedCollection], onConflict: CLIConflictStrategy = .fail, dryRun: Bool = false
     ) async throws -> [CLIRuleCollection] {
         guard !batch.isEmpty else { return [] }
-        return try await edit { collections in
+        return try await edit(dryRun: dryRun) { collections in
             var results: [CLIRuleCollection] = []
             var changed = false
             for exported in batch {
@@ -194,7 +208,7 @@ public struct CollectionsFacade: Sendable {
                         collections.remove(at: existingIndex)
                     }
                 }
-                let collection = exported.toRuleCollection()
+                let collection = try exported.toRuleCollection()
                 collections.append(collection)
                 results.append(CLIRuleCollection(from: collection))
                 changed = true
@@ -348,6 +362,8 @@ public struct PackManagedCollectionError: Error, CustomStringConvertible {
 
 // MARK: - Export/Import Types
 
+/// Holds everything a collection stores except its identity and its owner.
+/// Fields added after the first release are optional, so old files still import.
 public struct CLIExportedCollection: Codable, Sendable {
     public let name: String
     public let summary: String
@@ -356,6 +372,13 @@ public struct CLIExportedCollection: Codable, Sendable {
     public let targetLayer: String
     public let configuration: RuleCollectionConfiguration?
     public let mappings: [CLIExportedMapping]
+    public let icon: String?
+    public let tags: [String]?
+    public let momentaryActivator: MomentaryActivator?
+    public let activationHint: String?
+    public let windowKeyConvention: WindowKeyConvention?
+    public let windowSnappingActivationMode: WindowSnappingActivationMode?
+    public let functionKeyMode: FunctionKeyMode?
 
     public init(from collection: RuleCollection) {
         name = collection.name
@@ -365,23 +388,32 @@ public struct CLIExportedCollection: Codable, Sendable {
         targetLayer = collection.targetLayer.kanataName
         configuration = collection.configuration
         mappings = collection.mappings.map { CLIExportedMapping(from: $0) }
+        icon = collection.icon
+        tags = collection.tags
+        momentaryActivator = collection.momentaryActivator
+        activationHint = collection.activationHint
+        windowKeyConvention = collection.windowKeyConvention
+        windowSnappingActivationMode = collection.windowSnappingActivationMode
+        functionKeyMode = collection.functionKeyMode
     }
 
-    public func toRuleCollection() -> RuleCollection {
-        let cat = RuleCollectionCategory(rawValue: category) ?? .custom
-        let layer: RuleCollectionLayer = switch targetLayer {
-        case "base": .base
-        case "nav": .navigation
-        default: .custom(targetLayer)
-        }
-        return RuleCollection(
+    /// Refuses a layer name that the configuration can't hold.
+    public func toRuleCollection() throws -> RuleCollection {
+        try RuleCollection(
             name: name,
             summary: summary,
-            category: cat,
+            category: RuleCollectionCategory(rawValue: category) ?? .custom,
             mappings: mappings.map { $0.toKeyMapping() },
             isEnabled: isEnabled,
-            targetLayer: layer,
-            configuration: configuration ?? .list
+            icon: icon,
+            tags: tags ?? [],
+            targetLayer: RulesFacade.parseLayer(LayerEdit.checkedName(targetLayer)),
+            momentaryActivator: momentaryActivator,
+            activationHint: activationHint,
+            configuration: configuration ?? .list,
+            windowKeyConvention: windowKeyConvention,
+            windowSnappingActivationMode: windowSnappingActivationMode,
+            functionKeyMode: functionKeyMode
         )
     }
 }
@@ -391,16 +423,29 @@ public struct CLIExportedMapping: Codable, Sendable {
     public let action: KeyAction
     public let shiftedOutput: String?
     public let behavior: MappingBehavior?
+    public let ctrlOutput: String?
+    public let description: String?
+    public let sectionBreak: Bool?
+    public let sectionLabel: String?
+    public let deviceOverrides: [DeviceKeyOverride]?
 
     public init(from mapping: KeyMapping) {
         input = mapping.input
         action = mapping.action
         shiftedOutput = mapping.shiftedOutput
         behavior = mapping.behavior
+        ctrlOutput = mapping.ctrlOutput
+        description = mapping.description
+        sectionBreak = mapping.sectionBreak ? true : nil
+        sectionLabel = mapping.sectionLabel
+        deviceOverrides = mapping.deviceOverrides
     }
 
     public func toKeyMapping() -> KeyMapping {
-        KeyMapping(input: input, action: action, shiftedOutput: shiftedOutput, behavior: behavior)
+        KeyMapping(
+            input: input, action: action, shiftedOutput: shiftedOutput, ctrlOutput: ctrlOutput, description: description,
+            sectionBreak: sectionBreak ?? false, sectionLabel: sectionLabel, behavior: behavior, deviceOverrides: deviceOverrides
+        )
     }
 }
 

@@ -192,7 +192,7 @@ final class CLIExportImportTests: XCTestCase {
         let encoder = JSONEncoder()
         let data = try encoder.encode(exported)
         let decoded = try JSONDecoder().decode(CLIExportedCollection.self, from: data)
-        let restored = decoded.toRuleCollection()
+        let restored = try decoded.toRuleCollection()
 
         guard case let .homeRowMods(restoredConfig) = restored.configuration else {
             XCTFail("Expected Home Row Mods configuration after round trip")
@@ -223,7 +223,7 @@ final class CLIExportImportTests: XCTestCase {
         let exported = CLIExportedCollection(from: collection)
         let data = try JSONEncoder().encode(exported)
         let decoded = try JSONDecoder().decode(CLIExportedCollection.self, from: data)
-        let restored = decoded.toRuleCollection()
+        let restored = try decoded.toRuleCollection()
 
         guard case let .sequences(restoredConfig) = restored.configuration else {
             XCTFail("Expected Sequences configuration after round trip")

@@ -9,7 +9,7 @@ import KeyPathRulesCore
 final class CLIConfigurationOperationTests: KeyPathTestCase {
     func testCommandComposesSourceEditsAndPreviewUnderOneOwner() async throws {
         try await withDirectory { directory in
-            try await CLIConfigurationOperation.run(configDirectory: directory.path) { operation in
+            try await CLIConfigurationOperation.run(configDirectory: directory.path, engine: StandInEngine.answer) { operation in
                 _ = try await operation.rules.addSimpleRemap(input: "f13", output: "f14")
                 _ = try await operation.rules.addSimpleRemap(input: "f15", output: "f16")
                 _ = try await operation.collections.createCollection(name: "Command test", category: "custom", summary: nil)
@@ -44,13 +44,13 @@ final class CLIConfigurationOperationTests: KeyPathTestCase {
 
             // Without recovery the save is refused.
             do {
-                try await CLIConfigurationOperation.run(configDirectory: directory.path) {
+                try await CLIConfigurationOperation.run(configDirectory: directory.path, engine: StandInEngine.answer) {
                     _ = try await $0.collections.createLayer(name: "too_early")
                 }
                 XCTFail("Saved over an interrupted save")
             } catch is InterruptedSaveError {}
             do {
-                try await CLIConfigurationOperation.run(configDirectory: directory.path) {
+                try await CLIConfigurationOperation.run(configDirectory: directory.path, engine: StandInEngine.answer) {
                     _ = try await $0.rules.addSimpleRemap(input: "f13", output: "f14")
                 }
                 XCTFail("Saved over an interrupted save")
@@ -59,7 +59,7 @@ final class CLIConfigurationOperationTests: KeyPathTestCase {
 
             let suite = "cli-operation-\(UUID().uuidString)"
             defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
-            try await CLIConfigurationOperation.edit(configDirectory: directory.path, config: {
+            try await CLIConfigurationOperation.edit(configDirectory: directory.path, engine: StandInEngine.answer, config: {
                 ConfigFacade(configDirectory: directory.path, ruleCollectionLoader: { [] }, customRuleLoader: { [] },
                              preferenceDefaults: UserDefaults(suiteName: suite), reloadHandler: { true }, operation: $0)
             }) {
@@ -77,7 +77,7 @@ final class CLIConfigurationOperationTests: KeyPathTestCase {
             let metadata = directory.appendingPathComponent("DeviceSelection.json")
             let malformed = Data("invalid device selection".utf8)
             try malformed.write(to: metadata)
-            try await CLIConfigurationOperation.run(configDirectory: directory.path) { operation in
+            try await CLIConfigurationOperation.run(configDirectory: directory.path, engine: StandInEngine.answer) { operation in
                 do {
                     _ = try await operation.config.applyConfiguration(dryRun: true)
                     XCTFail("Preview should refuse the unreadable device selection in its own directory")
@@ -89,7 +89,7 @@ final class CLIConfigurationOperationTests: KeyPathTestCase {
 
     func testEscapedCommandCannotWriteOrApplyAfterOwnershipEnds() async throws {
         try await withDirectory { directory in
-            let escaped = try await CLIConfigurationOperation.run(configDirectory: directory.path) { $0 }
+            let escaped = try await CLIConfigurationOperation.run(configDirectory: directory.path, engine: StandInEngine.answer) { $0 }
             do {
                 _ = try await escaped.rules.addSimpleRemap(input: "f13", output: "f14")
                 XCTFail("Expired command wrote rules")
@@ -114,7 +114,7 @@ final class CLIConfigurationOperationTests: KeyPathTestCase {
             let phase = Phase()
             var resume: CheckedContinuation<Void, Never>?
             let command = Task { @MainActor in
-                try await CLIConfigurationOperation.run(configDirectory: directory.path) { @MainActor operation in
+                try await CLIConfigurationOperation.run(configDirectory: directory.path, engine: StandInEngine.answer) { @MainActor operation in
                     _ = try await operation.rules.addSimpleRemap(input: "f13", output: "f14")
                     await withCheckedContinuation { continuation in
                         resume = continuation
@@ -163,7 +163,7 @@ final class CLIConfigurationOperationTests: KeyPathTestCase {
             let metadata = directory.appendingPathComponent("installed-packs.json")
             let malformed = Data("invalid metadata".utf8)
             try malformed.write(to: metadata)
-            try await CLIConfigurationOperation.run(configDirectory: directory.path) { operation in
+            try await CLIConfigurationOperation.run(configDirectory: directory.path, engine: StandInEngine.answer) { operation in
                 do {
                     _ = try await operation.packs.installPack(nameOrId: "chord-groups")
                     XCTFail("Unreadable metadata must stop installation")

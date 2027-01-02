@@ -138,7 +138,8 @@ final class CLIRuleCollectionConflictTests: XCTestCase {
             )
             try await body(
                 RulesFacade(
-                    configDirectory: directory, gate: gate, permit: permit, currentLeader: { leader }
+                    configDirectory: directory, gate: gate, permit: permit,
+                    check: RuleSetCheck(directory: directory, service: { service }, leader: { leader }, engine: StandInEngine.answer)
                 ), config
             )
         }
