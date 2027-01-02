@@ -752,18 +752,115 @@ final class TCPClientRobustnessTests: XCTestCase {
     }
 
     /// A request still connecting ignored being cancelled, and everyone behind it waited.
+    /// Network loses about 1 in 100 cancellations that land as a connection starts, so this makes many.
     func testCancellingARequestThatIsStillConnectingGivesItsTurnUp() async throws {
+        let port = try portNobodyListensOn()
+        let ended = expectation(description: "every cancelled request ended")
+        ended.expectedFulfillmentCount = 400
+        for _ in 0 ..< 400 {
+            Task {
+                let client = KanataTCPClient(port: port, timeout: 30)
+                let request = Task { try await client.requestLayerNames() }
+                while await client.connection == nil {
+                    await Task.yield()
+                }
+                request.cancel()
+                _ = await request.result
+                let sending = await client.isSending
+                XCTAssertFalse(sending)
+                ended.fulfill()
+            }
+        }
+        await fulfillment(of: [ended], timeout: 20)
+    }
+
+    /// Network reports nothing about a connection that was never started.
+    private static func silentConnection() -> NWConnection {
+        NWConnection(host: "127.0.0.1", port: 9, using: .tcp)
+    }
+
+    /// Runs `wait`, ends it with `end` and returns the error, or fails if it goes on waiting.
+    private func errorEnding(
+        _ wait: @escaping @Sendable () async throws -> Void,
+        by end: @escaping @Sendable (Task<Error?, Never>) async -> Void = { _ in }, line: UInt = #line
+    ) async -> Error? {
+        let ended = expectation(description: "the wait ended")
+        let task = Task { () -> Error? in
+            defer { ended.fulfill() }
+            do { try await wait() } catch { return error }
+            return nil
+        }
+        await end(task)
+        guard await XCTWaiter().fulfillment(of: [ended], timeout: 10) == .completed else {
+            XCTFail("It waits for Network for good", line: line)
+            return nil
+        }
+        return await task.value
+    }
+
+    func testWaitsEndWhenNetworkSaysNothing() async throws {
         let client = try KanataTCPClient(port: portNobodyListensOn(), timeout: 30)
-        let started = ContinuousClock.now
-        let request = Task { try await client.requestLayerNames() }
-        while await client.connection == nil {
+        let cancelled = await errorEnding {
+            _ = try await ConnectionAttempt(Self.silentConnection()).ready(within: 30)
+        } by: {
+            $0.cancel()
+        }
+        XCTAssertTrue(cancelled is CancellationError)
+        let late = await errorEnding { _ = try await ConnectionAttempt(Self.silentConnection()).ready(within: 0.05) }
+        guard case .communication(.timeout)? = late as? KeyPathError else { return XCTFail("Not a time limit: \(String(describing: late))") }
+
+        let sending = await errorEnding {
+            _ = try await client.sendAndReceive(on: Self.silentConnection(), data: Data("{}\n".utf8))
+        } by: {
+            $0.cancel()
+        }
+        XCTAssertTrue(sending is CancellationError)
+        let sendingLate = await errorEnding {
+            _ = try await client.firstResponse(to: Data("{}\n".utf8), on: Self.silentConnection(), within: 0.05)
+        }
+        XCTAssertNotNil(sendingLate)
+    }
+
+    func testClosingEndsAConnectionNetworkSaysNothingAbout() async throws {
+        let client = try KanataTCPClient(port: portNobodyListensOn(), timeout: 30)
+        let attempt = ConnectionAttempt(Self.silentConnection())
+        await client.pretendToBeMaking(attempt)
+        let error = await errorEnding {
+            _ = try await attempt.ready(within: 30)
+        } by: {
+            _ in await client.cancelInflightAndCloseConnection()
+        }
+        XCTAssertNotNil(error)
+    }
+
+    func testAClientThatIsDroppedClosesItsConnection() async throws {
+        let engine = try QuietEngine()
+        defer { engine.stop() }
+        weak var connection: NWConnection?
+        do {
+            let client = KanataTCPClient(port: engine.port, timeout: 20)
+            _ = try await client.requestLayerNames()
+            connection = await client.connection
+            XCTAssertNotNil(connection)
+        }
+        let limit = ContinuousClock.now + .seconds(10)
+        while connection != nil, limit > .now {
             await Task.yield()
         }
-        request.cancel()
-        _ = await request.result
-        XCTAssertLessThan(started.duration(to: .now), .seconds(10))
-        let sending = await client.isSending
-        XCTAssertFalse(sending)
+        XCTAssertNil(connection, "nobody could close it any more")
+        while !engine.sawClientLeave, limit > .now {
+            await Task.yield()
+        }
+        XCTAssertTrue(engine.sawClientLeave)
+    }
+
+    func testANewConnectionReadsNothingLeftFromTheLast() async throws {
+        let engine = try QuietEngine()
+        defer { engine.stop() }
+        let client = KanataTCPClient(port: engine.port, timeout: 20)
+        await client.leaveBehind(Data("{\"CurrentLayerName\":{\"name\":\"old\"}}\n".utf8))
+        let name = try await client.requestCurrentLayerName()
+        XCTAssertEqual(name, "base")
     }
 
     func testConnectingCountsTowardsARequestsLimit() async throws {
@@ -803,6 +900,11 @@ final class TCPClientRobustnessTests: XCTestCase {
             lock.withLock { lines }
         }
 
+        private var clientLeft = false
+        var sawClientLeave: Bool {
+            lock.withLock { clientLeft }
+        }
+
         init(answers: Int = .max, losesKeyAfterFirstAnswer: Bool = false, reloadTakes: TimeInterval = 0) throws {
             self.reloadTakes = reloadTakes
             losesKey = losesKeyAfterFirstAnswer
@@ -840,6 +942,7 @@ final class TCPClientRobustnessTests: XCTestCase {
 
         private func read(_ connection: NWConnection) {
             connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, done, error in
+                if done || error != nil { self?.lock.withLock { self?.clientLeft = true } }
                 guard let self, let data, error == nil else { return }
                 let new = String(decoding: data, as: UTF8.self).split(separator: "\n").map(String.init)
                 lock.withLock { self.lines += new }
@@ -946,5 +1049,16 @@ final class TCPClientRobustnessTests: XCTestCase {
         let result = try JSONDecoder().decode(KanataTCPClient.TcpLayerNames.self, from: data)
         XCTAssertTrue(result.names.isEmpty)
         XCTAssertNil(result.request_id)
+    }
+}
+
+private extension KanataTCPClient {
+    func leaveBehind(_ data: Data) {
+        readBuffer = data
+    }
+
+    func pretendToBeMaking(_ attempt: ConnectionAttempt) {
+        connection = attempt.connection
+        connecting = attempt
     }
 }
