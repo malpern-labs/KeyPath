@@ -16113,32 +16113,12 @@
         }
       }
     },
-    "Failed to disable KindaVim" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "KindaVimを無効にできませんでした"
-          }
-        }
-      }
-    },
     "Failed to enable event tap" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "イベントタップを有効にできませんでした"
-          }
-        }
-      }
-    },
-    "Failed to enable KindaVim" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "KindaVimを有効にできませんでした"
           }
         }
       }
@@ -32804,16 +32784,6 @@
         }
       }
     },
-    "Reset reload failed: %@" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "リセット後の再読み込みに失敗しました: %@"
-          }
-        }
-      }
-    },
     "Reset Rules" : {
       "localizations" : {
         "ja" : {
@@ -39603,6 +39573,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "リーダーキー"
+          }
+        }
+      }
+    },
+    "The list of installed packs is damaged. %@ will be off when you reopen KeyPath." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インストール済みパックの一覧が壊れています。%@はKeyPathを開き直すとオフになります。"
           }
         }
       }

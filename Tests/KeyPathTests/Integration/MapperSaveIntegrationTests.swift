@@ -104,7 +104,7 @@ final class MapperSaveIntegrationTests: XCTestCase {
 
         // Delete the rule
         if let ruleToRemove = manager.customRules.first(where: { $0.input == "a" }) {
-            await manager.removeCustomRule(id: ruleToRemove.id)
+            _ = await manager.removeCustomRule(id: ruleToRemove.id)
         }
 
         config = try String(contentsOf: configPath, encoding: .utf8)

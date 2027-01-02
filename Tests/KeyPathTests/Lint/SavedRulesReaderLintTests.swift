@@ -56,6 +56,15 @@ final class SavedRulesReaderLintTests: XCTestCase {
         )
     }
 
+    /// A screen can only tell the truth about a change that says whether it was saved. These say nothing, and
+    /// neither do the screens that use them.
+    func testANewRuleChangeSaysWhetherItWasSaved() throws {
+        let silent = try LintScanner.matchingLines(
+            under: LintScanner.path("Sources"), patterns: [#"withRuleMutation\(.*failure: \(\)"#]
+        )
+        XCTAssertEqual(silent.count, 7, "Return whether it was saved, without @discardableResult.\n\(silent.joined(separator: "\n"))")
+    }
+
     /// `settleConflicts` asks about a conflict and turns the other rule off, for every way of
     /// turning something on. Caps Word's both-Shift question is about an option, not a rule.
     func testConflictsAreSettledInOnePlace() throws {

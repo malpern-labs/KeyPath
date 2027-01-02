@@ -130,6 +130,14 @@ date() { echo 100; }
         output = self.run_fixture("Test Case '-[Suite testOne]' passed (0.01 seconds).\n")
         self.assertIn("All tests passed (1 passed)", output)
 
+    def test_a_run_that_skipped_everything_fails_and_names_the_skips(self):
+        for skip in ("Test Case '-[Tests.Suite testOne]' skipped (0.001 seconds).", "➜ Test testOne() skipped."):
+            with self.subTest(skip=skip):
+                output = self.run_fixture(skip + "\n✔ Test run with 1 test in 1 suite passed after 0.01 seconds.\n", expect=1)
+                self.assertIn(skip, output)
+                self.assertIn("was skipped", output)
+                self.assertNotIn("All tests passed", output)
+
     def test_a_run_without_results_fails(self):
         for log in ("", "warning: No matching test cases were run\n"
                         "✔ Test run with 0 tests in 0 suites passed after 0.01 seconds.\n"):

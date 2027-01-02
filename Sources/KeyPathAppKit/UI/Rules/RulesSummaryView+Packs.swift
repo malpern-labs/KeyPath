@@ -30,26 +30,7 @@ extension RulesTabView {
             isPackEnabled: isKindaVimInstalled,
             onToggle: { newValue in
                 isKindaVimInstalled = newValue
-                let requestID = UUID()
-                kindaVimMutationID = requestID
-                Task {
-                    do {
-                        let manager = kanataManager.underlyingManager.ruleCollectionsManager
-                        if newValue {
-                            guard case .needsPage = try await PackInstaller.shared.turnOnFromSwitch(pack, manager: manager),
-                                  kindaVimMutationID == requestID else { return }
-                            isKindaVimInstalled = false
-                            PackDetailWindowController.shared.showWindow(pack: pack, kanataManager: kanataManager, turningOn: true)
-                        } else {
-                            try await PackInstaller.shared.setVisualPackEnabled(pack, enabled: false, manager: manager)
-                        }
-                    } catch {
-                        guard kindaVimMutationID == requestID else { return }
-                        AppLogger.shared.log("⚠️ [Rules] KindaVim toggle failed: \(error.localizedDescription)")
-                        isKindaVimInstalled = !newValue
-                        settingsToastManager.showError(newValue ? String(localized: "Failed to enable KindaVim") : String(localized: "Failed to disable KindaVim"))
-                    }
-                }
+                switchVisualPack(pack, on: newValue)
             },
             onTapRow: {
                 PackDetailWindowController.shared.showWindow(pack: pack, kanataManager: kanataManager)
@@ -65,19 +46,7 @@ extension RulesTabView {
                 isPackEnabled: isKeystrokeHistoryInstalled,
                 onToggle: { newValue in
                     isKeystrokeHistoryInstalled = newValue
-                    let requestID = UUID()
-                    keystrokeHistoryMutationID = requestID
-                    Task {
-                        do {
-                            try await PackInstaller.shared.setVisualPackEnabled(
-                                pack, enabled: newValue, manager: kanataManager.underlyingManager.ruleCollectionsManager
-                            )
-                        } catch {
-                            guard keystrokeHistoryMutationID == requestID else { return }
-                            AppLogger.shared.log("⚠️ [Rules] Keystroke History toggle failed: \(error.localizedDescription)")
-                            isKeystrokeHistoryInstalled = !newValue
-                        }
-                    }
+                    switchVisualPack(pack, on: newValue)
                 },
                 onTapRow: {
                     PackDetailWindowController.shared.showWindow(pack: pack, kanataManager: kanataManager)

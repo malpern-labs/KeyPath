@@ -21,6 +21,7 @@ final class PrivateLineLintTests: XCTestCase {
         "Sources/KeyPathAppKit/Services/Kanata/EngineReloadSingleFlight.swift": (2, "one reload for everyone who asks"),
         "Sources/KeyPathAppKit/Services/MainAppStateController.swift": (2, "one look at the state for everyone who asks"),
         "Sources/KeyPathAppKit/Services/Networking/FaviconFetcher.swift": (2, "one download for everyone who asks"),
+        "Sources/KeyPathAppKit/UI/Overlay/OverlayMapperSection+AppMappingIndicators.swift": (1, "the removal, before its sound"),
         "Sources/KeyPathAppKit/UI/Overlay/QMKImport.swift": (1, "its own import"),
         "Sources/KeyPathAppKit/Utilities/LaunchSplashSequence.swift": (3, "the picture at launch"),
         "Sources/KeyPathCore/OperationTimeout.swift": (1, "the work it has just cancelled"),

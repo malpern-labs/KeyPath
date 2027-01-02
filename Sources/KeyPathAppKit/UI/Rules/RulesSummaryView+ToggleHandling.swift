@@ -90,6 +90,17 @@ extension RulesTabView {
         }
     }
 
+    /// A pack without rules of its own turns on and off as the others do. Its switch then shows what was saved.
+    func switchVisualPack(_ pack: Pack, on: Bool) {
+        let request = UUID()
+        visualPackSwitch = request
+        Task {
+            if on { await turnOn(pack) } else { await kanataManager.turnOffPack(pack.id) }
+            guard visualPackSwitch == request else { return }
+            await refreshVisualPacks()
+        }
+    }
+
     /// These packs have no rules of their own, and their page can change them too.
     func refreshVisualPacks() async {
         isKindaVimInstalled = await InstalledPackTracker.shared.isInstalled(packID: PackRegistry.kindaVim.id)

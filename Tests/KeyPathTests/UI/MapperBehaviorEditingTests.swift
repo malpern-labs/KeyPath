@@ -431,7 +431,7 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
             finish.finish()
             try await held.value
             await elsewhere.autosave?.value
-            await vm.removal?.value
+            _ = await vm.removal?.value
             let saved = await store.loadKeymaps()
             XCTAssertTrue(saved.isEmpty, "\(saved)")
             XCTAssertEqual(vm.statusMessage, "✓ Removed from Safari")
@@ -453,7 +453,7 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
                 XCTAssertEqual(saved.count, 1, vm.statusMessage ?? "")
 
                 remove(vm)
-                await vm.removal?.value
+                _ = await vm.removal?.value
                 saved = await store.loadKeymaps()
                 XCTAssertTrue(saved.isEmpty)
                 XCTAssertEqual(rules.first?.action, .keystroke(key: "esc"))
@@ -485,7 +485,7 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
             XCTAssertEqual(vm.holdAction, "")
 
             vm.clear()
-            await vm.removal?.value
+            _ = await vm.removal?.value
             vm.limit(to: nil)
             vm.selectOutputKeystroke("tab")
             await vm.save(kanataManager: coordinator)
@@ -511,14 +511,14 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
             let store = appStore()
             let vm = safari(store)
             vm.clear()
-            await vm.removal?.value
+            _ = await vm.removal?.value
             XCTAssertEqual(vm.statusMessage, "Safari has no rule of its own for this key.")
 
             vm.choose(.url("https://example.com"))
             await vm.autosave?.value
             vm.setLayer("nav")
             vm.revertToKeystroke()
-            await vm.removal?.value
+            _ = await vm.removal?.value
             XCTAssertEqual(vm.statusMessage, "This key is on the Nav layer. Rules for one app work on Base only.")
             let saved = await store.loadKeymaps()
             XCTAssertEqual(saved.count, 1)
@@ -608,7 +608,7 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
             await vm.autosave?.value
             vm.clear()
             vm.begin(.output)
-            await vm.removal?.value
+            _ = await vm.removal?.value
             XCTAssertTrue(vm.isRecordingOutput)
         }
     }
@@ -650,7 +650,7 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
             forSafari.choose(.url("https://example.com"))
             XCTAssertTrue(forSafari.isSaving)
             forSafari.clear()
-            await forSafari.removal?.value
+            _ = await forSafari.removal?.value
             await forSafari.autosave?.value
             let saved = await store.loadKeymaps()
             XCTAssertEqual(saved.count, 0)
@@ -661,7 +661,7 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
             XCTAssertTrue(everywhere.isSaving)
             everywhere.revertToKeystroke()
             await everywhere.autosave?.value
-            await everywhere.removal?.value
+            _ = await everywhere.removal?.value
             XCTAssertTrue(rules.isEmpty)
             XCTAssertEqual(everywhere.statusMessage, "✓ Reverted to keystroke")
 
@@ -670,8 +670,30 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
             everywhere.revertToKeystroke()
             everywhere.choose(.url("https://example.org"))
             await everywhere.autosave?.value
-            await everywhere.removal?.value
+            _ = await everywhere.removal?.value
             XCTAssertEqual(rules.map(\.action), [.openURL("https://example.org")])
+        }
+    }
+
+    /// It said "Reverted", with the sound, when the rule could not be removed.
+    func testARefusedRevertDoesNotSayItWorked() async throws {
+        try await withBridge {
+            let vm = mapper()
+            await vm.save(kanataManager: coordinator)
+            reloadSucceeds = false
+            vm.revertToKeystroke()
+            let refused = await vm.removal?.value
+            XCTAssertEqual(refused, false)
+            XCTAssertNil(vm.statusMessage)
+            XCTAssertEqual(rules.first?.action, .keystroke(key: "esc"))
+            XCTAssertEqual(vm.outputSequence?.keys.first?.baseKey, "esc", "The editor shows what the key still does.")
+
+            reloadSucceeds = true
+            vm.revertToKeystroke()
+            let removed = await vm.removal?.value
+            XCTAssertEqual(removed, true)
+            XCTAssertEqual(vm.statusMessage, "✓ Reverted to keystroke")
+            XCTAssertTrue(rules.isEmpty)
         }
     }
 
@@ -791,7 +813,7 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
             await vm.autosave?.value
             XCTAssertEqual(rules.map(\.input), ["f"])
             vm.clear()
-            await vm.removal?.value
+            _ = await vm.removal?.value
             XCTAssertEqual(rules.map(\.input), ["f"])
         }
     }

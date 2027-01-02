@@ -443,9 +443,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     /// A runtime waiting for Secure Input, held keys or wake readiness resumes by
     /// itself. Setup is complete; treating it as incomplete stranded the launch
     /// splash once the wizard was correctly suppressed during that wait.
-    /// Nor is setup incomplete when the person turned KeyPath off or macOS paused it.
-    static func initialSetupComplete(runtimeReady: Bool, runtimeRecoveryPending: Bool, stoppedOnPurpose: Bool) -> Bool {
-        runtimeReady || runtimeRecoveryPending || stoppedOnPurpose
+    /// Nor is setup incomplete when the person turned KeyPath off or macOS paused it, or when
+    /// their configuration is refused: setup cannot repair that, and Status says why.
+    static func initialSetupComplete(runtimeReady: Bool, runtimeRecoveryPending: Bool, stoppedOnPurpose: Bool, configurationRefused: Bool) -> Bool {
+        runtimeReady || runtimeRecoveryPending || stoppedOnPurpose || configurationRefused
+    }
+
+    static func opensStatusForRefusal(launchedAsLoginItem: Bool) -> Bool {
+        !launchedAsLoginItem
     }
 
     private func hasCompletedInitialWizard() async -> Bool {
@@ -464,7 +469,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let completed = Self.initialSetupComplete(
             runtimeReady: health.isReady,
             runtimeRecoveryPending: recovering,
-            stoppedOnPurpose: coordinator?.isTurnedOff == true || coordinator?.secureInputPause != nil
+            stoppedOnPurpose: coordinator?.isTurnedOff == true || coordinator?.secureInputPause != nil,
+            configurationRefused: coordinator?.configurationRefusalForStartup() != nil
         )
         // Runtime readiness does not release the overlay while the tour owns focus.
         LiveKeyboardOverlayController.shared.setOnboardingCompleted(
@@ -831,7 +837,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             if !setupReady, let refusal = self.kanataManager?.serviceLifecycleCoordinator.configurationRefusalForStartup() {
                 AppLogger.shared.warn("Automatic setup cannot repair the current configuration: \(refusal)")
                 // Setup cannot help and remapping stays off, so show Status, which says why.
-                openPreferencesTab(.openSettingsSystemStatus)
+                // Opening Settings takes focus, so not at login: the menu bar icon shows it there.
+                if Self.opensStatusForRefusal(launchedAsLoginItem: self.launchedAsLoginItem) {
+                    openPreferencesTab(.openSettingsSystemStatus)
+                }
             } else if !setupReady {
                 AppLogger.shared.info("🆕 [AppDelegate] Backend setup incomplete - auto-launching wizard")
                 try? await Task.sleep(for: .seconds(1))

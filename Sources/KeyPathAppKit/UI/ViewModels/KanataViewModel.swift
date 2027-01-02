@@ -271,7 +271,8 @@ class KanataViewModel {
     }
 
     func removeCustomRule(_ id: UUID) async {
-        await manager.removeCustomRule(withID: id)
+        // The rule goes from every list, or the manager has shown why not.
+        _ = await manager.removeCustomRule(withID: id)
     }
 
     func saveCustomRule(_ rule: CustomRule) async {

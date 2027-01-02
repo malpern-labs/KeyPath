@@ -163,9 +163,10 @@ extension RuntimeCoordinator {
         return saved
     }
 
-    func removeCustomRule(withID id: UUID) async {
-        await ruleCollectionsManager.removeCustomRule(id: id)
+    func removeCustomRule(withID id: UUID) async -> Bool {
+        let removed = await ruleCollectionsManager.removeCustomRule(id: id)
         refreshRuleMappings()
+        return removed
     }
 
     /// Clear the person's own rules, for every app and for single apps: both, or neither.

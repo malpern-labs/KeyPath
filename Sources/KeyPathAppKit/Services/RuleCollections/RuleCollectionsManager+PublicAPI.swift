@@ -1078,16 +1078,16 @@ extension RuleCollectionsManager {
         }
     }
 
-    /// Remove a custom rule
-    func removeCustomRule(id: UUID, mutationPermit: ConfigurationOperationGate.Permit? = nil) async {
-        await withRuleMutation(using: mutationPermit, failure: ()) { [self] permit in
-            guard let snapshot = await recoverAndSnapshotRuleState(mutationPermit: permit) else { return }
+    /// Remove a custom rule. A failure has been shown by the time this returns false.
+    func removeCustomRule(id: UUID, mutationPermit: ConfigurationOperationGate.Permit? = nil) async -> Bool {
+        await withRuleMutation(using: mutationPermit, failure: false) { [self] permit in
+            guard let snapshot = await recoverAndSnapshotRuleState(mutationPermit: permit) else { return false }
             let beforeCount = customRules.count
             AppLogger.shared.log("🗑️ [CustomRules] removeCustomRule called: id=\(id), beforeCount=\(beforeCount)")
             customRules.removeAll { $0.id == id }
             let afterCount = customRules.count
             AppLogger.shared.log("🗑️ [CustomRules] After removal: afterCount=\(afterCount), removed=\(beforeCount - afterCount)")
-            _ = await commitRuleMutation(snapshot: snapshot, mutationPermit: permit)
+            return await commitRuleMutation(snapshot: snapshot, mutationPermit: permit)
         }
     }
 

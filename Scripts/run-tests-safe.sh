@@ -654,7 +654,13 @@ if [ "$EXIT_CODE" = "0" ]; then
   elif [ "$CASE_PASSES" -gt 0 ]; then
     echo "✅ All tests passed ($CASE_PASSES passed)"
   else
-    echo "❌ Swift test exited successfully but no test results were recognized. Check the filter and log."
+    SKIPPED=$(grep -aE "Test Case '.*' skipped|Test .* skipped" "$LOG" 2>/dev/null || true)
+    if [ -n "$SKIPPED" ]; then
+      echo "❌ Every test that matched was skipped, so nothing was checked:"
+      echo "$SKIPPED"
+    else
+      echo "❌ Swift test exited successfully but no test results were recognized. Check the filter and log."
+    fi
     print_run_summary 1
     print_failure_log_paths
     exit 1

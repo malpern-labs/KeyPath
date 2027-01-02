@@ -307,39 +307,48 @@ extension MapperViewModel {
         }
         let shown = outputLabel
         removal = Task.immediate {
-            guard await canRemove(at: SavePlace(input: input, layer: .base, app: app.bundleIdentifier)) else { return }
+            guard await canRemove(at: SavePlace(input: input, layer: .base, app: app.bundleIdentifier)) else { return false }
             let removed = await removeAppSpecificMapping(inputKey: input, appCondition: app)
-            guard let removed, isShowing(app, key: input, output: shown) else { return }
+            guard let removed else { return false }
+            guard isShowing(app, key: input, output: shown) else { return removed }
             limit(to: app)
             statusMessage = removed
                 ? String(localized: "✓ Removed from \(app.displayName)")
                 : String(localized: "\(app.displayName) has no rule of its own for this key.")
             statusIsError = false
+            return removed
         }
         return true
     }
 
-    /// Delete the rule for every app.
+    /// Delete the rule for every app. `message` shows once it is gone; if it can't be, the key shows its rule again.
     private func removeSavedRule(saying message: String? = nil) {
-        statusMessage = message
         guard let manager = kanataManager, let input = currentInputKanataString() else { return }
         let lastSaved = lastSavedRuleID
         lastSavedRuleID = nil
         let place = SavePlace(input: input, layer: layerFromString(currentLayer))
+        let shown = outputLabel
         removal = Task.immediate {
-            let wasSaving = isSaving
-            guard await canRemove(at: place) else { return }
+            guard await canRemove(at: place) else { return false }
             // Finds the rule already saved for this key, if there is one.
             let id = lastSaved ?? manager.makeCustomRule(input: input, output: "xx", layer: place.layer).id
-            await manager.removeCustomRule(withID: id)
+            let removed = await manager.removeCustomRule(withID: id)
+            let stillHere = isShowing(nil, key: input, output: shown) && layerFromString(currentLayer) == place.layer
+            guard removed else {
+                if stillHere, message != nil {
+                    limit(to: nil, keepingKeyboard: true)
+                    lastSavedRuleID = lastSaved
+                }
+                return false
+            }
             NotificationCenter.default.post(name: .kanataConfigChanged, object: nil)
             AppLogger.shared.log("🧹 [MapperViewModel] Deleted rule \(id)")
             if lastSavedRuleID == id { lastSavedRuleID = nil }
-            // The save that was running said "Saved".
-            if wasSaving, let message, currentInputKanataString() == input, layerFromString(currentLayer) == place.layer, !isSaving {
+            if stillHere, let message {
                 statusMessage = message
                 statusIsError = false
             }
+            return true
         }
     }
 
@@ -347,6 +356,7 @@ extension MapperViewModel {
     func clear() {
         endRecordings(replacing: [.output, .addedBehavior])
         statusMessage = nil
+        removal = nil
         if removeAppRule() { return }
 
         removeSavedRule()
@@ -360,6 +370,7 @@ extension MapperViewModel {
     func revertToKeystroke() {
         endRecordings(replacing: [.output, .addedBehavior])
         statusMessage = nil
+        removal = nil
         if removeAppRule() { return }
 
         clearShiftedOutput()

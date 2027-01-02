@@ -130,7 +130,7 @@ struct RuntimeCustomRuleTests {
         _ = await coordinator.saveCustomRule(rule, skipReload: true)
         #expect(!coordinator.customRules.isEmpty, "Should have at least one custom rule after save")
 
-        await coordinator.removeCustomRule(withID: rule.id)
+        _ = await coordinator.removeCustomRule(withID: rule.id)
 
         #expect(!coordinator.customRules.contains(where: { $0.id == rule.id }),
                 "Custom rule should be removed")
