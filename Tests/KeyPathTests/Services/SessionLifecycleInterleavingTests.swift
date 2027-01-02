@@ -223,8 +223,7 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
                 if comesBack {
                     await fulfillment(of: [resumed], timeout: 60)
                 } else {
-                    // The resume would have been queued ahead of this.
-                    await Task { @MainActor in }.value
+                    XCTAssertFalse(coordinator.sessionWantsRunning, "\(pause), \(before), \(during)")
                 }
                 XCTAssertEqual(starts, comesBack ? ["No longer paused"] : [], "\(pause), \(before), \(during)")
             }
@@ -293,6 +292,40 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
             if wasOn { await fulfillment(of: [back], timeout: 60) }
             XCTAssertEqual(starts, wasOn ? ["edit (restart)", "A restart was cancelled"] : ["edit (restart)"])
             XCTAssertEqual(coordinator.sessionWantsRunning, wasOn)
+        }
+    }
+
+    func testACancelledStartKeepsTurnedOffTurnedOff() async {
+        _ = await coordinator.turnOff(reason: "person")
+        let pause = Pause()
+        coordinator.testSessionStart = { _ in await pause.suspend(); return true }
+        let start = Task { await coordinator.startKanata() }
+        await pause.waitUntilEntered()
+        start.cancel()
+        pause.release()
+        _ = await start.value
+        XCTAssertTrue(coordinator.isTurnedOff)
+        XCTAssertFalse(coordinator.sessionWantsRunning)
+    }
+
+    /// The end of a pause looked, and then started, with a gap in which the person could turn it off.
+    func testTurningOffAsAPauseEndsWins() async {
+        for round in 0 ..< 400 {
+            let coordinator = ServiceLifecycleCoordinator()
+            coordinator.testSessionStart = { _ in true }
+            coordinator.testSessionStop = { true }
+            _ = await coordinator.startKanata()
+            coordinator.setPause(.update, active: true)
+            coordinator.setPause(.update, active: false)
+            for _ in 0 ..< round % 8 {
+                await Task.yield()
+            }
+            _ = await coordinator.turnOff(reason: "person")
+            for _ in 0 ..< 8 {
+                await Task.detached { @MainActor in }.value
+            }
+            XCTAssertTrue(coordinator.isTurnedOff, "round \(round)")
+            if !coordinator.isTurnedOff { return }
         }
     }
 

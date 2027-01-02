@@ -145,11 +145,14 @@ final class ServiceLifecycleCoordinator {
         guard sessionWantsRunning else { return }
         let generation = sessionIntentGeneration
         // Not part of the caller's task: that may be cancelled, or hold the gate this needs.
-        Task.detached { [weak self] in
-            // A request made before this runs takes its place.
-            guard await self?.sessionStartIsCurrent(generation) == true else { return }
-            await self?.startKanata(reason: reason)
-        }
+        Task.detached { [weak self] in await self?.start(ifCurrent: generation, reason: reason) }
+    }
+
+    /// One step on the main actor, so nobody can turn remapping off between the check and the start.
+    private func start(ifCurrent generation: UInt64, reason: String) async {
+        // A request made before this runs takes its place.
+        guard sessionStartIsCurrent(generation) else { return }
+        await startKanata(reason: reason)
     }
 
     /// For a practice that could not turn remapping back on itself.
@@ -431,7 +434,7 @@ final class ServiceLifecycleCoordinator {
         if case .stop = operation {} else if Task.isCancelled { return false }
         sessionIntentGeneration &+= 1
         let generation = sessionIntentGeneration
-        let wasWanted = isWanted
+        let wasWanted = isWanted, wasTurnedOff = turnedOffByPerson
         if case .stop = operation {
             // A stop during a pause is part of the pause.
             if pauses.isEmpty { isWanted = wantedAfterStop }
@@ -456,7 +459,10 @@ final class ServiceLifecycleCoordinator {
             // the previous worker. Finish with an admitted stop, never abandon it.
             // Giving up a restart is not turning remapping off.
             _ = await requestSessionOperation(.stop("Cancelled lifecycle request"), wantedAfterStop: wasWanted)
-            if generation &+ 1 == sessionIntentGeneration { startIfWanted(reason: "A restart was cancelled") }
+            if generation &+ 1 == sessionIntentGeneration {
+                turnedOffByPerson = wasTurnedOff
+                startIfWanted(reason: "A restart was cancelled")
+            }
             return false
         }
         return generation == sessionIntentGeneration && sessionWantsRunning && result
