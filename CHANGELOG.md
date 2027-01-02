@@ -10,6 +10,8 @@ Versioning once public release tags are established.
 ### Fixed
 
 - **Starting a second script no longer stops the first.**
+- **KeyPath keeps working while an AppleScript runs.** It could not respond until the script ended. Closing setup no longer waits for
+  Finder either.
 - **Virtual keys are sent in order.** A link that released a key could cancel the one that pressed it, or arrive
   before it, and leave the key down.
 - **You can always quit for an update.** If KeyPath couldn't turn off remapping first, it stayed open. It now
