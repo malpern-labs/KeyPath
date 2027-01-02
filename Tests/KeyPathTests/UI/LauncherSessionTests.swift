@@ -208,7 +208,9 @@ final class LauncherSessionTests: XCTestCase {
             }
             if alreadyOpen { place() }
             overlay.handleLauncherLayerTransition(normalizedLayer: "launcher")
-            place()
+            let broughtBack = controller.bringBackCurrentPage(for: PackRegistry.launcher, turningOn: false)
+            XCTAssertEqual(broughtBack, alreadyOpen)
+            if !broughtBack { place() }
             overlay.handleLauncherLayerTransition(normalizedLayer: "base")
             XCTAssertEqual(apps.changes, ["forward"])
         }

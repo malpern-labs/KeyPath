@@ -29,15 +29,7 @@ final class PackDetailWindowController: NSObject {
             openPreferencesTab(.openSettingsRules, userInfo: [SettingsNavigationUserInfo.ruleCollectionTarget: SequencesEditState.navigationTarget])
             return
         }
-        if let open = page.open, Self.keepsCurrentPage(
-            isSamePack: currentPackID == pack.id,
-            turningOn: turningOn,
-            isAsking: open.attachedSheet != nil
-        ) {
-            overlay.leaveFrontAfterLauncher()
-            _ = page.bringBack()
-            return
-        }
+        if bringBackCurrentPage(for: pack, turningOn: turningOn) { return }
 
         let packSwitch = PackSwitch(undo: { change in
             let reported = kanataManager.ruleFailure
@@ -53,6 +45,17 @@ final class PackDetailWindowController: NSObject {
         place(NSHostingView(rootView: content), for: pack, packSwitch: packSwitch, fromOverlay: fromOverlay) {
             Self.makeWindow(width: pack.preferredDetailWidth)
         }
+    }
+
+    func bringBackCurrentPage(for pack: Pack, turningOn: Bool) -> Bool {
+        guard let open = page.open, Self.keepsCurrentPage(
+            isSamePack: currentPackID == pack.id,
+            turningOn: turningOn,
+            isAsking: open.attachedSheet != nil
+        ) else { return false }
+        overlay.leaveFrontAfterLauncher()
+        _ = page.bringBack()
+        return true
     }
 
     /// Show a page in the open window, or in a new one.
