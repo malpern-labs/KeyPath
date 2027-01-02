@@ -17,6 +17,8 @@ Versioning once public release tags are established.
 - **You can always quit for an update.** If KeyPath couldn't turn off remapping first, it stayed open. It now
   says what may stay changed and offers Quit Anyway.
 - **KeyPath no longer cancels a restart or log-out** when an update is waiting and it couldn't turn off remapping.
+- **KeyPath says what to do when remapping can't start.** If your rules can't be used, or Caps Lock couldn't be put
+  back, it opens Settings at Status instead of setup, which couldn't help.
 
 ## [1.8.1]
 
