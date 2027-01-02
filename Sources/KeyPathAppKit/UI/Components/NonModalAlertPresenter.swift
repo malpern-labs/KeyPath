@@ -42,21 +42,10 @@ enum NonModalAlertPresenter {
     private static var presentations: [Presentation] = []
 
     /// Shows `alert`; `onButton` gets the index of the pressed button.
-    ///
-    /// With `overOtherApps`, the alert floats over the app in front and that app keeps the front and the
-    /// keyboard, even while a button is clicked. Coming forward and going back again can't be relied on:
-    /// macOS can refuse the first, and a click that is still bringing KeyPath forward undoes the second.
     @discardableResult
-    static func present(_ alert: NSAlert, overOtherApps: Bool = false, onButton: @escaping (Int) -> Void) -> Presentation {
-        let window = alert.window
-        if overOtherApps {
-            // macOS reads this when the window is first laid out.
-            window.styleMask.insert(.nonactivatingPanel)
-            window.canHide = false
-            window.hidesOnDeactivate = false
-            window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        }
+    static func present(_ alert: NSAlert, onButton: @escaping (Int) -> Void) -> Presentation {
         alert.layout()
+        let window = alert.window
         let presentation = Presentation(window: window, onButton: onButton)
         for (index, button) in alert.buttons.enumerated() {
             button.tag = index
@@ -66,12 +55,7 @@ enum NonModalAlertPresenter {
         presentations.append(presentation)
         window.level = .floating
         window.center()
-        if overOtherApps, !NSApp.isActive {
-            // Return, typed for the other app, would answer the question.
-            window.orderFrontRegardless()
-        } else {
-            window.makeKeyAndOrderFront(nil)
-        }
+        window.makeKeyAndOrderFront(nil)
         return presentation
     }
 

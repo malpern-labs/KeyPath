@@ -1,0 +1,60 @@
+import AppKit
+@testable import KeyPathAppKit
+import XCTest
+
+/// A question about a script or a link opens over whatever app is in front, and typing stays there.
+@MainActor
+final class FloatingQuestionTests: XCTestCase {
+    private func show(message: String = "message", _ onChoice: @escaping (Int) -> Void = { _ in }) -> FloatingQuestion {
+        _ = NSApplication.shared
+        return FloatingQuestion.show(
+            title: "Run this script?",
+            message: message,
+            choices: [.init(title: "Run Once", identifier: "a"), .init(title: "Cancel", identifier: "b")],
+            onChoice: onChoice
+        )
+    }
+
+    func testItLeavesTheFrontAndTheKeyboardAlone() {
+        let question = show()
+        defer { question.choose(1) }
+        XCTAssertTrue(question.panel.styleMask.contains(.nonactivatingPanel))
+        XCTAssertTrue(question.panel.becomesKeyOnlyIfNeeded)
+        XCTAssertFalse(question.panel.canHide, "The launcher can hide KeyPath while it is open")
+        XCTAssertFalse(question.panel.hidesOnDeactivate)
+        XCTAssertTrue(question.panel.collectionBehavior.contains(.fullScreenAuxiliary))
+        XCTAssertTrue(question.panel.isVisible)
+        XCTAssertFalse(question.panel.isKeyWindow)
+        XCTAssertEqual(question.panel.contentView?.acceptsFirstMouse(for: nil), true)
+    }
+
+    func testItAnswersOnceAndCloses() {
+        var answers: [Int] = []
+        let question = show { answers.append($0) }
+        question.choose(0)
+        question.choose(1)
+        XCTAssertEqual(answers, [0])
+        XCTAssertFalse(question.panel.isVisible)
+    }
+
+    func testReturnAndEscapeDoNotAnswer() throws {
+        var answers: [Int] = []
+        let question = show { answers.append($0) }
+        defer { question.choose(1) }
+        for (characters, code) in [("\r", UInt16(36)), ("\u{1b}", 53)] {
+            let event = try XCTUnwrap(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: question.panel.windowNumber,
+                context: nil, characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code
+            ))
+            _ = question.panel.performKeyEquivalent(with: event)
+        }
+        XCTAssertEqual(answers, [])
+    }
+
+    /// A web page chooses how long a link is, and the buttons have to stay on the screen.
+    func testALongLinkDoesNotPushTheButtonsAway() {
+        let question = show(message: String(repeating: "keypath://rule/something ", count: 2000))
+        defer { question.choose(1) }
+        XCTAssertLessThan(question.panel.frame.height, 620)
+    }
+}
