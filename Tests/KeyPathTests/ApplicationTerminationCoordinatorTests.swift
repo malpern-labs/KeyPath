@@ -99,8 +99,9 @@ final class ApplicationTerminationCoordinatorTests: XCTestCase {
         var phases: [String] = []
         let replied = XCTestExpectation(description: "Quit")
         coordinator.request(
+            .mustQuit(within: .milliseconds(1)),
             suppressStarts: { _ in }, stop: { await withCheckedContinuation { cleanup = $0 } },
-            mayStayOpen: { false }, patience: .milliseconds(1),
+            mayStayOpen: { true },
             cleanupRefused: { phases.append("refused/open:\($0)") },
             finish: { XCTFail("Cleanup did not succeed") },
             reply: { phases.append("reply:\($0)"); replied.fulfill() }
@@ -116,6 +117,30 @@ final class ApplicationTerminationCoordinatorTests: XCTestCase {
         XCTAssertEqual(phases, ["refused/open:false", "reply:true"])
     }
 
+    /// Restart arrived while an ordinary Quit was cleaning up, was ignored, and the Quit then stayed open.
+    func testARestartDuringAPendingQuitMakesItQuit() async {
+        let coordinator = ApplicationTerminationCoordinator()
+        var cleanup: CheckedContinuation<Bool, Never>?
+        var phases: [String] = []
+        let replied = XCTestExpectation(description: "Answered")
+        func request(_ urgency: ApplicationTerminationCoordinator.Urgency) {
+            coordinator.request(
+                urgency, suppressStarts: { _ in }, stop: { await withCheckedContinuation { cleanup = $0 } },
+                mayStayOpen: { true }, cleanupRefused: { phases.append("refused/open:\($0)") },
+                finish: { XCTFail("Cleanup did not succeed") },
+                reply: { phases.append("reply:\($0)"); replied.fulfill() }
+            )
+        }
+        request(.ordinary)
+        while cleanup == nil {
+            await Task.yield()
+        }
+        request(.mustQuit(within: .seconds(60)))
+        cleanup?.resume(returning: false)
+        await fulfillment(of: [replied], timeout: 10)
+        XCTAssertEqual(phases, ["refused/open:false", "reply:true"])
+    }
+
     /// KeyPath asked for a restart to put Caps Lock back, and then cancelled the restart.
     func testLoggingOutOrRestartingIsToldApartFromQuit() {
         let event = NSAppleEventDescriptor(
@@ -126,6 +151,8 @@ final class ApplicationTerminationCoordinatorTests: XCTestCase {
         XCTAssertFalse(AppDelegate.systemIsEnding(quitEvent: event), "Quit from the Dock or another app")
         event.setAttribute(NSAppleEventDescriptor(enumCode: kAERestart), forKeyword: AEKeyword(kAEQuitReason))
         XCTAssertTrue(AppDelegate.systemIsEnding(quitEvent: event))
+        event.setAttribute(NSAppleEventDescriptor(enumCode: OSType(kAEQuitAll)), forKeyword: AEKeyword(kAEQuitReason))
+        XCTAssertFalse(AppDelegate.systemIsEnding(quitEvent: event), "Quitting every app leaves the Mac on")
     }
 
     func testAbortedExtractionClearsExpectationButStagedInstallerSurvivesLaterAbort() {

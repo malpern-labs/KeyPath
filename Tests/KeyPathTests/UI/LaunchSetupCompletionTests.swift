@@ -47,6 +47,7 @@ final class LaunchSetupCompletionTests: KeyPathTestCase {
         lifecycle.testSessionCapsRecovery = { throw SessionCapsMappingLease.Refusal.mutationUncertain }
         _ = await lifecycle.restoreSessionCaps(for: nil)
         XCTAssertEqual(StoppedRemappingHelp.place(lifecycle: lifecycle), .status)
+        XCTAssertEqual(lifecycle.knownStartRefusal, lifecycle.startRefusal(), "The menu bar and Status draw this one")
         lifecycle.testSessionCapsRecovery = {}
         _ = await lifecycle.restoreSessionCaps(for: nil)
         XCTAssertEqual(StoppedRemappingHelp.place(lifecycle: lifecycle), .setup)

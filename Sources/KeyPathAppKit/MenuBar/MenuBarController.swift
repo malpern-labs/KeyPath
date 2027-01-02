@@ -87,7 +87,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             while let self, !Task.isCancelled {
                 let state = appStateController.validationState
                 let issueCount = appStateController.issues.count
-                let stopReason = [turnedOff, pausedByMacOS]
+                let stopReason = [turnedOff, pausedByMacOS, lifecycle?.knownStartRefusal != nil]
                 if state != lastState || issueCount != lastIssueCount || stopReason != lastStopReason {
                     lastStopReason = stopReason
                     lastState = state
@@ -169,7 +169,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private func updateStatusIcon() {
         guard let button = statusItem.button else { return }
         let status = Status.resolve(turnedOff: turnedOff, pausedByMacOS: pausedByMacOS, healthy: appStateController?.menuBarSystemHealthy != false,
-                                    startRefused: lifecycle?.startRefusal() != nil)
+                                    startRefused: lifecycle?.knownStartRefusal != nil)
         let symbol = switch status {
         case .turnedOff: "power.circle"
         case .pausedByMacOS: "pause.circle"
@@ -214,7 +214,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         let issues = appStateController?.issues ?? []
 
         let status = Status.resolve(turnedOff: turnedOff, pausedByMacOS: pausedByMacOS, healthy: isHealthy && issues.isEmpty,
-                                    startRefused: lifecycle?.startRefusal() != nil)
+                                    startRefused: lifecycle?.knownStartRefusal != nil)
         switch status {
         case .running, .turnedOff, .pausedByMacOS: buildHealthyMenu(status)
         case .needsSetup, .cannotStart: buildUnhealthyMenu(status, issues: issues)

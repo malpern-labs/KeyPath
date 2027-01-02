@@ -103,7 +103,7 @@ final class RuleQuestionWindow {
     static func offerToQuitAnyway(present: @escaping Present = bringForward, quit: @escaping @MainActor () -> Void) {
         quitQuestion?.cancel()
         quitQuestion = Task {
-            let title = String(localized: "KeyPath couldn’t turn off remapping")
+            let title = String(localized: "KeyPath couldn’t put your keyboard back to normal")
             let quits = await ask(title: title, present: present) { answer in
                 RuleFailureView(
                     title: title,

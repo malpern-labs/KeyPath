@@ -195,9 +195,20 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if kanataManager?.uninstallCleanupCompleted == true {
             return .terminateNow
         }
-        // Staying open cancels a log-out, restart or shutdown, and a restart is what puts Caps Lock back.
-        let mustQuit = quitsAnyway || Self.systemIsEnding(quitEvent: NSAppleEventManager.shared().currentAppleEvent)
+        let quitEvent = NSAppleEventManager.shared().currentAppleEvent
+        let urgency: ApplicationTerminationCoordinator.Urgency = if quitsAnyway {
+            // Cleanup has already been refused once. It may work now, but isn't waited for again.
+            .mustQuit(within: .seconds(5))
+        } else if Self.systemIsEnding(quitEvent: quitEvent) {
+            // Staying open, or being slow, cancels a log-out, restart or shutdown, and a restart is
+            // what puts Caps Lock back. Cleanup normally takes well under a second.
+            .mustQuit(within: .seconds(20))
+        } else {
+            .ordinary
+        }
+        AppLogger.shared.log("🔍 [AppDelegate] Quit urgency: \(urgency)")
         terminationCoordinator.request(
+            urgency,
             suppressStarts: { [self] active in
                 kanataManager?.serviceLifecycleCoordinator.setTerminationPreparationActive(active)
             },
@@ -205,9 +216,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 if kanataManager?.uninstallCleanupCompleted == true { return true }
                 return await viewModel?.stopKanata(reason: "Application termination") ?? false
             },
-            mayStayOpen: { !mustQuit && UpdateService.shared.isUpdateTerminationExpected },
-            // Cleanup has already been refused once. It may work now, but is not waited for again.
-            patience: quitsAnyway ? .seconds(5) : nil,
+            mayStayOpen: { UpdateService.shared.isUpdateTerminationExpected },
             cleanupRefused: { staysOpen in
                 if staysOpen {
                     AppLogger.shared.error("⚠️ [AppDelegate] Update termination cancelled: keyboard cleanup could not be verified; windows and recovery evidence retained")
@@ -234,10 +243,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         return .terminateLater
     }
 
-    /// Only macOS gives a reason for quitting, when the person logs out, restarts or shuts down.
+    /// macOS gives a reason when the person logs out, restarts or shuts down. "Quit all" is not one of those.
     static func systemIsEnding(quitEvent event: NSAppleEventDescriptor?) -> Bool {
-        event?.eventClass == kCoreEventClass && event?.eventID == kAEQuitApplication
-            && event?.attributeDescriptor(forKeyword: AEKeyword(kAEQuitReason)) != nil
+        guard let event, event.eventClass == kCoreEventClass, event.eventID == kAEQuitApplication else { return false }
+        // The headers call it a parameter in one place and a property in another.
+        let keyword = AEKeyword(kAEQuitReason)
+        guard let reason = event.attributeDescriptor(forKeyword: keyword) ?? event.paramDescriptor(forKeyword: keyword) else { return false }
+        return reason.enumCodeValue != OSType(kAEQuitAll) && reason.typeCodeValue != OSType(kAEQuitAll)
     }
 
     private func finishGracefulTermination() async {

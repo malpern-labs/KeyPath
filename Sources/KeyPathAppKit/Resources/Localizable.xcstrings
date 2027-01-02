@@ -22624,6 +22624,12 @@
     "KeyPath couldn’t put Caps Lock back to normal, so remapping is off. Restart your Mac to fix it." : {
 
     },
+    "KeyPath couldn’t put your keyboard back to normal" : {
+
+    },
+    "KeyPath couldn’t put your keyboard back to normal, so the update is waiting. Restart your Mac, then choose Check for Updates." : {
+
+    },
     "KeyPath couldn't read a keypath:// link from another app." : {
       "localizations" : {
         "ja" : {
@@ -22688,12 +22694,6 @@
       }
     },
     "KeyPath couldn’t save the Caps Word settings." : {
-
-    },
-    "KeyPath couldn’t turn off remapping" : {
-
-    },
-    "KeyPath couldn’t turn off remapping, so the update is waiting. Restart your Mac, then choose Check for Updates." : {
 
     },
     "KeyPath couldn’t update the Leader Key menu for %@." : {

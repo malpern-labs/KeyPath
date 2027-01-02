@@ -132,6 +132,7 @@ extension StatusSettingsTabView {
         if kanataManager.capsPausedMessage != nil {
             return String(localized: "Caps Lock Needs Attention")
         }
+        if startIsRefused { return String(localized: "Remapping Can’t Start") }
         return overallHealthLevel == .success ? String(localized: "Everything's Working") : String(localized: "Setup Needed")
     }
 
