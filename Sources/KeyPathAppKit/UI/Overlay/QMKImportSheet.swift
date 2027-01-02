@@ -7,24 +7,8 @@ struct QMKImportSheet: View {
     @Binding var selectedLayoutId: String
     var onImportComplete: (() -> Void)?
 
-    @State private var importMethod: ImportMethod = .url
-    @State private var urlString: String = ""
-    @State private var selectedFileURL: URL?
-    @State private var selectedVariant: String?
-    @State private var layoutName: String = ""
-    @State private var keyMappingType: KeyMappingType = .ansi
-
-    @State private var availableVariants: [String] = []
-    @State private var isLoading = false
-    @State private var errorMessage: String?
-    @State private var warningMessage: String?
+    @State private var model = QMKImport()
     @State private var showFilePicker = false
-    @State private var fetchedJSONData: Data? // Cache fetched JSON to avoid double fetch
-
-    enum ImportMethod {
-        case url
-        case file
-    }
 
     var body: some View {
         VStack(spacing: 20) {
@@ -35,6 +19,7 @@ struct QMKImportSheet: View {
                     .fontWeight(.semibold)
                 Spacer()
                 Button("Cancel") {
+                    model.cancel()
                     dismiss()
                 }
                 .accessibilityIdentifier("qmk-import-cancel-button")
@@ -47,39 +32,21 @@ struct QMKImportSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     // Import method selection
-                    Picker("Import Method", selection: $importMethod) {
-                        Text("From URL").tag(ImportMethod.url)
-                        Text("From File").tag(ImportMethod.file)
+                    Picker("Import Method", selection: $model.method) {
+                        Text("From URL").tag(QMKImport.Method.url)
+                        Text("From File").tag(QMKImport.Method.file)
                     }
                     .pickerStyle(.segmented)
 
                     // URL input
-                    if importMethod == .url {
+                    if model.method == .url {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("QMK info.json URL")
                                 .font(.headline)
-                            TextField("https://raw.githubusercontent.com/qmk/qmk_firmware/.../info.json", text: $urlString)
+                            TextField("https://raw.githubusercontent.com/qmk/qmk_firmware/.../info.json", text: $model.urlString)
                                 .textFieldStyle(.roundedBorder)
                                 .autocorrectionDisabled()
                                 .accessibilityIdentifier("qmk-import-url-field")
-                                .onChange(of: urlString) { _, newValue in
-                                    // Validate URL format and warn if not GitHub
-                                    if !newValue.isEmpty, let url = URL(string: newValue) {
-                                        if url.scheme == "https" || url.scheme == "http" {
-                                            if !url.absoluteString.contains("raw.githubusercontent.com") {
-                                                warningMessage = String(localized: "Warning: URL doesn't appear to be a GitHub raw URL. Import may fail if the URL doesn't point to valid QMK JSON.")
-                                            } else {
-                                                warningMessage = nil
-                                            }
-                                        } else {
-                                            warningMessage = String(localized: "URL must use http or https protocol")
-                                        }
-                                    } else if !newValue.isEmpty {
-                                        warningMessage = String(localized: "Invalid URL format")
-                                    } else {
-                                        warningMessage = nil
-                                    }
-                                }
                             Text("Paste a GitHub raw URL to a QMK keyboard's info.json file")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
@@ -87,11 +54,11 @@ struct QMKImportSheet: View {
                     }
 
                     // File picker
-                    if importMethod == .file {
+                    if model.method == .file {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("QMK info.json File")
                                 .font(.headline)
-                            if let fileURL = selectedFileURL {
+                            if let fileURL = model.fileURL {
                                 HStack {
                                     Text(fileURL.lastPathComponent)
                                         .foregroundStyle(.secondary)
@@ -120,7 +87,7 @@ struct QMKImportSheet: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Keyboard Type")
                             .font(.headline)
-                        Picker("Keyboard Type", selection: $keyMappingType) {
+                        Picker("Keyboard Type", selection: $model.keyMappingType) {
                             Text("ANSI (US)").tag(KeyMappingType.ansi)
                             Text("ISO (Intl)").tag(KeyMappingType.iso)
                             Text("JIS (JP)").tag(KeyMappingType.jis)
@@ -132,27 +99,17 @@ struct QMKImportSheet: View {
                     }
 
                     // Layout variant selection (shown after loading)
-                    if !availableVariants.isEmpty {
+                    if !model.availableVariants.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Layout Variant")
                                 .font(.headline)
-                            Picker("Layout Variant", selection: $selectedVariant) {
+                            Picker("Layout Variant", selection: $model.selectedVariant) {
                                 Text("Default").tag(nil as String?)
-                                ForEach(availableVariants, id: \.self) { variant in
+                                ForEach(model.availableVariants, id: \.self) { variant in
                                     Text(variant.capitalized).tag(variant as String?)
                                 }
                             }
                             .pickerStyle(.menu)
-                            .onChange(of: selectedVariant) { _, newValue in
-                                guard let variant = newValue?.lowercased() else { return }
-                                if variant.contains("jis") || variant.contains("jp") {
-                                    keyMappingType = .jis
-                                } else if variant.contains("iso") {
-                                    keyMappingType = .iso
-                                } else if variant.contains("ansi") {
-                                    keyMappingType = .ansi
-                                }
-                            }
                             Text("Some keyboards have multiple layout variants (ANSI, ISO, JIS, etc.)")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
@@ -163,7 +120,7 @@ struct QMKImportSheet: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Layout Name")
                             .font(.headline)
-                        TextField("My Custom Keyboard", text: $layoutName)
+                        TextField("My Custom Keyboard", text: $model.layoutName)
                             .textFieldStyle(.roundedBorder)
                             .accessibilityIdentifier("qmk-import-name-field")
                         Text("Give this layout a name for easy identification")
@@ -172,7 +129,7 @@ struct QMKImportSheet: View {
                     }
 
                     // Warning message (non-fatal)
-                    if let warning = warningMessage {
+                    if let warning = model.warningMessage {
                         HStack {
                             Image(systemName: "exclamationmark.triangle.fill")
                                 .foregroundStyle(.orange)
@@ -186,7 +143,7 @@ struct QMKImportSheet: View {
                     }
 
                     // Error message
-                    if let error = errorMessage {
+                    if let error = model.errorMessage {
                         HStack {
                             Image(systemName: "exclamationmark.triangle.fill")
                                 .foregroundStyle(.red)
@@ -201,21 +158,23 @@ struct QMKImportSheet: View {
 
                     // Import button
                     Button {
-                        Task {
-                            await importLayout()
+                        model.run { layoutID, isComplete in
+                            selectedLayoutId = layoutID
+                            onImportComplete?()
+                            if isComplete { dismiss() }
                         }
                     } label: {
                         HStack {
-                            if isLoading {
+                            if model.isLoading {
                                 ProgressView()
                                     .scaleEffect(0.8)
                             }
-                            Text(isLoading ? "Importing..." : "Import Layout")
+                            Text(model.isLoading ? "Importing..." : "Import Layout")
                         }
                         .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(isLoading || !canImport)
+                    .disabled(model.isLoading || !model.canImport)
                     .accessibilityIdentifier("qmk-import-button")
                 }
                 .padding()
@@ -229,166 +188,12 @@ struct QMKImportSheet: View {
         ) { result in
             switch result {
             case let .success(urls):
-                selectedFileURL = urls.first
-                // Auto-load variants if file is selected
-                if let fileURL = urls.first {
-                    Task {
-                        await loadVariants(from: fileURL)
-                    }
-                }
+                if let url = urls.first { model.fileURL = url }
             case let .failure(error):
-                errorMessage = String(localized: "Failed to select file: \(error.localizedDescription)")
+                model.errorMessage = String(localized: "Failed to select file: \(error.localizedDescription)")
             }
         }
-    }
-
-    private var canImport: Bool {
-        if importMethod == .url {
-            !urlString.isEmpty && URL(string: urlString) != nil && !layoutName.isEmpty
-        } else {
-            selectedFileURL != nil && !layoutName.isEmpty
-        }
-    }
-
-    private func loadVariants(from fileURL: URL) async {
-        do {
-            let data = try Data(contentsOf: fileURL)
-            fetchedJSONData = data // Cache the data
-            availableVariants = try QMKImportService.shared.getAvailableVariants(from: data)
-            if !availableVariants.isEmpty, selectedVariant == nil {
-                selectedVariant = availableVariants.first
-            }
-        } catch {
-            errorMessage = String(localized: "Failed to load layout variants: \(error.localizedDescription)")
-        }
-    }
-
-    private func importLayout() async {
-        isLoading = true
-        errorMessage = nil
-        warningMessage = nil
-
-        do {
-            let layout: PhysicalLayout
-            let jsonData: Data
-
-            if importMethod == .url {
-                guard let url = URL(string: urlString) else {
-                    throw QMKImportError.invalidURL(String(localized: "Invalid URL format"))
-                }
-
-                // Fetch JSON if not already cached
-                if let cached = fetchedJSONData {
-                    jsonData = cached
-                } else {
-                    let (data, response) = try await URLSession.shared.data(from: url)
-
-                    guard let httpResponse = response as? HTTPURLResponse,
-                          (200 ... 299).contains(httpResponse.statusCode)
-                    else {
-                        throw QMKImportError.networkError(String(localized: "Failed to fetch JSON"))
-                    }
-
-                    jsonData = data
-                    fetchedJSONData = data // Cache for later use
-                }
-
-                // Load variants if not already loaded
-                if availableVariants.isEmpty {
-                    availableVariants = try QMKImportService.shared.getAvailableVariants(from: jsonData)
-                    if !availableVariants.isEmpty, selectedVariant == nil {
-                        selectedVariant = availableVariants.first
-                    }
-                    isLoading = false
-                    return // User needs to select variant
-                }
-
-                // Use cached data to avoid second fetch
-                layout = try await QMKImportService.shared.importFromURL(
-                    url,
-                    layoutVariant: selectedVariant,
-                    keyMappingType: keyMappingType
-                )
-            } else {
-                guard let fileURL = selectedFileURL else {
-                    throw QMKImportError.invalidURL(String(localized: "No file selected"))
-                }
-
-                // Load file if not already cached
-                if let cached = fetchedJSONData {
-                    jsonData = cached
-                } else {
-                    jsonData = try Data(contentsOf: fileURL)
-                    fetchedJSONData = jsonData // Cache for later use
-                }
-
-                // Load variants if not already loaded
-                if availableVariants.isEmpty {
-                    availableVariants = try QMKImportService.shared.getAvailableVariants(from: jsonData)
-                    if !availableVariants.isEmpty, selectedVariant == nil {
-                        selectedVariant = availableVariants.first
-                    }
-                    isLoading = false
-                    return // User needs to select variant
-                }
-
-                layout = try await QMKImportService.shared.importFromFile(
-                    fileURL,
-                    layoutVariant: selectedVariant,
-                    keyMappingType: keyMappingType
-                )
-            }
-
-            // Try to fetch keymap tokens for better label quality
-            let keyboardPath = importMethod == .url ? Self.extractKeyboardPath(from: urlString) : nil
-            var keymapTokens: [String]?
-            if let kbPath = keyboardPath {
-                keymapTokens = await QMKKeyboardDatabase.shared.fetchDefaultKeymap(keyboardPath: kbPath)
-            }
-
-            // Check import quality before saving
-            let totalKeys = layout.keys.count
-            let unmatchedKeys = layout.keys.filter { $0.label == "?" }.count
-            let matchRatio = totalKeys > 0 ? Double(totalKeys - unmatchedKeys) / Double(totalKeys) : 0
-
-            // Save the layout
-            let savedLayoutId = await QMKImportService.shared.saveCustomLayout(
-                layout: layout,
-                name: layoutName,
-                sourceURL: importMethod == .url ? urlString : nil,
-                layoutJSON: jsonData,
-                layoutVariant: selectedVariant,
-                defaultKeymap: keymapTokens,
-                keyboardPath: keyboardPath
-            )
-
-            // Select the imported layout
-            selectedLayoutId = savedLayoutId
-
-            // Notify completion handler
-            onImportComplete?()
-
-            // Show quality feedback and dismiss based on quality
-            if keymapTokens == nil, keyboardPath != nil {
-                warningMessage = String(localized: "Imported with limited key labels — keymap not available for this keyboard.")
-                isLoading = false
-            } else if matchRatio < 0.5 {
-                let pct = Int(matchRatio * 100)
-                warningMessage = String(localized: "Poor import quality: only \(pct)% of keys matched. The layout may not be usable. Try a different keyboard type or layout variant.")
-                isLoading = false
-            } else if matchRatio < 0.9 {
-                let pct = Int(matchRatio * 100)
-                warningMessage = String(localized: "Imported with \(pct)% key match. Some keys may not highlight correctly.")
-                isLoading = false
-            } else {
-                isLoading = false
-                dismiss()
-            }
-
-        } catch {
-            errorMessage = error.localizedDescription
-            isLoading = false
-        }
+        .onDisappear { model.cancel() }
     }
 
     /// Extract QMK keyboard path from a GitHub URL.

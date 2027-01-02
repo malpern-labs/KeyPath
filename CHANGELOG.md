@@ -35,6 +35,8 @@ Fixes for 1.8, and one menu item that never worked is gone.
   hidden, it hides again when you let go without choosing, and the app you were in comes back.
 - **Switching packs always ends one way or the other.** If you closed the pack's page before the
   new pack was on, the old ones could stay off. Now they come back on.
+- **Importing a keyboard uses the address or file you chose last**, and Cancel stops it. It could
+  save the one before, or save it after you cancelled.
 - **Setup or a pack in the Dock comes back** when you open it again, instead of opening twice.
 
 ### Changed
