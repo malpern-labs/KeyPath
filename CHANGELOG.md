@@ -19,6 +19,10 @@ Fixes for 1.8, and one menu item that never worked is gone.
   partway no longer leaves it off, and a restart waits while you hold a key or type a password.
 - **The emergency stop sees the Control key.** Left Control + Space + Escape turns remapping off. It
   missed Control, and could not work until KeyPath was reopened if you gave it access after launch.
+  If it can't turn remapping off, it now says so.
+- **Opening KeyPath while it restarts remapping no longer opens setup.**
+- **A rule saved while remapping starts is always loaded.**
+- **A keyboard you plug back in gets its Caps Lock rules back**, even if remapping was started again meanwhile.
 - **Going to another app ends a key change you started.** The next letter you typed there
   became the new rule, and the app never got it.
 - **`keypath-cli remap h "volume up"` works.** The command accepted it, and then no rule

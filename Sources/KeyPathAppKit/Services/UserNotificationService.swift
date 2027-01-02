@@ -217,6 +217,11 @@ final class UserNotificationService: NSObject, UNUserNotificationCenterDelegate 
         )
     }
 
+    /// Every emergency stop is told, however soon after the last one.
+    func notifyEmergencyStop(_ title: String, body: String) {
+        sendNotification(title: title, body: body, category: .info, key: "emergency.stop", ttl: 0)
+    }
+
     /// Notify user of an action URI error (e.g., failed deep link)
     func notifyActionError(_ message: String) {
         sendNotification(
