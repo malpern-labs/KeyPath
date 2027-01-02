@@ -7,7 +7,8 @@ final class LabTrialScriptTests: XCTestCase {
     func testEveryFailureIsReportedAndTheVirtualMacIsRemoved() throws {
         // What only that step's script, or that lab command, contains.
         let steps = [
-            "create": "no Mac was made", "install-app": "install", "setup added": "fill", "installed-packs": "facts", "new.zip": "upgrade"
+            "create": "no Mac was made", "install-app": "install", "setup added": "fill", "installed-packs": "facts", "new.zip": "upgrade",
+            "settings-launch-at-login-toggle": "launch at login"
         ]
         for (step, name) in steps {
             let (status, output, calls) = try runTrial(failing: step)

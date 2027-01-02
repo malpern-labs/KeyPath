@@ -11,7 +11,7 @@
 #   trial do FILE [SECONDS]                run a script inside it; `snap NAME` takes a picture and `press NAME` clicks
 #                                          anything on the screen by name. trial.d/ has quit, update and uninstall
 #   trial upgrade NEW.zip                  replace the app, as dragging a new copy would
-#   trial restart                          restart the Mac; KeyPath must start by itself
+#   trial restart                          restart the Mac; KeyPath must start by itself (run `do trial.d/login.sh` first)
 #   trial compare A B                      fail if the facts or typing of two labels differ
 #   trial end                              destroy the Mac and check it is gone
 #
@@ -185,6 +185,7 @@ step_all() {
         step_facts new; step_type new; step_compare old new || die "the upgrade changed the setup"
     fi
     step_do "$here/trial.d/quit.sh" 80 || die "quit"
+    step_do "$here/trial.d/login.sh" 60 || die "launch at login"
     step_restart
     step_facts restarted; step_type restarted
     step_compare new restarted || die "quitting or the restart changed the setup"
