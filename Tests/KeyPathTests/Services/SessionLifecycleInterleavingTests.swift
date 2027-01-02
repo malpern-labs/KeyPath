@@ -188,48 +188,51 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
     }
 
     /// An update, Quit or Uninstall that stops partway left remapping off without a word.
-    func testEndingAHoldTurnsRemappingBackOn() async {
-        typealias Coordinator = ServiceLifecycleCoordinator
-        for hold in [Coordinator.setUpdatePreparationActive, Coordinator.setTerminationPreparationActive] {
-            for (before, during, wantsOn) in [("on", "nothing", true), ("off", "nothing", false), ("on", "turn off", false),
-                                              ("off", "turn on", true), ("on", "both holds", true)]
-            {
+    func testEndingAPauseTurnsRemappingBackOnIfItIsWanted() async {
+        let cases: [(before: String, during: String, comesBack: Bool)] = [
+            ("on", "nothing", true), ("off", "nothing", false), ("on", "turn off", false), ("off", "turn on", true),
+            ("on", "another pause", true), ("practice", "nothing", true), ("caps change", "nothing", true),
+        ]
+        for pause in [ServiceLifecycleCoordinator.Pause.update, .termination, .uninstall] {
+            for (before, during, comesBack) in cases {
                 let coordinator = ServiceLifecycleCoordinator()
                 let resumed = XCTestExpectation(description: "remapping is back on")
                 var starts: [String] = []
                 coordinator.testSessionStop = { true }
+                coordinator.testSessionStart = { _ in true }
+                if before != "off" { _ = await coordinator.startKanata() }
+                if before == "practice" { _ = await coordinator.pauseForPractice() }
+                if before == "caps change" { _ = await coordinator.changeCapsSelection(verify: {}, commit: {}) }
                 coordinator.testSessionStart = { starts.append($0); resumed.fulfill(); return true }
-                if before == "on" { coordinator.testSessionStart = { _ in true }; _ = await coordinator.startKanata() }
-                coordinator.testSessionStart = { starts.append($0); resumed.fulfill(); return true }
-                hold(coordinator)(true)
-                _ = await coordinator.stopKanata(reason: "held")
+                coordinator.setPause(pause, active: true)
+                _ = await coordinator.stopKanata(reason: "paused")
                 switch during {
                 case "turn off": _ = await coordinator.turnOff(reason: "person")
                 case "turn on": _ = await coordinator.startKanata()
-                case "both holds":
-                    coordinator.setUpdatePreparationActive(true)
-                    coordinator.setTerminationPreparationActive(true)
-                    hold(coordinator)(false)
-                    XCTAssertTrue(coordinator.startsSuppressed)
-                    coordinator.setUpdatePreparationActive(false)
-                    coordinator.setTerminationPreparationActive(false)
+                case "another pause":
+                    let other: ServiceLifecycleCoordinator.Pause = pause == .update ? .termination : .update
+                    coordinator.setPause(other, active: true)
+                    coordinator.setPause(other, active: false)
                 default: break
                 }
-                XCTAssertEqual(starts, [], "\(before), \(during): held")
-                hold(coordinator)(false)
-                if wantsOn {
-                    await fulfillment(of: [resumed], timeout: 120)
+                // Whoever paused before this does not turn it back on underneath it.
+                await coordinator.resumeAfterCapsSelectionChange()
+                await Task { @MainActor in }.value
+                XCTAssertEqual(starts, [], "\(pause), \(before), \(during): still paused")
+                coordinator.setPause(pause, active: false)
+                if comesBack {
+                    await fulfillment(of: [resumed], timeout: 60)
                 } else {
                     // The resume would have been queued ahead of this.
                     await Task { @MainActor in }.value
                 }
-                XCTAssertEqual(starts, wantsOn ? ["No longer held off"] : [], "\(before), \(during)")
+                XCTAssertEqual(starts, comesBack ? ["No longer paused"] : [], "\(pause), \(before), \(during)")
             }
         }
     }
 
     func testRemappingComesBackOnceALateCleanupIsDone() async {
-        for wanted in [true, false] {
+        for (wanted, practicing) in [(true, false), (false, false), (true, true)] {
             let coordinator = ServiceLifecycleCoordinator()
             var starts: [String] = []
             coordinator.testSessionStop = { true }
@@ -238,6 +241,7 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
             coordinator.testSessionStart = { starts.append($0); return true }
             _ = await coordinator.startKanata()
             if !wanted { _ = await coordinator.turnOff(reason: "person") }
+            if practicing { _ = await coordinator.pauseForPractice() }
             coordinator.comeBackAfterCleanup(nonce: UUID().uuidString)
             await coordinator.sessionSupervisionTask?.value
             XCTAssertEqual(starts.count, wanted ? 2 : 1)
@@ -245,15 +249,18 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
     }
 
     func testASlowCapsRestoreIsTriedAgainAndARefusalIsNot() async {
-        for (error, tries) in [(SessionCapsHIDUtilTransport.Refusal.timedOut, 2), (.commandFailed, 1)] {
+        let cases: [(error: SessionCapsHIDUtilTransport.Refusal, failures: Int, tries: Int, restores: Bool)] = [
+            (.timedOut, 1, 2, true), (.timedOut, 9, 3, false), (.commandFailed, 1, 1, false),
+        ]
+        for (error, failures, tries, restores) in cases {
             var count = 0
             coordinator.testSessionCapsRecovery = {
                 count += 1
-                if count == 1 { throw error }
+                if count <= failures { throw error }
             }
             let restored = await coordinator.restoreSessionCaps(for: nil)
             XCTAssertEqual(count, tries)
-            XCTAssertEqual(restored, tries == 2)
+            XCTAssertEqual(restored, restores)
         }
     }
 
@@ -566,7 +573,7 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
     func testALateWorkerThatCannotRestartSaysSo() async {
         let (starts, errors) = await exerciseLateWorker(restarts: false)
         XCTAssertEqual(starts.count, 2)
-        XCTAssertEqual(errors.count, 1)
+        XCTAssertEqual(errors, ["why it did not start"], "the reason is not covered up by another message")
     }
 
     func testALateWorkerWithoutAccessSaysSoAndStaysOff() async {
@@ -593,7 +600,12 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
             access.map { .init(runtimeAccessibility: $0, keyAccess: $0, source: "fixture", timestamp: Date()) }
         }
         _ = await coordinator.startKanata()
-        coordinator.testSessionStart = { starts.append($0); return restarts }
+        coordinator.testSessionStart = { [self] in
+            starts.append($0)
+            XCTAssertFalse(Task.isCancelled, "stopping the old worker must not cancel the restart")
+            if !restarts { coordinator.onError?("why it did not start") }
+            return restarts
+        }
         coordinator.onError = { if let message = $0 { errors.append(message) } }
         let nonce = UUID().uuidString
         coordinator.sessionNonce = nonce
@@ -608,10 +620,15 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
             XCTAssertEqual(coordinator.sessionNonce, nonce, "a worker that is only a little late keeps running")
         }
         clock = start + .seconds(5)
-        let keepsLooking = await coordinator.handleLateSession(nonce: nonce, generation: generation, now: { clock }, waitUntil: { deadline in
-            clock = deadline
-            if stopWhileWaiting { _ = await self.coordinator.stopKanata() }
-        })
+        // As in the app, where the supervisor does this on its own task and stopping cancels it.
+        let supervisor = Task { @MainActor [self] in
+            await coordinator.handleLateSession(nonce: nonce, generation: generation, now: { clock }, waitUntil: { deadline in
+                clock = deadline
+                if stopWhileWaiting { _ = await self.coordinator.stopKanata() }
+            })
+        }
+        coordinator.sessionSupervisionTask = Task { await withTaskCancellationHandler { _ = await supervisor.value } onCancel: { supervisor.cancel() } }
+        let keepsLooking = await supervisor.value
         XCTAssertFalse(keepsLooking)
         XCTAssertNil(coordinator.sessionNonce)
         return (starts, errors)

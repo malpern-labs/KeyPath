@@ -398,8 +398,9 @@ extension ServiceLifecycleCoordinator {
     /// The worker took too long to stop, so the start that was waiting for it gave up. Runs on its
     /// own, because finishing the cleanup cancels the task that did it.
     func comeBackAfterCleanup(nonce: String) {
+        endPracticePause()
         let generation = sessionIntentGeneration
-        guard sessionNonce == nil, sessionApplication == nil, sessionWantsRunning, !startsSuppressed else { return }
+        guard sessionNonce == nil, sessionApplication == nil, sessionWantsRunning else { return }
         sessionSupervisionTask = Task.detached { [weak self] in
             guard let self else { return }
             if await comeBack(nonce: nonce, cause: Self.lateSignal, detail: "cleaned up", generation: generation,
@@ -546,8 +547,13 @@ extension ServiceLifecycleCoordinator {
                   sessionNonce == expectedNonce else { return false }
             return await restoreSessionCaps(for: application)
         }) ?? false
-        guard restored, sessionStartIsCurrent(generation), sessionApplication === application,
+        guard sessionStartIsCurrent(generation), sessionApplication === application,
               sessionNonce == expectedNonce else { return false }
+        guard restored else {
+            // Nothing may start until this is put right. Keep trying, then come back.
+            scheduleSessionCleanup(application, nonce: expectedNonce)
+            return false
+        }
         if terminalReport?.state == .secureInput {
             let recoveryID = UUID()
             sessionWakeRecoveryRevision &+= 1
@@ -737,6 +743,9 @@ extension ServiceLifecycleCoordinator {
             let result = await resumeAfterCaptureLoss(cause: cause, generation: generation, nonce: nonce)
             if result == .superseded { IncidentHistory.record(.recoverySuperseded) }
             AppLogger.shared.info("[SessionRuntime] Restart after \(cause) result=\(result)")
+            // Starting has already said why it failed, or is waiting to try again. Nothing of the lost
+            // worker is left to tell a failed start from a refused one here.
+            if cause == Self.lateSignal { return true }
             if result == .failed, sessionStartIsCurrent(generation), sessionApplication === application,
                sessionNonce == expectedNonce, sessionConfigurationAdmission.flatMap(refusalMessage) == nil,
                recoveryRefusalForStartup == nil
@@ -826,7 +835,8 @@ extension ServiceLifecycleCoordinator {
                     AppLogger.shared.pressedKey("[SessionRuntime] Held key codes \(held)")
                     onWarning?(Self.heldKeysWarning(held))
                 }
-                let release = Self.phantomHeldKeysToRelease(
+                // Only after sleep does a key read as held with nobody pressing it.
+                let release = retry == .captureRetry ? [] : Self.phantomHeldKeysToRelease(
                     held: held, heldFor: Date().timeIntervalSince(since), alreadyReleased: releasedHeldKeys
                 )
                 if !release.isEmpty {

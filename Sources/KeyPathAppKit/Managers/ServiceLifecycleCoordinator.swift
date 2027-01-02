@@ -82,7 +82,6 @@ final class ServiceLifecycleCoordinator {
     // configuration persistence. Intent changes immediately, before admission.
     let sessionOperationGate = ConfigurationOperationGate()
     private(set) var sessionIntentGeneration: UInt64 = 0
-    private(set) var sessionWantsRunning = false
     private var turnedOffByPerson = false
     /// The person turned remapping off and nothing has started it since. The one answer
     /// to this: every screen that shows a stopped runtime asks here if it is a fault.
@@ -91,42 +90,69 @@ final class ServiceLifecycleCoordinator {
         turnedOffByPerson && (sessionNonce == nil || intentionalStopDepth > 0)
     }
 
-    /// What is holding remapping off for now. Quit, and Uninstall, which ends in Quit, share one.
-    private enum Hold { case update, termination }
-    private var holds: Set<Hold> = []
-    /// Remapping was on, or was asked for, when it was held off. Ending the last hold turns it back
-    /// on, so that an update or uninstall that stops partway does not leave it off.
-    private var resumesAfterHolds = false
+    /// Why remapping is off for now although it is wanted. Whoever pauses it does not have to
+    /// remember that it was on: `isWanted` does, and it changes only when remapping is turned on or off.
+    enum Pause {
+        /// These refuse a start until they end.
+        case update, termination, uninstall
+        /// These give way to a start, and to the pauses above.
+        case practice, capsChange
+
+        var refusesStarts: Bool {
+            self != .practice && self != .capsChange
+        }
+    }
+
+    private var pauses: Set<Pause> = []
+    private var isWanted = false
+    var sessionWantsRunning: Bool {
+        isWanted && pauses.isEmpty
+    }
+
     var startsSuppressed: Bool {
-        !holds.isEmpty
+        pauses.contains(where: \.refusesStarts)
     }
 
     /// Updates hold the runtime stopped until installation ends or is aborted.
     /// Invalidate requests already waiting for lifecycle admission as well.
     func setUpdatePreparationActive(_ active: Bool) {
-        setHold(.update, active: active)
+        setPause(.update, active: active)
     }
 
     /// Termination and update holds are independent: an updater abort must not
     /// release starts while graceful Quit is still waiting for its cleanup.
     func setTerminationPreparationActive(_ active: Bool) {
-        setHold(.termination, active: active)
+        setPause(.termination, active: active)
     }
 
-    private func setHold(_ hold: Hold, active: Bool) {
+    /// Ending the last of these turns remapping back on if it is still wanted, so that an update,
+    /// Quit or uninstall that stops partway does not leave it off.
+    func setPause(_ pause: Pause, active: Bool) {
+        precondition(pause.refusesStarts, "pauses that give way have functions of their own")
         if active {
-            guard holds.insert(hold).inserted else { return }
-            resumesAfterHolds = resumesAfterHolds || sessionWantsRunning
+            guard pauses.insert(pause).inserted else { return }
+            pauses = pauses.filter(\.refusesStarts)
             sessionIntentGeneration &+= 1
-            sessionWantsRunning = false
         } else {
-            guard holds.remove(hold) != nil, holds.isEmpty, resumesAfterHolds else { return }
-            // A request made before this runs takes its place.
+            guard pauses.remove(pause) != nil, sessionWantsRunning else { return }
+            let generation = sessionIntentGeneration
             Task { @MainActor [weak self] in
-                guard let self, resumesAfterHolds, holds.isEmpty else { return }
-                await startKanata(reason: "No longer held off")
+                // A request made before this runs takes its place.
+                guard let self, sessionStartIsCurrent(generation) else { return }
+                await startKanata(reason: "No longer paused")
             }
         }
+    }
+
+    /// Practice ends when its own stop does not finish, and then nobody else would end its pause.
+    func endPracticePause() {
+        pauses.remove(.practice)
+    }
+
+    /// Practice turns remapping back on by starting it.
+    func pauseForPractice() async -> Bool {
+        if !startsSuppressed { pauses.insert(.practice) }
+        return await stopKanata(reason: "Home row practice")
     }
 
     enum SessionLifecycleOperation: Sendable {
@@ -332,7 +358,7 @@ final class ServiceLifecycleCoordinator {
     @discardableResult
     func turnOff(reason: String) async -> Bool {
         turnedOffByPerson = true
-        resumesAfterHolds = false
+        isWanted = false
         return await stopKanata(reason: reason)
     }
 
@@ -349,7 +375,7 @@ final class ServiceLifecycleCoordinator {
         guard !startsSuppressed, !Task.isCancelled else { return false }
         sessionIntentGeneration &+= 1
         let generation = sessionIntentGeneration
-        sessionWantsRunning = false
+        pauses.insert(.capsChange)
         do {
             return try await sessionOperationGate.withOperation { [self] _ in
                 guard await generation == sessionIntentGeneration else { return false }
@@ -364,10 +390,10 @@ final class ServiceLifecycleCoordinator {
     }
 
     /// `changeCapsSelection` stops the runtime to release the Caps lease. Start it
-    /// again if it was running before, whether the change committed or was refused,
+    /// again if it is still wanted, whether the change committed or was refused,
     /// so remapping is never left off by a settings change.
-    func resumeAfterCapsSelectionChange(wasRunning: Bool) async {
-        guard wasRunning, !sessionWantsRunning else { return }
+    func resumeAfterCapsSelectionChange() async {
+        guard pauses.remove(.capsChange) != nil, sessionWantsRunning else { return }
         await startKanata(reason: "Caps Lock setup changed")
     }
 
@@ -384,19 +410,21 @@ final class ServiceLifecycleCoordinator {
 
     private func requestSessionOperation(_ operation: SessionLifecycleOperation) async -> Bool {
         if case .stop = operation {} else if startsSuppressed {
-            resumesAfterHolds = true
+            isWanted = true
+            turnedOffByPerson = false
             return false
         }
         // A request already cancelled before entry changes no intent. An accepted
         // stop must still release held outputs even if its caller later cancels.
         if case .stop = operation {} else if Task.isCancelled { return false }
-        if !startsSuppressed { resumesAfterHolds = false }
         sessionIntentGeneration &+= 1
         let generation = sessionIntentGeneration
         if case .stop = operation {
-            sessionWantsRunning = false
+            // A stop during a pause is part of the pause.
+            if pauses.isEmpty { isWanted = false }
         } else {
-            sessionWantsRunning = true
+            pauses = pauses.filter(\.refusesStarts)
+            isWanted = true
             turnedOffByPerson = false
         }
         #if DEBUG

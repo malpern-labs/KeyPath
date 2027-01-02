@@ -193,18 +193,56 @@ final class KeyboardCaptureTests: KeyPathTestCase {
     }
 
     /// Access granted after launch, or a tap that macOS refused once, left the emergency stop off.
-    func testTheEmergencyStopCanBeArmedAfterAFailedAttempt() {
-        var taps: [(() -> Void)?] = [nil, {}]
+    func testTheEmergencyStopKeepsAWorkingTap() {
+        var stopped: [Int] = []
         var made = 0
-        capture.makeEmergencyTap = { made += 1; return taps.removeFirst() }
+        var refuses = true
+        capture.makeEmergencyTap = {
+            made += 1
+            let tap = made
+            return refuses ? nil : { stopped.append(tap) }
+        }
         capture.startEmergencyMonitoring {}
         XCTAssertFalse(capture.isMonitoringEmergency)
+        refuses = false
+        capture.startEmergencyMonitoring {}
+        XCTAssertTrue(capture.isMonitoringEmergency, "a failed attempt can be made again")
+        refuses = true
         capture.startEmergencyMonitoring {}
         XCTAssertTrue(capture.isMonitoringEmergency)
+        XCTAssertEqual(stopped, [], "the old one stays when there is no new one")
+        refuses = false
         capture.startEmergencyMonitoring {}
-        XCTAssertEqual(made, 2, "one that is armed is left alone")
+        XCTAssertEqual(stopped, [2])
         capture.stopEmergencyMonitoring()
+        XCTAssertEqual(stopped, [2, 4])
         XCTAssertFalse(capture.isMonitoringEmergency)
+    }
+
+    /// Control only ever says that the flags changed, and the emergency stop did not listen for that.
+    func testControlSpaceEscapeStopsRemapping() async {
+        let control: Int64 = 59, space: Int64 = 49, escape: Int64 = 53, shift: Int64 = 56
+        typealias Key = (code: Int64, type: CGEventType, flags: CGEventFlags)
+        let press: [Key] = [(control, .flagsChanged, .maskControl), (space, .keyDown, .maskControl), (escape, .keyDown, .maskControl)]
+        let cases: [(name: String, keys: [Key], stops: Int)] = [
+            ("all three", press, 1),
+            ("Control last", [press[1], press[2], press[0]], 1),
+            ("Control let go", [press[0], press[1], (control, .flagsChanged, []), (escape, .keyDown, [])], 0),
+            ("Space let go", [press[0], press[1], (space, .keyUp, .maskControl), press[2]], 0),
+            ("another modifier", [press[0], press[1], (shift, .flagsChanged, [.maskControl, .maskShift]), press[2]], 1),
+            ("no Control", [press[1], press[2]], 0),
+        ]
+        for (name, keys, expected) in cases {
+            let capture = KeyboardCapture()
+            capture.makeEmergencyTap = { {} }
+            var stops = 0
+            capture.startEmergencyMonitoring { stops += 1 }
+            for key in keys {
+                capture.handleEmergencyKey(keyCode: key.code, type: key.type, flags: key.flags)
+            }
+            await Task { @MainActor in }.value
+            XCTAssertEqual(stops, expected, name)
+        }
     }
 
     func testStopEmergencyMonitoringWhenNotRunning() {

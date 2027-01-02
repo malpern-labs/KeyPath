@@ -23,7 +23,7 @@ struct HomeRowPause {
         }, stopped: {
             !owner.sessionWantsRunning && owner.sessionApplication == nil &&
                 owner.sessionNonce == nil && owner.sessionCleanupTask == nil && !owner.startsSuppressed
-        }, pause: { await owner.stopKanata(reason: "Home row practice") }, resume: {
+        }, pause: { await owner.pauseForPractice() }, resume: {
             guard await owner.startKanata(reason: "Home row practice ended"),
                   let report = owner.currentSessionReport(), report.state == .running, report.tapActive else { return false }
             return await SystemStateProvider.shared.isEngineSocketResponding(path: report.controlSocketPath)

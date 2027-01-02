@@ -12,9 +12,12 @@ extension KeyboardCapture {
     }
 
     func startEmergencyMonitoring(callback: @escaping () -> Void) {
-        guard !isMonitoringEmergency, let stop = (makeEmergencyTap ?? emergencyTap)() else { return }
-        emergencyCallback = callback
+        // A tap made before access was taken away never works again, so make a new one each time,
+        // and let go of the old one only once there is another.
+        guard let stop = (makeEmergencyTap ?? emergencyTap)() else { return }
+        stopEmergencyTap?()
         stopEmergencyTap = stop
+        emergencyCallback = callback
     }
 
     func stopEmergencyMonitoring() {
@@ -33,7 +36,7 @@ extension KeyboardCapture {
         // Don't prompt for permissions: the wizard does that, and the app asks for the tap again.
         guard checkAccessibilityPermissionsSilently() else { return nil }
 
-        let eventMask = (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue)
+        let eventMask = (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue) | (1 << CGEventType.flagsChanged.rawValue)
         // The tap runs on its own thread so a busy main thread never delays typing;
         // chord detection hops back to the main actor in event order.
         let tap = ObservingEventTap.start(
@@ -42,8 +45,9 @@ extension KeyboardCapture {
             threadName: "com.keypath.emergency-stop-tap"
         ) { [weak self] type, event in
             let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
+            let flags = event.flags
             DispatchQueue.main.async {
-                MainActor.assumeIsolated { self?.handleEmergencyKey(keyCode: keyCode, type: type) }
+                MainActor.assumeIsolated { self?.handleEmergencyKey(keyCode: keyCode, type: type, flags: flags) }
             }
         }
         guard let tap else {
@@ -54,13 +58,16 @@ extension KeyboardCapture {
         return { tap.stop() }
     }
 
-    func handleEmergencyKey(keyCode: Int64, type: CGEventType) {
+    func handleEmergencyKey(keyCode: Int64, type: CGEventType, flags: CGEventFlags) {
         // Key codes for the emergency sequence: Ctrl (59), Space (49), Esc (53)
         let leftControlKey: Int64 = 59
         let spaceKey: Int64 = 49
         let escapeKey: Int64 = 53
 
-        if type == .keyDown {
+        // A modifier never sends keyDown or keyUp, only that the flags changed.
+        let isDown = type == .keyDown || type == .flagsChanged && flags.contains(.maskControl)
+        if type == .flagsChanged, keyCode != leftControlKey { return }
+        if isDown {
             pressedKeys.insert(keyCode)
 
             // Check if all three keys are pressed simultaneously
@@ -77,7 +84,7 @@ extension KeyboardCapture {
                 // Clear the set to prevent repeated triggers
                 pressedKeys.removeAll()
             }
-        } else if type == .keyUp {
+        } else {
             pressedKeys.remove(keyCode)
         }
     }

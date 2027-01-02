@@ -336,10 +336,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // Listen for the emergency stop whenever remapping starts. Access is often granted after
         // launch, in setup, and a tap made before access was taken away never works again.
         kanataManager?.serviceLifecycleCoordinator.onRemappingStarted = { [weak self] in
-            Task { @MainActor in
-                self?.keyboardCapture?.stopEmergencyMonitoring()
-                await self?.startEmergencyMonitoringIfPermitted()
-            }
+            Task { @MainActor in await self?.startEmergencyMonitoringIfPermitted() }
         }
         // Remapping may be on already, or start without KeyPath.
         Task { @MainActor in
