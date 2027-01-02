@@ -17,6 +17,7 @@ final class FloatingQuestion {
     let panel: NSPanel
     private var onChoice: ((Int) -> Void)?
     private let shownAt: ContinuousClock.Instant
+    private var comesForward: NSObjectProtocol?
 
     /// Keeps each open question alive until it is answered.
     private static var open: [FloatingQuestion] = []
@@ -28,8 +29,6 @@ final class FloatingQuestion {
         let question = FloatingQuestion(title: title, message: message, choices: choices, onChoice: onChoice)
         open.append(question)
         question.panel.orderFrontRegardless()
-        // KeyPath has the keyboard already, so nobody's typing is taken. Otherwise macOS's own shortcut for
-        // floating windows (Control-F6) or a screen reader reaches the question.
         if NSApp.isActive, NSWorkspace.shared.frontmostApplication == .current { question.panel.makeKey() }
         NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [
             .announcement: title, .priority: NSAccessibilityPriorityLevel.high.rawValue
@@ -65,6 +64,13 @@ final class FloatingQuestion {
         panel.contentView = view
         panel.setContentSize(view.fittingSize)
         panel.center()
+        // KeyPath in front has the keyboard, and the question comes before its other windows. Choosing KeyPath
+        // with Command-Tab is how to answer without a mouse.
+        comesForward = NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.panel.makeKeyAndOrderFront(nil) }
+        }
     }
 
     /// The question can appear under the pointer, so a click meant for something else must not answer it.
@@ -76,6 +82,7 @@ final class FloatingQuestion {
     func choose(_ index: Int) {
         guard let onChoice else { return }
         self.onChoice = nil
+        if let comesForward { NotificationCenter.default.removeObserver(comesForward) }
         panel.orderOut(nil)
         Self.open.removeAll { $0 === self }
         onChoice(index)
