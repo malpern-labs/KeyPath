@@ -18,33 +18,3 @@ enum RuntimeStartupTiming {
     /// a failure state before the gate itself has had time to resolve.
     static let uiGracePeriod: TimeInterval = 140.0
 }
-
-/// Pure, testable evaluator that decides whether we are inside the
-/// "runtime is probably starting up, don't alarm the user" window.
-///
-/// No clocks or singletons — all inputs are passed in. Makes the logic
-/// trivial to unit-test.
-struct TransientStartupWindowEvaluator {
-    let gracePeriod: TimeInterval
-    let createdAt: Date
-
-    func isInWindow(
-        now: Date,
-        isStarting: Bool,
-        lastStartAttemptAt: Date?,
-        isSMAppServicePending: Bool
-    ) -> Bool {
-        if isStarting {
-            return true
-        }
-        if now.timeIntervalSince(createdAt) < gracePeriod {
-            return true
-        }
-        if let lastStartAttemptAt,
-           now.timeIntervalSince(lastStartAttemptAt) < gracePeriod
-        {
-            return true
-        }
-        return isSMAppServicePending
-    }
-}

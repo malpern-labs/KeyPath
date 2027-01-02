@@ -519,46 +519,44 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
     func setCapsSelection(_ selection: SessionCapsSelection?, automaticSetupDisabled: Bool? = nil,
                           selectedKeyboardOnly: Bool? = nil) async -> Bool
     {
-        let changed: Bool
-        do {
-            changed = try await configurationService.operationGate.withOperation { [serviceLifecycleCoordinator] _ in
-                await serviceLifecycleCoordinator.changeCapsSelection(verify: {
-                    guard let selection else { return }
-                    try await Task.detached {
-                        try selection.verifyConnected(devices: SessionCapsHIDUtilTransport.backend().enumerate(),
-                                                      currentBoot: SessionCapsRuntimeSupport.bootSessionUUID())
-                        try SessionCapsRuntimeSupport.requirePhysicalAllUp()
-                    }.value
-                }, commit: {
-                    try SessionCapsSelectionStore.shared.save(selection)
-                    // Before any restart: start-up reads this to decide automatic Caps setup.
-                    if let automaticSetupDisabled {
-                        UserDefaults.standard.set(automaticSetupDisabled, forKey: SessionCapsRuntimeSupport.automaticSetupDisabledKey)
-                    }
-                    if let selectedKeyboardOnly {
-                        UserDefaults.standard.set(selectedKeyboardOnly, forKey: SessionCapsRuntimeSupport.selectedKeyboardOnlyKey)
-                    }
-                })
-            }
-        } catch { changed = false }
-        await serviceLifecycleCoordinator.resumeAfterCapsSelectionChange()
-        return changed
+        await serviceLifecycleCoordinator.whileChangingCaps { [self] in
+            do {
+                return try await configurationService.operationGate.withOperation { [serviceLifecycleCoordinator] _ in
+                    await serviceLifecycleCoordinator.changeCapsSelection(verify: {
+                        guard let selection else { return }
+                        try await Task.detached {
+                            try selection.verifyConnected(devices: SessionCapsHIDUtilTransport.backend().enumerate(),
+                                                          currentBoot: SessionCapsRuntimeSupport.bootSessionUUID())
+                            try SessionCapsRuntimeSupport.requirePhysicalAllUp()
+                        }.value
+                    }, commit: {
+                        try SessionCapsSelectionStore.shared.save(selection)
+                        // Before any restart: start-up reads this to decide automatic Caps setup.
+                        if let automaticSetupDisabled {
+                            UserDefaults.standard.set(automaticSetupDisabled, forKey: SessionCapsRuntimeSupport.automaticSetupDisabledKey)
+                        }
+                        if let selectedKeyboardOnly {
+                            UserDefaults.standard.set(selectedKeyboardOnly, forKey: SessionCapsRuntimeSupport.selectedKeyboardOnlyKey)
+                        }
+                    })
+                }
+            } catch { return false }
+        }
     }
 
     /// Apply keyboard exceptions only after the current leases were restored.
     /// A failed stop leaves both the preference and live mappings unchanged.
     func setCapsExcludedKeyboardIDs(_ ids: Set<String>) async -> Bool {
         guard ids.count <= 128, ids.allSatisfy({ !$0.isEmpty && $0.utf8.count <= 4096 }) else { return false }
-        let changed: Bool
-        do {
-            changed = try await configurationService.operationGate.withOperation { [serviceLifecycleCoordinator] _ in
-                await serviceLifecycleCoordinator.changeCapsSelection(verify: {}, commit: {
-                    UserDefaults.standard.set(ids.sorted(), forKey: SessionCapsRuntimeSupport.excludedKeyboardsKey)
-                })
-            }
-        } catch { changed = false }
-        await serviceLifecycleCoordinator.resumeAfterCapsSelectionChange()
-        return changed
+        return await serviceLifecycleCoordinator.whileChangingCaps { [self] in
+            do {
+                return try await configurationService.operationGate.withOperation { [serviceLifecycleCoordinator] _ in
+                    await serviceLifecycleCoordinator.changeCapsSelection(verify: {}, commit: {
+                        UserDefaults.standard.set(ids.sorted(), forKey: SessionCapsRuntimeSupport.excludedKeyboardsKey)
+                    })
+                }
+            } catch { return false }
+        }
     }
 
     /// Stop Kanata when the app is terminating (async version).

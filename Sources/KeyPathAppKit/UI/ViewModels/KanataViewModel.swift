@@ -50,8 +50,10 @@ class KanataViewModel {
         manager.serviceLifecycleCoordinator.isTurnedOff
     }
 
+    /// For a screen whose last check says that nothing runs. Remapping is on its way, or it is on already
+    /// and the check is behind.
     var isStarting: Bool {
-        manager.serviceLifecycleCoordinator.isStartingKanata
+        manager.serviceLifecycleCoordinator.isBringingRemappingOn || manager.serviceLifecycleCoordinator.isRemappingOn
     }
 
     /// Emergency stop state

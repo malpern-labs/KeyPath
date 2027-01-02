@@ -219,6 +219,15 @@ extension StatusSettingsTabView {
             )
         }
 
+        if kanataManager.isStarting {
+            return StatusDetail(
+                title: String(localized: "Keyboard remapping"),
+                message: String(localized: "Starting…"),
+                icon: "ellipsis.circle",
+                level: .info
+            )
+        }
+
         return StatusDetail(
             title: String(localized: "Keyboard remapping"),
             message: Self.stoppedMessage(lastError: kanataManager.lastError),

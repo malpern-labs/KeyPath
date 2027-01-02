@@ -42,9 +42,10 @@ final class ServiceLifecycleCoordinator {
     var tapRecoveryBudget = TapRecoveryBudget()
     /// When the running worker's report was first found late; nil while it is on time.
     var sessionLateSince: ContinuousClock.Instant?
-    /// The start whose lost worker KeyPath is replacing by itself, including the wait before it tries.
+    /// The start KeyPath is working on: one that was asked for, from the request until it is over, or its
+    /// own replacement of a lost worker, with the waits and the cleanup before it. Set by `whileBringingOn`.
     /// Stop and every newer start have another number, so this can't outlive what it describes.
-    var comingBack: UInt64?
+    var bringingOn: UInt64?
     var capsSelections = SessionCapsSelectionStore.shared
     var capsSetupPicksKeyboard: @Sendable () -> Bool = ServiceLifecycleCoordinator.capsSetupPicksKeyboard
     var sessionWakeRecoveryRevision: UInt64 = 0
@@ -109,6 +110,7 @@ final class ServiceLifecycleCoordinator {
     }
 
     private var pauses: Set<Pause> = []
+    @ObservationIgnored private var capsChanges = 0
     private var isWanted = false
     var sessionWantsRunning: Bool {
         isWanted && pauses.isEmpty
@@ -408,6 +410,16 @@ final class ServiceLifecycleCoordinator {
         }
     }
 
+    /// A change to the Caps Lock setting, from the moment it was asked for. Two can overlap: the first to end
+    /// must not turn remapping back on, because that start would take the place of the change still waiting.
+    func whileChangingCaps(_ change: () async -> Bool) async -> Bool {
+        capsChanges += 1
+        let changed = await change()
+        capsChanges -= 1
+        if capsChanges == 0 { await resumeAfterCapsSelectionChange() }
+        return changed
+    }
+
     /// `changeCapsSelection` stops the runtime to release the Caps lease. Start it
     /// again if it is still wanted, whether the change committed or was refused,
     /// so remapping is never left off by a settings change.
@@ -458,7 +470,7 @@ final class ServiceLifecycleCoordinator {
                 await admitSessionOperation(operation, generation: generation)
             }.value
         }
-        let result = await admitSessionOperation(operation, generation: generation)
+        let result = await whileBringingOn(generation) { await admitSessionOperation(operation, generation: generation) }
         if Task.isCancelled, generation == sessionIntentGeneration {
             // A cancelled queued start has already invalidated supervision of
             // the previous worker. Finish with an admitted stop, never abandon it.
@@ -513,6 +525,9 @@ final class ServiceLifecycleCoordinator {
             return await stopSessionAdmitted(reason: reason)
         case let .restart(reason):
             guard await prepareSessionStart(generation: generation) else { return false }
+            // From here the old worker is going, so this is a start and not a stop.
+            isStartingKanata = true
+            defer { isStartingKanata = false }
             guard await stopSessionAdmitted(reason: "\(reason) (stop for restart)"),
                   sessionStartIsCurrent(generation) else { return false }
             return await launchPreparedSession(reason: "\(reason) (restart)", generation: generation)
@@ -711,14 +726,36 @@ final class ServiceLifecycleCoordinator {
         // Session starts are owned and awaited here. Once the attempt returns,
         // no service is starting in the background. A creation/attempt-age grace
         // would hide Start after a completed permission refusal.
-        return isStartingKanata || isRecoveringFromSystemWake
+        return isBringingRemappingOn
     }
 
-    /// Remapping is on, or KeyPath is bringing it back by itself, so setup has nothing to do.
+    /// Remapping is off for now and KeyPath is turning it on, whatever has to happen first: stopping the
+    /// old worker, putting Caps Lock back, or waiting. The one answer for every screen, so that no step
+    /// of a restart looks like remapping that stopped.
+    var isBringingRemappingOn: Bool {
+        if isStartingKanata || isRecoveringFromSystemWake { return true }
+        guard sessionWantsRunning, recoveryRefusalForStartup == nil else { return false }
+        return bringingOn == sessionIntentGeneration || sessionCleanupTask != nil
+    }
+
+    func whileBringingOn<Result>(_ generation: UInt64, _ work: () async -> Result) async -> Result {
+        let outer = bringingOn
+        bringingOn = generation
+        // One that began inside another leaves it in place, and never ends a newer one.
+        defer { if bringingOn == generation { bringingOn = outer == generation ? outer : nil } }
+        return await work()
+    }
+
+    /// A worker that is running and has the keyboard, by its own report.
+    var isRemappingOn: Bool {
+        Self.isRunning(currentSessionReport())
+    }
+
+    /// Remapping is on, or KeyPath is turning it on by itself, so setup has nothing to do.
     func isOnOrComingBack() async -> Bool {
-        if await isInTransientRuntimeStartupWindow() { return true }
+        if isBringingRemappingOn { return true }
         guard sessionWantsRunning else { return false }
-        if comingBack == sessionIntentGeneration || Self.isRunning(currentSessionReport()) { return true }
+        if isRemappingOn { return true }
         // A late worker is stopped after this long, so an older mark says nothing about now.
         return sessionLateSince.map { .now - $0 < Self.lateSessionGrace * 2 } ?? false
     }

@@ -181,6 +181,138 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
         XCTAssertEqual(reasons, ["Manual start", "Caps Lock keyboard reconnected (restart)"])
     }
 
+    /// Setup opened, and Settings said "Service Stopped", while a restart was still stopping the old worker.
+    func testEveryStepOfARestartIsOnItsWay() async {
+        var steps: [String] = []
+        func note(_ step: String) async {
+            steps.append(step)
+            XCTAssertTrue(coordinator.isBringingRemappingOn, step)
+            let opensNoSetup = await coordinator.isOnOrComingBack()
+            XCTAssertTrue(opensNoSetup, step)
+        }
+        coordinator.testSessionCapsPreparation = { await note("prepare") }
+        coordinator.capsSetupPicksKeyboard = { true }
+        coordinator.testSessionStop = { [self] in
+            await note("stop")
+            let status = await coordinator.currentRuntimeStatus()
+            XCTAssertEqual(status, .starting)
+            return true
+        }
+        coordinator.testSessionStart = { _ in await note("launch"); return true }
+        _ = await coordinator.restartKanata()
+        XCTAssertEqual(steps, ["prepare", "stop", "launch"])
+        XCTAssertFalse(coordinator.isBringingRemappingOn)
+
+        coordinator.testSessionStop = { [self] in
+            XCTAssertFalse(coordinator.isBringingRemappingOn, "a stop is not a restart")
+            return true
+        }
+        _ = await coordinator.turnOff(reason: "person")
+    }
+
+    /// The engine died without a word: remapping comes back, and setup stays closed while it does.
+    func testACrashedWorkerIsReplaced() async {
+        var starts: [String] = []
+        var errors: [String] = []
+        var onItsWay: [Bool] = []
+        coordinator.testSessionStart = { starts.append($0); return true }
+        coordinator.testSessionStop = { true }
+        coordinator.testSessionWakeReady = { true }
+        coordinator.testSessionCapabilityProbe = { nil }
+        coordinator.testSessionCapsRecovery = { [self] in onItsWay.append(coordinator.isBringingRemappingOn) }
+        coordinator.onError = { if let message = $0 { errors.append(message) } }
+        for access in [Bool?.none, false] {
+            _ = await coordinator.startKanata(reason: "person")
+            coordinator.tapRecoveryBudget = TapRecoveryBudget()
+            coordinator.testSessionCapabilityProbe = {
+                access.map { .init(runtimeAccessibility: $0, keyAccess: $0, source: "fixture", timestamp: Date()) }
+            }
+            let app = EndedWorker()
+            let nonce = UUID().uuidString
+            coordinator.sessionApplication = app
+            coordinator.sessionNonce = nonce
+            let keepsLooking = await coordinator.superviseSessionTick(
+                expectedNonce: nonce, pid: app.processIdentifier, generation: coordinator.sessionIntentGeneration
+            )
+            XCTAssertFalse(keepsLooking)
+            XCTAssertFalse(coordinator.isBringingRemappingOn, "it is over")
+        }
+        XCTAssertEqual(starts, ["person", "worker-crashed", "person"], "without access it can't come back")
+        XCTAssertEqual(errors.count, 1)
+        XCTAssertEqual(onItsWay, [true, true])
+    }
+
+    func testOnlyAWorkerThatSaidNothingCrashed() {
+        func report(_ state: SessionRuntimeReport.State) -> SessionRuntimeReport {
+            .init(nonce: "n", pid: 1, uid: 501, state: state, accessibility: true, effectiveInputAccess: true,
+                  tapActive: false, inputCount: 0, outputCount: 0, timestamp: Date())
+        }
+        XCTAssertTrue(ServiceLifecycleCoordinator.diedWithoutAReason(nil))
+        for state in [SessionRuntimeReport.State.running, .starting] {
+            XCTAssertTrue(ServiceLifecycleCoordinator.diedWithoutAReason(report(state)))
+        }
+        for state in [SessionRuntimeReport.State.stopped, .failed, .secureInput] {
+            XCTAssertFalse(ServiceLifecycleCoordinator.diedWithoutAReason(report(state)), "\(state) says why")
+        }
+    }
+
+    /// Stop and Quit wait for a start, so a launch that macOS never answers must end.
+    func testALaunchThatIsNotAnsweredEndsAndALateWorkerIsStopped() async {
+        let launch = Pause()
+        let stopped = XCTestExpectation(description: "the late worker is stopped")
+        var late: [Int] = []
+        do {
+            _ = try await ServiceLifecycleCoordinator.answer(within: .seconds(30), of: {
+                await launch.suspend()
+                return 7
+            }, tooLate: { late.append($0); stopped.fulfill() }, sleep: { limit in
+                XCTAssertEqual(limit, .seconds(30))
+                await launch.waitUntilEntered()
+            })
+            XCTFail("it was never answered")
+        } catch { XCTAssertTrue(error is ServiceLifecycleCoordinator.NoAnswer) }
+        XCTAssertEqual(late, [])
+        launch.release()
+        await fulfillment(of: [stopped], timeout: 60)
+        XCTAssertEqual(late, [7])
+
+        let inTime = try? await ServiceLifecycleCoordinator.answer(within: .seconds(30), of: { 8 }, tooLate: { late.append($0) })
+        XCTAssertEqual(inTime, 8)
+        XCTAssertEqual(late, [7])
+    }
+
+    /// The first change to end turned remapping back on, and that start took the place of the second change.
+    func testTwoChangesToCapsLockAreBothMadeInOrder() async {
+        let coordinator = coordinator!
+        var commits: [Int] = []
+        var starts = 0
+        coordinator.testSessionStop = { true }
+        coordinator.testSessionStart = { _ in starts += 1; return true }
+        _ = await coordinator.startKanata()
+        // As in the app, where saving takes turns too.
+        let saving = ConfigurationOperationGate()
+        let first = Pause()
+        func change(_ number: Int) async -> Bool {
+            await coordinator.whileChangingCaps {
+                await (try? saving.withOperation { @MainActor _ in
+                    await coordinator.changeCapsSelection(verify: { if number == 1 { await first.suspend() } },
+                                                          commit: { commits.append(number) })
+                }) ?? false
+            }
+        }
+        let one = Task { @MainActor in await change(1) }
+        await first.waitUntilEntered()
+        let asked = XCTestExpectation(description: "the second change was asked for")
+        let two = Task { @MainActor in asked.fulfill(); return await change(2) }
+        await fulfillment(of: [asked], timeout: 60)
+        first.release()
+        let made = await [completion(of: one, fallback: false), completion(of: two, fallback: false)]
+        XCTAssertEqual(made, [true, true])
+        XCTAssertEqual(commits, [1, 2])
+        XCTAssertEqual(starts, 2, "remapping comes back once, after both")
+        XCTAssertTrue(coordinator.sessionWantsRunning)
+    }
+
     func testAnOldSignOfRecoveryDoesNotKeepSetupClosed() async {
         coordinator.testSessionStart = { _ in true }
         _ = await coordinator.startKanata()
@@ -188,7 +320,7 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
         let late = await coordinator.isOnOrComingBack()
         XCTAssertTrue(late)
         coordinator.sessionLateSince = .now - .seconds(60)
-        coordinator.comingBack = coordinator.sessionIntentGeneration - 1
+        coordinator.bringingOn = coordinator.sessionIntentGeneration - 1
         let old = await coordinator.isOnOrComingBack()
         XCTAssertFalse(old, "a worker that is gone, or a start that was replaced")
     }
@@ -769,7 +901,7 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
             }
         )
         XCTAssertTrue(handled)
-        XCTAssertNil(coordinator.comingBack)
+        XCTAssertNil(coordinator.bringingOn)
         XCTAssertEqual(starts, stop || revoke ? 1 : 2)
         XCTAssertEqual(probes, stop ? 1 : 2)
     }
