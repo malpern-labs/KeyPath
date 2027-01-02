@@ -50,7 +50,7 @@ class MainAppStateController {
     @ObservationIgnored private var validator: (any WizardSystemValidating)?
     @ObservationIgnored private var inProgressValidation: Task<Void, Never>?
     @ObservationIgnored private var validationRefreshPending = false
-    @ObservationIgnored private weak var serviceLifecycle: ServiceLifecycleCoordinator?
+    @ObservationIgnored private(set) weak var serviceLifecycle: ServiceLifecycleCoordinator?
     @ObservationIgnored private var onSystemHealthy: (() -> Void)?
 
     /// Returns true if configure() has been called.
@@ -266,14 +266,14 @@ class MainAppStateController {
         var title: String {
             switch self {
             case .configuration: String(localized: "Configuration cannot run")
-            case .recovery: String(localized: "Keyboard recovery requires attention")
+            case .recovery: String(localized: "Caps Lock couldn’t be put back")
             }
         }
 
         var userAction: String {
             switch self {
             case .configuration: String(localized: "Edit the configuration and retry. Existing rules were preserved.")
-            case .recovery: String(localized: "The recovery record was preserved. Do not clear it to force a restart.")
+            case .recovery: String(localized: "Restart your Mac.")
             }
         }
     }

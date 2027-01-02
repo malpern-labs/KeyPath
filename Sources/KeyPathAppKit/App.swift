@@ -466,8 +466,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     /// splash once the wizard was correctly suppressed during that wait.
     /// Nor is setup incomplete when the person turned KeyPath off or macOS paused it, or when
     /// their configuration is refused: setup cannot repair that, and Status says why.
-    static func initialSetupComplete(runtimeReady: Bool, runtimeRecoveryPending: Bool, stoppedOnPurpose: Bool, configurationRefused: Bool) -> Bool {
-        runtimeReady || runtimeRecoveryPending || stoppedOnPurpose || configurationRefused
+    static func initialSetupComplete(runtimeReady: Bool, runtimeRecoveryPending: Bool, stoppedOnPurpose: Bool, startRefused: Bool) -> Bool {
+        runtimeReady || runtimeRecoveryPending || stoppedOnPurpose || startRefused
     }
 
     static func opensStatusForRefusal(launchedAsLoginItem: Bool) -> Bool {
@@ -491,7 +491,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             runtimeReady: health.isReady,
             runtimeRecoveryPending: recovering,
             stoppedOnPurpose: coordinator?.isTurnedOff == true || coordinator?.secureInputPause != nil,
-            configurationRefused: coordinator?.configurationRefusalForStartup() != nil
+            startRefused: coordinator?.startRefusal() != nil
         )
         // Runtime readiness does not release the overlay while the tour owns focus.
         LiveKeyboardOverlayController.shared.setOnboardingCompleted(
@@ -855,8 +855,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
             let setupReady = await InstallerEngine().inspectSystem().isReady
             AppLogger.shared.info("🆕 [AppDelegate] Backend setup ready: \(setupReady)")
-            if !setupReady, let refusal = self.kanataManager?.serviceLifecycleCoordinator.configurationRefusalForStartup() {
-                AppLogger.shared.warn("Automatic setup cannot repair the current configuration: \(refusal)")
+            if !setupReady, let refusal = self.kanataManager?.serviceLifecycleCoordinator.startRefusal() {
+                AppLogger.shared.warn("Setup cannot help remapping start: \(refusal)")
                 // Setup cannot help and remapping stays off, so show Status, which says why.
                 // Opening Settings takes focus, so not at login: the menu bar icon shows it there.
                 if Self.opensStatusForRefusal(launchedAsLoginItem: self.launchedAsLoginItem) {
@@ -891,12 +891,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             bringToFrontHandler: { [weak self] in
                 self?.showKeyPathFromStatusItem()
             },
-            showWizardHandler: { targetPage in
-                NotificationCenter.default.post(
-                    name: .showWizard,
-                    object: nil,
-                    userInfo: targetPage.map { ["targetPage": $0] }
-                )
+            fixHandler: { [weak self] targetPage in
+                StoppedRemappingHelp.open(lifecycle: self?.kanataManager?.serviceLifecycleCoordinator, targetPage: targetPage)
             },
             openSettingsHandler: {
                 openPreferencesTab(.openSettingsGeneral)

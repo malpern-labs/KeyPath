@@ -12,7 +12,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     // MARK: - Handlers
 
     private let bringToFrontHandler: Handler
-    private let showWizardHandler: (WizardPage?) -> Void
+    private let fixHandler: (WizardPage?) -> Void
     private let openSettingsHandler: Handler
     private let openSettingsRulesHandler: Handler
     private let quitHandler: Handler
@@ -50,13 +50,13 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     init(
         bringToFrontHandler: @escaping Handler,
-        showWizardHandler: @escaping (WizardPage?) -> Void,
+        fixHandler: @escaping (WizardPage?) -> Void,
         openSettingsHandler: @escaping Handler,
         openSettingsRulesHandler: @escaping Handler,
         quitHandler: @escaping Handler
     ) {
         self.bringToFrontHandler = bringToFrontHandler
-        self.showWizardHandler = showWizardHandler
+        self.fixHandler = fixHandler
         self.openSettingsHandler = openSettingsHandler
         self.openSettingsRulesHandler = openSettingsRulesHandler
         self.quitHandler = quitHandler
@@ -146,14 +146,15 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     // MARK: - Dynamic Icon Updates
 
     enum Status: Equatable {
-        case running, turnedOff, pausedByMacOS, needsSetup
+        case running, turnedOff, pausedByMacOS, needsSetup, cannotStart
 
         /// The person, or Secure Input, stops the session on purpose, so the health checks
         /// also report a stopped runtime. Neither is a setup problem.
-        static func resolve(turnedOff: Bool, pausedByMacOS: Bool, healthy: Bool) -> Status {
+        static func resolve(turnedOff: Bool, pausedByMacOS: Bool, healthy: Bool, startRefused: Bool) -> Status {
             if turnedOff { return .turnedOff }
             if pausedByMacOS { return .pausedByMacOS }
-            return healthy ? .running : .needsSetup
+            if healthy { return .running }
+            return startRefused ? .cannotStart : .needsSetup
         }
     }
 
@@ -167,19 +168,21 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     private func updateStatusIcon() {
         guard let button = statusItem.button else { return }
-        let status = Status.resolve(turnedOff: turnedOff, pausedByMacOS: pausedByMacOS, healthy: appStateController?.menuBarSystemHealthy != false)
+        let status = Status.resolve(turnedOff: turnedOff, pausedByMacOS: pausedByMacOS, healthy: appStateController?.menuBarSystemHealthy != false,
+                                    startRefused: lifecycle?.startRefusal() != nil)
         let symbol = switch status {
         case .turnedOff: "power.circle"
         case .pausedByMacOS: "pause.circle"
-        case .running, .needsSetup: "keyboard"
+        case .running, .needsSetup, .cannotStart: "keyboard"
         }
         setButtonSymbol(symbol)
-        button.alphaValue = status == .needsSetup ? 0.5 : 1.0
+        button.alphaValue = [.needsSetup, .cannotStart].contains(status) ? 0.5 : 1.0
         button.toolTip = switch status {
         case .running: String(localized: "KeyPath - Running")
         case .turnedOff: String(localized: "KeyPath is Off")
         case .pausedByMacOS: String(localized: "KeyPath - Paused by macOS")
         case .needsSetup: String(localized: "KeyPath - Needs Setup")
+        case .cannotStart: String(localized: "KeyPath - Remapping Can’t Start")
         }
     }
 
@@ -210,10 +213,11 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         let isHealthy = appStateController?.menuBarSystemHealthy ?? true
         let issues = appStateController?.issues ?? []
 
-        let status = Status.resolve(turnedOff: turnedOff, pausedByMacOS: pausedByMacOS, healthy: isHealthy && issues.isEmpty)
+        let status = Status.resolve(turnedOff: turnedOff, pausedByMacOS: pausedByMacOS, healthy: isHealthy && issues.isEmpty,
+                                    startRefused: lifecycle?.startRefusal() != nil)
         switch status {
         case .running, .turnedOff, .pausedByMacOS: buildHealthyMenu(status)
-        case .needsSetup: buildUnhealthyMenu(issues: issues)
+        case .needsSetup, .cannotStart: buildUnhealthyMenu(status, issues: issues)
         }
     }
 
@@ -221,7 +225,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         let title = switch status {
         case .turnedOff: String(localized: "KeyPath is Off")
         case .pausedByMacOS: String(localized: "Paused by macOS")
-        case .running, .needsSetup: String(localized: "KeyPath Running")
+        case .running, .needsSetup, .cannotStart: String(localized: "KeyPath Running")
         }
         // Status header
         let statusMenuItem = NSMenuItem(
@@ -321,10 +325,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         PreferencesService.shared.contextHUDDisplayMode = mode
     }
 
-    private func buildUnhealthyMenu(issues: [WizardIssue]) {
+    private func buildUnhealthyMenu(_ status: Status, issues: [WizardIssue]) {
         // Status header (warning state)
         let statusMenuItem = NSMenuItem(
-            title: String(localized: "KeyPath Needs Setup"),
+            title: status == .cannotStart ? String(localized: "Remapping Can’t Start") : String(localized: "KeyPath Needs Setup"),
             action: nil,
             keyEquivalent: ""
         )
@@ -336,12 +340,12 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
         // Fix it CTA
         let fixItem = NSMenuItem(
-            title: String(localized: "Fix it"),
+            title: status == .cannotStart ? String(localized: "See Why…") : String(localized: "Fix it"),
             action: #selector(handleFixIt),
             keyEquivalent: ""
         )
         fixItem.target = self
-        fixItem.image = NSImage(systemSymbolName: "wand.and.stars", accessibilityDescription: nil)
+        fixItem.image = NSImage(systemSymbolName: status == .cannotStart ? "questionmark.circle" : "wand.and.stars", accessibilityDescription: nil)
         // Map issue to appropriate wizard page for navigation
         if let firstIssue = issues.first {
             fixItem.representedObject = wizardPage(for: firstIssue)
@@ -533,7 +537,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     @objc
     private func handleFixIt(_ sender: NSMenuItem) {
         let targetPage = sender.representedObject as? WizardPage
-        showWizardHandler(targetPage)
+        fixHandler(targetPage)
     }
 
     @objc
