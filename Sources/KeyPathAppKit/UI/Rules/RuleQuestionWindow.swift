@@ -159,6 +159,7 @@ struct RuleFailureView: View {
                 // A button has one shortcut, and Return is taken.
                 Button("", action: onDismiss)
                     .keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier("rule-failure-escape-button")
                     .opacity(0)
                     .accessibilityHidden(true)
                     .focusable(false)
