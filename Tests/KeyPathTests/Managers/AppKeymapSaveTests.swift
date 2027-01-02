@@ -151,7 +151,6 @@ final class AppKeymapSaveTests: KeyPathTestCase {
             }
             XCTAssertFalse(result.success)
             XCTAssertTrue(result.error is CancellationError)
-            if case .idle = fixture.coordinator.saveStatus {} else { XCTFail("Cancellation should leave the editor idle") }
             XCTAssertEqual(reloads, 1)
             try self.assertOriginalFiles(fixture)
         }

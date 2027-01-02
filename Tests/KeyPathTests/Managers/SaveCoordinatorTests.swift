@@ -204,8 +204,8 @@ final class SaveCoordinatorTests: KeyPathTestCase {
         try original.write(to: url, atomically: true, encoding: .utf8)
         let firstReloadStarted = expectation(description: "first reload suspended")
         let secondStarted = expectation(description: "second save requested")
-        let recorder = SaveStatusRecorder()
-        coordinator.delegate = recorder
+        var savesBegun = 0
+        manager.onBeforeSave = { savesBegun += 1 }
         var releaseFirst: CheckedContinuation<Void, Never>?
         let coordinator = try XCTUnwrap(coordinator)
 
@@ -226,7 +226,7 @@ final class SaveCoordinatorTests: KeyPathTestCase {
         await fulfillment(of: [firstReloadStarted], timeout: 5)
         let firstContent = try configText()
         XCTAssertEqual(try savedOutput(of: "a"), "c")
-        let savingCount = recorder.savingCount
+        XCTAssertEqual(savesBegun, 1)
         var secondReloadCount = 0
         let second = Task { @MainActor in
             secondStarted.fulfill()
@@ -236,7 +236,7 @@ final class SaveCoordinatorTests: KeyPathTestCase {
             }
         }
         await fulfillment(of: [secondStarted], timeout: 5)
-        XCTAssertEqual(recorder.savingCount, savingCount, "Queued saves must not begin validation, backup, or status updates")
+        XCTAssertEqual(savesBegun, 1, "A queued save must not begin validation or backup")
         XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), firstContent)
         if cancelSecond { second.cancel() }
         releaseFirst?.resume()
@@ -545,15 +545,4 @@ final class SaveCoordinatorTests: KeyPathTestCase {
 
         XCTAssertTrue(coordinator.hasBackup(), "Should have backup after ensureBackupExists")
     }
-}
-
-@MainActor
-private final class SaveStatusRecorder: SaveCoordinatorDelegate {
-    var savingCount = 0
-
-    func saveStatusDidChange(_ status: SaveStatus) {
-        if case .saving = status { savingCount += 1 }
-    }
-
-    func configDidUpdate(mappings _: [KeyMapping]) {}
 }

@@ -2,13 +2,6 @@ import Foundation
 import KeyPathCore
 import KeyPathRulesCore
 
-/// Callback interface for save status updates
-@MainActor
-protocol SaveCoordinatorDelegate: AnyObject {
-    func saveStatusDidChange(_ status: SaveStatus)
-    func configDidUpdate(mappings: [KeyMapping])
-}
-
 /// Retained writes report their recovery scope and runtime outcome.
 /// Legacy explicit restore does not claim source or runtime restoration.
 enum SaveRecoveryResult {
@@ -79,14 +72,6 @@ final class SaveCoordinator {
 
     // MARK: - Properties
 
-    private(set) var saveStatus: SaveStatus = .idle {
-        didSet {
-            delegate?.saveStatusDidChange(saveStatus)
-        }
-    }
-
-    weak var delegate: SaveCoordinatorDelegate?
-
     /// In-memory backup of last known good config
     private var lastGoodConfig: String?
 
@@ -122,7 +107,6 @@ final class SaveCoordinator {
     ) async -> SaveResult {
         do {
             return try await configurationService.operationGate.withOperation(using: mutationPermit) { @MainActor [self] permit in
-                saveStatus = .saving
                 var staged: ConfigurationService.AppKeymapWrite?
                 var reload: ReloadResult?
                 do {
@@ -143,8 +127,6 @@ final class SaveCoordinator {
                     if result.disposition == .applied {
                         await Task { @MainActor in await runtimeDidApply() }.value
                     }
-                    saveStatus = .success
-                    scheduleStatusReset()
                     return .success(mappings: staged.configuration.keyMappings, reloadResult: result)
                 } catch {
                     var recovery: SaveRecoveryResult = .notAttempted
@@ -171,7 +153,6 @@ final class SaveCoordinator {
                             reportedError = SaveApplicationError(cause: error, recovery: recoveryError.localizedDescription)
                         }
                     }
-                    saveStatus = reportedError is CancellationError ? .idle : .failed(reportedError.localizedDescription)
                     return .failure(reportedError, reloadResult: reload, recoveryResult: recovery)
                 }
             }
@@ -197,9 +178,6 @@ final class SaveCoordinator {
     ) async -> SaveResult {
         do {
             return try await ruleCollectionsManager.withStagedRuleMutation { @MainActor [self] permit in
-                // Suppress file watcher to prevent double reload
-                saveStatus = .saving
-
                 do {
                     try await ruleCollectionsManager.recoverRuleState(mutationPermit: permit)
                     _ = try await configurationService.applyRecoveredRuntimeIfNeeded(mutationPermit: permit, reloadHandler: reloadHandler)
@@ -208,7 +186,6 @@ final class SaveCoordinator {
                     let rule = ruleCollectionsManager.makeCustomRule(input: sanitizedInput, output: sanitizedOutput, layer: .base)
                     guard await ruleCollectionsManager.updateCustomRuleInMemory(rule, mutationPermit: permit) else {
                         let error = KeyPathError.configuration(.validationFailed(errors: [String(localized: "The rule change was cancelled or conflicts with an existing mapping.")]))
-                        saveStatus = .failed(error.localizedDescription)
                         return .failure(error)
                     }
                     let result = await saveRuleState(manager: ruleCollectionsManager, mutationPermit: permit, reloadHandler: reloadHandler)
@@ -224,7 +201,6 @@ final class SaveCoordinator {
                     }
                     return result
                 } catch {
-                    saveStatus = error is CancellationError ? .idle : .failed(error.localizedDescription)
                     return .failure(error)
                 }
             }
@@ -255,7 +231,6 @@ final class SaveCoordinator {
     ) async -> SaveResult {
         do {
             return try await configurationService.operationGate.withOperation(using: mutationPermit) { @MainActor [self] permit in
-                saveStatus = .saving
                 _ = try await configurationService.applyRecoveredRuntimeIfNeeded(mutationPermit: permit, reloadHandler: reloadHandler)
                 while true {
                     var staged: ConfigurationService.RuleWrite?
@@ -293,8 +268,6 @@ final class SaveCoordinator {
                         guard let staged else { throw AppConfigError.validationUnavailable }
                         try await configurationService.settleRuleWrite(staged, commit: true, mutationPermit: permit)
                         manager.followSavedLayout()
-                        saveStatus = .success
-                        scheduleStatusReset()
                         return SaveResult(success: true, error: nil, mappings: manager.enabledMappings(),
                                           reloadResult: result, recoveryResult: .notAttempted, packsTurnedOff: packs.turnedOff)
                     } catch {
@@ -321,13 +294,11 @@ final class SaveCoordinator {
                                 reportedError = SaveApplicationError(cause: error, recovery: recoveryError.localizedDescription)
                             }
                         }
-                        saveStatus = reportedError is CancellationError ? .idle : .failed(reportedError.localizedDescription)
                         return .failure(reportedError, reloadResult: reload, recoveryResult: recovery)
                     }
                 }
             }
         } catch {
-            saveStatus = error is CancellationError ? .idle : .failed(error.localizedDescription)
             return .failure(error)
         }
     }
@@ -441,29 +412,6 @@ final class SaveCoordinator {
         lastGoodConfig != nil
     }
 
-    // MARK: - Save Status Management
-
-    func setSaving() {
-        saveStatus = .saving
-    }
-
-    func setValidating() {
-        saveStatus = .validating
-    }
-
-    func setSuccess() {
-        saveStatus = .success
-        scheduleStatusReset()
-    }
-
-    func setFailed(_ message: String) {
-        saveStatus = .failed(message)
-    }
-
-    func setIdle() {
-        saveStatus = .idle
-    }
-
     // MARK: - Validation Helpers
 
     /// Validate input/output before saving
@@ -490,15 +438,6 @@ final class SaveCoordinator {
 
     func playSuccessSound() {
         Task { @MainActor in SoundManager.shared.playGlassSound() }
-    }
-
-    // MARK: - Private Helpers
-
-    private func scheduleStatusReset() {
-        Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(2))
-            self?.saveStatus = .idle
-        }
     }
 }
 

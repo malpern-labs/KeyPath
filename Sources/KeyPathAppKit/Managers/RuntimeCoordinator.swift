@@ -55,7 +55,7 @@ import Observation
 /// UI reads runtime-owned status and requests through Swift Observation.
 @MainActor
 @Observable
-public class RuntimeCoordinator: SaveCoordinatorDelegate {
+public class RuntimeCoordinator {
     // MARK: - Internal State Properties
 
     // Note: These are internal (not private) to allow extensions to access them
@@ -107,9 +107,6 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
     var diagnostics: [KanataDiagnostic] {
         diagnosticsManager.getDiagnostics()
     }
-
-    /// Save progress feedback
-    var saveStatus: SaveStatus = .idle
 
     let configDirectory = KeyPathConstants.Config.directory
 
@@ -285,7 +282,6 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
         }
 
         // Wire up SaveCoordinator delegate for status change notifications
-        saveCoordinator.delegate = self
 
         // Wire up ServiceLifecycleCoordinator callbacks
         serviceLifecycleCoordinator.onError = { [weak self] error in
@@ -638,19 +634,10 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
             AppLogger.shared.info("🔄 [Reset] Triggering immediate config reload via TCP...")
             let reloadResult = await triggerConfigReload()
 
-            defer {
-                // Reset to idle after a delay
-                Task { @MainActor [weak self] in
-                    try? await Task.sleep(for: .seconds(2))
-                    self?.saveStatus = .idle
-                }
-            }
             do {
                 try await Self.finishReset(reloadResult) { await restartKanata(reason: "Default config reload fallback") }
                 if reloadResult.disposition == .applied { SoundManager.shared.playGlassSound() }
-                saveStatus = .success
             } catch {
-                saveStatus = .failed(error.localizedDescription)
                 throw error
             }
         }
@@ -682,16 +669,6 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
     }
 
     // MARK: - Kanata Arguments Builder
-
-    // MARK: - SaveCoordinatorDelegate
-
-    func saveStatusDidChange(_ status: SaveStatus) {
-        saveStatus = status
-    }
-
-    func configDidUpdate(mappings: [KeyMapping]) {
-        applyKeyMappings(mappings)
-    }
 
     // MARK: - Configuration Initialization
 
@@ -869,23 +846,15 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
             onDetected: {
                 SoundManager.shared.playTinkSound()
             },
-            onValidating: { [weak self] in
-                self?.saveStatus = .saving
-            },
             onSuccess: { [weak self] content in
                 SoundManager.shared.playGlassSound()
-                self?.saveStatus = .success
                 // Update in-memory config
                 if let mappings = self?.configHotReloadService.parseKeyMappings(from: content) {
                     self?.applyKeyMappings(mappings)
                 }
             },
-            onFailure: { [weak self] message in
+            onFailure: { _ in
                 SoundManager.shared.playErrorSound()
-                self?.saveStatus = .failed(message)
-            },
-            onReset: { [weak self] in
-                self?.saveStatus = .idle
             }
         )
 
@@ -931,7 +900,6 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
             }
             return await triggerConfigReload()
         }
-        saveStatus = saveCoordinator.saveStatus
         guard result.success else {
             throw result.error ?? AppConfigError.validationUnavailable
         }
@@ -964,9 +932,6 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
                 return await triggerConfigReload()
             }
         )
-
-        // Sync coordinator state to RuntimeCoordinator
-        saveStatus = saveCoordinator.saveStatus
 
         if result.success, let mappings = result.mappings {
             applyKeyMappings(mappings)

@@ -1345,6 +1345,39 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
         XCTAssertEqual(starts, 2)
     }
 
+    /// Cleaning up deletes the worker's report, so the reason has to be read first. A start that was replaced
+    /// while it cleaned up has nothing to say.
+    func testAFailedStartSaysWhyUnlessItWasReplaced() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        var errors: [String] = []
+        coordinator.testSessionStart = { _ in true }
+        coordinator.testSessionStop = { true }
+        coordinator.onError = { if let message = $0 { errors.append(message) } }
+        for replaced in [false, true] {
+            _ = await coordinator.startKanata()
+            errors = []
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let url = directory.appendingPathComponent("report.json")
+            let report = SessionRuntimeReport(nonce: "earlier", pid: 123, uid: getuid(), state: .failed,
+                                              accessibility: true, effectiveInputAccess: true, tapActive: false,
+                                              inputCount: 0, outputCount: 0, failure: "made-up-failure")
+            try JSONEncoder().encode(report).write(to: url)
+            coordinator.sessionReportURL = url
+            await coordinator.settleFailedStart(
+                pid: 456, nonce: "owned", generation: coordinator.sessionIntentGeneration, reason: "person"
+            ) { [self] in
+                try? FileManager.default.removeItem(at: directory)
+                coordinator.sessionReportURL = nil
+                if replaced { await coordinator.turnOff(reason: "person") }
+                return true
+            }
+            let why = ServiceLifecycleCoordinator.sessionFailureRecoveryMessage("made-up-failure")
+            XCTAssertEqual(errors.count, replaced ? 0 : 1)
+            XCTAssertEqual(errors.allSatisfy { $0.contains(why) }, true, "\(errors)")
+        }
+    }
+
     func testStartupSleepArmsRecoveryAndWaitsForFreshWake() async {
         var starts = 0
         coordinator.testSessionStart = { _ in starts += 1; return true }
