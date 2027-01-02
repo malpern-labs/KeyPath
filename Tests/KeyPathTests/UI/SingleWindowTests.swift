@@ -45,9 +45,9 @@ final class SingleWindowTests: XCTestCase {
         defer { keyboard.stop() }
         let controller = PackDetailWindowController(overlay: keyboard.overlay)
         let window = OffscreenWindow()
-        controller.place(NSView(), for: PackRegistry.homeRowMods, fromOverlay: true) { window }
+        controller.place(NSView(), for: PackRegistry.homeRowMods, packSwitch: PackSwitch { _ in nil }, fromOverlay: true) { window }
         window.miniaturize(nil)
-        controller.place(NSView(), for: PackRegistry.launcher, fromOverlay: true) {
+        controller.place(NSView(), for: PackRegistry.launcher, packSwitch: PackSwitch { _ in nil }, fromOverlay: true) {
             XCTFail("A second window")
             return OffscreenWindow()
         }

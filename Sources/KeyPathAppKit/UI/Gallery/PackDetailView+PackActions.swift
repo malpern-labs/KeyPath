@@ -23,7 +23,7 @@ extension PackDetailView {
     /// Everything on this page that changes rules goes through here, so each change finishes
     /// before the next one looks at whether the pack is on.
     func inTurn(_ change: @escaping @MainActor () async -> Void) {
-        Task { await editQueue.run(change) }
+        packSwitch.queue.add(change)
     }
 
     /// Install through admission (decision 4): one click when nothing the user
@@ -31,8 +31,7 @@ extension PackDetailView {
     /// blocks; automatic resolutions become a one-line note afterwards.
     func install(
         skipFinalReload: Bool = false, admission: PackInstallAdmission = .checked,
-        managedSettingDecisions: [UUID: PackInstallPreview.ManagedSettingDecision] = [:],
-        following earlier: PackChange? = nil
+        managedSettingDecisions: [UUID: PackInstallPreview.ManagedSettingDecision] = [:]
     ) async {
         isWorking = true
         undoBanner.current = nil
@@ -52,13 +51,14 @@ extension PackDetailView {
                     managedSettingDecisions: managedSettingDecisions
                 )
             }
+            let wholeChange = packSwitch.finish(change)
             await refreshInstallState()
-            offerUndo(of: change.following(earlier), turnedOn: true, note: summary.first)
+            offerUndo(of: wholeChange, turnedOn: true, note: summary.first)
         } catch let PackInstaller.InstallError.needsReview(preview) {
             await refreshInstallState()
-            installPreview = PackInstallPreviewState(pack: pack, preview: preview, following: earlier)
+            await showPutBack { try await packSwitch.ask { installPreview = PackInstallPreviewState(pack: pack, preview: preview) } }
         } catch {
-            await putBack(earlier)
+            await putBack()
             await refreshInstallState()
             if case let PackInstaller.InstallError.mutuallyExclusive(conflicts) = error {
                 packConflict = PackConflictState(
@@ -73,12 +73,14 @@ extension PackDetailView {
     }
 
     /// The packs turned off to make room come back when this one isn't turned on after all.
-    func putBack(_ replaced: PackChange?) async {
-        guard let replaced else { return }
+    func putBack() async {
+        await showPutBack { try await packSwitch.cancel() }
+    }
+
+    private func showPutBack(_ step: () async throws -> PackSwitch.PutBack) async {
         let reported = kanataManager.ruleFailure
         do {
-            let manager = kanataManager.underlyingManager.ruleCollectionsManager
-            if try await PackInstaller.shared.undo(replaced, manager: manager) == nil {
+            if try await step() == .keptNewerChanges {
                 showTemporaryError(String(localized: "Could not undo this change. Your current rules were kept."))
             }
         } catch {
@@ -136,16 +138,15 @@ extension PackDetailView {
         let manager = kanataManager.underlyingManager.ruleCollectionsManager
         let reported = kanataManager.ruleFailure
         isWorking = true
-        var removal: PackChange?
         do {
             for conflicting in conflict.conflictingPacks {
-                removal = try await PackInstaller.shared.recordingChange(to: pack.id, manager: manager) { permit in
+                try await packSwitch.madeRoom(PackInstaller.shared.recordingChange(to: pack.id, manager: manager) { permit in
                     try await PackInstaller.shared.uninstall(packID: conflicting.id, manager: manager, mutationPermit: permit)
-                }.following(removal)
+                })
             }
-            await install(following: removal)
+            await install()
         } catch {
-            await putBack(removal)
+            await putBack()
             showRefusal(error, unlessReportedSince: reported)
             isWorking = false
         }
@@ -156,7 +157,7 @@ extension PackDetailView {
     /// option waits for it, and is dropped if the answer is no.
     func edit(_ save: @escaping @MainActor () async -> Void) async {
         let option = PackOption(packWasOn: isInstalled, rulesWereOn: liveAssociatedCollection?.isEnabled == true)
-        await editQueue.run {
+        await packSwitch.queue.run {
             if installPreview == nil, option.turnsPackOn(isOn: isInstalled) { await install(skipFinalReload: true) }
             await finish(save, needing: option.rulesThatMustBeOn(pack.associatedCollectionID))
         }
@@ -284,7 +285,7 @@ extension PackDetailView {
     /// Mirror of `applyHomeRowEdit` for Window Snapping's convention picker
     /// (Standard L/R/U/I/J/K vs Vim H/L/Y/U/B/N).
     func applyWindowConventionEdit(_ convention: WindowKeyConvention, collectionID: UUID) async {
-        await editQueue.run {
+        await packSwitch.queue.run {
             await saveEdit { await kanataManager.updateWindowKeyConvention(collectionID, convention: convention) }
         }
     }

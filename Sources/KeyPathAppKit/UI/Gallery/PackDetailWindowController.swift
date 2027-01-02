@@ -9,6 +9,7 @@ final class PackDetailWindowController: NSObject {
 
     private let page = SingleWindow()
     private let overlay: LiveKeyboardOverlayController
+    private var packSwitch: PackSwitch?
     private(set) var currentPackID: String?
     private(set) var openedFromOverlay = false
 
@@ -37,16 +38,21 @@ final class PackDetailWindowController: NSObject {
             return
         }
 
-        let content = PackDetailView(pack: pack, showBackToRules: fromOverlay, turningOn: turningOn)
+        let packSwitch = PackSwitch { change in
+            try await PackInstaller.shared.undo(change, manager: kanataManager.underlyingManager.ruleCollectionsManager)
+        }
+        let content = PackDetailView(pack: pack, packSwitch: packSwitch, showBackToRules: fromOverlay, turningOn: turningOn)
             .environment(kanataManager)
-        place(NSHostingView(rootView: content), for: pack, fromOverlay: fromOverlay) {
+        place(NSHostingView(rootView: content), for: pack, packSwitch: packSwitch, fromOverlay: fromOverlay) {
             Self.makeWindow(width: pack.preferredDetailWidth)
         }
     }
 
     /// Show a page in the open window, or in a new one.
-    func place(_ content: NSView, for pack: Pack, fromOverlay: Bool, makeWindow: () -> NSWindow) {
+    func place(_ content: NSView, for pack: Pack, packSwitch: PackSwitch, fromOverlay: Bool, makeWindow: () -> NSWindow) {
         let existing = page.bringBack()
+        self.packSwitch?.pageClosed()
+        self.packSwitch = packSwitch
         openedFromOverlay = fromOverlay
         currentPackID = pack.id
         // From Rules, Settings keeps the keyboard hidden. Otherwise this window does, until it
@@ -58,6 +64,8 @@ final class PackDetailWindowController: NSObject {
         window.title = pack.name
         guard existing == nil else { return }
         page.show(window) { [weak self] in
+            self?.packSwitch?.pageClosed()
+            self?.packSwitch = nil
             self?.openedFromOverlay = false
             self?.currentPackID = nil
             self?.overlay.restore(after: .packPage)

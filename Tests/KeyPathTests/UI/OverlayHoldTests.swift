@@ -95,7 +95,7 @@ final class OverlayHoldTests: XCTestCase {
     // MARK: - The pack page
 
     private func place(_ pack: Pack, on controller: PackDetailWindowController, fromOverlay: Bool, window: OffscreenWindow) {
-        controller.place(NSView(), for: pack, fromOverlay: fromOverlay) { window }
+        controller.place(NSView(), for: pack, packSwitch: PackSwitch { _ in nil }, fromOverlay: fromOverlay) { window }
     }
 
     /// Closing finishes just after the window does.
