@@ -750,8 +750,6 @@ final class ServiceLifecycleCoordinatorTests: KeyPathTestCase {
     }
 
     func testNotInStartupWindowWhenIdle() async {
-        coordinator.isStartingKanata = false
-
         let inWindow = await coordinator.isInTransientRuntimeStartupWindow()
 
         XCTAssertFalse(inWindow, "A newly created idle session has no pending start")

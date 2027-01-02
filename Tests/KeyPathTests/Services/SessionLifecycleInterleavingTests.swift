@@ -260,6 +260,9 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
             let nonce = UUID().uuidString
             coordinator.sessionApplication = app
             coordinator.sessionNonce = nonce
+            // Opening KeyPath before the supervisor's next look opened setup.
+            coordinator.sessionSupervisionTask = Task {}
+            XCTAssertTrue(coordinator.isBringingRemappingOn, "it has only just ended")
             let keepsLooking = await coordinator.superviseSessionTick(
                 expectedNonce: nonce, pid: app.processIdentifier, generation: coordinator.sessionIntentGeneration
             )

@@ -563,6 +563,7 @@ extension ServiceLifecycleCoordinator {
             return true
         }
         await whileBringingOn(generation) {
+            sessionEndSeen = expectedNonce
             await replaceEndedSession(application, expectedNonce: expectedNonce, generation: generation)
         }
         return false
