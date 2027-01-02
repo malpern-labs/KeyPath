@@ -221,16 +221,29 @@ final class KeyboardCaptureTests: KeyPathTestCase {
 
     /// Control only ever says that the flags changed, and the emergency stop did not listen for that.
     func testControlSpaceEscapeStopsRemapping() async {
-        let control: Int64 = 59, space: Int64 = 49, escape: Int64 = 53, shift: Int64 = 56
+        XCTAssertTrue(KeyboardCapture.emergencyEvents.contains(.flagsChanged), "or macOS never sends Control")
+        let control: Int64 = 59, rightControl: Int64 = 62, space: Int64 = 49, escape: Int64 = 53, shift: Int64 = 56
         typealias Key = (code: Int64, type: CGEventType, flags: CGEventFlags)
-        let press: [Key] = [(control, .flagsChanged, .maskControl), (space, .keyDown, .maskControl), (escape, .keyDown, .maskControl)]
+        func held(_ usages: UInt32...) -> CGEventFlags {
+            usages.reduce(into: []) { $0.insert(CGEventFlags(rawValue: SessionKeyMap.modifierFlags(for: $1))) }
+        }
+        let left = held(224), right = held(228)
+        let press: [Key] = [(control, .flagsChanged, left), (space, .keyDown, left), (escape, .keyDown, left)]
         let cases: [(name: String, keys: [Key], stops: Int)] = [
             ("all three", press, 1),
-            ("Control last", [press[1], press[2], press[0]], 1),
+            ("Control last", [(space, .keyDown, []), (escape, .keyDown, []), press[0]], 1),
+            ("held down", press + [(escape, .keyDown, left), (escape, .keyDown, left)], 1),
+            ("twice", press + [(space, .keyUp, left), (escape, .keyUp, left), press[1], press[2]], 2),
             ("Control let go", [press[0], press[1], (control, .flagsChanged, []), (escape, .keyDown, [])], 0),
-            ("Space let go", [press[0], press[1], (space, .keyUp, .maskControl), press[2]], 0),
-            ("another modifier", [press[0], press[1], (shift, .flagsChanged, [.maskControl, .maskShift]), press[2]], 1),
-            ("no Control", [press[1], press[2]], 0),
+            ("Control let go unseen", [press[0], (space, .keyDown, []), (escape, .keyDown, [])], 0),
+            ("left let go while right is held", [
+                (rightControl, .flagsChanged, right), (control, .flagsChanged, held(224, 228)), (control, .flagsChanged, right),
+                (rightControl, .flagsChanged, []), (space, .keyDown, []), (escape, .keyDown, []),
+            ], 0),
+            ("right Control", [(rightControl, .flagsChanged, right), (space, .keyDown, right), (escape, .keyDown, right)], 0),
+            ("Space let go", [press[0], press[1], (space, .keyUp, left), press[2]], 0),
+            ("another modifier", [press[0], press[1], (shift, .flagsChanged, held(224, 225)), press[2]], 1),
+            ("no Control", [(space, .keyDown, []), (escape, .keyDown, [])], 0),
         ]
         for (name, keys, expected) in cases {
             let capture = KeyboardCapture()

@@ -214,7 +214,8 @@ extension ServiceLifecycleCoordinator {
                         sessionCapsNotice = nil
                         notifyStateChanged()
                         guard sessionStartIsCurrent(generation), sessionApplication === application,
-                              sessionNonce == nonce, !application.isTerminated else { return false }
+                              sessionNonce == nonce else { return false }
+                        // Also when it has just ended: only the supervisor restarts it or says why not.
                         superviseSessionRuntime(generation: generation)
                         guard sessionStartIsCurrent(generation), sessionApplication === application,
                               sessionNonce == nonce, !application.isTerminated else { return false }
@@ -386,24 +387,36 @@ extension ServiceLifecycleCoordinator {
         guard sessionCleanupTask == nil, let nonce else { return }
         let pid = application.processIdentifier
         sessionCleanupTask = Task.detached { [weak self] in
+            // What cannot be put right soon may never be. Start, Stop and Quit wait while this tries.
+            var delay = Duration.seconds(2)
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(2))
+                await self?.waitForSessionCleanup(delay)
                 guard !Task.isCancelled else { return }
                 if await self?.sessionCleanupTick(nonce: nonce, pid: pid) != true { break }
+                delay = min(delay * 2, .seconds(60))
             }
-            await self?.comeBackAfterCleanup(nonce: nonce)
+            // Practice may have been waiting for this stop; nobody else would end its pause.
+            await self?.endPracticePause()
         }
     }
 
-    /// The worker took too long to stop, so the start that was waiting for it gave up. Runs on its
-    /// own, because finishing the cleanup cancels the task that did it.
-    func comeBackAfterCleanup(nonce: String) {
-        endPracticePause()
+    private func waitForSessionCleanup(_ delay: Duration) async {
+        #if DEBUG
+            if let testSessionCleanupWait { return await testSessionCleanupWait(delay) }
+        #endif
+        try? await Task.sleep(for: delay)
+    }
+
+    /// For when nothing runs although it is wanted, and the task that would have started it is over:
+    /// a worker that took too long to stop, or a practice that gave up. Runs on its own, because
+    /// finishing a cleanup cancels the task that did it.
+    func comeBackIfWanted(detail: String) {
         let generation = sessionIntentGeneration
         guard sessionNonce == nil, sessionApplication == nil, sessionWantsRunning else { return }
         sessionSupervisionTask = Task.detached { [weak self] in
             guard let self else { return }
-            if await comeBack(nonce: nonce, cause: Self.lateSignal, detail: "cleaned up", generation: generation,
+            // A name of its own: the worker's loss may have been handled already, by a start that failed.
+            if await comeBack(nonce: UUID().uuidString, cause: Self.lateSignal, detail: detail, generation: generation,
                               now: { .now }, waitUntil: { try await ContinuousClock().sleep(until: $0) }) { return }
             await sayRemappingStopped(generation: generation)
         }
@@ -509,7 +522,7 @@ extension ServiceLifecycleCoordinator {
 
     /// All process/report ownership and recovery remain on the main actor.
     /// Returns true only when this exact launch still needs another poll.
-    private func superviseSessionTick(expectedNonce: String, pid: Int32, generation: UInt64) async -> Bool {
+    func superviseSessionTick(expectedNonce: String, pid: Int32, generation: UInt64) async -> Bool {
         guard sessionStartIsCurrent(generation), sessionNonce == expectedNonce,
               let application = sessionApplication, application.processIdentifier == pid else { return false }
         if !application.isTerminated {
@@ -763,7 +776,7 @@ extension ServiceLifecycleCoordinator {
         guard sessionStartIsCurrent(generation) else { return .superseded }
         let original = sessionApplication
         let originalNonce = sessionNonce
-        // Wait for a clean boundary without forcing physical keys up.
+        // Wait for a clean boundary. Only the longer wait below ever lets go of a key.
         while let blocker = sessionWakeReadinessBlocker() {
             guard ContinuousClock.now < deadline else {
                 // A held key or a password field. Wait for as long as it takes, and say so.
@@ -835,8 +848,7 @@ extension ServiceLifecycleCoordinator {
                     AppLogger.shared.pressedKey("[SessionRuntime] Held key codes \(held)")
                     onWarning?(Self.heldKeysWarning(held))
                 }
-                // Only after sleep does a key read as held with nobody pressing it.
-                let release = retry == .captureRetry ? [] : Self.phantomHeldKeysToRelease(
+                let release = Self.phantomHeldKeysToRelease(
                     held: held, heldFor: Date().timeIntervalSince(since), alreadyReleased: releasedHeldKeys
                 )
                 if !release.isEmpty {

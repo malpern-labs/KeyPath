@@ -17,6 +17,8 @@ extension KeyboardCapture {
         guard let stop = (makeEmergencyTap ?? emergencyTap)() else { return }
         stopEmergencyTap?()
         stopEmergencyTap = stop
+        // A release the old tap missed must not count as held.
+        pressedKeys.removeAll()
         emergencyCallback = callback
     }
 
@@ -25,6 +27,9 @@ extension KeyboardCapture {
         stopEmergencyTap?()
         stopEmergencyTap = nil
     }
+
+    /// A modifier never sends keyDown or keyUp, only that the flags changed.
+    static let emergencyEvents: [CGEventType] = [.keyDown, .keyUp, .flagsChanged]
 
     /// Returns what stops the tap, or nil when there can be none yet.
     private func emergencyTap() -> (() -> Void)? {
@@ -36,7 +41,7 @@ extension KeyboardCapture {
         // Don't prompt for permissions: the wizard does that, and the app asks for the tap again.
         guard checkAccessibilityPermissionsSilently() else { return nil }
 
-        let eventMask = (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue) | (1 << CGEventType.flagsChanged.rawValue)
+        let eventMask = Self.emergencyEvents.reduce(0) { $0 | (1 << $1.rawValue) }
         // The tap runs on its own thread so a busy main thread never delays typing;
         // chord detection hops back to the main actor in event order.
         let tap = ObservingEventTap.start(
@@ -58,34 +63,20 @@ extension KeyboardCapture {
         return { tap.stop() }
     }
 
+    /// Left Control, Space and Escape together. Control is read from each event instead of being
+    /// remembered, so a release that was never seen cannot leave it held.
     func handleEmergencyKey(keyCode: Int64, type: CGEventType, flags: CGEventFlags) {
-        // Key codes for the emergency sequence: Ctrl (59), Space (49), Esc (53)
-        let leftControlKey: Int64 = 59
-        let spaceKey: Int64 = 49
-        let escapeKey: Int64 = 53
-
-        // A modifier never sends keyDown or keyUp, only that the flags changed.
-        let isDown = type == .keyDown || type == .flagsChanged && flags.contains(.maskControl)
-        if type == .flagsChanged, keyCode != leftControlKey { return }
-        if isDown {
-            pressedKeys.insert(keyCode)
-
-            // Check if all three keys are pressed simultaneously
-            if pressedKeys.contains(leftControlKey),
-               pressedKeys.contains(spaceKey),
-               pressedKeys.contains(escapeKey)
-            {
-                AppLogger.shared.log("🚨 [Emergency] Kanata emergency stop sequence detected!")
-
-                Task { @MainActor [weak self] in
-                    self?.emergencyCallback?()
-                }
-
-                // Clear the set to prevent repeated triggers
-                pressedKeys.removeAll()
-            }
-        } else {
-            pressedKeys.remove(keyCode)
+        let space: Int64 = 49, escape: Int64 = 53
+        switch type {
+        case .keyDown: pressedKeys.insert(keyCode)
+        case .keyUp: pressedKeys.remove(keyCode)
+        default: break
         }
+        guard type != .keyUp, pressedKeys.isSuperset(of: [space, escape]),
+              flags.rawValue & SessionKeyMap.deviceModifierFlag(for: 224) != 0 else { return }
+        AppLogger.shared.log("🚨 [Emergency] Kanata emergency stop sequence detected!")
+        // Once for each press.
+        pressedKeys.removeAll()
+        Task { @MainActor [weak self] in self?.emergencyCallback?() }
     }
 }

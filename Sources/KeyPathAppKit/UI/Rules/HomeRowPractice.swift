@@ -12,6 +12,8 @@ struct HomeRowPause {
     var pause: () async -> Bool
     var resume: () async -> Bool
     var keysUp: () -> Bool
+    /// Hands remapping back when practice cannot turn it on itself.
+    var giveUp: () -> Void = {}
 
     static func live(_ owner: ServiceLifecycleCoordinator) -> Self {
         Self(generation: { owner.sessionIntentGeneration }, running: {
@@ -27,7 +29,7 @@ struct HomeRowPause {
             guard await owner.startKanata(reason: "Home row practice ended"),
                   let report = owner.currentSessionReport(), report.state == .running, report.tapActive else { return false }
             return await SystemStateProvider.shared.isEngineSocketResponding(path: report.controlSocketPath)
-        }, keysUp: { SessionCapsRuntimeSupport.heldKeys().isEmpty })
+        }, keysUp: { SessionCapsRuntimeSupport.heldKeys().isEmpty }, giveUp: { owner.endPracticePause() })
     }
 }
 
@@ -55,6 +57,7 @@ final class HomeRowPractice {
     private var pressed = Set<String>()
     private var lastEvent: TimeInterval = 0
     private let session: HomeRowPause
+    private let restoreLimit: Duration
     private let prompts = HomeRowExercise.allCases + HomeRowExercise.allCases
 
     /// Keys typed this soon after a slip are the rest of the same attempt.
@@ -68,8 +71,9 @@ final class HomeRowPractice {
         prompts.count
     }
 
-    init(session: HomeRowPause) {
+    init(session: HomeRowPause, restoreLimit: Duration = .seconds(5)) {
         self.session = session
+        self.restoreLimit = restoreLimit
     }
 
     /// Starts practice, or continues after an interruption at the same exercise.
@@ -178,13 +182,17 @@ final class HomeRowPractice {
         // This task must outlive dismissal and cancellation of the SwiftUI task.
         restoration = Task { @MainActor in
             let clock = ContinuousClock()
-            let deadline = clock.now.advanced(by: .seconds(5))
+            let deadline = clock.now.advanced(by: restoreLimit)
             while session.generation() == token, !session.stopped() || !session.keysUp(), clock.now < deadline {
                 try? await clock.sleep(for: .milliseconds(40))
             }
             guard session.generation() == token else { interrupt(.remappingChanged); return }
-            guard session.stopped(), session.keysUp(),
-                  await session.resume(), session.generation() == token &+ 1
+            guard session.stopped(), session.keysUp() else {
+                phase = .failed
+                session.giveUp()
+                return
+            }
+            guard await session.resume(), session.generation() == token &+ 1
             else { phase = .failed; return }
             phase = cancelled ? .interrupted : .complete
         }

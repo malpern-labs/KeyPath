@@ -134,22 +134,31 @@ final class ServiceLifecycleCoordinator {
             pauses = pauses.filter(\.refusesStarts)
             sessionIntentGeneration &+= 1
         } else {
-            guard pauses.remove(pause) != nil, sessionWantsRunning else { return }
-            let generation = sessionIntentGeneration
-            Task { @MainActor [weak self] in
-                // A request made before this runs takes its place.
-                guard let self, sessionStartIsCurrent(generation) else { return }
-                await startKanata(reason: "No longer paused")
-            }
+            guard pauses.remove(pause) != nil else { return }
+            startIfWanted(reason: "No longer paused")
         }
     }
 
-    /// Practice ends when its own stop does not finish, and then nobody else would end its pause.
-    func endPracticePause() {
-        pauses.remove(.practice)
+    /// For whatever stopped remapping on purpose and is now over. A worker that was lost comes back
+    /// through `comeBackIfWanted` instead, which limits how often.
+    private func startIfWanted(reason: String) {
+        guard sessionWantsRunning else { return }
+        let generation = sessionIntentGeneration
+        // Not part of the caller's task: that may be cancelled, or hold the gate this needs.
+        Task.detached { [weak self] in
+            // A request made before this runs takes its place.
+            guard await self?.sessionStartIsCurrent(generation) == true else { return }
+            await self?.startKanata(reason: reason)
+        }
     }
 
-    /// Practice turns remapping back on by starting it.
+    /// For a practice that could not turn remapping back on itself.
+    func endPracticePause() {
+        pauses.remove(.practice)
+        comeBackIfWanted(detail: "practice ended")
+    }
+
+    /// Practice turns remapping back on by starting it, or else calls `endPracticePause`.
     func pauseForPractice() async -> Bool {
         if !startsSuppressed { pauses.insert(.practice) }
         return await stopKanata(reason: "Home row practice")
@@ -179,6 +188,7 @@ final class ServiceLifecycleCoordinator {
         var testSessionWakeReady: (() -> Bool)?
         var testSessionWakeBlocker: (() -> String?)?
         var testSessionWakeWait: (() async -> Void)?
+        var testSessionCleanupWait: ((Duration) async -> Void)?
     #endif
 
     /// Mutable flag shared with RuntimeCoordinator to track in-progress start attempts.
@@ -375,6 +385,7 @@ final class ServiceLifecycleCoordinator {
         guard !startsSuppressed, !Task.isCancelled else { return false }
         sessionIntentGeneration &+= 1
         let generation = sessionIntentGeneration
+        pauses.remove(.practice)
         pauses.insert(.capsChange)
         do {
             return try await sessionOperationGate.withOperation { [self] _ in
@@ -408,7 +419,8 @@ final class ServiceLifecycleCoordinator {
         return true
     }
 
-    private func requestSessionOperation(_ operation: SessionLifecycleOperation) async -> Bool {
+    /// `wantedAfterStop`: whether a stop leaves remapping wanted. Only ending a cancelled request does.
+    private func requestSessionOperation(_ operation: SessionLifecycleOperation, wantedAfterStop: Bool = false) async -> Bool {
         if case .stop = operation {} else if startsSuppressed {
             isWanted = true
             turnedOffByPerson = false
@@ -419,13 +431,16 @@ final class ServiceLifecycleCoordinator {
         if case .stop = operation {} else if Task.isCancelled { return false }
         sessionIntentGeneration &+= 1
         let generation = sessionIntentGeneration
+        let wasWanted = isWanted
         if case .stop = operation {
             // A stop during a pause is part of the pause.
-            if pauses.isEmpty { isWanted = false }
+            if pauses.isEmpty { isWanted = wantedAfterStop }
         } else {
             pauses = pauses.filter(\.refusesStarts)
             isWanted = true
             turnedOffByPerson = false
+            // Say again why it cannot start, if it still cannot.
+            sessionRecoveryRefusal = nil
         }
         #if DEBUG
             testSessionRequestObserved?(generation)
@@ -439,7 +454,9 @@ final class ServiceLifecycleCoordinator {
         if Task.isCancelled, generation == sessionIntentGeneration {
             // A cancelled queued start has already invalidated supervision of
             // the previous worker. Finish with an admitted stop, never abandon it.
-            _ = await requestSessionOperation(.stop("Cancelled lifecycle request"))
+            // Giving up a restart is not turning remapping off.
+            _ = await requestSessionOperation(.stop("Cancelled lifecycle request"), wantedAfterStop: wasWanted)
+            if generation &+ 1 == sessionIntentGeneration { startIfWanted(reason: "A restart was cancelled") }
             return false
         }
         return generation == sessionIntentGeneration && sessionWantsRunning && result

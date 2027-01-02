@@ -26,4 +26,10 @@ final class RemappingPauseLintTests: XCTestCase {
                            "\(file) stops remapping. Pause it, or say here why it is meant to stay off: \(found[file] ?? [])")
         }
     }
+
+    /// It was armed once, two seconds after launch, so access given later left it off.
+    func testTheEmergencyStopIsArmedWheneverRemappingStarts() throws {
+        let app = try String(contentsOf: LintScanner.path("Sources/KeyPathAppKit/App.swift"), encoding: .utf8)
+        XCTAssertNotNil(app.range(of: #"onRemappingStarted = [^}]*startEmergencyMonitoringIfPermitted\(\)"#, options: .regularExpression))
+    }
 }
