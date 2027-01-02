@@ -6,23 +6,6 @@ import KeyPathRulesCore
 import KeyPathWizardCore
 import SwiftUI
 
-/// A temporary layer reveal should never turn into a permanently open keyboard.
-struct SettingsSheetOverlay {
-    private(set) var isOpen = false
-    private(set) var restore = false
-
-    mutating func begin(visibleByChoice: Bool) {
-        guard !isOpen else { return }
-        isOpen = true
-        restore = visibleByChoice
-    }
-
-    mutating func end() -> Bool {
-        defer { self = Self() }
-        return restore
-    }
-}
-
 // Controls the floating live keyboard overlay window.
 // Creates an always-on-top borderless window that shows the live keyboard state.
 // Uses CGEvent tap for reliable key detection (same as "See Keymap" feature).
@@ -41,23 +24,8 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
     var windowSizingObserver: Task<Void, Never>?
     let viewModel = KeyboardVisualizationViewModel()
     let uiState = LiveKeyboardOverlayUIState()
-    private(set) var hasAutoHiddenForCurrentSettingsSession = false
-    private var wasVisibleBeforeAutoHide = false
-    private var settingsSheet = SettingsSheetOverlay()
-
-    /// Settings normally hides the overlay once, but it can be reopened by shortcut.
-    func settingsSheetChanged(isOpen: Bool) {
-        if isOpen {
-            settingsSheet.begin(visibleByChoice: isVisibleByChoice)
-            if isVisible { hideWindow() }
-        } else if settingsSheet.end(), !userExplicitlyHidden {
-            if isAppSuppressed {
-                wasVisibleBeforeAppSuppression = true
-            } else {
-                showWindow()
-            }
-        }
-    }
+    /// Who is keeping the keyboard hidden for now. Changed only by `hide(for:)` and `restore(after:)`.
+    private(set) var holds = OverlayHolds()
 
     var collapsedFrameBeforeInspector: NSRect?
     var lastWindowFrame: NSRect?
@@ -72,6 +40,7 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
     var layerObserver: NotificationCenter.ObservationToken?
     var keyInputObserver: NotificationCenter.ObservationToken?
     var healthObserver: OverlayHealthIndicatorObserver?
+    let appState: MainAppStateController?
     weak var hostingView: NSHostingView<LiveKeyboardOverlayView>?
     private let defaults: UserDefaults
     private let frameStore: OverlayWindowFrameStore
@@ -94,7 +63,10 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
     /// When true, we won't auto-show on app activation
     private var userExplicitlyHidden: Bool {
         get { defaults.bool(forKey: DefaultsKey.userExplicitlyHidden) }
-        set { defaults.set(newValue, forKey: DefaultsKey.userExplicitlyHidden) }
+        set {
+            defaults.set(newValue, forKey: DefaultsKey.userExplicitlyHidden)
+            if newValue { holds.keyboardWasClosed() }
+        }
     }
 
     /// Title bar height for the overlay window. Returns 0 for borderless, ~28 for titled.
@@ -153,12 +125,10 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
     let oneShotOverride = OneShotLayerOverrideState(
         timeoutDuration: LiveKeyboardOverlayController.oneShotTimeoutDuration
     )
-    var isLauncherSessionActive = false
-    var shouldRestoreAppHidden = false
-    var shouldRestoreOverlayHidden = false
-    var wasVisibleBeforeAppSuppression: Bool = false
-    var isAppSuppressed: Bool = false
-    private var visibilityAnimationToken = UUID()
+    var launcherSession: LauncherSession?
+    var appPresence = AppPresence.live
+    /// Set while the keyboard fades out. It counts as hidden from the start of the fade.
+    private var fadeOut: UUID?
 
     /// Shows the overlay on its own while a layer is active (see OverlayLayerRevealPolicy).
     var layerReveal = OverlayLayerRevealPolicy(configuration: .disabled)
@@ -168,8 +138,10 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
     var layerRevealWorkItem: DispatchWorkItem?
     var layerConcealWorkItem: DispatchWorkItem?
 
-    init(defaults: UserDefaults) {
+    /// - Parameter appState: Whose health the keyboard shows. Nil shows none.
+    init(defaults: UserDefaults, appState: MainAppStateController? = .shared) {
         self.defaults = defaults
+        self.appState = appState
         frameStore = OverlayWindowFrameStore(defaults: defaults)
         super.init()
     }
@@ -182,7 +154,7 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
         setupKeyInputObserver()
         setupOpenOverlayWithMapperObserver()
         setupAccessibilityTestModeObserver()
-        observeWindowsInTheWay()
+        observeUpdateWindow()
     }
 
     /// Check if build changed and clear stale caches
@@ -209,10 +181,6 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
         }
     }
 
-    /// The keyboard floats above every window, so it hides while one of these is in use.
-    enum WindowInTheWay { case setup, update }
-    var hiddenForWindows: Set<WindowInTheWay> = []
-
     private static let oneShotTimeoutDuration: Duration = .seconds(5)
 
     func setOnboardingCompleted(_ completed: Bool) {
@@ -224,7 +192,7 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
 
     @discardableResult
     func canShowOverlay(reason: String) -> Bool {
-        guard !isAppSuppressed, !settingsSheet.isOpen else { return false }
+        guard !holds.keepKeyboardAway else { return false }
         if onboardingCompleted { return true }
         blockOverlayBeforeOnboarding(reason: reason)
         return false
@@ -288,6 +256,9 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
         observeHealthState()
         healthObserver?.refresh()
 
+        if userRequested { keepKeyboardAfterLauncher(showing: true) }
+        stopFadingOut()
+
         // Create window if needed
         if window == nil {
             createWindow()
@@ -347,6 +318,7 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
             return
         }
 
+        stopFadingOut()
         if window == nil {
             createWindow()
         }
@@ -372,10 +344,11 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
 
     /// Show or hide the overlay window
     var isVisible: Bool {
-        get { window?.isVisible ?? false }
+        get { fadeOut == nil && window?.isVisible ?? false }
         set {
             // Any explicit show or hide makes the overlay the user's again.
             applyLayerRevealEffects(layerReveal.userTookControl())
+            keepKeyboardAfterLauncher(showing: newValue)
             if newValue {
                 guard canShowOverlay(reason: "visibility setter") else { return }
                 showWindow()
@@ -384,6 +357,13 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
             }
             defaults.set(newValue, forKey: DefaultsKey.isVisible)
         }
+    }
+
+    /// Turning the keyboard on or off while the launcher is open outlasts it.
+    func keepKeyboardAfterLauncher(showing: Bool) {
+        launcherSession?.keyboardWasHidden = false
+        // Hiding KeyPath would take the keyboard with it.
+        if showing { launcherSession?.appWasHidden = false }
     }
 
     /// Preserve a user dismissal across app activation and foreground changes.
@@ -446,9 +426,9 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
     }
 
     /// Check if auto-showing overlay is allowed
-    /// Returns false if user explicitly hidden OR if wizard/settings is currently hiding it
+    /// Returns false if user explicitly hidden OR if a window is keeping it hidden for now
     var canAutoShow: Bool {
-        !userExplicitlyHidden && !hasAutoHiddenForCurrentSettingsSession && !isAppSuppressed
+        !userExplicitlyHidden && holds.isEmpty
     }
 
     /// Clear the explicit hide flag (e.g., on fresh app launch)
@@ -472,6 +452,8 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
     /// Show the overlay, restore its default size, and center it on screen.
     func showResetCentered() {
         guard canShowOverlay(reason: "reset centered show") else { return }
+        keepKeyboardAfterLauncher(showing: true)
+        stopFadingOut()
 
         frameStore.clear()
 
@@ -549,52 +531,42 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
         toggleInspectorPanel()
     }
 
-    /// Automatically hide the overlay when Settings/Wizard opens.
-    /// Does NOT set userExplicitlyHidden since this is automatic, not user action.
-    func autoHideOnceForSettings() {
-        guard !hasAutoHiddenForCurrentSettingsSession else { return }
-        hasAutoHiddenForCurrentSettingsSession = true
-        wasVisibleBeforeAutoHide = isVisibleByChoice
-        if isVisible {
-            isVisible = false
-        }
+    /// Hide the keyboard while `other` is open. It was not the person who closed it, so
+    /// `restore(after:)` brings it back, unless they close it themselves before then.
+    func hide(for other: WindowInTheWay) {
+        holds.begin(other, isShowing: isVisibleByChoice)
+        if other != .otherApp { leaveFrontAfterLauncher() }
+        guard isVisible else { return }
+        applyLayerRevealEffects(layerReveal.userTookControl())
+        hideWindow()
+        AppLogger.shared.log("🪟 [OverlayController] Hidden overlay for window: \(other)")
+    }
+
+    func restore(after other: WindowInTheWay) {
+        guard holds.end(other) else { return }
+        keepKeyboardAfterLauncher(showing: true)
+        guard !isVisible else { return }
+        showWindow()
+        AppLogger.shared.log("🪟 [OverlayController] Restored overlay after window: \(other)")
     }
 
     nonisolated static func startupShowAllowed(displayMode: ContextHUDDisplayMode, userRequested: Bool) -> Bool {
         userRequested || displayMode == .none
     }
 
-    /// Reset the auto-hide guard when Settings/Wizard closes.
-    /// Restores the overlay if it was visible before auto-hide.
-    func resetSettingsAutoHideGuard() {
-        let shouldRestore = wasVisibleBeforeAutoHide
-        hasAutoHiddenForCurrentSettingsSession = false
-        wasVisibleBeforeAutoHide = false
-
-        // Preserve a pending restore until System Settings/authentication yields.
-        if shouldRestore, isAppSuppressed {
-            wasVisibleBeforeAppSuppression = true
-            return
-        }
-
-        // Restore overlay if it was visible before wizard/settings opened
-        if shouldRestore, !isVisible {
-            isVisible = true
-        }
-    }
-
     /// Visible because the user opened it, not only because a layer is held.
     /// A held-layer reveal is temporary: restoring it later would leave the
     /// overlay open (and persisted open) after the layer is long released.
+    /// Nor is a keyboard the launcher is showing.
     var isVisibleByChoice: Bool {
-        isVisible && layerReveal.state != .revealed
+        isVisible && layerReveal.state != .revealed && launcherSession?.keyboardWasHidden != true
     }
 
     // MARK: - Window Management
 
     func showWindow(showingHints: Bool = true) {
         guard canShowOverlay(reason: "show window") else { return }
-        visibilityAnimationToken = UUID()
+        fadeOut = nil
 
         if window == nil {
             createWindow()
@@ -652,10 +624,14 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
         healthObserver?.refresh()
     }
 
+    private func stopFadingOut() {
+        fadeOut = nil
+        window?.contentView?.alphaValue = 1.0
+        window?.contentView?.layer?.transform = CATransform3DIdentity
+    }
+
     func hideWindow() {
         TooltipWindowController.shared.dismissImmediately()
-        let token = UUID()
-        visibilityAnimationToken = token
         // Save frame BEFORE closing inspector (which modifies the frame)
         saveWindowFrame()
         viewModel.stopCapturing()
@@ -665,12 +641,10 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
             closeInspector(animated: false)
         }
 
-        // Permission windows must be unobstructed immediately. Also makes a
-        // rapid return observe a hidden window instead of an unfinished fade.
-        if isAppSuppressed || settingsSheet.isOpen {
+        // Permission windows must be unobstructed immediately.
+        if holds.keepKeyboardAway {
             window?.orderOut(nil)
-            window?.contentView?.alphaValue = 1.0
-            window?.contentView?.layer?.transform = CATransform3DIdentity
+            stopFadingOut()
             return
         }
 
@@ -682,6 +656,8 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
             let bounds = contentView.bounds
             contentView.layer?.position = CGPoint(x: bounds.midX, y: bounds.midY)
 
+            let token = UUID()
+            fadeOut = token
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = 0.12
                 context.timingFunction = CAMediaTimingFunction(name: .easeIn)
@@ -689,7 +665,8 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
                 contentView.layer?.transform = CATransform3DMakeScale(0.95, 0.95, 1.0)
             } completionHandler: { [weak self] in
                 MainActor.assumeIsolated {
-                    guard let self, self.visibilityAnimationToken == token else { return }
+                    guard let self, self.fadeOut == token else { return }
+                    self.fadeOut = nil
                     self.window?.orderOut(nil)
                     // Reset for next show
                     contentView.alphaValue = 1.0

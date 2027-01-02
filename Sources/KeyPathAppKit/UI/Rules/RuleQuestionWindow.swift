@@ -50,7 +50,7 @@ final class RuleQuestionWindow {
     }
 
     private static func bringForward(_ panel: NSPanel) {
-        NSApp.activate()
+        LiveKeyboardOverlayController.shared.comeForwardForWindow()
         panel.makeKeyAndOrderFront(nil)
     }
 

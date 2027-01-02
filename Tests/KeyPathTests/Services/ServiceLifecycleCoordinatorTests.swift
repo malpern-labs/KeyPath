@@ -174,10 +174,9 @@ final class ServiceLifecycleCoordinatorTests: KeyPathTestCase {
         let launchesBefore = launches
 
         for verify in [{}, { throw SessionCapsRuntimeSupport.Refusal.selection }] as [@Sendable () async throws -> Void] {
-            let wasRunning = coordinator.sessionWantsRunning
             _ = await coordinator.changeCapsSelection(verify: verify, commit: {})
             XCTAssertFalse(coordinator.sessionWantsRunning, "The change releases the Caps lease first")
-            await coordinator.resumeAfterCapsSelectionChange(wasRunning: wasRunning)
+            await coordinator.resumeAfterCapsSelectionChange()
             XCTAssertTrue(coordinator.sessionWantsRunning, "Committed or refused, remapping comes back")
         }
         XCTAssertEqual(launches, launchesBefore + 2)
@@ -185,7 +184,20 @@ final class ServiceLifecycleCoordinatorTests: KeyPathTestCase {
         // A runtime that was stopped stays stopped.
         _ = await coordinator.stopKanata()
         _ = await coordinator.changeCapsSelection(verify: {}, commit: {})
-        await coordinator.resumeAfterCapsSelectionChange(wasRunning: false)
+        await coordinator.resumeAfterCapsSelectionChange()
+        XCTAssertFalse(coordinator.sessionWantsRunning)
+
+        // So does one that the person turned off while the change was being made.
+        _ = await coordinator.startKanata()
+        let coordinator = coordinator!
+        var turnedOff: Task<Bool, Never>?
+        _ = await coordinator.changeCapsSelection(verify: {
+            // Turning off waits for the change to end, so do not wait for it in here.
+            await MainActor.run { turnedOff = Task { @MainActor in await coordinator.turnOff(reason: "person") } }
+            await Task { @MainActor in }.value
+        }, commit: {})
+        _ = await turnedOff?.value
+        await coordinator.resumeAfterCapsSelectionChange()
         XCTAssertFalse(coordinator.sessionWantsRunning)
     }
 

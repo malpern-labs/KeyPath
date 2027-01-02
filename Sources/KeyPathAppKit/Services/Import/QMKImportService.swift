@@ -82,36 +82,20 @@ actor QMKImportService {
         return (result.layout.id, quality)
     }
 
-    /// Import a QMK layout from a URL
-    /// - Parameters:
-    ///   - url: URL to the QMK info.json file (typically GitHub raw URL)
-    ///   - layoutVariant: Optional layout variant name (e.g., "ansi", "iso"). If nil, uses "default_transform" or first available
-    ///   - keyMappingType: Type of keycode mapping to use (ansi or iso)
-    /// - Returns: Parsed PhysicalLayout
-    /// - Throws: QMKImportError
-    func importFromURL(_ url: URL, layoutVariant: String? = nil, keyMappingType: KeyMappingType = .ansi) async throws -> PhysicalLayout {
-        // Validate URL
+    /// Read a layout's JSON, at most 10 MB of it, from the web or a file.
+    static func read(_ url: URL) async throws -> Data {
+        guard !url.isFileURL else { return try readFile(url) }
         guard url.scheme == "https" || url.scheme == "http" else {
-            throw QMKImportError.invalidURL("URL must use http or https protocol")
+            throw QMKImportError.invalidURL(String(localized: "URL must use http or https protocol"))
         }
-
-        // Fetch JSON data
         let (data, response) = try await URLSession.shared.data(from: url)
-
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw QMKImportError.networkError("Invalid response type")
+        guard let response = response as? HTTPURLResponse, (200 ... 299).contains(response.statusCode) else {
+            throw QMKImportError.networkError(String(localized: "Failed to fetch JSON"))
         }
-
-        guard (200 ... 299).contains(httpResponse.statusCode) else {
-            throw QMKImportError.networkError("HTTP \(httpResponse.statusCode): \(HTTPURLResponse.localizedString(forStatusCode: httpResponse.statusCode))")
-        }
-
-        // Check response size (10MB limit)
         if data.count > 10 * 1024 * 1024 {
             throw QMKImportError.invalidJSON(String(localized: "Response too large (max 10MB). Size: \(data.count / 1024 / 1024)MB"))
         }
-
-        return try parseQMKData(data, sourceURL: url.absoluteString, layoutVariant: layoutVariant, keyMappingType: keyMappingType)
+        return data
     }
 
     /// Import a QMK layout from a local file
@@ -121,7 +105,11 @@ actor QMKImportService {
     ///   - keyMappingType: Type of keycode mapping to use
     /// - Returns: Parsed PhysicalLayout
     /// - Throws: QMKImportError
-    func importFromFile(_ fileURL: URL, layoutVariant: String? = nil, keyMappingType: KeyMappingType = .ansi) async throws -> PhysicalLayout {
+    func importFromFile(_ fileURL: URL, layoutVariant _: String? = nil, keyMappingType: KeyMappingType = .ansi) async throws -> PhysicalLayout {
+        try layout(from: Self.readFile(fileURL), sourceURL: nil, keyMappingType: keyMappingType)
+    }
+
+    private static func readFile(_ fileURL: URL) throws -> Data {
         guard fileURL.isFileURL else {
             throw QMKImportError.invalidURL("File URL must be a local file path")
         }
@@ -144,12 +132,12 @@ actor QMKImportService {
             throw QMKImportError.invalidJSON(String(localized: "File too large (max 10MB). File size: \(data.count / 1024 / 1024)MB"))
         }
 
-        return try parseQMKData(data, sourceURL: nil, layoutVariant: layoutVariant, keyMappingType: keyMappingType)
+        return data
     }
 
     /// Parse QMK JSON data and convert to PhysicalLayout
     /// - Parameter idOverride: If nil, QMKLayoutParser will generate an ID from the JSON
-    private func parseQMKData(_ data: Data, sourceURL: String?, layoutVariant _: String?, keyMappingType: KeyMappingType) throws -> PhysicalLayout {
+    func layout(from data: Data, sourceURL: String?, keyMappingType: KeyMappingType) throws -> PhysicalLayout {
         // Decode QMK keyboard info
         let info: QMKLayoutParser.QMKKeyboardInfo
         do {
@@ -357,10 +345,9 @@ actor QMKImportService {
                 }
 
                 // Strategy 3: Matrix-based parsing for bundled keyboards with known matrices
-                let layout = try parseQMKData(
-                    storedLayout.layoutJSON,
+                let layout = try layout(
+                    from: storedLayout.layoutJSON,
                     sourceURL: nil,
-                    layoutVariant: storedLayout.layoutVariant,
                     keyMappingType: keyMappingType
                 )
                 return PhysicalLayout(
@@ -415,6 +402,7 @@ enum QMKImportError: LocalizedError {
     case invalidJSON(String)
     case noLayoutFound(String)
     case parseError(String)
+    case unreadableVariants(any Error)
 
     var errorDescription: String? {
         switch self {
@@ -428,6 +416,8 @@ enum QMKImportError: LocalizedError {
             String(localized: "No layout found: \(message)")
         case let .parseError(message):
             String(localized: "Parse error: \(message)")
+        case let .unreadableVariants(error):
+            String(localized: "Failed to load layout variants: \(error.localizedDescription)")
         }
     }
 }

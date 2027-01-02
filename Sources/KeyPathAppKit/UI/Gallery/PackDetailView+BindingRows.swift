@@ -36,7 +36,7 @@ extension PackDetailView {
             // methods Rules uses so hold-to-layer bindings work here too.
             if isInstalled, managingPackID == nil {
                 HomeRowTuningButton(config: homeRowModsConfig) { expected, next in
-                    await editQueue.run {
+                    await packSwitch.queue.run {
                         await saveEdit {
                             let persisted = await kanataManager.updateHomeRowModsConfig(collectionId: collectionID, config: next, expected: expected)
                             homeRowModsConfig = persisted

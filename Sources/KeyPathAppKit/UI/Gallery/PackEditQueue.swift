@@ -25,12 +25,18 @@ final class PackEditQueue {
     private var last: Task<Void, Never>?
 
     func run(_ edit: @escaping @MainActor () async -> Void) async {
+        await add(edit).value
+    }
+
+    /// Takes a place now, without waiting for the turn.
+    @discardableResult
+    func add(_ edit: @escaping @MainActor () async -> Void) -> Task<Void, Never> {
         let previous = last
         let task = Task { @MainActor in
             await previous?.value
             await edit()
         }
         last = task
-        await task.value
+        return task
     }
 }

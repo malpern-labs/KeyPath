@@ -130,12 +130,12 @@ struct SettingsContainerView: View {
         .background(ResizableWindow())
         .background(WindowFitsTab(tab: selection, animated: !reduceMotion))
         .onAppear {
-            LiveKeyboardOverlayController.shared.autoHideOnceForSettings()
+            LiveKeyboardOverlayController.shared.hide(for: .settings)
             applyPendingSettingsNavigationIfNeeded()
         }
         .onDisappear {
-            LiveKeyboardOverlayController.shared.settingsSheetChanged(isOpen: false)
-            LiveKeyboardOverlayController.shared.resetSettingsAutoHideGuard()
+            LiveKeyboardOverlayController.shared.restore(after: .settingsSheet)
+            LiveKeyboardOverlayController.shared.restore(after: .settings)
         }
         .onReceive(NotificationCenter.default.publisher(for: .openSettingsGeneral)) { _ in
             selection = .general

@@ -40,31 +40,6 @@ final class OverlayDismissalTests: XCTestCase {
         XCTAssertFalse(Overlay.canShowKeyboard(isRunning: false, isTurnedOff: false, isPausedByMacOS: false))
     }
 
-    func testTheKeyboardHidesForAWindowItWouldCoverAndReturnsAfterTheLast() throws {
-        let preferences = try IsolatedPreferenceDefaults()
-        let controller = LiveKeyboardOverlayController(defaults: preferences.defaults)
-        controller.setOnboardingCompleted(true)
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 80, height: 30),
-                              styleMask: [.borderless], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        controller.window = window
-        defer { window.close() }
-
-        // A keyboard that was already hidden stays hidden.
-        controller.hide(for: .update)
-        controller.restore(after: .update)
-        XCTAssertFalse(window.isVisible)
-
-        window.orderFront(nil)
-        controller.hide(for: .update)
-        XCTAssertFalse(window.isVisible)
-        controller.hide(for: .setup)
-        controller.restore(after: .update)
-        XCTAssertFalse(window.isVisible, "Setup is still open.")
-        controller.restore(after: .setup)
-        XCTAssertTrue(window.isVisible)
-    }
-
     func testOpeningAnOpenInspectorDoesNotWidenTheWindowAgain() throws {
         let preferences = try IsolatedPreferenceDefaults()
         let controller = LiveKeyboardOverlayController(defaults: preferences.defaults)

@@ -386,6 +386,33 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
         XCTAssertEqual(removal.following(second), removal)
     }
 
+    /// The page that asked for the switch can be gone by the time the new pack has a question.
+    /// The first pack then stayed off, with nobody left to put it back.
+    func testASwitchNobodyCanAnswerBringsBackTheFirstPack() async throws {
+        manager.onRulesChanged = { Self.reload(.applied) }
+        let first = PackRegistry.vallackSystem
+        let tracker = manager.installedPackTracker
+        let installer = PackInstaller.testInstaller()
+        _ = try await installer.install(first, manager: manager, installedPackTracker: tracker)
+        let installed = await tracker.allInstalled()
+        let collections = manager.ruleCollections
+        let packSwitch = PackSwitch(undo: { [manager] in
+            try await installer.undo($0, manager: manager!, installedPackTracker: tracker)
+        }, tellWithoutPage: { XCTFail($0) })
+        try await packSwitch.madeRoom(installer.recordingChange(to: PackRegistry.homeRowMods.id, manager: manager, installedPackTracker: tracker) { [manager] permit in
+            try await installer.uninstall(packID: first.id, manager: manager!, installedPackTracker: tracker, mutationPermit: permit)
+        })
+        let off = await tracker.allInstalled()
+        XCTAssertEqual(off, [])
+
+        packSwitch.pageClosed()
+        let message = await packSwitch.ask { XCTFail("Nobody can answer.") }
+        XCTAssertNil(message)
+        let restored = await tracker.allInstalled()
+        XCTAssertEqual(restored, installed)
+        XCTAssertEqual(manager.ruleCollections, collections)
+    }
+
     private func edited(_ change: PackChange, by edit: () async -> Void) async throws -> PackChange {
         let before = try await PackInstaller.shared.currentState(manager: manager, installedPackTracker: manager.installedPackTracker)
         await edit()

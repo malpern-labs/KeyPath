@@ -105,46 +105,22 @@ extension KanataTCPClient {
         }
     }
 
-    /// Receive one TCP chunk with an optional real-time deadline.
-    ///
-    /// `NWConnection.receive` is callback-based and does not observe Swift task
-    /// cancellation. The timeout path resumes the continuation itself and
-    /// tears down the underlying connection so callers cannot hang waiting for
-    /// a callback that may never arrive.
+    /// Receive one TCP chunk with an optional real-time deadline. Whoever asked closes the connection
+    /// when this throws, so what arrives too late is never read as part of another answer.
     private func receiveChunk(
         on connection: NWConnection,
         maxLength: Int,
         timeout seconds: TimeInterval?
     ) async throws -> (content: Data?, isComplete: Bool) {
-        let completionFlag = CompletionFlag()
-
-        return try await withCheckedThrowingContinuation {
-            (continuation: CheckedContinuation<(content: Data?, isComplete: Bool), Error>) in
-            if let seconds {
-                DispatchQueue.global().asyncAfter(deadline: .now() + seconds) {
-                    if completionFlag.markCompleted() {
-                        connection.cancel()
-                        continuation.resume(throwing: OperationTimeoutError())
-                    }
-                }
-            }
-
-            connection.receive(minimumIncompleteLength: 1, maximumLength: maxLength) {
-                content, _, isComplete, error in
-                guard completionFlag.markCompleted() else { return }
-
-                if let error {
-                    continuation.resume(
-                        throwing: KeyPathError.communication(
-                            .connectionFailed(reason: error.localizedDescription)
-                        )
-                    )
-                    return
-                }
-
-                continuation.resume(returning: (content, isComplete))
+        let answer = OneAnswer<(content: Data?, isComplete: Bool)>()
+        connection.receive(minimumIncompleteLength: 1, maximumLength: maxLength) { content, _, isComplete, error in
+            if let error {
+                answer.give(.failure(KeyPathError.communication(.connectionFailed(reason: error.localizedDescription))))
+            } else {
+                answer.give(.success((content, isComplete)))
             }
         }
+        return try await answer.value(within: seconds)
     }
 
     /// Extract the first complete line (up to and including \n) from data.
@@ -166,101 +142,75 @@ extension KanataTCPClient {
         // Extract request_id from the outgoing message (if present)
         let sentRequestId = extractRequestId(from: data)
 
-        return try await withCheckedThrowingContinuation {
-            (continuation: CheckedContinuation<Data, Error>) in
-            let completionFlag = CompletionFlag()
+        let sent = OneAnswer<Void>()
+        connection.send(content: data, completion: .contentProcessed { error in
+            if let error {
+                sent.give(.failure(KeyPathError.communication(.connectionFailed(reason: error.localizedDescription))))
+            } else {
+                sent.give(.success(()))
+            }
+        })
+        try await sent.value()
 
-            // Send data
-            connection.send(
-                content: data,
-                completion: .contentProcessed { error in
-                    if let error {
-                        if completionFlag.markCompleted() {
-                            continuation.resume(
-                                throwing: KeyPathError.communication(
-                                    .connectionFailed(reason: error.localizedDescription)
-                                )
+        let start = CFAbsoluteTimeGetCurrent()
+        let deadline = start + timeout
+
+        // If we sent a request_id, match responses by request_id
+        // Otherwise fall back to old broadcast draining behavior
+        while true {
+            // Time-bound drain: under heavy broadcast load (typing), the response can be
+            // queued behind lots of KeyInput events. A fixed read-count limit causes
+            // false "invalidResponse" errors, so we drain until we get a real response
+            // or hit the overall timeout.
+            let now = CFAbsoluteTimeGetCurrent()
+            if now >= deadline {
+                throw KeyPathError.communication(.timeout)
+            }
+            let remaining = max(0.05, deadline - now)
+            let responseData = try await readUntilNewline(
+                on: connection,
+                timeout: remaining
+            )
+
+            // First check: is this a command response?
+            if !isCommandResponse(responseData) {
+                AppLogger.shared.pressedKey(
+                    "🔄 [TCP] Skipping broadcast: \(String(decoding: responseData.prefix(100), as: UTF8.self))"
+                )
+                continue // Read next line
+            }
+
+            // Second check: if we sent request_id, verify it matches
+            if let sentId = sentRequestId {
+                if let responseId = extractRequestId(from: responseData) {
+                    if responseId == sentId {
+                        // Perfect match - this is our response
+                        AppLogger.shared.debug("✅ [TCP] Matched response by request_id=\(sentId)")
+                        return responseData
+                    } else {
+                        // Response has request_id but it doesn't match - skip it
+                        if let msgStr = String(data: responseData, encoding: .utf8) {
+                            AppLogger.shared.log(
+                                "🔄 [TCP] Skipping mismatched response (expected=\(sentId), got=\(responseId)): \(msgStr.prefix(100))"
                             )
                         }
-                        return
+                        continue
                     }
-
-                    // Read response, using request_id matching if available
-                    Task {
-                        do {
-                            var responseData: Data
-                            let start = CFAbsoluteTimeGetCurrent()
-                            let deadline = start + self.timeout
-
-                            // If we sent a request_id, match responses by request_id
-                            // Otherwise fall back to old broadcast draining behavior
-                            while true {
-                                // Time-bound drain: under heavy broadcast load (typing), the response can be
-                                // queued behind lots of KeyInput events. A fixed read-count limit causes
-                                // false "invalidResponse" errors, so we drain until we get a real response
-                                // or hit the overall timeout.
-                                let now = CFAbsoluteTimeGetCurrent()
-                                if now >= deadline {
-                                    throw KeyPathError.communication(.timeout)
-                                }
-                                let remaining = max(0.05, deadline - now)
-                                responseData = try await self.readUntilNewline(
-                                    on: connection,
-                                    timeout: remaining
-                                )
-
-                                // First check: is this a command response?
-                                if !self.isCommandResponse(responseData) {
-                                    AppLogger.shared.pressedKey(
-                                        "🔄 [TCP] Skipping broadcast: \(String(decoding: responseData.prefix(100), as: UTF8.self))"
-                                    )
-                                    continue // Read next line
-                                }
-
-                                // Second check: if we sent request_id, verify it matches
-                                if let sentId = sentRequestId {
-                                    if let responseId = self.extractRequestId(from: responseData) {
-                                        if responseId == sentId {
-                                            // Perfect match - this is our response
-                                            AppLogger.shared.debug("✅ [TCP] Matched response by request_id=\(sentId)")
-                                            break
-                                        } else {
-                                            // Response has request_id but it doesn't match - skip it
-                                            if let msgStr = String(data: responseData, encoding: .utf8) {
-                                                AppLogger.shared.log(
-                                                    "🔄 [TCP] Skipping mismatched response (expected=\(sentId), got=\(responseId)): \(msgStr.prefix(100))"
-                                                )
-                                            }
-                                            continue
-                                        }
-                                    } else {
-                                        // We sent request_id but response doesn't have one.
-                                        // Since it already passed isCommandResponse(), accept it —
-                                        // the server just doesn't echo request_id for this command type.
-                                        if let msgStr = String(data: responseData, encoding: .utf8) {
-                                            AppLogger.shared.debug(
-                                                "✅ [TCP] Accepting command response without request_id (sent=\(sentId)): \(msgStr.prefix(100))"
-                                            )
-                                        }
-                                        break // Accept as our response
-                                    }
-                                }
-
-                                // No request_id matching - got a response that's not a broadcast
-                                break
-                            }
-
-                            if completionFlag.markCompleted() {
-                                continuation.resume(returning: responseData)
-                            }
-                        } catch {
-                            if completionFlag.markCompleted() {
-                                continuation.resume(throwing: error)
-                            }
-                        }
+                } else {
+                    // We sent request_id but response doesn't have one.
+                    // Since it already passed isCommandResponse(), accept it —
+                    // the server just doesn't echo request_id for this command type.
+                    if let msgStr = String(data: responseData, encoding: .utf8) {
+                        AppLogger.shared.debug(
+                            "✅ [TCP] Accepting command response without request_id (sent=\(sentId)): \(msgStr.prefix(100))"
+                        )
                     }
+                    return responseData
                 }
-            )
+            }
+
+            // No request_id matching - got a response that's not a broadcast
+            return responseData
         }
     }
 }

@@ -133,13 +133,14 @@ extension ServiceLifecycleCoordinator {
         guard sessionStartIsCurrent(generation) else { return false }
         #if DEBUG
             if let readiness = testSessionRunningReadiness {
-                let responding = await readiness()
-                return await adoptRunningSession(generation: generation, responding: responding)
+                if await readiness() { return adoptRunningSession(generation: generation) }
+                guard await replaceSilentSession(generation: generation) else { return false }
             }
         #endif
         if let report = currentSessionReport(), report.state == .running, report.tapActive {
             let responding = await SystemStateProvider.shared.isEngineSocketResponding(path: report.controlSocketPath, timeoutMs: 300)
-            return await adoptRunningSession(generation: generation, responding: responding)
+            if responding { return adoptRunningSession(generation: generation) }
+            guard await replaceSilentSession(generation: generation) else { return false }
         }
         guard await stopSessionRuntime(), sessionStartIsCurrent(generation) else { return false }
         var didLaunch = false
@@ -213,7 +214,8 @@ extension ServiceLifecycleCoordinator {
                         sessionCapsNotice = nil
                         notifyStateChanged()
                         guard sessionStartIsCurrent(generation), sessionApplication === application,
-                              sessionNonce == nonce, !application.isTerminated else { return false }
+                              sessionNonce == nonce else { return false }
+                        // Also when it has just ended: only the supervisor restarts it or says why not.
                         superviseSessionRuntime(generation: generation)
                         guard sessionStartIsCurrent(generation), sessionApplication === application,
                               sessionNonce == nonce, !application.isTerminated else { return false }
@@ -290,13 +292,16 @@ extension ServiceLifecycleCoordinator {
         await invalidatePermissionSnapshot()
     }
 
-    private func adoptRunningSession(generation: UInt64, responding: Bool) async -> Bool {
+    /// Someone asked for remapping, so a worker that does not answer makes way for a new one.
+    /// Stopping it and giving up turned remapping off for a person who had asked for it.
+    private func replaceSilentSession(generation: UInt64) async -> Bool {
+        guard sessionCleanupTask == nil, sessionTerminationGuard == nil else { return false }
+        return await stopSessionAdmitted(reason: "Existing session did not respond") && sessionStartIsCurrent(generation)
+    }
+
+    private func adoptRunningSession(generation: UInt64) -> Bool {
         guard sessionStartIsCurrent(generation), sessionCleanupTask == nil,
               sessionTerminationGuard == nil else { return false }
-        guard responding else {
-            _ = await stopSessionAdmitted(reason: "Existing session did not respond")
-            return false
-        }
         // Public starts change intent even when the same process remains live.
         // Transfer supervision to that intent instead of abandoning the worker.
         superviseSessionRuntime(generation: generation)
@@ -376,17 +381,51 @@ extension ServiceLifecycleCoordinator {
         }
     }
 
-    /// Cleanup survives Stop intent and caller cancellation. It never starts a
-    /// replacement worker, and stale cleanup cannot touch a subsequent launch.
+    /// Cleanup survives Stop intent and caller cancellation. Stale cleanup cannot
+    /// touch a subsequent launch. Once it is done, remapping comes back if it is still wanted.
     private func scheduleSessionCleanup(_ application: NSRunningApplication, nonce: String?) {
         guard sessionCleanupTask == nil, let nonce else { return }
         let pid = application.processIdentifier
         sessionCleanupTask = Task.detached { [weak self] in
+            // What cannot be put right soon may never be. Start, Stop and Quit wait while this tries.
+            var delay = Duration.seconds(2)
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(2))
-                guard !Task.isCancelled, await self?.sessionCleanupTick(nonce: nonce, pid: pid) == true else { return }
+                await self?.waitForSessionCleanup(delay)
+                guard !Task.isCancelled else { return }
+                if await self?.sessionCleanupTick(nonce: nonce, pid: pid) != true { break }
+                delay = min(delay * 2, .seconds(60))
             }
+            // Practice may have been waiting for this stop; nobody else would end its pause.
+            await self?.endPracticePause()
         }
+    }
+
+    private func waitForSessionCleanup(_ delay: Duration) async {
+        #if DEBUG
+            if let testSessionCleanupWait { return await testSessionCleanupWait(delay) }
+        #endif
+        try? await Task.sleep(for: delay)
+    }
+
+    /// For when nothing runs although it is wanted, and the task that would have started it is over:
+    /// a worker that took too long to stop, or a practice that gave up. Runs on its own, because
+    /// finishing a cleanup cancels the task that did it.
+    func comeBackIfWanted(detail: String) {
+        let generation = sessionIntentGeneration
+        guard sessionNonce == nil, sessionApplication == nil, sessionWantsRunning else { return }
+        sessionSupervisionTask = Task.detached { [weak self] in
+            guard let self else { return }
+            // A name of its own: the worker's loss may have been handled already, by a start that failed.
+            if await comeBack(nonce: UUID().uuidString, cause: Self.lateSignal, detail: detail, generation: generation,
+                              now: { .now }, waitUntil: { try await ContinuousClock().sleep(until: $0) }) { return }
+            await sayRemappingStopped(generation: generation)
+        }
+    }
+
+    private func sayRemappingStopped(generation: UInt64) {
+        guard sessionStartIsCurrent(generation) else { return }
+        onError?(String(localized: "Remapping stopped after its heartbeat was lost. Restart to recover."))
+        notifyStateChanged()
     }
 
     private func sessionCleanupTick(nonce: String, pid: Int32) async -> Bool {
@@ -435,6 +474,7 @@ extension ServiceLifecycleCoordinator {
     }
 
     private func superviseSessionRuntime(generation: UInt64) {
+        onRemappingStarted?()
         #if DEBUG
             if let observe = testSessionSupervisionStarted {
                 observe(generation)
@@ -443,6 +483,7 @@ extension ServiceLifecycleCoordinator {
         #endif
         guard let application = sessionApplication, let nonce = sessionNonce else { return }
         let pid = application.processIdentifier
+        sessionLateSince = nil
         sessionSupervisionTask?.cancel()
         // Do not inherit ConfigurationOperationGate's active TaskLocal permit.
         // Only scalar launch identity crosses this detached boundary. The weak
@@ -481,7 +522,7 @@ extension ServiceLifecycleCoordinator {
 
     /// All process/report ownership and recovery remain on the main actor.
     /// Returns true only when this exact launch still needs another poll.
-    private func superviseSessionTick(expectedNonce: String, pid: Int32, generation: UInt64) async -> Bool {
+    func superviseSessionTick(expectedNonce: String, pid: Int32, generation: UInt64) async -> Bool {
         guard sessionStartIsCurrent(generation), sessionNonce == expectedNonce,
               let application = sessionApplication, application.processIdentifier == pid else { return false }
         if !application.isTerminated {
@@ -491,11 +532,9 @@ extension ServiceLifecycleCoordinator {
                 // purpose. Wait for its exit so the terminal report, and any
                 // restart it asks for, are handled below.
                 if finishingSessionReport(nonce: expectedNonce, pid: pid) != nil { return true }
-                _ = try? await sessionOperationGate.withOperation { [self] _ in
-                    await stopUnresponsiveSession(expectedGeneration: generation, nonce: expectedNonce)
-                }
-                return false
+                return await handleLateSession(nonce: expectedNonce, generation: generation)
             }
+            sessionLateSince = nil
             recordBursts(report)
             publishRuntimeValidationState(report: report)
             if !SessionCapsRuntimeSupport.selectedKeyboardOnly(),
@@ -521,8 +560,13 @@ extension ServiceLifecycleCoordinator {
                   sessionNonce == expectedNonce else { return false }
             return await restoreSessionCaps(for: application)
         }) ?? false
-        guard restored, sessionStartIsCurrent(generation), sessionApplication === application,
+        guard sessionStartIsCurrent(generation), sessionApplication === application,
               sessionNonce == expectedNonce else { return false }
+        guard restored else {
+            // Nothing may start until this is put right. Keep trying, then come back.
+            scheduleSessionCleanup(application, nonce: expectedNonce)
+            return false
+        }
         if terminalReport?.state == .secureInput {
             let recoveryID = UUID()
             sessionWakeRecoveryRevision &+= 1
@@ -652,20 +696,32 @@ extension ServiceLifecycleCoordinator {
         now: () -> ContinuousClock.Instant = { .now },
         waitUntil: (ContinuousClock.Instant) async throws -> Void = { try await ContinuousClock().sleep(until: $0) }
     ) async -> Bool {
+        let detail = "pid=\(report.pid) at=\(report.timestamp) startupAccess=\(report.effectiveInputAccess) startupAccessibility=\(report.accessibility) inputs=\(report.inputCount) outputs=\(report.outputCount) heldCount=\(report.heldOutputUsages.count)"
+        return await comeBack(nonce: report.nonce, cause: cause, detail: detail, generation: generation,
+                              now: now, waitUntil: waitUntil)
+    }
+
+    /// The one way remapping comes back by itself after a worker is lost, whatever the cause:
+    /// one limit on restarts, one wait between them, and always either a restart or a message.
+    private func comeBack(
+        nonce: String, cause: String, detail: String, generation: UInt64,
+        now: () -> ContinuousClock.Instant,
+        waitUntil: (ContinuousClock.Instant) async throws -> Void
+    ) async -> Bool {
         guard sessionStartIsCurrent(generation) else { return true }
         // A configuration refusal can reattach supervision to the retired worker.
         // Its terminal report must not replace the refusal or launch a second probe.
-        guard tapRecoveryBudget.handledNonce != report.nonce else { return true }
+        guard tapRecoveryBudget.handledNonce != nonce else { return true }
         let application = sessionApplication
         let expectedNonce = sessionNonce
         /// The terminal report only knows startup grants. Probe a fresh process.
         func stillOwnsLoss() -> Bool {
             sessionStartIsCurrent(generation) && sessionApplication === application
-                && sessionNonce == expectedNonce && tapRecoveryBudget.handledNonce != report.nonce
+                && sessionNonce == expectedNonce && tapRecoveryBudget.handledNonce != nonce
         }
         var access = await sessionRuntimeKeyAccess()
         guard stillOwnsLoss() else { return true }
-        var decision = tapRecoveryBudget.decision(now: now(), access: access?.status)
+        var decision = tapRecoveryBudget.decision(now: now(), access: Self.accessForRestart(access?.status, cause: cause))
         // Keep the wait in the existing supervisor so Stop or a new launch cancels it.
         // Never hold admission while sleeping or reuse the old access probe on wake.
         if decision == .cooldown, let deadline = tapRecoveryBudget.nextAttempt {
@@ -677,10 +733,10 @@ extension ServiceLifecycleCoordinator {
             guard stillOwnsLoss() else { return true }
             access = await sessionRuntimeKeyAccess()
             guard stillOwnsLoss() else { return true }
-            decision = tapRecoveryBudget.decision(now: now(), access: access?.status)
+            decision = tapRecoveryBudget.decision(now: now(), access: Self.accessForRestart(access?.status, cause: cause))
         }
         AppLogger.shared.warn(
-            "[SessionRuntime] Capture lost cause=\(cause) pid=\(report.pid) at=\(report.timestamp) startupAccess=\(report.effectiveInputAccess) startupAccessibility=\(report.accessibility) inputs=\(report.inputCount) outputs=\(report.outputCount) heldCount=\(report.heldOutputUsages.count) decision=\(decision)"
+            "[SessionRuntime] Worker lost cause=\(cause) \(detail) decision=\(decision)"
         )
         switch decision {
         case .missingAccess:
@@ -697,10 +753,12 @@ extension ServiceLifecycleCoordinator {
             IncidentHistory.record(decision == .cooldown ? .cooldown : .accessUnavailable)
             return false
         case .retry:
-            let result = await resumeAfterCaptureLoss(cause: cause, generation: generation, nonce: report.nonce)
-            if result == .blocked { IncidentHistory.record(.recoveryBlocked) }
+            let result = await resumeAfterCaptureLoss(cause: cause, generation: generation, nonce: nonce)
             if result == .superseded { IncidentHistory.record(.recoverySuperseded) }
-            AppLogger.shared.info("[SessionRuntime] Capture restart oldPID=\(report.pid) result=\(result)")
+            AppLogger.shared.info("[SessionRuntime] Restart after \(cause) result=\(result)")
+            // Starting has already said why it failed, or is waiting to try again. Nothing of the lost
+            // worker is left to tell a failed start from a refused one here.
+            if cause == Self.lateSignal { return true }
             if result == .failed, sessionStartIsCurrent(generation), sessionApplication === application,
                sessionNonce == expectedNonce, sessionConfigurationAdmission.flatMap(refusalMessage) == nil,
                recoveryRefusalForStartup == nil
@@ -708,21 +766,25 @@ extension ServiceLifecycleCoordinator {
                 // No replacement and no admission refusal. Keep the capture remedy visible.
                 return false
             }
-            return result != .blocked
+            return true
         }
     }
 
-    enum CaptureRestart { case blocked, superseded, resumed, failed }
+    enum CaptureRestart { case superseded, resumed, failed }
 
     func resumeAfterCaptureLoss(cause: String, generation: UInt64, nonce: String, deadline: ContinuousClock.Instant = .now + .seconds(5)) async -> CaptureRestart {
         guard sessionStartIsCurrent(generation) else { return .superseded }
         let original = sessionApplication
         let originalNonce = sessionNonce
-        // Wait for a clean boundary without forcing physical keys up.
+        // Wait for a clean boundary. Only the longer wait below ever lets go of a key.
         while let blocker = sessionWakeReadinessBlocker() {
             guard ContinuousClock.now < deadline else {
-                AppLogger.shared.warn("[SessionRuntime] Capture restart blocked by \(blocker)")
-                return .blocked
+                // A held key or a password field. Wait for as long as it takes, and say so.
+                AppLogger.shared.warn("[SessionRuntime] Capture restart waiting for \(blocker)")
+                tapRecoveryBudget.recordAttempt(now: .now, nonce: nonce)
+                if await resumeAfterSystemWake(expectedGeneration: generation, launchWakeEpoch: sessionWakeEpoch,
+                                               wakeAlreadyObserved: true, retry: .captureRetry) { return .resumed }
+                return sessionStartIsCurrent(generation) ? .failed : .superseded
             }
             do { try await Task.sleep(for: .milliseconds(250)) }
             catch { return .superseded }
@@ -898,15 +960,47 @@ extension ServiceLifecycleCoordinator {
         }
     }
 
-    private func stopUnresponsiveSession(expectedGeneration: UInt64, nonce: String) async -> Bool {
-        guard sessionStartIsCurrent(expectedGeneration), sessionNonce == nonce else { return false }
-        sessionSupervisionTask = nil
-        IncidentHistory.record(.heartbeatLost)
-        let stopped = await stopSessionRuntime()
-        if expectedGeneration == sessionIntentGeneration {
-            onError?(String(localized: "Remapping stopped after its heartbeat was lost. Restart to recover."))
-        }
-        return stopped
+    static let lateSignal = "heartbeat-lost"
+    /// How much longer than `SessionRuntimeReport.isCurrent` allows a worker may stay silent before
+    /// it is stopped. A busy Mac can hold up the worker's report while remapping still works.
+    static let lateSessionGrace: Duration = .seconds(4)
+
+    /// Losing capture can mean access was taken away, so that restart waits for proof of access.
+    /// A late signal says nothing about access, and the Mac may be too busy to answer: only a
+    /// clear no stops that restart. Starting checks access again either way.
+    static func accessForRestart(_ access: PermissionOracle.Status?, cause: String) -> PermissionOracle.Status? {
+        guard cause == lateSignal else { return access }
+        if case .denied? = access { return access }
+        return .granted
+    }
+
+    /// The worker is running but its report is late. Look again for a while, then stop it and come
+    /// back. Returns true while the supervisor should keep looking.
+    func handleLateSession(
+        nonce: String, generation: UInt64,
+        now: () -> ContinuousClock.Instant = { .now },
+        waitUntil: (ContinuousClock.Instant) async throws -> Void = { try await ContinuousClock().sleep(until: $0) }
+    ) async -> Bool {
+        let since = sessionLateSince ?? now()
+        sessionLateSince = since
+        guard now() - since >= Self.lateSessionGrace else { return true }
+        sessionLateSince = nil
+        // Stopping cancels the supervisor, which is the task running this. Take it out first, and
+        // put it back for the wait before a restart, so Stop or a new launch still ends that wait.
+        let supervisor = sessionSupervisionTask
+        let stopped = await (try? sessionOperationGate.withOperation { @MainActor [self] _ in
+            guard sessionStartIsCurrent(generation), sessionNonce == nonce else { return false }
+            sessionSupervisionTask = nil
+            IncidentHistory.record(.heartbeatLost)
+            let stopped = await stopSessionRuntime()
+            if sessionStartIsCurrent(generation), sessionNonce == nil { sessionSupervisionTask = supervisor }
+            return stopped
+        }) ?? false
+        guard sessionStartIsCurrent(generation) else { return false }
+        if stopped, await comeBack(nonce: nonce, cause: Self.lateSignal, detail: "stopped", generation: generation,
+                                   now: now, waitUntil: waitUntil) { return false }
+        sayRemappingStopped(generation: generation)
+        return false
     }
 
     func restoreSessionCaps(for application: NSRunningApplication?) async -> Bool {
@@ -914,29 +1008,35 @@ extension ServiceLifecycleCoordinator {
         let nonce = sessionNonce
         let pid = application?.processIdentifier
         let parentPID = getpid(), uid = getuid()
-        do {
-            #if DEBUG
-                if let recover = testSessionCapsRecovery {
-                    try await recover()
-                } else {
+        // `hidutil` can be slow just after the Mac wakes. Only that is worth asking again.
+        for attempt in 1 ... 3 {
+            do {
+                #if DEBUG
+                    if let recover = testSessionCapsRecovery {
+                        try await recover()
+                    } else {
+                        try await recoverSessionCapsOnDisk(directory: directory, nonce: nonce, pid: pid,
+                                                           parentPID: parentPID, uid: uid)
+                    }
+                #else
                     try await recoverSessionCapsOnDisk(directory: directory, nonce: nonce, pid: pid,
                                                        parentPID: parentPID, uid: uid)
-                }
-            #else
-                try await recoverSessionCapsOnDisk(directory: directory, nonce: nonce, pid: pid,
-                                                   parentPID: parentPID, uid: uid)
-            #endif
-            sessionRecoveryRefusal = nil
-            return true
-        } catch {
-            let reason = String(localized: "Caps mapping could not be restored safely. Restart was refused; its recovery record was retained.")
-            if sessionRecoveryRefusal != reason {
-                sessionRecoveryRefusal = reason
-                onError?(reason)
+                #endif
+                sessionRecoveryRefusal = nil
+                return true
+            } catch SessionCapsHIDUtilTransport.Refusal.timedOut where attempt < 3 {
+                AppLogger.shared.warn("[SessionRuntime] Caps restore timed out; trying again")
+            } catch {
+                break
             }
-            notifyStateChanged()
-            return false
         }
+        let reason = String(localized: "Caps mapping could not be restored safely. Restart was refused; its recovery record was retained.")
+        if sessionRecoveryRefusal != reason {
+            sessionRecoveryRefusal = reason
+            onError?(reason)
+        }
+        notifyStateChanged()
+        return false
     }
 
     private func recoverSessionCapsOnDisk(directory: URL, nonce: String?, pid: Int32?,

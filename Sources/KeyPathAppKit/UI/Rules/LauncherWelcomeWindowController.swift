@@ -95,6 +95,7 @@ final class LauncherWelcomeWindowController: NSWindowController {
 
     override func showWindow(_ sender: Any?) {
         super.showWindow(sender)
+        LiveKeyboardOverlayController.shared.comeForwardForWindow()
         window?.makeKeyAndOrderFront(nil)
     }
 }

@@ -26994,16 +26994,6 @@
         }
       }
     },
-    "No file selected" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ファイルが選択されていません"
-          }
-        }
-      }
-    },
     "No Group Selected" : {
       "localizations" : {
         "ja" : {

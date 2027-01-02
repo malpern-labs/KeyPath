@@ -139,17 +139,20 @@ public final class ActionDispatcher {
     private let scriptSecurityService: ScriptSecurityService
     private let scriptExecutor: (@MainActor (String) async throws -> Void)?
     private let linkGrants: LinkGrantStore
+    private let launcherKeyboard: @MainActor () -> LiveKeyboardOverlayController
 
     // MARK: - Initialization
 
     init(
         scriptSecurityService: ScriptSecurityService = .shared,
         scriptExecutor: (@MainActor (String) async throws -> Void)? = nil,
-        linkGrants: LinkGrantStore = KeychainLinkGrantStore.shared
+        linkGrants: LinkGrantStore = KeychainLinkGrantStore.shared,
+        launcherKeyboard: @escaping @MainActor () -> LiveKeyboardOverlayController = { .shared }
     ) {
         self.scriptSecurityService = scriptSecurityService
         self.scriptExecutor = scriptExecutor
         self.linkGrants = linkGrants
+        self.launcherKeyboard = launcherKeyboard
     }
 
     // MARK: - Dispatch
@@ -391,7 +394,7 @@ public final class ActionDispatcher {
                         }
                     }
                 }
-                LiveKeyboardOverlayController.shared.noteLauncherActionDispatched()
+                launcherKeyboard().noteLauncherActionDispatched()
             }
             return .success
         }
@@ -478,7 +481,7 @@ public final class ActionDispatcher {
         AppLogger.shared.log("🌐 [ActionDispatcher] Opening URL: \(url)")
         if !TestEnvironment.isRunningTests {
             NSWorkspace.shared.open(url)
-            LiveKeyboardOverlayController.shared.noteLauncherActionDispatched()
+            launcherKeyboard().noteLauncherActionDispatched()
         }
         return .success
     }
@@ -565,6 +568,12 @@ public final class ActionDispatcher {
         return .success
     }
 
+    /// Going back to another app closes these again.
+    static let opensOverEveryApp: Set = [
+        "mission-control", "missioncontrol", "expose", "spotlight", "launchpad",
+        "notification-center", "notificationcenter", "notifications", "siri",
+    ]
+
     /// Trigger a macOS system action
     /// Format: keypath://system/{action}
     /// Actions: mission-control, spotlight, dictation, dnd, launchpad, notification-center, siri, repair-helper
@@ -577,6 +586,11 @@ public final class ActionDispatcher {
         }
 
         AppLogger.shared.log("⚙️ [ActionDispatcher] System action: \(action)")
+
+        if Self.opensOverEveryApp.contains(action.lowercased()) {
+            launcherKeyboard().leaveFrontAfterLauncher()
+            if TestEnvironment.isRunningTests { return .success }
+        }
 
         switch action.lowercased() {
         case "repair-helper":
@@ -827,7 +841,7 @@ public final class ActionDispatcher {
         let url = URL(fileURLWithPath: expandedPath)
         if !TestEnvironment.isRunningTests {
             NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: expandedPath)
-            LiveKeyboardOverlayController.shared.noteLauncherActionDispatched()
+            launcherKeyboard().noteLauncherActionDispatched()
         }
         AppLogger.shared.log("✅ [ActionDispatcher] Opened folder: \(url.path)")
 
@@ -956,7 +970,7 @@ public final class ActionDispatcher {
         scriptTask?.cancel()
         scriptTask = Task { [weak self] in
             guard let self, !Task.isCancelled, scriptRemainsExecutable(at: path, expectedDigest: expectedDigest) else { return }
-            LiveKeyboardOverlayController.shared.noteLauncherActionDispatched()
+            launcherKeyboard().noteLauncherActionDispatched()
             do {
                 if let executor = scriptExecutor {
                     try await executor(path)

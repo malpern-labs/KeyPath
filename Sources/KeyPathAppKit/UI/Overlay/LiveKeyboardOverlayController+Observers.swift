@@ -109,7 +109,7 @@ extension LiveKeyboardOverlayController {
         return envVar || prefValue
     }
 
-    func observeWindowsInTheWay() {
+    func observeUpdateWindow() {
         let observe = { [weak self] (name: Foundation.Notification.Name, action: @escaping @MainActor (LiveKeyboardOverlayController) -> Void) in
             _ = Foundation.NotificationCenter.default.addObserver(
                 forName: name, object: nil, queue: NotificationObserverManager.mainOperationQueue
@@ -119,24 +119,8 @@ extension LiveKeyboardOverlayController {
                 }
             }
         }
-        observe(.wizardOpened) { $0.hide(for: .setup) }
-        observe(.wizardClosed) { $0.restore(after: .setup) }
         observe(.updateWindowInUse) { $0.hide(for: .update) }
         observe(.updateWindowFinished) { $0.restore(after: .update) }
-    }
-
-    func hide(for other: WindowInTheWay) {
-        guard let window, window.isVisible || !hiddenForWindows.isEmpty else { return }
-        hiddenForWindows.insert(other)
-        window.orderOut(nil)
-        AppLogger.shared.log("🪟 [OverlayController] Hidden overlay for window: \(other)")
-    }
-
-    func restore(after other: WindowInTheWay) {
-        guard hiddenForWindows.remove(other) != nil, hiddenForWindows.isEmpty,
-              canShowOverlay(reason: "window closed: \(other)") else { return }
-        window?.orderFront(nil)
-        AppLogger.shared.log("🪟 [OverlayController] Restored overlay after window: \(other)")
     }
 
     func setupAccessibilityTestModeObserver() {
@@ -184,6 +168,7 @@ extension LiveKeyboardOverlayController {
     }
 
     func observeHealthState() {
+        guard let appState else { return }
         if healthObserver == nil {
             healthObserver = OverlayHealthIndicatorObserver(
                 onStateChange: { [weak self] state in
@@ -197,13 +182,13 @@ extension LiveKeyboardOverlayController {
             )
         }
 
-        healthObserver?.startObserving(controller: MainAppStateController.shared)
+        healthObserver?.startObserving(controller: appState)
     }
 
     func handleHealthIndicatorTap() {
         AppLogger.shared.log("🔘 [Controller] handleHealthIndicatorTap - bringing main window to front and opening wizard")
 
-        NSApp.activate()
+        comeForwardForWindow()
 
         if let mainWindow = NSApp.windows.first(where: { !$0.styleMask.contains(.borderless) && $0.level == .normal }) {
             mainWindow.makeKeyAndOrderFront(nil)

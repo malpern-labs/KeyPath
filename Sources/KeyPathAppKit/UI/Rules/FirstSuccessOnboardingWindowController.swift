@@ -47,7 +47,7 @@ final class FirstSuccessOnboardingWindowController: NSWindowController {
         currentController = controller
         // Keep floating keyboard surfaces behind the active learning path.
         LiveKeyboardOverlayController.shared.setOnboardingCompleted(false)
-        LiveKeyboardOverlayController.shared.autoHideOnceForSettings()
+        LiveKeyboardOverlayController.shared.hide(for: .tour)
         controller.showWindow(nil)
         FirstSuccessOnboardingGate.markPresented()
     }
@@ -871,7 +871,7 @@ extension FirstSuccessOnboardingWindowController: NSWindowDelegate {
     func windowWillClose(_: Notification) {
         music?.focus(false)
         let overlay = LiveKeyboardOverlayController.shared
-        overlay.resetSettingsAutoHideGuard()
+        overlay.restore(after: .tour)
         overlay.setOnboardingCompleted(true)
         overlay.showForStartup(bypassHiddenCheck: true, userRequested: true)
         if !overlay.uiState.isInspectorOpen {

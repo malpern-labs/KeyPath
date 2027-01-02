@@ -19,9 +19,8 @@ extension Notification.Name {
 final class WizardWindowController {
     static let shared = WizardWindowController()
 
-    private var window: NSWindow?
+    private let setup = SingleWindow()
     private var hostingView: NSView?
-    private var windowDelegate: WizardWindowDelegate?
     private var onDismiss: (() -> Void)?
     private var onboardingViewModel: KanataViewModel?
     private var closeCompletion = WizardWindowCloseCompletion()
@@ -41,10 +40,9 @@ final class WizardWindowController {
             onboardingViewModel = kanataViewModel
         }
 
-        // If window already exists and is visible, just bring it to front
-        if let existingWindow = window, existingWindow.isVisible {
-            existingWindow.makeKeyAndOrderFront(nil)
-            NSApp.activate()
+        // If setup is already open, in the Dock or not, just bring it to front
+        if setup.bringBack() != nil {
+            LiveKeyboardOverlayController.shared.comeForwardForWindow()
             return
         }
 
@@ -112,9 +110,6 @@ final class WizardWindowController {
         // Disable focus ring on hosting view to prevent blue outline
         hosting.focusRingType = .none
 
-        let delegate = WizardWindowDelegate(controller: self)
-        window.delegate = delegate
-        windowDelegate = delegate
         hostingView = hosting
 
         // Center on first show, then remember position
@@ -126,13 +121,11 @@ final class WizardWindowController {
         // Set initial size based on content
         let idealSize = hosting.intrinsicContentSize
         if idealSize.height > 0 {
-            resizeWindowToHeight(idealSize.height, animated: false)
+            resize(window, toHeight: idealSize.height, animated: false)
         }
 
-        window.makeKeyAndOrderFront(nil)
-        NSApp.activate()
-
-        self.window = window
+        setup.show(window) { [weak self] in self?.handleWindowClosed() }
+        LiveKeyboardOverlayController.shared.comeForwardForWindow()
 
         // Observe content size changes to resize window dynamically (debounced)
         sizeObserver = NotificationCenter.default.addObserver(
@@ -145,23 +138,18 @@ final class WizardWindowController {
             }
         }
 
-        // Auto-hide overlay when wizard opens
-        LiveKeyboardOverlayController.shared.autoHideOnceForSettings()
+        LiveKeyboardOverlayController.shared.hide(for: .setup)
     }
 
     /// Close the wizard window
     func closeWindow() {
         AppLogger.shared.log("🔮 [WizardWindow] Closing wizard window")
-        if let window {
-            window.close()
-        } else {
-            handleWindowClosed()
-        }
+        setup.close()
     }
 
     /// Update window size to fit current content, keeping top edge fixed
     private func updateWindowSizeToFitContent() {
-        guard let hosting = hostingView else { return }
+        guard let window = setup.open, let hosting = hostingView else { return }
 
         // Force layout update
         hosting.layoutSubtreeIfNeeded()
@@ -171,13 +159,11 @@ final class WizardWindowController {
 
         // Clamp to min/max
         let clampedHeight = max(400, min(800, idealSize.height))
-        resizeWindowToHeight(clampedHeight, animated: true)
+        resize(window, toHeight: clampedHeight, animated: true)
     }
 
     /// Resize window to a specific height, keeping top edge fixed
-    private func resizeWindowToHeight(_ newHeight: CGFloat, animated: Bool) {
-        guard let window else { return }
-
+    private func resize(_ window: NSWindow, toHeight newHeight: CGFloat, animated: Bool) {
         let currentFrame = window.frame
         let titleBarHeight = window.frame.height - window.contentLayoutRect.height
 
@@ -214,7 +200,7 @@ final class WizardWindowController {
     }
 
     /// Called when the window is closed (either programmatically or by user)
-    func handleWindowClosed() {
+    private func handleWindowClosed() {
         // Disable permission requests when wizard closes
         PermissionRequestService.shared.leaveWizardContext()
 
@@ -226,8 +212,7 @@ final class WizardWindowController {
             sizeObserver = nil
         }
 
-        // Reset overlay auto-hide guard
-        LiveKeyboardOverlayController.shared.resetSettingsAutoHideGuard()
+        LiveKeyboardOverlayController.shared.restore(after: .setup)
 
         // Keep legacy listeners working (Settings, etc.)
         NotificationCenter.default.post(name: .wizardClosed, object: nil)
@@ -237,8 +222,6 @@ final class WizardWindowController {
         onDismiss = nil
 
         hostingView = nil
-        window = nil
-        windowDelegate = nil
         closeCompletion.runIfScheduled()
     }
 
@@ -254,7 +237,7 @@ final class WizardWindowController {
 
     /// Check if the wizard window is currently visible
     var isVisible: Bool {
-        window?.isVisible ?? false
+        setup.open?.isVisible ?? false
     }
 }
 
@@ -272,20 +255,6 @@ struct WizardWindowCloseCompletion {
         let scheduledAction = action
         action = nil
         scheduledAction?()
-    }
-}
-
-private class WizardWindowDelegate: NSObject, NSWindowDelegate {
-    private weak var controller: WizardWindowController?
-
-    init(controller: WizardWindowController) {
-        self.controller = controller
-    }
-
-    func windowWillClose(_: Notification) {
-        Task { @MainActor in
-            controller?.handleWindowClosed()
-        }
     }
 }
 

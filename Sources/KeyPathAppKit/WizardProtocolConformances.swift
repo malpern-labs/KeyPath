@@ -43,14 +43,14 @@ public func configureInstallerServices(runtimeCoordinator: RuntimeCoordinator) {
         runtime: runtimeCoordinator,
         makeUninstaller: {
             SessionUninstallCoordinator(prepare: {
-                runtimeCoordinator.serviceLifecycleCoordinator.setTerminationPreparationActive(true)
+                runtimeCoordinator.serviceLifecycleCoordinator.setPause(.uninstall, active: true)
                 guard await runtimeCoordinator.stopKanata(reason: "Uninstall KeyPath") else { return false }
                 runtimeCoordinator.stopConfigFileWatching()
                 await runtimeCoordinator.configurationService.operationGate.suspendForUninstall()
                 return true
             }, resume: {
                 await runtimeCoordinator.configurationService.operationGate.resumeAfterFailedUninstall()
-                runtimeCoordinator.serviceLifecycleCoordinator.setTerminationPreparationActive(false)
+                runtimeCoordinator.serviceLifecycleCoordinator.setPause(.uninstall, active: false)
                 runtimeCoordinator.startConfigFileWatching()
             }, removeLoginItem: {
                 try await LaunchAtLoginController.shared.setEnabled(false)

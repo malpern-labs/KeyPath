@@ -1,7 +1,6 @@
 import Foundation
 import KeyPathCore
 import Network
-import Synchronization
 
 /// ServerResponse matches the Rust protocol ServerResponse enum
 /// Format: {"status":"Ok"} or {"status":"Error","msg":"..."}
@@ -35,19 +34,6 @@ struct TcpServerResponse: Codable, Sendable {
     }
 }
 
-/// Simple completion flag for thread-safe continuation handling
-final class CompletionFlag: Sendable {
-    private let completed = Mutex(false)
-
-    func markCompleted() -> Bool {
-        completed.withLock { completed in
-            guard !completed else { return false }
-            completed = true
-            return true
-        }
-    }
-}
-
 /// Client for the engine's JSON control protocol.
 ///
 /// Design principles:
@@ -67,6 +53,8 @@ actor KanataTCPClient {
 
     /// Connection management
     var connection: NWConnection?
+    /// The connection still being made, if there is one.
+    var connecting: ConnectionAttempt?
     /// How often the owner has closed this client. A request it was closed under is not sent again.
     var closings = 0
 
@@ -115,6 +103,11 @@ actor KanataTCPClient {
     }
 
     // MARK: - Initialization
+
+    /// Nobody else can close it any more.
+    deinit {
+        connection?.cancel()
+    }
 
     /// A client of the running worker's engine socket (ADR-046).
     init(timeout: TimeInterval? = nil) {

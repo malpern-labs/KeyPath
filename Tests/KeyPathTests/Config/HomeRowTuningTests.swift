@@ -11,6 +11,7 @@ final class HomeRowTuningTests: XCTestCase {
         var keysUp = true
         var resumes = 0
         var canResume = true
+        var givenUp = 0
         var duringPause: (() -> Void)?
 
         var session: HomeRowPause {
@@ -30,7 +31,8 @@ final class HomeRowTuningTests: XCTestCase {
                     self.running = self.canResume
                     return self.running
                 },
-                keysUp: { self.keysUp }
+                keysUp: { self.keysUp },
+                giveUp: { self.givenUp += 1 }
             )
         }
     }
@@ -90,6 +92,18 @@ final class HomeRowTuningTests: XCTestCase {
         await practice.restoration?.value
         XCTAssertEqual(practice.phase, .failed)
         XCTAssertEqual(worker.resumes, 1)
+    }
+
+    func testPracticeThatCannotRestoreHandsRemappingBack() async {
+        let worker = Worker()
+        let practice = HomeRowPractice(session: worker.session, restoreLimit: .zero)
+        await practice.start()
+        worker.keysUp = false
+        practice.cancel()
+        await practice.restoration?.value
+        XCTAssertEqual(practice.phase, .failed)
+        XCTAssertEqual(worker.resumes, 0)
+        XCTAssertEqual(worker.givenUp, 1)
     }
 
     private func typing(_ worker: Worker) async -> HomeRowPractice {

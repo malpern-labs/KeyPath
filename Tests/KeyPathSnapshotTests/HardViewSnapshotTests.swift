@@ -158,7 +158,7 @@ final class HardViewSnapshotTests: ScreenshotTestCase {
 
     private func packDetailView(pack: Pack) -> some View {
         let vm = MockFactories.kanataViewModel()
-        return PackDetailView(pack: pack)
+        return PackDetailView(pack: pack, packSwitch: PackSwitch(undo: { _ in nil }, tellWithoutPage: { _ in }))
             .environment(vm)
             .frame(width: pack.preferredDetailWidth, height: 800)
     }
