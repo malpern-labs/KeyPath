@@ -11,7 +11,6 @@ import KeyPathCore
 @MainActor
 enum ActionConfirmationPrompts {
     private static var isShowing = false
-    private static var goBack: (@MainActor () -> Void)?
 
     static func confirmScript(_ request: ScriptConfirmation) {
         present(onBusy: request.cancel) {
@@ -29,13 +28,12 @@ enum ActionConfirmationPrompts {
                 (String(localized: "Always Allow"), "script-confirm-always-allow-button"),
                 (String(localized: "Cancel"), "script-confirm-cancel-button")
             ])
-            NonModalAlertPresenter.present(alert) { index in
-                close {
-                    switch index {
-                    case 0: request.runOnce()
-                    case 1: request.alwaysAllow()
-                    default: request.cancel()
-                    }
+            NonModalAlertPresenter.present(alert, overOtherApps: true) { index in
+                promptClosed()
+                switch index {
+                case 0: request.runOnce()
+                case 1: request.alwaysAllow()
+                default: request.cancel()
                 }
             }
         }
@@ -71,31 +69,25 @@ enum ActionConfirmationPrompts {
                     (String(localized: "Don't Allow"), "link-action-confirm-deny-button")
                 ])
             }
-            NonModalAlertPresenter.present(alert) { index in
-                close {
-                    if request.virtualKey != nil, index == 1 {
-                        request.alwaysAllow?()
-                    } else if index == 0 {
-                        request.allow()
-                    } else {
-                        request.deny()
-                    }
+            NonModalAlertPresenter.present(alert, overOtherApps: true) { index in
+                promptClosed()
+                if request.virtualKey != nil, index == 1 {
+                    request.alwaysAllow?()
+                } else if index == 0 {
+                    request.allow()
+                } else {
+                    request.deny()
                 }
             }
         }
     }
 
-    /// Puts everything back before the answer runs, so that what it opens comes forward last.
-    static func close(then answer: () -> Void = {}) {
+    static func promptClosed() {
         isShowing = false
-        goBack?()
-        goBack = nil
-        answer()
     }
 
     static func present(
         onBusy: @escaping () -> Void,
-        over overlay: LiveKeyboardOverlayController = .shared,
         _ show: @escaping @MainActor () -> Void
     ) {
         guard !isShowing else {
@@ -105,7 +97,6 @@ enum ActionConfirmationPrompts {
         }
         // Cleared when the prompt is answered.
         isShowing = true
-        goBack = overlay.comeForwardForQuestion()
         show()
     }
 
