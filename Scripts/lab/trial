@@ -21,13 +21,26 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 dir=${KEYPATH_TRIAL_DIR:-$HOME/.local/state/keypath-trial/current}
-leases="/Volumes/KeyPath Lab/CrabBox/KeyPathInstallerLab/leases"
+leases=${KEYPATH_TRIAL_LEASES:-"/Volumes/KeyPath Lab/CrabBox/KeyPathInstallerLab/leases"}
 rig=${VM_LAB_RIG:-$HOME/local-code/vm-lab-prepared/rig}
 mkdir -p "$dir"
 
 say() { printf '%s  %s\n' "$(date +%T)" "$*"; }
 die() { say "FAILED: $*" >&2; exit 1; }
-vm() { "$HOME/.local/bin/vm-lab" --host malpern@localhost keypath "$@" </dev/null; }
+vm() { "${KEYPATH_TRIAL_LAB:-$HOME/.local/bin/vm-lab}" --host malpern@localhost keypath "$@" </dev/null; }
+
+# The one clean-up, however the command ends. A step says what it opened; it never sets a trap of its own, which would
+# replace this one and leave a virtual Mac behind.
+server="" ends_mac=0
+clean_up() {
+    local code=$?
+    stop_server
+    if [ "$ends_mac" = 1 ]; then ends_mac=0; step_end || code=1; fi
+    exit "$code"
+}
+stop_server() { [ -z "$server" ] || { kill "$server" 2>/dev/null || true; wait "$server" 2>/dev/null || true; server=""; }; }
+trap clean_up EXIT
+
 lease() { cat "$dir/lease" 2>/dev/null || die "no virtual Mac; run: trial start"; }
 fact() { awk -F'\t' -v k="$1" '$1==k{v=$2} END{print v}' "$leases/$(lease)/manifest.tsv"; }
 
@@ -102,17 +115,15 @@ step_type() {
 }
 
 step_upgrade() {
-    local zip=$1 sum server
+    local zip=$1 sum
     [ -f "$zip" ] || die "no such file: $zip"
     sum=$(shasum -a 256 "$zip" | cut -d' ' -f1)
     rm -rf "$dir/.serve"; mkdir "$dir/.serve"; cp "$zip" "$dir/.serve/new.zip"
     python3 -m http.server 8765 --bind 10.211.55.2 --directory "$dir/.serve" >/dev/null 2>&1 & server=$!
-    # shellcheck disable=SC2064
-    trap "kill $server 2>/dev/null || true" EXIT
     sleep 1
     { echo "sum=$sum"; cat "$here/trial.d/upgrade.sh"; } >"$dir/.up.sh"
     guest "$dir/.up.sh" 120 || die "upgrade"
-    kill "$server" 2>/dev/null || true; wait "$server" 2>/dev/null || true; trap - EXIT
+    stop_server
     wait_running || die "remapping did not start after the upgrade"
     say "upgraded; remapping is running"
 }
@@ -162,14 +173,15 @@ step_end() {
 step_all() {
     local zip="" commit="" from="" last=new
     while [ $# -gt 0 ]; do case $1 in --zip) zip=$2 ;; --commit) commit=$2 ;; --from) from=$2 ;; *) die "unknown: $1" ;; esac; shift 2; done
+    [ ! -e "$dir/lease" ] || die "a trial is already open ($(cat "$dir/lease")); run: trial end"
+    # From here on the Mac is never left behind, also when making it fails halfway.
+    ends_mac=1
     step_start --zip "${from:-$zip}" --commit "$commit"
-    # Whatever happens next, the Mac is never left behind.
-    trap 'step_end' EXIT
     guest "$here/trial.d/fill.sh" 85 || die "fill"
     [ -n "$from" ] && last=old
     step_facts "$last"; step_type "$last"
     if [ -n "$from" ]; then
-        step_upgrade "$zip"; trap 'step_end' EXIT
+        step_upgrade "$zip"
         step_facts new; step_type new; step_compare old new || die "the upgrade changed the setup"
     fi
     step_do "$here/trial.d/quit.sh" 80 || die "quit"
