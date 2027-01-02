@@ -25,8 +25,8 @@ extension RuleCollectionsManager {
             // Restore keymap state first (before loading collections)
             restoreKeymapState()
 
-            async let storedCollectionsTask = ruleCollectionStore.loadCollectionsDetailed()
-            async let storedCustomRulesTask = customRulesStore.loadRules()
+            async let storedCollectionsTask = ruleCollectionStore.loadCollectionsDetailed(permit)
+            async let storedCustomRulesTask = customRulesStore.loadRules(permit)
 
             let loadResult = await storedCollectionsTask
             let storedCustomRules = await storedCustomRulesTask

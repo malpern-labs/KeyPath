@@ -136,7 +136,7 @@ extension AppSettings {
         }
         return [
             pick("keyboard", "The keyboard shown on screen", PhysicalLayout.all.map(\.id),
-                 read: { defaults.string(forKey: LayoutPreferences.layoutIdKey) ?? LayoutPreferences.defaultLayoutId },
+                 read: { LayoutPreferences.shown(in: defaults) },
                  write: { services.selectKeyboardLayout($0) }),
             pick("letter-layout", "Where the letters are", LogicalKeymap.all.map(\.id), read: keymap,
                  write: { try await apply($0, KeymapPreferences.includePunctuation(for: $0, userDefaults: defaults)) }),

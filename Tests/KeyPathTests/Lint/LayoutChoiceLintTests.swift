@@ -6,16 +6,15 @@ import XCTest
 final class LayoutChoiceLintTests: XCTestCase {
     func testOnlyTheirOwnersWriteTheLayouts() throws {
         let owners: [(what: String, pattern: String, files: Set<String>)] = [
-            ("the letter layout", #"KeymapPreferences\.save\("#, ["RuleCollectionsManager+Keymap.swift"]),
-            ("its saved names", #""(overlayKeymapId|overlayKeymapIncludePunctuation|activeKeymapId|keymapIncludesPunctuation)""#, ["LogicalKeymap.swift"]),
-            // The first writes it. The others read it; a file that names the key could write it in a way no pattern sees.
-            ("the keyboard shown", #"LayoutPreferences\.layoutIdKey"#, [
-                "AutoDetectKeyboardController.swift", "LogicalKeymap.swift", "AppSettings.swift", "ContextHUDController+ShowForLayer.swift",
-                "LiveKeyboardOverlayController.swift", "ConfigurationService.swift"
-            ]),
+            // The compiler refuses a second caller of `KeymapPreferences.save`. This finds a way around it.
+            ("the letter layout's saved names", #""(overlayKeymapId|overlayKeymapIncludePunctuation|activeKeymapId|keymapIncludesPunctuation)""#,
+             ["RuleCollectionsManager+Keymap.swift"]),
+            // The first writes it, the second reads it for a view. Everyone else uses `LayoutPreferences.shown(in:)`.
+            ("the keyboard shown", #"LayoutPreferences\.layoutIdKey"#, ["AutoDetectKeyboardController.swift", "LogicalKeymap.swift"]),
             ("the keyboard shown without one connected", #"baselineLayoutId"#, ["AutoDetectKeyboardController.swift"]),
-            ("a view's copy of it", #"AppStorage\((LayoutPreferences|KeymapPreferences)"#, ["LogicalKeymap.swift"]),
-            ("the keyboard a file is written for", #"UserDefaults\.standard[^\n]*layoutIdKey"#, ["ContextHUDController+ShowForLayer.swift"]),
+            ("a view's copy of it", #"AppStorage\((LayoutPreferences|KeymapPreferences)"#, ["LogicalKeymap.swift", "RuleCollectionsManager+Keymap.swift"]),
+            // A file is written from the same settings as the rules in it.
+            ("the keyboard a file is written for", #"LayoutPreferences\.shown\(in: \.standard"#, ["ContextHUDController+ShowForLayer.swift"]),
             ("its saved name", #""overlayLayoutId""#, ["PhysicalLayoutTypes.swift"])
         ]
         var found = [Set<String>](repeating: [], count: owners.count)

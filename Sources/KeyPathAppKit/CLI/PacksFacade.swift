@@ -70,7 +70,7 @@ public struct PacksFacade: Sendable {
             }
 
             try validateQuickSettings(settingValues, for: pack)
-            try await loadPackSources(into: manager)
+            try await loadPackSources(into: manager, permit: permit)
             if !pack.managedDefaults.isEmpty, !resolving.contains(.keepSettings) {
                 let catalog = RuleCollectionCatalog().defaultCollections()
                 for managed in pack.managedDefaults {
@@ -181,7 +181,7 @@ public struct PacksFacade: Sendable {
             guard isRecorded || isOn else {
                 // Without the list, a pack that has no rules on may still be installed.
                 guard listIsReadable else {
-                    try await loadPackSources(into: manager)
+                    try await loadPackSources(into: manager, permit: permit)
                     throw PackInstaller.InstallError.saveFailed(
                         String(localized: "The list of installed packs is damaged, so KeyPath can't tell whether \(pack.name) is on.")
                     )
@@ -199,7 +199,7 @@ public struct PacksFacade: Sendable {
             if dryRun {
                 var notice: String?
                 if pack.isSystemPack {
-                    try await loadPackSources(into: manager)
+                    try await loadPackSources(into: manager, permit: permit)
                     let record = await installedPackTracker.record(for: pack.id)
                     notice = try await installer.previewManagedRemoval(
                         pack: pack, manager: manager, installed: record, listIsReadable: listIsReadable
@@ -214,7 +214,7 @@ public struct PacksFacade: Sendable {
                 )
             }
 
-            try await loadPackSources(into: manager)
+            try await loadPackSources(into: manager, permit: permit)
             _ = try await installer.reconcileInstallRecord(
                 for: pack, manager: manager, installedPackTracker: installedPackTracker, mutationPermit: permit
             )
@@ -278,7 +278,7 @@ public struct PacksFacade: Sendable {
                 )
             }
 
-            try await loadPackSources(into: manager)
+            try await loadPackSources(into: manager, permit: permit)
             _ = try await PackInstaller.shared.reconcileInstallRecord(
                 for: pack, manager: manager, installedPackTracker: installedPackTracker, mutationPermit: permit
             )
@@ -350,8 +350,8 @@ public struct PacksFacade: Sendable {
     /// A pack's options, or those of a rule collection that isn't a pack.
     @MainActor
     public func options(nameOrId: String) async throws -> CLIPackOptions {
-        try await withPackOperation { manager, _ in
-            try await loadPackSources(into: manager)
+        try await withPackOperation { manager, permit in
+            try await loadPackSources(into: manager, permit: permit)
             return try await target(nameOrId, in: manager).result()
         }
     }
@@ -363,7 +363,7 @@ public struct PacksFacade: Sendable {
         resolving: CLIPackResolution = [], dryRun: Bool = false
     ) async throws -> CLIPackOptions {
         try await withPackOperation { manager, permit in
-            try await loadPackSources(into: manager)
+            try await loadPackSources(into: manager, permit: permit)
             var target = try await target(nameOrId, in: manager)
             guard target.isOn else { throw CLIPackNotInstalled(packName: target.name) }
             guard let current = target.collection else { throw PackOptions.Problem(message: "\(target.name) has no options.") }
@@ -413,7 +413,7 @@ public struct PacksFacade: Sendable {
     @MainActor
     public func setCollection(nameOrId: String, enabled: Bool, resolving: CLIPackResolution = []) async throws -> CLICollectionSwitch? {
         try await withPackOperation { manager, permit in
-            try await loadPackSources(into: manager)
+            try await loadPackSources(into: manager, permit: permit)
             guard let index = try RuleCollectionLookup.index(nameOrId: nameOrId, in: manager.ruleCollections) else { return nil }
             let collection = manager.ruleCollections[index]
             if let owner = await installedPackTracker.packManagingCollection(collection.id) {
@@ -432,7 +432,7 @@ public struct PacksFacade: Sendable {
     public func deleteCollection(nameOrId: String) async throws -> String? {
         try await withPackOperation { manager, permit in
             let files = await ruleFiles(manager)
-            try await loadPackSources(into: manager)
+            try await loadPackSources(into: manager, permit: permit)
             let before = manager.snapshotRuleState()
             guard let index = try RuleCollectionLookup.index(nameOrId: nameOrId, in: manager.ruleCollections) else { return nil }
             let removed = manager.ruleCollections.remove(at: index)
@@ -467,7 +467,7 @@ public struct PacksFacade: Sendable {
     ) async throws -> CLILayerChange {
         try await withPackOperation { manager, permit in
             let files = await ruleFiles(manager)
-            try await loadPackSources(into: manager)
+            try await loadPackSources(into: manager, permit: permit)
             let before = manager.snapshotRuleState()
             let counts = try change(manager)
             let result = CLILayerChange(collections: counts.collections, rules: counts.rules)
@@ -659,7 +659,7 @@ public struct PacksFacade: Sendable {
                 }
             } catch let error as DecodingError {
                 // Reading the rules again says which file is damaged.
-                try await loadPackSources(into: manager)
+                try await loadPackSources(into: manager, permit: permit)
                 throw error
             }
             return try await operation(manager, permit)
@@ -669,11 +669,11 @@ public struct PacksFacade: Sendable {
     /// Load source state only after admission, immediately before a real mutation.
     /// Previews also read sources when needed to surface a settings decision.
     @MainActor
-    private func loadPackSources(into manager: RuleCollectionsManager) async throws {
+    private func loadPackSources(into manager: RuleCollectionsManager, permit: ConfigurationOperationGate.Permit) async throws {
         // A pack change saves both files back, so an unreadable one stops it here.
-        manager.ruleCollections = try await manager.ruleCollectionStore.loadCollectionsForEditing()
+        manager.ruleCollections = try await manager.ruleCollectionStore.loadCollectionsForEditing(permit)
         do {
-            manager.customRules = try await manager.customRulesStore.loadForMutation()
+            manager.customRules = try await manager.customRulesStore.loadForMutation(permit)
         } catch {
             let url = await manager.customRulesStore.persistenceURL
             throw RuleSourceUnreadableError(fileURL: url, reason: error.localizedDescription)

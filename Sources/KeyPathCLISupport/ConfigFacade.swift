@@ -17,8 +17,8 @@ public struct ConfigFacade: Sendable {
         let directory = URL(fileURLWithPath: configDirectory, isDirectory: true)
         let collectionStore = RuleCollectionStore(fileURL: directory.appendingPathComponent("RuleCollections.json"))
         let customStore = CustomRulesStore(fileURL: directory.appendingPathComponent("CustomRules.json"))
-        ruleCollectionLoader = { await collectionStore.loadCollections() }
-        customRuleLoader = { await customStore.loadRules() }
+        ruleCollectionLoader = { await SavedRules.load(collections: collectionStore, customRules: customStore).collections }
+        customRuleLoader = { await SavedRules.load(collections: collectionStore, customRules: customStore).customRules }
         preferenceDefaultsOverride = nil
         reloadHandler = nil
     }

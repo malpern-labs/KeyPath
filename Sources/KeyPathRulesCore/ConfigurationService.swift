@@ -1241,8 +1241,7 @@ public final class ConfigurationService {
         let preservedSequences = try loadPreservedSequences()
 
         // The app's saved choice, also when a command writes the file.
-        let layoutID = (preferenceDefaults ?? RecoverableRuleWrite.PreferenceDefaults.canonical).string(forKey: LayoutPreferences.layoutIdKey)
-            ?? LayoutPreferences.defaultLayoutId
+        let layoutID = LayoutPreferences.shown(in: preferenceDefaults ?? RecoverableRuleWrite.PreferenceDefaults.canonical)
         let inputs = KanataGenerationInputs(
             leaderKeyPreference: leaderKeyPref,
             navActivationMode: generationInputs.shortcut.triggerMode,

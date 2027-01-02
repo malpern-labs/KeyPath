@@ -1,7 +1,7 @@
 import AppKit
 @testable import KeyPathAppKit
 import KeyPathCore
-import KeyPathRulesCore
+@testable import KeyPathRulesCore
 import SwiftUI
 import XCTest
 

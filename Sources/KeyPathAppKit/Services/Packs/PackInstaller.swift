@@ -202,7 +202,7 @@ public final class PackInstaller {
                 return await installedPackTracker.record(for: pack.id) ?? InstalledPackRecord(packID: pack.id, version: pack.version)
             }
             if let existing = await installedPackTracker.record(for: pack.id) { return existing }
-            let loaded = await manager.ruleCollectionStore.loadCollectionsDetailed()
+            let loaded = await manager.ruleCollectionStore.loadCollectionsDetailed(permit)
             guard !loaded.wasFullReset, loaded.failedCollectionNames.isEmpty else {
                 throw InstallError.saveFailed(String(localized: "Rule collections could not be read completely"))
             }

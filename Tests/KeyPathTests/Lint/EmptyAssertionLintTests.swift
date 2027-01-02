@@ -10,7 +10,7 @@ final class EmptyAssertionLintTests: XCTestCase {
                 #"== true \|\| \S+ == false"#
             ],
             in: ["Tests"], except: ["EmptyAssertionLintTests.swift"],
-            planted: ["XCTAssertTrue(true, \"it works\")", "#expect(Bool(true))", "XCTAssert(granted == true || granted == false)"],
+            planted: ["XCTAssertTrue(true, \"it works\")", "#expect(Bool(true))", "XCTAssertFalse(false)", "XCTAssert(granted == true || granted == false)"],
             "Check what the code did, or leave the assertion out."
         )
     }

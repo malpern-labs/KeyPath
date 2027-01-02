@@ -405,7 +405,7 @@ final class AutoDetectKeyboardController {
     /// The one place that changes the keyboard shown. It follows the keyboard in use, and returns
     /// to what was shown before when that one is unplugged or not known.
     private func showActiveKeyboard() {
-        let shown = defaults.string(forKey: LayoutPreferences.layoutIdKey) ?? LayoutPreferences.defaultLayoutId
+        let shown = LayoutPreferences.shown(in: defaults)
         if defaults.string(forKey: Self.layoutWithoutKeyboardKey) == nil { layoutWithoutKeyboard = shown }
         let keyboard = activeKeyboard.flatMap { $0.canActivateOverlay ? $0.layoutId : nil }
         let layoutId = keyboard ?? layoutWithoutKeyboard

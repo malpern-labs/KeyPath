@@ -1,6 +1,6 @@
 import Foundation
 @testable import KeyPathAppKit
-import KeyPathRulesCore
+@testable import KeyPathRulesCore
 @preconcurrency import XCTest
 
 /// An existing profile missing an entry gets runnable function keys and nothing else.

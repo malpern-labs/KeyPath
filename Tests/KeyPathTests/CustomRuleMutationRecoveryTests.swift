@@ -1,7 +1,7 @@
 import Foundation
 @testable import KeyPathAppKit
 @testable import KeyPathCLISupport
-import KeyPathRulesCore
+@testable import KeyPathRulesCore
 import Observation
 @preconcurrency import XCTest
 

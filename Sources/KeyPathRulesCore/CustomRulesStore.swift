@@ -30,7 +30,8 @@ package actor CustomRulesStore {
         self.decoder = decoder
     }
 
-    package func loadRules() -> [CustomRule] {
+    /// Internal, like `RuleCollectionStore`'s: use `SavedRules` to show them, `RulesToChange` to change them.
+    func loadRules() -> [CustomRule] {
         AppLogger.shared.log("📂 [CustomRulesStore] loadRules from: \(fileURL.path)")
         guard fileManager.fileExists(atPath: fileURL.path) else {
             AppLogger.shared.log("📂 [CustomRulesStore] File does not exist, returning []")
@@ -51,7 +52,7 @@ package actor CustomRulesStore {
         }
     }
 
-    package func listRules(enabledOnly: Bool = false) -> [CLIRuleDetail] {
+    func listRules(enabledOnly: Bool = false) -> [CLIRuleDetail] {
         let rules = loadRules()
         return (enabledOnly ? rules.filter(\.isEnabled) : rules).map(CLIRuleDetail.init(from:))
     }
@@ -64,7 +65,7 @@ package actor CustomRulesStore {
         RuleBook(loadRules()).layers(for: input)
     }
 
-    package func loadForMutation() throws -> [CustomRule] {
+    func loadForMutation() throws -> [CustomRule] {
         try snapshotForEditing().rules
     }
 

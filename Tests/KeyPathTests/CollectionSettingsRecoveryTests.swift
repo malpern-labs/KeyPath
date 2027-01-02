@@ -1,6 +1,6 @@
 import Foundation
 @testable import KeyPathAppKit
-import KeyPathRulesCore
+@testable import KeyPathRulesCore
 @preconcurrency import XCTest
 
 @MainActor
@@ -300,7 +300,7 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
     }
 
     func testALayoutTurnedOffToSettleAClashStaysOff() async throws {
-        KeymapPreferences.save("colemak-dh", includePunctuation: false, to: layoutPreferences)
+        KeymapPreferences.testSave("colemak-dh", includePunctuation: false, to: layoutPreferences)
         var layout = try XCTUnwrap(KeymapMappingGenerator.generateCollection(for: "colemak-dh", includePunctuation: false))
         for isEnabled in [true, false] {
             layout.isEnabled = isEnabled
@@ -313,7 +313,7 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
 
     /// A restored backup can be older than the chosen layout.
     func testALayoutTheSavedRulesLackIsAskedAboutAndNeverDropped() async throws {
-        KeymapPreferences.save("colemak-dh", includePunctuation: false, to: layoutPreferences)
+        KeymapPreferences.testSave("colemak-dh", includePunctuation: false, to: layoutPreferences)
         let rule = CustomRule(input: "e", action: .keystroke(key: "f19"))
         try await manager.customRulesStore.saveRules([rule])
         var questions = 0

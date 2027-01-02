@@ -82,7 +82,7 @@ final class LiveKeyboardOverlayController: NSObject, NSWindowDelegate {
 
     /// Get the currently selected physical keyboard layout from UserDefaults
     private var activeLayout: PhysicalLayout {
-        let layoutId = defaults.string(forKey: LayoutPreferences.layoutIdKey) ?? LayoutPreferences.defaultLayoutId
+        let layoutId = LayoutPreferences.shown(in: defaults)
         return PhysicalLayout.find(id: layoutId) ?? .macBookUS
     }
 

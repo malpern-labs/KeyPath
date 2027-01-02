@@ -37,7 +37,7 @@ extension ContextHUDController {
                 let configPath = WizardSystemPaths.userConfigPath
                 guard let enabledCollections = await loadEnabledCollections() else { return }
 
-                let layoutId = UserDefaults.standard.string(forKey: LayoutPreferences.layoutIdKey) ?? LayoutPreferences.defaultLayoutId
+                let layoutId = LayoutPreferences.shown(in: .standard)
                 let layout = PhysicalLayout.find(id: layoutId) ?? .macBookUS
 
                 let normalizedLayerName = layerName.lowercased()
@@ -206,7 +206,7 @@ extension ContextHUDController {
             AppLogger.shared.info("🎯 [ContextHUD] Background precompute starting")
 
             let configPath = WizardSystemPaths.userConfigPath
-            let layoutId = UserDefaults.standard.string(forKey: LayoutPreferences.layoutIdKey) ?? LayoutPreferences.defaultLayoutId
+            let layoutId = LayoutPreferences.shown(in: .standard)
             let layout = PhysicalLayout.find(id: layoutId) ?? .macBookUS
 
             for layerName in Self.precomputeLayers {

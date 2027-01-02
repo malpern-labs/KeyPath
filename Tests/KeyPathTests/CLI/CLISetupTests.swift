@@ -61,7 +61,7 @@ final class CLISetupTests: XCTestCase {
             selectKeyboardLayout: { defaults.set($0, forKey: LayoutPreferences.layoutIdKey) },
             applyLeaderTiming: { if saves.work { preferences.stageShortcutListGenerationInput($0) }; return saves.work },
             applyKeymap: { id, punctuation in
-                if saves.work { KeymapPreferences.save(id, includePunctuation: punctuation, to: defaults) }
+                if saves.work { KeymapPreferences.testSave(id, includePunctuation: punctuation, to: defaults) }
                 return saves.work
             }
         ))

@@ -261,8 +261,8 @@ extension RuleCollectionsManager {
             let customRuleSourceURL = await customRulesStore.persistenceURL
             let hasPersistedCollections = FileManager.default.fileExists(atPath: collectionSourceURL.path)
             let hasPersistedCustomRules = FileManager.default.fileExists(atPath: customRuleSourceURL.path)
-            let collections = try await ruleCollectionStore.loadForMutation()
-            let rules = try await customRulesStore.loadForMutation()
+            let collections = try await ruleCollectionStore.loadForMutation(mutationPermit)
+            let rules = try await customRulesStore.loadForMutation(mutationPermit)
             // A missing source has no newer revision to recover. Keep the
             // manager's bootstrap/test state until its first successful save;
             // an existing (including intentionally empty) file remains the
