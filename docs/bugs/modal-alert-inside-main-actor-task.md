@@ -37,6 +37,10 @@ main thread while the app is meant to keep working. Calling it from a main-queue
 block blocks the main queue just as surely as calling it from a main-actor task.
 Use a sheet or a non-modal window (`NonModalAlertPresenter`).
 
+A rule change that asks something uses `RuleQuestionWindow.askForChange`, so that quitting can answer
+for it. SwiftLint refuses `runModal()` in `Services` and `Managers`; two pack questions had kept theirs
+until 1.8.2, and Quit waited behind them.
+
 ## Why the simulation failed in the first place
 
 The Air's config had only the `base` layer: Vim Navigation was off, so nothing

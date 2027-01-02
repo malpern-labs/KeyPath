@@ -589,6 +589,31 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
         }
     }
 
+    /// The new pack takes a turn of its own, so a change made elsewhere can come first.
+    func testUndoingASwitchBringsBackThePackItReplacedAndKeepsALaterEdit() async throws {
+        let tracker = manager.installedPackTracker
+        let installer = PackInstaller.testInstaller()
+        manager.onRulesChanged = { Self.reload(.applied) }
+        _ = try await installer.install(PackRegistry.vallackSystem, manager: manager, installedPackTracker: tracker)
+        let packSwitch = PackSwitch(undo: { _ in nil }, tellWithoutPage: { XCTFail($0) })
+        try await installer.makeRoom(
+            for: PackRegistry.deleteEnhancement.id, turningOff: [PackRegistry.vallackSystem.id], manager: manager,
+            installedPackTracker: tracker, madeRoom: packSwitch.madeRoom
+        )
+        let saved = await manager.saveCustomRule(CustomRule(input: "f13", action: .keystroke(key: "f18")))
+        XCTAssertTrue(saved)
+        let added = try await installer.recordingChange(
+            to: PackRegistry.deleteEnhancement.id, manager: manager, installedPackTracker: tracker
+        ) { [manager] permit in
+            _ = try await installer.install(PackRegistry.deleteEnhancement, manager: manager!, installedPackTracker: tracker, mutationPermit: permit)
+        }
+        let undone = try await installer.undo(packSwitch.finish(added), manager: manager, installedPackTracker: tracker)
+        XCTAssertNotNil(undone)
+        let left = await tracker.allInstalled().map(\.packID)
+        XCTAssertEqual(left, [PackRegistry.vallackSystem.id])
+        XCTAssertTrue(manager.customRules.contains { $0.input == "f13" }, "The change made elsewhere stays")
+    }
+
     func testAPackThatWillNotTurnOffLeavesNothingToUndo() async throws {
         let tracker = manager.installedPackTracker
         let installer = PackInstaller.testInstaller()

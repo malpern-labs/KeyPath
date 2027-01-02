@@ -99,9 +99,11 @@ final class PackDetailWindowController: NSObject {
     /// Waits this long at most: turning remapping off comes after this, and matters more.
     func finishBeforeQuitting(within limit: Duration = .seconds(3)) async {
         let (ended, end) = AsyncStream<Void>.makeStream()
-        Task {
+        let work = Task {
             // A change that has begun can still end in a question.
             await packSwitch?.queue.run {}
+            // KeyPath may be staying open after all.
+            guard !Task.isCancelled else { return }
             if packSwitch?.isAsking == true { page.close() }
             page.finishClosing()
             await leftToDo?.value
@@ -110,6 +112,7 @@ final class PackDetailWindowController: NSObject {
         let timer = Task {
             guard await (try? Task.sleep(for: limit)) != nil else { return }
             AppLogger.shared.error("❌ [PackDetail] Quitting before a pack change ended")
+            work.cancel()
             end.finish()
         }
         for await _ in ended {}

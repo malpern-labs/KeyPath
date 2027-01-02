@@ -484,6 +484,15 @@ private struct RulePrerequisiteActionsSection: View {
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
                 .accessibilityIdentifier("rule-prerequisite-cancel-button")
+                .background {
+                    // A button has one shortcut, and Return is taken.
+                    Button("", action: onCancel)
+                        .keyboardShortcut(.cancelAction)
+                        .accessibilityIdentifier("rule-prerequisite-escape-button")
+                        .opacity(0)
+                        .accessibilityHidden(true)
+                        .focusable(false)
+                }
         }
     }
 }

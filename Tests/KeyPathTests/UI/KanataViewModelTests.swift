@@ -173,23 +173,42 @@ final class KanataViewModelTests: KeyPathTestCase {
     /// A question holds the rule-write gate, and quitting waited with it until somebody answered.
     func testQuittingAnswersEveryQuestionWithNoChange() async {
         _ = NSApplication.shared
-        defer { RuleQuestionWindow.isQuitting = false }
+        let waiting = WaitingQuestions()
         var panel: NSPanel?
         let opened = XCTestExpectation(description: "Window opened")
         let ask: @MainActor () async -> Bool? = {
-            await RuleQuestionWindow.askForChange(title: "Question", present: { panel = $0; opened.fulfill() }) { (_: @escaping @MainActor (Bool?) -> Void) in
+            await RuleQuestionWindow.askForChange(title: "Question", waiting: waiting, present: { panel = $0; opened.fulfill() }) { (_: @escaping @MainActor (Bool?) -> Void) in
                 Text("Which one?")
             }
         }
         let asking = Task { await ask() }
         await fulfillment(of: [opened], timeout: 10)
-        RuleQuestionWindow.isQuitting = true
+        waiting.isQuitting = true
         let answer = await asking.value
         XCTAssertNil(answer)
         panel = nil
         let next = await ask()
         XCTAssertNil(next)
         XCTAssertNil(panel, "Nothing more is asked")
+
+        waiting.isQuitting = false
+        let again = await waiting.answer { true }
+        XCTAssertEqual(again, true, "KeyPath stayed open, so it asks again")
+    }
+
+    /// The pack questions were modal alerts, and nothing on the main actor ran until they were answered.
+    func testQuittingAnswersAnAlertWithNoChange() async {
+        _ = NSApplication.shared
+        let waiting = WaitingQuestions()
+        let alert = NSAlert()
+        alert.addButton(withTitle: "Restore Previous")
+        let asking = Task { await RuleQuestionWindow.askForChange(alert, waiting: waiting) }
+        let shown = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in MainActor.assumeIsolated { alert.window.isVisible } }, object: nil)
+        await fulfillment(of: [shown], timeout: 10)
+        waiting.isQuitting = true
+        let answer = await asking.value
+        XCTAssertNil(answer)
+        XCTAssertFalse(alert.window.isVisible)
     }
 
     func testQuittingCancelsASetupThatIsWaiting() async throws {

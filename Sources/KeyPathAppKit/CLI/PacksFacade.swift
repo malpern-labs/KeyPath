@@ -192,7 +192,7 @@ public struct PacksFacade: Sendable {
                 if pack.isSystemPack {
                     try await loadPackSources(into: manager)
                     let record = await installedPackTracker.record(for: pack.id)
-                    try installer.previewManagedRemoval(pack: pack, manager: manager, installed: record)
+                    try await installer.previewManagedRemoval(pack: pack, manager: manager, installed: record)
                 }
                 return CLIPackInstallResult(
                     packID: pack.id,
