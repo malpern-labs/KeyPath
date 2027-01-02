@@ -45,7 +45,7 @@ extension RulesTabView {
                 if allAutoResolvable {
                     pendingToggles[collection.id] = true
                     Task {
-                        await toggleViaPack(pack, isOn: true, turningOnFirst: unmet.compactMap { PackRegistry.pack(id: $0.dependency.packID) })
+                        await turnOn(pack, turningOnFirst: unmet.compactMap { PackRegistry.pack(id: $0.dependency.packID) })
                         pendingToggles.removeValue(forKey: collection.id)
                         refreshUnmetDependencies()
                         guard kanataManager.ruleCollections.first(where: { $0.id == collection.id })?.isEnabled == true else { return }
@@ -61,30 +61,14 @@ extension RulesTabView {
             }
         }
 
-        if !isOn, let pack {
-            let dependents = PackDependencyChecker.dependents(
-                of: pack.id,
-                enabledCollections: kanataManager.ruleCollections,
-                installedPackIDs: []
-            )
-
-            if !dependents.isEmpty {
-                pendingDisablePack = pack
-                pendingDisableDependents = dependents
-                return
-            }
-        }
-
         pendingToggles[collection.id] = isOn
         if !isOn {
             pendingSelections.removeValue(forKey: collection.id)
         }
         Task {
             if let pack {
-                AppLogger.shared.log("🎚️ [Rules] toggleViaPack path for '\(pack.name)' (collectionID=\(collection.id), packAssoc=\(pack.associatedCollectionID?.uuidString ?? "nil"))")
-                await toggleViaPack(pack, isOn: isOn)
+                if isOn { await turnOn(pack) } else { await kanataManager.turnOffPack(pack.id) }
             } else {
-                AppLogger.shared.log("🎚️ [Rules] direct toggleRuleCollection for '\(collection.name)' (id=\(collection.id))")
                 await kanataManager.toggleRuleCollection(collection.id, enabled: isOn)
             }
             pendingToggles.removeValue(forKey: collection.id)
@@ -95,38 +79,25 @@ extension RulesTabView {
         }
     }
 
-    /// False when the pack's page has taken over, or the pack could not be turned on.
-    @discardableResult
-    func toggleViaPack(_ pack: Pack, isOn: Bool, turningOnFirst needed: [Pack] = []) async -> Bool {
-        let manager = kanataManager.underlyingManager.ruleCollectionsManager
-        do {
-            if isOn {
-                let result = try await PackInstaller.shared.turnOnFromSwitch(pack, turningOnFirst: needed, manager: manager)
-                if case let .needsPage(packID, reason) = result {
-                    let pack = PackRegistry.pack(id: packID) ?? pack
-                    if pack.associatedCollectionID == RuleCollectionIdentifier.sequences {
-                        // Sequences has no page of its own: this row is where it is edited.
-                        settingsToastManager.showError(reason)
-                    } else {
-                        PackDetailWindowController.shared.showWindow(pack: pack, kanataManager: kanataManager, turningOn: true)
-                    }
-                    return false
-                }
-            } else {
-                try await PackInstaller.shared.uninstall(packID: pack.id, manager: manager)
-            }
-            return true
-        } catch is CancellationError {
-            return false
-        } catch {
-            AppLogger.shared.log("⚠️ [Rules] Pack toggle failed for '\(pack.name)': \(error.localizedDescription)")
-            if needed.isEmpty, let collectionID = pack.associatedCollectionID {
-                await kanataManager.toggleRuleCollection(collectionID, enabled: isOn)
-                return kanataManager.ruleCollections.first { $0.id == collectionID }?.isEnabled == isOn
-            } else {
-                settingsToastManager.showError(error.localizedDescription)
-                return false
-            }
+    private func turnOn(_ pack: Pack, turningOnFirst needed: [Pack] = []) async {
+        guard case let .needsPage(packID, reason) = await kanataManager.turnOnPack(pack, turningOnFirst: needed) else { return }
+        let pack = PackRegistry.pack(id: packID) ?? pack
+        if pack.associatedCollectionID == RuleCollectionIdentifier.sequences {
+            // Sequences has no page of its own: this row is where it is edited.
+            settingsToastManager.showError(reason)
+        } else {
+            PackDetailWindowController.shared.showWindow(pack: pack, kanataManager: kanataManager, turningOn: true)
+        }
+    }
+
+    /// A pack without rules of its own turns on and off as the others do. Its switch then shows what was saved.
+    func switchVisualPack(_ pack: Pack, on: Bool) {
+        let request = UUID()
+        visualPackSwitch = request
+        Task {
+            if on { await turnOn(pack) } else { await kanataManager.turnOffPack(pack.id) }
+            guard visualPackSwitch == request else { return }
+            await refreshVisualPacks()
         }
     }
 

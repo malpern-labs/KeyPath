@@ -11,10 +11,17 @@ final class KeyChangeLintTests: XCTestCase {
             #"\bselected(App|SystemAction|URL|Folder|Script|LayerOutput|AppCondition|DeviceCondition)\b"#,
             #"\b(save|save[A-Z]\w*Mapping|makeCustomRule|saveCustomRule|commit)\("#,
         ]
-        for file in ["Mapper/KeyChange.swift", "Overlay/OverlayMapperSection+FirstView.swift"] {
-            let lines = try LintScanner.matchingLines(in: LintScanner.path("Sources/KeyPathAppKit/UI/\(file)"), patterns: editor)
-            XCTAssertEqual(lines, [], "Put what the save needs in KeyChange.")
-        }
+        try LintScanner.assertNone(
+            editor,
+            in: ["Sources/KeyPathAppKit/UI/Mapper/KeyChange.swift", "Sources/KeyPathAppKit/UI/Overlay/OverlayMapperSection+FirstView.swift"],
+            planted: [
+                "let hold = viewModel.holdAction",
+                "let output = viewModel.outputSequence",
+                "let website = viewModel.selectedURL",
+                "await viewModel.save(kanataManager: manager)",
+            ],
+            "Put what the save needs in KeyChange."
+        )
     }
 
     /// Each kind of action once had its own field and its own save, and five of the six saves
@@ -22,48 +29,41 @@ final class KeyChangeLintTests: XCTestCase {
     func testAnActionIsOneValueWithOneSave() throws {
         let field = #"\bvar selected(App|SystemAction|URL|Folder|Script|LayerOutput)\b"#
         let save = #"\b(saveCustomRule|saveRemap|commit|saveAppSpecificMapping)\("#
-        XCTAssertNotNil("    var selectedURL: String? {".range(of: field, options: .regularExpression))
-        XCTAssertNotNil("await manager.saveCustomRule(rule)".range(of: save, options: .regularExpression))
-
-        let saves = ["ChosenOutput.swift", "KeyChange.swift", "MapperViewModel+RuleManagement.swift", "MapperViewModel+AppKeymapIntegration.swift"]
-        for folder in ["Mapper", "Overlay"] {
-            let root = LintScanner.path("Sources/KeyPathAppKit/UI/\(folder)")
-            XCTAssertEqual(
-                try LintScanner.matchingLines(under: root, patterns: [field], allowFileNames: ["ChosenOutput.swift"]), [],
-                "Add a ChosenOutput.Kind instead of a field."
-            )
-            XCTAssertEqual(
-                try LintScanner.matchingLines(under: root, patterns: [save], allowFileNames: Set(saves)), [],
-                "saveChosenAction saves every kind of action."
-            )
-        }
+        let folders = ["Sources/KeyPathAppKit/UI/Mapper", "Sources/KeyPathAppKit/UI/Overlay"]
+        try LintScanner.assertNone(
+            [field], in: folders, except: ["ChosenOutput.swift"],
+            planted: ["    var selectedURL: String? {"], "Add a ChosenOutput.Kind instead of a field."
+        )
+        try LintScanner.assertNone(
+            [save], in: folders,
+            except: ["ChosenOutput.swift", "KeyChange.swift", "MapperViewModel+RuleManagement.swift", "MapperViewModel+AppKeymapIntegration.swift"],
+            planted: ["await manager.saveCustomRule(rule)"], "saveChosenAction saves every kind of action."
+        )
     }
 
     /// Setting the app or keyboard alone left the other scope's tap, Hold and Shift on screen, and a recording
     /// still running, to be saved for the wrong one. A view's own save could also read the editor too late.
     func testWhereARuleIsForChangesInOnePlaceAndViewsSaveOneWay() throws {
-        let changes = #"\b(selectedAppCondition|selectedDeviceCondition|inputKeyCode|currentLayer) = "#
-        let saves = #"\.save\(kanataManager"#
-        XCTAssertNotNil("viewModel.selectedAppCondition = condition".range(of: changes, options: .regularExpression))
-        XCTAssertNotNil("await viewModel.save(kanataManager: manager)".range(of: saves, options: .regularExpression))
-        XCTAssertEqual(
-            try LintScanner.matchingLines(
-                under: LintScanner.path("Sources/KeyPathAppKit/UI/Overlay"), patterns: [#"viewModel\."# + changes, saves]
-            ), [],
+        try LintScanner.assertNone(
+            [#"viewModel\.(selectedAppCondition|selectedDeviceCondition|inputKeyCode|currentLayer) = "#, #"\.save\(kanataManager"#],
+            in: ["Sources/KeyPathAppKit/UI/Overlay"],
+            planted: ["viewModel.selectedAppCondition = condition", "await viewModel.save(kanataManager: manager)"],
             "Use limit(to:), limit(toKeyboard:), setLayer or setInputFromKeyClick, and saveNow()."
         )
     }
 
     /// `Text(verbatim:)` takes plain text, so a styled `Text` inside it shows as "Text(storage: …".
     func testStyledTextIsNeverPutInsideVerbatimText() throws {
-        let files = try LintScanner.swiftFiles(under: LintScanner.path("Sources"))
-        XCTAssertGreaterThan(files.count, 100)
-        for file in files {
-            let source = try String(contentsOf: file, encoding: .utf8)
-            for match in source.matches(of: /let (\w+) = Text\(/) {
-                let used = source.range(of: #"verbatim: "[^\n]*\\\(\#(match.1)\)"#, options: .regularExpression)
-                XCTAssertNil(used, "\(file.lastPathComponent): put \(match.1) beside the other text instead.")
-            }
+        XCTAssertEqual(Self.styledTextInsideVerbatim("let name = Text(title).bold()\nText(verbatim: \"Use \\(name)\")"), ["name"])
+        for file in try LintScanner.swiftFiles(under: LintScanner.path("Sources")) {
+            let found = try Self.styledTextInsideVerbatim(String(contentsOf: file, encoding: .utf8))
+            XCTAssertEqual(found, [], "\(file.lastPathComponent): put it beside the other text instead.")
+        }
+    }
+
+    private static func styledTextInsideVerbatim(_ source: String) -> [String] {
+        source.matches(of: /let (\w+) = Text\(/).map { String($0.1) }.filter { name in
+            source.range(of: #"verbatim: "[^\n]*\\\(\#(name)\)"#, options: .regularExpression) != nil
         }
     }
 }

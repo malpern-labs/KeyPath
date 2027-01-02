@@ -26,53 +26,12 @@ import Foundation
 /// extend the exemption list here in the same change — don't weaken the match.
 final class DefcfgEmitterLintTests: XCTestCase {
     func testNoHandBuiltDefcfgOutsideKanataDefcfg() throws {
-        let sourcesDir = repositoryRoot().appendingPathComponent("Sources")
-        // `\(defcfg…` is interpolation, not the kanata literal — exclude via lookbehind.
-        let literal = try NSRegularExpression(pattern: #"(?<!\\)\(defcfg"#)
-
-        guard let enumerator = FileManager.default.enumerator(
-            at: sourcesDir, includingPropertiesForKeys: nil
-        ) else {
-            return XCTFail("Could not enumerate \(sourcesDir.path)")
-        }
-
-        var violations: [String] = []
-        for case let url as URL in enumerator where url.pathExtension == "swift" {
-            // Path-suffix match so a rename/move of the canonical emitter breaks this
-            // test loudly instead of silently flagging the emitter itself.
-            if url.path.hasSuffix("KeyPathRulesCore/KanataDefcfg.swift") { continue }
-            guard let contents = try? String(contentsOf: url, encoding: .utf8) else { continue }
-            guard contents.contains("(defcfg") else { continue }
-
-            for (number, line) in contents.components(separatedBy: "\n").enumerated() {
-                let range = NSRange(line.startIndex..., in: line)
-                guard literal.firstMatch(in: line, range: range) != nil else { continue }
-                let trimmed = line.trimmingCharacters(in: .whitespaces)
-                if trimmed.hasPrefix("//") { continue }
-                if line.contains("contains(\"(defcfg") || line.contains("range(of: \"(defcfg") {
-                    continue
-                }
-                violations.append("\(url.lastPathComponent):\(number + 1): \(trimmed)")
-            }
-        }
-
-        XCTAssertTrue(
-            violations.isEmpty,
-            """
-            Hand-built kanata defcfg header(s) found outside KanataDefcfg.swift. Render \
-            the header through a KanataDefcfg named profile instead — it is the single \
-            auditable place where safety-relevant header options are decided, and \
-            danger-enable-cmd is deliberately not representable there (#859/#860/#879):
-            \(violations.sorted().joined(separator: "\n"))
-            """
+        try LintScanner.assertNone(
+            // Not `\(defcfg…`, which is interpolation, nor the two ways of looking for a header.
+            [#"(?<!\\)(?<!contains\(")(?<!range\(of: ")\(defcfg"#], in: ["Sources"],
+            except: ["Sources/KeyPathRulesCore/KanataDefcfg.swift"],
+            planted: ["(defcfg", "let header = \"(defcfg process-unmapped-keys yes)\""],
+            "Render the header through a KanataDefcfg profile (#859/#860/#879)."
         )
     }
-}
-
-private func repositoryRoot(file: StaticString = #filePath) -> URL {
-    URL(fileURLWithPath: "\(file)")
-        .deletingLastPathComponent() // Lint
-        .deletingLastPathComponent() // KeyPathTests
-        .deletingLastPathComponent() // Tests
-        .deletingLastPathComponent() // repo root
 }

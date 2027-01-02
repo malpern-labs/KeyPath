@@ -242,7 +242,7 @@ class MapperViewModel {
     @ObservationIgnored var shiftedOutputSequence: KeySequence?
     @ObservationIgnored var keyboardCapture: KeyboardCapture?
     @ObservationIgnored var appRuleLoad: Task<Void, Never>?
-    @ObservationIgnored var removal: Task<Void, Never>?
+    @ObservationIgnored var removal: Task<Bool, Never>?
     @ObservationIgnored var appKeymapStore = AppKeymapStore.shared
     /// The recording of one key that is under way. A key from an earlier one is not its answer.
     @ObservationIgnored var oneKeyRecording: UUID?

@@ -92,6 +92,19 @@ public final class PackInstaller {
         return PackRegistry.starterKit.filter { installedIDs.contains($0.id) }
     }
 
+    /// Recover before turning a pack off, which must work even when the list of installed packs is damaged.
+    /// Returns the installed packs. Nil when it is: records can't change then, and must not be replaced.
+    func recoverForTurningOff(manager: RuleCollectionsManager, tracker: InstalledPackTracker,
+                              permit: ConfigurationOperationGate.Permit) async throws -> [Pack]?
+    {
+        do {
+            return try await recoverAndValidateState(manager: manager, tracker: tracker, permit: permit)
+        } catch {
+            guard await (try? tracker.validateForMutation()) == nil else { throw error }
+            return nil
+        }
+    }
+
     /// Change only a visual capability's installed record. Legacy Rules toggles
     /// use this narrower operation; catalog installation still enforces its
     /// dependency/conflict gates before entering here. Nonvisual packs must use install/uninstall.
@@ -103,7 +116,15 @@ public final class PackInstaller {
     ) async throws -> InstalledPackRecord? {
         try await manager.configurationService.operationGate.withOperation(using: mutationPermit) { @MainActor [self] permit in
             guard pack.visualOnly else { throw InstallError.saveFailed("This operation requires a visual-only pack") }
-            try await recoverAndValidateState(manager: manager, tracker: installedPackTracker, permit: permit)
+            if enabled {
+                try await recoverAndValidateState(manager: manager, tracker: installedPackTracker, permit: permit)
+            } else if try await recoverForTurningOff(manager: manager, tracker: installedPackTracker, permit: permit) == nil {
+                // Its record is all there is to change. Stop it recording at least, and say when it is off.
+                if installedPackTracker === InstalledPackTracker.shared, pack.id == PackRegistry.keystrokeHistory.id {
+                    KeystrokeHistoryService.shared.applyPackState(false)
+                }
+                throw InstallError.saveFailed(String(localized: "The list of installed packs is damaged. \(pack.name) will be off when you reopen KeyPath."))
+            }
             let previous = await installedPackTracker.record(for: pack.id)
             let record: InstalledPackRecord?
             if enabled {
@@ -175,7 +196,11 @@ public final class PackInstaller {
         mutationPermit: ConfigurationOperationGate.Permit? = nil
     ) async throws -> InstalledPackRecord? {
         try await manager.configurationService.operationGate.withOperation(using: mutationPermit) { @MainActor permit in
-            let installed = try await self.recoverAndValidateState(manager: manager, tracker: installedPackTracker, permit: permit)
+            guard let installed = try await self.recoverForTurningOff(manager: manager, tracker: installedPackTracker, permit: permit) else {
+                // Nothing can be saved, but the page must still show that the pack is on, to turn it off.
+                guard await installedPackTracker.packsOn().contains(pack.id) else { return nil }
+                return await installedPackTracker.record(for: pack.id) ?? InstalledPackRecord(packID: pack.id, version: pack.version)
+            }
             if let existing = await installedPackTracker.record(for: pack.id) { return existing }
             let loaded = await manager.ruleCollectionStore.loadCollectionsDetailed()
             guard !loaded.wasFullReset, loaded.failedCollectionNames.isEmpty else {
@@ -511,7 +536,9 @@ public final class PackInstaller {
         mutationPermit: ConfigurationOperationGate.Permit? = nil
     ) async throws {
         try await manager.withStagedRuleMutation(using: mutationPermit) { @MainActor [self] permit in
-            try await recoverAndValidateState(manager: manager, tracker: installedPackTracker, permit: permit)
+            // With a damaged list no record can change, but the rules can still be turned off.
+            let listIsReadable = try await recoverForTurningOff(manager: manager, tracker: installedPackTracker, permit: permit) != nil
+            let removal = listIsReadable ? InstalledPackTracker.RecordChange(tracker: installedPackTracker, removing: packID) : nil
             AppLogger.shared.log("📦 [PackInstaller] Uninstalling pack '\(packID)'")
 
             // Visual-only packs just clear the tracker record; no kanata
@@ -539,7 +566,6 @@ public final class PackInstaller {
                     manager.ruleCollections = collections
                     manager.refreshLayerIndicatorState()
                     let candidate = manager.snapshotRuleState()
-                    let removal = InstalledPackTracker.RecordChange(tracker: installedPackTracker, removing: packID)
                     var result = await savePreparedPackRules(manager: manager, snapshot: before, record: removal, permit: permit)
                     // Preserve the existing known-conflict fallback, but only for
                     // generation conflicts, never for runtime or file failures.
@@ -577,13 +603,8 @@ public final class PackInstaller {
                 var collections = manager.ruleCollections
                 PackPlan.restoreSkippedBindings(from: installed, in: &collections)
                 let restored = collections.first { $0.id == collectionID }
-                let result = await manager.toggleCollectionResult(id: collectionID, isEnabled: false, bypassOwnershipCheck: true,
-                                                                  configurationOverride: restored?.configuration,
-                                                                  mappingsOverride: restored?.mappings,
-                                                                  packRecord: .init(tracker: installedPackTracker, removing: packID), mutationPermit: permit)
-                guard result.success else {
-                    throw InstallError.saveFailed(result.error?.localizedDescription ?? "could not disable associated rule collection")
-                }
+                try await turnOffCollection(collectionID, restoring: restored, manager: manager,
+                                            packRecord: removal, permit: permit)
                 AppLogger.shared.log(
                     "✅ [PackInstaller] Uninstalled pack '\(packID)' via collection toggle off (id=\(collectionID))"
                 )
@@ -593,17 +614,32 @@ public final class PackInstaller {
             let snapshot = manager.snapshotRuleState()
             let packRules = snapshot.customRules.filter { $0.packSource == packID }
             guard !packRules.isEmpty else {
-                try await manager.configurationService.commitPackRecord(.init(tracker: installedPackTracker, removing: packID), mutationPermit: permit)
+                if let removal { try await manager.configurationService.commitPackRecord(removal, mutationPermit: permit) }
                 return
             }
             manager.customRules.removeAll { $0.packSource == packID }
             try await commitPreparedPackRules(manager: manager, snapshot: snapshot,
-                                              record: .init(tracker: installedPackTracker, removing: packID),
+                                              record: removal,
                                               permit: permit)
 
             AppLogger.shared.log(
                 "✅ [PackInstaller] Uninstalled pack '\(packID)': removed \(packRules.count) rule(s)"
             )
+        }
+    }
+
+    private func turnOffCollection(
+        _ id: UUID, restoring restored: RuleCollection? = nil, manager: RuleCollectionsManager,
+        packRecord: InstalledPackTracker.RecordChange?, permit: ConfigurationOperationGate.Permit
+    ) async throws {
+        let result = await manager.toggleCollectionResult(
+            id: id, isEnabled: false, bypassOwnershipCheck: true,
+            configurationOverride: restored?.configuration, mappingsOverride: restored?.mappings,
+            packRecord: packRecord, mutationPermit: permit
+        )
+        guard result.success else {
+            if let cancellation = result.error as? CancellationError { throw cancellation }
+            throw InstallError.saveFailed(result.error?.localizedDescription ?? "could not disable associated rule collection")
         }
     }
 
@@ -766,7 +802,7 @@ public final class PackInstaller {
     /// One application/recovery boundary for prepared pack rule mutations.
     private func commitPreparedPackRules(
         manager: RuleCollectionsManager, snapshot: RuleCollectionsManager.RuleStateSnapshot,
-        record: InstalledPackTracker.RecordChange, skipReload: Bool = false,
+        record: InstalledPackTracker.RecordChange?, skipReload: Bool = false,
         reloadHandler: (@MainActor @Sendable () async -> ReloadResult)? = nil,
         permit: ConfigurationOperationGate.Permit
     ) async throws {
@@ -780,7 +816,7 @@ public final class PackInstaller {
 
     private func savePreparedPackRules(
         manager: RuleCollectionsManager, snapshot: RuleCollectionsManager.RuleStateSnapshot,
-        record: InstalledPackTracker.RecordChange, skipReload: Bool = false,
+        record: InstalledPackTracker.RecordChange?, skipReload: Bool = false,
         reloadHandler: (@MainActor @Sendable () async -> ReloadResult)? = nil,
         permit: ConfigurationOperationGate.Permit
     ) async -> SaveResult {
@@ -968,7 +1004,7 @@ public final class PackInstaller {
                       let collection = state.collections.first(where: { $0.id == collectionID }),
                       await !(manager.confirmedDisableOfProvider(id: collectionID, name: collection.name))
             {
-                throw InstallError.saveFailed(String(localized: "Disabling \(collection.name) was declined."))
+                throw CancellationError()
             }
             PackPlan.restoreSkippedBindings(from: installed, in: &state.collections)
             if let collectionID = pack?.associatedCollectionID {

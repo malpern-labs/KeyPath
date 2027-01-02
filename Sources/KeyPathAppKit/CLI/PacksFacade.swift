@@ -313,6 +313,8 @@ public struct PacksFacade: Sendable {
                 )
             } catch PackInstaller.InstallError.saveFailed(_) where questions.problem != nil {
                 throw questions.problem!
+            } catch is CancellationError where questions.problem != nil {
+                throw questions.problem!
             }
         }
         do {

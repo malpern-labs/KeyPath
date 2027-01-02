@@ -117,12 +117,13 @@ final class SaveCoordinator {
     /// three files. Restoration gets an explicit reload attempt when necessary.
     func saveAppKeymaps(
         store: AppKeymapStore = .shared,
+        mutationPermit: ConfigurationOperationGate.Permit? = nil,
         mutate: @escaping @MainActor @Sendable (inout [AppKeymap]) throws -> Void,
         runtimeDidApply: @escaping @MainActor @Sendable () async -> Void = {},
         reloadHandler: @escaping @MainActor @Sendable () async -> ReloadResult
     ) async -> SaveResult {
         do {
-            return try await configurationService.operationGate.withOperation { @MainActor [self] permit in
+            return try await configurationService.operationGate.withOperation(using: mutationPermit) { @MainActor [self] permit in
                 saveStatus = .saving
                 var staged: ConfigurationService.AppKeymapWrite?
                 var reload: ReloadResult?

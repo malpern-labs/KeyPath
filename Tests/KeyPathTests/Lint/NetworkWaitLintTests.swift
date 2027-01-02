@@ -12,11 +12,8 @@ final class NetworkWaitLintTests: XCTestCase {
     ]
 
     func testCodeThatUsesNetworkWaitsWithOneAnswer() throws {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Sources")
-        let files = try XCTUnwrap(FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil))
         var found: [String: Int] = [:]
-        for case let file as URL in files where file.pathExtension == "swift" {
+        for file in try LintScanner.swiftFiles(under: LintScanner.path("Sources")) {
             let text = try String(contentsOf: file, encoding: .utf8)
             guard text.contains("import Network\n") || text.contains("NWConnection") || file.lastPathComponent.hasPrefix("KanataTCPClient") else { continue }
             let count = try text.matches(of: Regex("with(Checked|Unsafe)(Throwing)?Continuation|Async(Throwing)?Stream|DispatchSemaphore")).count

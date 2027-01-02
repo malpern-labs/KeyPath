@@ -391,12 +391,8 @@ final class CustomRuleMutationRecoveryTests: KeyPathTestCase {
 
     func testRejectedRemovalRestoresDeletedRule() async throws {
         try await assertRejectedMutationRestores {
-            await self.manager.removeCustomRule(id: self.manager.customRules[0].id)
+            _ = await self.manager.removeCustomRule(id: self.manager.customRules[0].id)
         }
-    }
-
-    func testRejectedClearRestoresAllRules() async throws {
-        try await assertRejectedMutationRestores { await self.manager.clearAllCustomRules() }
     }
 
     func testPendingSaveCommitsWithoutRecoveryOrError() async throws {
@@ -431,7 +427,7 @@ final class CustomRuleMutationRecoveryTests: KeyPathTestCase {
             } catch { XCTFail("Could not inject external edit: \(error)") }
             return Self.reload(.rejected)
         }
-        await manager.removeCustomRule(id: manager.customRules[0].id)
+        _ = await manager.removeCustomRule(id: manager.customRules[0].id)
         XCTAssertEqual(reloads, 1)
         XCTAssertEqual(try files(), expected)
         XCTAssertEqual(manager.customRules.count, 1)

@@ -128,7 +128,7 @@ struct StatusSettingsTabView: View {
                                 }
 
                                 Button(action: {
-                                    NotificationCenter.default.post(name: .openSettingsRules, object: nil)
+                                    openPreferencesTab(.openSettingsRules)
                                 }) {
                                     Text(activeRulesText(count: activeRulesCount))
                                         .font(.body)
@@ -215,7 +215,7 @@ struct StatusSettingsTabView: View {
                                             if destination == .openCapsKeyboards {
                                                 showingCapsKeyboards = true
                                             } else {
-                                                NotificationCenter.default.post(name: destination, object: nil)
+                                                openPreferencesTab(destination)
                                             }
                                         }
                                     }

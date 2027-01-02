@@ -59,12 +59,12 @@ public extension CLIError {
         CLIError(code: .conflict, message: message, hint: hint, details: details, docsUrl: nil)
     }
 
-    static func invalidKey(_ key: String, label: String) -> CLIError {
+    static func invalidKey(_ key: String, label: String, details: [String]? = nil) -> CLIError {
         CLIError(
             code: .validation,
             message: "Invalid \(label) key: '\(key)'",
             hint: "Run 'keypath-cli help-topics schemas rule' for valid key names (e.g., caps, lalt, esc, lctl, spc, ret)",
-            details: nil,
+            details: details,
             docsUrl: CLIDocsURL.faq
         )
     }

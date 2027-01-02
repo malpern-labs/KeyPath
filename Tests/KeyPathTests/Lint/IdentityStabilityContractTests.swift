@@ -4,7 +4,7 @@ import KeyPathCore
 
 /// Pins the driverless app's remaining permission-bearing identities and package boundary.
 final class IdentityStabilityContractTests: XCTestCase {
-    private let root = repositoryRoot()
+    private let root = LintScanner.repositoryRoot
 
     func testKanataEngineIdentityAndRuntimePathsRemainStable() throws {
         XCTAssertEqual(KeyPathConstants.Bundle.kanataEngineBundleID, "com.keypath.kanata-engine")
@@ -118,12 +118,4 @@ private func plist(at url: URL) throws -> [String: Any] {
         ])
     }
     return dictionary
-}
-
-private func repositoryRoot(file: StaticString = #filePath) -> URL {
-    URL(fileURLWithPath: "\(file)")
-        .deletingLastPathComponent()
-        .deletingLastPathComponent()
-        .deletingLastPathComponent()
-        .deletingLastPathComponent()
 }

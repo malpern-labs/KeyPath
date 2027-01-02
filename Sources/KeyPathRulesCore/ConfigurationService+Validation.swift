@@ -15,9 +15,7 @@ extension ConfigurationService {
         let path = directory.appendingPathComponent(".keypath-session-validation-\(UUID().uuidString).kbd")
         defer { try? FileManager.default.removeItem(at: path) }
         try await writeFileURLAsync(string: config, to: path)
-        let result = SessionCapsRuntimeSupport.validate(
-            configPath: path.path, runtimeHost: sessionValidationRuntimeHost, requireSelection: false
-        ).result
+        let result = engineAnswer(at: path)
         if case .valid = result { return }
         let attribution = await MainActor.run { sessionRefusalAttribution?() ?? [] }
         let errors = [SessionConfigurationRefusal.message(result, attribution: attribution) ?? result.logSummary]

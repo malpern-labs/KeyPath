@@ -49,8 +49,11 @@ final class PackDetailWindowTests: XCTestCase {
         let outside = try NSRegularExpression(
             pattern: #"Task \{\s*(newValue \? )?(_ = )?await (install|uninstall|putBack|undoChange|resolveConflictAndInstall|saveEdit|kanataManager\.update\w+)\("#
         )
-        let found = outside.matches(in: source, range: NSRange(source.startIndex..., in: source)).compactMap { Range($0.range, in: source).map { source[$0] } }
-        XCTAssertEqual(found, [], "Use inTurn.")
+        func found(in source: String) -> [Substring] {
+            outside.matches(in: source, range: NSRange(source.startIndex..., in: source)).compactMap { Range($0.range, in: source).map { source[$0] } }
+        }
+        XCTAssertEqual(found(in: "Button(\"Turn On\") { Task {\n    await install() } }").count, 1)
+        XCTAssertEqual(found(in: source), [], "Use inTurn.")
         XCTAssertTrue(source.contains("inTurn { await install() }"), "the check must still find it")
     }
 

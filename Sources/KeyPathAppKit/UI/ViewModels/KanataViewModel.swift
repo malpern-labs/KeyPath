@@ -55,7 +55,7 @@ class KanataViewModel {
     }
 
     /// Emergency stop state
-    var emergencyStopActivated: Bool = false
+    var emergencyStopWorked: Bool = false
 
     // Toast notifications
     var toastMessage: String?
@@ -213,6 +213,31 @@ class KanataViewModel {
         }
     }
 
+    /// Turn a pack off. `PackInstaller` and the manager ask what there is to ask; a failure is shown here.
+    func turnOffPack(_ packID: String) async {
+        let (reported, rules) = (ruleFailure, manager.ruleCollectionsManager)
+        do {
+            try await PackInstaller.shared.uninstall(packID: packID, manager: rules, installedPackTracker: rules.installedPackTracker)
+        } catch {
+            showRefusal(error, unlessReportedSince: reported)
+        }
+        manager.refreshRuleMappings()
+    }
+
+    /// Turn a pack on, with the packs it needs. Nil when it could not be, which has then been shown.
+    func turnOnPack(_ pack: Pack, turningOnFirst needed: [Pack] = []) async -> PackInstaller.SwitchResult? {
+        let (reported, rules) = (ruleFailure, manager.ruleCollectionsManager)
+        defer { manager.refreshRuleMappings() }
+        do {
+            return try await PackInstaller.shared.turnOnFromSwitch(
+                pack, turningOnFirst: needed, manager: rules, installedPackTracker: rules.installedPackTracker
+            )
+        } catch {
+            showRefusal(error, unlessReportedSince: reported)
+            return nil
+        }
+    }
+
     /// Set macOS "Use F1, F2, etc. keys as standard function keys" preference
     /// - Parameter useStandardFKeys: true to use standard F-keys, false for media keys
     /// - Returns: true if the setting was changed, false if it was already set or failed
@@ -246,7 +271,8 @@ class KanataViewModel {
     }
 
     func removeCustomRule(_ id: UUID) async {
-        await manager.removeCustomRule(withID: id)
+        // The rule goes from every list, or the manager has shown why not.
+        _ = await manager.removeCustomRule(withID: id)
     }
 
     func saveCustomRule(_ rule: CustomRule) async {
@@ -461,7 +487,7 @@ class KanataViewModel {
         await manager.startKanata(reason: reason)
     }
 
-    func stopKanata(reason: String = "User action") async -> Bool {
+    func stopKanata(reason: String) async -> Bool {
         await manager.stopKanata(reason: reason)
     }
 

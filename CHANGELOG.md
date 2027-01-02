@@ -13,10 +13,29 @@ Fixes for 1.8, and one menu item that never worked is gone.
 
 ### Fixed
 
+- **Remapping comes back by itself.** One late signal from the part that changes your keys, such as
+  on a very busy Mac, turned remapping off until you turned it on again. KeyPath now looks again,
+  then restarts it, up to three times in ten minutes. An update, Quit or Uninstall that stops
+  partway no longer leaves it off, and a restart waits while you hold a key or type a password.
+- **The emergency stop sees the Control key.** Left Control + Space + Escape turns remapping off. It
+  missed Control, and could not work until KeyPath was reopened if you gave it access after launch.
+  If it can't turn remapping off, it now says so.
+- **Opening KeyPath while it restarts remapping no longer opens setup.**
+- **A rule saved while remapping starts is always loaded.**
+- **A keyboard you plug back in gets its Caps Lock rules back**, even if remapping was started again meanwhile.
 - **Going to another app ends a key change you started.** The next letter you typed there
   became the new rule, and the app never got it.
 - **`keypath-cli remap h "volume up"` works.** The command accepted it, and then no rule
   worked at all. Rules already saved this way work again.
+- **A command no longer saves a rule that can't work.** One wrong key name in `rule ensure`, or an
+  imported collection that used a key you already had, was saved, and then no later change worked.
+  The command now says what is wrong and saves nothing. If your rules are already in that state,
+  you can still add, turn off and remove others.
+- **Previews tell the truth.** `--dry-run` on an import or a new collection now finds the problems
+  the real command would, and `config apply --dry-run` works if you have rules for one app.
+- **An exported layer still opens after you import it.** The key that opens it was left out, as were
+  icons, section names and rules for one keyboard.
+- **Doctor no longer reports clashes with Neovim Terminal** that don't exist.
 - **Commands keep your keyboard layout.** They wrote their files for a US keyboard, whichever
   one you had chosen.
 - **Plugging in a keyboard keeps your letter layout.** Only the keyboard that is drawn changes.
@@ -39,6 +58,17 @@ Fixes for 1.8, and one menu item that never worked is gone.
 - **Importing a keyboard uses the address or file you chose last**, and Cancel stops it. It could
   save the one before, or save it after you cancelled.
 - **Setup or a pack in the Dock comes back** when you open it again, instead of opening twice.
+- **Clearing all your rules clears them all, or none.** If KeyPath could not save the change, your
+  rules for single apps were deleted anyway, and it said that everything was cleared.
+- **Cancel means cancel when you turn a pack off in Rules.** KeyPath could ask again, or turn the pack
+  off another way after the first had failed. Now it asks once, and tells you if it could not.
+- **Settings opens where it should.** From the on-screen keyboard's status and the pack page's Back
+  button it could open the wrong tab or nothing at all. If your rules stop KeyPath from starting,
+  Settings opens at Status, which says why, and setup no longer opens over it.
+- **A damaged list of installed packs no longer keeps a pack on.** You can turn it off in Rules or on its page.
+- **KeyPath says a change worked only once it has.** Going back to a plain key and resetting your
+  configuration could report success after a failure. Keystroke History's switch now says why it
+  could not change.
 
 ### Changed
 

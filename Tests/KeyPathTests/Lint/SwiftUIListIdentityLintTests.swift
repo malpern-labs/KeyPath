@@ -9,50 +9,29 @@ import Foundation
 /// risking focus/state loss and incorrect row animation.
 final class SwiftUIListIdentityLintTests: XCTestCase {
     func testQMKSearchRowsUseKeyboardIdentity() throws {
-        let file = LintScanner.path("Sources/KeyPathAppKit/UI/Overlay/QMKKeyboardSearchView.swift")
-        let violations = try LintScanner.matchingLines(
-            in: file,
-            patterns: [#"ForEach\(keyboards\.indices,\s*id:\s*\\\.self\)"#]
-        )
-
-        XCTAssertTrue(
-            violations.isEmpty,
-            """
-            QMK search rows must use `KeyboardMetadata.id`, not collection indices:
-            \(violations.sorted().joined(separator: "\n"))
-            """
+        try LintScanner.assertNone(
+            [#"ForEach\(keyboards\.indices,\s*id:\s*\\\.self\)"#],
+            in: ["Sources/KeyPathAppKit/UI/Overlay/QMKKeyboardSearchView.swift"],
+            planted: [#"ForEach(keyboards.indices, id: \.self) { index in"#],
+            "Use KeyboardMetadata.id."
         )
     }
 
     func testSequenceKeySlotsUseStableSessionIdentity() throws {
-        let file = LintScanner.path("Sources/KeyPathAppKit/UI/Rules/SequencesModalView.swift")
-        let violations = try LintScanner.matchingLines(
-            in: file,
-            patterns: [#"ForEach\(sequence\.keys\.wrappedValue\.indices,\s*id:\s*\\\.self\)"#]
-        )
-
-        XCTAssertTrue(
-            violations.isEmpty,
-            """
-            Editable sequence key slots must use stable session IDs, not array indices:
-            \(violations.sorted().joined(separator: "\n"))
-            """
+        try LintScanner.assertNone(
+            [#"ForEach\(sequence\.keys\.wrappedValue\.indices,\s*id:\s*\\\.self\)"#],
+            in: ["Sources/KeyPathAppKit/UI/Rules/SequencesModalView.swift"],
+            planted: [#"ForEach(sequence.keys.wrappedValue.indices, id: \.self) { index in"#],
+            "Use stable session IDs."
         )
     }
 
     func testChordEditorKeyChipsUseStableSessionIdentity() throws {
-        let file = LintScanner.path("Sources/KeyPathAppKit/UI/Rules/ChordEditorDialog.swift")
-        let violations = try LintScanner.matchingLines(
-            in: file,
-            patterns: [#"ForEach\(Array\(keys\.enumerated\(\)\),\s*id:\s*\\\.offset\)"#]
-        )
-
-        XCTAssertTrue(
-            violations.isEmpty,
-            """
-            Editable chord key chips must use stable session IDs, not enumerated offsets:
-            \(violations.sorted().joined(separator: "\n"))
-            """
+        try LintScanner.assertNone(
+            [#"ForEach\(Array\(keys\.enumerated\(\)\),\s*id:\s*\\\.offset\)"#],
+            in: ["Sources/KeyPathAppKit/UI/Rules/ChordEditorDialog.swift"],
+            planted: [#"ForEach(Array(keys.enumerated()), id: \.offset) { index, key in"#],
+            "Use stable session IDs."
         )
     }
 }

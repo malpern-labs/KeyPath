@@ -19,10 +19,9 @@ final class ConfigTextIsNotLocalizedTests: XCTestCase {
         let files = try folders.flatMap { folder in
             try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
         }.filter { $0.lastPathComponent.hasPrefix("KanataConfiguration") && $0.pathExtension == "swift" }
-        XCTAssertFalse(files.isEmpty)
-        for file in files {
-            let text = try String(contentsOf: file, encoding: .utf8)
-            XCTAssertFalse(text.contains("Layer.displayName"), "\(file.lastPathComponent) writes a localized layer name into config")
-        }
+        try LintScanner.assertNone(
+            [#"Layer\.displayName"#], in: files.map(LintScanner.relativePath),
+            planted: ["let name = collection.targetLayer.displayName"], "Use configName."
+        )
     }
 }

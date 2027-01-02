@@ -3818,6 +3818,7 @@
       }
     },
     "⚠️ %@ permission required" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -8034,6 +8035,7 @@
     },
     "Bottom-left corner" : {
       "comment" : "Keyboard position of the Left Control key",
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -14141,32 +14143,6 @@
         }
       }
     },
-    "Disabling %@ was declined." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@の無効化は拒否されました。"
-          }
-        }
-      }
-    },
-    "Disabling %@ will affect: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Disabling %1$@ will affect: %2$@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@を無効にすると次に影響します: %2$@"
-          }
-        }
-      }
-    },
     "Disabling %@ would leave %lld enabled rules without behavior they use." : {
       "localizations" : {
         "en" : {
@@ -14938,6 +14914,7 @@
       }
     },
     "Emergency Stop" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -14978,6 +14955,9 @@
           }
         }
       }
+    },
+    "Emergency stop didn’t finish" : {
+
     },
     "Emergency stop sequence used:" : {
       "localizations" : {
@@ -16025,16 +16005,6 @@
         }
       }
     },
-    "Failed to clear app rules: %@" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アプリのルールをクリアできませんでした: %@"
-          }
-        }
-      }
-    },
     "Failed to copy config from %@: %@" : {
       "localizations" : {
         "en" : {
@@ -16143,32 +16113,12 @@
         }
       }
     },
-    "Failed to disable KindaVim" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "KindaVimを無効にできませんでした"
-          }
-        }
-      }
-    },
     "Failed to enable event tap" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "イベントタップを有効にできませんでした"
-          }
-        }
-      }
-    },
-    "Failed to enable KindaVim" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "KindaVimを有効にできませんでした"
           }
         }
       }
@@ -17209,6 +17159,7 @@
       }
     },
     "For Kanata (the keyboard remapper) the emergency stop shortcut is Left Control + Space + Escape (using their physical key positions, not after any remapping)." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -19920,6 +19871,7 @@
       }
     },
     "Important: Use physical key positions, not after any remapping" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -20863,6 +20815,9 @@
         }
       }
     },
+    "It couldn’t finish turning off remapping, so it’s still open and the update isn’t installed. Try quitting again." : {
+
+    },
     "It's part of KeyPath's %@ rules. Turn those off instead." : {
       "localizations" : {
         "ja" : {
@@ -21429,6 +21384,7 @@
       }
     },
     "Kanata will immediately stop all remapping" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -22766,6 +22722,9 @@
           }
         }
       }
+    },
+    "KeyPath didn’t quit" : {
+
     },
     "KeyPath doesn’t know the Spaceman setting “shortcuts.%@”." : {
 
@@ -29115,16 +29074,6 @@
         }
       }
     },
-    "Other Rules Depend on This" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ほかのルールがこのルールに依存しています"
-          }
-        }
-      }
-    },
     "other-key-up" : {
       "localizations" : {
         "ja" : {
@@ -30522,6 +30471,7 @@
 
     },
     "Press these 3 keys simultaneously:" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -32138,6 +32088,9 @@
     "Remapping may be off" : {
 
     },
+    "Remapping may still be on. Quit KeyPath to stop it." : {
+
+    },
     "Remapping paused. KeyPath will try again within a minute." : {
 
     },
@@ -32831,16 +32784,6 @@
         }
       }
     },
-    "Reset reload failed: %@" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "リセット後の再読み込みに失敗しました: %@"
-          }
-        }
-      }
-    },
     "Reset Rules" : {
       "localizations" : {
         "ja" : {
@@ -33031,6 +32974,7 @@
       }
     },
     "Restart the KeyPath runtime to re-enable remapping" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -39633,6 +39577,16 @@
         }
       }
     },
+    "The list of installed packs is damaged. %@ will be off when you reopen KeyPath." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インストール済みパックの一覧が壊れています。%@はKeyPathを開き直すとオフになります。"
+          }
+        }
+      }
+    },
     "The live keyboard overlay and hint panel auto-hide while these apps are frontmost. They restore when you switch away." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -39833,6 +39787,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@のルールはパック「%2$@」に含まれています。先にそのパックをオフにしてください。"
+          }
+        }
+      }
+    },
+    "The rules for single apps were cleared and could not be put back: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "特定のアプリ用のルールは消去され、元に戻せませんでした: %@"
           }
         }
       }
@@ -41128,6 +41092,7 @@
     },
     "Top-left corner" : {
       "comment" : "Keyboard position of the Escape key",
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {

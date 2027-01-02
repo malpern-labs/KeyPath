@@ -667,37 +667,31 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
             AppLogger.shared.info("🔄 [Reset] Triggering immediate config reload via TCP...")
             let reloadResult = await triggerConfigReload()
 
-            if reloadResult.disposition == .applied {
-                let response = reloadResult.response ?? "Success"
-                AppLogger.shared.info("✅ [Reset] Default config applied successfully via TCP: \(response)")
-                // Play happy chime on successful reset
-                await MainActor.run {
-                    SoundManager.shared.playGlassSound()
-                    saveStatus = .success
+            defer {
+                // Reset to idle after a delay
+                Task { @MainActor [weak self] in
+                    try? await Task.sleep(for: .seconds(2))
+                    self?.saveStatus = .idle
                 }
-            } else if reloadResult.disposition == .pending {
-                let reason = reloadResult.errorMessage ?? "reload pending"
-                AppLogger.shared.info("ℹ️ [Reset] Default config saved; reload pending: \(reason)")
-                await MainActor.run {
-                    saveStatus = .success
-                }
-            } else {
-                let error = reloadResult.errorMessage ?? "Unknown error"
-                let response = reloadResult.response ?? "No response"
-                AppLogger.shared.warn("⚠️ [Reset] TCP reload failed (\(error)), fallback restart initiated")
-                AppLogger.shared.log("📝 [Reset] TCP response: \(response)")
-                await MainActor.run {
-                    saveStatus = .failed(String(localized: "Reset reload failed: \(error)"))
-                }
-                // If TCP reload fails, fall back to service restart
-                _ = await restartKanata(reason: "Default config reload fallback")
             }
+            do {
+                try await Self.finishReset(reloadResult) { await restartKanata(reason: "Default config reload fallback") }
+                if reloadResult.disposition == .applied { SoundManager.shared.playGlassSound() }
+                saveStatus = .success
+            } catch {
+                saveStatus = .failed(error.localizedDescription)
+                throw error
+            }
+        }
+    }
 
-            // Reset to idle after a delay
-            Task { @MainActor [weak self] in
-                try? await Task.sleep(for: .seconds(2))
-                self?.saveStatus = .idle
-            }
+    /// The defaults are saved by now. They are in use once loaded, or once remapping has restarted with them.
+    static func finishReset(_ reload: ReloadResult, restart: () async -> Bool) async throws {
+        guard reload.disposition != .applied, reload.disposition != .pending else { return }
+        let reason = reload.errorMessage ?? "Unknown error"
+        AppLogger.shared.warn("⚠️ [Reset] Reload failed (\(reason)), restarting instead")
+        guard await restart() else {
+            throw KeyPathError.configuration(.loadFailed(reason: reason))
         }
     }
 
@@ -855,7 +849,7 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
     }
 
     @discardableResult
-    public func stopKanata(reason: String = "Manual stop") async -> Bool {
+    public func stopKanata(reason: String) async -> Bool {
         await serviceLifecycleCoordinator.stopKanata(reason: reason)
     }
 
@@ -972,9 +966,10 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
     /// Shared app-specific edit path used by mapper, settings, and overlay.
     func mutateAppKeymaps(
         store: AppKeymapStore = .shared,
+        mutationPermit: ConfigurationOperationGate.Permit? = nil,
         _ mutate: @escaping @MainActor @Sendable (inout [AppKeymap]) throws -> Void
     ) async throws {
-        let result = await saveCoordinator.saveAppKeymaps(store: store, mutate: mutate, runtimeDidApply: {
+        let result = await saveCoordinator.saveAppKeymaps(store: store, mutationPermit: mutationPermit, mutate: mutate, runtimeDidApply: {
             await AppContextService.shared.reloadMappings()
         }) { [weak self] in
             guard let self else {

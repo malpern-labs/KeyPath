@@ -50,11 +50,15 @@ struct PackChange: Equatable, Sendable {
 extension PackInstaller {
     /// Run a change to a pack and note what it did. Nothing else can save in between.
     func recordingChange(
-        to packID: String, manager: RuleCollectionsManager, installedPackTracker: InstalledPackTracker = .shared,
+        to packID: String, turningOff: Bool = false, manager: RuleCollectionsManager, installedPackTracker: InstalledPackTracker = .shared,
         _ change: @escaping @MainActor @Sendable (ConfigurationOperationGate.Permit) async throws -> Void
     ) async throws -> PackChange {
         try await manager.withStagedRuleMutation { @MainActor [self] permit in
-            try await recoverAndValidateState(manager: manager, tracker: installedPackTracker, permit: permit)
+            if turningOff {
+                _ = try await recoverForTurningOff(manager: manager, tracker: installedPackTracker, permit: permit)
+            } else {
+                try await recoverAndValidateState(manager: manager, tracker: installedPackTracker, permit: permit)
+            }
             let before = try await state(manager: manager, tracker: installedPackTracker)
             try await change(permit)
             return try await PackChange(packID: packID, before: before, after: state(manager: manager, tracker: installedPackTracker))

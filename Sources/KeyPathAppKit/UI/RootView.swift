@@ -17,7 +17,7 @@ struct RootView: View {
                     }
             }
             .sheet(isPresented: $showingEmergencyStopDialog) {
-                EmergencyStopDialog(isActivated: kanataVM.emergencyStopActivated)
+                EmergencyStopDialog(worked: kanataVM.emergencyStopWorked)
             }
             .sheet(isPresented: $showingUninstallDialog) {
                 UninstallKeyPathDialog()

@@ -130,12 +130,22 @@ date() { echo 100; }
         output = self.run_fixture("Test Case '-[Suite testOne]' passed (0.01 seconds).\n")
         self.assertIn("All tests passed (1 passed)", output)
 
-    def test_empty_filter_is_not_reported_as_a_pass(self):
-        output = self.run_fixture(
-            "warning: No matching test cases were run\n"
-            "✔ Test run with 0 tests in 0 suites passed after 0.01 seconds.\n")
-        self.assertIn("no test results were recognized", output)
-        self.assertNotIn("All tests passed", output)
+    def test_a_run_that_skipped_everything_fails_and_names_the_skips(self):
+        for skip in ("Test Case '-[Tests.Suite testOne]' skipped (0.001 seconds).", "➜ Test testOne() skipped."):
+            with self.subTest(skip=skip):
+                output = self.run_fixture(skip + "\n✔ Test run with 1 test in 1 suite passed after 0.01 seconds.\n", expect=1)
+                self.assertIn(skip, output)
+                self.assertIn("was skipped", output)
+                self.assertNotIn("All tests passed", output)
+
+    def test_a_run_without_results_fails(self):
+        for log in ("", "warning: No matching test cases were run\n"
+                        "✔ Test run with 0 tests in 0 suites passed after 0.01 seconds.\n"):
+            with self.subTest(log=log):
+                output = self.run_fixture(log, expect=1)
+                self.assertIn("no test results were recognized", output)
+                self.assertIn("exit=1", output)
+                self.assertNotIn("All tests passed", output)
 
     def test_compiler_warning_fails_a_local_run_as_it_does_in_ci(self):
         warning = "Tests/A.swift:3:5: warning: call to main actor-isolated method"

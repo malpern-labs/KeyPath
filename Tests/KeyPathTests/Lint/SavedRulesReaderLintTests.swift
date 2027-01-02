@@ -8,6 +8,8 @@ final class SavedRulesReaderLintTests: XCTestCase {
     /// How many lines each may have. Lower the count when one goes.
     private static let editors: [String: Int] = [
         "Sources/KeyPathAppKit/CLI/PacksFacade.swift": 2,
+        // App rules, to put them back if clearing the others fails.
+        "Sources/KeyPathAppKit/Managers/RuntimeCoordinator+RuleCollections.swift": 1,
         // App rules, which SavedRules does not hold.
         "Sources/KeyPathAppKit/Services/Configuration/AppConfigGenerator+IncludeFile.swift": 1,
         "Sources/KeyPathAppKit/Services/Packs/PackInstaller.swift": 2,
@@ -19,12 +21,12 @@ final class SavedRulesReaderLintTests: XCTestCase {
 
     /// A second copy of the decoding can give a damaged or missing setting another default.
     func testTheLeaderKeyIsDecodedInOnePlace() throws {
-        let copies = try LintScanner.matchingLines(
-            under: LintScanner.path("Sources"), patterns: [
-                #"decode\(LeaderKeyPreference\.self"#, #""KeyPath\.LeaderKey\.Preference""#,
-            ], allowFileNames: ["RecoverableRuleWrite.swift"]
+        try LintScanner.assertNone(
+            [#"decode\(LeaderKeyPreference\.self"#, #""KeyPath\.LeaderKey\.Preference""#], in: ["Sources"],
+            except: ["RecoverableRuleWrite.swift"],
+            planted: ["try JSONDecoder().decode(LeaderKeyPreference.self, from: data)", "defaults.data(forKey: \"KeyPath.LeaderKey.Preference\")"],
+            "Use LeaderKeyPreference(persistedData:) and PreferenceRole.leader.key."
         )
-        XCTAssertEqual(copies, [], "Use LeaderKeyPreference(persistedData:) and PreferenceRole.leader.key.")
     }
 
     func testEveryPartOfTheAppReadsRulesThroughSavedRules() throws {
@@ -38,20 +40,29 @@ final class SavedRulesReaderLintTests: XCTestCase {
             XCTAssertEqual(found[file]?.count ?? 0, Self.editors[file] ?? 0,
                            "\(file): use SavedRules.load().\n\(found[file]?.joined(separator: "\n") ?? "")")
         }
-        let commands = try LintScanner.matchingLines(
-            under: LintScanner.path("Sources/KeyPathCLI"), patterns: [#"(RuleCollectionStore|CustomRulesStore)\.shared|\.(loadCollections|loadRules)\(\)"#]
+        try LintScanner.assertNone(
+            [#"(RuleCollectionStore|CustomRulesStore)\.shared|\.(loadCollections|loadRules)\(\)"#], in: ["Sources/KeyPathCLI"],
+            planted: ["let rules = await CustomRulesStore.shared.loadRules()"],
+            "Use SavedRules.load(), or the facade for a command."
         )
-        XCTAssertEqual(commands, [], "Use SavedRules.load(), or the facade for a command.")
     }
 
     /// `PackPlan` works out what a pack turns on or off, for the preview and the change alike.
     func testPackInstallerDoesNotSwitchRulesItself() throws {
-        let folder = LintScanner.path("Sources/KeyPathAppKit/Services/Packs")
-        XCTAssertTrue(FileManager.default.fileExists(atPath: folder.appendingPathComponent("PackInstaller.swift").path))
-        let switches = try LintScanner.matchingLines(
-            under: folder, patterns: [#"isEnabled(\.toggle\(| = )"#]
+        try LintScanner.assertNone(
+            [#"isEnabled(\.toggle\(| = )"#], in: ["Sources/KeyPathAppKit/Services/Packs"],
+            planted: ["collections[index].isEnabled = false"],
+            "Work it out in PackPlan, then save the result."
         )
-        XCTAssertEqual(switches, [], "Work it out in PackPlan, then save the result.")
+    }
+
+    /// A screen can only tell the truth about a change that says whether it was saved. These say nothing, and
+    /// neither do the screens that use them.
+    func testANewRuleChangeSaysWhetherItWasSaved() throws {
+        let silent = try LintScanner.matchingLines(
+            under: LintScanner.path("Sources"), patterns: [#"withRuleMutation\(.*failure: \(\)"#]
+        )
+        XCTAssertEqual(silent.count, 7, "Return whether it was saved, without @discardableResult.\n\(silent.joined(separator: "\n"))")
     }
 
     /// `settleConflicts` asks about a conflict and turns the other rule off, for every way of

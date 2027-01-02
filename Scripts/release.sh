@@ -16,6 +16,7 @@ SCRIPT_DIR=$(cd "$(dirname "$0")" >/dev/null && pwd)
 REPO_ROOT="${SCRIPT_DIR%/Scripts}"
 source "$SCRIPT_DIR/lib/xcode.sh"
 source "$SCRIPT_DIR/lib/public-site.sh"
+source "$SCRIPT_DIR/lib/worktree.sh"
 # Recording snapshots takes minutes and leaves changed test pictures that no
 # release publishes. SKIP_SNAPSHOTS=0 records them anyway.
 export SKIP_SNAPSHOTS="${SKIP_SNAPSHOTS:-1}"
@@ -61,19 +62,6 @@ cleanup() {
     fi
 }
 trap cleanup EXIT
-
-find_worktree_for_branch() {
-    local branch_name=$1
-    git worktree list --porcelain | awk -v target="refs/heads/${branch_name}" '
-        /^worktree / { path=substr($0, 10) }
-        /^branch / {
-            if ($2 == target) {
-                print path
-                exit
-            }
-        }
-    '
-}
 
 usage() {
     echo "Usage: $0 [--dry-run] [--no-doctor] [--refresh-keyboard-data] [--skip-notarize dry-run only] [X.Y.Z[-prerelease]]"
@@ -417,7 +405,7 @@ fi
 echo "   Release PR: $RELEASE_PR_URL ($RELEASE_PR_STATUS)"
 
 echo "🌐 Updating gh-pages download link..."
-GHPAGES_WORKTREE=$(find_worktree_for_branch gh-pages)
+GHPAGES_WORKTREE=$(kp_worktree_for_branch gh-pages)
 if [ -n "$GHPAGES_WORKTREE" ]; then
     echo "   Using existing gh-pages worktree: $GHPAGES_WORKTREE"
 else

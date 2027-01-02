@@ -777,11 +777,6 @@ struct LauncherMappingEditor: View {
         onSave(result)
     }
 
-    private func openSettings() {
-        NotificationObserverManager.defaultCenter.post(name: Notification.Name.openSettingsGeneral, object: nil)
-        NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
-    }
-
     // MARK: - Browse Methods
 
     private func browseForFolder() {

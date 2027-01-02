@@ -64,6 +64,126 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
         XCTAssertEqual(viewModel.refusedEdits, 1)
     }
 
+    /// The Rules list once switched a pack's rules itself when the pack could not be turned off, so Cancel asked
+    /// again and a refusal was tried twice.
+    func testAPackTurnedOffFromTheListAsksOnceAndStaysOnWhenRefused() async throws {
+        let runtime = RuntimeCoordinator(injectedConfigurationService: manager.configurationService,
+                                         injectedRuleCollectionsManager: manager)
+        let viewModel = KanataViewModel(manager: runtime)
+        let pack = PackRegistry.leaderKey
+        let id = try XCTUnwrap(pack.associatedCollectionID)
+        var (asked, reloads, disposition) = (0, 0, ReloadDisposition.applied)
+        manager.onRulesChanged = { reloads += 1; return Self.reload(disposition) }
+        manager.onPrerequisiteResolution = { _ in .enableRequiredProvidersAndApply }
+        let ready = await manager.updateSequencesConfig(
+            id: RuleCollectionIdentifier.sequences, config: SequencesConfig(sequences: [.navigationPreset])
+        )
+        XCTAssertTrue(ready)
+        func isOn() -> Bool {
+            manager.ruleCollections.first { $0.id == id }?.isEnabled == true
+        }
+        XCTAssertTrue(isOn())
+        let before = try files()
+
+        reloads = 0
+        manager.onDependentResolution = { _ in asked += 1; return nil }
+        await viewModel.turnOffPack(pack.id)
+        XCTAssertEqual(asked, 1)
+        XCTAssertEqual(reloads, 0)
+        XCTAssertTrue(isOn())
+        XCTAssertEqual(try files(), before)
+        XCTAssertNil(viewModel.toastMessage, "Cancel is the person's own choice.")
+        XCTAssertNil(viewModel.ruleFailure)
+
+        asked = 0
+        manager.onDependentResolution = { _ in asked += 1; return .disableAnyway }
+        disposition = .rejected
+        await viewModel.turnOffPack(pack.id)
+        XCTAssertEqual(asked, 1)
+        XCTAssertTrue(isOn())
+        XCTAssertEqual(try files(), before)
+        XCTAssertNotNil(viewModel.ruleFailure, "A refusal is shown.")
+
+        disposition = .applied
+        await viewModel.turnOffPack(pack.id)
+        XCTAssertFalse(isOn())
+    }
+
+    /// With a damaged list of installed packs, a pack can be turned off but not on.
+    func testADamagedPackListStillLetsAPackBeTurnedOff() async throws {
+        let runtime = RuntimeCoordinator(injectedConfigurationService: manager.configurationService,
+                                         injectedRuleCollectionsManager: manager)
+        let viewModel = KanataViewModel(manager: runtime)
+        manager.onRulesChanged = { Self.reload(.applied) }
+        let pack = PackRegistry.capsLockToEscape
+        let id = try XCTUnwrap(pack.associatedCollectionID)
+        func isOn() -> Bool {
+            manager.ruleCollections.first { $0.id == id }?.isEnabled == true
+        }
+        let turnedOn = await viewModel.turnOnPack(pack)
+        XCTAssertEqual(turnedOn, .done)
+        XCTAssertTrue(isOn())
+        let list = directory.appendingPathComponent("installed-packs.json")
+        let damaged = Data("damaged".utf8)
+        try damaged.write(to: list)
+
+        await viewModel.turnOffPack(pack.id)
+        XCTAssertFalse(isOn())
+        XCTAssertNil(viewModel.toastMessage)
+
+        let again = await viewModel.turnOnPack(pack)
+        XCTAssertNil(again)
+        XCTAssertFalse(isOn())
+        XCTAssertNotNil(viewModel.toastMessage)
+        XCTAssertEqual(try Data(contentsOf: list), damaged)
+    }
+
+    /// The pack's page looked at the list first, and a system pack could not be turned off at all.
+    func testADamagedPackListLeavesEveryPackAWayOffFromItsPage() async throws {
+        let installer = PackInstaller(applyManagedDefault: { true }, restoreManagedDefaults: { _ in true })
+        manager.onRulesChanged = { Self.reload(.applied) }
+        let tracker = manager.installedPackTracker
+        let list = directory.appendingPathComponent("installed-packs.json")
+        for pack in [PackRegistry.capsLockToEscape, PackRegistry.vallackSystem] {
+            try? FileManager.default.removeItem(at: list)
+            _ = try await installer.install(pack, managedDefaultPolicy: .useRecommended, manager: manager, installedPackTracker: tracker)
+            let damaged = Data("damaged".utf8)
+            try damaged.write(to: list)
+
+            let shownOn = try await installer.reconcileInstallRecord(for: pack, manager: manager, installedPackTracker: tracker)
+            XCTAssertNotNil(shownOn, "The page shows \(pack.name) as on.")
+            _ = try await installer.recordingChange(
+                to: pack.id, turningOff: true, manager: manager, installedPackTracker: tracker
+            ) { [manager] permit in
+                try await installer.uninstall(packID: pack.id, manager: manager!, installedPackTracker: tracker, mutationPermit: permit)
+            }
+            XCTAssertEqual(manager.ruleCollections.first { $0.id == pack.associatedCollectionID }?.isEnabled, false, pack.name)
+            let shownOff = try await installer.reconcileInstallRecord(for: pack, manager: manager, installedPackTracker: tracker)
+            XCTAssertNil(shownOff, pack.name)
+            XCTAssertEqual(try Data(contentsOf: list), damaged)
+        }
+    }
+
+    /// Keystroke History's switch went back with no message.
+    func testAPackWithoutRulesSaysWhyItCouldNotBeSwitched() async throws {
+        let runtime = RuntimeCoordinator(injectedConfigurationService: manager.configurationService,
+                                         injectedRuleCollectionsManager: manager)
+        let viewModel = KanataViewModel(manager: runtime)
+        let pack = PackRegistry.keystrokeHistory
+        let turnedOn = await viewModel.turnOnPack(pack)
+        XCTAssertEqual(turnedOn, .done)
+        try Data("damaged".utf8).write(to: directory.appendingPathComponent("installed-packs.json"))
+        await viewModel.turnOffPack(pack.id)
+        XCTAssertEqual(viewModel.toastMessage?.contains("will be off when you reopen KeyPath"), true, viewModel.toastMessage ?? "nothing")
+
+        try LintScanner.assertNone(
+            [#"\bsetVisualPackEnabled\("#], in: ["Sources/KeyPathAppKit"],
+            except: ["PackInstaller.swift", "PackInstaller+Undo.swift"],
+            planted: ["try await PackInstaller.shared.setVisualPackEnabled(pack, enabled: on, manager: manager)"],
+            "Use turnOnPack and turnOffPack, which show a refusal."
+        )
+    }
+
     /// Turning off one collection must not strand another that uses the same layer key.
     func testALayerKeepsItsKeyWhenTheCollectionSharingItIsTurnedOff() async throws {
         let shared = ["f17", "f18"].map {
@@ -990,8 +1110,7 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
             ("add a rule", { await $0.saveCustomRule(rule) }),
             ("add a rule in the Mapper", { _ = await $0.saveRemap(rule) }),
             ("turn off a rule", { await $0.toggleCustomRule(id: $0.customRules[0].id, isEnabled: false) }),
-            ("remove a rule", { await $0.removeCustomRule(id: $0.customRules[0].id) }),
-            ("remove every rule", { await $0.clearAllCustomRules() }),
+            ("remove a rule", { _ = await $0.removeCustomRule(id: $0.customRules[0].id) }),
             ("swap keys", { _ = await $0.editAssignments(.swap("f15", "f14"), layer: .base) })
         ]
     }

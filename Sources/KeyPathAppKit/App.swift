@@ -78,6 +78,7 @@ func openFileInPreferredEditor(_ url: URL) {
     }
 }
 
+/// The one way to open Settings at a tab, whether or not it is open already.
 @MainActor
 func openPreferencesTab(_ notification: Notification.Name, userInfo: [AnyHashable: Any]? = nil) {
     AppLogger.shared.log("🎯 [App] Opening preferences tab: \(notification.rawValue)")
@@ -204,6 +205,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             cleanupRefused: { cancel in
                 if cancel {
                     AppLogger.shared.error("⚠️ [AppDelegate] Update termination cancelled: keyboard cleanup could not be verified; windows and recovery evidence retained")
+                    RuleQuestionWindow.showFailure(
+                        String(localized: "It couldn’t finish turning off remapping, so it’s still open and the update isn’t installed. Try quitting again."),
+                        title: String(localized: "KeyPath didn’t quit")
+                    )
                 } else {
                     AppLogger.shared.error("⚠️ [AppDelegate] Keyboard cleanup could not be verified; ordinary Quit continues with recovery evidence retained")
                 }
@@ -438,9 +443,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     /// A runtime waiting for Secure Input, held keys or wake readiness resumes by
     /// itself. Setup is complete; treating it as incomplete stranded the launch
     /// splash once the wizard was correctly suppressed during that wait.
-    /// Nor is setup incomplete when the person turned KeyPath off or macOS paused it.
-    static func initialSetupComplete(runtimeReady: Bool, runtimeRecoveryPending: Bool, stoppedOnPurpose: Bool) -> Bool {
-        runtimeReady || runtimeRecoveryPending || stoppedOnPurpose
+    /// Nor is setup incomplete when the person turned KeyPath off or macOS paused it, or when
+    /// their configuration is refused: setup cannot repair that, and Status says why.
+    static func initialSetupComplete(runtimeReady: Bool, runtimeRecoveryPending: Bool, stoppedOnPurpose: Bool, configurationRefused: Bool) -> Bool {
+        runtimeReady || runtimeRecoveryPending || stoppedOnPurpose || configurationRefused
+    }
+
+    static func opensStatusForRefusal(launchedAsLoginItem: Bool) -> Bool {
+        !launchedAsLoginItem
     }
 
     private func hasCompletedInitialWizard() async -> Bool {
@@ -454,12 +464,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             return false
         }
         let health = await ServiceHealthChecker.shared.checkKanataServiceHealth()
-        let recovering = await kanataManager?.serviceLifecycleCoordinator.isInTransientRuntimeStartupWindow() == true
+        let recovering = await kanataManager?.serviceLifecycleCoordinator.isOnOrComingBack() == true
         let coordinator = kanataManager?.serviceLifecycleCoordinator
         let completed = Self.initialSetupComplete(
             runtimeReady: health.isReady,
             runtimeRecoveryPending: recovering,
-            stoppedOnPurpose: coordinator?.isTurnedOff == true || coordinator?.secureInputPause != nil
+            stoppedOnPurpose: coordinator?.isTurnedOff == true || coordinator?.secureInputPause != nil,
+            configurationRefused: coordinator?.configurationRefusalForStartup() != nil
         )
         // Runtime readiness does not release the overlay while the tour owns focus.
         LiveKeyboardOverlayController.shared.setOnboardingCompleted(
@@ -825,14 +836,18 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             AppLogger.shared.info("🆕 [AppDelegate] Backend setup ready: \(setupReady)")
             if !setupReady, let refusal = self.kanataManager?.serviceLifecycleCoordinator.configurationRefusalForStartup() {
                 AppLogger.shared.warn("Automatic setup cannot repair the current configuration: \(refusal)")
-                NotificationCenter.default.post(name: .openSettingsGeneral, object: nil)
+                // Setup cannot help and remapping stays off, so show Status, which says why.
+                // Opening Settings takes focus, so not at login: the menu bar icon shows it there.
+                if Self.opensStatusForRefusal(launchedAsLoginItem: self.launchedAsLoginItem) {
+                    openPreferencesTab(.openSettingsSystemStatus)
+                }
             } else if !setupReady {
                 AppLogger.shared.info("🆕 [AppDelegate] Backend setup incomplete - auto-launching wizard")
                 try? await Task.sleep(for: .seconds(1))
                 guard !Task.isCancelled else { return }
                 // Startup waiting for Secure Input or held keys to end resumes
                 // by itself; setup is not incomplete, so do not replay it.
-                if await self.kanataManager?.serviceLifecycleCoordinator.isInTransientRuntimeStartupWindow() == true {
+                if await self.kanataManager?.serviceLifecycleCoordinator.isOnOrComingBack() == true {
                     AppLogger.shared.info("🆕 [AppDelegate] Runtime recovery in progress - wizard not shown")
                 } else if await !(InstallerEngine().inspectSystem().isReady) {
                     NotificationCenter.default.post(name: .showWizard, object: nil)
@@ -973,20 +988,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         capture.startEmergencyMonitoring {
             Task { @MainActor in
-                let stopped = await self.viewModel?.turnOff(reason: "Emergency stop hotkey") ?? false
-                if stopped {
-                    AppLogger.shared.log("🛑 [EmergencyStop] Kanata service stopped via facade")
-                } else {
-                    AppLogger.shared.warn("⚠️ [EmergencyStop] Failed to stop Kanata service via facade")
-                }
-
-                self.viewModel?.emergencyStopActivated = true
-
-                UserNotificationService.shared.notifyConfigEvent(
-                    String(localized: "Emergency stop activated"),
-                    body: String(localized: "Remapping paused. Open Settings -> Status to start the service again."),
-                    key: "emergency.stop.activated"
-                )
+                let stop = await Self.emergencyStop { await self.viewModel?.turnOff(reason: "Emergency stop hotkey") ?? false }
+                AppLogger.shared.log("🛑 [EmergencyStop] Remapping \(stop.worked ? "stopped" : "could not be stopped")")
+                self.viewModel?.emergencyStopWorked = stop.worked
+                UserNotificationService.shared.notifyEmergencyStop(stop.title, body: stop.body)
 
                 if NSApp.isActive, !NSApp.isHidden {
                     self.showMainWindow()
@@ -997,5 +1002,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             }
         }
+    }
+
+    /// What the person is told comes from the result, so a stop that failed can't claim to have worked.
+    static func emergencyStop(turnOff: @MainActor () async -> Bool) async -> (worked: Bool, title: String, body: String) {
+        await turnOff()
+            ? (true, String(localized: "Emergency stop activated"),
+               String(localized: "Remapping paused. Open Settings -> Status to start the service again."))
+            : (false, String(localized: "Emergency stop didn’t finish"),
+               String(localized: "Remapping may still be on. Quit KeyPath to stop it."))
     }
 }
