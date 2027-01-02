@@ -1,0 +1,51 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src file: data:; style-src file: 'unsafe-inline'; font-src file:; base-uri 'none'; form-action 'none'"><title>General settings</title><link rel="stylesheet" href="../assets/help-theme.css"></head><body><h1 id="make-keypath-look-and-behave-the-way-you-prefer">Make KeyPath look and behave the way you prefer</h1>
+<p>Open KeyPath → Settings → General.</p>
+<ul>
+<li><strong>Startup:</strong> enable <strong>Launch at login</strong> to make your mappings available after you sign in. If macOS asks for approval, use <strong>Open Login Items</strong>. Turning it off does not stop your current session.</li>
+<li><strong>Leader Key</strong> options have moved to <a href="help://leader-key">Settings → Rules → Leader Key</a>, next to the key itself.</li>
+<li><strong>Updates:</strong> choose how KeyPath checks for and installs new versions.</li>
+<li><strong>Simulator, Scripts &amp; Links, Virtual Keys, and Logs &amp; Diagnostics</strong> have moved to <strong>Settings → Advanced</strong>.</li>
+</ul>
+<h2 id="choose-what-appears-on-screen">Choose what appears on screen</h2>
+<p>Open KeyPath → Settings → <strong>On Screen</strong>. The two pictures show your own Navigation layer, or sample arrow keys until KeyPath has read it. Use the switch under each one to choose what appears when you hold a layer key. Click a picture to see its options.</p>
+<ul>
+<li><strong>Keyboard</strong> shows the full layout. Choose symbols or words for <strong>Key labels</strong>. Keys the active layer doesn’t use fade automatically. <strong>Keys with several actions</strong> can show <strong>All labels</strong> or <strong>Fewer</strong>; you can still hover over a key on the overlay to see its actions. On the base layer, if a key shows a small hold symbol in the corner, it stays visible while you hold the key. <strong>Overlay opacity</strong> and <strong>Fade when idle</strong> help you see your work behind it. <strong>Customize…</strong> opens the overlay’s own panel for layout, keycaps and colors.
+<ul>
+<li>Open <strong>Customize… → Keycap Style</strong> to choose Default or one of the first 20 designs in the <a href="https://malpern.github.io/keyboard-photo-atlas/">Keyboard Photo Atlas</a>. <strong>Browse all 100 keysets</strong> opens the full directory in your browser. Older selections still load.</li>
+<li>The colors and markings follow the edition shown in the atlas. KeyPath uses Mac controls, system fonts and similar symbols for illustrated keys. Small Japanese characters are decorative. Changing the style leaves your typing layout and rules alone. Layer actions and held keys take priority.</li>
+<li>From the command line, try <code>keypath-cli settings set keycap-colors=mizu</code>. Use <code>keypath-cli settings get keycap-colors</code> to see the current choice and accepted names, including older designs.</li>
+</ul></li>
+<li><strong>Shortcut List</strong> shows a compact reference. <strong>Show next keys when I pause</strong> is on by default for <a href="help://sequences">sequences</a>. It works even with the list switched off for layers. <a href="help://shortcut-hud">See how to browse the list</a>.</li>
+<li><strong>Appears after</strong> sets the delay for both kinds of hints. Start with 220 ms or choose <strong>Immediately</strong>. Shortcuts work as soon as you press them.</li>
+<li><strong>Always explain password fields</strong> keeps showing a short note that your original keys work there. Otherwise KeyPath shows it the first three times, or every time if you use KeyPath for an alternative layout.</li>
+<li><strong>More…</strong> has the settings you change once:
+<ul>
+<li><strong>Global shortcuts</strong> lets you toggle the overlay (⌥⌘K), reset and center it (⌥⌘L), and toggle the inspector (⌥⌘D) while other apps are active. Turn it off to use those shortcuts only in KeyPath. Remapping continues when you close the last window.</li>
+<li><strong>Layer change notification</strong> controls the banner and sound.</li>
+<li><strong>Hide in specific apps</strong> hides the keyboard and shortcut hints and mutes KeyPath sounds in the apps you add. Your remaps still work there. KeyPath always hides the keyboard and shortcut hints in System Settings and macOS authentication prompts.</li>
+</ul></li>
+</ul>
+<p>Both pictures are off by default. When either is on, KeyPath waits for a layer instead of opening the keyboard at launch. A keyboard you open yourself with ⌥⌘K stays open when you leave the layer. The menu bar’s <strong>On-Screen Hints</strong> submenu has the same layer and sequence choices.</p>
+<h2 id="test-troubleshoot-or-remove-keypath">Test, troubleshoot or remove KeyPath</h2>
+<p>Open KeyPath → Settings → <strong>Advanced</strong>. Each row opens its own window or sheet. Choose <strong>Done</strong> to return from a sheet.</p>
+<ul>
+<li><strong>Simulator</strong> tests keys without typing into your other apps.</li>
+<li><strong>Scripts &amp; Links</strong> sets <a href="help://script-execution">what shortcuts may run</a>. You can forget approvals even when the feature is off.</li>
+<li><strong>Virtual Keys</strong> lists keys that other apps can trigger.</li>
+<li><strong>Logs &amp; Diagnostics</strong> helps track down a problem.</li>
+<li><strong>Backups</strong> takes you <a href="help://restore-rules">back to earlier rules</a>.</li>
+<li><strong>Uninstall KeyPath</strong> backs up your rules first. <a href="help://uninstall">See what it removes</a>.</li>
+</ul>
+<p>To investigate intermittent remapping problems, open <strong>Advanced → Logs &amp; Diagnostics → Details…</strong> and turn on <strong>Keep incident history for 30 days</strong>. This is off by default on each Mac. KeyPath saves timestamps, event categories and counts in <code>~/Library/Logs/KeyPath/Incidents/history.json</code>. You can see when Secure Input paused remapping and which app macOS said was using it, when a queue limit stopped output and whether a restart succeeded. A blocked deletion burst does not tell you how much text an app deleted.</p>
+<p>KeyPath keeps the newest records for up to 30 days, with a limit of 2,048 records and 256 KiB. A <code>historyTruncated</code> entry marks the point where older records were dropped. For the app, KeyPath saves only its bundle identifier, such as <code>com.apple.Safari</code>. KeyPath checks just after remapping stops, so a very short use can be missed or credited to the next app. If an app in the background is using Secure Input, macOS can name the app in front instead, so treat the name as a clue. If the same app keeps appearing, also check what else is running. <code>com.apple.loginwindow</code> usually means the screen was locked, and <code>com.apple.SecurityAgent</code> a macOS password prompt. History excludes key names and typed text. KeyPath prunes old entries on launch, on each update and hourly while running. Turning the switch off clears incident history. The separate debug log keeps its usual rotation.</p>
+<h2 id="import-and-other-rules">Import and other rules</h2>
+<p>Open <strong>Settings → Rules</strong> to configure <strong>Caps Word</strong> or choose <strong>Keyboard Options</strong> in <a href="help://driverless-caps-lock">Caps Lock Remap</a>.</p>
+<p>To import Karabiner-Elements rules, go to <strong>Settings → Rules → Import</strong>.</p>
+<p>Rules that need a held modifier are skipped, with one exception: a rule for left Command plus a letter or number that produces another letter or number, and lists Shift as optional. KeyPath imports it and hides Command for that key press. With Control, Option or right Command also held, your original shortcut still runs. The rule is skipped if the same file also remaps that key, or remaps or produces Command, Control or Option. The import summary lists every rule it skipped and why.</p>
+<p>A Karabiner rule that lists no optional modifiers applies only while no modifier is held. KeyPath imports it, but applies it while modifiers are held too: a rule that turns H into Left Arrow also turns Command-H into Command-Left Arrow. The import summary names each rule this affects.</p>
+<p>A Karabiner key that turns rules on while you hold it becomes a KeyPath layer. The key appears with your other imported rules, and the rules it turns on appear as "Karabiner layer" followed by the name the file used. The layer turns on as soon as you press another key while holding it. Layers started by two keys together, layers inside other layers, and layer rules limited to one app are skipped.</p>
+<p>A Karabiner rule limited to an app is imported when the file names one app by its bundle ID, such as <code>com.apple.finder</code>. It then applies in that app only. In Karabiner the same text also matches apps whose bundle ID contains it, such as a beta version, and the import summary says so. Patterns with wildcards or alternatives are skipped.</p>
+<p>Appearance previews change only how keys are displayed.</p>
+<p>The keyboard overlay temporarily hides while you use System Settings or a macOS authentication dialog, then returns when you leave.</p>
+<p>With more than one display, the overlay remembers where you put it on each one and opens on the display you're using. On a display it hasn't been on yet, it takes the same corner it had on the last one. ⌥⌘L centers it on the display you're using.</p>
+</body></html>
