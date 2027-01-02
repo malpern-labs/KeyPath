@@ -92,14 +92,7 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
 
     // Forward prerequisite resolution state (#869)
     var pendingRuleSetup: RuleSetupSession?
-    var pendingPrerequisiteResolution: RulePrerequisiteDialogModel?
-    var prerequisiteResolutionContinuation:
-        CheckedContinuation<RulePrerequisiteResolutionChoice?, Never>?
-
-    // Reverse dependent resolution state (#868)
-    var pendingDependentResolution: RuleDependentResolutionDialogModel?
-    var dependentResolutionContinuation:
-        CheckedContinuation<RuleDependentResolutionChoice?, Never>?
+    @ObservationIgnored private var isQuitting = false
 
     var ruleCollections: [RuleCollection] {
         get { ruleCollectionsManager.ruleCollections }
@@ -381,7 +374,7 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
             await self?.ruleQuestions.mappingConflict(context)
         }
         ruleCollectionsManager.onPrerequisiteSetup = { [weak self] context, apply in
-            guard let self else { return .failure(CancellationError()) }
+            guard let self, !isQuitting else { return .failure(CancellationError()) }
             // The sheet lives in the Settings window, and this waits while holding
             // the rule-write gate. Bring Settings forward so a request made from the
             // overlay or a pack window is answerable, and never strand an older one.
@@ -395,10 +388,10 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
             }
         }
         ruleCollectionsManager.onPrerequisiteResolution = { [weak self] context in
-            await self?.promptForPrerequisiteResolution(context)
+            await self?.ruleQuestions.prerequisite(context)
         }
         ruleCollectionsManager.onDependentResolution = { [weak self] context in
-            await self?.promptForDependentResolution(context)
+            await self?.ruleQuestions.dependent(context)
         }
         // Note: onActionURI callback not needed - RuleCollectionsManager.handleActionURI()
         // already dispatches to ActionDispatcher. Setting this would cause double dispatch.
@@ -1024,71 +1017,12 @@ public class RuntimeCoordinator: SaveCoordinatorDelegate {
 
     // MARK: - Rule Questions
 
-    /// Prompts before applying an enable or save that introduces an unmet
-    /// requirement. The dialog receives a prepared presentation snapshot.
-    @MainActor
-    func promptForPrerequisiteResolution(
-        _ context: RulePrerequisiteResolutionContext
-    ) async -> RulePrerequisiteResolutionChoice? {
-        prerequisiteResolutionContinuation?.resume(returning: nil)
-        prerequisiteResolutionContinuation = nil
-
-        pendingPrerequisiteResolution = RulePrerequisiteDialogModel(context: context)
-        preferencesTabOpener(.openSettingsRules, nil)
-
-        return await withTaskCancellationHandler {
-            await withCheckedContinuation { continuation in
-                prerequisiteResolutionContinuation = continuation
-            }
-        } onCancel: {
-            Task { @MainActor in
-                self.prerequisiteResolutionContinuation?.resume(returning: nil)
-                self.prerequisiteResolutionContinuation = nil
-                self.pendingPrerequisiteResolution = nil
-            }
-        }
-    }
-
-    func resolvePrerequisiteResolution(
-        with choice: RulePrerequisiteResolutionChoice?
-    ) {
-        pendingPrerequisiteResolution = nil
-        prerequisiteResolutionContinuation?.resume(returning: choice)
-        prerequisiteResolutionContinuation = nil
-    }
-
-    /// Prompts before disabling a provider that is still required by enabled rules.
-    @MainActor
-    func promptForDependentResolution(
-        _ context: RuleDependentResolutionContext
-    ) async -> RuleDependentResolutionChoice? {
-        dependentResolutionContinuation?.resume(returning: nil)
-        dependentResolutionContinuation = nil
-
-        pendingDependentResolution = RuleDependentResolutionDialogModel(
-            context: context
-        )
-        preferencesTabOpener(.openSettingsRules, nil)
-
-        return await withTaskCancellationHandler {
-            await withCheckedContinuation { continuation in
-                dependentResolutionContinuation = continuation
-            }
-        } onCancel: {
-            Task { @MainActor in
-                self.dependentResolutionContinuation?.resume(returning: nil)
-                self.dependentResolutionContinuation = nil
-                self.pendingDependentResolution = nil
-            }
-        }
-    }
-
-    func resolveDependentResolution(
-        with choice: RuleDependentResolutionChoice?
-    ) {
-        pendingDependentResolution = nil
-        dependentResolutionContinuation?.resume(returning: choice)
-        dependentResolutionContinuation = nil
+    /// A change that waits for an answer holds the rule-write gate, and Quit would wait with it. So quitting
+    /// answers every question with no change, and asks no more until KeyPath stays open after all.
+    func setQuitting(_ isQuitting: Bool) {
+        self.isQuitting = isQuitting
+        ruleQuestions.setQuitting(isQuitting)
+        if isQuitting { pendingRuleSetup?.cancelUnlessSaving() }
     }
 
     // MARK: - Diagnostics

@@ -82,7 +82,7 @@ extension PackInstaller {
                 refused.error = error
             }
         }
-        madeRoom(change)
+        if change.before != change.after { madeRoom(change) }
         if let error = refused.error { throw error }
     }
 

@@ -589,6 +589,21 @@ final class CollectionSettingsRecoveryTests: KeyPathTestCase {
         }
     }
 
+    func testAPackThatWillNotTurnOffLeavesNothingToUndo() async throws {
+        let tracker = manager.installedPackTracker
+        let installer = PackInstaller.testInstaller()
+        manager.onRulesChanged = { Self.reload(.applied) }
+        _ = try await installer.install(PackRegistry.vallackSystem, manager: manager, installedPackTracker: tracker)
+        manager.onRulesChanged = { Self.reload(.rejected) }
+        do {
+            try await installer.makeRoom(
+                for: PackRegistry.homeRowMods.id, turningOff: [PackRegistry.vallackSystem.id], manager: manager,
+                installedPackTracker: tracker, madeRoom: { _ in XCTFail("Nothing was turned off") }
+            )
+            XCTFail("It was refused")
+        } catch {}
+    }
+
     private func edited(_ change: PackChange, by edit: () async -> Void) async throws -> PackChange {
         let before = try await PackInstaller.shared.currentState(manager: manager, installedPackTracker: manager.installedPackTracker)
         await edit()

@@ -186,4 +186,17 @@ final class PackSwitchTests: XCTestCase {
         XCTAssertEqual(putBack, [])
         XCTAssertTrue(packSwitch.pageIsOpen, "An update that can't quit leaves the page as it was")
     }
+
+    /// Turning remapping off comes after this, so a change that never ends must not hold it up.
+    func testQuittingDoesNotWaitForever() async throws {
+        let keyboard = try OffscreenKeyboard(showing: false)
+        addTeardownBlock { @MainActor in keyboard.stop() }
+        let controller = PackDetailWindowController(overlay: keyboard.overlay)
+        let packSwitch = halfway()
+        controller.place(NSView(), for: PackRegistry.launcher, packSwitch: packSwitch, fromOverlay: false) { OffscreenWindow() }
+        let (never, end) = AsyncStream<Void>.makeStream()
+        packSwitch.queue.add { for await _ in never {} }
+        await controller.finishBeforeQuitting(within: .milliseconds(20))
+        end.finish()
+    }
 }

@@ -211,6 +211,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             urgency,
             suppressStarts: { [self] active in
                 kanataManager?.serviceLifecycleCoordinator.setTerminationPreparationActive(active)
+                kanataManager?.setQuitting(active)
             },
             stop: { [self] in
                 if kanataManager?.uninstallCleanupCompleted == true { return true }

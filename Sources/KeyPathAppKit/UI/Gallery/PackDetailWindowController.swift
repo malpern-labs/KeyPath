@@ -96,12 +96,24 @@ final class PackDetailWindowController: NSObject {
 
     /// Call before quitting. A question still open counts as Cancel, and the packs it replaced come
     /// back first: once KeyPath has quit, nothing else would turn them on again.
-    func finishBeforeQuitting() async {
-        // A change that has begun can still end in a question.
-        await packSwitch?.queue.run {}
-        if packSwitch?.isAsking == true { page.close() }
-        page.finishClosing()
-        await leftToDo?.value
+    /// Waits this long at most: turning remapping off comes after this, and matters more.
+    func finishBeforeQuitting(within limit: Duration = .seconds(3)) async {
+        let (ended, end) = AsyncStream<Void>.makeStream()
+        Task {
+            // A change that has begun can still end in a question.
+            await packSwitch?.queue.run {}
+            if packSwitch?.isAsking == true { page.close() }
+            page.finishClosing()
+            await leftToDo?.value
+            end.finish()
+        }
+        let timer = Task {
+            guard await (try? Task.sleep(for: limit)) != nil else { return }
+            AppLogger.shared.error("❌ [PackDetail] Quitting before a pack change ended")
+            end.finish()
+        }
+        for await _ in ended {}
+        timer.cancel()
     }
 
     private static func makeWindow(width: CGFloat) -> NSWindow {
