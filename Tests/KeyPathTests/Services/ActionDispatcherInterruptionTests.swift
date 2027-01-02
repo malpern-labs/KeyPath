@@ -108,7 +108,7 @@ final class ActionDispatcherInterruptionTests: XCTestCase {
         let suite = "ActionDispatcherInterruptionTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        for allows in [true, false] {
+        for answer in ["allow", "always", "deny"] {
             var sent: [String] = []
             var asked: [ExternalActionConfirmation] = []
             let dispatcher = ActionDispatcher(
@@ -125,9 +125,13 @@ final class ActionDispatcherInterruptionTests: XCTestCase {
             }
             XCTAssertEqual(sent, [], "Nothing is pressed before the answer")
             let question = try XCTUnwrap(asked.first)
-            allows ? question.allow() : question.deny()
+            switch answer {
+            case "allow": question.allow()
+            case "always": question.alwaysAllow?()
+            default: question.deny()
+            }
             await dispatcher.fakeKeyTask?.value
-            XCTAssertEqual(sent, allows ? ["nav Press", "nav Release"] : [])
+            XCTAssertEqual(sent, answer == "deny" ? [] : ["nav Press", "nav Release"], answer)
         }
     }
 

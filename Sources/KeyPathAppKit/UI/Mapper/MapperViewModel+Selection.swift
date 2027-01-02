@@ -196,11 +196,13 @@ extension MapperViewModel {
     }
 
     func askForApp() -> AppChoice {
+        // While the key itself is being recorded there is none yet.
+        endRecordings()
         let key = currentInputKanataString(), keyCode = inputKeyCode, layer = currentLayer
         return AppChoice { [weak self] app in
             guard let self else { return }
             guard currentInputKanataString() == key, inputKeyCode == keyCode, currentLayer == layer else {
-                statusMessage = String(localized: "Another key is selected now, so nothing changed. Choose the app again.")
+                statusMessage = String(localized: "Another key or layer is selected now, so nothing changed. Choose the app again.")
                 statusIsError = true
                 return
             }

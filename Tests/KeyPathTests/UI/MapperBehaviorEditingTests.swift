@@ -603,6 +603,14 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
         vm.setInputFromKeyClick(keyCode: 3, inputLabel: "f", outputLabel: "f")
         choice.choose(app)
         XCTAssertEqual(vm.selectedAppCondition, app)
+
+        vm.limit(to: nil)
+        vm.toggleInputRecording()
+        XCTAssertTrue(vm.isRecordingInput)
+        let whileRecording = vm.askForApp()
+        XCTAssertFalse(vm.isRecordingInput)
+        whileRecording.choose(app)
+        XCTAssertEqual(vm.selectedAppCondition, app, "The same key")
     }
 
     func testARecordedCombinationSurvivesChoosingAnApp() {

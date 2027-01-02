@@ -26,7 +26,6 @@ A rule's app constraint is a single optional value that flows through several la
 |---|---|---|
 | In-memory model | `AppConditionInfo?` | `MapperActionTypes.swift` |
 | View model | `MapperViewModel.selectedAppCondition: AppConditionInfo?` | `MapperViewModel.swift` |
-| Manager | `AppConditionManager.selectedAppCondition: AppConditionInfo?` | `Mapper/AppConditionManager.swift` |
 | Persisted rule | `AppKeymap` (one app per keymap) | `AppKeyMapping.swift` |
 | Storage file | `~/.config/keypath/AppKeymaps.json` | `AppKeymapStore.swift` |
 | Kanata config | One `defalias`/`deflayer` block per app | `AppConfigGenerator` |

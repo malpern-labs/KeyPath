@@ -30,11 +30,12 @@ enum ActionConfirmationPrompts {
                 (String(localized: "Cancel"), "script-confirm-cancel-button")
             ])
             NonModalAlertPresenter.present(alert) { index in
-                promptClosed()
-                switch index {
-                case 0: request.runOnce()
-                case 1: request.alwaysAllow()
-                default: request.cancel()
+                close {
+                    switch index {
+                    case 0: request.runOnce()
+                    case 1: request.alwaysAllow()
+                    default: request.cancel()
+                    }
                 }
             }
         }
@@ -71,23 +72,25 @@ enum ActionConfirmationPrompts {
                 ])
             }
             NonModalAlertPresenter.present(alert) { index in
-                promptClosed()
-                if request.virtualKey != nil, index == 1 {
-                    request.alwaysAllow?()
-                } else if index == 0 {
-                    request.allow()
-                } else {
-                    request.deny()
+                close {
+                    if request.virtualKey != nil, index == 1 {
+                        request.alwaysAllow?()
+                    } else if index == 0 {
+                        request.allow()
+                    } else {
+                        request.deny()
+                    }
                 }
             }
         }
     }
 
-    static func promptClosed() {
+    /// Puts everything back before the answer runs, so that what it opens comes forward last.
+    static func close(then answer: () -> Void = {}) {
         isShowing = false
-        // Before the answer runs, so that what it opens comes forward last.
         goBack?()
         goBack = nil
+        answer()
     }
 
     static func present(
@@ -102,8 +105,7 @@ enum ActionConfirmationPrompts {
         }
         // Cleared when the prompt is answered.
         isShowing = true
-        goBack = overlay.returnAfterQuestion()
-        overlay.comeForwardForWindow()
+        goBack = overlay.comeForwardForQuestion()
         show()
     }
 
