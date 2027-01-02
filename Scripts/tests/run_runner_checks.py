@@ -7,7 +7,10 @@ import subprocess
 import sys
 import unittest
 
-MODULES = ("test_runner_arguments", "test_runner_summary", "test_test_deadline", "test_test_bridge", "test_bridge_cache", "test_quick_deploy", "test_poltergeist_build_slot", "test_qa_installed_app", "test_verify_keypath_relaunch", "test_publish_guides", "test_check_held_rules", "test_pre_push_check", "test_stringsdata_leftovers", "test_verify_public_release", "test_release_picture_tests", "test_render_pictures", "test_worktree_for_branch")
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+# Every test file here. A list kept by hand had left out nine of them (January 2, 2027).
+MODULES = sorted("Scripts.tests." + path.stem for path in Path(__file__).parent.glob("test_*.py"))
 
 
 def case_ids(suite):
@@ -22,7 +25,7 @@ def run_case(name):
     try:
         result = subprocess.run(
             [sys.executable, "-B", "-m", "unittest", "-v", name],
-            cwd=Path(__file__).resolve().parent, timeout=45,
+            cwd=ROOT, timeout=45,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
         )
     except subprocess.TimeoutExpired as error:
