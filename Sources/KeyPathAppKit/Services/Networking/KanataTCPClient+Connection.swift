@@ -1,7 +1,6 @@
 import Foundation
 import KeyPathCore
 import Network
-import Synchronization
 
 // MARK: - Connection Management
 
@@ -34,22 +33,11 @@ extension KanataTCPClient {
 
         connection = newConnection
 
-        // Network sometimes says nothing when a connection is cancelled as it starts, so
-        // cancelling, closing and the time limit each end the wait themselves.
         let attempt = ConnectionAttempt(newConnection)
         connecting = attempt
         defer { if connecting === attempt { connecting = nil } }
         attempt.start()
-        let limit = Task {
-            try await Task.sleep(for: .seconds(max(0, seconds)))
-            attempt.end(KeyPathError.communication(.timeout))
-        }
-        defer { limit.cancel() }
-        return try await withTaskCancellationHandler {
-            try await attempt.ready()
-        } onCancel: {
-            attempt.end(CancellationError())
-        }
+        return try await attempt.ready(within: seconds)
     }
 
     // MARK: - Send Serialization
@@ -212,66 +200,5 @@ extension KanataTCPClient {
             }
         }
         return false
-    }
-}
-
-/// One connection being made. The first to end it decides the result, and the wait for it
-/// always ends, whether or not Network reports the connection's last state.
-final class ConnectionAttempt: Sendable {
-    private enum Progress {
-        case connecting
-        case waiting(CheckedContinuation<NWConnection, Error>)
-        case ended(Result<NWConnection, Error>)
-    }
-
-    let connection: NWConnection
-    private let progress = Mutex(Progress.connecting)
-
-    init(_ connection: NWConnection) {
-        self.connection = connection
-    }
-
-    func start() {
-        connection.stateUpdateHandler = { [weak self] state in
-            AppLogger.shared.log("🔌 [TCP] Connection state changed: \(state)")
-            guard let self else { return }
-            switch state {
-            case .ready: finish(.success(connection))
-            case let .failed(error): end(KeyPathError.communication(.connectionFailed(reason: error.localizedDescription)))
-            case .cancelled: end(KeyPathError.communication(.connectionFailed(reason: "Connection cancelled")))
-            default: break
-            }
-        }
-        connection.start(queue: .global())
-    }
-
-    /// Returns once it is ready, and throws what ended it otherwise. Call it once.
-    func ready() async throws -> NWConnection {
-        try await withCheckedThrowingContinuation { continuation in
-            let result: Result<NWConnection, Error>? = progress.withLock { progress in
-                if case let .ended(result) = progress { return result }
-                progress = .waiting(continuation)
-                return nil
-            }
-            if let result { continuation.resume(with: result) }
-        }
-    }
-
-    /// Give up on it. Does nothing once it is ready, or has already ended.
-    func end(_ error: Error) {
-        if finish(.failure(error)) { connection.cancel() }
-    }
-
-    @discardableResult
-    private func finish(_ result: Result<NWConnection, Error>) -> Bool {
-        let (isFirst, waiting): (Bool, CheckedContinuation<NWConnection, Error>?) = progress.withLock { progress in
-            switch progress {
-            case .ended: return (false, nil)
-            case .connecting: progress = .ended(result); return (true, nil)
-            case let .waiting(continuation): progress = .ended(result); return (true, continuation)
-            }
-        }
-        waiting?.resume(with: result)
-        return isFirst
     }
 }

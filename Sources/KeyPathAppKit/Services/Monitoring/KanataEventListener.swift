@@ -1,7 +1,6 @@
 import Foundation
 import KeyPathCore
 import Network
-import Synchronization
 
 // MARK: - KeyPath Action URI
 
@@ -393,6 +392,8 @@ actor KanataEventListener {
     private var isAwaitingHrmTraceSubscribeAck = false
     private var isAwaitingCapsWordState = false
     private let listenerQueue = DispatchQueue(label: "com.keypath.event-listener")
+    /// The longest to wait for the engine to accept a connection or a message.
+    private let answerLimit: TimeInterval = 10
 
     /// Start listening for Kanata events
     /// - Parameters:
@@ -531,7 +532,10 @@ actor KanataEventListener {
             }
         }
 
-        try await waitForReady(connection)
+        // Fail fast while the engine is away, so that listenLoop tries again after a delay.
+        let attempt = ConnectionAttempt(connection)
+        attempt.start(queue: listenerQueue, failsWhenWaiting: true)
+        _ = try await attempt.ready(within: answerLimit)
         try Task.checkCancellation()
         activeConnection = connection
         capabilities.removeAll()
@@ -541,7 +545,7 @@ actor KanataEventListener {
         AppLogger.shared.log("🌐 [EventListener] Connected to kanata TCP server")
 
         // Bug 2 fix: monitor for post-handshake connection failures.
-        // waitForReady() nils out stateUpdateHandler after .ready, so we install a new one
+        // This replaces the handler that waited for the connection with one
         // that cancels the connection on failure, causing receiveChunk to throw.
         connection.stateUpdateHandler = { [weak connection] state in
             switch state {
@@ -604,75 +608,28 @@ actor KanataEventListener {
         }
     }
 
-    private func waitForReady(_ connection: NWConnection) async throws {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            // Network can deliver a state update that was already queued after
-            // the handler is cleared, e.g. .ready and then .failed when the
-            // engine closes a connection it refused. Resume exactly once: a
-            // second resume traps and takes the whole app down.
-            let once = ResumeOnce(continuation)
-            connection.stateUpdateHandler = { [weak connection] state in
-                switch state {
-                case .ready:
-                    connection?.stateUpdateHandler = nil
-                    once.resume(with: .success(()))
-                case let .failed(error):
-                    connection?.stateUpdateHandler = nil
-                    once.resume(with: .failure(error))
-                case let .waiting(error):
-                    // Server not reachable (e.g. Kanata restarting). Fail fast so
-                    // listenLoop can retry after a delay instead of hanging forever.
-                    connection?.stateUpdateHandler = nil
-                    connection?.cancel()
-                    once.resume(with: .failure(error))
-                case .cancelled:
-                    connection?.stateUpdateHandler = nil
-                    once.resume(with: .failure(ListenerError.connectionClosed))
-                default:
-                    break
-                }
-            }
-            connection.start(queue: listenerQueue)
-        }
-    }
-
     private func send(jsonObject: Any, over connection: NWConnection) async throws {
         let data = try JSONSerialization.data(withJSONObject: jsonObject)
         var payload = data
         payload.append(0x0A)
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            connection.send(
-                content: payload,
-                completion: .contentProcessed { error in
-                    if let error {
-                        continuation.resume(throwing: error)
-                    } else {
-                        continuation.resume()
-                    }
-                }
-            )
-        }
+        let sent = OneAnswer<Void>()
+        connection.send(content: payload, completion: .contentProcessed { error in
+            if let error { sent.give(.failure(error)) } else { sent.give(.success(())) }
+        })
+        try await sent.value(within: answerLimit)
     }
 
+    /// Waits as long as it takes: the engine may have nothing to say. Stopping ends it.
     private func receiveChunk(on connection: NWConnection) async throws -> Data? {
-        try await withCheckedThrowingContinuation { continuation in
-            connection.receive(minimumIncompleteLength: 1, maximumLength: 4096) {
-                content, _, isComplete, error in
-                if let error {
-                    continuation.resume(throwing: error)
-                    return
-                }
-                if let content {
-                    continuation.resume(returning: content)
-                    return
-                }
-                if isComplete {
-                    continuation.resume(returning: nil)
-                    return
-                }
-                continuation.resume(returning: Data())
+        let answer = OneAnswer<Data?>()
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 4096) { content, _, isComplete, error in
+            if let error {
+                answer.give(.failure(error))
+            } else {
+                answer.give(.success(content ?? (isComplete ? nil : Data())))
             }
         }
+        return try await answer.value()
     }
 
     private func handleLine(_ line: String, sessionID: Int) async {
@@ -1111,29 +1068,6 @@ actor KanataEventListener {
 
     enum ListenerError: Error {
         case connectionClosed
-    }
-}
-
-/// Resumes a continuation once and ignores any later attempt (a second resume
-/// traps). Network can report another state after the first one was handled.
-final class ResumeOnce<Value: Sendable>: Sendable {
-    private let continuation: Mutex<CheckedContinuation<Value, Error>?>
-
-    init(_ continuation: CheckedContinuation<Value, Error>) {
-        self.continuation = Mutex(continuation)
-    }
-
-    /// Returns false when the continuation was already resumed.
-    @discardableResult
-    func resume(with result: Result<Value, Error>) -> Bool {
-        let pending = continuation.withLock { continuation in
-            let pending = continuation
-            continuation = nil
-            return pending
-        }
-        guard let pending else { return false }
-        pending.resume(with: result)
-        return true
     }
 }
 

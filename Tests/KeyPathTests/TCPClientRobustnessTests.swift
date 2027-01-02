@@ -774,22 +774,63 @@ final class TCPClientRobustnessTests: XCTestCase {
         await fulfillment(of: [ended], timeout: 20)
     }
 
-    /// Nothing is ever reported for a connection that was not started.
-    func testAConnectionNetworkSaysNothingAboutStillEnds() async {
-        let attempt = ConnectionAttempt(NWConnection(host: "127.0.0.1", port: 9, using: .tcp))
+    /// Network reports nothing about a connection that was never started.
+    private static func silentConnection() -> NWConnection {
+        NWConnection(host: "127.0.0.1", port: 9, using: .tcp)
+    }
+
+    /// Runs `wait`, ends it with `end` and returns the error, or fails if it goes on waiting.
+    private func errorEnding(
+        _ wait: @escaping @Sendable () async throws -> Void,
+        by end: @escaping @Sendable (Task<Error?, Never>) async -> Void = { _ in }, line: UInt = #line
+    ) async -> Error? {
         let ended = expectation(description: "the wait ended")
-        Task {
-            do {
-                _ = try await attempt.ready()
-                XCTFail("It was never ready")
-            } catch {
-                XCTAssertTrue(error is CancellationError)
-            }
-            ended.fulfill()
+        let task = Task { () -> Error? in
+            defer { ended.fulfill() }
+            do { try await wait() } catch { return error }
+            return nil
         }
-        attempt.end(CancellationError())
-        attempt.end(KeyPathError.communication(.timeout)) // Too late to change the result.
-        await fulfillment(of: [ended], timeout: 10)
+        await end(task)
+        guard await XCTWaiter().fulfillment(of: [ended], timeout: 10) == .completed else {
+            XCTFail("It waits for Network for good", line: line)
+            return nil
+        }
+        return await task.value
+    }
+
+    func testWaitsEndWhenNetworkSaysNothing() async throws {
+        let client = try KanataTCPClient(port: portNobodyListensOn(), timeout: 30)
+        let cancelled = await errorEnding {
+            _ = try await ConnectionAttempt(Self.silentConnection()).ready(within: 30)
+        } by: {
+            $0.cancel()
+        }
+        XCTAssertTrue(cancelled is CancellationError)
+        let late = await errorEnding { _ = try await ConnectionAttempt(Self.silentConnection()).ready(within: 0.05) }
+        guard case .communication(.timeout)? = late as? KeyPathError else { return XCTFail("Not a time limit: \(String(describing: late))") }
+
+        let sending = await errorEnding {
+            _ = try await client.sendAndReceive(on: Self.silentConnection(), data: Data("{}\n".utf8))
+        } by: {
+            $0.cancel()
+        }
+        XCTAssertTrue(sending is CancellationError)
+        let sendingLate = await errorEnding {
+            _ = try await client.firstResponse(to: Data("{}\n".utf8), on: Self.silentConnection(), within: 0.05)
+        }
+        XCTAssertNotNil(sendingLate)
+    }
+
+    func testClosingEndsAConnectionNetworkSaysNothingAbout() async throws {
+        let client = try KanataTCPClient(port: portNobodyListensOn(), timeout: 30)
+        let attempt = ConnectionAttempt(Self.silentConnection())
+        await client.pretendToBeMaking(attempt)
+        let error = await errorEnding {
+            _ = try await attempt.ready(within: 30)
+        } by: {
+            _ in await client.cancelInflightAndCloseConnection()
+        }
+        XCTAssertNotNil(error)
     }
 
     func testConnectingCountsTowardsARequestsLimit() async throws {
@@ -972,5 +1013,12 @@ final class TCPClientRobustnessTests: XCTestCase {
         let result = try JSONDecoder().decode(KanataTCPClient.TcpLayerNames.self, from: data)
         XCTAssertTrue(result.names.isEmpty)
         XCTAssertNil(result.request_id)
+    }
+}
+
+private extension KanataTCPClient {
+    func pretendToBeMaking(_ attempt: ConnectionAttempt) {
+        connection = attempt.connection
+        connecting = attempt
     }
 }

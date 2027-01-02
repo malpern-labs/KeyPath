@@ -7,29 +7,23 @@ import KeyPathCore
 /// `.failed` after `.ready` for one connection; resuming the readiness
 /// continuation twice traps (seen 2026-11-11 when the engine refused the app).
 final class KanataEventListenerRefusalTests: XCTestCase {
-    func testResumeOnceResumesOnlyTheFirstTime() async throws {
-        var once: ResumeOnce<Int>?
-        let value = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Int, Error>) in
-            let guardian = ResumeOnce(continuation)
-            once = guardian
-            XCTAssertTrue(guardian.resume(with: .success(7)))
-            XCTAssertFalse(guardian.resume(with: .failure(CancellationError())), "a second resume is ignored")
-        }
+    func testOnlyTheFirstAnswerCounts() async throws {
+        let answer = OneAnswer<Int>()
+        XCTAssertTrue(answer.give(.success(7)))
+        XCTAssertFalse(answer.give(.failure(CancellationError())), "a second answer is ignored")
+        let value = try await answer.value()
         XCTAssertEqual(value, 7)
-        XCTAssertFalse(once?.resume(with: .success(8)) ?? true)
     }
 
-    func testCompetingNetworkCallbacksHaveOneCompletionWinner() async {
-        let flag = CompletionFlag()
+    func testCompetingNetworkCallbacksHaveOneWinner() async {
+        let answer = OneAnswer<Int>()
         let winners = await withTaskGroup(of: Bool.self) { group in
-            for _ in 0 ..< 32 {
-                group.addTask { flag.markCompleted() }
+            for number in 0 ..< 32 {
+                group.addTask { answer.give(.success(number)) }
             }
             return await group.reduce(0) { $0 + ($1 ? 1 : 0) }
         }
-
         XCTAssertEqual(winners, 1)
-        XCTAssertFalse(flag.markCompleted())
     }
 
     /// An engine socket that refuses every peer the way the peer check does:
