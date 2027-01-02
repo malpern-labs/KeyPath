@@ -5,7 +5,7 @@ import XCTest
 /// Input to end and the wizard was suppressed, but the splash fallback treated
 /// "runtime not yet running" as incomplete setup and never hid the splash.
 @MainActor
-final class LaunchSetupCompletionTests: XCTestCase {
+final class LaunchSetupCompletionTests: KeyPathTestCase {
     func testPendingRuntimeRecoveryCountsAsCompletedSetup() {
         XCTAssertTrue(AppDelegate.initialSetupComplete(runtimeReady: false, runtimeRecoveryPending: true, stoppedOnPurpose: false, startRefused: false))
     }

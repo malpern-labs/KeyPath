@@ -127,6 +127,7 @@ struct RuleFailureView: View {
     var onProceed: (() -> Void)?
     let onDismiss: () -> Void
     @FocusState private var dismissIsFocused: Bool
+    @Environment(\.appearsActive) private var appearsActive
 
     var body: some View {
         VStack(spacing: 12) {
@@ -165,6 +166,9 @@ struct RuleFailureView: View {
         .padding(24)
         .frame(width: 360)
         // With keyboard navigation on, Space presses the focused button, and the first one would get it.
-        .defaultFocus($dismissIsFocused, true)
+        // `defaultFocus` does nothing in this window.
+        .onChange(of: appearsActive, initial: true) {
+            if appearsActive { dismissIsFocused = true }
+        }
     }
 }
