@@ -9,6 +9,8 @@ struct SequencesModalView: View {
     let leaderInstruction: String
     let leaderGesture: String
     let configPath: String
+    /// Tests set this, so a picture does not depend on the screen of the Mac that draws it.
+    private let screenHeight: CGFloat?
     private let leaveForRule: (String) -> Void
     let onSave: (SequencesConfig) -> Void
     let onCancel: () -> Void
@@ -30,13 +32,14 @@ struct SequencesModalView: View {
 
     init(
         config: SequencesConfig, draft: SequencesConfig? = nil, leaderInstruction: String, leaderGesture: String, collections: [RuleCollection],
-        configPath: String, defaults: UserDefaults = .standard, onOpenRule: @escaping (String) -> Void,
+        configPath: String, screenHeight: CGFloat? = nil, defaults: UserDefaults = .standard, onOpenRule: @escaping (String) -> Void,
         onSave: @escaping (SequencesConfig) -> Void, onCancel: @escaping () -> Void
     ) {
         _tree = State(initialValue: LeaderTree(config: draft ?? config, saved: config, collections: collections, defaults: defaults))
         self.leaderInstruction = leaderInstruction
         self.leaderGesture = leaderGesture
         self.configPath = configPath
+        self.screenHeight = screenHeight
         leaveForRule = onOpenRule
         self.onSave = onSave
         self.onCancel = onCancel
@@ -55,7 +58,7 @@ struct SequencesModalView: View {
     var body: some View {
         // The Settings toolbar and sheet attachment take space above the
         // editor. Some remote desktops have only 340 usable points in all.
-        let height = min(574, max(204, (NSScreen.main?.visibleFrame.height ?? 710) - 136))
+        let height = min(574, max(204, (screenHeight ?? NSScreen.main?.visibleFrame.height ?? 710) - 136))
         GeometryReader { geometry in
             editor(compact: geometry.size.height < 420)
         }

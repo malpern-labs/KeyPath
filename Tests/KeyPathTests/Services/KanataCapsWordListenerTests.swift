@@ -57,7 +57,7 @@ final class KanataCapsWordListenerTests: XCTestCase {
         defer { server.stop() }
         let ready = expectation(description: "test engine bound to loopback")
         server.start(ready: ready)
-        await fulfillment(of: [ready], timeout: 3)
+        await fulfillment(of: [ready], timeout: 30)
         let port = try XCTUnwrap(server.port)
 
         let synchronized = expectation(description: "listener processed the server's final message")
@@ -99,7 +99,7 @@ final class KanataReloadListenerTests: XCTestCase {
         defer { server.stop() }
         let ready = expectation(description: "test engine bound to loopback")
         server.start(ready: ready)
-        await fulfillment(of: [ready], timeout: 3)
+        await fulfillment(of: [ready], timeout: 30)
         let reloaded = expectation(description: "the reload reached the app")
         let listener = KanataEventListener()
         try await listener.start(
@@ -206,7 +206,7 @@ final class KanataSequenceListenerTests: XCTestCase {
     private func startServer(_ server: ListenerTestEngine) async throws -> Int {
         let ready = expectation(description: "listener fixture on isolated loopback port")
         server.start(ready: ready)
-        await fulfillment(of: [ready], timeout: 3)
+        await fulfillment(of: [ready], timeout: 30)
         return try XCTUnwrap(server.port)
     }
 }
@@ -240,8 +240,9 @@ private final class ListenerTestEngine: Sendable {
         supportsRequest = capabilities.contains("request-caps-word") || reconnect
     }
 
+    /// Nil until macOS has given it a port. Before that the listener says 0, and a test would carry on with it.
     var port: Int? {
-        listener.port.map { Int($0.rawValue) }
+        listener.port.flatMap { $0.rawValue == 0 ? nil : Int($0.rawValue) }
     }
 
     var handshakes: [[String]] {

@@ -106,7 +106,11 @@ step_type() {
     # Taps of Q, E, W; J held with L; then the / . M keys with pauses between.
     for seq in d24,w30,u24,w300,d25,w30,u25,w300,d26,w30,u26 d38,w30,d32,w150,u32,w40,u38 d42,w30,u42,w400,d43,w30,u43,w300,d46,w30,u46; do
         n=$((n + 1)); raw="$dir/.keys-$n"
-        bash "$rig/capture-key-sequence.sh" "$(lease)" "$seq" >"$raw" 2>&1 || { tail -3 "$raw"; die "sending keys"; }
+        # Parallels sometimes refuses a key. That says nothing about KeyPath, so start that sequence again, once.
+        bash "$rig/capture-key-sequence.sh" "$(lease)" "$seq" >"$raw" 2>&1 \
+            || { say "the lab could not send the keys; once more"; tail -1 "$raw"
+                 bash "$rig/capture-key-sequence.sh" "$(lease)" "$seq" >"$raw" 2>&1; } \
+            || { tail -3 "$raw"; die "sending keys"; }
         # Times and window numbers differ each run; the keys must not.
         { echo "sequence $n"; grep -E '^(down|up|flags)' "$raw" | awk '{print $1,$2,$3}'; } >>"$dir/typed-$label.txt"
     done
