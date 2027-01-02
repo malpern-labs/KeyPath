@@ -92,6 +92,13 @@ final class LauncherSessionTests: XCTestCase {
         XCTAssertEqual(apps.changes, ["forward"])
     }
 
+    func testAScriptGivesTheFrontBack() throws {
+        let (overlay, apps) = try launcher(showing: false)
+        overlay.handleLauncherLayerTransition(normalizedLayer: "launcher")
+        overlay.noteLauncherActionDispatched(opensSomething: false)
+        XCTAssertEqual(apps.changes, ["forward", "back to Safari"])
+    }
+
     /// The engine and KeyPath both report the layer, so the same one can arrive again.
     func testAnEndedLauncherDoesNotStartAgainUntilItsLayerIsLeft() throws {
         let (overlay, apps) = try launcher(showing: false)
@@ -174,13 +181,14 @@ final class LauncherSessionTests: XCTestCase {
             overlay.handleLauncherLayerTransition(normalizedLayer: "launcher")
             var asked = 0
             ActionConfirmationPrompts.present(onBusy: { XCTFail("Nothing else is asking.") }, over: overlay) { asked += 1 }
-            ActionConfirmationPrompts.promptClosed()
             overlay.handleLauncherLayerTransition(normalizedLayer: "base")
             XCTAssertEqual(asked, 1)
             XCTAssertFalse(overlay.isVisible)
             XCTAssertEqual(apps.changes, ["forward", "forward"])
             XCTAssertEqual(apps.inFront, "KeyPath")
             XCTAssertFalse(apps.isHidden)
+            ActionConfirmationPrompts.promptClosed()
+            XCTAssertEqual(apps.inFront, "Safari", "Typing goes where it did before")
         }
     }
 
@@ -191,7 +199,7 @@ final class LauncherSessionTests: XCTestCase {
         overlay.handleLauncherLayerTransition(normalizedLayer: "base")
         XCTAssertTrue(apps.isHidden)
         ActionConfirmationPrompts.present(onBusy: {}, over: overlay) {}
-        ActionConfirmationPrompts.promptClosed()
+        defer { ActionConfirmationPrompts.promptClosed() }
         XCTAssertFalse(apps.isHidden)
         XCTAssertEqual(apps.inFront, "KeyPath")
         XCTAssertFalse(overlay.isVisible)

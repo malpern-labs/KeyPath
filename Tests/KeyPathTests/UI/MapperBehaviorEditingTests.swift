@@ -590,6 +590,21 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
         }
     }
 
+    /// The app was chosen for F, and the rule was then limited on whichever key was selected by then.
+    func testAnAppIsOnlyChosenForTheKeyItWasAskedFor() {
+        let vm = mapper()
+        let app = AppConditionInfo(bundleIdentifier: "com.apple.Safari", displayName: "Safari", icon: NSImage())
+        vm.setInputFromKeyClick(keyCode: 3, inputLabel: "f", outputLabel: "f")
+        let choice = vm.askForApp()
+        vm.setInputFromKeyClick(keyCode: 5, inputLabel: "g", outputLabel: "g")
+        choice.choose(app)
+        XCTAssertNil(vm.selectedAppCondition)
+        XCTAssertTrue(vm.statusIsError)
+        vm.setInputFromKeyClick(keyCode: 3, inputLabel: "f", outputLabel: "f")
+        choice.choose(app)
+        XCTAssertEqual(vm.selectedAppCondition, app)
+    }
+
     func testARecordedCombinationSurvivesChoosingAnApp() {
         let vm = mapper()
         vm.inputSequence = KeySequence(keys: [KeyPress(baseKey: "k", modifiers: .command, keyCode: 40)], captureMode: .single)

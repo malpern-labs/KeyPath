@@ -182,6 +182,12 @@ public final class ActionDispatcher {
         AppLogger.shared.log("🎬 [ActionDispatcher] Dispatching \(uri.action) from \(origin)")
 
         if origin == .externalURL {
+            // KeyPath is asking about this key's press. Its release belongs to that answer: refused, it
+            // left the key down once the press was allowed.
+            if Self.releasedVirtualKey(uri) != nil, let asking = askedVirtualKeys.first(where: { $0.value.name == uri.target })?.key {
+                askedVirtualKeys[asking]?.release = uri
+                return .success
+            }
             switch ExternalActionPolicy.decision(for: uri, allowsVirtualKeys: linkGrants.allowsVirtualKeys) {
             case .allow:
                 break
@@ -199,17 +205,29 @@ public final class ActionDispatcher {
                         NSLocalizedDescriptionKey: message
                     ]))
                 }
+                let asking = UUID()
+                askedVirtualKeys[asking] = (name, nil)
+                let run = { [weak self] in
+                    guard let self else { return }
+                    _ = route(uri)
+                    if let release = askedVirtualKeys.removeValue(forKey: asking)?.release {
+                        _ = route(release)
+                    }
+                }
                 ask(ExternalActionConfirmation(
                     virtualKey: name,
-                    allow: { [weak self] in _ = self?.route(uri) },
+                    allow: run,
                     alwaysAllow: { [weak self] in
                         guard let self else { return }
                         if !linkGrants.setAllowsVirtualKeys(true) {
                             onError?(String(localized: "KeyPath couldn't save “Always Allow”. It will ask again next time."))
                         }
-                        _ = route(uri)
+                        run()
                     },
-                    deny: { AppLogger.shared.log("🛡️ [ActionDispatcher] User denied \(uri.action) from another app") }
+                    deny: { [weak self] in
+                        self?.askedVirtualKeys[asking] = nil
+                        AppLogger.shared.log("🛡️ [ActionDispatcher] User denied \(uri.action) from another app")
+                    }
                 ))
                 return .success
             case .confirmAction:
@@ -229,6 +247,15 @@ public final class ActionDispatcher {
             }
         }
         return route(uri)
+    }
+
+    /// The virtual keys KeyPath is asking about, and the release that came meanwhile. One is enough.
+    private var askedVirtualKeys: [UUID: (name: String, release: KeyPathActionURI?)] = [:]
+
+    private static func releasedVirtualKey(_ uri: KeyPathActionURI) -> String? {
+        guard ["fakekey", "vkey"].contains(uri.action), uri.pathComponents.count > 1,
+              uri.pathComponents[1].lowercased() == "release" else { return nil }
+        return uri.target
     }
 
     private func route(_ uri: KeyPathActionURI) -> ActionDispatchResult {
@@ -988,7 +1015,7 @@ public final class ActionDispatcher {
         // Scripts run side by side. Cancelling a task here would kill its script.
         scriptTask = Task { [weak self] in
             guard let self, !Task.isCancelled, scriptRemainsExecutable(at: path, expectedDigest: expectedDigest) else { return }
-            launcherKeyboard().noteLauncherActionDispatched()
+            launcherKeyboard().noteLauncherActionDispatched(opensSomething: false)
             do {
                 if let executor = scriptExecutor {
                     try await executor(path)

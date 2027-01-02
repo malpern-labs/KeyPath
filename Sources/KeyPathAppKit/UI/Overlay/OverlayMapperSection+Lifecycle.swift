@@ -264,15 +264,10 @@ extension OverlayMapperSection {
             )
         }
 
-        return withScriptPermission.sheet(isPresented: $showingAppPickerSheet) {
-            let vm = viewModel
+        return withScriptPermission.sheet(item: $appChoice) { choice in
             AppConditionPickerSheet(
-                onSelect: { condition in
-                    vm.limit(to: condition)
-                },
-                onBrowse: {
-                    pickAppForCondition()
-                }
+                onSelect: choice.choose,
+                onBrowse: { browse(for: choice) }
             )
         }
     }

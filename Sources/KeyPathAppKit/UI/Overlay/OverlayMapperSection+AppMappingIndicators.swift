@@ -228,8 +228,9 @@ extension OverlayMapperSection {
         let isSelected = viewModel.selectedAppCondition != nil
         return Button {
             isAppConditionPickerOpen = false
+            let choice = viewModel.askForApp()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                showingAppPickerSheet = true
+                appChoice = choice
             }
         } label: {
             HStack(spacing: 10) {
@@ -305,7 +306,7 @@ extension OverlayMapperSection {
     }
 
     /// Open file picker for app condition
-    func pickAppForCondition() {
+    func browse(for choice: MapperViewModel.AppChoice) {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.application]
         panel.directoryURL = URL(fileURLWithPath: "/Applications")
@@ -314,14 +315,13 @@ extension OverlayMapperSection {
         panel.allowsMultipleSelection = false
         panel.message = String(localized: "Choose an app for this rule to apply only when it's active")
 
-        let vm = viewModel
         panel.begin { response in
             guard response == .OK, let url = panel.url else { return }
             let displayName = url.deletingPathExtension().lastPathComponent
             let icon = NSWorkspace.shared.icon(forFile: url.path)
             let bundleId = Bundle(url: url)?.bundleIdentifier ?? url.lastPathComponent
             DispatchQueue.main.async {
-                vm.limit(to: AppConditionInfo(bundleIdentifier: bundleId, displayName: displayName, icon: icon))
+                choice.choose(AppConditionInfo(bundleIdentifier: bundleId, displayName: displayName, icon: icon))
             }
         }
     }

@@ -6623,6 +6623,9 @@
         }
       }
     },
+    "Another key is selected now, so nothing changed. Choose the app again." : {
+
+    },
     "Another rule" : {
       "localizations" : {
         "ja" : {
@@ -34934,6 +34937,7 @@
       }
     },
     "Select an application for this rule's condition" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {

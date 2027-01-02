@@ -13,7 +13,10 @@ Versioning once public release tags are established.
 - **KeyPath keeps working while an AppleScript runs.** It could not respond until the script ended. Closing setup no longer waits for
   Finder either.
 - **Virtual keys are sent in order.** A link that released a key could cancel the one that pressed it, or arrive
-  before it, and leave the key down.
+  before it, and leave the key down. So could one that came while KeyPath was asking about the press.
+- **Typing goes back to your app after a script.** Running one from the launcher, or answering KeyPath's question about a
+  script or a link, left KeyPath in front.
+- **"Only in" an app applies to the key you chose it for.** It could land on another key you had selected meanwhile.
 - **You can always quit for an update.** If KeyPath couldn't put your keyboard back to normal first, it stayed open. It now
   says what may stay changed and offers Quit Anyway.
 - **KeyPath no longer cancels a restart or log-out** when an update is waiting and it couldn't put your keyboard back to normal.

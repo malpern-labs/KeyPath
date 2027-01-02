@@ -11,6 +11,7 @@ import KeyPathCore
 @MainActor
 enum ActionConfirmationPrompts {
     private static var isShowing = false
+    private static var goBack: (@MainActor () -> Void)?
 
     static func confirmScript(_ request: ScriptConfirmation) {
         present(onBusy: request.cancel) {
@@ -84,6 +85,9 @@ enum ActionConfirmationPrompts {
 
     static func promptClosed() {
         isShowing = false
+        // Before the answer runs, so that what it opens comes forward last.
+        goBack?()
+        goBack = nil
     }
 
     static func present(
@@ -98,6 +102,7 @@ enum ActionConfirmationPrompts {
         }
         // Cleared when the prompt is answered.
         isShowing = true
+        goBack = overlay.returnAfterQuestion()
         overlay.comeForwardForWindow()
         show()
     }

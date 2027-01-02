@@ -30,7 +30,7 @@ struct OverlayMapperSection: View {
     @State var isSystemActionPickerOpen = false
     @State var isAppConditionPickerOpen = false
     @State var showTapCountPicker = false
-    @State var showingAppPickerSheet = false
+    @State var appChoice: MapperViewModel.AppChoice?
     @State var showingResetDialog = false
     @State var pendingHoldLayerRemap: RuleCollectionsManager.HoldLayerRemap?
     // Output-type picker navigation (page + selectedLayerOutput) lives on

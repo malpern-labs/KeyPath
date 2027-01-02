@@ -134,17 +134,12 @@ class MapperViewModel {
     /// Selected device condition (nil = all keyboards)
     var selectedDeviceCondition: DeviceConditionInfo?
 
-    // MARK: - App Condition (Delegated to AppConditionManager)
+    // MARK: - App Condition
 
-    /// Manager for app condition (precondition) selection
-    var appConditionManager = AppConditionManager()
-
-    /// Legacy accessor for selectedAppCondition
+    /// The app a rule is for (nil = every app)
     var selectedAppCondition: AppConditionInfo? {
-        get { appConditionManager.selectedAppCondition }
-        set {
-            appConditionManager.selectedAppCondition = newValue
-            if newValue != nil {
+        didSet {
+            if selectedAppCondition != nil {
                 clearShiftedOutput()
                 if tryIt != nil { dismissStatus() }
             }
