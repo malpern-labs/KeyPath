@@ -49,7 +49,7 @@ final class ActionDispatcherInterruptionTests: XCTestCase {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let slow = folder.appendingPathComponent("slow.applescript")
-        try Data("delay 5\n".utf8).write(to: slow)
+        try Data("delay 30\n".utf8).write(to: slow)
         let failing = folder.appendingPathComponent("failing.applescript")
         try Data("error \"Nope\" number 42\n".utf8).write(to: failing)
 
@@ -70,16 +70,6 @@ final class ActionDispatcherInterruptionTests: XCTestCase {
         XCTAssertTrue(errors.first?.hasSuffix(": Nope") ?? false, errors.first ?? "")
         first.cancel()
         await watcher.value
-    }
-
-    /// Copied from osascript.
-    func testAppleScriptErrorsAreShownWithoutTheirPosition() {
-        let error = ActionDispatcher.appleScriptError(in:)
-        XCTAssertEqual(error("/a b/e.applescript:14:20: execution error: Nope (42)\n"), "Nope")
-        XCTAssertEqual(error("s.applescript:19:20: script error: Expected expression, etc. but found end of line. (-2741)\n"),
-                       "Expected expression, etc. but found end of line.")
-        XCTAssertEqual(error("a line it logged\nc.applescript:0:17: execution error: User canceled. (-128)\n"), "User canceled.")
-        XCTAssertNil(error(""))
     }
 
     /// A release that overtakes or cancels its press leaves the key down.

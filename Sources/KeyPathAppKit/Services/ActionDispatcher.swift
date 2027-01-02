@@ -666,7 +666,7 @@ public final class ActionDispatcher {
             end tell
             """
             Task {
-                do { try await runAppleScript(["-e", script]) } catch {
+                do { try await AppleScriptRunner.run(source: script) } catch {
                     AppLogger.shared.log("⚠️ [ActionDispatcher] AppleScript error: \(error.localizedDescription)")
                 }
             }
@@ -993,7 +993,13 @@ public final class ActionDispatcher {
                 if let executor = scriptExecutor {
                     try await executor(path)
                 } else if isAppleScriptFile {
-                    try await runAppleScript([path])
+                    do {
+                        try await AppleScriptRunner.run(file: path)
+                    } catch let failure as AppleScriptRunner.Failure where failure.message == nil {
+                        throw NSError(domain: "AppleScript", code: 1, userInfo: [
+                            NSLocalizedDescriptionKey: String(localized: "AppleScript execution failed")
+                        ])
+                    }
                 } else if isInterpretedScript {
                     try await executeInterpretedScript(at: path)
                 } else {
@@ -1008,31 +1014,6 @@ public final class ActionDispatcher {
                 onError?(String(localized: "Script execution failed: \(error.localizedDescription)"))
             }
         }
-    }
-
-    /// Run AppleScript in a process of its own. `NSAppleScript` works only on the main thread, so KeyPath
-    /// could not respond, or start another script, until the script ended.
-    private func runAppleScript(_ arguments: [String]) async throws {
-        // Long, because a script may be waiting for an answer in its own window.
-        let result = try await SubprocessRunner.shared.run(
-            KeyPathConstants.System.osascript, args: arguments, timeout: 60 * 60
-        )
-        if result.exitCode != 0 {
-            throw NSError(domain: "AppleScript", code: 1, userInfo: [
-                NSLocalizedDescriptionKey: Self.appleScriptError(in: result.stderr)
-                    ?? String(localized: "AppleScript execution failed")
-            ])
-        }
-    }
-
-    /// What went wrong, without the file, position and number that `osascript` puts around it.
-    /// It comes last, after anything the script logged.
-    static func appleScriptError(in stderr: String) -> String? {
-        guard let line = stderr.split(whereSeparator: \.isNewline).last else { return nil }
-        let message = line
-            .replacing(#/^.*?:\d+(:\d+)?: (execution|script|syntax) error: /#, with: "")
-            .replacing(#/ \(-?\d+\)$/#, with: "")
-        return message.isEmpty ? nil : String(message)
     }
 
     /// Execute a shell script or executable
