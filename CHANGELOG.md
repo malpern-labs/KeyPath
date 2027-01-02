@@ -14,8 +14,8 @@ Versioning once public release tags are established.
   Finder either.
 - **Virtual keys are sent in order.** A link that released a key could cancel the one that pressed it, or arrive
   before it, and leave the key down. So could one that came while KeyPath was asking about the press.
-- **Typing stays in your app.** Running a script from the launcher, or answering KeyPath's question about a script or a
-  link, left KeyPath in front. The question now opens over your app without taking the keyboard.
+- **Typing stays in your app.** Running a script from the launcher, or answering KeyPath's question about a script, left
+  KeyPath in front. The question now opens over your app without taking the keyboard, so you answer it with a click.
 - **Quitting while a pack asks a question puts your other packs back.** The ones it replaced stayed off.
 - **Questions about other rules no longer need Settings.** "Other rules use this" and "other rules are needed" now appear
   in a window of their own, over whatever you were doing.

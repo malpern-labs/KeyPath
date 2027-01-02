@@ -4,7 +4,7 @@ import KeyPathCore
 /// The prompts KeyPath shows before running a script for the first time, or
 /// before a link from another app performs a guarded action.
 ///
-/// A prompt never blocks: it is a window (NonModalAlertPresenter), not a modal
+/// A prompt never blocks: it is a window (FloatingQuestion), not a modal
 /// run loop, so the engine's event reader and every other main-actor task keep
 /// running while the user decides. One prompt shows at a time; a request that
 /// arrives while one is open is cancelled.
@@ -14,21 +14,20 @@ enum ActionConfirmationPrompts {
 
     static func confirmScript(_ request: ScriptConfirmation) {
         present(onBusy: request.cancel) {
-            let alert = NSAlert()
-            alert.alertStyle = .warning
-            alert.messageText = String(localized: "Run this script?")
-            alert.informativeText = String(localized: """
-            \(request.path)
+            FloatingQuestion.show(
+                title: String(localized: "Run this script?"),
+                message: String(localized: """
+                \(request.path)
 
-            Scripts can run any command, and read or change your files. Run it only if you trust it. \
-            "Always Allow" remembers this script; if it changes, KeyPath asks again.
-            """)
-            addButtons(to: alert, [
-                (String(localized: "Run Once"), "script-confirm-run-once-button"),
-                (String(localized: "Always Allow"), "script-confirm-always-allow-button"),
-                (String(localized: "Cancel"), "script-confirm-cancel-button")
-            ])
-            NonModalAlertPresenter.present(alert, overOtherApps: true) { index in
+                Scripts can run any command, and read or change your files. Run it only if you trust it. \
+                "Always Allow" remembers this script; if it changes, KeyPath asks again.
+                """),
+                choices: [
+                    .init(title: String(localized: "Run Once"), identifier: "script-confirm-run-once-button"),
+                    .init(title: String(localized: "Always Allow"), identifier: "script-confirm-always-allow-button"),
+                    .init(title: String(localized: "Cancel"), identifier: "script-confirm-cancel-button")
+                ]
+            ) { index in
                 promptClosed()
                 switch index {
                 case 0: request.runOnce()
@@ -41,42 +40,44 @@ enum ActionConfirmationPrompts {
 
     static func confirmExternalAction(_ request: ExternalActionConfirmation) {
         present(onBusy: request.deny) {
-            let alert = NSAlert()
-            alert.alertStyle = .warning
             if let virtualKey = request.virtualKey {
-                alert.messageText = String(localized: "Allow another app to press the virtual key “\(virtualKey)”?")
-                alert.informativeText = String(localized: """
-                A keypath:// link from another app asked for this. A virtual key does whatever your config binds to it, \
-                which can include running a script. Links can come from web pages and documents, so allow this only if \
-                you started it, for example from Raycast or Hammerspoon. "Always Allow" lets links from other apps press \
-                virtual keys without asking; you can turn that off in Settings.
-                """)
-                addButtons(to: alert, [
-                    (String(localized: "Allow"), "link-confirm-allow-button"),
-                    (String(localized: "Always Allow"), "link-confirm-always-allow-button"),
-                    (String(localized: "Don't Allow"), "link-confirm-deny-button")
-                ])
+                FloatingQuestion.show(
+                    title: String(localized: "Allow another app to press the virtual key “\(virtualKey)”?"),
+                    message: String(localized: """
+                    A keypath:// link from another app asked for this. A virtual key does whatever your config binds to it, \
+                    which can include running a script. Links can come from web pages and documents, so allow this only if \
+                    you started it, for example from Raycast or Hammerspoon. "Always Allow" lets links from other apps press \
+                    virtual keys without asking; you can turn that off in Settings.
+                    """),
+                    choices: [
+                        .init(title: String(localized: "Allow"), identifier: "link-confirm-allow-button"),
+                        .init(title: String(localized: "Always Allow"), identifier: "link-confirm-always-allow-button"),
+                        .init(title: String(localized: "Don't Allow"), identifier: "link-confirm-deny-button")
+                    ]
+                ) { index in
+                    promptClosed()
+                    switch index {
+                    case 0: request.allow()
+                    case 1: request.alwaysAllow?()
+                    default: request.deny()
+                    }
+                }
             } else {
-                alert.messageText = String(localized: "Allow this KeyPath action?")
-                alert.informativeText = String(localized: """
-                Another app asked KeyPath to perform this action. Links can come from web pages and documents. \
-                Continue only if you recognize the request.
+                FloatingQuestion.show(
+                    title: String(localized: "Allow this KeyPath action?"),
+                    message: String(localized: """
+                    Another app asked KeyPath to perform this action. Links can come from web pages and documents. \
+                    Continue only if you recognize the request.
 
-                \(request.actionDescription ?? "KeyPath action")
-                """)
-                addButtons(to: alert, [
-                    (String(localized: "Allow Once"), "link-action-confirm-allow-button"),
-                    (String(localized: "Don't Allow"), "link-action-confirm-deny-button")
-                ])
-            }
-            NonModalAlertPresenter.present(alert, overOtherApps: true) { index in
-                promptClosed()
-                if request.virtualKey != nil, index == 1 {
-                    request.alwaysAllow?()
-                } else if index == 0 {
-                    request.allow()
-                } else {
-                    request.deny()
+                    \(request.actionDescription ?? "KeyPath action")
+                    """),
+                    choices: [
+                        .init(title: String(localized: "Allow Once"), identifier: "link-action-confirm-allow-button"),
+                        .init(title: String(localized: "Don't Allow"), identifier: "link-action-confirm-deny-button")
+                    ]
+                ) { index in
+                    promptClosed()
+                    if index == 0 { request.allow() } else { request.deny() }
                 }
             }
         }
@@ -98,12 +99,5 @@ enum ActionConfirmationPrompts {
         // Cleared when the prompt is answered.
         isShowing = true
         show()
-    }
-
-    private static func addButtons(to alert: NSAlert, _ buttons: [(String, String)]) {
-        for (title, identifier) in buttons {
-            alert.addButton(withTitle: title).setAccessibilityIdentifier(identifier)
-        }
-        alert.buttons.last?.keyEquivalent = "\u{1b}"
     }
 }
