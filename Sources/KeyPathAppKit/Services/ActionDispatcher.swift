@@ -665,7 +665,11 @@ public final class ActionDispatcher {
                 end tell
             end tell
             """
-            runAppleScript(script)
+            Task {
+                do { try await runAppleScript(["-e", script]) } catch {
+                    AppLogger.shared.log("⚠️ [ActionDispatcher] AppleScript error: \(error.localizedDescription)")
+                }
+            }
             return .success
 
         case "launchpad":
@@ -989,7 +993,7 @@ public final class ActionDispatcher {
                 if let executor = scriptExecutor {
                     try await executor(path)
                 } else if isAppleScriptFile {
-                    try await executeAppleScript(at: path)
+                    try await runAppleScript([path])
                 } else if isInterpretedScript {
                     try await executeInterpretedScript(at: path)
                 } else {
@@ -1006,45 +1010,29 @@ public final class ActionDispatcher {
         }
     }
 
-    /// Execute an AppleScript file
-    private func executeAppleScript(at path: String) async throws {
-        let url = URL(fileURLWithPath: path)
-
-        // Try compiled script first (.scpt)
-        if path.hasSuffix(".scpt") {
-            var errorInfo: NSDictionary?
-            if let script = NSAppleScript(contentsOf: url, error: &errorInfo) {
-                var executeError: NSDictionary?
-                script.executeAndReturnError(&executeError)
-                if let error = executeError {
-                    throw NSError(domain: "AppleScript", code: 1, userInfo: [
-                        NSLocalizedDescriptionKey: error["NSAppleScriptErrorMessage"] as? String ?? String(localized: "AppleScript execution failed")
-                    ])
-                }
-                return
-            }
-            if let error = errorInfo {
-                throw NSError(domain: "AppleScript", code: 2, userInfo: [
-                    NSLocalizedDescriptionKey: error["NSAppleScriptErrorMessage"] as? String ?? String(localized: "Failed to load AppleScript")
-                ])
-            }
-        }
-
-        // Text-based AppleScript (.applescript)
-        let scriptSource = try String(contentsOfFile: path, encoding: .utf8)
-        var errorInfo: NSDictionary?
-        if let script = NSAppleScript(source: scriptSource) {
-            script.executeAndReturnError(&errorInfo)
-            if let error = errorInfo {
-                throw NSError(domain: "AppleScript", code: 3, userInfo: [
-                    NSLocalizedDescriptionKey: error["NSAppleScriptErrorMessage"] as? String ?? String(localized: "AppleScript execution failed")
-                ])
-            }
-        } else {
-            throw NSError(domain: "AppleScript", code: 4, userInfo: [
-                NSLocalizedDescriptionKey: String(localized: "Failed to create AppleScript from source")
+    /// Run AppleScript in a process of its own. `NSAppleScript` works only on the main thread, so KeyPath
+    /// could not respond, or start another script, until the script ended.
+    private func runAppleScript(_ arguments: [String]) async throws {
+        // Long, because a script may be waiting for an answer in its own window.
+        let result = try await SubprocessRunner.shared.run(
+            KeyPathConstants.System.osascript, args: arguments, timeout: 60 * 60
+        )
+        if result.exitCode != 0 {
+            throw NSError(domain: "AppleScript", code: 1, userInfo: [
+                NSLocalizedDescriptionKey: Self.appleScriptError(in: result.stderr)
+                    ?? String(localized: "AppleScript execution failed")
             ])
         }
+    }
+
+    /// What went wrong, without the file, position and number that `osascript` puts around it.
+    /// It comes last, after anything the script logged.
+    static func appleScriptError(in stderr: String) -> String? {
+        guard let line = stderr.split(whereSeparator: \.isNewline).last else { return nil }
+        let message = line
+            .replacing(#/^.*?:\d+(:\d+)?: (execution|script|syntax) error: /#, with: "")
+            .replacing(#/ \(-?\d+\)$/#, with: "")
+        return message.isEmpty ? nil : String(message)
     }
 
     /// Execute a shell script or executable
@@ -1110,21 +1098,6 @@ public final class ActionDispatcher {
         if let keyUp = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: false) {
             keyUp.flags = modifiers
             keyUp.post(tap: .cghidEventTap)
-        }
-    }
-
-    /// Run an AppleScript
-    private func runAppleScript(_ script: String) {
-        Task.detached {
-            var error: NSDictionary?
-            if let scriptObject = NSAppleScript(source: script) {
-                scriptObject.executeAndReturnError(&error)
-                if let error {
-                    await MainActor.run {
-                        AppLogger.shared.log("⚠️ [ActionDispatcher] AppleScript error: \(error)")
-                    }
-                }
-            }
         }
     }
 

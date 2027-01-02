@@ -38,6 +38,50 @@ final class ActionDispatcherInterruptionTests: XCTestCase {
         XCTAssertEqual(finished[scripts[0]], true, "The second cut off the first")
     }
 
+    /// An AppleScript ran on the main thread, so nothing else in KeyPath moved until it ended.
+    func testAnAppleScriptDoesNotHoldUpKeyPath() async throws {
+        let suite = "ActionDispatcherInterruptionTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let security = ScriptSecurityService(defaults: defaults, approvals: InMemoryScriptApprovalStore())
+        security.isScriptExecutionEnabled = true
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("applescript-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let slow = folder.appendingPathComponent("slow.applescript")
+        try Data("delay 5\n".utf8).write(to: slow)
+        let failing = folder.appendingPathComponent("failing.applescript")
+        try Data("error \"Nope\" number 42\n".utf8).write(to: failing)
+
+        let keyboard = LiveKeyboardOverlayController(defaults: defaults)
+        let dispatcher = ActionDispatcher(scriptSecurityService: security, launcherKeyboard: { keyboard })
+        dispatcher.onScriptConfirmationNeeded = { $0.runOnce() }
+        var errors: [String] = []
+        dispatcher.onError = { errors.append($0) }
+
+        _ = try dispatcher.dispatch(XCTUnwrap(KeyPathActionURI(string: "script:" + slow.path)))
+        let first = try XCTUnwrap(dispatcher.scriptTask)
+        var slowEnded = false
+        let watcher = Task { await first.value; slowEnded = true }
+        _ = try dispatcher.dispatch(XCTUnwrap(KeyPathActionURI(string: "script:" + failing.path)))
+        await dispatcher.scriptTask?.value
+        XCTAssertFalse(slowEnded, "The second script waited for the first")
+        XCTAssertEqual(errors.count, 1)
+        XCTAssertTrue(errors.first?.hasSuffix(": Nope") ?? false, errors.first ?? "")
+        first.cancel()
+        await watcher.value
+    }
+
+    /// Copied from osascript.
+    func testAppleScriptErrorsAreShownWithoutTheirPosition() {
+        let error = ActionDispatcher.appleScriptError(in:)
+        XCTAssertEqual(error("/a b/e.applescript:14:20: execution error: Nope (42)\n"), "Nope")
+        XCTAssertEqual(error("s.applescript:19:20: script error: Expected expression, etc. but found end of line. (-2741)\n"),
+                       "Expected expression, etc. but found end of line.")
+        XCTAssertEqual(error("a line it logged\nc.applescript:0:17: execution error: User canceled. (-128)\n"), "User canceled.")
+        XCTAssertNil(error(""))
+    }
+
     /// A release that overtakes or cancels its press leaves the key down.
     func testVirtualKeysAreAllSentInOrder() async throws {
         let gate = Gate()

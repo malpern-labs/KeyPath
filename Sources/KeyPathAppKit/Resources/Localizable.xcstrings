@@ -16022,6 +16022,7 @@
       }
     },
     "Failed to create AppleScript from source" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -16181,6 +16182,7 @@
       }
     },
     "Failed to load AppleScript" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
