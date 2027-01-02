@@ -170,7 +170,8 @@ final class ScriptApprovalLifecycleTests: XCTestCase {
         let security = ScriptSecurityService(defaults: defaults, approvals: InMemoryScriptApprovalStore())
         security.isScriptExecutionEnabled = true
         let executed = Executed()
-        let dispatcher = ActionDispatcher(scriptSecurityService: security, scriptExecutor: { executed.paths.append($0) })
+        let keyboard = LiveKeyboardOverlayController(defaults: defaults)
+        let dispatcher = ActionDispatcher(scriptSecurityService: security, scriptExecutor: { executed.paths.append($0) }, launcherKeyboard: { keyboard })
         try await body(dispatcher, security, script.path, executed)
     }
 }
