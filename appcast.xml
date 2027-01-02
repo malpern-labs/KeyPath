@@ -20,6 +20,58 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         -->
         <!-- Releases go here (newest first) -->
         <item>
+            <title>1.8.2</title>
+            <pubDate>Sat, 02 Jan 2027 10:52:17 -0800</pubDate>
+            <link>https://keypath-app.com</link>
+            <sparkle:fullReleaseNotesLink>https://github.com/malpern-labs/KeyPath/releases/tag/v1.8.2</sparkle:fullReleaseNotesLink>
+            <sparkle:phasedRolloutInterval>86400</sparkle:phasedRolloutInterval>
+            <sparkle:version>23</sparkle:version>
+            <sparkle:shortVersionString>1.8.2</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
+            <description><![CDATA[<style>
+    :root { color-scheme: light dark; }
+    body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; font-size: 13px; line-height: 1.6; padding: 8px; }
+    h2 { font-size: 18px; margin: 0 0 8px; }
+    h3 { font-size: 13px; margin: 14px 0 2px; }
+    p { margin: 6px 0; }
+</style>
+
+<h2>KeyPath 1.8.2</h2>
+<p>What you start now finishes, or leaves things as they were.</p>
+
+<h3>Remapping comes back after a crash</h3>
+<p>If the part of KeyPath that remaps your keys crashes, it starts again by itself. It used to ask you to reopen KeyPath.</p>
+
+<h3>Setup stays closed when you don’t need it</h3>
+<p>Opening KeyPath while remapping restarts could show setup for a moment. Closing setup with Escape could also cancel the start it had asked for.</p>
+
+<h3>KeyPath says why remapping can’t start</h3>
+<p>If there is a problem with your rules, or Caps Lock can’t be put back to normal, Settings opens at Status and says what to do. Setup used to open, and it couldn’t help.</p>
+
+<h3>Quit Anyway</h3>
+<p>If KeyPath can’t put your keyboard back to normal before an update, you can now quit anyway. It tells you what may stay changed. It no longer holds up logging out, restarting or shutting down.</p>
+
+<h3>Scripts run side by side</h3>
+<p>Starting a script no longer stops the one before it, and KeyPath keeps responding while an AppleScript runs. Afterwards you’re back in the app you were using, ready to type.</p>
+
+<h3>Questions wait for you, and Quit means no</h3>
+<p>Questions about rules and packs no longer depend on the Settings window being open. If you quit while one is open, nothing changes, and a pack that was about to be replaced comes back on.</p>
+
+<h3>Pack options are kept</h3>
+<p>An option you chose on a pack’s page could be lost if the pack asked something else first.</p>
+
+<h3>“Only in this app” goes to the right key</h3>
+<p>If you selected another key while KeyPath was still working, the rule could land on that one.</p>
+
+<h3>Virtual keys don’t stick</h3>
+<p>Virtual keys from links and scripts are sent in order. One could stay down if its release arrived while KeyPath was asking about the press.</p>
+
+<h3>If you use the command line</h3>
+<p>You can turn a pack off even if the list of installed packs is damaged. The app and the command line now say so if your earlier settings can’t be brought back.</p>
+]]></description>
+            <enclosure url="https://github.com/malpern-labs/KeyPath/releases/download/v1.8.2/KeyPath-1.8.2.zip" length="64805860" type="application/octet-stream" sparkle:edSignature="GN4qPTBBOGP28CSVCAs4vZSxnhUIKB+O8/fRMBBYPfjERljDqJRbccL9b9hnbEV9LY0xkkF36AaZhnRw8Cw7CA=="/>
+        </item>
+        <item>
             <title>1.8.1</title>
             <pubDate>Fri, 01 Jan 2027 19:26:45 -0800</pubDate>
             <link>https://keypath-app.com</link>
@@ -496,6 +548,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: ldvEqvX+XUVpuu4fWLxT/Jld5F7ic1I3nkuXWwoJIDGv5C9jS5dPiG9NuuzmcOhZbfkbRgOTEAuXsnX+OZxQDg==
-length: 32405
+edSignature: m7pfjvMiocJW1M+zhBA/AMOc09OaRKAI0b3Hjrc635UWODjEuTN6n9z69gzm/b5bC3bdLT/v8dJ4mowI3pCWBQ==
+length: 35688
 -->
