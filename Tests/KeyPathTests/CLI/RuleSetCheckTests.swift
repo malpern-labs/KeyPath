@@ -386,14 +386,17 @@ final class RuleSetCheckTests: KeyPathTestCase {
     func testOnlyTestsReplaceTheEngine() throws {
         let seam = "Sources/KeyPathCLISupport/CLIConfigurationOperation.swift"
         let check = "Sources/KeyPathRulesCore/RuleSetCheck.swift"
-        let suppliers = try LintScanner.matchingLines(
-            under: LintScanner.path("Sources"), patterns: [#"\bengine: (?!String)"#, #"\.engine = "#, #"RuleSetCheck\.Engine"#], allowList: [seam, check]
+        try LintScanner.assertNone(
+            [#"\bengine: (?!String)"#, #"\.engine = "#, #"RuleSetCheck\.Engine"#], in: ["Sources"], except: [seam, check],
+            planted: ["CLIConfigurationOperation(engine: { _ in .valid })", "operation.engine = alwaysValid", "let yes: RuleSetCheck.Engine"],
+            "Only tests may replace the engine"
         )
-        XCTAssertEqual(suppliers, [])
-        for file in [seam, check] {
-            let passed = try LintScanner.matchingLines(in: LintScanner.path(file), patterns: [#"\bengine: (?!engine\b|(RuleSetCheck\.)?Engine\?)"#])
-            XCTAssertEqual(passed.map { $0.hasSuffix("let engine: Engine") }, file == check ? [true] : [])
-        }
+        let supplied = #"\bengine: (?!engine\b|(RuleSetCheck\.)?Engine\?)"#
+        try LintScanner.assertNone(
+            [supplied], in: [seam], planted: ["RuleSetCheck(engine: { _ in .valid })"], "Pass on the engine you were given"
+        )
+        let declared = try LintScanner.matchingLines(in: LintScanner.path(check), patterns: [supplied])
+        XCTAssertEqual(declared.map { $0.hasSuffix("let engine: Engine") }, [true])
     }
 
     // MARK: - Import and export
