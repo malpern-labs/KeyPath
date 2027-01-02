@@ -108,7 +108,7 @@ final class ScenarioSnapshotTests: ScreenshotTestCase {
             defer { defaults.removePersistentDomain(forName: suite) }
             let editor = SequencesModalView(
                 config: .init(sequences: [.navigationPreset]), leaderInstruction: "Tap Caps", leaderGesture: "Tap Caps",
-                collections: [], configPath: FileManager.default.temporaryDirectory.appendingPathComponent(suite).path, defaults: defaults,
+                collections: [], configPath: FileManager.default.temporaryDirectory.appendingPathComponent(suite).path, screenHeight: 1000, defaults: defaults,
                 onOpenRule: { _ in XCTFail() }, onSave: { _ in XCTFail() }, onCancel: { XCTFail() }
             )
             let size = CGSize(width: SettingsWindowFit.width, height: height)

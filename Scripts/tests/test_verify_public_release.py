@@ -13,6 +13,7 @@ while [ $# -gt 0 ]; do case "$1" in -o) out=$2; shift;; http*) url=$1;; esac; sh
 case "$url" in
   *.dmg) [ -z "$NO_DOWNLOAD" ] || exit 22; echo image > "$out" ;;
   *keypath.rb) echo "sha256 $CASK_SHA" ;;
+  */offline-help/9.9.9/manifest.json) echo '  "appVersion": "'$HELP'",' ;;
   *github.io*) echo "https://github.com/malpern-labs/KeyPath/releases/download/v$SITE/KeyPath-$SITE.dmg" ;;
   *appcast.xml) echo x >> "$STATE/feed"
     [ "$(wc -l < "$STATE/feed")" -gt "${FEED_LATE:-0}" ] && echo "<sparkle:shortVersionString>9.9.9</x>" ;;
@@ -47,7 +48,7 @@ class VerifyPublicRelease(unittest.TestCase):
             result = subprocess.run(
                 ["bash", str(script), "9.9.9", *args], capture_output=True, text=True, timeout=40,
                 env={"PATH": f"{root}:{os.environ['PATH']}", "STATE": directory, "TMPDIR": directory,
-                     "SITE": "9.9.9", "CASK_SHA": "abc123", "PLAIN": "", "NO_DOWNLOAD": "", **options})
+                     "SITE": "9.9.9", "HELP": "9.9.9", "CASK_SHA": "abc123", "PLAIN": "", "NO_DOWNLOAD": "", **options})
             sleeps = root / "sleeps"
             self.sleeps = len(sleeps.read_text().splitlines()) if sleeps.exists() else 0
             self.detached = (root / "detached").exists()
@@ -63,6 +64,7 @@ class VerifyPublicRelease(unittest.TestCase):
         for options, label in (
             ({"PLAIN": "1"}, "Branded installer window"),
             ({"SITE": "9.9.8"}, "Website offers it"),
+            ({"HELP": ""}, "Help for this version"),
             ({"CASK_SHA": "other"}, "Homebrew has the same file"),
             ({"GATEKEEPER": "3"}, "Signed and notarized"),
             ({"FEED_LATE": "99"}, "Update feed offers it"),

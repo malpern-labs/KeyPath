@@ -227,7 +227,7 @@ final class SubprocessRunnerTests: XCTestCase {
             )
         }
 
-        let processStarted = await waitForFile(at: marker, timeout: 2.0)
+        let processStarted = await waitForFile(at: marker, timeout: hangLimit)
         XCTAssertTrue(processStarted, "Process should start before cancellation")
 
         longRunningTask.cancel()

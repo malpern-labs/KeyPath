@@ -106,7 +106,7 @@ final class ApplicationTerminationCoordinatorTests: XCTestCase {
             finish: { XCTFail("Cleanup did not succeed") },
             reply: { phases.append("reply:\($0)"); replied.fulfill() }
         )
-        await fulfillment(of: [replied], timeout: 10)
+        await fulfillment(of: [replied], timeout: hangLimit)
         while cleanup == nil {
             await Task.yield()
         }
@@ -137,7 +137,7 @@ final class ApplicationTerminationCoordinatorTests: XCTestCase {
         }
         request(.mustQuit(within: .seconds(60)))
         cleanup?.resume(returning: false)
-        await fulfillment(of: [replied], timeout: 10)
+        await fulfillment(of: [replied], timeout: hangLimit)
         XCTAssertEqual(phases, ["refused/open:false", "reply:true"])
     }
 

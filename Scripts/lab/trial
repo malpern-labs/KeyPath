@@ -15,7 +15,9 @@
 #   trial compare A B                      fail if the facts or typing of two labels differ
 #   trial end                              destroy the Mac and check it is gone
 #
-# Results go to $KEYPATH_TRIAL_DIR (default ~/.local/state/keypath-trial/current).
+# Results go to $KEYPATH_TRIAL_DIR (default ~/.local/state/keypath-trial/current). history.tsv beside it keeps one line
+# for every `all`: when, the result, the commit and the files. release.sh --publish
+# goes by it, and only publishes a file with a PASSED line.
 # Not covered: real sleep (the virtual Mac refuses it), Caps Lock, a USB keyboard. `do trial.d/update.sh` tries the
 # updater, with a build numbered below the public version.
 set -euo pipefail
@@ -26,16 +28,20 @@ rig=${VM_LAB_RIG:-$HOME/local-code/vm-lab-prepared/rig}
 mkdir -p "$dir"
 
 say() { printf '%s  %s\n' "$(date +%T)" "$*"; }
-die() { say "FAILED: $*" >&2; exit 1; }
+die() { why="$*"; say "FAILED: $*" >&2; exit 1; }
 vm() { "${KEYPATH_TRIAL_LAB:-$HOME/.local/bin/vm-lab}" --host malpern@localhost keypath "$@" </dev/null; }
 
 # The one clean-up, however the command ends. A step says what it opened; it never sets a trap of its own, which would
 # replace this one and leave a virtual Mac behind.
-server="" ends_mac=0
+server="" ends_mac=0 why="" tried="" finished=0
 clean_up() {
     local code=$?
     stop_server
-    if [ "$ends_mac" = 1 ]; then ends_mac=0; step_end || code=1; fi
+    if [ "$ends_mac" = 1 ]; then ends_mac=0; (step_end) || { code=1; why=${why:-cleaning up}; }; fi
+    # Every whole trial leaves a line, whatever happened, next to the folder the next trial empties. Only reaching the
+    # end is a pass: when something stops this script, the exit code here can still be 0.
+    [ "$finished" = 1 ] || [ "$code" != 0 ] || [ -z "$tried" ] || { code=1; why=interrupted; }
+    [ -z "$tried" ] || printf '%s\t%s\t%s\n' "$(date '+%F %T')" "$([ "$code" = 0 ] && echo PASSED || echo "FAILED ${why:-stopped}")" "$tried" >>"$(dirname "$dir")/history.tsv"
     exit "$code"
 }
 stop_server() { [ -z "$server" ] || { kill "$server" 2>/dev/null || true; wait "$server" 2>/dev/null || true; server=""; }; }
@@ -106,7 +112,13 @@ step_type() {
     # Taps of Q, E, W; J held with L; then the / . M keys with pauses between.
     for seq in d24,w30,u24,w300,d25,w30,u25,w300,d26,w30,u26 d38,w30,d32,w150,u32,w40,u38 d42,w30,u42,w400,d43,w30,u43,w300,d46,w30,u46; do
         n=$((n + 1)); raw="$dir/.keys-$n"
-        bash "$rig/capture-key-sequence.sh" "$(lease)" "$seq" >"$raw" 2>&1 || { tail -3 "$raw"; die "sending keys"; }
+        # Parallels now and then refuses a call ("PrlJob_...: Invalid argument"), more often on a busy Mac. That says
+        # nothing about KeyPath, so send the sequence again. Any other failure, or different typing, still counts.
+        for try in 1 2 3 4 5; do
+            bash "$rig/capture-key-sequence.sh" "$(lease)" "$seq" >"$raw" 2>&1 && break
+            [ "$try" -lt 5 ] && grep -q 'PrlJob_.*Invalid argument' "$raw" || { tail -3 "$raw"; die "sending keys"; }
+            say "Parallels refused a call; sending sequence $n again"; sleep 5
+        done
         # Times and window numbers differ each run; the keys must not.
         { echo "sequence $n"; grep -E '^(down|up|flags)' "$raw" | awk '{print $1,$2,$3}'; } >>"$dir/typed-$label.txt"
     done
@@ -176,6 +188,7 @@ step_all() {
     [ ! -e "$dir/lease" ] || die "a trial is already open ($(cat "$dir/lease")); run: trial end"
     # From here on the Mac is never left behind, also when making it fails halfway.
     ends_mac=1
+    tried="commit $commit	file $(shasum -a 256 "$zip" | cut -c1-64)	from ${from:+$(shasum -a 256 "$from" | cut -c1-64)}"
     step_start --zip "${from:-$zip}" --commit "$commit"
     guest "$here/trial.d/fill.sh" 85 || die "fill"
     [ -n "$from" ] && last=old
@@ -190,6 +203,8 @@ step_all() {
     step_facts restarted; step_type restarted
     step_compare new restarted || die "quitting or the restart changed the setup"
     step_do "$here/trial.d/uninstall.sh" 100 || die "uninstall"
+    case "$tried" in *"file $(shasum -a 256 "$zip" | cut -c1-64)"*) ;; *) die "$zip was replaced during the trial" ;; esac
+    finished=1
     say "PASSED"
 }
 

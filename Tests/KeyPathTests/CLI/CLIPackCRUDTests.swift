@@ -243,7 +243,7 @@ final class CLIPackCRUDTests: XCTestCase {
                 try await store.saveRules([CustomRule(input: "f13", action: .keystroke(key: "f14"))])
             }
         }
-        await fulfillment(of: [entered], timeout: 5)
+        await fulfillment(of: [entered], timeout: hangLimit)
         let install = Task { @MainActor in
             let result = try await facade.installPack(nameOrId: testPackSlug)
             if phase.waiting { earlyInstall.fulfill() }

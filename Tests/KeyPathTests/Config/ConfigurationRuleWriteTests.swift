@@ -48,7 +48,7 @@ final class ConfigurationRuleWriteTests: KeyPathTestCase {
             observed.fulfill()
         }
         try await service.saveRuleState(ruleCollections: [expected], customRules: [], collectionStore: collections, customStore: customRules)
-        await fulfillment(of: [observed], timeout: 2)
+        await fulfillment(of: [observed], timeout: hangLimit)
         withExtendedLifetime(token) {}
         XCTAssertFalse(FileManager.default.fileExists(atPath: RecoverableRuleWrite.journalURL(directory).path))
     }

@@ -165,9 +165,7 @@ final class PackSwitchTests: XCTestCase {
 
         _ = await second.ask {}
         window.close()
-        for _ in 0 ..< 100 where controller.currentPackID != nil {
-            await Task.yield()
-        }
+        await waitUntil { controller.currentPackID == nil }
         await second.queue.run {}
         XCTAssertEqual(putBack, [both, both])
     }

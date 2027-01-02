@@ -270,7 +270,7 @@ final class AppKeymapSaveTests: KeyPathTestCase {
                     return Self.reload(.applied)
                 }
             }
-            await fulfillment(of: [started], timeout: 5)
+            await fulfillment(of: [started], timeout: hangLimit)
             task.cancel()
             resume?.resume()
             let result = await task.value
@@ -352,7 +352,7 @@ final class AppKeymapSaveTests: KeyPathTestCase {
                     return Self.reload(.applied)
                 }
             }
-            await fulfillment(of: [started], timeout: 5)
+            await fulfillment(of: [started], timeout: hangLimit)
             task.cancel()
             resume?.resume()
             let result = await task.value

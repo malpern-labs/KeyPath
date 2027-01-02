@@ -134,6 +134,9 @@ elif [[ "$MODE" == "ship" ]]; then
     # release.sh repeats this check, so skipping the doctor does not skip it.
     if keypath_xcode_confirmed "$selected_xcode_build"; then
         pass "Xcode ${selected_xcode_version} (${selected_xcode_build}) confirmed as a released Xcode"
+    elif [[ "${KEYPATH_XCODE_CONFIRMED_LATER:-0}" == 1 ]]; then
+        # release.sh --prepare publishes nothing, and --publish insists on the confirmation.
+        warn "Xcode ${selected_xcode_version:-unknown} (${selected_xcode_build:-unknown}) must be confirmed as a released Xcode before publishing"
     else
         fail "Confirm Xcode ${selected_xcode_version:-unknown} (${selected_xcode_build:-unknown}) is a released Xcode: rerun with KEYPATH_CONFIRM_XCODE=${selected_xcode_build:-<build>}"
     fi

@@ -29,7 +29,7 @@ final class ActionDispatcherInterruptionTests: XCTestCase {
 
         _ = try dispatcher.dispatch(XCTUnwrap(KeyPathActionURI(string: "script:" + scripts[0])))
         let first = try XCTUnwrap(dispatcher.scriptTask)
-        await fulfillment(of: [gate.reached], timeout: 10)
+        await fulfillment(of: [gate.reached], timeout: hangLimit)
         _ = try dispatcher.dispatch(XCTUnwrap(KeyPathActionURI(string: "script:" + scripts[1])))
         await dispatcher.scriptTask?.value
         XCTAssertEqual(finished, [scripts[1]: true], "The second does not wait for the first")
@@ -90,7 +90,7 @@ final class ActionDispatcherInterruptionTests: XCTestCase {
             _ = try dispatcher.dispatch(XCTUnwrap(KeyPathActionURI(string: "keypath://fakekey/nav/\(action)")))
             try tasks.append(XCTUnwrap(dispatcher.fakeKeyTask))
         }
-        await fulfillment(of: [gate.reached], timeout: 10)
+        await fulfillment(of: [gate.reached], timeout: hangLimit)
         // Time for a later key to overtake, if nothing holds it back.
         for _ in 0 ..< 50 {
             await Task.yield()
@@ -161,7 +161,7 @@ final class ActionDispatcherInterruptionTests: XCTestCase {
             _ = try dispatcher.dispatch(XCTUnwrap(KeyPathActionURI(string: "keypath://fakekey/nav/\(action)")))
             try tasks.append(XCTUnwrap(dispatcher.fakeKeyTask))
         }
-        await fulfillment(of: [gate.reached], timeout: 10)
+        await fulfillment(of: [gate.reached], timeout: hangLimit)
         gate.open()
         for task in tasks {
             await task.value

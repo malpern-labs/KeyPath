@@ -27,10 +27,17 @@ release_base_guard() {
 
 # release_appcast_branch VERSION RELEASE_COMMIT
 # Push release/v<VERSION>-appcast: origin/master plus the release commit's
-# appcast.xml and Info.plist, and nothing else. Prints the branch name.
+# appcast.xml and Info.plist, and nothing else. Prints the branch name. Uses the
+# branch that is there when an earlier run already pushed it.
 release_appcast_branch() {
     local version=$1 commit=$2 branch worktree
     branch="release/v${version}-appcast"
+    worktree=$(git ls-remote origin "refs/heads/$branch") || return 1
+    if [ -n "$worktree" ]; then
+        printf '%s\n' "$branch"
+        return 0
+    fi
+    git branch -q -D "$branch" 2>/dev/null
     worktree=$(mktemp -d) || return 1
     git worktree add -q -b "$branch" "$worktree" origin/master || return 1
     git -C "$worktree" checkout -q "$commit" -- appcast.xml Sources/KeyPathApp/Info.plist &&

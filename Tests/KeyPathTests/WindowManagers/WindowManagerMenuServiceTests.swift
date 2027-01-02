@@ -379,9 +379,9 @@ final class WindowManagerMenuServiceTests: KeyPathTestCase {
 
     /// The retry runs in its own task, so wait for what it does.
     private func wait(until done: @MainActor () -> Bool) async {
-        for _ in 0 ..< 1000 where !done() {
-            await Task.yield()
+        await waitUntil {
             await service.refreshTask?.value
+            return done()
         }
     }
 
@@ -464,9 +464,7 @@ final class WindowManagerMenuServiceTests: KeyPathTestCase {
             await service.readAtStart()
             started = true
         }
-        for _ in 0 ..< 1000 where !started {
-            await Task.yield()
-        }
+        await waitUntil { started }
         XCTAssertTrue(started, "Started without it")
         XCTAssertNil(service.menu)
         world.toolHangs = nil

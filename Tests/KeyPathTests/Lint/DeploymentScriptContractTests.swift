@@ -51,7 +51,7 @@ final class DeploymentScriptContractTests: XCTestCase {
         // release leaves the tree untouched.
         let confirmation = try XCTUnwrap(release.range(of: "keypath_xcode_confirmed"))
         let bump = try XCTUnwrap(release.range(of: "<<'PLIST_BUMP'"))
-        let build = try XCTUnwrap(release.range(of: "SKIP_NOTARIZE=1 ./build.sh"))
+        let build = try XCTUnwrap(release.range(of: "if ! ./build.sh; then"))
         XCTAssertTrue(confirmation.lowerBound < bump.lowerBound && bump.lowerBound < build.lowerBound)
 
         // Without a pin, every signed build records the Xcode that produced it.

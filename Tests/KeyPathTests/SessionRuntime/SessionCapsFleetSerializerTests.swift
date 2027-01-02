@@ -15,7 +15,7 @@ final class SessionCapsFleetSerializerTests: XCTestCase {
             release.wait()
             events.append("check finished")
         }
-        wait(for: [checkStarted], timeout: 5)
+        wait(for: [checkStarted], timeout: hangLimit)
 
         let restoredEarly = expectation(description: "restore ran beside the check")
         restoredEarly.isInverted = true
@@ -30,7 +30,7 @@ final class SessionCapsFleetSerializerTests: XCTestCase {
         // While the check holds its locks, the restore must not run.
         wait(for: [restoredEarly], timeout: 0.3)
         release.signal()
-        wait(for: [restored], timeout: 5)
+        wait(for: [restored], timeout: hangLimit)
         XCTAssertEqual(events.all, ["check finished", "restored"])
     }
 

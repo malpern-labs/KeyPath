@@ -276,7 +276,7 @@ final class ErrorHandlingTests: KeyPathTestCase {
             }
         }
 
-        await fulfillment(of: [expectation], timeout: 10.0)
+        await fulfillment(of: [expectation], timeout: hangLimit)
 
         // Check that any errors are reasonable
         for error in errors {

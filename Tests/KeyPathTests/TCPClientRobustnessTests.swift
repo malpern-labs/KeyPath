@@ -843,7 +843,7 @@ final class TCPClientRobustnessTests: XCTestCase {
             connection = await client.connection
             XCTAssertNotNil(connection)
         }
-        let limit = ContinuousClock.now + .seconds(10)
+        let limit = ContinuousClock.now + .seconds(hangLimit)
         while connection != nil, limit > .now {
             await Task.yield()
         }
@@ -933,7 +933,7 @@ final class TCPClientRobustnessTests: XCTestCase {
 
         /// The first request holds its turn from before it is sent, so later ones wait behind it.
         func waitToReceive(_ text: String) async {
-            let limit = ContinuousClock.now + .seconds(20)
+            let limit = ContinuousClock.now + .seconds(hangLimit)
             while !received.contains(where: { $0.contains(text) }) {
                 guard !Task.isCancelled, limit > .now else { return XCTFail("The engine never received \(text)") }
                 await Task.yield()

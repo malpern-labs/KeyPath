@@ -59,7 +59,7 @@ final class ConfigurationFileAdmissionTests: KeyPathTestCase {
                     }
                 }
             }
-            await self.fulfillment(of: [entered], timeout: 5)
+            await self.fulfillment(of: [entered], timeout: hangLimit)
             let second = Task { @MainActor in
                 try await secondService.writeConfigurationContent(self.replacement)
                 if completionCheck.isBlocked { forbidden.fulfill() }
@@ -128,7 +128,7 @@ final class ConfigurationFileAdmissionTests: KeyPathTestCase {
                     }
                 }
             }
-            await self.fulfillment(of: [entered], timeout: 5)
+            await self.fulfillment(of: [entered], timeout: hangLimit)
             let second = Task {
                 try await other.withOperation { @MainActor _ in
                     if phase.isBlocked { waiting.fulfill() }
@@ -136,7 +136,7 @@ final class ConfigurationFileAdmissionTests: KeyPathTestCase {
             }
             await self.fulfillment(of: [waiting], timeout: 0.15)
             startCallback?.resume()
-            await self.fulfillment(of: [callbackStarted, callbackFinished], timeout: 2)
+            await self.fulfillment(of: [callbackStarted, callbackFinished], timeout: hangLimit)
             phase.isBlocked = false
             releaseOwner?.resume()
             try await first.value
@@ -186,7 +186,7 @@ final class ConfigurationFileAdmissionTests: KeyPathTestCase {
                 started.fulfill()
                 try await gate.withOperation { _ in forbidden.fulfill() }
             }
-            await self.fulfillment(of: [started], timeout: 5)
+            await self.fulfillment(of: [started], timeout: hangLimit)
             await self.fulfillment(of: [forbidden], timeout: 0.15)
             waiting.cancel()
             do {
@@ -215,7 +215,7 @@ final class ConfigurationFileAdmissionTests: KeyPathTestCase {
                     }
                     return try await second.withOperation { _ in 11 }
                 }
-                await self.fulfillment(of: [childWaiting], timeout: 5)
+                await self.fulfillment(of: [childWaiting], timeout: hangLimit)
                 return child
             }
             resume?.resume()

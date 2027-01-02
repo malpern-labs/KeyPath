@@ -59,7 +59,7 @@ final class KanataEventListenerRefusalTests: XCTestCase {
         defer { EngineControlEndpoint.publish(saved) }
         let listener = KanataEventListener()
         await listener.start(endpoint: .session, onLayerChange: { _ in })
-        await fulfillment(of: [refusedThree], timeout: 10)
+        await fulfillment(of: [refusedThree], timeout: hangLimit)
         await listener.stop()
         close(fd)
         XCTAssertGreaterThanOrEqual(accepted.value, 3, "the listener kept reconnecting after refusals")

@@ -57,7 +57,7 @@ final class KanataCapsWordListenerTests: XCTestCase {
         defer { server.stop() }
         let ready = expectation(description: "test engine bound to loopback")
         server.start(ready: ready)
-        await fulfillment(of: [ready], timeout: 3)
+        await fulfillment(of: [ready], timeout: 30)
         let port = try XCTUnwrap(server.port)
 
         let synchronized = expectation(description: "listener processed the server's final message")
@@ -99,14 +99,14 @@ final class KanataReloadListenerTests: XCTestCase {
         defer { server.stop() }
         let ready = expectation(description: "test engine bound to loopback")
         server.start(ready: ready)
-        await fulfillment(of: [ready], timeout: 3)
+        await fulfillment(of: [ready], timeout: 30)
         let reloaded = expectation(description: "the reload reached the app")
         let listener = KanataEventListener()
         try await listener.start(
             endpoint: .tcp(host: "127.0.0.1", port: XCTUnwrap(server.port)), onLayerChange: { _ in },
             onEngineReloaded: { reloaded.fulfill() }
         )
-        await fulfillment(of: [reloaded], timeout: 6)
+        await fulfillment(of: [reloaded], timeout: hangLimit)
         await listener.stop()
     }
 }
@@ -141,12 +141,12 @@ final class KanataSequenceListenerTests: XCTestCase {
         let fixture = try await ContextHUDPreferenceFixture()
         await MainActor.run { fixture.preferences.showSequenceHints = false }
         let task = Task { await RuleCollectionsManager.followSequenceHintPreference(fixture.preferences, on: listener) }
-        await fulfillment(of: [steps[0]], timeout: 6)
+        await fulfillment(of: [steps[0]], timeout: hangLimit)
         XCTAssertEqual(hints.withLock { $0 }, [])
         await MainActor.run { fixture.preferences.showSequenceHints = true }
-        await fulfillment(of: [steps[1]], timeout: 6)
+        await fulfillment(of: [steps[1]], timeout: hangLimit)
         await MainActor.run { fixture.preferences.hintsSuppressedForApp = true }
-        await fulfillment(of: [steps[2]], timeout: 6)
+        await fulfillment(of: [steps[2]], timeout: hangLimit)
         task.cancel()
         await task.value
         await fixture.remove()
@@ -170,7 +170,7 @@ final class KanataSequenceListenerTests: XCTestCase {
             onLayerChange: { if $0 == "done" { done.fulfill() } },
             onSequenceChange: { _ in XCTFail("unsolicited hint") }
         )
-        await fulfillment(of: [done], timeout: 6)
+        await fulfillment(of: [done], timeout: hangLimit)
         await listener.stop()
         XCTAssertEqual(server.handshakes, [["Subscribe:" + KanataEventListener.subscribedEvents.joined(separator: ",")]])
     }
@@ -197,7 +197,7 @@ final class KanataSequenceListenerTests: XCTestCase {
             onCapsWordChanged: { _ in },
             onSequenceChange: { change in hints.withLock { $0.append(change.hint?.nextKeys ?? []) } }
         )
-        await fulfillment(of: [done], timeout: 20)
+        await fulfillment(of: [done], timeout: hangLimit)
         await listener.stop()
         let session = [["g"], [], ["q"], []]
         XCTAssertEqual(hints.withLock { $0 }, session + session)
@@ -206,7 +206,7 @@ final class KanataSequenceListenerTests: XCTestCase {
     private func startServer(_ server: ListenerTestEngine) async throws -> Int {
         let ready = expectation(description: "listener fixture on isolated loopback port")
         server.start(ready: ready)
-        await fulfillment(of: [ready], timeout: 3)
+        await fulfillment(of: [ready], timeout: 30)
         return try XCTUnwrap(server.port)
     }
 }
@@ -240,8 +240,9 @@ private final class ListenerTestEngine: Sendable {
         supportsRequest = capabilities.contains("request-caps-word") || reconnect
     }
 
+    /// Nil until macOS has given it a port. Before that the listener says 0, and a test would carry on with it.
     var port: Int? {
-        listener.port.map { Int($0.rawValue) }
+        listener.port.flatMap { $0.rawValue == 0 ? nil : Int($0.rawValue) }
     }
 
     var handshakes: [[String]] {

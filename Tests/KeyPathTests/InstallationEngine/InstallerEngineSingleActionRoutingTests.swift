@@ -57,7 +57,7 @@ final class InstallerEngineSingleActionRoutingTests: KeyPathAsyncTestCase {
                 }
             }
             let setup = Task { await ask(runtime) }
-            await fulfillment(of: [started], timeout: 10)
+            await fulfillment(of: [started], timeout: hangLimit)
             setup.cancel()
             close.yield()
             await setup.value

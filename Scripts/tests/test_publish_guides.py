@@ -15,7 +15,7 @@ args = sys.argv
 if "--publish-root" in args:
     root = pathlib.Path(args[args.index("--publish-root") + 1])
     root.mkdir(parents=True, exist_ok=True)
-    (root / "manifest.json").write_text("new feed")
+    (root / "manifest.json").write_text(args[args.index("--app-version") + 1] if "--app-version" in args else "new feed")
 """
 
 
@@ -100,6 +100,16 @@ class PublishGuidesTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.published("guides/a.md"), "new")
         self.assertEqual(self.published("offline-help/manifest.json"), "new feed")
+
+    def test_a_release_can_name_its_version_and_leave_the_guides(self):
+        """The release's own number is not in the checkout yet; its app asks for Help by that number."""
+        elsewhere = self.root / "elsewhere"
+        self.git("worktree", "add", "-q", str(elsewhere), "gh-pages")
+        self.env |= {"KEYPATH_HELP_VERSION": "9.9.9", "KEYPATH_GHPAGES_WORKTREE": str(elsewhere)}
+        result = self.publish("--only-offline-feed")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.published("offline-help/manifest.json"), "9.9.9")
+        self.assertEqual(self.published("guides/a.md"), "old")
 
     def test_a_guide_to_a_held_rule_is_not_published(self):
         self.write("guides/a.md", "Turn on **Window Manager\nShortcuts**")

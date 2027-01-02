@@ -6,10 +6,6 @@ import KeyPathCore
 
 @MainActor
 final class SharedConfigurationAdmissionTests: KeyPathTestCase {
-    /// How long to wait for a step that normally takes milliseconds. A passing test never
-    /// waits this long; 5 seconds was not enough on a Mac running other builds (load 480).
-    private static let patience: TimeInterval = 60
-
     func testCollectionEditWaitsBeforeMutatingDuringAnotherSavesRollback() async throws {
         try await withFixture { service, manager, coordinator in
             let entered = self.expectation(description: "first reload entered")
@@ -35,16 +31,16 @@ final class SharedConfigurationAdmissionTests: KeyPathTestCase {
                     return ReloadResult(success: true, response: "recovered", errorMessage: nil)
                 }
             }
-            await self.fulfillment(of: [entered], timeout: Self.patience)
+            await self.fulfillment(of: [entered], timeout: hangLimit)
             let rule = manager.makeCustomRule(input: "s", output: "c")
             let second = Task { @MainActor in
                 started.fulfill()
                 return await manager.saveCustomRule(rule)
             }
-            await self.fulfillment(of: [started], timeout: Self.patience)
+            await self.fulfillment(of: [started], timeout: hangLimit)
             XCTAssertEqual(manager.customRules.map(\.input), ["a"], "Queued edits must not stage state before admission")
             resume?.resume()
-            await self.fulfillment(of: [recovering], timeout: Self.patience)
+            await self.fulfillment(of: [recovering], timeout: hangLimit)
             XCTAssertEqual(manager.customRules.map(\.input), ["a"], "Queued mutation must also wait for runtime recovery")
             resumeRecovery?.resume()
             let firstResult = await first.value
@@ -126,13 +122,13 @@ final class SharedConfigurationAdmissionTests: KeyPathTestCase {
                     }
                 }
             }
-            await self.fulfillment(of: [entered], timeout: Self.patience)
+            await self.fulfillment(of: [entered], timeout: hangLimit)
             let rule = manager.makeCustomRule(input: "a", output: "c")
             let edit = Task { @MainActor in
                 started.fulfill()
                 return await manager.saveCustomRule(rule)
             }
-            await self.fulfillment(of: [started], timeout: Self.patience)
+            await self.fulfillment(of: [started], timeout: hangLimit)
             edit.cancel()
             resume?.resume()
             try await holder.value
@@ -166,7 +162,7 @@ final class SharedConfigurationAdmissionTests: KeyPathTestCase {
                     return ReloadResult(success: true, response: "recovered", errorMessage: nil)
                 }
             }
-            await self.fulfillment(of: [entered], timeout: Self.patience)
+            await self.fulfillment(of: [entered], timeout: hangLimit)
             let second = Task { @MainActor in
                 started.fulfill()
                 return await secondCoordinator.saveMapping(input: "a", output: "c", ruleCollectionsManager: manager) {
@@ -174,7 +170,7 @@ final class SharedConfigurationAdmissionTests: KeyPathTestCase {
                     return ReloadResult(success: true, response: nil, errorMessage: nil)
                 }
             }
-            await self.fulfillment(of: [started], timeout: Self.patience)
+            await self.fulfillment(of: [started], timeout: hangLimit)
             XCTAssertFalse(secondReloaded)
             resume?.resume()
             let rejected = await first.value
@@ -259,7 +255,7 @@ final class SharedConfigurationAdmissionTests: KeyPathTestCase {
                     }
                 }
             }
-            await self.fulfillment(of: [entered], timeout: Self.patience)
+            await self.fulfillment(of: [entered], timeout: hangLimit)
             let install = Task { @MainActor in
                 try await PackInstaller.testInstaller().install(pack, manager: manager, installedPackTracker: tracker)
             }
@@ -350,13 +346,13 @@ final class SharedConfigurationAdmissionTests: KeyPathTestCase {
                 return ReloadResult(success: true, response: nil, errorMessage: nil)
             }
             let first = Task { @MainActor in await manager.persistRules() }
-            await self.fulfillment(of: [entered], timeout: Self.patience)
+            await self.fulfillment(of: [entered], timeout: hangLimit)
             let rule = manager.makeCustomRule(input: "a", output: "c")
             let second = Task { @MainActor in
                 started.fulfill()
                 return await manager.saveCustomRule(rule)
             }
-            await self.fulfillment(of: [started], timeout: Self.patience)
+            await self.fulfillment(of: [started], timeout: hangLimit)
             XCTAssertTrue(manager.customRules.isEmpty)
             resume?.resume()
             let persisted = await first.value
@@ -423,7 +419,7 @@ final class SharedConfigurationAdmissionTests: KeyPathTestCase {
             }
             defer { observation.cancel() }
             let first = Task { @MainActor in try await service.saveConfiguration(ruleCollections: []) }
-            await self.fulfillment(of: [entered], timeout: Self.patience)
+            await self.fulfillment(of: [entered], timeout: hangLimit)
             let firstContent = try String(contentsOfFile: service.configurationPath, encoding: .utf8)
             let second = Task { @MainActor in
                 started.fulfill()
@@ -431,7 +427,7 @@ final class SharedConfigurationAdmissionTests: KeyPathTestCase {
                     ReloadResult(success: true, response: nil, errorMessage: nil)
                 }
             }
-            await self.fulfillment(of: [started], timeout: Self.patience)
+            await self.fulfillment(of: [started], timeout: hangLimit)
             XCTAssertEqual(try String(contentsOfFile: service.configurationPath, encoding: .utf8), firstContent)
             resume?.resume()
             try await first.value

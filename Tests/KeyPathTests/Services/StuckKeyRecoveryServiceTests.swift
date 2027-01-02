@@ -59,7 +59,7 @@ final class StuckKeyRecoveryServiceTests: KeyPathTestCase {
         )
 
         service.handleAutorepeatMismatch(correlation)
-        await fulfillment(of: [expectation], timeout: 5.0)
+        await fulfillment(of: [expectation], timeout: hangLimit)
 
         XCTAssertEqual(incidentCallCount, 1)
         XCTAssertEqual(lastIncident?.key, "t")
@@ -79,7 +79,7 @@ final class StuckKeyRecoveryServiceTests: KeyPathTestCase {
             service.handleAutorepeatMismatch(makeCorrelation(
                 key: key, suggestsUnmatchedAutorepeat: true, msSinceAnyKanataEvent: 5000
             ))
-            await fulfillment(of: [surfaced], timeout: 5)
+            await fulfillment(of: [surfaced], timeout: hangLimit)
 
             let directory = StuckKeyRecoveryService.diagnosticsDirectory
             let reports = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
@@ -112,7 +112,7 @@ final class StuckKeyRecoveryServiceTests: KeyPathTestCase {
             suggestsUnmatchedAutorepeat: true,
             msSinceAnyKanataEvent: 5000
         ))
-        await fulfillment(of: [expectation], timeout: 5.0)
+        await fulfillment(of: [expectation], timeout: hangLimit)
 
         XCTAssertEqual(incidentCallCount, 1)
     }
@@ -140,7 +140,7 @@ final class StuckKeyRecoveryServiceTests: KeyPathTestCase {
         )
 
         service.handleAutorepeatMismatch(correlation)
-        await fulfillment(of: [firstIncident], timeout: 5.0)
+        await fulfillment(of: [firstIncident], timeout: hangLimit)
         XCTAssertEqual(incidentCallCount, 1)
 
         // Give the first capture Task time to settle, then fire a second mismatch. It is
@@ -167,7 +167,7 @@ final class StuckKeyRecoveryServiceTests: KeyPathTestCase {
         // incidents while the first diagnostic capture is in flight.
         service.handleAutorepeatMismatch(correlation)
         service.handleAutorepeatMismatch(correlation)
-        await fulfillment(of: [firstIncident], timeout: 5.0)
+        await fulfillment(of: [firstIncident], timeout: hangLimit)
 
         XCTAssertEqual(incidentCallCount, 1, "Should not surface duplicate incidents while capture is in progress")
     }

@@ -98,9 +98,7 @@ final class KeyboardCaptureTests: KeyPathTestCase {
         event.type = .flagsChanged
         event.flags = []
         capture.handleModifierEvent(event)
-        for _ in 0 ..< 100 where released.isEmpty {
-            await Task.yield()
-        }
+        await waitUntil { !released.isEmpty }
         XCTAssertEqual(released, [59])
         XCTAssertEqual(heard, [])
     }
@@ -149,7 +147,7 @@ final class KeyboardCaptureTests: KeyPathTestCase {
             }
         }
 
-        wait(for: [expectation], timeout: 1.0)
+        wait(for: [expectation], timeout: hangLimit)
 
         // Stop monitoring
         capture.stopEmergencyMonitoring()

@@ -9,21 +9,23 @@
 #   ./Scripts/publish-guides.sh cli.md       # publish specific guide(s)
 #   ./Scripts/publish-guides.sh --offline-feed  # also replace this version's
 #                                            # downloadable Help (releases only)
+#   ./Scripts/publish-guides.sh --only-offline-feed  # replace just that Help
 #
 # Installed apps download the offline feed for their exact version, so guides
-# describing unreleased behavior must not reach it. Only build-and-sign.sh, which
-# publishes a release, passes --offline-feed.
+# describing unreleased behavior must not reach it. Only
+# publish-website-help.sh, for a release, passes these two.
 
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-GHPAGES_WORKTREE="$REPO_ROOT/.worktrees/gh-pages"
+GHPAGES_WORKTREE="${KEYPATH_GHPAGES_WORKTREE:-$REPO_ROOT/.worktrees/gh-pages}"
 
 OFFLINE_FEED=0
-if [ "${1:-}" = "--offline-feed" ]; then
-    OFFLINE_FEED=1
-    shift
-fi
+PAGES=1
+case "${1:-}" in
+    --offline-feed) OFFLINE_FEED=1; shift ;;
+    --only-offline-feed) OFFLINE_FEED=1; PAGES=0; shift ;;
+esac
 
 source "$REPO_ROOT/Scripts/lib/public-site.sh"
 
@@ -59,6 +61,8 @@ fi
 
 cd "$GHPAGES_WORKTREE"
 git pull origin gh-pages --ff-only 2>/dev/null || true
+
+if [ "$PAGES" = 1 ]; then
 
 if [ $# -gt 0 ]; then
     # Publish specific guides
@@ -96,11 +100,14 @@ cp -R "$REPO_ROOT/images/help/." "$GHPAGES_WORKTREE/images/help/"
 cp "$REPO_ROOT/$BANNER" "$GHPAGES_WORKTREE/images/help/"
 echo "  synced docs.md and images/help/"
 
+fi # PAGES
+
 # Always build the offline guides: this fails on missing images and broken links.
 if [ "$OFFLINE_FEED" = 1 ]; then
     python3 "$REPO_ROOT/Scripts/build-offline-help.py" \
         --output "$REPO_ROOT/.build/offline-help/OfflineHelp" \
-        --publish-root "$GHPAGES_WORKTREE/offline-help"
+        --publish-root "$GHPAGES_WORKTREE/offline-help" \
+        ${KEYPATH_HELP_VERSION:+--app-version "$KEYPATH_HELP_VERSION"}
 else
     python3 "$REPO_ROOT/Scripts/build-offline-help.py" \
         --output "$REPO_ROOT/.build/offline-help/OfflineHelp"
@@ -113,7 +120,8 @@ if git diff --quiet && git diff --cached --quiet && [ -z "$(git ls-files --other
     exit 0
 fi
 
-git add guides/ docs.md images/help/ offline-help/ "${SITE_PAGE_DIRS[@]}"
+git add offline-help/
+[ "$PAGES" = 0 ] || git add guides/ docs.md images/help/ "${SITE_PAGE_DIRS[@]}"
 CHANGED=$(git diff --cached --name-only | wc -l | tr -d ' ')
 git commit -m "Publish $CHANGED file(s) from master $(git -C "$REPO_ROOT" rev-parse --short HEAD)"
 git push origin gh-pages

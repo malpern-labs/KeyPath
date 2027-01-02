@@ -90,15 +90,15 @@ class ReleaseInstalledCheckTests(unittest.TestCase):
 
     def test_release_tries_the_build_before_it_publishes_anything(self):
         text = (SCRIPTS / "release.sh").read_text()
-        tried = text.index("./Scripts/release-installed-checks.sh dist/KeyPath.app")
-        self.assertLess(text.index('echo "🔨 Building release..."'), tried)
-        for publishing in ('\ngit tag "v${VERSION}"', '\ngit push -q origin "$RELEASE_BRANCH"',
-                           '\ngh release create "v${VERSION}"', "git push origin gh-pages"):
+        tried = text.index('./Scripts/release-installed-checks.sh "$TRIED_APP"')
+        self.assertLess(text.index("kp_deploy_bundle_to_applications"), tried)
+        for publishing in ('\ngit tag "v${VERSION}"', '\ngit push -q --atomic origin "$RELEASE_BRANCH"',
+                           '\ngh release create "v${VERSION}"', "git push -q origin gh-pages", "./Scripts/publish-website-help.sh\n"):
             self.assertLess(tried, text.index(publishing), publishing)
         # An older line is not installed here, so someone must say where it was tried,
-        # and before the build rather than after it.
-        self.assertLess(text.index('if [ -z "${KEYPATH_RELEASE_TRIED_ON:-}" ]; then'),
-                        text.index('echo "🔨 Building release..."'))
+        # and before anything is installed.
+        self.assertLess(text.index('[ -z "${KEYPATH_RELEASE_TRIED_ON:-}" ]; then'),
+                        text.index("kp_deploy_bundle_to_applications"))
 
     def test_the_check_says_it_typed_only_when_it_did(self):
         text = (SCRIPTS / "qa-installed-app.py").read_text()

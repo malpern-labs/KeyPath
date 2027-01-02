@@ -124,7 +124,7 @@ final class EngineControlSocketTests: XCTestCase {
         let exited = expectation(description: "owner exit observed")
         let watch = SessionOwnerExitSource.watch(pid: owner.processIdentifier) { exited.fulfill() }
         owner.terminate()
-        wait(for: [exited], timeout: 5)
+        wait(for: [exited], timeout: hangLimit)
         withExtendedLifetime(watch) {}
     }
 
@@ -137,7 +137,7 @@ final class EngineControlSocketTests: XCTestCase {
         let exited = expectation(description: "already-exited owner observed")
         exited.assertForOverFulfill = true
         let watch = SessionOwnerExitSource.watch(pid: owner.processIdentifier) { exited.fulfill() }
-        wait(for: [exited], timeout: 5)
+        wait(for: [exited], timeout: hangLimit)
         withExtendedLifetime(watch) {}
     }
 }

@@ -27,11 +27,7 @@ private func snapshot(runtimeReady: Bool) -> PermissionOracle.Snapshot {
 /// showed a false blocking issue for a second after every successful start.
 final class PermissionOracleInvalidationTests: XCTestCase {
     private func waitForRequests(_ gate: SnapshotGate, _ count: Int) async -> Bool {
-        for _ in 0 ..< 10000 {
-            if await gate.requests >= count { return true }
-            await Task.yield()
-        }
-        return false
+        await waitUntil { await gate.requests >= count }
     }
 
     func testInvalidationNeitherSharesNorCachesASnapshotStartedBeforeIt() async {

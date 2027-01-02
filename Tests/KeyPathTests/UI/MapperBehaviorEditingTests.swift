@@ -886,9 +886,7 @@ final class MapperBehaviorEditingTests: KeyPathTestCase {
         XCTAssertTrue(vm.isRecordingMultiTap(for: 2))
 
         capture.deliver?(KeySequence(keys: [KeyPress(baseKey: "escape", modifiers: [], keyCode: 53)], captureMode: .single))
-        for _ in 0 ..< 100 where vm.isRecordingMultiTap(for: 2) {
-            await Task.yield()
-        }
+        await waitUntil { !vm.isRecordingMultiTap(for: 2) }
 
         XCTAssertFalse(vm.isRecordingMultiTap(for: 2))
         XCTAssertEqual(vm.doubleTapAction, "tab")

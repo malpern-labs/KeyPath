@@ -123,7 +123,7 @@ final class CLIConfigurationOperationTests: KeyPathTestCase {
                     _ = try await operation.rules.addSimpleRemap(input: "f15", output: "f16")
                 }
             }
-            await self.fulfillment(of: [entered], timeout: 5)
+            await self.fulfillment(of: [entered], timeout: hangLimit)
             let store = CustomRulesStore(fileURL: directory.appendingPathComponent("CustomRules.json"))
             let second = Task { @MainActor in
                 _ = try await RulesFacade(store: store).addSimpleRemap(input: "f17", output: "f18")

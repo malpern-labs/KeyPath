@@ -37,7 +37,7 @@ final class SessionOwnerWatchTests: XCTestCase {
             fired.fulfill()
         }
         alive.update { $0 = false }
-        wait(for: [fired], timeout: 2)
+        wait(for: [fired], timeout: hangLimit)
         // The verdict cancels the timer on its own serial queue, so once that
         // queue drains no further tick can be pending.
         queue.sync {}
@@ -68,7 +68,7 @@ final class SessionOwnerWatchTests: XCTestCase {
             swapped.fulfill()
         }
         releaseOldHandler.signal()
-        wait(for: [swapped], timeout: 2)
+        wait(for: [swapped], timeout: hangLimit)
         XCTAssertEqual(order.value, ["old", "swapped"])
     }
 
@@ -79,7 +79,7 @@ final class SessionOwnerWatchTests: XCTestCase {
                                       isAlive: { _ in alive.value }) { _ in XCTFail("Startup handler must be replaced") }
         watch.setHandler { _ in fired.fulfill() }
         alive.update { $0 = false }
-        wait(for: [fired], timeout: 2)
+        wait(for: [fired], timeout: hangLimit)
     }
 
     func testWatchEndsAProbeAtItsDeadline() {
@@ -92,7 +92,7 @@ final class SessionOwnerWatchTests: XCTestCase {
             fired.fulfill()
         }
         now.update { $0 = 115 }
-        wait(for: [fired], timeout: 2)
+        wait(for: [fired], timeout: hangLimit)
         withExtendedLifetime(watch) {}
     }
 }
@@ -120,7 +120,7 @@ final class SessionShutdownFallbackTests: XCTestCase {
         XCTAssertTrue(fallback.arm(after: 0.01) { fired.fulfill() })
         // A second owner verdict does not arm a second exit.
         XCTAssertTrue(fallback.arm(after: 0.01) { XCTFail("Armed twice") })
-        wait(for: [fired], timeout: 2)
+        wait(for: [fired], timeout: hangLimit)
     }
 
     func testOrderlyShutdownWaitsForAnAlreadyRunningFallbackAction() {

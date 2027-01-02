@@ -16,11 +16,11 @@ final class WizardAsyncOperationManagerTests: XCTestCase {
             }
             finished.fulfill()
         }
-        await fulfillment(of: [entered], timeout: 2)
+        await fulfillment(of: [entered], timeout: hangLimit)
         XCTAssertFalse(manager.hasRunningOperations)
         XCTAssertFalse(manager.isRunning("state_detection"))
         gate.continuation.finish()
-        await fulfillment(of: [finished], timeout: 2)
+        await fulfillment(of: [finished], timeout: hangLimit)
     }
 
     func testOldCompletionCannotRetireReplacementWithSameID() async {
@@ -39,10 +39,10 @@ final class WizardAsyncOperationManagerTests: XCTestCase {
             }) { _ in replacementFinished.fulfill() }
             oldCallbackFinished.fulfill()
         }
-        await fulfillment(of: [replacementStarted, oldCallbackFinished], timeout: 2)
+        await fulfillment(of: [replacementStarted, oldCallbackFinished], timeout: hangLimit)
         XCTAssertTrue(manager.isRunning("state_detection"))
         gate.continuation.finish()
-        await fulfillment(of: [replacementFinished], timeout: 2)
+        await fulfillment(of: [replacementFinished], timeout: hangLimit)
         XCTAssertFalse(manager.hasRunningOperations)
     }
 
@@ -59,11 +59,11 @@ final class WizardAsyncOperationManagerTests: XCTestCase {
         }, timeout: 0.05) { _ in
             XCTFail("Timed-out work must not succeed later")
         } onFailure: { _ in timedOut.fulfill() }
-        await fulfillment(of: [started, timedOut], timeout: 2)
+        await fulfillment(of: [started, timedOut], timeout: hangLimit)
         XCTAssertFalse(manager.hasRunningOperations)
         XCTAssertNotNil(manager.lastError)
         release?.resume(returning: true)
-        await fulfillment(of: [returned], timeout: 2)
+        await fulfillment(of: [returned], timeout: hangLimit)
     }
 
     func testCancelledCheckDoesNotDeliverLateCompletion() async {
@@ -76,11 +76,11 @@ final class WizardAsyncOperationManagerTests: XCTestCase {
             returned.fulfill()
             return value
         }) { _ in XCTFail("Cancelled success") } onFailure: { _ in XCTFail("Cancelled failure") }
-        await fulfillment(of: [started], timeout: 2)
+        await fulfillment(of: [started], timeout: hangLimit)
         manager.cancelAllOperations()
         XCTAssertFalse(manager.hasRunningOperations)
         release?.resume(returning: true)
-        await fulfillment(of: [returned], timeout: 2)
+        await fulfillment(of: [returned], timeout: hangLimit)
     }
 
     func testSupersededDetectionCannotOverwriteNewSnapshot() async {
@@ -99,15 +99,15 @@ final class WizardAsyncOperationManagerTests: XCTestCase {
             XCTFail("Superseded callback")
             machine.updateWizardState(from: result)
         }
-        await fulfillment(of: [started], timeout: 2)
+        await fulfillment(of: [started], timeout: hangLimit)
         machine.stateDetector = { SystemStateResult(state: .active, issues: [], autoFixActions: [], detectionTimestamp: Date()) }
         manager.execute(operation: WizardOperations.stateDetection(stateMachine: machine)) { result in
             machine.updateWizardState(from: result)
             applied.fulfill()
         }
-        await fulfillment(of: [applied], timeout: 2)
+        await fulfillment(of: [applied], timeout: hangLimit)
         release?.resume(returning: SystemStateResult(state: .serviceNotRunning, issues: [], autoFixActions: [], detectionTimestamp: Date()))
-        await fulfillment(of: [returned], timeout: 2)
+        await fulfillment(of: [returned], timeout: hangLimit)
         XCTAssertEqual(machine.wizardState, .active)
         XCTAssertEqual(machine.stateVersion, 1)
     }
@@ -123,7 +123,7 @@ final class WizardAsyncOperationManagerTests: XCTestCase {
             XCTAssertNotNil(manager.lastError)
             failed.fulfill()
         }
-        await fulfillment(of: [failed], timeout: 2)
+        await fulfillment(of: [failed], timeout: hangLimit)
     }
 
     func testStaleDetectionCannotStartAfterANewerRefreshRequest() {

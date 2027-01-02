@@ -123,7 +123,7 @@ final class PackMetadataOperationTests: KeyPathTestCase {
                 collections[index].isEnabled = true
                 try await fixture.manager.ruleCollectionStore.saveCollections(collections)
                 refresh = Task.detached { try await Self.deferredRepair(pack, fixture: fixture, started: started) }
-                await fulfillment(of: [started], timeout: 5)
+                await fulfillment(of: [started], timeout: hangLimit)
                 let installed = await fixture.tracker.isInstalled(packID: pack.id)
                 XCTAssertFalse(installed, "Repair must wait for the active writer to release admission")
             }

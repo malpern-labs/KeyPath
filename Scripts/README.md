@@ -13,7 +13,7 @@
   - Sparkle-enabled builds use Sparkle's `generate_appcast` to sign both the
     update archive and complete feed with the dedicated `keypath` identity.
   - `dist/sparkle/appcast.xml` is verified before the build may continue.
-- `./Scripts/release.sh <version>` — Public distribution release flow. Run `./Scripts/release-doctor.sh --ship` first.
+- `./Scripts/release.sh --prepare <version>`, then `--publish <version>` — Public distribution release flow: build once, try that file, publish it.
 - `./Scripts/cleanup-local-build-artifacts.sh` — Dry-run cleanup of generated `.build`/`dist`/test artifacts across local worktrees. Add `--apply` to delete.
 - `./Scripts/pre-push-check.py` — Run the quick checks CI runs, in seconds. Builds and tests nothing.
 - `./Scripts/test-full.sh` — Run the full safe test suite

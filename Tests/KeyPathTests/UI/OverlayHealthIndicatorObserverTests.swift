@@ -18,9 +18,7 @@ final class OverlayHealthIndicatorObserverTests: KeyPathTestCase {
 
         observer.refreshForTesting(controller: controller)
         observer.refreshForTesting(controller: controller)
-        for _ in 0 ..< 100 where dismissals == 0 {
-            await Task.yield()
-        }
+        await waitUntil { dismissals != 0 }
 
         XCTAssertEqual(dismissals, 1)
     }
@@ -39,9 +37,7 @@ final class OverlayHealthIndicatorObserverTests: KeyPathTestCase {
         observer.refreshForTesting(controller: controller)
         controller.validationState = .checking
         observer.refreshForTesting(controller: controller)
-        for _ in 0 ..< 100 where dismissals == 0 {
-            await Task.yield()
-        }
+        await waitUntil { dismissals != 0 }
 
         XCTAssertEqual(dismissals, 1)
     }
