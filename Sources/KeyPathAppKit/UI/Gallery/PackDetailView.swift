@@ -117,7 +117,7 @@ struct PackDetailView: View {
         .task {
             await refreshInstallState()
             loadDefaultQuickSettings()
-            if turningOn, !isInstalled, !Task.isCancelled { inTurn { if !isInstalled { await install() } } }
+            if turningOn, !isInstalled, !Task.isCancelled { inTurn { if !isInstalled, !questionIsOpen { await install() } } }
         }
         .onDisappear {
             refreshTask?.cancel()
@@ -171,7 +171,7 @@ struct PackDetailView: View {
                             admission: admission,
                             managedSettingDecisions: state.preview.managedSettingDecisions
                         )
-                        if let edit = state.edit { await finish(edit, needing: pack.associatedCollectionID) }
+                        await saveWaitingOptions()
                     }
                 },
                 onCancel: {
@@ -181,8 +181,7 @@ struct PackDetailView: View {
                         isWorking = true
                         await putBack()
                         await refreshInstallState()
-                        // An option that was waiting for this answer goes back to what is saved.
-                        if state.edit != nil { editorReloads += 1 }
+                        await dropWaitingOptions()
                         isWorking = false
                     }
                 }
@@ -195,9 +194,14 @@ struct PackDetailView: View {
                     packConflict = nil
                     if choice == .switchToNew {
                         inTurn { await resolveConflictAndInstall(conflict) }
+                    } else {
+                        inTurn { await dropWaitingOptions() }
                     }
                 },
-                onCancel: { packConflict = nil }
+                onCancel: {
+                    packConflict = nil
+                    inTurn { await dropWaitingOptions() }
+                }
             )
         }
         .alert("Part of a Pack", isPresented: $showManagedAlert) {

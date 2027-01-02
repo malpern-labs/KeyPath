@@ -10,6 +10,7 @@ final class PackSwitch {
     private let undo: (PackChange) async throws -> PackChange?
     private let tellWithoutPage: (String) -> Void
     private var replaced: PackChange?
+    private var waitingOptions: (@MainActor () async -> Void)?
     private(set) var pageIsOpen = true
     private(set) var isAsking = false
 
@@ -59,6 +60,22 @@ final class PackSwitch {
         isAsking = true
         show()
         return nil
+    }
+
+    /// An option chosen on a pack that can't turn on without an answer. It waits here, not in the
+    /// question, because one question can follow another.
+    func wait(toSave option: @escaping @MainActor () async -> Void) {
+        let earlier = waitingOptions
+        waitingOptions = {
+            await earlier?()
+            await option()
+        }
+    }
+
+    /// The options that waited, to save or to drop. Nil when there are none.
+    func takeWaitingOptions() -> (@MainActor () async -> Void)? {
+        defer { waitingOptions = nil }
+        return waitingOptions
     }
 
     func answered() {

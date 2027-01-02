@@ -95,6 +95,33 @@ final class PackSwitchTests: XCTestCase {
         }
     }
 
+    /// An option kept inside a question was lost when another question followed it, while the page still showed it.
+    func testOptionsWaitThroughEveryQuestionAndAreTakenOnceInOrder() async {
+        let packSwitch = halfway()
+        var saved: [String] = []
+        _ = await packSwitch.ask {}
+        packSwitch.wait(toSave: { saved.append("first") })
+        _ = await packSwitch.ask {}
+        packSwitch.wait(toSave: { saved.append("second") })
+        packSwitch.answered()
+        XCTAssertEqual(saved, [])
+        await packSwitch.takeWaitingOptions()?()
+        XCTAssertEqual(saved, ["first", "second"])
+        XCTAssertNil(packSwitch.takeWaitingOptions(), "An option is saved or dropped once.")
+    }
+
+    /// Every way a page's question can end says what becomes of the options that waited for it.
+    func testEveryAnswerSavesOrDropsTheWaitingOptions() throws {
+        let page = try String(contentsOf: LintScanner.path("Sources/KeyPathAppKit/UI/Gallery/PackDetailView.swift"), encoding: .utf8)
+        for (question, answers) in [("installPreview = nil", 2), ("packConflict = nil", 2)] {
+            let after = page.components(separatedBy: question).dropFirst()
+            XCTAssertEqual(after.count, answers)
+            for answer in after {
+                XCTAssertNotNil(answer.prefix(600).range(of: "WaitingOptions|resolveConflictAndInstall", options: .regularExpression), question)
+            }
+        }
+    }
+
     func testAMessageGoesToThePageOnlyWhileThereIsOne() {
         let packSwitch = halfway()
         var onPage: [String] = []

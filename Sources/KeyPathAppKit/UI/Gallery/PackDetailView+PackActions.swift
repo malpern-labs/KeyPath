@@ -134,8 +134,10 @@ extension PackDetailView {
                 for: pack.id, turningOff: conflict.conflictingPacks.map(\.id), manager: manager, madeRoom: packSwitch.madeRoom
             )
             await install()
+            await saveWaitingOptions()
         } catch {
             await putBack()
+            await dropWaitingOptions()
             showRefusal(error, unlessReportedSince: reported)
             isWorking = false
         }
@@ -147,7 +149,7 @@ extension PackDetailView {
     func edit(_ save: @escaping @MainActor () async -> Void) async {
         let option = PackOption(packWasOn: isInstalled, rulesWereOn: liveAssociatedCollection?.isEnabled == true)
         await packSwitch.queue.run {
-            if installPreview == nil, option.turnsPackOn(isOn: isInstalled) { await install(skipFinalReload: true) }
+            if !questionIsOpen, option.turnsPackOn(isOn: isInstalled) { await install(skipFinalReload: true) }
             await finish(save, needing: option.rulesThatMustBeOn(pack.associatedCollectionID))
         }
     }
@@ -155,19 +157,38 @@ extension PackDetailView {
     /// Save an option once its pack is on. While a question is open it waits for the answer,
     /// and when the pack stays off the editor goes back to what is saved.
     func finish(_ save: @escaping @MainActor () async -> Void, needing rules: UUID?) async {
-        if let waiting = installPreview {
-            let earlier = waiting.edit
-            installPreview?.edit = {
-                await earlier?()
-                await save()
-            }
+        if questionIsOpen {
+            packSwitch.wait(toSave: save)
         } else if isInstalled {
             await RuleCollectionsManager.$collectionThatMustBeOn.withValue(rules) { await saveEdit(save) }
             // Switched off elsewhere while this waited: nothing was saved, so show what is.
             if let rules, liveCollection(for: rules)?.isEnabled != true { editorReloads += 1 }
         } else {
-            editorReloads += 1
+            await resetEditors()
         }
+    }
+
+    /// The pack can't turn on until this is answered.
+    var questionIsOpen: Bool {
+        installPreview != nil || packConflict != nil
+    }
+
+    /// Call once the question is answered and the pack was asked to turn on. Another question keeps them waiting.
+    func saveWaitingOptions() async {
+        guard let options = packSwitch.takeWaitingOptions() else { return }
+        await finish(options, needing: pack.associatedCollectionID)
+    }
+
+    func dropWaitingOptions() async {
+        if packSwitch.takeWaitingOptions() != nil { await resetEditors() }
+    }
+
+    /// Back to what the page opened with, including the hold time that turning the pack on would use.
+    private func resetEditors() async {
+        if let timing = holdTimingQuickSetting { quickSettingValues[timing.id] = nil }
+        await refreshInstallState()
+        loadDefaultQuickSettings()
+        editorReloads += 1
     }
 
     /// An option saved while Undo is showing can turn other rules off, so Undo learns of it.
