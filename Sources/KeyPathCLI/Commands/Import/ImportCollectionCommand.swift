@@ -49,16 +49,16 @@ struct ImportCollection: AsyncParsableCommand, PreviewsChanges {
         case .skip: .skip
         }
 
-        if globals.dryRun {
-            CLIOutput.write(exported, context: ctx) {
-                "Would import: \(exported.name) (\(exported.mappings.count) mappings, layer: \(exported.targetLayer))"
-            }
-            return
-        }
-
+        let dryRun = globals.dryRun
         do {
-            let result = try await CLIConfigurationOperation.edit {
-                try await $0.collections.importCollection(exported, onConflict: conflictStrategy)
+            let result = try await CLIConfigurationOperation.edit(dryRun: dryRun) {
+                try await $0.collections.importCollection(exported, onConflict: conflictStrategy, dryRun: dryRun)
+            }
+            if dryRun {
+                CLIOutput.write(exported, context: ctx) {
+                    "Would import: \(exported.name) (\(exported.mappings.count) mappings, layer: \(exported.targetLayer))"
+                }
+                return
             }
             CLIOutput.write(result, context: ctx) {
                 "Imported collection: \(result.name) (\(result.mappingCount) mappings)"

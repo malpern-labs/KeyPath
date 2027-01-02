@@ -9,7 +9,7 @@ package actor RuleCollectionStore {
 
     private let encoder: JSONEncoder
     private let decoder: JSONDecoder
-    private let fileURL: URL
+    package nonisolated let fileURL: URL
     private let fileManager: FileManager
     private let catalog: RuleCollectionCatalog
 
@@ -178,7 +178,7 @@ package actor RuleCollectionStore {
         // Fast path: try atomic decode of all collections
         if let decoded = try? decodeEveryCollection(from: data) {
             saved = Set(decoded.map(\.id))
-            let result = upgradeAndMergeDefaults(decoded)
+            let result = asLoaded(decoded)
             return LoadResult(collections: result, failedCollectionNames: [], wasFullReset: false)
         }
 
@@ -191,7 +191,7 @@ package actor RuleCollectionStore {
     }
 
     private func decodeAllCollections(from data: Data) throws -> [RuleCollection] {
-        try upgradeAndMergeDefaults(decodeEveryCollection(from: data))
+        try asLoaded(decodeEveryCollection(from: data))
     }
 
     private func decodeEveryCollection(from data: Data) throws -> [RuleCollection] {
@@ -240,7 +240,7 @@ package actor RuleCollectionStore {
         }
 
         saved = Set(recovered.map(\.id))
-        let upgraded = upgradeAndMergeDefaults(recovered)
+        let upgraded = asLoaded(recovered)
         return LoadResult(collections: upgraded, failedCollectionNames: failedNames, wasFullReset: false)
     }
 
@@ -254,7 +254,8 @@ package actor RuleCollectionStore {
         return []
     }
 
-    private func upgradeAndMergeDefaults(_ collections: [RuleCollection]) -> [RuleCollection] {
+    /// What these collections are once saved and loaded again. A check before a save asks this too.
+    func asLoaded(_ collections: [RuleCollection]) -> [RuleCollection] {
         // Additive menu choices are safe to expose on read. Changes to the
         // underlying rule still go through the backed-up review flow.
         var upgraded = collections

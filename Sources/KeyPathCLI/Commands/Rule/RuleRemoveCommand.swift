@@ -34,6 +34,7 @@ struct RuleRemove: AsyncParsableCommand, PreviewsChanges, Sendable {
 
         if globals.dryRun {
             if let rule = await facade.showRule(input: input, layer: layer) {
+                _ = try await facade.removeRemap(input: input, layer: layer, dryRun: true)
                 CLIOutput.write(["wouldRemove": input, "exists": "true", "layer": rule.targetLayer], context: ctx) {
                     "Would remove rule: \(rule.input) → \(rule.action.displayName) (layer: \(rule.targetLayer))"
                 }

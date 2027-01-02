@@ -23,6 +23,12 @@ struct CollectionCreate: AsyncParsableCommand, PreviewsChanges, Sendable {
     mutating func run() async throws {
         let ctx = globals.outputContext
 
+        let command = self
+        let collection = try await CLIConfigurationOperation.edit(dryRun: globals.dryRun) {
+            try await $0.collections.createCollection(
+                name: command.name, category: command.category, summary: command.summary, dryRun: command.globals.dryRun
+            )
+        }
         if globals.dryRun {
             let preview = ["name": name, "category": category ?? "custom", "summary": summary ?? ""]
             CLIOutput.write(preview, context: ctx) {
@@ -31,10 +37,6 @@ struct CollectionCreate: AsyncParsableCommand, PreviewsChanges, Sendable {
             return
         }
 
-        let command = self
-        let collection = try await CLIConfigurationOperation.edit {
-            try await $0.collections.createCollection(name: command.name, category: command.category, summary: command.summary)
-        }
         CLIOutput.write(collection, context: ctx) {
             "Created collection: \(collection.name) (id: \(collection.id))"
         }

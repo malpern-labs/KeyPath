@@ -58,17 +58,45 @@ public struct KeyPathCLI: AsyncParsableCommand {
         }
     }
 
-    /// Any command that saves rules can find that they changed first. Report that
-    /// once here, as a conflict, so a script can tell that it is safe to try again.
+    /// Any command that saves rules can have its save refused. Report that once here,
+    /// so no command can forget, and a script can tell why from the code.
     static func reported(_ error: any Error, from command: (any ParsableCommand)?) -> any Error {
-        guard let changed = error as? RulesChangedDuringEditError else { return error }
-        let conflict = CLIError.conflict(changed.description)
+        guard let refusal = refusal(from: error) else { return error }
         guard let globals = command.flatMap(globalOptions) else {
-            FileHandle.standardError.write(Data("Error: \(conflict.message)\n".utf8))
-            return conflict.code.exitCode
+            FileHandle.standardError.write(Data("Error: \(refusal.message)\n".utf8))
+            return refusal.code.exitCode
         }
-        CLIOutput.writeError(conflict, context: globals.outputContext)
-        return conflict.code.exitCode
+        CLIOutput.writeError(refusal, context: globals.outputContext)
+        return refusal.code.exitCode
+    }
+
+    /// The errors that a save can end with, before anything is written.
+    static func refusal(from error: any Error) -> CLIError? {
+        switch error {
+        case let changed as RulesChangedDuringEditError:
+            .conflict(changed.description)
+        case let refused as RefusedChangeError:
+            switch refused.problem {
+            case let .unknownKey(key, label):
+                .invalidKey(key, label: label, details: ["Refused: \(refused.names.joined(separator: ", ")). Nothing was saved."])
+            case .refused:
+                CLIError(code: .kanataInvalid, message: refused.description, hint: "Change it, then try again.",
+                         details: nil, docsUrl: nil)
+            case .notChecked:
+                CLIError(code: .serviceUnreachable, message: refused.description,
+                         hint: "Reinstall KeyPath, then try again. Until then, 'rule disable' and 'rule remove' still work.",
+                         details: nil, docsUrl: nil)
+            }
+        case let conflict as CLICollectionConflictError:
+            .conflict(
+                conflict.description + ". Nothing was saved.",
+                hint: "Choose another key or change the existing binding first.", details: [conflict.explanation]
+            )
+        case let layer as LayerEdit.Refusal:
+            .validation(layer.message, hint: "Nothing was saved.")
+        default:
+            nil
+        }
     }
 
     static func globalOptions(of command: any ParsableCommand) -> GlobalOptions? {

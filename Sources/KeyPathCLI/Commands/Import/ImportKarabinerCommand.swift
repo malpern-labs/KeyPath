@@ -55,18 +55,11 @@ struct ImportKarabiner: AsyncParsableCommand, PreviewsChanges, Sendable {
             throw cliError.code.exitCode
         }
 
-        if globals.dryRun {
-            CLIOutput.write(importResult, context: ctx) {
-                formatDryRunOutput(importResult)
-            }
-            return
-        }
-
         let command = self
-        try await CLIConfigurationOperation.edit { try await command.save(importResult, operation: $0) }
+        try await CLIConfigurationOperation.edit(dryRun: globals.dryRun) { try await command.save(importResult, operation: $0) }
     }
 
-    private func save(_ converted: CLIKarabinerImportResult, operation: CLIConfigurationOperation) async throws {
+    func save(_ converted: CLIKarabinerImportResult, operation: CLIConfigurationOperation) async throws {
         let ctx = globals.outputContext
         let facade = operation.collections
         var importResult = converted
@@ -90,20 +83,26 @@ struct ImportKarabiner: AsyncParsableCommand, PreviewsChanges, Sendable {
             }
         }
 
+        // App rules are saved first, so check the collections together with them before anything is written.
+        let preview: CollectionsFacade
+        do {
+            preview = try await facade.withImportedAppRules(apply ? importResult.appKeymaps : [])
+        } catch { throw appRulesRefused(error, context: ctx) }
+        _ = try await preview.importCollections(importResult.collections, onConflict: conflictStrategy, dryRun: true)
+        if globals.dryRun {
+            CLIOutput.write(importResult, context: ctx) {
+                formatDryRunOutput(importResult)
+            }
+            return
+        }
+
         // App rules are saved and applied together, so they need --apply. They go
         // first: their write checks the config on disk against the saved rules,
         // which the collections below change before the config is regenerated.
         if !importResult.appKeymaps.isEmpty, apply {
             do {
                 try await operation.config.importKarabinerAppKeymaps(importResult.appKeymaps)
-            } catch {
-                let cliError = CLIError.validation(
-                    "App rules were not imported: \(error.localizedDescription)",
-                    hint: "No rules were imported. A shortcut that already does something else in that app must be changed in KeyPath or in the file. If you have unapplied changes, run 'keypath-cli config apply', then import again."
-                )
-                CLIOutput.writeError(cliError, context: ctx)
-                throw cliError.code.exitCode
-            }
+            } catch { throw appRulesRefused(error, context: ctx) }
             importResult.appRulesImported = true
         }
 
@@ -145,6 +144,15 @@ struct ImportKarabiner: AsyncParsableCommand, PreviewsChanges, Sendable {
         if !importedCollections.isEmpty || (apply && !importResult.appRules.isEmpty) {
             try await applyConfigurationOrHint(apply: apply, context: ctx, facade: operation.config)
         }
+    }
+
+    private func appRulesRefused(_ error: any Error, context: OutputContext) -> ExitCode {
+        let cliError = CLIError.validation(
+            "App rules were not imported: \(error.localizedDescription)",
+            hint: "No rules were imported. A shortcut that already does something else in that app must be changed in KeyPath or in the file. If you have unapplied changes, run 'keypath-cli config apply', then import again."
+        )
+        CLIOutput.writeError(cliError, context: context)
+        return cliError.code.exitCode
     }
 
     private func formatDryRunOutput(_ result: CLIKarabinerImportResult) -> String {

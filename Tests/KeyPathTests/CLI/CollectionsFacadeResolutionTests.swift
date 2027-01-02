@@ -147,7 +147,7 @@ final class CollectionsFacadeResolutionTests: XCTestCase {
 
     // MARK: - CLIExportedCollection round-trip
 
-    func testCLIExportedCollection_RoundTrip() {
+    func testCLIExportedCollection_RoundTrip() throws {
         let collection = RuleCollection(
             id: UUID(),
             name: "Exported",
@@ -168,14 +168,14 @@ final class CollectionsFacadeResolutionTests: XCTestCase {
         XCTAssertEqual(exported.targetLayer, "nav")
         XCTAssertEqual(exported.mappings.count, 1)
 
-        let restored = exported.toRuleCollection()
+        let restored = try exported.toRuleCollection()
         XCTAssertEqual(restored.name, "Exported")
         XCTAssertEqual(restored.targetLayer, .navigation)
         XCTAssertEqual(restored.mappings.count, 1)
         XCTAssertEqual(restored.mappings[0].input, "x")
     }
 
-    func testCLIExportedCollection_BaseLayer() {
+    func testCLIExportedCollection_BaseLayer() throws {
         let collection = RuleCollection(
             name: "Base",
             summary: "",
@@ -185,10 +185,10 @@ final class CollectionsFacadeResolutionTests: XCTestCase {
         )
         let exported = CLIExportedCollection(from: collection)
         XCTAssertEqual(exported.targetLayer, "base")
-        XCTAssertEqual(exported.toRuleCollection().targetLayer, .base)
+        try XCTAssertEqual(exported.toRuleCollection().targetLayer, .base)
     }
 
-    func testCLIExportedCollection_CustomLayer() {
+    func testCLIExportedCollection_CustomLayer() throws {
         let collection = RuleCollection(
             name: "My Layer",
             summary: "",
@@ -197,7 +197,7 @@ final class CollectionsFacadeResolutionTests: XCTestCase {
             targetLayer: .custom("my-layer")
         )
         let exported = CLIExportedCollection(from: collection)
-        let restored = exported.toRuleCollection()
+        let restored = try exported.toRuleCollection()
         XCTAssertEqual(restored.targetLayer, .custom("my-layer"))
     }
 

@@ -27,6 +27,15 @@ Fixes for 1.8, and one menu item that never worked is gone.
   became the new rule, and the app never got it.
 - **`keypath-cli remap h "volume up"` works.** The command accepted it, and then no rule
   worked at all. Rules already saved this way work again.
+- **A command no longer saves a rule that can't work.** One wrong key name in `rule ensure`, or an
+  imported collection that used a key you already had, was saved, and then no later change worked.
+  The command now says what is wrong and saves nothing. If your rules are already in that state,
+  you can still add, turn off and remove others.
+- **Previews tell the truth.** `--dry-run` on an import or a new collection now finds the problems
+  the real command would, and `config apply --dry-run` works if you have rules for one app.
+- **An exported layer still opens after you import it.** The key that opens it was left out, as were
+  icons, section names and rules for one keyboard.
+- **Doctor no longer reports clashes with Neovim Terminal** that don't exist.
 - **Commands keep your keyboard layout.** They wrote their files for a US keyboard, whichever
   one you had chosen.
 - **Plugging in a keyboard keeps your letter layout.** Only the keyboard that is drawn changes.

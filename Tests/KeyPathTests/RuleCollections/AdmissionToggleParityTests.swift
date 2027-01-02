@@ -112,4 +112,16 @@ final class AdmissionToggleParityTests: XCTestCase {
         XCTAssertNil(manager.conflictInfo(for: neovim))
         XCTAssertNil(try makeManager(collections: [neovim]).conflictInfo(for: other))
     }
+
+    /// Generation leaves the reference out, so doctor must not report it against Vim Navigation.
+    func testDoctorReportsNoClashWithNeovimTerminal() throws {
+        let neovim = RuleCollection(
+            id: RuleCollectionIdentifier.neovimTerminal, name: "Neovim Terminal", summary: "", category: .navigation,
+            mappings: [KeyMapping(input: "h", action: .keystroke(key: "left"))], isEnabled: true, targetLayer: .navigation
+        )
+        let vim = collection("Vim", [("h", "left")], layer: .navigation)
+        XCTAssertTrue(try makeManager(collections: [vim, neovim]).admissionFindings().isEmpty)
+        let rival = collection("Rival", [("h", "x")], layer: .navigation)
+        XCTAssertFalse(try makeManager(collections: [vim, rival]).admissionFindings().isEmpty)
+    }
 }
