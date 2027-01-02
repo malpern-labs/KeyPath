@@ -6,47 +6,37 @@ import KeyPathCore
 extension KeyboardCapture {
     // MARK: - Emergency Stop Sequence Detection
 
+    /// Armed only while there is a tap, so an attempt that fails can be made again.
+    var isMonitoringEmergency: Bool {
+        stopEmergencyTap != nil
+    }
+
     func startEmergencyMonitoring(callback: @escaping () -> Void) {
-        guard !isMonitoringEmergency else { return }
-
-        // Avoid event taps in test/CI to prevent hangs
-        if TestEnvironment.isRunningTests {
-            AppLogger.shared.debug(
-                "🧪 [KeyboardCapture] Test environment – skipping emergency monitoring tap"
-            )
-            return
-        }
-
+        guard !isMonitoringEmergency, let stop = (makeEmergencyTap ?? emergencyTap)() else { return }
         emergencyCallback = callback
-        isMonitoringEmergency = true
-
-        // Only start monitoring if we already have permissions
-        // Don't prompt for permissions - let the wizard handle that
-        if !checkAccessibilityPermissionsSilently() {
-            // Silently fail - we'll start monitoring once permissions are granted
-            isMonitoringEmergency = false
-            return
-        }
-
-        setupEmergencyEventTap()
+        stopEmergencyTap = stop
     }
 
     func stopEmergencyMonitoring() {
-        guard isMonitoringEmergency else { return }
-
-        isMonitoringEmergency = false
         pressedKeys.removeAll()
-
-        emergencyObserver?.stop()
-        emergencyObserver = nil
+        stopEmergencyTap?()
+        stopEmergencyTap = nil
     }
 
-    func setupEmergencyEventTap() {
-        let eventMask = (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue)
+    /// Returns what stops the tap, or nil when there can be none yet.
+    private func emergencyTap() -> (() -> Void)? {
+        // Avoid event taps in test/CI to prevent hangs
+        if TestEnvironment.isRunningTests {
+            AppLogger.shared.debug("🧪 [KeyboardCapture] Test environment – skipping emergency monitoring tap")
+            return nil
+        }
+        // Don't prompt for permissions: the wizard does that, and the app asks for the tap again.
+        guard checkAccessibilityPermissionsSilently() else { return nil }
 
+        let eventMask = (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue)
         // The tap runs on its own thread so a busy main thread never delays typing;
         // chord detection hops back to the main actor in event order.
-        emergencyObserver = ObservingEventTap.start(
+        let tap = ObservingEventTap.start(
             place: .headInsertEventTap,
             events: CGEventMask(eventMask),
             threadName: "com.keypath.emergency-stop-tap"
@@ -56,12 +46,12 @@ extension KeyboardCapture {
                 MainActor.assumeIsolated { self?.handleEmergencyKey(keyCode: keyCode, type: type) }
             }
         }
-
-        if let emergencyObserver {
-            AppLogger.shared.log("🛑 [KeyboardCapture] Emergency stop tap active (passThrough=\(emergencyObserver.passThrough))")
-        } else {
+        guard let tap else {
             AppLogger.shared.error("❌ [KeyboardCapture] Failed to create emergency event tap")
+            return nil
         }
+        AppLogger.shared.log("🛑 [KeyboardCapture] Emergency stop tap active (passThrough=\(tap.passThrough))")
+        return { tap.stop() }
     }
 
     func handleEmergencyKey(keyCode: Int64, type: CGEventType) {

@@ -91,31 +91,41 @@ final class ServiceLifecycleCoordinator {
         turnedOffByPerson && (sessionNonce == nil || intentionalStopDepth > 0)
     }
 
-    private var updatePreparationActive = false
-    private var terminationPreparationActive = false
+    /// What is holding remapping off for now. Quit, and Uninstall, which ends in Quit, share one.
+    private enum Hold { case update, termination }
+    private var holds: Set<Hold> = []
+    /// Remapping was on, or was asked for, when it was held off. Ending the last hold turns it back
+    /// on, so that an update or uninstall that stops partway does not leave it off.
+    private var resumesAfterHolds = false
     var startsSuppressed: Bool {
-        updatePreparationActive || terminationPreparationActive
+        !holds.isEmpty
     }
 
     /// Updates hold the runtime stopped until installation ends or is aborted.
     /// Invalidate requests already waiting for lifecycle admission as well.
     func setUpdatePreparationActive(_ active: Bool) {
-        guard updatePreparationActive != active else { return }
-        updatePreparationActive = active
-        if active {
-            sessionIntentGeneration &+= 1
-            sessionWantsRunning = false
-        }
+        setHold(.update, active: active)
     }
 
     /// Termination and update holds are independent: an updater abort must not
     /// release starts while graceful Quit is still waiting for its cleanup.
     func setTerminationPreparationActive(_ active: Bool) {
-        guard terminationPreparationActive != active else { return }
-        terminationPreparationActive = active
+        setHold(.termination, active: active)
+    }
+
+    private func setHold(_ hold: Hold, active: Bool) {
         if active {
+            guard holds.insert(hold).inserted else { return }
+            resumesAfterHolds = resumesAfterHolds || sessionWantsRunning
             sessionIntentGeneration &+= 1
             sessionWantsRunning = false
+        } else {
+            guard holds.remove(hold) != nil, holds.isEmpty, resumesAfterHolds else { return }
+            // A request made before this runs takes its place.
+            Task { @MainActor [weak self] in
+                guard let self, resumesAfterHolds, holds.isEmpty else { return }
+                await startKanata(reason: "No longer held off")
+            }
         }
     }
 
@@ -184,6 +194,8 @@ final class ServiceLifecycleCoordinator {
 
     /// Called when an error should be surfaced to the UI.
     var onError: ((String?) -> Void)?
+    /// Remapping is on and watched, which also proves that KeyPath has the access it needs.
+    var onRemappingStarted: (() -> Void)?
 
     /// Called when a warning should be surfaced to the UI.
     var onWarning: ((String?) -> Void)?
@@ -320,6 +332,7 @@ final class ServiceLifecycleCoordinator {
     @discardableResult
     func turnOff(reason: String) async -> Bool {
         turnedOffByPerson = true
+        resumesAfterHolds = false
         return await stopKanata(reason: reason)
     }
 
@@ -370,10 +383,14 @@ final class ServiceLifecycleCoordinator {
     }
 
     private func requestSessionOperation(_ operation: SessionLifecycleOperation) async -> Bool {
-        if case .stop = operation {} else if startsSuppressed { return false }
+        if case .stop = operation {} else if startsSuppressed {
+            resumesAfterHolds = true
+            return false
+        }
         // A request already cancelled before entry changes no intent. An accepted
         // stop must still release held outputs even if its caller later cancels.
         if case .stop = operation {} else if Task.isCancelled { return false }
+        if !startsSuppressed { resumesAfterHolds = false }
         sessionIntentGeneration &+= 1
         let generation = sessionIntentGeneration
         if case .stop = operation {

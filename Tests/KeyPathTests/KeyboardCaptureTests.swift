@@ -192,6 +192,21 @@ final class KeyboardCaptureTests: KeyPathTestCase {
         XCTAssertTrue(true, "Multiple emergency monitoring starts should be handled gracefully")
     }
 
+    /// Access granted after launch, or a tap that macOS refused once, left the emergency stop off.
+    func testTheEmergencyStopCanBeArmedAfterAFailedAttempt() {
+        var taps: [(() -> Void)?] = [nil, {}]
+        var made = 0
+        capture.makeEmergencyTap = { made += 1; return taps.removeFirst() }
+        capture.startEmergencyMonitoring {}
+        XCTAssertFalse(capture.isMonitoringEmergency)
+        capture.startEmergencyMonitoring {}
+        XCTAssertTrue(capture.isMonitoringEmergency)
+        capture.startEmergencyMonitoring {}
+        XCTAssertEqual(made, 2, "one that is armed is left alone")
+        capture.stopEmergencyMonitoring()
+        XCTAssertFalse(capture.isMonitoringEmergency)
+    }
+
     func testStopEmergencyMonitoringWhenNotRunning() {
         // Should not crash when stopping monitoring that isn't running
         capture.stopEmergencyMonitoring()
