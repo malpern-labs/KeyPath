@@ -15,6 +15,15 @@ final class LaunchSetupCompletionTests: XCTestCase {
         XCTAssertFalse(AppDelegate.initialSetupComplete(runtimeReady: false, runtimeRecoveryPending: false, stoppedOnPurpose: false))
     }
 
+    func testAnEmergencyStopThatFailedDoesNotSayItWorked() async {
+        let worked = await AppDelegate.emergencyStop { true }
+        let failed = await AppDelegate.emergencyStop { false }
+        XCTAssertTrue(worked.worked)
+        XCTAssertFalse(failed.worked)
+        XCTAssertNotEqual(worked.title, failed.title)
+        XCTAssertTrue(failed.body.contains("may still be on"))
+    }
+
     /// Reopening KeyPath while it was off opened setup and hid the on-screen keyboard.
     func testKeyPathTurnedOffOrPausedIsStillSetUp() {
         XCTAssertTrue(AppDelegate.initialSetupComplete(

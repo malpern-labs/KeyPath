@@ -221,7 +221,6 @@ extension ServiceLifecycleCoordinator {
                               sessionNonce == nonce, !application.isTerminated else { return false }
                         IncidentHistory.record(.workerReady)
                         sessionConfigRaceRetry = nil
-                        watchForCapsReconnect(generation: generation)
                         AppLogger.shared.log(
                             "Session runtime ready (\(reason)) parentPID=\(getpid()) workerPID=\(application.processIdentifier) nonce=\(nonce)"
                         )
@@ -475,6 +474,8 @@ extension ServiceLifecycleCoordinator {
 
     private func superviseSessionRuntime(generation: UInt64) {
         onRemappingStarted?()
+        // Here, not at launch: a later start that keeps the same worker ends the earlier watch.
+        watchForCapsReconnect(generation: generation)
         #if DEBUG
             if let observe = testSessionSupervisionStarted {
                 observe(generation)
@@ -712,6 +713,8 @@ extension ServiceLifecycleCoordinator {
         // A configuration refusal can reattach supervision to the retired worker.
         // Its terminal report must not replace the refusal or launch a second probe.
         guard tapRecoveryBudget.handledNonce != nonce else { return true }
+        comingBack = generation
+        defer { if comingBack == generation { comingBack = nil } }
         let application = sessionApplication
         let expectedNonce = sessionNonce
         /// The terminal report only knows startup grants. Probe a fresh process.
@@ -985,6 +988,8 @@ extension ServiceLifecycleCoordinator {
         sessionLateSince = since
         guard now() - since >= Self.lateSessionGrace else { return true }
         sessionLateSince = nil
+        comingBack = generation
+        defer { if comingBack == generation { comingBack = nil } }
         // Stopping cancels the supervisor, which is the task running this. Take it out first, and
         // put it back for the wait before a restart, so Stop or a new launch still ends that wait.
         let supervisor = sessionSupervisionTask
@@ -1097,8 +1102,8 @@ extension ServiceLifecycleCoordinator {
             ownerPIDVersion: EngineControlSocket.currentPIDVersion(),
             configPath: KeyPathConstants.Config.mainConfigPath
         )
-        sessionCapsIntermediate = nil
         if !capabilitiesOnly {
+            sessionCapsIntermediate = nil
             sessionCapsPaused = nil
             // Always say explicitly; the worker must not fall back to a saved
             // selection this launch declined.
@@ -1285,28 +1290,37 @@ extension ServiceLifecycleCoordinator {
     func watchForCapsReconnect(generation: UInt64) {
         sessionCapsReconnectTask?.cancel()
         sessionCapsReconnectTask = nil
-        guard SessionCapsSelectionStore.shared.displaced != nil else { return }
+        guard capsSelections.displaced != nil else { return }
         sessionCapsReconnectTask = Task { @MainActor [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(2))
                 guard let self, !Task.isCancelled, sessionStartIsCurrent(generation),
-                      let displaced = SessionCapsSelectionStore.shared.displaced?.data else { return }
+                      let displaced = capsSelections.displaced?.data else { return }
                 let state = await Task.detached {
                     SessionCapsRuntimeSupport.reconnectState(displaced: displaced,
                                                              boot: try? SessionCapsRuntimeSupport.bootSessionUUID(),
                                                              devices: { try SessionCapsHIDUtilTransport.inventory().devices })
                 }.value
                 if state == .stale {
-                    SessionCapsSelectionStore.shared.setDisplaced(nil, name: nil)
+                    capsSelections.setDisplaced(nil, name: nil)
                     return
                 }
-                guard state == .back, !Task.isCancelled, sessionStartIsCurrent(generation) else { continue }
-                sessionCapsReconnectTask = nil
-                AppLogger.shared.info("[SessionRuntime] Caps keyboard is back at the same port; restarting onto it")
-                _ = await restartKanata(reason: "Caps Lock keyboard reconnected")
-                return
+                guard state == .back, !Task.isCancelled else { continue }
+                if await restartOntoReturnedKeyboard(generation: generation) { return }
             }
         }
+    }
+
+    /// Restarts only when that start would take the keyboard back. Otherwise the choice stays kept,
+    /// and the next watch would see the same keyboard and restart again, for ever.
+    func restartOntoReturnedKeyboard(generation: UInt64) async -> Bool {
+        let picks = capsSetupPicksKeyboard
+        guard await Task.detached(operation: { picks() }).value, !Task.isCancelled,
+              sessionStartIsCurrent(generation) else { return false }
+        sessionCapsReconnectTask = nil
+        AppLogger.shared.info("[SessionRuntime] Caps keyboard is back at the same port; restarting onto it")
+        _ = await restartKanata(reason: "Caps Lock keyboard reconnected")
+        return true
     }
 
     /// How long a launched worker may stay in `starting` before it is retired.

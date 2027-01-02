@@ -55,7 +55,7 @@ class KanataViewModel {
     }
 
     /// Emergency stop state
-    var emergencyStopActivated: Bool = false
+    var emergencyStopWorked: Bool = false
 
     // Toast notifications
     var toastMessage: String?

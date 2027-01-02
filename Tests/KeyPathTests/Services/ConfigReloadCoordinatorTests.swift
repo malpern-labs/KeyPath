@@ -283,6 +283,27 @@ struct ConfigReloadCoordinatorTests {
         #expect(transition.intentGeneration == 1)
     }
 
+    @Test("A saved change is read again when a start overtakes its reload", arguments: [true, false])
+    func overtakenReloadRunsAgain(wanted: Bool) async {
+        let state = MutableRuntimeTransition(isTransitioning: false)
+        state.wantsRunning = wanted
+        let (sut, _) = Self.makeSUT(
+            healthStatusOverride: {
+                // The start that overtakes the first reload keeps the worker, so nothing else reads the file.
+                if state.waitCount == 0 { state.intentGeneration += 1 }
+                state.waitCount += 1
+                return .healthy()
+            },
+            runtimeTransitionState: state,
+            reloadEngine: { state.tcpReloadCount += 1; return .success(response: "ok") }
+        )
+        #expect(await sut.triggerConfigReload().disposition == .pending)
+        for _ in 0 ..< 1000 where state.tcpReloadCount == 0 {
+            await Task.yield()
+        }
+        #expect(state.tcpReloadCount == (wanted ? 1 : 0))
+    }
+
     @Test("A Caps mode change without a restart owner is refused")
     func capsModeChangeRequiresRestartOwner() async {
         let state = MutableRuntimeTransition(isTransitioning: false)
