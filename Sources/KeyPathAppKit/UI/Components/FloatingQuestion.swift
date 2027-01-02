@@ -16,22 +16,30 @@ final class FloatingQuestion {
 
     let panel: NSPanel
     private var onChoice: ((Int) -> Void)?
+    private let shownAt: ContinuousClock.Instant
 
     /// Keeps each open question alive until it is answered.
     private static var open: [FloatingQuestion] = []
 
-    /// Shows the question; `onChoice` gets the index of the button pressed, once.
+    /// Shows the question; `onChoice` gets the index of the button pressed, once. The last choice is the
+    /// one that refuses: Escape presses it, and it has the keyboard focus first.
     @discardableResult
     static func show(title: String, message: String, choices: [Choice], onChoice: @escaping (Int) -> Void) -> FloatingQuestion {
         let question = FloatingQuestion(title: title, message: message, choices: choices, onChoice: onChoice)
         open.append(question)
-        // Not key: a Return typed for the other app must never answer.
         question.panel.orderFrontRegardless()
+        // KeyPath has the keyboard already, so nobody's typing is taken. Otherwise macOS's own shortcut for
+        // floating windows (Control-F6) or a screen reader reaches the question.
+        if NSApp.isActive, NSWorkspace.shared.frontmostApplication == .current { question.panel.makeKey() }
+        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [
+            .announcement: title, .priority: NSAccessibilityPriorityLevel.high.rawValue
+        ])
         return question
     }
 
     private init(title: String, message: String, choices: [Choice], onChoice: @escaping (Int) -> Void) {
         self.onChoice = onChoice
+        shownAt = .now
         panel = NSPanel(
             contentRect: .zero,
             styleMask: [.titled, .fullSizeContentView, .nonactivatingPanel],
@@ -50,13 +58,19 @@ final class FloatingQuestion {
         panel.level = .floating
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         let view = FirstClickHostingView(rootView: FloatingQuestionView(title: title, message: message, choices: choices) { [weak self] in
-            self?.choose($0)
+            self?.press($0)
         })
         // The title bar is see-through and empty.
         view.safeAreaRegions = []
         panel.contentView = view
         panel.setContentSize(view.fittingSize)
         panel.center()
+    }
+
+    /// The question can appear under the pointer, so a click meant for something else must not answer it.
+    func press(_ index: Int, at time: ContinuousClock.Instant = .now) {
+        guard time - shownAt >= .milliseconds(500) else { return }
+        choose(index)
     }
 
     func choose(_ index: Int) {
@@ -80,6 +94,8 @@ private struct FloatingQuestionView: View {
     let message: String
     let choices: [FloatingQuestion.Choice]
     let onChoice: (Int) -> Void
+    @FocusState private var focused: Int?
+    @Environment(\.appearsActive) private var appearsActive
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -87,13 +103,14 @@ private struct FloatingQuestionView: View {
                 .resizable()
                 .frame(width: 56, height: 56)
                 .accessibilityHidden(true)
+            // A link chooses how long these are, and must not push the buttons off the screen.
             Text(verbatim: title)
                 .font(.headline)
+                .lineLimit(5)
                 .fixedSize(horizontal: false, vertical: true)
-            // A link can be of any length, and must not push the buttons off the screen.
             ViewThatFits(in: .vertical) {
                 messageText
-                ScrollView { messageText }
+                ScrollView { messageText }.scrollIndicatorsFlash(onAppear: true)
             }
             .frame(maxHeight: 320)
             VStack(spacing: 8) {
@@ -103,6 +120,8 @@ private struct FloatingQuestionView: View {
                     } label: {
                         Text(verbatim: choice.title).frame(maxWidth: .infinity)
                     }
+                    .keyboardShortcut(index == choices.count - 1 ? .cancelAction : nil)
+                    .focused($focused, equals: index)
                     .accessibilityIdentifier(choice.identifier)
                 }
             }
@@ -110,6 +129,10 @@ private struct FloatingQuestionView: View {
         }
         .padding(20)
         .frame(width: 280)
+        // With keyboard navigation on, Space presses the focused button, and the first one would get it.
+        .onChange(of: appearsActive, initial: true) {
+            if appearsActive { focused = choices.count - 1 }
+        }
     }
 
     private var messageText: some View {
