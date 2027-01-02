@@ -216,6 +216,25 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
         _ = await coordinator.turnOff(reason: "person")
     }
 
+    /// After two crashes in a minute KeyPath waits before it tries again. Status said "Starting…" all that time,
+    /// though the rules had been refused meanwhile.
+    func testARefusalMeanwhileIsNotOnItsWay() async {
+        coordinator.testSessionStart = { _ in true }
+        coordinator.testSessionStop = { true }
+        _ = await coordinator.startKanata()
+        await coordinator.whileBringingOn(coordinator.sessionIntentGeneration) {
+            XCTAssertTrue(coordinator.isBringingRemappingOn)
+            coordinator.testSessionConfigurationValidation = { .invalid(reason: "fixture") }
+            XCTAssertNotNil(coordinator.configurationRefusalForStartup())
+            XCTAssertFalse(coordinator.isBringingRemappingOn, "Status says why instead")
+            coordinator.testSessionConfigurationValidation = { .valid }
+            XCTAssertNil(coordinator.configurationRefusalForStartup())
+            XCTAssertTrue(coordinator.isBringingRemappingOn)
+            coordinator.sessionRecoveryRefusal = "fixture"
+            XCTAssertFalse(coordinator.isBringingRemappingOn)
+        }
+    }
+
     /// Stop says so at once, though the step that it interrupts has yet to return.
     func testStopEndsARestartThatIsStillStoppingTheOldWorker() async {
         let stopping = Pause()

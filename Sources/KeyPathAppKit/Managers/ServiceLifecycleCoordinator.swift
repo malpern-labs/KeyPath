@@ -737,13 +737,10 @@ final class ServiceLifecycleCoordinator {
     }
 
     func isInTransientRuntimeStartupWindow() async -> Bool {
-        if recoveryRefusalForStartup != nil { return false }
-        if sessionConfigurationRefusal != nil,
-           currentSessionReport()?.state != .running { return false }
         // Session starts are owned and awaited here. Once the attempt returns,
         // no service is starting in the background. A creation/attempt-age grace
         // would hide Start after a completed permission refusal.
-        return isBringingRemappingOn
+        isBringingRemappingOn
     }
 
     /// Remapping is off for now and KeyPath is turning it on, whatever has to happen first: stopping the
@@ -753,7 +750,8 @@ final class ServiceLifecycleCoordinator {
         if isRecoveringFromSystemWake { return true }
         // Stop ends this at once, though the step it interrupts may take a while to return. So does a
         // cleanup that keeps failing: it goes on trying, but may never succeed.
-        guard sessionWantsRunning, recoveryRefusalForStartup == nil else { return false }
+        // And so does a refusal: KeyPath may try again later, but the person has to act first.
+        guard sessionWantsRunning, knownStartRefusal == nil else { return false }
         return isStartingKanata || bringingOn == sessionIntentGeneration
             || (sessionCleanupTask != nil && !sessionCleanupIsLate) || workerEndIsUnseen
     }
