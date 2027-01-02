@@ -7,12 +7,12 @@ import XCTest
 @MainActor
 final class LaunchSetupCompletionTests: XCTestCase {
     func testPendingRuntimeRecoveryCountsAsCompletedSetup() {
-        XCTAssertTrue(AppDelegate.initialSetupComplete(runtimeReady: false, runtimeRecoveryPending: true, stoppedOnPurpose: false, configurationRefused: false))
+        XCTAssertTrue(AppDelegate.initialSetupComplete(runtimeReady: false, runtimeRecoveryPending: true, stoppedOnPurpose: false, startRefused: false))
     }
 
     func testReadyRuntimeCompletesSetupAndStoppedRuntimeDoesNot() {
-        XCTAssertTrue(AppDelegate.initialSetupComplete(runtimeReady: true, runtimeRecoveryPending: false, stoppedOnPurpose: false, configurationRefused: false))
-        XCTAssertFalse(AppDelegate.initialSetupComplete(runtimeReady: false, runtimeRecoveryPending: false, stoppedOnPurpose: false, configurationRefused: false))
+        XCTAssertTrue(AppDelegate.initialSetupComplete(runtimeReady: true, runtimeRecoveryPending: false, stoppedOnPurpose: false, startRefused: false))
+        XCTAssertFalse(AppDelegate.initialSetupComplete(runtimeReady: false, runtimeRecoveryPending: false, stoppedOnPurpose: false, startRefused: false))
     }
 
     func testAnEmergencyStopThatFailedDoesNotSayItWorked() async {
@@ -27,16 +27,28 @@ final class LaunchSetupCompletionTests: XCTestCase {
     /// Reopening KeyPath while it was off opened setup and hid the on-screen keyboard.
     func testKeyPathTurnedOffOrPausedIsStillSetUp() {
         XCTAssertTrue(AppDelegate.initialSetupComplete(
-            runtimeReady: false, runtimeRecoveryPending: false, stoppedOnPurpose: true, configurationRefused: false
+            runtimeReady: false, runtimeRecoveryPending: false, stoppedOnPurpose: true, startRefused: false
         ))
     }
 
     /// Settings opened at Status, which says why, and then setup opened over it.
     func testARefusedConfigurationOpensStatusAndNotSetup() {
         XCTAssertTrue(AppDelegate.initialSetupComplete(
-            runtimeReady: false, runtimeRecoveryPending: false, stoppedOnPurpose: false, configurationRefused: true
+            runtimeReady: false, runtimeRecoveryPending: false, stoppedOnPurpose: false, startRefused: true
         ))
         XCTAssertTrue(AppDelegate.opensStatusForRefusal(launchedAsLoginItem: false))
         XCTAssertFalse(AppDelegate.opensStatusForRefusal(launchedAsLoginItem: true), "Nobody asked for a window.")
+    }
+
+    /// "Fix it" and "1 Issue" opened setup, which has nothing to offer when Caps Lock can't be put back.
+    func testCapsLockThatCannotBePutBackOpensStatusUntilItIs() async {
+        let lifecycle = RuntimeCoordinator().serviceLifecycleCoordinator
+        XCTAssertEqual(StoppedRemappingHelp.place(lifecycle: lifecycle), .setup)
+        lifecycle.testSessionCapsRecovery = { throw SessionCapsMappingLease.Refusal.mutationUncertain }
+        _ = await lifecycle.restoreSessionCaps(for: nil)
+        XCTAssertEqual(StoppedRemappingHelp.place(lifecycle: lifecycle), .status)
+        lifecycle.testSessionCapsRecovery = {}
+        _ = await lifecycle.restoreSessionCaps(for: nil)
+        XCTAssertEqual(StoppedRemappingHelp.place(lifecycle: lifecycle), .setup)
     }
 }

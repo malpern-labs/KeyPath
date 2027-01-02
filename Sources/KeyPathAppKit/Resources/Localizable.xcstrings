@@ -8583,6 +8583,9 @@
         }
       }
     },
+    "Caps Lock couldn’t be put back" : {
+
+    },
     "Caps Lock is already mapped to %@ on this keyboard. macOS does not identify which app set the mapping. Turn off the existing mapping to use Caps Lock rules in KeyPath." : {
       "localizations" : {
         "ja" : {
@@ -8952,6 +8955,7 @@
       }
     },
     "Caps mapping could not be restored safely. Restart was refused; its recovery record was retained." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -22189,6 +22193,7 @@
       }
     },
     "Keyboard recovery requires attention" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -22396,6 +22401,9 @@
           }
         }
       }
+    },
+    "KeyPath - Remapping Can’t Start" : {
+
     },
     "KeyPath - Running" : {
       "localizations" : {
@@ -22607,6 +22615,9 @@
           }
         }
       }
+    },
+    "KeyPath couldn’t put Caps Lock back to normal, so remapping is off. Restart your Mac to fix it." : {
+
     },
     "KeyPath couldn't read a keypath:// link from another app." : {
       "localizations" : {
@@ -31960,6 +31971,9 @@
         }
       }
     },
+    "Remapping Can’t Start" : {
+
+    },
     "Remapping comes back when every key is up." : {
 
     },
@@ -33020,6 +33034,9 @@
           }
         }
       }
+    },
+    "Restart your Mac." : {
+
     },
     "Restarting KeyPath runtime…" : {
       "localizations" : {
@@ -34777,6 +34794,9 @@
           }
         }
       }
+    },
+    "See Why…" : {
+
     },
     "select" : {
       "localizations" : {
@@ -39711,6 +39731,7 @@
       }
     },
     "The recovery record was preserved. Do not clear it to force a restart." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
