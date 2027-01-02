@@ -11,11 +11,9 @@ func waitUntil(
     _ done: () async -> Bool
 ) async -> Bool {
     let end = ContinuousClock.now + .seconds(hangLimit)
-    var turns = 0
     while await !done() {
         guard end > .now else { return false }
-        turns += 1
-        if turns < 1000 { await Task.yield() } else { try? await Task.sleep(for: .milliseconds(1)) }
+        await Task.yield()
     }
     return true
 }
