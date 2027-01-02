@@ -22,6 +22,7 @@ final class FloatingQuestionTests: XCTestCase {
         XCTAssertTrue(question.panel.becomesKeyOnlyIfNeeded)
         XCTAssertFalse(question.panel.canHide, "The launcher can hide KeyPath while it is open")
         XCTAssertFalse(question.panel.hidesOnDeactivate)
+        XCTAssertGreaterThan(question.panel.level.rawValue, NSWindow.Level.floating.rawValue, "The on-screen keyboard floats, and would cover it")
         XCTAssertTrue(question.panel.collectionBehavior.contains(.fullScreenAuxiliary))
         XCTAssertTrue(question.panel.isVisible)
         XCTAssertFalse(question.panel.isKeyWindow)

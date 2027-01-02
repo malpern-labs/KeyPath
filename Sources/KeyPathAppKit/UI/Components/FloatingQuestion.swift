@@ -54,7 +54,8 @@ final class FloatingQuestion {
         // The launcher can hide KeyPath while the question is open.
         panel.canHide = false
         panel.hidesOnDeactivate = false
-        panel.level = .floating
+        // Above the on-screen keyboard, which floats too and would cover it.
+        panel.level = .modalPanel
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         let view = FirstClickHostingView(rootView: FloatingQuestionView(title: title, message: message, choices: choices) { [weak self] in
             self?.press($0)
@@ -69,7 +70,7 @@ final class FloatingQuestion {
         comesForward = NotificationCenter.default.addObserver(
             forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.panel.makeKeyAndOrderFront(nil) }
+            MainActor.assumeIsolated { self?.panel.makeKey() }
         }
     }
 
