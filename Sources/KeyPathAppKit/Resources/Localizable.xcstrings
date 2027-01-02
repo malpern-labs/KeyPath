@@ -19640,6 +19640,9 @@
         }
       }
     },
+    "If you quit now, Caps Lock may not work until you restart your Mac." : {
+
+    },
     "Ignored for this app" : {
       "localizations" : {
         "ja" : {
@@ -20815,9 +20818,6 @@
         }
       }
     },
-    "It couldn’t finish turning off remapping, so it’s still open and the update isn’t installed. Try quitting again." : {
-
-    },
     "It's part of KeyPath's %@ rules. Turn those off instead." : {
       "localizations" : {
         "ja" : {
@@ -21599,6 +21599,9 @@
       }
     },
     "Keep incident history for 30 days" : {
+
+    },
+    "Keep KeyPath Open" : {
 
     },
     "Keep Mine" : {
@@ -22674,6 +22677,12 @@
     "KeyPath couldn’t save the Caps Word settings." : {
 
     },
+    "KeyPath couldn’t turn off remapping" : {
+
+    },
+    "KeyPath couldn’t turn off remapping, so the update is waiting. Restart your Mac, then choose Check for Updates." : {
+
+    },
     "KeyPath couldn’t update the Leader Key menu for %@." : {
 
     },
@@ -22722,9 +22731,6 @@
           }
         }
       }
-    },
-    "KeyPath didn’t quit" : {
-
     },
     "KeyPath doesn’t know the Spaceman setting “shortcuts.%@”." : {
 
@@ -31302,6 +31308,9 @@
           }
         }
       }
+    },
+    "Quit Anyway" : {
+
     },
     "Quit Karabiner-Elements or disable its key remapping" : {
       "extractionState" : "stale",
@@ -42606,6 +42615,7 @@
       }
     },
     "Update paused because keyboard cleanup could not be verified. Resolve the runtime issue in Settings, then choose Check for Updates to retry." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {

@@ -12,6 +12,9 @@ Versioning once public release tags are established.
 - **Starting a second script no longer stops the first.**
 - **Virtual keys are sent in order.** A link that released a key could cancel the one that pressed it, or arrive
   before it, and leave the key down.
+- **You can always quit for an update.** If KeyPath couldn't turn off remapping first, it stayed open. It now
+  says what may stay changed and offers Quit Anyway.
+- **KeyPath no longer cancels a restart or log-out** when an update is waiting and it couldn't turn off remapping.
 
 ## [1.8.1]
 

@@ -135,6 +135,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var keyboardCapture: KeyboardCapture?
     private var launchGate = ApplicationLaunchGate()
     private let terminationCoordinator = ApplicationTerminationCoordinator()
+    /// The person chose to quit although cleanup was refused.
+    private var quitsAnyway = false
 
     override init() {
         super.init()
@@ -193,6 +195,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if kanataManager?.uninstallCleanupCompleted == true {
             return .terminateNow
         }
+        // Staying open cancels a log-out, restart or shutdown, and a restart is what puts Caps Lock back.
+        let mustQuit = quitsAnyway || Self.systemIsEnding(quitEvent: NSAppleEventManager.shared().currentAppleEvent)
         terminationCoordinator.request(
             suppressStarts: { [self] active in
                 kanataManager?.serviceLifecycleCoordinator.setTerminationPreparationActive(active)
@@ -201,14 +205,25 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 if kanataManager?.uninstallCleanupCompleted == true { return true }
                 return await viewModel?.stopKanata(reason: "Application termination") ?? false
             },
-            updateExpected: { UpdateService.shared.isUpdateTerminationExpected },
-            cleanupRefused: { cancel in
-                if cancel {
+            mayStayOpen: { !mustQuit && UpdateService.shared.isUpdateTerminationExpected },
+            // Cleanup has already been refused once. It may work now, but is not waited for again.
+            patience: quitsAnyway ? .seconds(5) : nil,
+            cleanupRefused: { staysOpen in
+                if staysOpen {
                     AppLogger.shared.error("⚠️ [AppDelegate] Update termination cancelled: keyboard cleanup could not be verified; windows and recovery evidence retained")
-                    RuleQuestionWindow.showFailure(
-                        String(localized: "It couldn’t finish turning off remapping, so it’s still open and the update isn’t installed. Try quitting again."),
-                        title: String(localized: "KeyPath didn’t quit")
-                    )
+                    RuleQuestionWindow.offerToQuitAnyway { [self] in
+                        AppLogger.shared.log("⚠️ [AppDelegate] Quit Anyway chosen")
+                        // Outside any main-actor task: AppKit waits for the reply inside terminate, and
+                        // the work it waits for could not run until that task ended.
+                        RunLoop.main.perform { [self] in
+                            MainActor.assumeIsolated {
+                                quitsAnyway = true
+                                NSApp.terminate(nil)
+                                // Still here, so AppKit ignored it. The next Quit is an ordinary one.
+                                quitsAnyway = false
+                            }
+                        }
+                    }
                 } else {
                     AppLogger.shared.error("⚠️ [AppDelegate] Keyboard cleanup could not be verified; ordinary Quit continues with recovery evidence retained")
                 }
@@ -217,6 +232,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             reply: { sender.reply(toApplicationShouldTerminate: $0) }
         )
         return .terminateLater
+    }
+
+    /// Only macOS gives a reason for quitting, when the person logs out, restarts or shuts down.
+    static func systemIsEnding(quitEvent event: NSAppleEventDescriptor?) -> Bool {
+        event?.eventClass == kCoreEventClass && event?.eventID == kAEQuitApplication
+            && event?.attributeDescriptor(forKeyword: AEKeyword(kAEQuitReason)) != nil
     }
 
     private func finishGracefulTermination() async {
