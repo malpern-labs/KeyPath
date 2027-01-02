@@ -291,13 +291,16 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
         _ = await coordinator.startKanata()
         // As in the app, where saving takes turns too.
         let saving = ConfigurationOperationGate()
-        let first = Pause()
+        let first = Pause(), second = Pause()
         func change(_ number: Int) async -> Bool {
             await coordinator.whileChangingCaps {
-                await (try? saving.withOperation { @MainActor _ in
-                    await coordinator.changeCapsSelection(verify: { if number == 1 { await first.suspend() } },
+                let made = await (try? saving.withOperation { @MainActor _ in
+                    await coordinator.changeCapsSelection(verify: { await (number == 1 ? first : second).suspend() },
                                                           commit: { commits.append(number) })
                 }) ?? false
+                // The second is under way before the first hears that it is done.
+                if number == 1 { await second.waitUntilEntered() }
+                return made
             }
         }
         let one = Task { @MainActor in await change(1) }
@@ -306,6 +309,11 @@ final class SessionLifecycleInterleavingTests: KeyPathTestCase {
         let two = Task { @MainActor in asked.fulfill(); return await change(2) }
         await fulfillment(of: [asked], timeout: 60)
         first.release()
+        // A start asked for now is the fault, and would wait for the second change: let it show.
+        coordinator.testSessionRequestObserved = { _ in second.release() }
+        _ = await completion(of: one, fallback: false)
+        coordinator.testSessionRequestObserved = nil
+        second.release()
         let made = await [completion(of: one, fallback: false), completion(of: two, fallback: false)]
         XCTAssertEqual(made, [true, true])
         XCTAssertEqual(commits, [1, 2])

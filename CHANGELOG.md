@@ -22,6 +22,11 @@ Versioning once public release tags are established.
 - **KeyPath quits while it is asking something.** With a question open in one of its windows, Quit did nothing and a
   log-out was cancelled. Whatever it was asking is now answered with no change.
 - **Cancel and Undo bring back every pack that another replaced.** A change saved at the same moment could leave one off.
+- **Remapping comes back by itself after the keyboard engine crashes.** KeyPath asked you to quit and reopen it.
+- **A restart no longer looks like a fault.** Opening KeyPath at that moment could open setup, and Settings said "Service
+  Stopped".
+- **Two quick changes to the Caps Lock setting are both kept.** The second could be lost.
+- **Stop and Quit no longer wait for good** if macOS never answers a request to start the engine.
 - **An option you pick on a pack that is off is kept until you answer.** A second question could lose it while the page still
   showed it, and Cancel could leave a hold time behind for the next time you turned the pack on.
 - **Turning a pack off works from the command line when the list of packs is damaged**, as it does in the app. Both now say
